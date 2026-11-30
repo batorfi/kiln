@@ -1,0 +1,262 @@
+---
+
+description: "Task list for configuration as files (row r17)"
+---
+
+# Tasks: Configuration as files (row r17)
+
+**Input**: Design documents from `/specs/015-configuration-as-files/`
+
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md); [research.md](./research.md) (R1–R13), [data-model.md](./data-model.md), [contracts/](./contracts/) (`config-check.md`, `config-apply.md`, `model-check.md`), [quickstart.md](./quickstart.md).
+
+**Tests**: **Included — they are the acceptance.** The row's own words are "100% of attempts to bind a judge role to a tier other than strongest are refused" (SC-001) and "a check that examines zero configuration files... fails by name in 100% of attempts" (SC-007) — a guarantee nobody tried to break proves nothing (r13–r16's lesson, carried forward). The negative fixtures, the weakened variants and the live round trips are tasks, not extras.
+
+**Organization**: by user story, in the order the *implementation* needs them, not the spec's P1/P1/P1/P1/P1/P2 display order. After Setup and Foundational (the parser, the schema validator, the fixture tree and `checkConfig` itself all exist — nothing yet reads from `kiln.config/` at runtime): **US1 (judge tier, cheap — proves constitution II on top of Foundational's own machinery before anything else changes) → US5 ("cloud" locality, equally cheap and pure) → US2 (the big mechanism — replacing `workers/src/roster.ts`, the row's reason to exist) → US3 (the model catalog's real round trip, needs US2's resolved roles to mean anything) → US4 (applying a change and recording it) → US6 (old versions kept, every step's version recorded — extends US4's own mechanism) → Polish**. Spec priorities are P1 for US1–US5, P2 for US6; this order follows what each story's implementation actually needs to exist first, exactly as r16's own tasks.md departed from spec order for the same reason.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: US1…US6 as in [spec.md](./spec.md); Setup, Foundational and Polish tasks have none
+- Paths are relative to the repository root. `kiln/` is the codebase. Abbreviations: `C/` = `kiln/packages/contracts/`, `R/` = `kiln/packages/record/`, `D/` = `kiln/packages/durable/`, `L/` = `kiln/packages/lane/`, `W/` = `kiln/packages/workers/`, `CLI/` = `kiln/packages/cli/`, `K/` = `kiln/checks/`, `T/` = `kiln/tests/`, `S/` = `specs/015-configuration-as-files/`, `CFG/` = `kiln.config/` (new, repository root, sibling of `kiln/`/`specs/`/`docs/`).
+
+## Ground rules (from the plan, the Constitution Check, and r12–r16's lessons)
+
+- **Every r12–r16 test stays green at every commit.** `workers/src/roster.ts` is deleted outright (US2) only once `config-roster.ts` already resolves everything it used to — never a window where neither exists.
+- **One new dependency, one seam.** `yaml@2.9.1` is reached only through `R/src/config/read.ts` (research R1); `K/tests/boundaries.test.ts`'s external-seam check must catch an import from anywhere else, never bypassed by convention.
+- **`contracts/src/tools.ts` is the one source of a tool's `replaySafe`/schema (research R11, corrected during this row's own tasks generation).** `record` cannot import `workers` (`checks/boundaries.json`: `workers` imports `record`, never the reverse) — if a task seems to need `record/src/config/*` to read anything from `workers/src/tools.ts` directly, stop: the fact belongs in `contracts`, not there.
+- **`kiln check config` (bare) stays reachable from the static `checks/index.ts` path and never imports `durable`/`lane`/`workers`, directly or transitively (research R2).** `kiln check model` and `kiln check config --apply` are dynamically imported CLI commands instead (research R3) — if a task seems to make the bare check pull in the durable library, stop: the design is wrong.
+- **A judge never silently downgrades (constitution II).** The judge-tier refusal (FR-010/011) happens inside `checkConfig` itself, before `--apply`'s `runCommand` is ever reached — never discovered later, mid-conversation.
+- **No new network egress beyond loopback (constitution VIII).** `ollama.com` stays out of `checks/network-allowlist.json`; nothing in any `kiln.config/` file can add an entry to it (FR-024) — only a reviewable code change to the allowlist check itself could.
+- **A model's `capabilities` field is a check's own recorded output, never hand-authored (FR-004).** If a task seems to let `models.yaml` assert a capability `kiln check model` did not confirm, stop.
+- **`unit.started`'s schema change is additive and versioned, never silent (research R13).** A v1→v2 bump needs a proven-lossless `upcast`/`downcast` pair, exactly like every other versioned catalog type — not a bare new field on the existing schema.
+- Every phase ends with a commit and a recorded checkpoint in `S/baseline.md`. Nothing here edits `specs/ROADMAP.md`: closing r17 is the human's Roadmap-gate move. `legacy/` is not touched.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: the fourth dependency, the fixture trees every later story's tests read, and the directories the design needs.
+
+- [ ] T001 Take the **"before"** readings and create `S/baseline.md`: Node/npm versions; `cd kiln && npm test`, `npm run proof`, `npm run check` exit codes, counts and seconds (r16's closing state, PR #9); `git rev-parse HEAD:legacy` and the hash of `specs/ROADMAP.md`.
+- [ ] T002 [P] Add `yaml@2.9.1` to `kiln/package.json` (exact pin, no range) and run `npm install` to regenerate `kiln/package-lock.json`; confirm the installed integrity hash matches research R1's confirmed value (`sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==`) and that `npm ls yaml` shows zero sub-dependencies.
+- [ ] T003 [P] `kiln/DEPENDENCIES.md`: add the fourth entry in the same format as the existing three (version, integrity, license `ISC`, why, reached-through: `record/src/config/read.ts` only). Read `kiln/packages/durable/tests/dependencies-record.test.ts` first and update any hardcoded "three dependencies" expectation to four — the test's own job is to keep this file equal to `package.json` and the lock, so it must agree with T002's change, not merely tolerate it.
+- [ ] T004 [P] `kiln/checks/boundaries.json`: add a fourth `externals` entry for `yaml`, `onlyIn: ["record"]`, mirroring the existing `pi-ai-workers` entry's shape exactly. Confirm `K/tests/boundaries.test.ts`'s seam-enforcement check catches an import of `yaml` from a file outside `record/` (a deliberately broken scratch import, reverted after confirming the failure).
+- [ ] T005 [P] Scaffold `R/src/config/` and `R/tests/config/` (no `config/` subtree exists in `record/` today).
+- [ ] T006 `CFG/` fixture tree at `kiln/fixtures/kiln.config-valid/`: the six real role files (data-model.md §1 — `architecture-critic.md`, `design-critic.md`, `code-reviewer.md`, `ui-reviewer.md`, `verifier.md`, `worker.md`), `tiers.yaml` (§2), `providers/ollama-local.yaml` (§3), `models.yaml` (§4, with `capabilities`/`checkedAt`/`checkedVersion` pre-seeded as if already checked, `checkedVersion` matching `version`). This tree is read by nearly every later test, per `quickstart.md`.
+- [ ] T007 [P] `kiln/fixtures/kiln.config-invalid/<case>/` trees, one per spec Edge Case: `judge-weak-tier/`, `judge-model-not-ready/`, `unknown-role-in-tiers/`, `duplicate-role/`, `bad-provider-type/`, `unreachable-provider/`, `schema-invalid-field/`, `hand-edited-capabilities/`, `secret-material/`, `cloud-tag-under-local-only/`, `vacuous-empty/`, `agent-version-not-bumped/` — each a copy of T006's valid tree with exactly one deliberate fault, named for the failure it proves.
+
+**Checkpoint**: `npm test` and `npm run check` unaffected (the new dependency and fixtures don't change any existing behavior yet); `npm ls yaml` resolves; `DEPENDENCIES.md`'s own equality test passes with four entries.
+
+---
+
+## Phase 2: Foundational (the parser, the schema validator, `checkConfig` itself — blocking)
+
+**Purpose**: everything every user story needs before anything reads `kiln.config/` for real. **No runtime behavior changes yet** — `workers/src/roster.ts` still exists and is still what a real step resolves against; this phase ends with the new machinery proven in isolation against T006/T007's fixtures.
+
+**⚠️ CRITICAL**: no user story work begins until the checkpoint at T018.
+
+- [ ] T008 [P] `C/src/tools.ts` (research R11, corrected during this row's own tasks generation): `TOOL_DECLS: Readonly<Record<ToolName, { replaySafe: boolean; schema: JsonSchema }>>` — the pure, no-I/O half of `W/src/tools.ts`'s existing two tool declarations (`read-file`, `write-file`), moved here specifically so `record` can validate a tool name without importing `workers` (a cycle `checks/boundaries.ts` would refuse). Tests `C/tests/tools.test.ts`: the two declarations' shape; `contracts`'s own `builtins: "none"` rule still holds (no `node:` import appears in this file).
+- [ ] T009 `W/src/tools.ts` reduced to the `run()` implementations only, importing `replaySafe`/`schema` from T008's `C/src/tools.ts` instead of declaring them a second time (depends on T008). Tests `W/tests/tools.test.ts` updated: same behavioral assertions as before, now also asserting `ToolDecl.replaySafe`/`schema` are referentially the values `contracts` exports, not a parallel copy.
+- [ ] T010 [P] `R/src/config/read.ts` (contracts/config-check.md): `readConfig(dir): ParsedConfig` — walks `kiln.config/`, parses `.yaml` files and `agents/*.md`'s frontmatter+body via `yaml@2.9.1`'s `parse`; throws a named `ConfigParseError` on malformed YAML/frontmatter, never a bare `SyntaxError` (depends on T002). Tests `R/tests/config/read.test.ts`: T006's valid fixture parses to data-model.md §5's exact shape; a scratch fixture with malformed YAML throws `ConfigParseError`.
+- [ ] T011 [P] `R/src/config/schema.ts`: `validateShape(parsed): Fault[]` (FR-002/003/004) — required fields per file kind, closed-object checks, a role's `role` field matching its filename stem, duplicate role names (`role-duplicate`), an unknown tool name resolved against T008's `C/src/tools.ts` (`unknown-tool`), a provider `type` other than `"ollama"` (`provider-type-unsupported`), a hand-edited `models.yaml` capability whose `checkedVersion` doesn't match a real event (treated as absent, R2 of config-check.md) (depends on T008, T010). Tests `R/tests/config/schema.test.ts`: one fixture from T007 per fault code, each producing exactly that code and naming the file/field.
+- [ ] T012 [P] `R/src/config/secrets.ts` (research R8): `findSecretLike(text): {pattern, line} | null` — the named heuristic list (a `credentials:`/`password:`/`token:`/`api_key:`/`secret:` key whose value isn't `keychain:<name>` or a `${...}` placeholder; a vendor key prefix; a long base64/hex-looking token). Tests `R/tests/config/secrets.test.ts`: each shape in the list is caught; `providers/ollama-local.yaml`'s legitimate `credentials: keychain:<name>` form is never flagged; the match itself never appears in the returned failure (the line number does, the value doesn't).
+- [ ] T013 [P] `R/src/config/locality.ts` (research R9): `localityOf(modelId): "local" | "remote"` — `remote` iff the id ends `:cloud` or `-cloud`, case-sensitive. Tests `R/tests/config/locality.test.ts`: the suffix cases and their near-misses (`:cloudy`, a mid-string `-cloud-`) resolve correctly.
+- [ ] T014 `R/src/config/judge-tier.ts` (research R7): `checkJudgeTier(parsed, flowRoster): Fault[]` — every role in `flowRoster.judges` (read from `C/src/flow/v2.ts`'s `v2.roster`, unchanged) must have a `tiers.yaml` entry of `strongest` (`judge-tier`), resolving to a model whose last recorded `capabilities.toolCalling` is `true` when the role declares tools (`judge-tier-model`) (depends on T010, T011). Tests `R/tests/config/judge-tier.test.ts`: T006's valid fixture passes for all five judges; `fixtures/kiln.config-invalid/judge-weak-tier/` and `judge-model-not-ready/` each fail with the right code, naming the role.
+- [ ] T015 `R/src/config/check.ts`: `checkConfig(dir): CheckResult & {parsed?: ParsedConfig}` (data-model.md §5, contracts/config-check.md) — the single entry point running T011/T012/T013/T014's checks in one pass over T010's parsed tree, returning every fault found (never stopping at the first); never-vacuous (`config-vacuous` on zero roles/tiers/models, FR-032); `parsed` present only when `ok: true` (depends on T010–T014). Tests `R/tests/config/check.test.ts`: T006's valid fixture passes with `parsed` present; each `fixtures/kiln.config-invalid/*` case (except `agent-version-not-bumped/` and `unreachable-provider/`, reserved for US6/US3) fails with its own named code and nothing else; `fixtures/kiln.config-invalid/vacuous-empty/` fails `config-vacuous`.
+- [ ] T016 [P] `K/config.ts` (thin wrapper, parallel to `K/record.ts`'s relationship to `R/src/replay.ts`) registering `checkConfig` in `K/index.ts`'s `CHECK_NAMES`/registry — no new boundary edge needed (`checks: imports: [contracts, record]` already covers it) (depends on T015). Tests: `K/tests/index.test.ts`'s existing "every registered check is reachable from bare `kiln check`" assertion now includes `config`; a new scratch test confirms `kiln check` (no durable/lane import anywhere in its static module graph) still resolves with `config` registered.
+- [ ] T017 [P] `kiln check boundaries` run manually against the finished Foundational tree (not a new test — a manual confirmation recorded in `S/notes.md`) that no file under `R/src/config/` imports `durable`, `lane`, or `workers`, directly or transitively.
+- [ ] T018 **Checkpoint**: `npm test` green (T008–T016's new unit-level tests, default tier, no Ollama required); `npm run check` six `PASS` (the new `config` subcommand included); commit; append to `S/baseline.md`.
+
+**Checkpoint**: `checkConfig` exists, is reachable from bare `kiln check config`, and is proven against every fixture — but nothing yet reads `kiln.config/` at runtime; `workers/src/roster.ts` is still what a real step uses.
+
+---
+
+## Phase 3: User Story 1 — a judge can never be configured weaker than the strongest model (Priority: P1)
+
+**Goal**: the row's own first acceptance line, proven exhaustively on top of Foundational's own machinery, with nothing new to build.
+
+**Independent Test**: write a `tiers.yaml` binding a built-in judge role to `standard` or `cheap`; run `kiln check config`; show it fails, names the role and the tier, and nothing applies.
+
+- [ ] T019 [P] [US1] Negative suite covering **all five** judges (Clarification confirmed during `/speckit-clarify`: `design-critic`/`ui-reviewer` are in scope, not just the three always-applicable ones) — `R/tests/config/judge-tier.test.ts` gains one case per judge role, each bound to `standard`, each failing `judge-tier` naming that exact role and tier (SC-001).
+- [ ] T020 [P] [US1] Acceptance Scenario 4: `fixtures/kiln.config-invalid/judge-model-not-ready/` (T007) — a judge bound to `strongest` whose resolved model's `models.yaml` entry has `capabilities.toolCalling: false` (or no `capabilities` at all) fails `judge-tier-model`, naming the missing capability, not just the tier name.
+- [ ] T021 [US1] CLI-level proof that a failing judge-tier check applies nothing: `CLI/tests/check-config.test.ts`, invoking the real `kiln check config --dir <fixture>` binary path (the bare dispatch T016 already registers) against `judge-weak-tier/`; confirm exit code non-zero, the failure named in stdout, and — since nothing is written in a bare check — no store or file is touched at all.
+- [ ] T022 [US1] **Checkpoint**: green; commit; `S/baseline.md`.
+
+**Checkpoint**: constitution II holds under the new file-backed source of truth, proven before `workers/src/roster.ts` is even touched.
+
+---
+
+## Phase 4: User Story 5 — an Ollama `:cloud` tag can never slip past local-only (Priority: P1)
+
+**Goal**: the row's own fifth acceptance line — equally cheap, equally already built in Foundational (T013), proven exhaustively here.
+
+**Independent Test**: add a `models.yaml` entry whose id carries `:cloud`/`-cloud`; run `kiln check config` under local-only; show it's refused by name; confirm the network allowlist excludes `ollama.com` regardless.
+
+- [ ] T023 [P] [US5] `fixtures/kiln.config-invalid/cloud-tag-under-local-only/` (T007): a `models.yaml` entry id ending `-cloud`, bound to a role in `tiers.yaml`; `checkConfig` refuses it `locality-remote-under-local-only`, naming the tag.
+- [ ] T024 [P] [US5] Acceptance Scenario 2 — locality reported independent of any check having run: `R/tests/config/locality.test.ts` gains a case calling `localityOf()` directly against the `:cloud` fixture's id with `checkConfig` never invoked at all; also exercised from `R/src/config/read.ts`'s catalog-listing path (whatever lists `models.yaml`'s entries for display) so a listing reports `remote` without a check.
+- [ ] T025 [US5] `K/tests/network-lint.test.ts` (or a new, small `R/tests/config/allowlist.test.ts`) confirms `checks/network-allowlist.json` has zero entries for `ollama.com`, both before and after every fixture change this row introduces, and that nothing in `R/src/config/`'s own source ever opens or writes that file (a source-scan assertion, matching `checks/lex.ts`'s own tokenizer, reused the way r16's T021 reused it for the no-subagent-tool proof) (FR-024).
+- [ ] T026 [US5] **Checkpoint**: green; commit; `S/baseline.md`.
+
+**Checkpoint**: a single string convention is provably the whole difference between "local" and "left the machine," and nothing in `kiln.config/` can touch the allowlist that backs it.
+
+---
+
+## Phase 5: User Story 2 — configuration lives in plain, checked files instead of code and environment variables (Priority: P1) 🎯 MVP
+
+**Goal**: `workers/src/roster.ts`'s `PROVISIONAL_ROSTER` and `cli/src/real-workers.ts`'s env-var-driven provider config are replaced wholesale by `kiln.config/`, resolved through `checkConfig`'s own parsed tree — the row's reason to exist.
+
+**Independent Test**: edit `kiln.config/agents/worker.md` and `kiln.config/tiers.yaml` with no code change; run `kiln check config`; start a factory; show the edited role's instructions and binding are what a real conversation actually uses.
+
+- [ ] T027 [US2] `W/src/config-roster.ts` (research R12, data-model.md §8): `bindConversationRole(role, flowRoster)` and `toolsFor(role)` with the **same call-site signature** `roster.ts`'s versions already have, resolving against `R/src/config`'s parsed, checked tree (read once per `kiln owner` process start) instead of `PROVISIONAL_ROSTER`. `timeoutMs` comes from a small, hardcoded `TIER_TIMEOUTS` table in this file (the spec names no per-role timeout field; inventing one is out of scope). `systemPrompt` is the role file's Markdown body, verbatim (depends on Foundational). Tests `W/tests/config-roster.test.ts`: resolution against T006's fixture matches every field data-model.md §1/§2 describes; an unknown role name throws, matching `roster.ts`'s old `UnknownRoleError` shape.
+- [ ] T028 [US2] `D/src/tasks/unit.ts`'s call site updated to import from `config-roster.ts` instead of `roster.ts` — no other change to the surrounding commit/checkpoint/lane-acquire/release shape (depends on T027). Tests: `D/tests/tasks/unit-worker.test.ts` re-run unchanged against the new resolver (a fake `WorkersApi` still stands in — this task only changes where the role name resolves, not the task's own shape).
+- [ ] T029 [US2] `CLI/src/real-workers.ts`: remove `KILN_OLLAMA_PORT`/`KILN_MODEL_BUDGET_BYTES` env-var reading (and `RealWorkersConfigError`/`parsePositiveInt`'s env-specific use, r16); read the Ollama port and residency budget from `kiln.config/providers/ollama-local.yaml` via `R/src/config`'s parsed tree instead (spec Provenance — this row's whole reason for existing). Tests `CLI/tests/real-workers.test.ts` rewritten: a `providers/ollama-local.yaml` naming a non-default port is what `createRealWorkers()` actually uses; a missing or malformed provider file fails by name, never silently defaulting.
+- [ ] T030 [US2] `kiln owner` startup (`CLI/src/gate-commands.ts`'s `ownerCommand`, via T029's `real-workers.ts`): refuses to start, by name, if `kiln.config/` is missing entirely (`config-directory-missing`) or if `checkConfig` against the current tree does not pass — never silently falling back to anything hardcoded (User Story 2 Acceptance Scenario 4). Tests `CLI/tests/owner-wiring.test.ts`: a store pointed at a directory with no `kiln.config/` fails by name before any lane/residency object is even constructed.
+- [ ] T031 [US2] **Delete `W/src/roster.ts` outright** — `PROVISIONAL_ROSTER`, `PROVISIONAL_JUDGES`, `isProvisionalJudge`, `UnknownRoleError` and the module itself, not kept alive beside T027's replacement (spec Provenance, FR-002's own "not a second, unused path"). Fix every r16 test/fixture that imported it (`grep -rln roster.ts packages/ fixtures/` first, to find them all) to use T006's `kiln.config/` fixture tree and `config-roster.ts` instead; confirm afterward with `grep -r PROVISIONAL_ROSTER packages/` finding nothing (depends on T027–T030 all resolving the same facts the deleted module used to).
+- [ ] T032 [US2] **Checkpoint**: `npm test` and `npm run proof` green with `roster.ts` gone; `kiln owner` against T006's fixture resolves `worker`'s system prompt from the real file (proven by editing the fixture's body text and re-running); commit; `S/baseline.md`.
+
+**Checkpoint**: nothing in the codebase hardcodes a role, a tier binding, or a provider's connection details any more — it all comes from files. **This is the MVP.**
+
+---
+
+## Phase 6: User Story 3 — the model catalog knows what a model can actually do (Priority: P1)
+
+**Goal**: `kiln check model <id>` makes a real round trip through r16's own `probe()`, recording exactly what a model supports — the data US1's judge-tier check has, until now, only read from a pre-seeded fixture.
+
+**Independent Test**: add a `models.yaml` entry naming an installed model; run `kiln check model <id>`; show the recorded result names each capability, confirmed against a real request; bump the pinned version and show the previous result isn't reused.
+
+- [ ] T033 [US3] `CLI/src/model-commands.ts` (contracts/model-check.md): `modelCheckCommand(args)` — resolve `id` against `models.yaml` (T010's `readConfig`, the same parser `kiln check config` uses); resolve the provider, refusing a `type` other than `ollama` here too; call `localityOf(id)` (T013), refusing a `:cloud`/`-cloud` id under local-only before any network call; create a `Residency` (`L/src/residency.ts`, unchanged) and call `probe(id)` for the real round trip; an unreachable model fails `model-unreachable` by name, never cached from an earlier run (depends on T013, T033's own earlier steps, and r16's existing `L/src/residency.ts`).
+- [ ] T034 [US3] `CLI/src/main.ts`: dynamic-import dispatch for `kiln check model` (research R3) — added exactly where `owner`/`gate`/`record`/`feature` already are, never reached through the static `checks/index.ts` path (depends on T033).
+- [ ] T035 [US3] `modelCheckCommand`'s commit path: `runCommand(s, key, "model.check", {modelId, version}, effect, actor)` where `effect` appends `model.checked` (needs T041's catalog entry from Phase 7 — **sequencing note**: build this task's commit call against a stub event type first if Phase 7 hasn't landed yet, or reorder Phase 6 after Phase 7's T041 if working strictly sequentially; the two are independent enough to parallelize across people but not across commits to the same file).
+- [ ] T036 [P] [US3] `CLI/tests/model-commands.test.ts` (live-model tier): a real round trip against the installed default model records `toolCalling`/`streaming`/`usageAccounting`/`contextWindow`, each confirmed, not guessed (FR-020); `fixtures/kiln.config-invalid/unreachable-provider/` (T007) fails `model-unreachable` naming the model and provider, with no caching from an earlier successful run (Edge Cases).
+- [ ] T037 [P] [US3] Version-bump invalidation (FR-021, User Story 3 Acceptance Scenario 3): edit `models.yaml`'s `version` field directly (no `--apply` needed — `model-commands.ts` reads the file, not the record, for this field); re-run `kiln check model` for the same id; confirm a fresh probe runs (the `runCommand` key, derived from `(modelId, version)`, naturally changed) rather than reusing the prior `capabilities`.
+- [ ] T038 [US3] **Checkpoint**: live-model tier green; US1's judge-tier check (T014) now reads a `models.yaml` entry whose `capabilities` came from a real T033 probe, not T006's pre-seeded fixture values — re-run T019–T020 once against a freshly-probed entry to confirm the two paths agree; commit; `S/baseline.md`.
+
+**Checkpoint**: a role's requirement and a model's real capability are checked against each other, not assumed — the data User Story 1 depends on is now measured, not seeded.
+
+---
+
+## Phase 7: User Story 4 — every configuration change is recorded and applies from the next step, never mid-step (Priority: P1)
+
+**Goal**: the row's own second acceptance line — `kiln.config/`'s files are editable, but only a checked, recorded, next-step-timed change ever takes effect.
+
+**Independent Test**: start a real step; change `tiers.yaml`'s binding for that role while it's in flight; show the in-flight step finishes under its starting binding and the next step reads the new one; read the record and find one event naming the file, actor, and before/after content.
+
+- [ ] T039 [US4] `C/src/events/catalog/config.ts` (research R5, data-model.md §7): `config.changed` and `agent.version_changed` catalog entries — closed schemas (`additionalProperties: false`), `before*` fields optional (a brand-new file has no "before"), reusing `builder.ts`'s existing `contentPair()` helper verbatim for `beforeRef`/`beforeDigest`/`afterRef`/`afterDigest`.
+- [ ] T040 [US4] A `kiln.config-blob/<sha256>` write-once document helper in `R/src/config/` (research R10, data-model.md §6): write-if-absent by content hash; never overwritten, never deleted.
+- [ ] T041 [US4] `CLI/src/config-commands.ts` (contracts/config-apply.md): `applyConfigChange(s, req)` — reads `req.file`'s current bytes, runs `checkConfig` against the **whole tree** (FR-031's all-or-nothing — a bundled change where only one file is valid applies neither), computes `afterDigest`, looks up the record (not the file) for a prior event on `req.file` to source `beforeRef`/`beforeDigest`, then calls `runCommand` with `kind = "agent.version_changed"` when `req.file` matches `agents/<role>.md` or `kind = "config.apply"` otherwise, writing T040's blob and appending the right event in the same commit (depends on T039, T040, T015).
+- [ ] T042 [US4] `CLI/src/main.ts`: wire `kiln check config --apply --by <actor> --store <dir>` — dynamically imported only for the `--apply` path (never the bare check, which stays on T016's static route) (depends on T041).
+- [ ] T043 [US4] Owner-side consumer: on a committed `config.changed`/`agent.version_changed`/`model.checked`, refresh the owner's in-memory `ParsedConfig` in the same commit the event lands in (the transactional-backbone shape r15 already built, reused unmodified) — this is what makes "the next step sees it" exact rather than eventually consistent (depends on T027, T041).
+- [ ] T044 [P] [US4] `CLI/tests/config-commands.test.ts`: `--apply`'s happy path commits exactly one event naming the file, actor, and before/after content (FR-040); a repeated `--apply` of identical content is a `runCommand` `"repeat"` no-op, not a second event; two different edits racing the same key are refused `"key-conflict"`; a failing `checkConfig` (any `fixtures/kiln.config-invalid/*` case) applies nothing — no event, no blob write (FR-030/031).
+- [ ] T045 [P] [US4] `R/tests/config/apply-timing.test.ts`: a real step is started (r16's own fixture walk machinery); while in flight, `tiers.yaml`'s binding for that role is changed and applied; the in-flight step's own outcome is unaffected (resolved at start, per T027's "read once per process start, refreshed only on commit" shape); the **next** step using that role resolves the new binding (FR-041).
+- [ ] T046 [US4] A thin read proving every past version is reconstructable (FR-042, quickstart §4's last line) — reusing `kiln record show`-style reading, no new CLI verb: walk every `config.changed`/`agent.version_changed` event naming one file, in order, resolving each `afterRef` against T040's blob store.
+- [ ] T047 [US4] **Checkpoint**: green; commit; `S/baseline.md`.
+
+**Checkpoint**: a configuration change is checked, recorded with before/after, and never alters a step already running — the general principle (K4) every later row that touches configuration inherits.
+
+---
+
+## Phase 8: User Story 6 — old role versions are kept forever, and every step records which one it ran (Priority: P2)
+
+**Goal**: the row's own acceptance does not fully hold without this — a later question ("why did this step behave this way three weeks ago?") must be answerable from the record alone.
+
+**Independent Test**: run a step with `agents/worker.md` at version 1; bump it to version 2; run another step; read both steps' records and show each names the exact version it ran, and version 1's content is still readable.
+
+- [ ] T048 [US6] `R/src/config/schema.ts` gains the R6 refusal: an `agents/<role>.md` edit whose content changed but `version` did not is refused `agent-version-not-bumped` — the role file is accepted only unchanged, or changed-with-a-bump, never silently either way (depends on T011). Tests: `fixtures/kiln.config-invalid/agent-version-not-bumped/` (T007) fails with this exact code, naming the file.
+- [ ] T049 [US6] `C/src/events/catalog/builder.ts`: add `intOrNull: JsonSchema` alongside the existing `strOrNull` (research R13) — the same `oneOf` shape, for the integer case.
+- [ ] T050 [US6] `C/src/events/catalog/unit.ts`: bump `unit.started` to catalog schema version 2, adding `roleVersion: int | null` (required key; `null` only on an upcasted pre-r17 event); `upcast[1]` sets `roleVersion: null`; `downcast[2]` strips it back to a true v1 shape (research R13, depends on T049). Tests: `C/tests/events/catalog.test.ts` (or wherever the existing upcaster-losslessness proof lives) gains `unit.started`'s round trip, proving `downcast(upcast(v1Event)) === v1Event`.
+- [ ] T051 [US6] `D/src/tasks/unit.ts`: a role-bound step's `unit.started` commit now carries `roleVersion` — the resolved `agents/<role>.md`'s own `version` field, read from `config-roster.ts`'s already-parsed entry (T027), never re-derived (depends on T027, T050).
+- [ ] T052 [P] [US6] `D/tests/proof/config-version-replay.proof.test.ts`: a step runs with `agents/worker.md` at version 1; the file is edited and bumped to 2 (via `--apply`, T041); another step runs; reading both steps' records back shows each names the exact version it ran, and version 1's content is still readable via T040's blob, byte for byte, even though the file on disk now shows version 2 (quickstart §6).
+- [ ] T053 [US6] **Checkpoint**: green; commit; `S/baseline.md`.
+
+**Checkpoint**: the row's own acceptance line is fully true — every step's behavior is traceable to the exact instruction text that produced it.
+
+---
+
+## Phase 9: Polish
+
+**Purpose**: the guardrails, the documents, the mutations, and the fresh-clone proof that the row is really there.
+
+- [ ] T054 `npm run check` still six `PASS` (the new `config` subcommand included); `kiln/DEPENDENCIES.md`'s equality test passes with `yaml@2.9.1` as the fourth, confirmed entry.
+- [ ] T055 [P] Run `S/quickstart.md`'s seven scenarios end to end, ideally from a fresh clone (`git clone`, `cd kiln && npm ci`); record the outcome — including which ran live against Ollama versus printed a named skip — in `S/baseline.md`.
+- [ ] T056 [P] Documents: `R/kiln.json`, `W/kiln.json`, `CLI/kiln.json`, `K/kiln.json`, `C/kiln.json` responsibilities brought up to date (the new `config/`/`tools.ts` content, `roster.ts`'s deletion); `S/overview.md` (the design as built) and `S/implementation-report.md` — including the import-cycle correction (research R11, found during tasks generation) and any sequencing note from T035.
+- [ ] T057 Mutation checks via `T/tools/mutate.ts` on a committed tree: `checkConfig` skipping the judge-tier check; skipping the secrets scan; skipping the `:cloud` rule; `applyConfigChange` committing without running `checkConfig` first; the `agent-version-not-bumped` refusal skipped; `unit.started`'s `upcast`/`downcast` pair silently dropping `roleVersion`. Each must be **caught** by a named test; record in `S/notes.md`.
+- [ ] T058 [P] Re-run every r16 kill-point proof (`worker-replay.proof.test.ts`, `real-worker-walk-kill.proof.test.ts`) confirming they still pass with roles and models resolved from `kiln.config/` instead of the deleted `PROVISIONAL_ROSTER` (SC-006).
+- [ ] T059 Final guardrails: `git diff main -- legacy` empty; `legacy/` tree id unchanged from T001; `specs/ROADMAP.md` hash unchanged from T001; `npm run check` six `PASS`; then the code review before the PR.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase dependencies
+
+- **Setup (1)**: none, but T002's dependency and T006/T007's fixtures are what every later phase's tests read.
+- **Foundational (2)**: after Setup; blocks everything. T008 first (T009 needs it); T010, T012, T013 are independent files and run in parallel once T002 lands; T011 needs T008+T010; T014 needs T010+T011; T015 needs T010–T014; T016 needs T015.
+- **US1 (3)** after Foundational only — it needs T014/T015, nothing from US2 onward.
+- **US5 (4)** after Foundational only — it needs T013/T015, independent of US1 (can run in parallel with Phase 3 by a second person).
+- **US2 (5)** after Foundational — needs T010–T016's parsed/checked tree to resolve against; does not need US1 or US5's tests, only their shared Foundational dependency.
+- **US3 (6)** after US2 (T027's resolver must exist for "a role's requirement checked against a model's real capability" to mean anything) and after Foundational's T013 (locality).
+- **US4 (7)** after US2 (T027) and Foundational (T015); independent of US3's own tests, though T035's commit call benefits from US4's T039 landing first (noted as a sequencing caveat in T035 itself).
+- **US6 (8)** after US4 (T039–T041's event/blob mechanism) and US2 (T027, to resolve `roleVersion` from).
+- **Polish (9)** after US6.
+
+### Within each story
+
+Tests ride with the code they judge; negative and weakened variants land in the same phase as the behavior they attack, so `npm run check` and the default tier are green at every commit, never because nobody tried to break them.
+
+### Parallel opportunities
+
+- Setup: T002, T003, T004, T005 together once started; T006 before T007 (T007's fixtures are copies of T006's).
+- Foundational: T010, T012, T013 together (after T002); T008 can start immediately, in parallel with those three.
+- US1: T019, T020 together.
+- US5: T023, T024 together; T025 alongside both.
+- US2: can proceed in parallel with US1/US5 (different files) by a second person, once Foundational's checkpoint (T018) is reached.
+- US3: T036, T037 together, after T033–T035.
+- US4: T044, T045 together, after T039–T043.
+- US6: T052 alongside T048–T051's own tests.
+- Polish: T055, T056, T058 together.
+
+---
+
+## Parallel example: Foundational
+
+```bash
+# Launch together once T002 (the yaml dependency) lands:
+Task: "C/src/tools.ts — TOOL_DECLS, moved out of workers (T008)"
+Task: "R/src/config/read.ts — readConfig, ConfigParseError (T010)"
+Task: "R/src/config/secrets.ts — findSecretLike (T012)"
+Task: "R/src/config/locality.ts — localityOf (T013)"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP first (Foundational + US1 + US2)
+
+1. Setup, then Foundational → `checkConfig` exists, proven against every fixture in isolation (**T018**).
+2. US1 → constitution II proven cheap, no new production code. US2 → the big mechanism: `roster.ts` deleted, a real step resolves from files (**T032**, the MVP).
+3. **Stop and validate**: `npm test`/`npm run proof` green; a real `kiln owner` resolves a role's instructions from an edited file. This alone is the row's own central claim, shippable on its own.
+
+### Incremental delivery
+
+4. US5 (the `:cloud` guard) can land any time after Foundational, in parallel with US1 or US2.
+5. US3 (the model catalog's real probe) → US4 (applying + recording a change) → US6 (version history) — each genuinely needs the previous story's own mechanism, not just Foundational.
+6. Polish.
+7. Each phase's checkpoint re-runs the whole default tier; the live-model tier runs wherever Ollama is actually available.
+
+### Stop conditions
+
+- If a task needs `record/` to import `workers/`, stop: the fact belongs in `contracts` (research R11) — this was found and fixed once already, during this row's own tasks generation; don't reintroduce it.
+- If a task needs the bare `kiln check config` dispatch to import `durable`/`lane`, stop: that is exactly what `kiln check model`/`--apply`'s dynamic-import split (research R2/R3) exists to prevent.
+- If a task needs `models.yaml`'s `capabilities` field to be writable by hand, stop: FR-004 forbids it structurally, not by convention.
+- If a task needs a bare new field on `unit.started` without a version bump, stop: research R13's `upcast`/`downcast` discipline applies to every change here, not just this row's own first one.
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies.
+- [Story] maps a task to a user story for traceability.
+- Commit after each task or logical group; stop at any checkpoint to validate a story independently.
+- Same-file sequencing: `R/src/config/schema.ts` is touched by T011 and T048 (sequential); `C/src/events/catalog/unit.ts` by T050 alone but depends on T049; `CLI/src/config-commands.ts` by T041 alone; `D/src/tasks/unit.ts` by T028 and T051 (sequential).
+- Avoid: vague tasks, same-file conflicts beyond those listed above, and treating US3/US4/US6 as independently startable before US2 is done.
