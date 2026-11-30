@@ -10,7 +10,7 @@ On disk, YAML frontmatter plus a Markdown body (the system prompt, verbatim):
 ---
 role: worker
 kind: work                      # work | judge | planner | keeper | researcher (concept §6.1; this row only emits work/judge)
-tools: [read-file, write-file]  # names only — replaySafe comes from workers/src/tools.ts (R11), never repeated here
+tools: [read-file, write-file]  # names only — replaySafe comes from contracts/src/tools.ts (R11, moved there so record can check it without an import cycle), never repeated here
 judges_gate: null                # null for a producer; a gate key (e.g. "6-review") for a judge
 version: 1
 ---
@@ -23,7 +23,7 @@ Parsed shape (`record/src/config/read.ts`):
 interface RoleFile {
   role: string;                         // must equal the filename stem (agents/<role>.md) — mismatch is refused by name
   kind: "work" | "judge" | "planner" | "keeper" | "researcher";
-  tools: string[];                       // resolved against workers/src/tools.ts; an unknown name is refused (R11)
+  tools: string[];                       // resolved against contracts/src/tools.ts's TOOL_DECLS (R11 — moved out of workers/src/tools.ts so record can import it without a cycle); an unknown name is refused
   judgesGate: string | null;             // a gate key from contracts/src/flow/v2.ts, or null
   version: number;                       // >= 1; required (Edge Cases); never inferred or defaulted
   systemPrompt: string;                   // the body, verbatim

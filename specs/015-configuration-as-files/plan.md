@@ -93,7 +93,8 @@ kiln.config/                        # NEW — the configuration tree itself, a s
 └── models.yaml
 
 kiln/packages/
-├── contracts/src/                  # unchanged except re-exporting what record/src/config needs (Tier, isJudge, flow roster — already exported)
+├── contracts/src/
+│   └── tools.ts                     # NEW — TOOL_DECLS (name, replaySafe, schema): moved out of workers/src/tools.ts (R11) so record/src/config can check an unknown tool name without workers→record→workers cycling
 ├── record/src/
 │   └── config/                     # NEW — pure, offline: parses and validates kiln.config/, zero durable/lane import
 │       ├── read.ts                   # walks kiln.config/, parses .yaml (yaml@2.9.1) and agents/*.md frontmatter+body
@@ -109,7 +110,7 @@ kiln/packages/
 ├── workers/src/
 │   ├── roster.ts                     # DELETED — this row's whole reason to exist (spec Provenance)
 │   ├── config-roster.ts              # NEW — resolveRole()/bindConversationRole() against record/src/config's parsed tree, replacing roster.ts's provisional table
-│   ├── tools.ts                      # extended: per-tool replaySafe now comes from a role's agents/<role>.md tool list, not a hand-written constant
+│   ├── tools.ts                      # reduced to run() implementations only; replaySafe/schema re-exported from contracts/src/tools.ts (R11), not declared here a second time
 │   └── provider.ts                   # unchanged — still the one real pi-ai call site
 └── cli/src/
     ├── config-commands.ts           # NEW — `kiln check config [--apply --by <actor>]`: dynamically imported only when --apply needs runCommand; the bare check is registered in checks/index.ts

@@ -34,7 +34,7 @@ function checkConfig(dir: string): CheckResult & { parsed?: ParsedConfig };     
 
 ## What `checkConfig` validates, in one pass, before anything applies (FR-030)
 
-1. Every role file's shape (FR-002): `kind`, `tools` (each name resolved against `workers/src/tools.ts`'s `TOOLS`, R11 — an unknown name fails `unknown-tool`), `judgesGate`, `version` (present, integer ≥ 1 — absent fails `role-version-missing`).
+1. Every role file's shape (FR-002): `kind`, `tools` (each name resolved against `contracts/src/tools.ts`'s `TOOL_DECLS`, R11 — moved there from `workers/src/tools.ts` specifically so `record` can check it without the import cycle `checks/boundaries.ts` would otherwise refuse; an unknown name fails `unknown-tool`), `judgesGate`, `version` (present, integer ≥ 1 — absent fails `role-version-missing`).
 2. A role file's `role` field matches its own filename stem; two files naming the same role (a case/whitespace variant or a genuine duplicate) fail `role-duplicate` (Edge Cases).
 3. Every provider file's `type` (FR-003): anything but `"ollama"` fails `provider-type-unsupported`, naming the value.
 4. Every model entry's shape (FR-004): a hand-authored `capabilities` block whose `checkedVersion` does not match a real prior `model.checked` event is indistinguishable from this check's point of view from one that was never checked — treated identically (absent), never trusted. (The record, not the file, is what `model.checked` actually proves; the file is a cache a person could in principle hand-edit, which is exactly why `checkedVersion` must match the entry's own `version` field for the cached value to be used at all.)
