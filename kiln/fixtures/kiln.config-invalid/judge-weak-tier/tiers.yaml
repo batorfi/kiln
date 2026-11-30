@@ -1,0 +1,6 @@
+architecture-critic: standard
+design-critic: strongest
+code-reviewer: strongest
+ui-reviewer: strongest
+verifier: strongest
+worker: standard

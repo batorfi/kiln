@@ -1,0 +1,109 @@
+// `record/src/config/schema.ts` (r17, T011, contracts/config-check.md, FR-002/003/004): shape validation over an
+// already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
+// names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
+import { isKnownTool } from "#contracts/tools.ts";
+import type { ModelEntry, ParsedConfig, ProviderFile, RoleFile } from "./read.ts";
+
+export interface Fault {
+  code: string;
+  detail: string;
+  file?: string;
+}
+
+const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
+const PROVIDER_TYPES = new Set(["ollama"]);
+
+function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
+  if (typeof r.role !== "string" || r.role.trim() === "") {
+    faults.push({ code: "role-field-missing", file: r.file, detail: `${r.file}: no non-empty "role" field` });
+    return;
+  }
+  if (r.role !== stem) {
+    faults.push({ code: "role-name-mismatch", file: r.file, detail: `${r.file}: declares role "${r.role}", but the filename stem is "${stem}"` });
+  }
+  if (typeof r.kind !== "string" || !ROLE_KINDS.has(r.kind)) {
+    faults.push({ code: "role-kind-invalid", file: r.file, detail: `${r.file}: "kind" must be one of ${[...ROLE_KINDS].join(", ")}, got ${JSON.stringify(r.kind)}` });
+  }
+  if (!Array.isArray(r.tools)) {
+    faults.push({ code: "role-tools-invalid", file: r.file, detail: `${r.file}: "tools" must be a list of tool names, got ${JSON.stringify(r.tools)}` });
+  } else {
+    for (const t of r.tools) {
+      if (typeof t !== "string" || !isKnownTool(t)) {
+        faults.push({ code: "unknown-tool", file: r.file, detail: `${r.file}: names tool "${String(t)}", which is not declared in contracts/src/tools.ts` });
+      }
+    }
+  }
+  if (r.judgesGate !== null && typeof r.judgesGate !== "string") {
+    faults.push({ code: "role-judges-gate-invalid", file: r.file, detail: `${r.file}: "judges_gate" must be a gate key string or null, got ${JSON.stringify(r.judgesGate)}` });
+  }
+  if (typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1) {
+    faults.push({ code: "role-version-missing", file: r.file, detail: `${r.file}: "version" must be an integer >= 1, got ${JSON.stringify(r.version)}` });
+  }
+}
+
+function checkDuplicateRoleNames(roles: ParsedConfig["roles"], faults: Fault[]): void {
+  const byRoleName = new Map<string, string[]>();
+  for (const [stem, r] of roles) {
+    if (typeof r.role !== "string") continue; // already faulted above
+    const key = r.role.trim().toLowerCase();
+    byRoleName.set(key, [...(byRoleName.get(key) ?? []), stem]);
+  }
+  for (const [name, stems] of byRoleName) {
+    if (stems.length > 1) {
+      faults.push({ code: "role-duplicate", detail: `role "${name}" is declared by more than one file: ${stems.map((s) => `agents/${s}.md`).join(", ")}` });
+    }
+  }
+}
+
+function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
+  if (typeof p.type !== "string" || !PROVIDER_TYPES.has(p.type)) {
+    faults.push({ code: "provider-type-unsupported", file: p.file, detail: `${p.file}: provider "${name}" has type ${JSON.stringify(p.type)}; only "ollama" is supported this row` });
+  }
+  if (typeof p.endpoint !== "string" || p.endpoint.trim() === "") {
+    faults.push({ code: "provider-endpoint-invalid", file: p.file, detail: `${p.file}: provider "${name}" has no non-empty "endpoint"` });
+  }
+}
+
+/** A hand-edited capabilities block is trusted only when checkedVersion matches the entry's own pinned version —
+ * otherwise it is indistinguishable from one that was never checked, and MUST be treated as absent (FR-004). */
+export function hasTrustedCapabilities(m: ModelEntry): boolean {
+  if (!m.capabilities) return false;
+  return m.capabilities.checkedVersion === m.version;
+}
+
+function checkModel(id: string, m: ModelEntry, faults: Fault[]): void {
+  if (typeof m.provider !== "string" || m.provider.trim() === "") {
+    faults.push({ code: "model-provider-missing", file: m.file, detail: `${m.file}: model "${id}" has no non-empty "provider"` });
+  }
+  if (typeof m.family !== "string" || m.family.trim() === "") {
+    faults.push({ code: "model-family-missing", file: m.file, detail: `${m.file}: model "${id}" has no non-empty "family"` });
+  }
+  if (typeof m.version !== "string" || m.version.trim() === "") {
+    faults.push({ code: "model-version-missing", file: m.file, detail: `${m.file}: model "${id}" has no non-empty pinned "version"` });
+  }
+  if (typeof m.tier !== "string") {
+    faults.push({ code: "model-tier-missing", file: m.file, detail: `${m.file}: model "${id}" has no "tier"` });
+  }
+}
+
+/** An unknown role named in tiers.yaml (Edge Cases): refused by name, never silently ignored. */
+function checkTiersReferToRealRoles(parsed: ParsedConfig, faults: Fault[]): void {
+  for (const roleName of Object.keys(parsed.tiers)) {
+    const hasRole = [...parsed.roles.values()].some((r) => r.role === roleName);
+    if (!hasRole) {
+      faults.push({ code: "unknown-role-in-tiers", file: parsed.tiersFile, detail: `${parsed.tiersFile}: binds "${roleName}", which has no agents/${roleName}.md file` });
+    }
+  }
+}
+
+/** Validates the shape of everything readConfig parsed. Pure; makes no network call, imports nothing from
+ * durable/lane/workers (R2). Returns every fault found — never stops at the first. */
+export function validateShape(parsed: ParsedConfig): Fault[] {
+  const faults: Fault[] = [];
+  for (const [stem, r] of parsed.roles) checkRole(stem, r, faults);
+  checkDuplicateRoleNames(parsed.roles, faults);
+  checkTiersReferToRealRoles(parsed, faults);
+  for (const [name, p] of parsed.providers) checkProvider(name, p, faults);
+  for (const [id, m] of parsed.models) checkModel(id, m, faults);
+  return faults;
+}

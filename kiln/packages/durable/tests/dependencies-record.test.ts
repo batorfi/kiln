@@ -44,7 +44,7 @@ const lock = JSON.parse(read("package-lock.json")).packages as Record<string, { 
 const record = parseRecord(read("DEPENDENCIES.md"));
 
 test("DEPENDENCIES.md equals package.json and the lock: every dependency, its exact version and its integrity", () => {
-  assert.ok(Object.keys(pkg.dependencies).length >= 3, "the scan saw the three dependencies (not vacuous)");
+  assert.ok(Object.keys(pkg.dependencies).length >= 3, "the scan saw at least the three original dependencies (not vacuous)");
   assert.deepEqual(compare(pkg.dependencies, lock, record), []);
 });
 
@@ -83,6 +83,6 @@ test("the statements that kiln/ has no dependency or nothing to install are gone
   for (const [file, text] of [["package.json", read("package.json")], ["README.md", readme()]] as const) {
     assert.doesNotMatch(text, old, `${file} still says kiln/ has nothing to install`);
   }
-  assert.match(pkg.description, /three pinned dependencies/i);
+  assert.match(pkg.description, /four pinned dependencies/i);
   assert.match(readme(), /\^22\.19\.0 \|\| >=24\.1\.0/);
 });

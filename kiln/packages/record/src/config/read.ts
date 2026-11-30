@@ -1,0 +1,171 @@
+// `record/src/config/read.ts` (r17, T010, research R1/R2, contracts/config-check.md, data-model.md §1-5): walks
+// `kiln.config/` and parses it into a `ParsedConfig` — the one place `yaml` is imported (DEPENDENCIES.md's seam).
+// Pure: reads files, parses text, throws a named error on malformed input. No network, no `durable`/`lane`/`workers`.
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join, basename } from "node:path";
+import { parse as parseYaml } from "yaml";
+
+export class ConfigParseError extends Error {
+  override name = "ConfigParseError";
+}
+
+export type Tier = "strongest" | "standard" | "cheap" | "per-task";
+export type RoleKind = "work" | "judge" | "planner" | "keeper" | "researcher";
+
+export interface RoleFile {
+  /** The role name declared in frontmatter — may or may not match the filename stem; schema.ts checks that. */
+  role: unknown;
+  kind: unknown;
+  tools: unknown;
+  judgesGate: unknown;
+  version: unknown;
+  systemPrompt: string;
+  /** The file this role was read from, relative to kiln.config/ — for a failure to name. */
+  file: string;
+}
+
+export interface ProviderFile {
+  type: unknown;
+  endpoint: unknown;
+  residency: unknown;
+  file: string;
+}
+
+export interface ModelCapabilities {
+  toolCalling: unknown;
+  streaming: unknown;
+  usageAccounting: unknown;
+  contextWindow: unknown;
+  checkedAt: unknown;
+  checkedVersion: unknown;
+}
+
+export interface ModelEntry {
+  id: unknown;
+  provider: unknown;
+  family: unknown;
+  version: unknown;
+  /** Which tiers.yaml binding this model serves — a judgment call (notes.md): data-model.md's own ModelEntry
+   * shape named no field for tier resolution, but judge-tier.ts's job ("resolve the model `strongest` points
+   * to") needs one, purely offline, so it has to live here. One model entry per tier, this row. */
+  tier: unknown;
+  capabilities?: ModelCapabilities;
+  file: string;
+}
+
+export interface ParsedConfig {
+  roles: Map<string, RoleFile>;
+  tiers: Record<string, unknown>;
+  tiersFile: string;
+  providers: Map<string, ProviderFile>;
+  models: Map<string, ModelEntry>;
+  modelsFile: string;
+}
+
+function parseYamlNamed(file: string, text: string): unknown {
+  try {
+    return parseYaml(text);
+  } catch (e) {
+    throw new ConfigParseError(`${file}: not valid YAML: ${(e as Error).message}`);
+  }
+}
+
+/** Splits `---\n<frontmatter>\n---\n<body>` — throws ConfigParseError if the file isn't frontmatter-shaped. */
+function splitFrontmatter(file: string, text: string): { frontmatter: string; body: string } {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  if (!m) throw new ConfigParseError(`${file}: expected YAML frontmatter between --- markers, followed by the role's instructions`);
+  return { frontmatter: m[1], body: m[2] };
+}
+
+function readRoleFile(dir: string, name: string): RoleFile {
+  const rel = join("agents", name);
+  const text = readFileSync(join(dir, rel), "utf8");
+  const { frontmatter, body } = splitFrontmatter(rel, text);
+  const fm = parseYamlNamed(rel, frontmatter);
+  if (typeof fm !== "object" || fm === null || Array.isArray(fm)) throw new ConfigParseError(`${rel}: frontmatter is not a YAML mapping`);
+  const f = fm as Record<string, unknown>;
+  return {
+    role: f.role,
+    kind: f.kind,
+    tools: f.tools,
+    judgesGate: f.judges_gate ?? null,
+    version: f.version,
+    systemPrompt: body.trim(),
+    file: rel,
+  };
+}
+
+function readRoles(dir: string): Map<string, RoleFile> {
+  const agentsDir = join(dir, "agents");
+  const out = new Map<string, RoleFile>();
+  if (!existsSync(agentsDir)) return out;
+  for (const name of readdirSync(agentsDir)) {
+    if (!name.endsWith(".md")) continue;
+    const role = readRoleFile(dir, name);
+    const stem = basename(name, ".md");
+    // Keyed by filename stem, not the declared role field: two files can claim the same role field (a real
+    // duplicate), and schema.ts's job is to refuse that — read.ts must not silently let the second overwrite
+    // the first in this map, or the duplicate becomes invisible before it can be checked.
+    out.set(stem, role);
+  }
+  return out;
+}
+
+function readProviders(dir: string): Map<string, ProviderFile> {
+  const providersDir = join(dir, "providers");
+  const out = new Map<string, ProviderFile>();
+  if (!existsSync(providersDir)) return out;
+  for (const name of readdirSync(providersDir)) {
+    if (!name.endsWith(".yaml") && !name.endsWith(".yml")) continue;
+    const rel = join("providers", name);
+    const parsed = parseYamlNamed(rel, readFileSync(join(dir, rel), "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: not a YAML mapping`);
+    const p = parsed as Record<string, unknown>;
+    out.set(basename(name).replace(/\.ya?ml$/, ""), { type: p.type, endpoint: p.endpoint, residency: p.residency, file: rel });
+  }
+  return out;
+}
+
+function readModels(dir: string): { models: Map<string, ModelEntry>; file: string } {
+  const rel = "models.yaml";
+  const path = join(dir, rel);
+  const out = new Map<string, ModelEntry>();
+  if (!existsSync(path)) return { models: out, file: rel };
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (!Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML list of model entries`);
+  for (const entry of parsed) {
+    if (typeof entry !== "object" || entry === null) throw new ConfigParseError(`${rel}: a model entry must be a YAML mapping`);
+    const m = entry as Record<string, unknown>;
+    const id = typeof m.id === "string" ? m.id : undefined;
+    if (id === undefined) throw new ConfigParseError(`${rel}: a model entry has no string "id"`);
+    out.set(id, {
+      id: m.id,
+      provider: m.provider,
+      family: m.family,
+      version: m.version,
+      tier: m.tier,
+      capabilities: m.capabilities as ModelCapabilities | undefined,
+      file: rel,
+    });
+  }
+  return { models: out, file: rel };
+}
+
+function readTiers(dir: string): { tiers: Record<string, unknown>; file: string } {
+  const rel = "tiers.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return { tiers: {}, file: rel };
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping of role name to tier`);
+  return { tiers: parsed as Record<string, unknown>, file: rel };
+}
+
+/** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
+ * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
+export function readConfig(dir: string): ParsedConfig {
+  const roles = readRoles(dir);
+  const { tiers, file: tiersFile } = readTiers(dir);
+  const providers = readProviders(dir);
+  const { models, file: modelsFile } = readModels(dir);
+  return { roles, tiers, tiersFile, providers, models, modelsFile };
+}

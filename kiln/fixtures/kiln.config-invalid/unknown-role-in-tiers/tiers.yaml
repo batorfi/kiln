@@ -1,0 +1,8 @@
+architecture-critic: strongest
+design-critic: strongest
+code-reviewer: strongest
+ui-reviewer: strongest
+verifier: strongest
+worker: standard
+
+nonexistent-role: standard

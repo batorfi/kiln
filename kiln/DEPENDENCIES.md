@@ -1,6 +1,6 @@
 # Dependencies — the recorded decision
 
-`kiln/` began (r12) with **no runtime dependency**. Row r13 admits three, as a deliberate and recorded decision (constitution, *Dependencies*): each is pinned to an exact version, locked by the committed `package-lock.json`, reached through **one seam** (`packages/durable/src/library/`), and described here. `packages/durable/tests/dependencies-record.test.ts` keeps this file equal to `package.json` and the lock: a dependency missing here, or a version or integrity that differs, fails the suite by name.
+`kiln/` began (r12) with **no runtime dependency**. Row r13 admits three, as a deliberate and recorded decision (constitution, *Dependencies*): each is pinned to an exact version, locked by the committed `package-lock.json`, reached through **one seam** (`packages/durable/src/library/`), and described here. Row r17 admits a fourth, `yaml`, through its own seam (`packages/record/src/config/`) — `kiln.config/`'s files are plain YAML and Markdown-with-YAML-frontmatter, and this is the only way to parse them. `packages/durable/tests/dependencies-record.test.ts` keeps this file equal to `package.json` and the lock: a dependency missing here, or a version or integrity that differs, fails the suite by name.
 
 **Install:** `cd kiln && npm ci` — the one network act. (`npm test` and `npm run check` need nothing else; neither makes a network call.) The install is large (91 packages, ≈ 112 MB) because the runtime's model-provider SDKs come with it; they are present on disk and **unreachable**: KILN registers no provider, and `kiln check network` still scans every KILN source file.
 
@@ -29,6 +29,14 @@
 - **Licence:** MIT
 - **Why:** the runtime's execution context (`BACKGROUND_CONTEXT`) that every call into it carries.
 - **Reached through:** `packages/durable/src/library/open.ts`.
+
+### `yaml`
+
+- **Version:** `2.9.1`
+- **Integrity:** `sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==`
+- **Licence:** ISC
+- **Why:** `kiln.config/`'s role files, tier map, provider files and model catalog (r17) are plain YAML, and `agents/*.md`'s frontmatter is YAML between `---` markers — this is the only way to parse either without hand-rolling a YAML subset. Chosen over `js-yaml` (research R1 of `specs/015-configuration-as-files/research.md`): `yaml@2.9.1` has **zero** sub-dependencies of its own (confirmed: no `dependencies` field in its installed `package.json` or its `package-lock.json` entry), where `js-yaml` carries one (`argparse`, for a CLI this project never uses) — fewer transitive packages for the same job, matching this file's own "one seam per dependency" rigor extended to "fewest transitive packages."
+- **Reached through:** `packages/record/src/config/read.ts` only. `kiln check boundaries` refuses any other import.
 
 ## Node's built-in SQLite — an accepted risk
 

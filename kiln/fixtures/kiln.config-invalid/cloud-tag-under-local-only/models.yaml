@@ -1,0 +1,26 @@
+# cloud-tag-under-local-only (T007): the standard-tier entry's id carries Ollama's own `-cloud` suffix —
+# must be reported locality "remote" and refused under this workshop's local-only policy (FR-023).
+- id: gemma4:12b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  tier: strongest
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+- id: gemma4:4b-cloud
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  tier: standard
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"

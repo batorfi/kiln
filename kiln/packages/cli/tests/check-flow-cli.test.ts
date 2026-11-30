@@ -16,6 +16,7 @@ function withCopy<T>(edit: (kiln: string) => void, fn: (kiln: string) => T): T {
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") });
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml — the CLI needs it resolvable even in this lightweight scratch copy
     edit(kiln);
     return fn(kiln);
   } finally {
@@ -30,10 +31,10 @@ test("kiln check flow on the real tree exits 0, says PASS, and says how many gat
   assert.match(r.stdout, /^note: 12 gates examined$/m);
 });
 
-test("kiln check (all of them) prints FIVE PASS lines, flow and record among them", () => {
+test("kiln check (all of them) prints SIX PASS lines, flow and record among them", () => {
   const r = cli(kilnDir);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual([...r.stdout.matchAll(/^PASS (\w+)/gm)].map((m) => m[1]), ["network", "boundaries", "legacy", "flow", "record"]);
+  assert.deepEqual([...r.stdout.matchAll(/^PASS (\w+)/gm)].map((m) => m[1]), ["network", "boundaries", "legacy", "flow", "record", "config"]);
 });
 
 test("a tree whose v2 data loses the Merge gate exits 1 and names flow-anchor-last and flow-builtin-missing", () => {

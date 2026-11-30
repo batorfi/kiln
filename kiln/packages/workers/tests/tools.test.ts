@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TOOLS, WorkspaceEscapeError } from "#workers/tools.ts";
+import { TOOL_DECLS } from "#contracts/tools.ts";
 
 function withWorkspace(fn: (workspace: string) => Promise<void> | void) {
   const workspace = mkdtempSync(join(tmpdir(), "kiln-tools-"));
@@ -39,6 +40,13 @@ test("replay-safety is a declared field, never inferred from the tool's name or 
   // declared, not computed: the field exists independent of any invocation
   assert.equal(typeof TOOLS["read-file"].replaySafe, "boolean");
   assert.equal(typeof TOOLS["write-file"].replaySafe, "boolean");
+});
+
+test("replaySafe/schema are the SAME values contracts/src/tools.ts exports (r17, T009) — not a parallel copy", () => {
+  assert.equal(TOOLS["read-file"].replaySafe, TOOL_DECLS["read-file"].replaySafe);
+  assert.equal(TOOLS["write-file"].replaySafe, TOOL_DECLS["write-file"].replaySafe);
+  assert.equal(TOOLS["read-file"].schema, TOOL_DECLS["read-file"].schema);
+  assert.equal(TOOLS["write-file"].schema, TOOL_DECLS["write-file"].schema);
 });
 
 test("neither tool can open a conversation (WORK-3): no reference to pi-ai or conversation.ts in this module's declared surface", () => {

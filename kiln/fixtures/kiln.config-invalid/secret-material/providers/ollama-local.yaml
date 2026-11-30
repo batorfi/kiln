@@ -1,0 +1,4 @@
+type: ollama
+endpoint: http://127.0.0.1:11434
+residency: managed-by-kiln
+api_key: sk-THISISNOTAREALSECRETBUTLOOKSLIKEONE1234567890

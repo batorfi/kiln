@@ -1,11 +1,14 @@
 // `packages/workers/src/tools.ts` — the two hand-declared tools of r16's proof (T007, data-model.md §2, FR-010, FR-046).
 // Minimal by decision (spec Clarification): enough to exercise both branches of replay discipline (FR-010–FR-013) for
-// real, without r17's full tool-configuration system. No shell/command tool and no subagent tool exist for any role in
-// this row (WORK-3): neither tool here can open a conversation.
+// real. No shell/command tool and no subagent tool exist for any role in this row (WORK-3): neither tool here can open
+// a conversation. r17 (T009, research R11): `replaySafe`/`schema` moved to `contracts/src/tools.ts` — this file keeps
+// only the real `run()` implementations (the one part that touches `node:fs/promises`, which `contracts`'s own
+// `builtins: "none"` rule refuses) and re-exports the rest rather than declaring it a second time.
 import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
+import { TOOL_DECLS, type ToolName } from "#contracts/tools.ts";
 
-export type ToolName = "read-file" | "write-file";
+export type { ToolName };
 
 export interface ToolResult {
   content: string;
@@ -37,8 +40,8 @@ function resolveInWorkspace(workspace: string, path: string): string {
 
 const readFileTool: ToolDecl = {
   name: "read-file",
-  replaySafe: true,
-  schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false },
+  replaySafe: TOOL_DECLS["read-file"].replaySafe,
+  schema: TOOL_DECLS["read-file"].schema,
   async run(args, ctx) {
     const abs = resolveInWorkspace(ctx.workspace, args.path);
     try {
@@ -51,13 +54,8 @@ const readFileTool: ToolDecl = {
 
 const writeFileTool: ToolDecl = {
   name: "write-file",
-  replaySafe: false,
-  schema: {
-    type: "object",
-    properties: { path: { type: "string" }, content: { type: "string" } },
-    required: ["path", "content"],
-    additionalProperties: false,
-  },
+  replaySafe: TOOL_DECLS["write-file"].replaySafe,
+  schema: TOOL_DECLS["write-file"].schema,
   async run(args, ctx) {
     const abs = resolveInWorkspace(ctx.workspace, args.path);
     try {

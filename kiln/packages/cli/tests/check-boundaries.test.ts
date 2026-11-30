@@ -17,6 +17,7 @@ function withCopy<T>(plant: Record<string, string>, fn: (kiln: string) => T): T 
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") }); // r13: the install (112 MB) is not part of what these checks scan
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml — the CLI needs it resolvable even in this lightweight scratch copy
     for (const [p, text] of Object.entries(plant)) writeFileSync(join(kiln, p), text);
     return fn(kiln);
   } finally {
@@ -28,9 +29,9 @@ test("kiln check boundaries on the real tree exits 0 and reports the rules and t
   const r = cli(kilnDir, "boundaries");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^PASS boundaries — scanned \d+ files/m);
-  // r12 said "0 external seams" (no dependency); r13 admitted the durable seam; r16 adds workers' own seam to pi-ai's request surface — two external seams, and how many dependencies they hold
-  assert.match(r.stdout, /17 layers declared; 2 external seams;/);
-  assert.match(r.stdout, /3 dependencies, exact and locked/);
+  // r12 said "0 external seams" (no dependency); r13 admitted the durable seam; r16 adds workers' own seam to pi-ai's request surface; r17 adds record's own seam to yaml — three external seams, and how many dependencies they hold
+  assert.match(r.stdout, /17 layers declared; 3 external seams;/);
+  assert.match(r.stdout, /4 dependencies, exact and locked/);
 });
 
 test("record importing #lane/affinity.ts exits 1, naming the file and boundary-forbidden-import", () => {
@@ -51,7 +52,7 @@ test("contracts importing node:fs exits 1 with boundary-contracts-io", () => {
   });
 });
 
-test("all five checks together: the real tree passes npm run check's command and the exit code is 0 (three until r14 added `flow`, four until r15 added `record`)", () => {
+test("all six checks together: the real tree passes npm run check's command and the exit code is 0 (three until r14 added `flow`, four until r15 added `record`, six until r17 added `config`)", () => {
   const r = cli(kilnDir);
   assert.match(r.stdout, /^PASS network/m);
   assert.match(r.stdout, /^PASS boundaries/m);

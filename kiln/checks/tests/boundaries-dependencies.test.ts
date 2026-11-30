@@ -10,7 +10,7 @@ import { checkBoundaries } from "#checks/boundaries.ts";
 
 const rules = JSON.parse(readFileSync(fileURLToPath(new URL("../boundaries.json", import.meta.url)), "utf8"));
 const SPECIFIERS: string[] = rules.externals["pi-durable"].specifiers;
-const DEPS = { "@earendil-works/chord": "1.4.0", "@earendil-works/pi-ai": "1.4.0", "@earendil-works/pi-durable": "1.4.0" };
+const DEPS = { "@earendil-works/chord": "1.4.0", "@earendil-works/pi-ai": "1.4.0", "@earendil-works/pi-durable": "1.4.0", "yaml": "2.9.1" };
 const lockFor = (deps: Record<string, string>) => ({ lockfileVersion: 3, packages: { "": { dependencies: deps }, ...Object.fromEntries(Object.entries(deps).map(([n, v]) => [`node_modules/${n}`, { version: v }])) } });
 const codes = (r: ReturnType<typeof checkBoundaries>) => [...new Set(r.failures.map((f) => f.code))].sort();
 
@@ -34,8 +34,8 @@ function scratch(files: Record<string, string>, run: (kilnDir: string) => void, 
 test("the real tree passes, and its notes say what was checked", () => {
   const r = checkBoundaries();
   assert.deepEqual(r.failures, []);
-  assert.ok(r.notes.some((n) => /3 dependencies, exact and locked/.test(n)), r.notes.join("|"));
-  assert.ok(r.notes.some((n) => /2 external seams/.test(n)), r.notes.join("|")); // r16: durable's seam to pi-durable, workers' seam to pi-ai
+  assert.ok(r.notes.some((n) => /4 dependencies, exact and locked/.test(n)), r.notes.join("|"));
+  assert.ok(r.notes.some((n) => /3 external seams/.test(n)), r.notes.join("|")); // r16: durable's seam to pi-durable, workers' seam to pi-ai; r17: record's seam to yaml
 });
 
 test("a scratch tree with the three pins and an agreeing lockfile passes", () => {
