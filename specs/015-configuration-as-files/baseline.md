@@ -1,5 +1,29 @@
 # Baseline — r17, Phase 1-2 (Setup + Foundational)
 
+## Phase 3-4 checkpoint (US1 judge-tier, US5 :cloud locality; T019-T026)
+
+Most of Phase 3/4's negative-suite coverage (T019, T020, T023) was already written during Phase 1-2's own
+thorough test authoring (T014/T015/T020) — verified against the real fixtures and tests, not re-written.
+Real new work this checkpoint: T021 needed `--dir <path>` CLI flag support added to `kiln check config`
+(`checkConfig()`'s own `dir` parameter existed from Foundational, but no CLI flag reached it) — new production
+code in `packages/cli/src/main.ts`. T024 added one integration test exercising `localityOf()` through
+`read.ts`'s real `readConfig()` instead of a hand-typed string. T025 is an entirely new file,
+`R/tests/config/allowlist.test.ts`.
+
+**A real bug was found and fixed, not papered over**: the `--dir` flag's own argument filter had an
+off-by-one — `dirIndex === -1` (meaning `--dir` absent) makes `dirIndex + 1 === 0`, which the filter's
+`i !== dirIndex + 1` condition then matched against index 0, silently dropping the *first* check-name
+argument from every bare `kiln check <name>...` call that didn't pass `--dir`. Caught by the pre-existing,
+unrelated `packages/cli/tests/check-network.test.ts` failing: its own two-check invocation (`check network
+legacy`) silently lost "network" from the request, leaving only "legacy" to run and report. Fixed by guarding
+the filter on `dirIndex === -1` first (`dirIndex === -1 || (i !== dirIndex && i !== dirIndex + 1)`).
+
+**Verification after the fix**: `npm run check` 6/6 PASS; full CLI suite (61 tests) green; `checks/tests/` +
+`record/tests/config/` (254 tests) green; full `npm test` — 963 new tests (up from 954), exactly the same
+3 pre-existing failures as Phase 1-2's own clean baseline (the real-worker-walk SC-001 timeout, the
+residency.ts LIVE-probe flake, and the `tests/runner/zero-tests.test.ts` test that cascades from the first —
+none touched by this checkpoint's changes, confirmed by name against the prior clean run). No regression.
+
 ## Before (T001, taken before any change this row)
 
 - Node `v26.8.2`, npm `11.19.1`.
