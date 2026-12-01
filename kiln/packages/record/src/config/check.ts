@@ -24,7 +24,9 @@ export interface CheckConfigResult extends CheckResult {
   parsed?: ParsedConfig;
 }
 
-function walkAllFiles(dir: string, base = dir, out: string[] = []): string[] {
+/** Every file under `dir`, relative paths — exported (r17 T041) so `cli/src/config-commands.ts`'s `--apply`
+ * can scan the same tree `checkSecrets` already scans, without a second walker to drift from this one. */
+export function walkAllFiles(dir: string, base = dir, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);

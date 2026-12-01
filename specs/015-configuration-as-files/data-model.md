@@ -132,6 +132,8 @@ interface CheckResult {                  // IDENTICAL shape to checks/index.ts's
 
 **Never-vacuous (FR-032):** `checkConfig` fails `config-vacuous` if `roles.size === 0`, `tiers` has no entries, or `models.size === 0` — matching every existing `kiln check` subcommand's own discipline (`checks/record.ts`'s `record-vacuous`, `checks/network-lint.ts`'s own pattern).
 
+**"Read once per process" (Phase 7/T043, R18): precisely, read once at process start, and again only on a committed `config.changed`/`agent.version-changed`/`model.checked` — never on any other schedule, and never mid-turn for a step already resolved.** `cli/src/config-watch.ts`'s poller is what makes the second half concrete: it calls `loadConfigRoster` again when (and only when) one of those three events lands, replacing the cache a later `bindConversationRole`/`toolsFor` call reads. A step that already called `bindConversationRole` holds its own returned snapshot — the swap never reaches back into an object a caller already has.
+
 ## 6. The content-addressed config blob (R10) — the new document family
 
 ```ts
@@ -141,14 +143,14 @@ interface ConfigBlob {
 }
 ```
 
-Never deleted, never overwritten — its own key is the SHA-256 of its content, so two writes of identical bytes (a revert, or two files sharing wording) collapse to one document, and nothing is ever looked up except by the hash a `config.changed`/`agent.version_changed` event already names.
+Never deleted, never overwritten — its own key is the SHA-256 of its content, so two writes of identical bytes (a revert, or two files sharing wording) collapse to one document, and nothing is ever looked up except by the hash a `config.changed`/`agent.version-changed` event already names.
 
 ## 7. Events — three new catalog types (R5)
 
 | Type | Schema (closed; `additionalProperties: false` throughout) | Committed by |
 |---|---|---|
-| `config.changed` | `{ file: string, actor: string, beforeRef?: string, beforeDigest?: string, afterRef: string, afterDigest: string }` — required: `file`, `actor`, `afterRef`, `afterDigest` | `cli/src/config-commands.ts`'s `--apply` path, via `runCommand` |
-| `agent.version_changed` | `{ role: string, fromVersion: number \| null, toVersion: number, actor: string, beforeRef?: string, beforeDigest?: string, afterRef: string, afterDigest: string }` — required: `role`, `toVersion`, `actor`, `afterRef`, `afterDigest` | same path, when the changed file is `agents/<role>.md` |
+| `config.changed` | `{ file: string, beforeRef?: string, beforeDigest?: string, afterRef: string, afterDigest: string }` — required: `file`, `afterRef`, `afterDigest`; no `actor` field (corrected, Phase 7/T039 — `actor` is already a universal event-envelope field, same fix R17 already made for `model.checked`) | `cli/src/config-commands.ts`'s `--apply` path, via `runCommand` |
+| `agent.version-changed` | `{ role: string, fromVersion: number \| null, toVersion: number, beforeRef?: string, beforeDigest?: string, afterRef: string, afterDigest: string }` — required: `role`, `toVersion`, `afterRef`, `afterDigest`; no `actor` field, same correction | same path, when the changed file is `agents/<role>.md` |
 | `model.checked` | `{ modelId: string, provider: string, version: string, capabilities: { toolCalling: boolean, streaming: boolean, usageAccounting: boolean, contextWindow: number } }` — no `actor` field: `actor` is already a universal event-envelope field, never duplicated into `data` (R17, found during implementation, Phase 6/T033) | `cli/src/model-commands.ts`, via `runCommand`, after a real probe (never inside the commit) |
 
 `lane.*` is untouched by this row (FR-050). `unit.started` is the one exception: it gains schema version 2 (R13) — `roleVersion: int | null`, required, `null` only on an upcasted pre-r17 v1 event, a real integer on every event this row's code emits (every real step now binds to one of this row's six roles, each with a mandatory `version`). `upcast[1]`/`downcast[2]` round-trip losslessly, proven by `kiln check record`'s own existing discipline — this is a versioned addition to an actively-emitted type, not a breaking change, and it satisfies FR-043 without a new event or a timeline join.

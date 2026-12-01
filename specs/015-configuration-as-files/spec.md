@@ -173,7 +173,7 @@ An engineer changes `agents/worker.md`'s instructions. The old instructions are 
 
 **Recording and timing (CFG-4, CFG-8)**
 
-- **FR-040**: Every configuration change that passes `kiln check config` MUST commit exactly one event naming the changed file, the actor who made the change, and the configuration's content before and after (`config.changed`); a change to a model's capability result MUST commit `model.checked`; a change to a role's version MUST commit `agent.version_changed`.
+- **FR-040**: Every configuration change that passes `kiln check config` MUST commit exactly one event naming the changed file, the actor who made the change, and the configuration's content before and after (`config.changed`); a change to a model's capability result MUST commit `model.checked`; a change to a role's version MUST commit `agent.version-changed`.
 - **FR-041**: A configuration change MUST take effect for a factory starting from that factory's **next step** — a step already running when the change is applied MUST complete under the configuration it started with, never have it altered mid-step.
 - **FR-042**: A role file's old versions MUST be kept — never deleted or overwritten in place — so that a step's recorded version can always be read back in full (User Story 6).
 - **FR-043**: Every real step MUST record which role version it ran, not only which role name.
@@ -189,7 +189,7 @@ An engineer changes `agents/worker.md`'s instructions. The old instructions are 
 - **Tier map** (`tiers.yaml`): role name → tier (and, once resolved, a specific model), the file-backed replacement for r16's hardcoded tier assignments.
 - **Provider** (`providers/<name>.yaml`): how a model is reached — this row, `type: ollama` only, an endpoint over loopback, residency managed by KILN (unchanged from r16's `residency.ts`).
 - **Model catalog entry** (`models.yaml`): a model's id, provider, family, pinned version, locality, and its capabilities as last measured by `kiln check model` — never hand-authored.
-- **Configuration change event**: `config.changed` / `agent.version_changed` / `model.checked` — what r15's record catalog gains to carry this row's history (a catalog change, covered by its own test, per r15's own FR-015 convention).
+- **Configuration change event**: `config.changed` / `agent.version-changed` / `model.checked` — what r15's record catalog gains to carry this row's history (a catalog change, covered by its own test, per r15's own FR-015 convention).
 - **Capability result**: the recorded outcome of one `kiln check model` run — tool-calling, streaming, usage-accounting, context window — tied to the specific pinned version it was measured against.
 
 ## Success Criteria *(mandatory)*

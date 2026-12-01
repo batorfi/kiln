@@ -268,13 +268,16 @@ test("the safe-directory rule over a stat result: a directory owned by someone e
   assert.match(directoryProblem(stat({ mode: 0o40750 }), 501)!, /750/);
 });
 
-test("the command line reaches the durable package through exactly seven modules: the channel client, the path arithmetic, the owner runner, (r15) the offline record tools, (r16) the workers port's pure types, and (r17) the ownerless admin writer plus the event-append helper it commits through", () => {
+test("the command line reaches the durable package through exactly nine modules: the channel client, the path arithmetic, the owner runner, (r15) the offline record tools, (r16) the workers port's pure types, and (r17) the ownerless admin writer, the event-append helper, and the config blob/event read-side helpers it and the config-apply path commit and read through", () => {
   const src = join(fileURLToPath(new URL("../src", import.meta.url)));
-  // r17 T033 (research R17): `#durable/admin.ts` is the FIRST of these seven that DOES open the store (deliberately,
-  // documented, ownerless — see admin.ts's own header) — `model-commands.ts` needs `#durable/record/append.ts`
-  // alongside it to build the `model.checked` event it commits through admin.ts's writer.
-  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts", "#durable/admin.ts", "#durable/record/append.ts"]);
-  const opensStore = new Set(["model-commands.ts"]); // the one file allowed to transitively open the store, via admin.ts — never the owner's own path
+  // r17 T033 (research R17): `#durable/admin.ts` is the FIRST of these that DOES open the store (deliberately,
+  // documented, ownerless — see admin.ts's own header) — `model-commands.ts`/`config-commands.ts` need
+  // `#durable/record/append.ts` alongside it to build the events they commit through admin.ts's writer;
+  // `config-commands.ts` also needs `#durable/record/config-blob.ts` (T040's write-once blob helper) and
+  // `#durable/record/config-events.ts` (T041/T046's read-side helpers — the SAME ones `config-watch.ts`'s
+  // poller, T043, reads through, without itself needing to be in `opensStore` below: it only ever reads).
+  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts", "#durable/admin.ts", "#durable/record/append.ts", "#durable/record/config-blob.ts", "#durable/record/config-events.ts"]);
+  const opensStore = new Set(["model-commands.ts", "config-commands.ts"]); // the files allowed to transitively open the store, via admin.ts — never the owner's own path
   const found = new Set<string>();
   for (const f of readdirSync(src).filter((n) => n.endsWith(".ts"))) {
     const text = readFileSync(join(src, f), "utf8");

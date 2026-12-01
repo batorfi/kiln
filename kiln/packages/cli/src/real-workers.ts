@@ -24,6 +24,10 @@ const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).
 export interface RealWorkers {
   lane: LaneModule;
   workers: WorkersApi;
+  /** The resolved `kiln.config/` directory this call actually used (the `dir` argument, or `DEFAULT_CONFIG_DIR`
+   * when it was omitted) — T043's poller (`config-watch.ts`) needs the SAME directory `loadConfigRoster` just
+   * validated against, not a second, independently-derived default that could drift from this one. */
+  configDir: string;
 }
 
 /** The `ollama-local` provider file is absent from an otherwise-valid `kiln.config/` tree — `checkConfig`'s own
@@ -52,5 +56,5 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers
   // T033's own note: the readiness-capability guarantee (FR-040/041/042) silently does not hold unless something
   // supplies a real `probe` here — this is that something. `residency.probe` is already fresh-every-call (T033).
   const workers = createWorkers({ kilnProvider, port, probe: (model) => residency.probe(model) });
-  return { lane, workers };
+  return { lane, workers, configDir: dir };
 }

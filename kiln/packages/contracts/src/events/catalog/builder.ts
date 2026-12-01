@@ -6,6 +6,7 @@ export const nonEmpty: JsonSchema = { type: "string", minLength: 1 };
 export const int: JsonSchema = { type: "integer" };
 export const bool: JsonSchema = { type: "boolean" };
 export const strOrNull: JsonSchema = { oneOf: [{ type: "string" }, { type: "null" }] };
+export const intOrNull: JsonSchema = { oneOf: [{ type: "integer" }, { type: "null" }] };
 export const hexDigest: JsonSchema = { type: "string", pattern: "^[0-9a-f]{64}$" };
 export const arrayOf = (items: JsonSchema): JsonSchema => ({ type: "array", items });
 export const oneOfStr = (...values: string[]): JsonSchema => ({ type: "string", enum: values });

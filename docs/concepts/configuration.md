@@ -254,7 +254,7 @@ A failing check names the problem and applies nothing. Like every KILN check, it
 Gates and flows are validated by **`kiln check flow`** (`extensible-flow.md` §9) as part of the same check.
 
 **Recorded** as events in the workshop record: `config.changed` (file, who, before, after), `config.check_failed`,
-`host.joined`, `host.revoked`, `host.measured`, `model.checked`, `agent.version_changed`, `agent.try_run`.
+`host.joined`, `host.revoked`, `host.measured`, `model.checked`, `agent.version-changed`, `agent.try_run`.
 
 ## 11. In the web front door
 

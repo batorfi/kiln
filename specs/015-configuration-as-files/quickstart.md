@@ -29,7 +29,7 @@ sed -i '' 's/version: 1/version: 2/' kiln.config/agents/worker.md
 node packages/cli/src/main.ts check config --apply --by human@quickstart --store "$S"
 ```
 
-Expected: `kiln check config --apply` prints `PASS config`, then confirms one `agent.version_changed` event committed (`role: worker, fromVersion: 1, toVersion: 2`). A fresh `kiln owner` process started against the same `--store` resolves `worker`'s system prompt from the edited file — not from any hardcoded module (`workers/src/roster.ts` no longer exists in the tree at all: `grep -r PROVISIONAL_ROSTER packages/` finds nothing). Starting `kiln owner` against a store with no `kiln.config/` directory present at all fails by name (`config-directory-missing`), never silently falling back.
+Expected: `kiln check config --apply` prints `PASS config`, then confirms one `agent.version-changed` event committed (`role: worker, fromVersion: 1, toVersion: 2`). A fresh `kiln owner` process started against the same `--store` resolves `worker`'s system prompt from the edited file — not from any hardcoded module (`workers/src/roster.ts` no longer exists in the tree at all: `grep -r PROVISIONAL_ROSTER packages/` finds nothing). Starting `kiln owner` against a store with no `kiln.config/` directory present at all fails by name (`config-directory-missing`), never silently falling back.
 
 ## 3. The model catalog knows what a model can actually do (US3)
 

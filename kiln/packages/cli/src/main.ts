@@ -27,6 +27,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
   if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));
+  // r17 T042: `kiln check config --apply` needs durable's admin writer (research R17) — dynamically imported
+  // only for this path; the bare `kiln check config` (no --apply) stays on the static checks/index.ts route below, untouched.
+  if (command === "check" && rest[0] === "config" && rest.includes("--apply")) return import("./config-commands.ts").then((m) => m.configCommand(rest.slice(1).filter((a) => a !== "--apply")));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

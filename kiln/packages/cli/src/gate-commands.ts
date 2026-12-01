@@ -8,26 +8,33 @@ import { startOwner } from "#durable/owner.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
+import { startConfigWatch } from "./config-watch.ts";
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then `ready`. */
 export async function ownerCommand(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f || need(f, ["store"])) return usage("error" in f ? f.error : need(f, ["store"])!);
   let owner;
+  let real;
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
-    const real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
+    real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
     return 1;
   }
+  // r17 T043 (research R18): the owner has no in-process way to notice a commit from config-commands.ts's/
+  // model-commands.ts's own, separate writer connection — this polls for one and refreshes config-roster.ts's
+  // cache so the NEXT step sees it, without altering a step already running. `real.configDir` is the SAME
+  // directory `createRealWorkers` just validated against, above — never a second, independently-derived default.
+  const configWatch = startConfigWatch(f.store, real.configDir);
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void owner.stop().catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(resolve);
+    const stop = (): void => void owner.stop().catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
@@ -36,6 +43,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     await owner.ready;
   } catch (e) {
     console.error(`not ready: ${(e as Error).message}`);
+    configWatch.stop();
     await owner.stop();
     return 1;
   }

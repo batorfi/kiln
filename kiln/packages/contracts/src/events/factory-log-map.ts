@@ -24,4 +24,5 @@ export const FACTORY_LOG_MAP: Readonly<Record<string, LogRecordType | null>> = {
   "roadmap.amended": null, "roadmap-gate.decided": null,
   "record.unknown": null,
   "model.checked": null, // r17: a model's probed readiness is a config fact, not a factory-log line (no transition/decision/cost the first program's log vocabulary names)
+  "config.changed": null, "agent.version-changed": null, // r17 Phase 7: a config/role-file edit is a config fact too, same reasoning as model.checked above
 };
