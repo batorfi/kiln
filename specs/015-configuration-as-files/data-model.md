@@ -74,6 +74,7 @@ interface ProviderFile {
   provider: ollama-local
   family: gemma
   version: "sha256:…"            # the pinned version; a hand-edited capabilities block below this is refused (FR-004)
+  tier: strongest                 # which tiers.yaml binding this entry resolves to — exactly one model per tier this row (R14)
   capabilities:                   # written ONLY by `kiln check model` — absent until the first check has run
     toolCalling: true
     streaming: true
@@ -89,6 +90,7 @@ interface ModelEntry {
   provider: string;                 // a providers/<name>.yaml file's own name (the part before .yaml)
   family: string;
   version: string;                  // pinned — a changed value invalidates `capabilities` (FR-021)
+  tier: "strongest" | "standard" | "cheap" | "per-task";  // R14 — resolves a tiers.yaml binding to exactly one model entry; a tier with no declaring entry fails `judge-tier-model` when a judge needs it
   capabilities?: Readiness & { checkedAt: string; checkedVersion: string };  // absent until first `kiln check model`; never hand-authored (FR-004)
 }
 interface Readiness {               // IDENTICAL shape to lane/src/residency.ts's own Readiness (r16, unchanged) — reused, not re-declared
@@ -100,6 +102,8 @@ interface Readiness {               // IDENTICAL shape to lane/src/residency.ts'
 ```
 
 `capabilities` absent, or `checkedVersion !== version`, means "not yet proven for the version configured now" — `kiln check config`'s judge-tier check (R7) treats either as a failure for a judge role resolved to this model (FR-011), and as a bare note (not a failure) for a producer role, since only judges carry the hard tier-model guarantee this row.
+
+**R14 (found during implementation, T014):** resolving "the model a tier name points to" needs a field naming which tier a model entry serves — this document's earlier draft named none. `tier` is that field; one model entry declares each tier this row (no load-balancing or fallback chains, consistent with §2's "no `fallbacks` block this row"). `judge-tier.ts` (§9) reads it directly rather than inferring a binding any other way.
 
 ## 5. The parsed, checked configuration — not persisted, read once per process
 
