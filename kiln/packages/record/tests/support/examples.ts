@@ -46,6 +46,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap.amended": { rowsDigest: D64, by: "human@batorfi" },
   "roadmap-gate.decided": { decision: "approve", by: "human@batorfi", rowsDigest: D64 },
   "record.unknown": { originalType: "something.else", digest: D64 },
+  "model.checked": { modelId: "gemma4:12b", provider: "ollama-local", version: `sha256:${D64}`, capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 } },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

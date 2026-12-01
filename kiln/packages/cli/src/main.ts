@@ -24,6 +24,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   if (command === "gate") return import("./gate-commands.ts").then((m) => m.gateCommand(rest[0], rest.slice(1)));
   if (command === "record") return import("./record-commands.ts").then((m) => m.recordCommand(rest[0], rest.slice(1)));
   if (command === "feature") return import("./feature-commands.ts").then((m) => m.featureCommand(rest[0], rest.slice(1)));
+  // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
+  // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
+  if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

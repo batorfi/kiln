@@ -1,0 +1,50 @@
+{
+ "$id": "kiln:event:model.checked/1",
+ "additionalProperties": false,
+ "properties": {
+  "capabilities": {
+   "additionalProperties": false,
+   "properties": {
+    "contextWindow": {
+     "type": "integer"
+    },
+    "streaming": {
+     "type": "boolean"
+    },
+    "toolCalling": {
+     "type": "boolean"
+    },
+    "usageAccounting": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "toolCalling",
+    "streaming",
+    "usageAccounting",
+    "contextWindow"
+   ],
+   "type": "object"
+  },
+  "modelId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "provider": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "version": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "modelId",
+  "provider",
+  "version",
+  "capabilities"
+ ],
+ "title": "model.checked (version 1)",
+ "type": "object"
+}
