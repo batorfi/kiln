@@ -8,12 +8,20 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { WalkInput } from "#durable/walk/input.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane } from "#lane/lane-task.ts";
 import { createWorkers } from "#workers/conversation.ts";
+import { loadConfigRoster } from "#workers/config-roster.ts";
+import { v2 } from "#contracts/flow/v2.ts";
 import { approveAll, drive } from "./support.ts";
+
+// r17 T028/T031: `createWorkers`'s `runTurn` now resolves a role against a real, checked `kiln.config/` tree
+// instead of `roster.ts`'s deleted PROVISIONAL_ROSTER — this test drives a REAL walk (the `real: true` branch
+// below), so it needs one loaded, same as every other test exercising a real conversation.
+loadConfigRoster(fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", import.meta.url)), v2.roster);
 
 // the same facts/triage as fixtures/walk-real-worker.json, inline so this test needs no live model
 const FACTS: Omit<WalkInput, "script"> = { flow: "v2", facts: { paths: ["web/app.tsx"], labels: ["ui"], journeys: ["J1.3"] }, built: { ui_files_changed: true }, triage: { skip: true, reasoning: "a copy change on one screen" } };
@@ -30,7 +38,7 @@ async function runWalk(real: boolean, workspace: string): Promise<{ types: strin
   try {
     await f.ready;
     const input: WalkInput = real
-      ? { ...FACTS, script: { real: { roles: { author: { role: "worker", model: "fake-model" }, workers: { role: "worker", model: "fake-model" }, judge: { role: "reviewer", model: "fake-model" } }, workspace } } }
+      ? { ...FACTS, script: { real: { roles: { author: { role: "worker", model: "fake-model" }, workers: { role: "worker", model: "fake-model" }, judge: { role: "code-reviewer", model: "fake-model" } }, workspace } } }
       : FACTS;
     const admitted = await f.walks.admit("k1", "demo", input);
     assert.equal(admitted.status, "created");

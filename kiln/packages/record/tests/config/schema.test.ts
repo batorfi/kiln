@@ -26,6 +26,24 @@ test("provider-type-unsupported: anything but ollama is refused by name", () => 
   assert.ok(faults.some((f) => f.code === "provider-type-unsupported" && /vllm/.test(f.detail)));
 });
 
+// R16 (found during implementation, T029): data-model.md §3 and spec.md's own Provider entity both state an
+// endpoint "must be loopback ... under local-only policy — refused otherwise" (constitution VIII) — nothing
+// enforced this before this row's own checkpoint. A guarantee nobody tried to break proves nothing (SC-007's
+// own lesson, carried forward) — this fixture is that attempt.
+test("provider-endpoint-not-loopback: a provider endpoint naming a remote host is refused under local-only policy", () => {
+  const faults = validateShape(readConfig(fixture("kiln.config-invalid/provider-endpoint-remote")));
+  assert.ok(faults.some((f) => f.code === "provider-endpoint-not-loopback" && /example\.com/.test(f.detail)));
+});
+
+test("provider-budget-invalid: a residency_budget_bytes that is not a positive integer is refused by name", () => {
+  const parsed = readConfig(fixture("kiln.config-valid"));
+  const withBadBudget = { ...parsed, providers: new Map(parsed.providers) };
+  const provider = withBadBudget.providers.get("ollama-local")!;
+  withBadBudget.providers.set("ollama-local", { ...provider, residencyBudgetBytes: -1 });
+  const faults = validateShape(withBadBudget);
+  assert.ok(faults.some((f) => f.code === "provider-budget-invalid"));
+});
+
 test("role-tools-invalid / unknown-tool: a wrong-typed or unknown tools field is refused", () => {
   const faults = validateShape(readConfig(fixture("kiln.config-invalid/schema-invalid-field")));
   assert.ok(faults.some((f) => f.code === "role-tools-invalid"));

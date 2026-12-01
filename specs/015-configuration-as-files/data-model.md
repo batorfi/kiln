@@ -56,15 +56,19 @@ No `fallbacks` block this row (the concept doc's §6.2 example shows one; FR-051
 type: ollama
 endpoint: http://127.0.0.1:11434
 residency: managed-by-kiln
+residency_budget_bytes: 68719476736   # optional (R15) — absent means cli/src/real-workers.ts's own documented 64 GiB default applies
 ```
 
 ```ts
 interface ProviderFile {
   type: "ollama";                 // this row: ANY other value is refused by name (R-nothing-new; Clarification 3). Field exists now so a later type is additive.
-  endpoint: string;                 // must be loopback (127.0.0.1 or localhost) under local-only policy — refused otherwise, same shape as the :cloud rule
+  endpoint: string;                 // must be loopback (127.0.0.1 or localhost) under local-only policy — refused otherwise, same shape as the :cloud rule (R16: enforced by schema.ts's checkProvider, found not to be during Phase 5/T029)
   residency: "managed-by-kiln";    // this row's only value; unchanged meaning from r16's residency.ts
+  residencyBudgetBytes?: number;    // R15 (found during implementation, T029) — replaces r16's KILN_MODEL_BUDGET_BYTES env var; absent means the CLI's own hardcoded default applies, same precedent as §8's TIER_TIMEOUTS
 }
 ```
+
+**R15 (found during implementation, T029):** `KILN_OLLAMA_PORT`/`KILN_MODEL_BUDGET_BYTES` (r16's env vars, spec Provenance) needed somewhere to live once `cli/src/real-workers.ts` stopped reading them. The port derives from `endpoint`'s own URL (no new field needed); the budget has no other natural home, so `residencyBudgetBytes` is that field — optional, so every pre-R15 fixture and the real tree stay valid unchanged.
 
 ## 4. The model catalog entry (`models.yaml`) — FR-004, R7, R9
 
@@ -152,12 +156,15 @@ Never deleted, never overwritten — its own key is the SHA-256 of its content, 
 ## 8. The conversation-role resolver (R12) — replaces `workers/src/roster.ts`
 
 ```ts
-// workers/src/config-roster.ts — same call-site signature `roster.ts` already had, so unit.ts's call site is unchanged
+// workers/src/config-roster.ts — same call-site signature `roster.ts` already had
 export function bindConversationRole(role: string, flowRoster: RoleRoster): { tier: Tier; timeoutMs: number; systemPrompt: string };
 export function toolsFor(role: string): ToolDecl[];  // unchanged signature; now resolves the role's ParsedConfig entry instead of PROVISIONAL_ROSTER
+export function loadConfigRoster(dir: string, flowRoster: FlowRoster): ParsedConfig;  // Phase 5/T027: runs checkConfig and caches its parsed tree module-side — the "read once per process start" below, made concrete
 ```
 
 `timeoutMs` comes from a small, hardcoded `TIER_TIMEOUTS: Record<Tier, number>` in `config-roster.ts` itself (`strongest: 180_000, standard: 120_000, cheap: 60_000, "per-task": 120_000`) — the spec's own "What it delivers" names no per-role timeout field in `agents/*.md`, so this row keeps r16's existing tier-keyed timeout shape rather than inventing a new one (R12's own "do not re-litigate what a later row owns").
+
+**Correction (found during implementation, Phase 5/T028):** the call site resolving a role is `workers/src/conversation.ts`'s `runTurn` (which `cli/src/gate-commands.ts`/`real-workers.ts` wire into `durable`'s `Services.workers` port), not `durable/src/tasks/unit.ts` itself — `unit.ts` never imports `workers` (R2's own port-inversion) and needed no change at all; it already only ever calls `s.workers!.runTurn(...)`, unaware of where a role name resolves. `loadConfigRoster(dir, flowRoster)` is called exactly once, by `cli/src/real-workers.ts`'s `createRealWorkers()`, before any lane/residency object is constructed (T030) — never mid-conversation, which is what "read once per process start" (§5) means concretely.
 
 ## 9. The judge-tier and locality checks — pure functions, no new state
 

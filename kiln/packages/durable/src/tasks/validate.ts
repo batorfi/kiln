@@ -12,7 +12,7 @@ export interface UnitSpec {
   hold?: boolean;
   /** Scripted duration of each step in ms (0–60000): the work a kill can interrupt. Unused when `role` is set. */
   stepMs?: number;
-  /** r16 T019: a real role from `#workers/roster.ts`'s provisional roster — replaces the scripted stand-in with a real conversation. Requires `needsLane`, `model` and `workspace`; `steps` must be 1 (T018's `runTurn` finishes synchronously within one call — `"continue"`'s pausing is T023's, not yet exercised). */
+  /** r16 T019: a real role, resolved (r17 on) against `#workers/config-roster.ts`'s real, checked `kiln.config/` tree — replaces the scripted stand-in with a real conversation. Requires `needsLane`, `model` and `workspace`; `steps` must be 1 (T018's `runTurn` finishes synchronously within one call — `"continue"`'s pausing is T023's, not yet exercised). */
   role?: string;
   /** r16: the real conversation's tools' working directory. Required with `role`. */
   workspace?: string;

@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AssistantMessage, Context, Model } from "@earendil-works/pi-ai";
 import type { KilnProvider, ProviderRequest } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
@@ -17,8 +18,14 @@ import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { buildInterruptionNotice, createWorkers, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
-import { UnknownRoleError } from "#workers/roster.ts";
+import { loadConfigRoster, UnknownRoleError } from "#workers/config-roster.ts";
+import { v2 } from "#contracts/flow/v2.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+
+// r17 T028: `bindConversationRole`/`toolsFor` now resolve against a real, checked `kiln.config/` tree instead of
+// `roster.ts`'s own hardcoded PROVISIONAL_ROSTER — every test below needs one loaded once, up front, before any
+// of them calls `runTurn` (data-model.md §5's "read once per process start").
+loadConfigRoster(fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url)), v2.roster);
 
 function withWorkspace(fn: (workspace: string) => Promise<void> | void) {
   const workspace = mkdtempSync(join(tmpdir(), "kiln-conversation-"));
@@ -90,7 +97,7 @@ test("the offered tools are exactly toolsFor's result and nothing more (FR-005)"
       kilnProvider: passthroughKilnProvider,
       complete: async (_m, context) => { offered = context.tools; return textReply("done"); },
     });
-    await workers.runTurn(baseInput({ role: "reviewer" }, workspace)); // reviewer declares only read-file
+    await workers.runTurn(baseInput({ role: "code-reviewer" }, workspace)); // code-reviewer declares only read-file
     assert.deepEqual(offered?.map((t) => t.name).sort(), ["read-file"]);
   }));
 

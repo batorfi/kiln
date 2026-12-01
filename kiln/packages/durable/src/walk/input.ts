@@ -24,7 +24,7 @@ export interface WalkInput {
     /**
      * r16 T038 (found, not in the original task text — `work()` created every unit with no `role` at all; nothing
      * threaded a real conversation's binding through a flow walk, only through the flat `script: UnitSpec[]` row
-     * shape T019 built). PROVISIONAL, same status as `#workers/roster.ts`: maps a unit-role name as `unitRoles()`
+     * shape T019 built). Maps a unit-role name as `unitRoles()`
      * names it ("author", "check", "judge") or as a fix-round names it ("workers", "judge") to a real role and
      * model. Absent — every walk before this field existed, and every walk that omits it — means every unit stays
      * the scripted stand-in, byte-identical to before. r18's director replaces this wholesale with a real

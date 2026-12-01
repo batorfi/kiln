@@ -12,6 +12,7 @@ export interface Fault {
 
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
 const PROVIDER_TYPES = new Set(["ollama"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
   if (typeof r.role !== "string" || r.role.trim() === "") {
@@ -61,6 +62,23 @@ function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
   }
   if (typeof p.endpoint !== "string" || p.endpoint.trim() === "") {
     faults.push({ code: "provider-endpoint-invalid", file: p.file, detail: `${p.file}: provider "${name}" has no non-empty "endpoint"` });
+  } else {
+    // R16 (found during implementation, T029): data-model.md §3 and spec.md's own Provider entity both say an
+    // endpoint "must be loopback ... under local-only policy — refused otherwise, same shape as the :cloud rule"
+    // (constitution VIII) — nothing enforced that until now. Every existing fixture and the real kiln.config/
+    // already uses 127.0.0.1, so this closes a real gap rather than reacting to anything it would have broken.
+    let hostname: string | undefined;
+    try {
+      hostname = new URL(p.endpoint).hostname;
+    } catch {
+      faults.push({ code: "provider-endpoint-invalid", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not a parseable URL` });
+    }
+    if (hostname !== undefined && !LOOPBACK_HOSTS.has(hostname)) {
+      faults.push({ code: "provider-endpoint-not-loopback", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not loopback (127.0.0.1/localhost) — refused under local-only policy (constitution VIII)` });
+    }
+  }
+  if (p.residencyBudgetBytes !== undefined && (typeof p.residencyBudgetBytes !== "number" || !Number.isInteger(p.residencyBudgetBytes) || p.residencyBudgetBytes <= 0)) {
+    faults.push({ code: "provider-budget-invalid", file: p.file, detail: `${p.file}: provider "${name}" has a "residency_budget_bytes" that is not a positive integer, got ${JSON.stringify(p.residencyBudgetBytes)}` });
   }
 }
 

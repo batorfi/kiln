@@ -18,7 +18,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
-    const real = createRealWorkers();
+    const real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);

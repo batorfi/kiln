@@ -28,6 +28,10 @@ export interface ProviderFile {
   type: unknown;
   endpoint: unknown;
   residency: unknown;
+  /** R15 (found during implementation, T029): optional — absent means "the caller's own hardcoded default
+   * applies" (data-model.md §3's own precedent for a fact the spec names no file field for yet, e.g. §8's
+   * TIER_TIMEOUTS). When present, validated as a positive integer by schema.ts. */
+  residencyBudgetBytes: unknown;
   file: string;
 }
 
@@ -121,7 +125,7 @@ function readProviders(dir: string): Map<string, ProviderFile> {
     const parsed = parseYamlNamed(rel, readFileSync(join(dir, rel), "utf8"));
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: not a YAML mapping`);
     const p = parsed as Record<string, unknown>;
-    out.set(basename(name).replace(/\.ya?ml$/, ""), { type: p.type, endpoint: p.endpoint, residency: p.residency, file: rel });
+    out.set(basename(name).replace(/\.ya?ml$/, ""), { type: p.type, endpoint: p.endpoint, residency: p.residency, residencyBudgetBytes: p.residency_budget_bytes, file: rel });
   }
   return out;
 }

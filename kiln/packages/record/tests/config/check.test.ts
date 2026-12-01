@@ -30,6 +30,7 @@ const cases: [string, string][] = [
   ["unknown-role-in-tiers", "unknown-role-in-tiers"],
   ["duplicate-role", "role-duplicate"],
   ["bad-provider-type", "provider-type-unsupported"],
+  ["provider-endpoint-remote", "provider-endpoint-not-loopback"],
   ["schema-invalid-field", "role-tools-invalid"],
   ["hand-edited-capabilities", "judge-tier-model"],
   ["secret-material", "secret-material"],

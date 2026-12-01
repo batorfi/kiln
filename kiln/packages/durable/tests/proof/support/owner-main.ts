@@ -5,8 +5,11 @@
 // steps: {op:"ready"} (waits for ready; reports how long start-up took) {op:"submitAll",moves:[{gate,key,move}],concurrency?} · {op:"open",key,spec} {op:"submit",gate,key,move} {op:"submitMany",gate,moves:[{key,move}],concurrency?} {op:"state",gate} {op:"createTask",key,kind,input,owner}
 //        {op:"inspect",gate?} {op:"tasks"} {op:"early",gate,key,move} (a move BEFORE ready, then the same after) {op:"hold"} (stay alive until killed) {op:"sleep",ms}
 import { appendFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { Hooks } from "#durable/hooks.ts";
+import { loadConfigRoster } from "#workers/config-roster.ts";
+import { v2 } from "#contracts/flow/v2.ts";
 
 const args = process.argv.slice(2);
 const arg = (f: string): string | undefined => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
@@ -56,6 +59,10 @@ let workers: any;
 if (env.WORKERS_MODULE) {
   // r16 T026: exports `createWorkersForTest(laneApi)` — needs the SAME lane instance above, so a real-role unit's
   // generation holds a real lease through the real KILN provider, not a bypass.
+  // r17 T028/T031: `createWorkers()`'s `runTurn` resolves a role through `config-roster.ts` now, which needs a
+  // `kiln.config/` tree loaded in THIS child process (its own module state, separate from the parent test's) —
+  // never loaded otherwise, since this process never runs `cli/src/real-workers.ts`'s own startup path.
+  loadConfigRoster(fileURLToPath(new URL("../../../../../fixtures/kiln.config-valid", import.meta.url)), v2.roster);
   const m = await import(env.WORKERS_MODULE);
   workers = m.createWorkersForTest(lane);
 }
