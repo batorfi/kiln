@@ -75,17 +75,29 @@ function objectSchemas(s: Record<string, unknown>, path: string, out: { path: st
 
 const WALKS_DIR = join(KILN_DIR, "fixtures", "walks");
 const digest = (s: string): string => createHash("sha256").update(s, "utf8").digest("hex");
-/** The events r14's own code wrote (fixtures/stores/r14-outbox-samples.json), presented at the shipped catalog's version — real events to prove an upcaster on. */
+/** The events r14's own code wrote (fixtures/stores/r14-outbox-samples.json), presented at the shipped catalog's version — real events to prove an upcaster on.
+ *
+ * r17 T050 (research R20): `upcastEntry`'s own `dataOf` is r13/r14-specific — any type it does not recognize
+ * (every type from r15 onward, `unit.started` included) maps to `record.unknown`, so this pipeline can never
+ * produce a sample whose `schema` is anything but a type r13/r14 itself emitted. A type versioned ≥2 that was
+ * INTRODUCED after r14 (like `unit.started`, added r15) therefore needs its OWN, already-schema-tagged real
+ * sample — `fixtures/stores/r17-versioned-samples.json`, one JSON array of real `Event` objects (not Entry0),
+ * made by `tests/tools/make-r17-unit-started-sample.ts` from a real commit, read back from the real record
+ * (never hand-typed), merged in here UNCHANGED (no `upcastEntry` reprocessing — they are already proper events
+ * at the OLD version their own `schema` field names, exactly what `checkRecord`'s upcaster proof needs). */
 export function shippedSamples(): Event[] {
   const file = join(KILN_DIR, "fixtures", "stores", "r14-outbox-samples.json");
-  if (!existsSync(file)) return [];
   const out: Event[] = [];
-  for (const stream of Object.values(JSON.parse(readFileSync(file, "utf8")) as Record<string, Entry0[]>)) {
-    const events: Event[] = [];
-    const ctx: Ctx = { digest, siblings: (seq, key) => events.filter((e) => e.seq < seq && e.causation === `cmd:${key}`) };
-    for (const e of stream) events.push(upcastEntry(e, ctx));
-    out.push(...events);
+  if (existsSync(file)) {
+    for (const stream of Object.values(JSON.parse(readFileSync(file, "utf8")) as Record<string, Entry0[]>)) {
+      const events: Event[] = [];
+      const ctx: Ctx = { digest, siblings: (seq, key) => events.filter((e) => e.seq < seq && e.causation === `cmd:${key}`) };
+      for (const e of stream) events.push(upcastEntry(e, ctx));
+      out.push(...events);
+    }
   }
+  const versioned = join(KILN_DIR, "fixtures", "stores", "r17-versioned-samples.json");
+  if (existsSync(versioned)) out.push(...(JSON.parse(readFileSync(versioned, "utf8")) as Event[]));
   return out;
 }
 const streamCode = (c: string): string => (c.startsWith("stream-") || c === "causation-chain-broken" || c === "record-vacuous" ? c : `stream-${c}`);

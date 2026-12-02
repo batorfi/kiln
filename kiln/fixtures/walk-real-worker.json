@@ -6,9 +6,9 @@
   "script": {
     "real": {
       "roles": {
-        "author": { "role": "worker", "model": "gemma4:12b" },
-        "workers": { "role": "worker", "model": "gemma4:12b" },
-        "judge": { "role": "code-reviewer", "model": "gemma4:12b" }
+        "author": { "role": "worker", "model": "gemma4:12b", "roleVersion": 1 },
+        "workers": { "role": "worker", "model": "gemma4:12b", "roleVersion": 1 },
+        "judge": { "role": "code-reviewer", "model": "gemma4:12b", "roleVersion": 1 }
       },
       "workspace": "./kiln-demo-workspace"
     }

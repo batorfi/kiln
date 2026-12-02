@@ -12,6 +12,7 @@ import { applyConfigChange } from "#cli/config-commands.ts";
 import { kiln } from "./support/kiln.ts";
 
 const validFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
+const notBumpedFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-invalid/agent-version-not-bumped", import.meta.url));
 
 function scratchConfigDir(dest: string): void {
   mkdirSync(join(dest, "agents"), { recursive: true });
@@ -28,6 +29,23 @@ function withScratch<T>(fn: (dir: string) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), "k17-config-apply-"));
   const configDir = join(dir, "cfg");
   scratchConfigDir(configDir);
+  return fn(configDir).finally(() => rmSync(dir, { recursive: true, force: true }));
+}
+
+function notBumpedScratchConfigDir(dest: string): void {
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(notBumpedFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(notBumpedFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(notBumpedFixture, "models.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(notBumpedFixture, "providers", "ollama-local.yaml"), "utf8"));
+}
+function withNotBumpedScratch<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+  const dir = mkdtempSync(join(tmpdir(), "k17-config-apply-notbumped-"));
+  const configDir = join(dir, "cfg");
+  notBumpedScratchConfigDir(configDir);
   return fn(configDir).finally(() => rmSync(dir, { recursive: true, force: true }));
 }
 
@@ -120,6 +138,54 @@ test("a failing checkConfig (any fixtures/kiln.config-invalid case) applies NOTH
 
       const after = await configEvents(store);
       assert.equal(after.length, before.length, "a refused whole-tree check must commit nothing, not even for the OTHER file that individually changed fine");
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  });
+});
+
+// r17 T048 (research R6/R20): "an agents/<role>.md edit whose content changed but version did not" is a
+// before/after comparison `checkConfig` (pure, single-snapshot) cannot make — the real refusal lives inside
+// `applyConfigChange` itself, which already holds the record's prior state for exactly this purpose. Uses
+// `fixtures/kiln.config-invalid/agent-version-not-bumped/` (T007) as the directive names, even though — taken
+// as one snapshot on its own — it is a normal, internally-consistent tree with nothing wrong in it: the
+// violation only exists ACROSS two applies of it, which is what this test drives.
+test("an agents/<role>.md edit whose content changed but whose version field did not is refused agent-version-not-bumped, naming the file, and commits nothing (R6)", async () => {
+  await withNotBumpedScratch(async (configDir) => {
+    const store = mkdtempSync(join(tmpdir(), "k17-config-apply-not-bumped-"));
+    try {
+      // baseline: agents/worker.md at its real version (1)
+      const base = await applyConfigChange(store, configDir, "human@base");
+      assert.ok("applied" in base && base.applied.some((a) => a.file === "agents/worker.md"), JSON.stringify(base));
+      const before = await configEvents(store);
+
+      // content changes; version field does NOT (R6's own violation)
+      const workerFile = join(configDir, "agents", "worker.md");
+      writeFileSync(workerFile, readFileSync(workerFile, "utf8").replace("You are a KILN worker.", "You are a KILN worker. Be extra careful."));
+
+      const result = await applyConfigChange(store, configDir, "human@test");
+      assert.ok("refused" in result, `expected a refusal: ${JSON.stringify(result)}`);
+      const refusal = (result as { refused: { code: string; file?: string }[] }).refused;
+      assert.ok(refusal.some((r) => r.code === "agent-version-not-bumped" && r.file === "agents/worker.md"), JSON.stringify(refusal));
+
+      const after = await configEvents(store);
+      assert.equal(after.length, before.length, "a refused apply must commit nothing at all — not even for a DIFFERENT file that would otherwise have changed cleanly");
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  });
+});
+
+test("the SAME edit, with version bumped too, is accepted as a normal agent.version-changed — the refusal above is about the missing bump, not the content edit itself", async () => {
+  await withNotBumpedScratch(async (configDir) => {
+    const store = mkdtempSync(join(tmpdir(), "k17-config-apply-bumped-ok-"));
+    try {
+      await applyConfigChange(store, configDir, "human@base");
+      const workerFile = join(configDir, "agents", "worker.md");
+      writeFileSync(workerFile, readFileSync(workerFile, "utf8").replace("You are a KILN worker.", "You are a KILN worker. Be extra careful.").replace("version: 1", "version: 2"));
+
+      const result = await applyConfigChange(store, configDir, "human@test");
+      assert.ok("applied" in result && result.applied.some((a) => a.file === "agents/worker.md" && a.event === "agent.version-changed"), JSON.stringify(result));
     } finally {
       rmSync(store, { recursive: true, force: true });
     }

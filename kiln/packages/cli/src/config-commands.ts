@@ -42,22 +42,47 @@ export interface ApplyRefusal {
 /** Applies every changed file under `dir` into `storeDir`'s record, as `actor`. `keyOf`, when given, overrides
  * the auto-derived `runCommand` key for one file (test seam only — see config-commands.test.ts's own
  * key-conflict case; research R18 explains why the real key is per-file, version/digest-derived, never
- * reused across a LEGITIMATE later edit to the same file). */
+ * reused across a LEGITIMATE later edit to the same file).
+ *
+ * **T048 (research R20): where the R6 "content changed but version did not" refusal actually lives.** The
+ * task text named `record/src/config/schema.ts` — impossible: `checkConfig` is a PURE, single-snapshot
+ * function with no notion of "before," and "an edit whose content changed but version did not" is inherently
+ * a before/after comparison. This function already has the one thing that comparison needs (`prior`, the
+ * record's own last word on each file) and it already enforces FR-031's "whole tree, all-or-nothing" rule —
+ * so this is a SECOND, equally whole-tree pre-check: every candidate change is scanned FIRST (no commit yet);
+ * any role file whose content changed but whose `version` is the SAME as what was last recorded refuses the
+ * ENTIRE apply, by name, before anything is written — never silently accepted as an ordinary
+ * `agent.version-changed` with `fromVersion === toVersion` (R6's own guarantee). */
 export async function applyConfigChange(storeDir: string, dir: string, actor: string, keyOf?: (file: string) => string): Promise<ApplyResult | ApplyRefusal> {
   const check = checkConfig(dir, v2.roster);
   if (!check.ok) return { refused: check.failures };
   const parsed = check.parsed!;
 
   const prior = await latestConfigEventsByFile(storeDir);
-  const applied: { file: string; event: string }[] = [];
-
+  const candidates: { file: string; content: string; afterDigest: string; last: ReturnType<typeof prior.get> }[] = [];
   for (const file of walkAllFiles(dir)) {
     const content = readFileSync(join(dir, file), "utf8");
     const afterDigest = digestOf(content);
     const last = prior.get(file);
     const lastDigest = last ? (last.data as { afterDigest?: unknown }).afterDigest : undefined;
     if (lastDigest === afterDigest) continue; // unchanged since the record's own last word on this file
+    candidates.push({ file, content, afterDigest, last });
+  }
 
+  const violations: { code: string; file: string; detail: string }[] = [];
+  for (const c of candidates) {
+    const role = roleForFile(parsed, c.file);
+    if (!role || !c.last || c.last.type !== "agent.version-changed") continue; // no prior version to have failed to bump (R6: a first version is never refused)
+    const priorToVersion = Number((c.last.data as { toVersion?: unknown }).toVersion);
+    const currentVersion = Number(role.roleFile!.version);
+    if (priorToVersion === currentVersion) {
+      violations.push({ code: "agent-version-not-bumped", file: c.file, detail: `${c.file}: content changed but "version" stayed ${currentVersion} (last recorded as ${priorToVersion}) — bump the version field for this edit to be recorded (R6)` });
+    }
+  }
+  if (violations.length) return { refused: violations };
+
+  const applied: { file: string; event: string }[] = [];
+  for (const { file, content, afterDigest, last } of candidates) {
     const role = roleForFile(parsed, file);
     const kind = role ? "agent.version-changed" : "config.apply";
     const key = keyOf ? keyOf(file) : role ? `config-apply:${file}:v${String(role.roleFile!.version)}` : `config-apply:${file}:${afterDigest}`;
@@ -85,7 +110,7 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
           async (tx) => {
             const { ref: afterRef, digest } = await writeConfigBlob(tx, content);
             const beforeRef = last ? (last.data as { afterRef?: unknown }).afterRef as string | undefined : undefined;
-            const beforeDigest = last ? (lastDigest as string | undefined) : undefined;
+            const beforeDigest = last ? (last.data as { afterDigest?: unknown }).afterDigest as string | undefined : undefined;
             if (role) {
               const toVersion = Number(role.roleFile!.version);
               const fromVersion = last && last.type === "agent.version-changed" ? ((last.data as { toVersion?: unknown }).toVersion as number) : null;

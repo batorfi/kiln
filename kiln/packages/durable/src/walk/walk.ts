@@ -189,7 +189,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );

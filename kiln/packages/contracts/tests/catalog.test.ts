@@ -41,3 +41,24 @@ test("no schema declares a forbidden key", () => {
 test("type names are lower-case words: <group>.<verb>, hyphens inside a word group", () => {
   for (const type of catalog.keys()) assert.match(type, /^[a-z]+(-[a-z]+)*\.[a-z]+(-[a-z]+)*$/, type);
 });
+
+// r17 T050 (research R13/R20): `unit.started`'s v1→v2 upcaster (adds `roleVersion`) is pure and lossless —
+// the direct, local round-trip the task text asks for, independent of `kiln check record`'s own broader
+// proof (which needs a REAL version-1 sample, `fixtures/stores/r17-versioned-samples.json` — see research R20
+// for why `r14-outbox-samples.json`'s own pipeline cannot supply one for a type introduced after r14).
+test("unit.started's upcaster adds roleVersion: null; its downcast strips it back out exactly — downcast(upcast(v1Event)) === v1Event", () => {
+  const e = catalog.get("unit.started")!;
+  assert.equal(e.current, 2);
+  const ctx = { digest: () => "", siblings: () => [] };
+  const v1Event = {
+    id: "01a22ee7-a230-7000-8000-000000000003", seq: 3, type: "unit.started", schema: "unit.started/1",
+    time: "2026-12-01T00:01:02.000Z", subject: "unit:9", actor: "task:9", correlation: null,
+    causation: "cmd:task:9", trace: null, privacy: "internal" as const, data: { unit: 9, label: "bare", owner: "factory" },
+  };
+  const up = e.upcast![1];
+  const down = e.downcast![1];
+  const upped = up(v1Event, ctx);
+  assert.deepEqual(upped.data, { unit: 9, label: "bare", owner: "factory", roleVersion: null });
+  const downed = down(upped, ctx);
+  assert.deepEqual(downed, v1Event, "downcast(upcast(v1Event)) must equal v1Event exactly — no information lost or added");
+});

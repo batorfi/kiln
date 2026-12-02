@@ -18,6 +18,16 @@ export interface UnitSpec {
   workspace?: string;
   /** r16: explicit, recorded references the real conversation is told about — never raw text (FR-002). Optional; defaults to none. */
   inputs?: string[];
+  /** r17 T051 (research R13/R20): the resolved `agents/<role>.md` version this unit's role binding was
+   * created with — threaded in as plain data by whoever created the task (today, `walk/walk.ts`'s own
+   * `script.real.roles[name].roleVersion`, resolved against `#workers/config-roster.ts`'s real tree; `durable`
+   * cannot import `workers`, R2's port-inversion, so the VALUE crosses that boundary as data, never a direct
+   * call). Optional, not required: a role-bound unit created WITHOUT one (the existing fake-`WorkersApi`
+   * unit tests that create a task directly, never through `walk.ts`'s own real-role path) commits
+   * `unit.started`'s `roleVersion` as `null` rather than failing — the schema is `intOrNull` for exactly
+   * this reason (R13's "a real integer for every event this row's code emits" describes the real,
+   * config-roster-resolved path, not every caller that could in principle construct a `UnitSpec` by hand). */
+  roleVersion?: number;
 }
 /** A row is EITHER the r13 scripted list of units OR (r14) a walk of the flow — exactly one. */
 export type RowInput = { feature: string; script: UnitSpec[]; walk?: undefined } | { feature: string; walk: WalkInput; script?: undefined };
@@ -33,7 +43,7 @@ const only = (o: Record<string, unknown>, allowed: string[]): string | null => {
 
 export function checkUnit(v: unknown): string | null {
   if (!isObj(v)) return "a unit's input is an object";
-  const extra = only(v, ["label", "steps", "needsLane", "stepMs", "model", "hold", "role", "workspace", "inputs"]);
+  const extra = only(v, ["label", "steps", "needsLane", "stepMs", "model", "hold", "role", "workspace", "inputs", "roleVersion"]);
   if (extra) return extra;
   if (typeof v.label !== "string" || v.label.trim() === "") return "a unit needs a label";
   if (!Number.isInteger(v.steps) || (v.steps as number) < 1 || (v.steps as number) > 100) return "steps is an integer from 1 to 100";
@@ -54,6 +64,10 @@ export function checkUnit(v: unknown): string | null {
   if (v.inputs !== undefined) {
     if (!Array.isArray(v.inputs) || !v.inputs.every((i) => typeof i === "string")) return "inputs is an array of strings";
     if (v.role === undefined) return "inputs applies only to a unit with role";
+  }
+  if (v.roleVersion !== undefined) {
+    if (!Number.isInteger(v.roleVersion) || (v.roleVersion as number) < 1) return "roleVersion is an integer ≥ 1";
+    if (v.role === undefined) return "roleVersion applies only to a unit with role";
   }
   return null;
 }

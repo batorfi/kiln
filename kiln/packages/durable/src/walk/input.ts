@@ -31,7 +31,7 @@ export interface WalkInput {
      * per-feature assignment once it exists; until then this is the only way a walk (not a flat script) can use a
      * real conversation.
      */
-    real?: { roles: Record<string, { role: string; model: string }>; workspace: string };
+    real?: { roles: Record<string, { role: string; model: string; roleVersion?: number }>; workspace: string };
   };
 }
 
@@ -83,10 +83,11 @@ export function checkWalk(v: unknown): string | null {
       if (!isObj(real.roles)) return "walk.script.real.roles is an object";
       for (const [k, entry] of Object.entries(real.roles)) {
         if (!isObj(entry)) return `walk.script.real.roles.${k} is an object`;
-        const ee = only(entry, ["role", "model"]);
+        const ee = only(entry, ["role", "model", "roleVersion"]);
         if (ee) return `walk.script.real.roles.${k}: ${ee}`;
         if (typeof entry.role !== "string" || entry.role.trim() === "") return `walk.script.real.roles.${k}.role is a non-empty string`;
         if (typeof entry.model !== "string" || entry.model.trim() === "") return `walk.script.real.roles.${k}.model is a non-empty string`;
+        if (entry.roleVersion !== undefined && (!Number.isInteger(entry.roleVersion) || (entry.roleVersion as number) < 1)) return `walk.script.real.roles.${k}.roleVersion is an integer ≥ 1`;
       }
     }
   }

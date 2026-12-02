@@ -45,12 +45,15 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
+          // r17 T051: `roleVersion` (null for a scripted unit, or a role-bound one created with no resolved
+          // version at all — see validate.ts's own UnitSpec.roleVersion comment) is this step's `unit.started`
+          // commit's only new field, read from this unit's OWN input, never re-derived.
           await run.commit(async (tx) => {
-            await appendUnitEvent(tx, s, "unit.started", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}` });
+            await appendUnitEvent(tx, s, "unit.started", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}`, roleVersion: role ? (roleVersion ?? null) : null });
             return { status: "running", checkpoint: { ...task.checkpoint, started: true } };
           });
           return;

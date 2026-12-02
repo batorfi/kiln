@@ -1,5 +1,33 @@
 // Unit events (r15, research R11): a unit is the smallest piece of scripted or real work. `owner` is "factory" or "task:<id>" of the task that created it.
-import { entry, int, nonEmpty, obj, str, type CatalogEntry } from "./builder.ts";
+import { entry, int, intOrNull, nonEmpty, obj, str, type CatalogEntry } from "./builder.ts";
+import type { Event, Ctx } from "../types.ts";
 
 const unit = obj({ unit: int, label: str, owner: nonEmpty });
-export const unitEntries: CatalogEntry[] = ["unit.queued", "unit.started", "unit.settled", "unit.failed", "unit.aborted"].map((t) => entry(t, unit, t !== "unit.failed")); // unit.failed is catalogued, not emitted: the library writes a failed unit's end, outside any commit of ours
+
+// r17 T050 (research R13): `unit.started` moves to schema version 2 — `roleVersion: int | null`, required.
+// `null` only for an upcasted pre-r17 version-1 event (no role version to name); a real integer on every
+// event this row's code emits (every real step now binds to one of this row's six roles, each with a
+// mandatory `version` field — FR-002). This is the catalog's first entry to actually use its own
+// versions/upcast/downcast machinery beyond version 1 (R13's own text).
+const unitStartedV2 = obj({ unit: int, label: str, owner: nonEmpty, roleVersion: intOrNull });
+const unitStarted: CatalogEntry = {
+  ...entry("unit.started", unitStartedV2),
+  current: 2,
+  versions: { 1: unit, 2: unitStartedV2 },
+  // Pure and lossless: adds `roleVersion: null` (upcast) / strips it back out (downcast) — nothing else
+  // about the event changes. `checks/record.ts`'s own upcaster-losslessness proof needs a REAL version-1
+  // sample to run this against; see research R20 for where that sample actually comes from (none of the
+  // existing fixtures/stores/r14-outbox-samples.json predates `unit.started` itself).
+  upcast: { 1: (e: Event, _ctx: Ctx): Event => ({ ...e, data: { ...(e.data as Record<string, unknown>), roleVersion: null } }) },
+  downcast: {
+    1: (e: Event, _ctx: Ctx): Event => {
+      const { roleVersion: _roleVersion, ...rest } = e.data as Record<string, unknown>;
+      return { ...e, data: rest };
+    },
+  },
+};
+
+export const unitEntries: CatalogEntry[] = [
+  ...["unit.queued", "unit.settled", "unit.failed", "unit.aborted"].map((t) => entry(t, unit, t !== "unit.failed")), // unit.failed is catalogued, not emitted: the library writes a failed unit's end, outside any commit of ours
+  unitStarted,
+];

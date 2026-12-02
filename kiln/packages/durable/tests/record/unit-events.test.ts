@@ -18,7 +18,9 @@ test("a scripted unit gives queued → started → settled, each once, with its 
   assert.deepEqual(ev.map((e) => e.type), ["unit.queued", "unit.started", "unit.settled"]);
   const id = (r as { id: number }).id;
   for (const e of ev) {
-    assert.deepEqual(e.data, { unit: id, label: "write-spec", owner: "factory" });
+    // r17 T051: unit.started alone carries roleVersion (null here — a scripted unit, no role) — unit.queued/
+    // settled's own schema is still the plain, unversioned `unit` shape.
+    assert.deepEqual(e.data, e.type === "unit.started" ? { unit: id, label: "write-spec", owner: "factory", roleVersion: null } : { unit: id, label: "write-spec", owner: "factory" });
     assert.equal(e.subject, `unit:${id}`);
   }
   assert.deepEqual([ev[0].actor, ev[0].cause], ["system", "u1"], "queued is caused by the command that created the unit");

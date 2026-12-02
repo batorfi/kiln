@@ -1,0 +1,20 @@
+[
+ {
+  "id": "01a22ee7-a230-7000-8000-000000000003",
+  "seq": 3,
+  "type": "unit.started",
+  "schema": "unit.started/1",
+  "time": "2026-12-01T00:01:02.000Z",
+  "subject": "unit:9",
+  "actor": "task:9",
+  "correlation": null,
+  "causation": "cmd:task:9",
+  "trace": null,
+  "privacy": "internal",
+  "data": {
+   "unit": 9,
+   "label": "bare",
+   "owner": "factory"
+  }
+ }
+]
