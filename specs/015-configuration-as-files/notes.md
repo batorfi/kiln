@@ -76,3 +76,19 @@ with the new `record/src/config/` tree in place, scanning it as part of `record`
 - `checks/config.ts`, registered in `checks/index.ts`'s `CHECK_NAMES`/`registry`.
 
 `npm run check`: 6/6 PASS. All new unit tests green (counts in `baseline.md`).
+
+## T057 — mutation checks: 6 of 6 caught
+
+Six named sabotages applied one at a time to a committed, clean tree via `tests/tools/mutate.ts`, each run
+against a narrow test file, each caught by name, tree clean after every revert. `mutations.json` is a scratch
+input file (this session's own scratchpad directory), not committed — matching the convention
+`specs/014-real-local-workers/notes.md`'s own T045 entry already set.
+
+1. **`checkConfig` skipping the judge-tier check** (`record/src/config/check.ts`: commented out `failures.push(...checkJudgeTier(...))`) — CAUGHT by `record/tests/config/check.test.ts`: `fixtures/kiln.config-invalid/judge-weak-tier fails judge-tier, by name` and `fixtures/kiln.config-invalid/judge-model-not-ready fails judge-tier-model, by name` both fail (the whole check incorrectly reports `ok: true`).
+2. **`checkConfig` skipping the secrets scan** (`checkSecrets(dir, failures)` → `checkSecrets(dir, [])`, discarding whatever it finds) — CAUGHT by the same file: `fixtures/kiln.config-invalid/secret-material fails secret-material, by name` fails.
+3. **`checkConfig` skipping the `:cloud` rule** (`checkLocality(parsed, failures)` → `checkLocality(parsed, [])`) — CAUGHT by the same file: `fixtures/kiln.config-invalid/cloud-tag-under-local-only fails locality-remote-under-local-only, by name` fails.
+4. **`applyConfigChange` committing without running `checkConfig` first** (`if (!check.ok) return {...}` → `if (false) return {...}`, in `cli/src/config-commands.ts`) — CAUGHT by `cli/tests/config-commands.test.ts`'s `a failing checkConfig (any fixtures/kiln.config-invalid case) applies NOTHING...` case: with the gate bypassed, the CLI invocation's own stdout never prints `FAIL config`, so the test's `assert.match(result.stdout, /FAIL config/)` fails on an empty string.
+5. **The `agent-version-not-bumped` refusal skipped** (`if (violations.length) return {...}` → `if (false) return {...}`, same file) — CAUGHT by the same test file's dedicated case. Interesting double safety net found while verifying this one: with the R6 check itself bypassed, `applyConfigChange` still refuses the edit — but as a `key-conflict` instead (the role-file's own `runCommand` key is derived from its *version*, which did not change, so the unbumped edit collides with the already-committed key under *different* content, and `runCommand`'s own idempotent-key discipline catches it independently). The test still correctly fails, because it asserts the specific code `agent-version-not-bumped`, not merely "refused by any code" — the two safety nets are not redundant, they catch the same real mistake for two different reasons, and R6's own test correctly insists on its own named code rather than accepting any refusal.
+6. **`unit.started`'s `upcast`/`downcast` pair silently dropping `roleVersion`** (`contracts/src/events/catalog/unit.ts`: the v1→v2 `upcast` changed from adding `roleVersion: null` to returning the event unchanged) — CAUGHT by `contracts/tests/catalog.test.ts`'s own round-trip test: `assert.deepEqual(upped.data, { unit: 9, label: "bare", owner: "factory", roleVersion: null })` fails, missing the field entirely.
+
+All six: a single real run of `node tests/tools/mutate.ts <scratch-file>` printed `all 6 sabotages were caught`, exit 0; `git status --short` on the repository confirmed clean (only this phase's own doc changes present) immediately after.

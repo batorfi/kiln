@@ -24,8 +24,8 @@ Expected: `FAIL config — 1 failure` naming `judge-tier` and the offending role
 ```sh
 export DIR=$(mktemp -d); export S="$DIR/s"
 node packages/cli/src/main.ts owner --store "$S" &
-sed -i '' 's/"You are a KILN worker.*/"You are a KILN worker. Say only the word DONE when finished."/' kiln.config/agents/worker.md
-sed -i '' 's/version: 1/version: 2/' kiln.config/agents/worker.md
+sed -i '' 's/^You are a KILN worker\..*/You are a KILN worker. Say only the word DONE when finished./' ../kiln.config/agents/worker.md
+sed -i '' 's/version: 1/version: 2/' ../kiln.config/agents/worker.md
 node packages/cli/src/main.ts check config --apply --by human@quickstart --store "$S"
 ```
 
@@ -37,7 +37,7 @@ Expected: `kiln check config --apply` prints `PASS config`, then confirms one `a
 node packages/cli/src/main.ts check model "$KILN_LIVE_MODEL" --store "$S" --by human@quickstart
 ```
 
-Expected: one real round trip against Ollama; prints `toolCalling`, `streaming`, `usageAccounting`, `contextWindow`, each confirmed, and `model.checked` committed. Bump the entry's `version` field in `models.yaml` to a value that doesn't exist (`sed -i '' 's/version: ".*"/version: "sha256:doesnotexist"/' kiln.config/models.yaml` after applying it via step 2's `--apply` pattern), then re-run `check model` for the same id: the previous `capabilities` are not reused — a fresh probe runs (or, if the bogus version makes the model genuinely unreachable under that provider, it fails `model-unreachable` by name, not silently passing on cached data).
+Expected: one real round trip against Ollama; prints `toolCalling`, `streaming`, `usageAccounting`, `contextWindow`, each confirmed, and `model.checked` committed. Bump the entry's `version` field in `models.yaml` to a value that doesn't exist (`sed -i '' 's/version: ".*"/version: "sha256:doesnotexist"/' ../kiln.config/models.yaml` after applying it via step 2's `--apply` pattern), then re-run `check model` for the same id: the previous `capabilities` are not reused — a fresh probe runs (or, if the bogus version makes the model genuinely unreachable under that provider, it fails `model-unreachable` by name, not silently passing on cached data).
 
 ## 4. Every configuration change is recorded and applies from the next step (US4)
 
