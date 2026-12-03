@@ -10,7 +10,12 @@ Types and signatures only. `config-commands.ts` lives in `cli/src/` (already per
 // implementation; `storeDir`/`dir` are plain strings because the writer (`durable/src/admin.ts`'s
 // `openAdminWriter`, R17) is opened fresh per file inside this call, not passed in by the caller.
 interface ApplyResult { applied: { file: string; event: string }[] }
-interface ApplyRefusal { refused: { code: string; file?: string; detail: string }[] }
+// `applied` (R25, found during code review): files from this SAME call already committed durably before a
+// LATER file's refusal — the per-file commit loop is not atomic (each file is its own independent
+// `runCommand` transaction), so a refusal partway through does not roll back what already happened. Absent
+// when the refusal happened before any commit at all (the whole-tree checkConfig gate, or the version-bump
+// pre-check).
+interface ApplyRefusal { refused: { code: string; file?: string; detail: string }[]; applied?: { file: string; event: string }[] }
 function applyConfigChange(storeDir: string, dir: string, actor: string): Promise<ApplyResult | ApplyRefusal>;
 ```
 
@@ -24,6 +29,8 @@ function applyConfigChange(storeDir: string, dir: string, actor: string): Promis
    - `req.file` matches `agents/<role>.md`: `kind = "agent.version-changed"`; `effect(tx)` writes the `kiln.config-blob/<afterDigest>` document (if not already present — R10's write-once), then `appendEvent(tx, { type: "agent.version-changed", data: { role, fromVersion, toVersion, beforeRef?, beforeDigest?, afterRef, afterDigest }, actor: req.actor, ... })`.
    - otherwise: `kind = "config.apply"`; `effect(tx)` writes the blob the same way, then `appendEvent(tx, { type: "config.changed", data: { file: req.file, actor: req.actor, beforeRef?, beforeDigest?, afterRef, afterDigest }, ... })`.
 6. `key` is deterministic from `(req.file, afterDigest)` — applying the *same* file content twice (a repeated `--apply` with nothing changed on disk since) is a `runCommand` `"repeat"`, not a second event (R4); applying *different* content under a key already used for different content is a `"key-conflict"`, refused by name — the same race discipline r13/r15 already guarantee for every other command.
+
+**Correction (R26, found during code review):** `key` as actually built also names the TRANSITION (`:from:<fromVersion-or-beforeDigest, or "none">`), not only the destination content/version as this contract originally said. Without it, reverting a file back to byte-identical earlier content (or a role back to a version it already held) reproduces an earlier commit's exact key+request, so `runCommand` reports `"repeat"` and the revert would be silently never recorded — the opposite of FR-040's own guarantee. Naming what the change moves FROM, not just what it moves TO, keeps a genuine later revert distinguishable from an accidental retry of the same attempt.
 
 ## Next-step timing (FR-041, User Story 4)
 

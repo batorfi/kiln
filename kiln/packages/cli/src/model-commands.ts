@@ -65,8 +65,9 @@ export async function modelCheckCommand(args: string[]): Promise<number> {
     const version = String(model.version);
     const key = `model-check:${id}:${version}`;
     const writer = await openAdminWriter(f.store);
+    let outcome;
     try {
-      await writer.run(
+      outcome = await writer.run(
         key,
         "model.check",
         { modelId: id, version },
@@ -78,6 +79,12 @@ export async function modelCheckCommand(args: string[]): Promise<number> {
       );
     } finally {
       await writer.close();
+    }
+    // found during code review (R22): the commit can be refused (e.g. a transient store-error racing a live
+    // `kiln owner` minting an id, research R19) — that MUST fail the command, never print PASS over a
+    // model.checked event that was never actually written.
+    if (outcome.status === "refused") {
+      throw new ModelCheckError("model-check-refused", `commit for model "${id}" (provider "${providerName}") was refused: ${outcome.reason}${outcome.detail ? ` — ${outcome.detail}` : ""}`);
     }
 
     console.log(`PASS model ${id} — toolCalling: ${capabilities.toolCalling}, streaming: ${capabilities.streaming}, usageAccounting: ${capabilities.usageAccounting}, contextWindow: ${capabilities.contextWindow}`);

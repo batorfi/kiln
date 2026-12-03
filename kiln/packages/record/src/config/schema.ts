@@ -12,7 +12,17 @@ export interface Fault {
 
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
 const PROVIDER_TYPES = new Set(["ollama"]);
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/** Loopback test matching this codebase's own canonical definition (`checks/loopback.ts`'s `isLoopbackHost` —
+ * copied, not imported: `record` cannot import `checks/`, boundaries.json). Found during code review (R24):
+ * the previous literal-only set (just "127.0.0.1") refused a genuinely loopback endpoint like 127.0.0.2,
+ * diverging from how `checks/network-lint.ts` classifies the identical host. */
+function isLoopbackHostname(hostname: string): boolean {
+  const h = hostname.trim().toLowerCase();
+  if (h === "localhost" || h === "::1" || h === "[::1]") return true;
+  const m = /^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  return m !== null && m.slice(1).every((octet) => Number(octet) <= 255);
+}
 
 function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
   if (typeof r.role !== "string" || r.role.trim() === "") {
@@ -73,7 +83,7 @@ function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
     } catch {
       faults.push({ code: "provider-endpoint-invalid", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not a parseable URL` });
     }
-    if (hostname !== undefined && !LOOPBACK_HOSTS.has(hostname)) {
+    if (hostname !== undefined && !isLoopbackHostname(hostname)) {
       faults.push({ code: "provider-endpoint-not-loopback", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not loopback (127.0.0.1/localhost) — refused under local-only policy (constitution VIII)` });
     }
   }

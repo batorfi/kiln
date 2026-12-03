@@ -43,8 +43,16 @@ export class ProviderMissingError extends Error {
 export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers {
   // throws ConfigDirectoryMissingError/ConfigInvalidError by name — never silently falls back to anything hardcoded (T030)
   const parsed = loadConfigRoster(dir, v2.roster);
-  const provider = parsed.providers.get("ollama-local");
-  if (!provider) throw new ProviderMissingError(`kiln.config/providers/ollama-local.yaml is missing from "${dir}" — kiln owner has no declared Ollama provider to start real workers against`);
+  // Resolve whichever provider the tree actually declares, not a hardcoded literal name — data-model.md §3
+  // defines the entity as the generic `providers/<name>.yaml`; "ollama-local" is only the example/fixture
+  // name, and checkConfig enforces no filename convention on it (found during code review, R23: a
+  // self-consistent tree naming its provider file anything else passed checkConfig cleanly but still failed
+  // to start here). This row supports exactly one declared provider; more than one is refused by name rather
+  // than silently guessing which one backs the roster.
+  const providers = [...parsed.providers.values()];
+  if (providers.length === 0) throw new ProviderMissingError(`"${dir}" declares no provider under providers/ — kiln owner has no declared Ollama provider to start real workers against`);
+  if (providers.length > 1) throw new ProviderMissingError(`"${dir}" declares ${providers.length} providers under providers/ — kiln owner (this row) can only resolve a single provider`);
+  const provider = providers[0]!;
   // `loadConfigRoster` above already ran checkConfig, whose schema.ts (R16) already refused a non-parseable or
   // non-loopback endpoint — `new URL` below cannot fail for a provider that reached this line.
   const endpoint = new URL(String(provider.endpoint));

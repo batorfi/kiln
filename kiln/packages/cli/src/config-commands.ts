@@ -37,6 +37,11 @@ export interface ApplyResult {
 }
 export interface ApplyRefusal {
   refused: { code: string; file?: string; detail: string }[];
+  /** Files from this SAME --apply call already committed durably before the refusal (found during code
+   * review, R25): the per-file commit loop is not atomic — a later file's refusal does not roll back an
+   * earlier file's already-appended event. Absent (never present) when the refusal happened before any
+   * commit at all (the whole-tree checkConfig gate or the version-bump pre-check). */
+  applied?: { file: string; event: string }[];
 }
 
 /** Applies every changed file under `dir` into `storeDir`'s record, as `actor`. `keyOf`, when given, overrides
@@ -85,7 +90,17 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
   for (const { file, content, afterDigest, last } of candidates) {
     const role = roleForFile(parsed, file);
     const kind = role ? "agent.version-changed" : "config.apply";
-    const key = keyOf ? keyOf(file) : role ? `config-apply:${file}:v${String(role.roleFile!.version)}` : `config-apply:${file}:${afterDigest}`;
+    const beforeDigest = last ? (last.data as { afterDigest?: unknown }).afterDigest as string | undefined : undefined;
+    const fromVersion = last && last.type === "agent.version-changed" ? ((last.data as { toVersion?: unknown }).toVersion as number) : null;
+    // the key names the TRANSITION (what it moves FROM), not just the destination content/version (found
+    // during code review, R26): without `from`, reverting a file back to byte-identical earlier content —
+    // or a role back to a version it already held — reproduces the exact key+request of that earlier
+    // commit, so runCommand reports "repeat" below and the revert would be silently never recorded.
+    const key = keyOf
+      ? keyOf(file)
+      : role
+        ? `config-apply:${file}:v${String(role.roleFile!.version)}:from:${fromVersion ?? "none"}`
+        : `config-apply:${file}:${afterDigest}:from:${beforeDigest ?? "none"}`;
 
     // research R19 (found during T045's own verification): the underlying storage layer mints a new
     // document/task id from an in-memory, per-connection counter and only checks it against the file at
@@ -134,7 +149,7 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
     }
     const eventType = kind === "agent.version-changed" ? "agent.version-changed" : "config.changed";
     if (outcome!.status === "applied") applied.push({ file, event: eventType });
-    else if (outcome!.status !== "repeat") return { refused: [{ code: outcome!.reason, file, detail: JSON.stringify(outcome) }] };
+    else if (outcome!.status !== "repeat") return { refused: [{ code: outcome!.reason, file, detail: JSON.stringify(outcome) }], ...(applied.length ? { applied } : {}) };
     // "repeat" (the SAME key+request as an already-committed attempt) commits nothing new — correctly
     // absent from `applied`; with `fileOf`'s own file↔role mapping intact, the "unchanged" `continue` above
     // already catches ordinary re-runs, so this only fires for a genuine retried attempt, never silently.
@@ -154,6 +169,10 @@ export async function configCommand(args: string[]): Promise<number> {
   if ("refused" in result) {
     console.log(`FAIL config — ${result.refused.length} failure${result.refused.length === 1 ? "" : "s"}`);
     for (const r of result.refused) console.log(`  ${r.code}${r.file ? ` ${r.file}` : ""}: ${r.detail}`);
+    if (result.applied?.length) {
+      console.log(`note: ${result.applied.length} earlier file(s) in this SAME --apply already committed durably before this refusal and were NOT rolled back:`);
+      for (const a of result.applied) console.log(`  committed ${a.event} for ${a.file}`);
+    }
     return 1;
   }
   console.log("PASS config");
