@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain — three real scope ambiguities (which of DIR-3's six example commands this row builds; whether a roadmap proposal wires into the live Roadmap gate; which half of DIR-4's two answer paths this row builds) are each resolved directly in the Clarifications section, grounded in what the codebase and the roadmap row table already show, not left open.
+- [x] No [NEEDS CLARIFICATION] markers remain — five real scope ambiguities (which of DIR-3's six example commands this row builds; whether a roadmap proposal wires into the live Roadmap gate; which half of DIR-4's two answer paths this row builds; whether a split draft wires into r14's existing `split+revise` move; whether a knowledge index exists or is built this row) are each resolved directly in the Clarifications section, grounded in what the codebase and the roadmap row table already show, not left open.
 - [x] Requirements are testable and unambiguous — each FR names an observable outcome (a check's pass/fail, a command's idempotent outcome, an answer's cited source).
 - [x] Success criteria are measurable
 - [~] Success criteria are technology-agnostic — SC-003 and SC-007 refer to r14's own existing test suite and `config-roster.ts`'s live resolution by name, which are this repository's existing yardsticks (the same convention r15's checklist already accepted for its own kill-point and timing references), not a new technology choice.
