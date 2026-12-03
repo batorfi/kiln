@@ -17,6 +17,7 @@ function withCopy<T>(plant: Record<string, string>, fn: (kiln: string) => T): T 
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") }); // r13: the install (112 MB) is not part of what these checks scan
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml — the CLI needs it resolvable even in this lightweight scratch copy
     for (const [p, text] of Object.entries(plant)) writeFileSync(join(kiln, p), text);
     return fn(kiln);
   } finally {

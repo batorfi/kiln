@@ -22,6 +22,7 @@ test("a source file committing a type the catalog does not have exits 1 and name
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") });
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml
     writeFileSync(join(kiln, "packages", "durable", "src", "rogue.ts"), 'export const x = (tx: unknown) => appendEvent(tx, { type: "gate.exploded", subject: "f", at: 1, actor: "system", cause: "k", data: {} });\n');
     const r = run(kiln);
     assert.equal(r.status, 1, r.stdout);
@@ -37,6 +38,7 @@ test("a schema file edited by hand exits 1 and names catalog-schemas-stale", () 
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") });
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml
     const f = join(kiln, "schemas", "events", "walk.completed.1.json");
     writeFileSync(f, readFileSync(f, "utf8").replace('"approved"', '"approvals"'));
     const r = run(kiln);
@@ -52,6 +54,7 @@ test("an old walk whose original was edited by hand exits 1 and names replay-fix
   try {
     const kiln = join(tmp, "kiln");
     cpSync(kilnDir, kiln, { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") });
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(kiln, "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml
     const f = join(kiln, "fixtures", "walks", "r7-live-inference.jsonl");
     writeFileSync(f, readFileSync(f, "utf8").replace("human@batorfi", "human@somebody"));
     const a = run(kiln);

@@ -36,6 +36,10 @@
         "@earendil-works/pi-ai/api/openai-completions"
       ],
       "onlyIn": ["workers"]
+    },
+    "yaml-config": {
+      "specifiers": ["yaml"],
+      "onlyIn": ["record"]
     }
   },
   "forbidden": { "legacyRoot": "legacy/" }

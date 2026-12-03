@@ -1,0 +1,28 @@
+# Each entry's `tier` says which tiers.yaml binding it serves (a tier resolves to exactly one model entry
+# this row — a judgment call recorded in specs/015-configuration-as-files/notes.md: data-model.md's own
+# ModelEntry shape didn't name a field for this, and judge-tier.ts's own job ("resolve the model `strongest`
+# points to") needs one, purely offline, so the field had to live here).
+- id: gemma4:12b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  tier: strongest
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+- id: gemma4:4b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  tier: standard
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"

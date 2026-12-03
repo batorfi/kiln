@@ -1,4 +1,5 @@
 import { uuid7 } from "#contracts/events/id.ts";
+import { catalog } from "#contracts/events/catalog/index.ts";
 
 // One valid `data` per catalog type (r15 tests). Used by the catalog, validate and upcast tests; a type with no example here fails `catalog.test.ts`.
 export const D64 = "a".repeat(64);
@@ -27,7 +28,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "gate.completed": { gate: 3, move: "approve", cost: { switches: 1, wallClock: "00:00" }, decidedBy: "human@batorfi" },
   "lane.cost-recorded": { switches: 1, wallClock: "00:00" },
   "unit.queued": { unit: 9, label: "author:3-spec:1", owner: "task:4" },
-  "unit.started": { unit: 9, label: "author:3-spec:1", owner: "task:4" },
+  "unit.started": { unit: 9, label: "author:3-spec:1", owner: "task:4", roleVersion: null },
   "unit.settled": { unit: 9, label: "author:3-spec:1", owner: "task:4" },
   "unit.failed": { unit: 9, label: "author:3-spec:1", owner: "task:4" },
   "unit.aborted": { unit: 9, label: "author:3-spec:1", owner: "factory" },
@@ -46,11 +47,18 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap.amended": { rowsDigest: D64, by: "human@batorfi" },
   "roadmap-gate.decided": { decision: "approve", by: "human@batorfi", rowsDigest: D64 },
   "record.unknown": { originalType: "something.else", digest: D64 },
+  "model.checked": { modelId: "gemma4:12b", provider: "ollama-local", version: `sha256:${D64}`, capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 } },
+  "config.changed": { file: "tiers.yaml", afterRef: `config-blob:${D64}`, afterDigest: D64 },
+  "agent.version-changed": { role: "worker", fromVersion: 1, toVersion: 2, afterRef: `config-blob:${D64}`, afterDigest: D64 },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {
+  // r17 T050: defaults to the catalog's OWN current version, not a hardcoded "/1" — unit.started's own current
+  // is 2 since this row's bump (R13); every other type's current is still 1, so this is additive, not a behavior
+  // change for them. `over.schema` still overrides, exactly as the version-mismatch negative tests already rely on.
+  const current = catalog.get(type)?.current ?? 1;
   return {
     id: uuid7(Date.UTC(2026, 9, 28, 10), 5),
-    seq: 5, type, schema: `${type}/1`, time: "2026-10-28T10:00:00.000Z", subject: "gate:f:3-spec:1", actor: "human@r15-script", correlation: "run:f", causation: "cmd:k1", trace: null, privacy: "internal", data, ...over,
+    seq: 5, type, schema: `${type}/${current}`, time: "2026-10-28T10:00:00.000Z", subject: "gate:f:3-spec:1", actor: "human@r15-script", correlation: "run:f", causation: "cmd:k1", trace: null, privacy: "internal", data, ...over,
   };
 }

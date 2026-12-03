@@ -1,4 +1,4 @@
 {
   "name": "@kiln/checks",
-  "responsibility": "Named, falsifiable checks that never pass vacuously: the network lint, package boundaries, legacy identity (r14) the flow check and (r15) the record check: the event catalog, and the code that commits to it."
+  "responsibility": "Named, falsifiable checks that never pass vacuously: the network lint, package boundaries, legacy identity (r14) the flow check and (r15) the record check: the event catalog, and the code that commits to it. (r17) the sixth registered check, `config` (`checks/config.ts`): a thin wrapper over `record/src/config/check.ts`'s `checkConfig`, run against the real repository-root `kiln.config/` by default — the only registered check with an npm dependency (`yaml`, transitively), which is why the scratch-tree test harnesses copy `node_modules/yaml` alongside every other scratch-copy CLI invocation."
 }

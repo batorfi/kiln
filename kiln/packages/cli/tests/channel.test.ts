@@ -268,17 +268,25 @@ test("the safe-directory rule over a stat result: a directory owned by someone e
   assert.match(directoryProblem(stat({ mode: 0o40750 }), 501)!, /750/);
 });
 
-test("the command line reaches the durable package through exactly five modules: the channel client, the path arithmetic, the owner runner, (r15) the offline record tools, and (r16) the workers port's pure types — none of which open the store", () => {
+test("the command line reaches the durable package through exactly nine modules: the channel client, the path arithmetic, the owner runner, (r15) the offline record tools, (r16) the workers port's pure types, and (r17) the ownerless admin writer, the event-append helper, and the config blob/event read-side helpers it and the config-apply path commit and read through", () => {
   const src = join(fileURLToPath(new URL("../src", import.meta.url)));
-  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts"]);
+  // r17 T033 (research R17): `#durable/admin.ts` is the FIRST of these that DOES open the store (deliberately,
+  // documented, ownerless — see admin.ts's own header) — `model-commands.ts`/`config-commands.ts` need
+  // `#durable/record/append.ts` alongside it to build the events they commit through admin.ts's writer;
+  // `config-commands.ts` also needs `#durable/record/config-blob.ts` (T040's write-once blob helper) and
+  // `#durable/record/config-events.ts` (T041/T046's read-side helpers — the SAME ones `config-watch.ts`'s
+  // poller, T043, reads through, without itself needing to be in `opensStore` below: it only ever reads).
+  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts", "#durable/admin.ts", "#durable/record/append.ts", "#durable/record/config-blob.ts", "#durable/record/config-events.ts"]);
+  const opensStore = new Set(["model-commands.ts", "config-commands.ts"]); // the files allowed to transitively open the store, via admin.ts — never the owner's own path
   const found = new Set<string>();
   for (const f of readdirSync(src).filter((n) => n.endsWith(".ts"))) {
     const text = readFileSync(join(src, f), "utf8");
     for (const m of text.matchAll(/from\s+["'](#durable\/[^"']+)["']/g)) {
       found.add(m[1]);
-      assert.ok(allowed.has(m[1]), `${f} imports ${m[1]}, which is not one of the four`);
+      assert.ok(allowed.has(m[1]), `${f} imports ${m[1]}, which is not one of the seven`);
     }
-    assert.doesNotMatch(text, /node:sqlite|pi-durable|store\.ts|factory\.ts/, `${f} must never open the store or the library`);
+    if (!opensStore.has(f)) assert.doesNotMatch(text, /node:sqlite|pi-durable|store\.ts|factory\.ts/, `${f} must never open the store or the library`);
   }
   assert.ok(found.has("#durable/channel/client.ts"), "the scan saw the client import (it is not vacuous)");
+  assert.ok(found.has("#durable/admin.ts"), "the scan saw the admin-writer import (it is not vacuous)");
 });

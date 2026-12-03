@@ -107,7 +107,7 @@ Each measure below names its definition and its source events. "Feature" means a
 |---|---|---|
 | **By model** | confirmation rate, findings, send-backs, time per step, tokens per second, failures, per model | step and model request events |
 | **Local versus remote** | the same per role and locality — *is local good enough for this role?* | as above + catalog |
-| **Role versions** | outcomes before and after a role's instruction change, and from try-runs | `agent.version_changed`, `agent.try_run` |
+| **Role versions** | outcomes before and after a role's instruction change, and from try-runs | `agent.version-changed`, `agent.try_run` |
 
 ### 4.6 Gates and flows
 

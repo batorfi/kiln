@@ -1,0 +1,34 @@
+{
+ "$id": "kiln:event:unit.started/2",
+ "additionalProperties": false,
+ "properties": {
+  "label": {
+   "type": "string"
+  },
+  "owner": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "roleVersion": {
+   "oneOf": [
+    {
+     "type": "integer"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "label",
+  "owner",
+  "roleVersion"
+ ],
+ "title": "unit.started (version 2)",
+ "type": "object"
+}

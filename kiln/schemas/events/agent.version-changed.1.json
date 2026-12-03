@@ -1,0 +1,47 @@
+{
+ "$id": "kiln:event:agent.version-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "afterDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "afterRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "beforeDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "beforeRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "fromVersion": {
+   "oneOf": [
+    {
+     "type": "integer"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "toVersion": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "role",
+  "toVersion",
+  "afterRef",
+  "afterDigest"
+ ],
+ "title": "agent.version-changed (version 1)",
+ "type": "object"
+}

@@ -1,11 +1,12 @@
 // kiln — the command line. r12: `kiln check [name…] [--json]` (contracts/cli-check.md).
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
+import { checkConfig } from "#checks/config.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
 import { isEntryPoint } from "#record/entry.ts";
 
-const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n${GATE_USAGE}`;
+const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}`;
 
 function render(r: CheckResult): string {
   const count = r.scanned === undefined ? "" : ` — scanned ${r.scanned} files`;
@@ -23,21 +24,42 @@ export function main(argv: readonly string[]): number | Promise<number> {
   if (command === "gate") return import("./gate-commands.ts").then((m) => m.gateCommand(rest[0], rest.slice(1)));
   if (command === "record") return import("./record-commands.ts").then((m) => m.recordCommand(rest[0], rest.slice(1)));
   if (command === "feature") return import("./feature-commands.ts").then((m) => m.featureCommand(rest[0], rest.slice(1)));
+  // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
+  // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
+  if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));
+  // r17 T042: `kiln check config --apply` needs durable's admin writer (research R17) — dynamically imported
+  // only for this path; the bare `kiln check config` (no --apply) stays on the static checks/index.ts route below, untouched.
+  if (command === "check" && rest[0] === "config" && rest.includes("--apply")) return import("./config-commands.ts").then((m) => m.configCommand(rest.slice(1).filter((a) => a !== "--apply")));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;
   }
   const json = rest.includes("--json");
-  const words = rest.filter((a) => a !== "--json");
+  const dirIndex = rest.indexOf("--dir");
+  const dir = dirIndex === -1 ? undefined : rest[dirIndex + 1];
+  if (dirIndex !== -1 && dir === undefined) {
+    console.error(`--dir requires a path\n${USAGE}`);
+    return 2;
+  }
+  const words = rest.filter((a, i) => a !== "--json" && (dirIndex === -1 || (i !== dirIndex && i !== dirIndex + 1)));
   const flag = words.find((a) => a.startsWith("-"));
   if (flag) {
     console.error(`unknown flag "${flag}"\n${USAGE}`);
+    return 2;
+  }
+  if (dir !== undefined && !(words.length === 1 && words[0] === "config")) {
+    console.error(`--dir is only valid with "kiln check config"\n${USAGE}`);
     return 2;
   }
   const unknown = words.find((a) => !(CHECK_NAMES as readonly string[]).includes(a));
   if (unknown) {
     console.error(`unknown check "${unknown}"; known: ${CHECK_NAMES.join(", ")}\n${USAGE}`);
     return 2;
+  }
+  if (dir !== undefined) {
+    const r = checkConfig(dir);
+    console.log(json ? JSON.stringify([r]) : render(r));
+    return r.ok ? 0 : 1;
   }
   const names = (words.length ? CHECK_NAMES.filter((n) => words.includes(n)) : CHECK_NAMES) as CheckName[];
   const results = runChecks(names);

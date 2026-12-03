@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:config.changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "afterDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "afterRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "beforeDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "beforeRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "file": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "file",
+  "afterRef",
+  "afterDigest"
+ ],
+ "title": "config.changed (version 1)",
+ "type": "object"
+}

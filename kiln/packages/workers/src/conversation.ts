@@ -16,7 +16,7 @@ import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
 import { createOllamaProvider, modelFor } from "./provider.ts";
-import { bindConversationRole, toolsFor } from "./roster.ts";
+import { bindConversationRole, toolsFor } from "./config-roster.ts";
 import { TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;

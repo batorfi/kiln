@@ -24,6 +24,7 @@ test("kiln check legacy on a copy with one modified legacy file exits 1 and name
   try {
     cpSync(join(kilnDir, "..", "legacy"), join(tmp, "legacy"), { recursive: true });
     cpSync(kilnDir, join(tmp, "kiln"), { recursive: true, filter: (p) => !p.split(/[\\/]/).includes("node_modules") }); // r13: the install (112 MB) is not part of what these checks scan
+    cpSync(join(kilnDir, "node_modules", "yaml"), join(tmp, "kiln", "node_modules", "yaml"), { recursive: true }); // r17: checks/index.ts now statically imports record/config, which imports yaml — the CLI needs it resolvable even in this lightweight scratch copy
     const target = join(tmp, "legacy", "validate", "log.ts");
     writeFileSync(target, readFileSync(target, "utf8") + "\n// tampered\n");
     const r = cli(tmp, "legacy");

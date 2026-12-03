@@ -1,0 +1,19 @@
+# judge-model-not-ready (T007): the strongest-tier model has no recorded capabilities yet — a judge
+# resolved to it must fail judge-tier-model, not pass on an assumption.
+- id: gemma4:12b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  tier: strongest
+- id: gemma4:4b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  tier: standard
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"

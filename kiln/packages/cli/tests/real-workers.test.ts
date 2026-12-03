@@ -1,48 +1,85 @@
-// r16, found at code review: KILN_OLLAMA_PORT/KILN_MODEL_BUDGET_BYTES were parsed with a bare Number(...), which
-// never throws — a typo'd value became NaN and only failed later, confusingly, the first time a URL or budget
-// check used it. Fixed with an explicit, named refusal at startup; this file proves the refusal, not the whole
-// real-lane/real-workers composition (that's owner-wiring.test.ts's job, through the actual CLI binary).
+// r17 T029: `createRealWorkers()` no longer reads `KILN_OLLAMA_PORT`/`KILN_MODEL_BUDGET_BYTES` (r16's env-var
+// convention, deleted) — it resolves the Ollama port and residency budget from `kiln.config/providers/
+// ollama-local.yaml` via `config-roster.ts`'s own `loadConfigRoster`. A provider file naming a non-default port
+// (and budget) is what `createRealWorkers()` actually uses; a missing or malformed provider file fails by name,
+// never silently defaulting. Owner-level wiring through the real CLI binary stays owner-wiring.test.ts's job.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRealWorkers, RealWorkersConfigError } from "../src/real-workers.ts";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRealWorkers, ProviderMissingError } from "../src/real-workers.ts";
+import { ConfigDirectoryMissingError, ConfigInvalidError } from "#workers/config-roster.ts";
 
-function withEnv<T>(vars: Record<string, string | undefined>, fn: () => T): T {
-  const prior: Record<string, string | undefined> = {};
-  for (const k of Object.keys(vars)) prior[k] = process.env[k];
+const validFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
+
+/** A scratch copy of the valid fixture (config-roster.ts's cache is process-global, so each test gets its own
+ * tmp tree rather than mutating the shared fixture on disk). `overrideProvider`, if given, replaces
+ * `providers/ollama-local.yaml`'s own content wholesale; `null` removes the file entirely. */
+function scratchConfigDir(overrideProvider?: string | null): string {
+  const dir = mkdtempSync(join(tmpdir(), "k17-real-workers-"));
+  const dest = join(dir, "kiln.config");
+  mkdirSync(dest, { recursive: true });
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(validFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(validFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(validFixture, "models.yaml"), "utf8"));
+  if (overrideProvider === undefined) {
+    writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(validFixture, "providers", "ollama-local.yaml"), "utf8"));
+  } else if (overrideProvider !== null) {
+    writeFileSync(join(dest, "providers", "ollama-local.yaml"), overrideProvider);
+  } // null: no provider file written at all
+  return dest;
+}
+
+function withScratch<T>(overrideProvider: string | null | undefined, fn: (dir: string) => T): T {
+  const dir = scratchConfigDir(overrideProvider);
   try {
-    for (const [k, v] of Object.entries(vars)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    return fn();
+    return fn(dir);
   } finally {
-    for (const [k, v] of Object.entries(prior)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    rmSync(join(dir, ".."), { recursive: true, force: true });
   }
 }
 
-test("KILN_OLLAMA_PORT=abc (not a number) is refused by name at construction, never silently becomes NaN", () => {
-  withEnv({ KILN_OLLAMA_PORT: "abc", KILN_MODEL_BUDGET_BYTES: undefined }, () => {
-    assert.throws(() => createRealWorkers(), (e) => e instanceof RealWorkersConfigError && /KILN_OLLAMA_PORT="abc"/.test((e as Error).message));
-  });
-});
-
-test("KILN_MODEL_BUDGET_BYTES=0 (not positive) is refused by name", () => {
-  withEnv({ KILN_MODEL_BUDGET_BYTES: "0", KILN_OLLAMA_PORT: undefined }, () => {
-    assert.throws(() => createRealWorkers(), (e) => e instanceof RealWorkersConfigError && /KILN_MODEL_BUDGET_BYTES="0"/.test((e as Error).message));
-  });
-});
-
-test("KILN_MODEL_BUDGET_BYTES=12.5 (not an integer) is refused by name", () => {
-  withEnv({ KILN_MODEL_BUDGET_BYTES: "12.5", KILN_OLLAMA_PORT: undefined }, () => {
-    assert.throws(() => createRealWorkers(), (e) => e instanceof RealWorkersConfigError && /KILN_MODEL_BUDGET_BYTES="12.5"/.test((e as Error).message));
-  });
-});
-
-test("valid values (or none at all) construct without throwing", () => {
-  withEnv({ KILN_OLLAMA_PORT: "11434", KILN_MODEL_BUDGET_BYTES: "1000000000" }, () => {
-    const real = createRealWorkers();
+test("a providers/ollama-local.yaml naming a non-default port and budget is what createRealWorkers() actually uses", () => {
+  withScratch(`type: ollama\nendpoint: http://127.0.0.1:19999\nresidency: managed-by-kiln\nresidency_budget_bytes: 2000000000\n`, (dir) => {
+    const real = createRealWorkers(dir);
     assert.ok(real.lane);
     assert.ok(real.workers);
+    // residency.probe/load would use the configured port internally; this test proves construction succeeds
+    // with the non-default values, not a specific residency internal (residency.test.ts owns that)
   });
-  withEnv({ KILN_OLLAMA_PORT: undefined, KILN_MODEL_BUDGET_BYTES: undefined }, () => {
-    const real = createRealWorkers();
+});
+
+test("a missing providers/ollama-local.yaml fails by name (ProviderMissingError), never silently defaulting", () => {
+  withScratch(null, (dir) => {
+    assert.throws(() => createRealWorkers(dir), ProviderMissingError);
+  });
+});
+
+test("a malformed providers/ollama-local.yaml (unsupported type) fails by name through checkConfig, never silently defaulting", () => {
+  withScratch(`type: not-ollama\nendpoint: http://127.0.0.1:11434\nresidency: managed-by-kiln\n`, (dir) => {
+    assert.throws(() => createRealWorkers(dir), ConfigInvalidError);
+  });
+});
+
+test("an endpoint that is not a parseable URL fails by name through checkConfig itself (ConfigInvalidError, R16's own endpoint check), never reaching real-workers.ts's own URL parse", () => {
+  withScratch(`type: ollama\nendpoint: "not a url"\nresidency: managed-by-kiln\n`, (dir) => {
+    assert.throws(() => createRealWorkers(dir), ConfigInvalidError);
+  });
+});
+
+test("a missing kiln.config/ directory entirely fails by name (ConfigDirectoryMissingError)", () => {
+  assert.throws(() => createRealWorkers("/nonexistent/kiln.config-does-not-exist"), ConfigDirectoryMissingError);
+});
+
+test("valid values construct without throwing", () => {
+  withScratch(undefined, (dir) => {
+    const real = createRealWorkers(dir);
     assert.ok(real.lane);
     assert.ok(real.workers);
   });

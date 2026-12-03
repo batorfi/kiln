@@ -56,3 +56,24 @@ test("a real kiln owner process acquires a lane lease and settles a unit with a 
   const settled = events.find((e: any) => e.type === "unit.settled");
   assert.ok(settled, `no unit.settled in the record — the real conversation never completed\n${JSON.stringify(events, null, 2)}`);
 });
+
+// r17 T030, User Story 2 Acceptance Scenario 4: `kiln owner` refuses to start, by name, against a tree with no
+// `kiln.config/` directory at all — never silently falling back to anything hardcoded. `--config-dir` (new this
+// row) points the real CLI binary at an arbitrary tree instead of the repository's own, so this is provable
+// without touching the real one. No live-model gate needed: this fails before any lane/residency is constructed,
+// so it runs unconditionally, live Ollama or not.
+test("kiln owner --config-dir pointed at a directory with no kiln.config/ fails by name, before any lane or residency object exists", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k17-owner-no-config-"));
+  try {
+    const store = join(dir, "s");
+    // deliberately never created — "no kiln.config/ directory AT ALL" (Acceptance Scenario 4), not an empty one
+    // (an empty-but-existing directory is a DIFFERENT, already-covered case: checkConfig's own config-vacuous)
+    const noConfigDir = join(dir, "does-not-exist-at-all");
+    const result = await kiln(["owner", "--store", store, "--config-dir", noConfigDir], {}, 10_000);
+    assert.notEqual(result.code, 0, `expected a non-zero exit; stdout=${result.stdout} stderr=${result.stderr}`);
+    assert.match(result.stderr, /ConfigDirectoryMissingError/, `expected the refusal to name ConfigDirectoryMissingError; got:\n${result.stderr}`);
+    assert.doesNotMatch(result.stdout, /listening/, "a refused startup must never print \"listening\" — no lane/residency should ever have been reached");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

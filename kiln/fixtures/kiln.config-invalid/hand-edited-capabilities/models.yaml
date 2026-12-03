@@ -1,0 +1,27 @@
+# hand-edited-capabilities (T007): the strongest-tier entry's checkedVersion no longer matches its own
+# version — exactly as if a person edited capabilities by hand rather than letting `kiln check model` write
+# it (FR-004). Must be treated as absent, not trusted.
+- id: gemma4:12b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  tier: strongest
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:STALE_VERSION_NOT_MATCHING_CURRENT"
+- id: gemma4:4b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  tier: standard
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
