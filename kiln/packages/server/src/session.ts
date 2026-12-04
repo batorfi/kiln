@@ -51,7 +51,13 @@ export type SessionCheckResult = { ok: true } | { ok: false };
  * no I/O, testable with no server running at all.
  */
 export function checkRequest(req: SessionCheckRequest, secret: string, loopbackHosts: readonly string[] = ["localhost", "127.0.0.1", "[::1]"]): SessionCheckResult {
-  const hostnameOf = (value: string): string => value.replace(/^https?:\/\//, "").split(":")[0].split("/")[0];
+  // A bracketed IPv6 literal ("[::1]:4100") has colons INSIDE the brackets too — splitting on every ":" (the
+  // original approach) mangles it down to just "[". The port, if any, always comes after the closing "]".
+  const hostnameOf = (value: string): string => {
+    const v = value.replace(/^https?:\/\//, "").split("/")[0];
+    if (v.startsWith("[")) return v.slice(0, v.indexOf("]") + 1 || v.length);
+    return v.split(":")[0];
+  };
   // `Host` is mandatory on every real HTTP/1.1 request (browser or otherwise) — its absence is itself refused,
   // never an exemption (spec Edge Cases). `Origin` is legitimately absent on a plain top-level navigation (not
   // every request is cross-origin or carries one); FR-003's own "(where present)" qualifier applies to it alone.

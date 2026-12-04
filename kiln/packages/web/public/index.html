@@ -70,6 +70,15 @@
     return u.toString();
   }
 
+  // Every value folded from the record (a gate key, a decider, a step label, ...) is free-form text that
+  // ultimately traces back to a `kiln` CLI argument or a committed event's own data — never assumed safe to
+  // drop into innerHTML unescaped, the same discipline a server-rendered page would need.
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
   function renderWorkshop(workshop, metrics) {
     document.getElementById("workshop-status").textContent = "factories: " + workshop.factoryCount;
     document.getElementById("workshop-attention").textContent = workshop.needsAttention
@@ -85,7 +94,7 @@
     for (var i = 0; i < types.length; i++) {
       var t = types[i], m = metrics[t];
       var tr = document.createElement("tr");
-      tr.innerHTML = "<td>" + t + "</td><td>" + m.count + "</td><td>" + (m.lastAt || "") + "</td>";
+      tr.innerHTML = "<td>" + escapeHtml(t) + "</td><td>" + escapeHtml(m.count) + "</td><td>" + escapeHtml(m.lastAt || "") + "</td>";
       body.appendChild(tr);
     }
   }
@@ -93,7 +102,7 @@
   function renderFactory(factory) {
     var gateRegion = document.getElementById("gate-region");
     gateRegion.innerHTML = factory.liveGate
-      ? '<span class="badge open">Gate open</span> ' + factory.liveGate.gateKey + " (" + factory.liveGate.gateId + ")"
+      ? '<span class="badge open">Gate open</span> ' + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
       : '<span class="badge idle">No gate waiting</span>';
     var stepRegion = document.getElementById("step-region");
     stepRegion.textContent = factory.runningStep
@@ -149,11 +158,11 @@
     fetch(withSecret("/feature?name=" + encodeURIComponent(name)))
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (!data.found) { out.innerHTML = '<p class="empty">No history recorded for "' + name + '".</p>'; return; }
+        if (!data.found) { out.innerHTML = '<p class="empty">No history recorded for "' + escapeHtml(name) + '".</p>'; return; }
         var html = "<h3>Gates</h3><ol>";
-        data.gates.forEach(function (g) { html += "<li>" + g.gateKey + ": " + (g.decision || "open") + (g.decidedBy ? " — " + g.decidedBy : "") + "</li>"; });
+        data.gates.forEach(function (g) { html += "<li>" + escapeHtml(g.gateKey) + ": " + escapeHtml(g.decision || "open") + (g.decidedBy ? " — " + escapeHtml(g.decidedBy) : "") + "</li>"; });
         html += "</ol><h3>Steps</h3><ol>";
-        data.steps.forEach(function (s) { html += "<li>" + s.label + ": " + s.status + "</li>"; });
+        data.steps.forEach(function (s) { html += "<li>" + escapeHtml(s.label) + ": " + escapeHtml(s.status) + "</li>"; });
         html += "</ol>";
         out.innerHTML = html;
       })

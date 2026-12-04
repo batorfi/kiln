@@ -2,6 +2,7 @@
 // `Consumer` (research R4) that folds committed events into an in-memory cache — never persisted, never a
 // second source of truth (FR-013). Grouped by `Event.correlation` (`contracts/src/events/grammar.ts`'s
 // `correlationOf`, unchanged) wherever one exists.
+import type { Backbone } from "#durable/record/backbone.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
 import type { Event } from "#contracts/events/types.ts";
 
@@ -150,4 +151,20 @@ export function makeReadModelConsumer(model: ReadModel, onBatch?: (batch: readon
       onBatch?.(batch);
     },
   };
+}
+
+/** `register()` is synchronous — on an already-started backbone it starts the consumer's catch-up loop in
+ * the BACKGROUND and returns at once, never waiting for it. Calling this right after guarantees the first
+ * browser connection's own snapshot (built from `model` directly, in `sse.ts`) actually reflects the whole
+ * record on a store with real history, not a still-backfilling, partial one. Bounded only as a safety net —
+ * a hang here would mean the SAME backbone every other consumer (factory-log) already relies on is stuck. */
+export async function waitForCaughtUp(backbone: Backbone, name: string, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const status = (await backbone.status()).find((s) => s.name === name);
+    if (!status || status.lag <= 0) return;
+    if (status.failed) throw new Error(`consumer "${name}" failed while catching up at seq ${status.failed.seq}: ${status.failed.error}`);
+    if (Date.now() > deadline) throw new Error(`consumer "${name}" did not catch up within ${timeoutMs}ms (lag ${status.lag})`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
 }

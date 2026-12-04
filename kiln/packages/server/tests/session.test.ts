@@ -64,3 +64,8 @@ test("checkRequest: a missing Host is refused — never treated as an exemption 
 test("checkRequest: a missing Origin is NOT itself a refusal — a plain top-level navigation carries none (FR-003's own 'where present')", () => {
   assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s" }, "s"), { ok: true });
 });
+
+test("checkRequest: a bracketed IPv6 loopback literal with a port is recognized, not mangled by its own internal colons", () => {
+  assert.deepEqual(checkRequest({ host: "[::1]:4100", origin: "http://[::1]:4100", secret: "s" }, "s"), { ok: true });
+  assert.deepEqual(checkRequest({ host: "[::1]", secret: "s" }, "s"), { ok: true }, "no port at all must still work");
+});

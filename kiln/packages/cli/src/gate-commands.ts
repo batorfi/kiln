@@ -8,7 +8,7 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { startOwner } from "#durable/owner.ts";
 import { loadOrCreateSecret } from "#server/session.ts";
 import { startWebServer, type Route, type WebServer } from "#server/http.ts";
-import { makeReadModelConsumer, newReadModel } from "#server/read-model.ts";
+import { makeReadModelConsumer, newReadModel, waitForCaughtUp } from "#server/read-model.ts";
 import { makeSseHub } from "#server/sse.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
@@ -62,10 +62,15 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
+    // `register` starts the catch-up loop in the background and returns at once — waited out here so the
+    // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.
+    await waitForCaughtUp(owner.factory.backbone, "web-read-model");
     web = await startWebServer({ secret, routes });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
-    await web?.stop();
+    // r19: startOwner can succeed and a LATER step (the secret, the static asset read, the web server itself)
+    // can still throw — owner must be stopped too, or its channel socket/lease stays held for nothing.
+    await Promise.all([owner?.stop(), web?.stop()]);
     return 1;
   }
   // r17 T043 (research R18): the owner has no in-process way to notice a commit from config-commands.ts's/

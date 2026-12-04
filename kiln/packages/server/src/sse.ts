@@ -16,6 +16,13 @@ export interface SseHub {
 
 interface ConnectionState {
   lastSeq: number;
+  /** True from registration until the snapshot-or-replay below has fully finished writing. A `broadcast()`
+   * arriving mid-replay (`readRecord` awaits once per 256-event chunk — a real window) must NEVER write
+   * directly: writing a live, higher-seq event before the replay's own, still-pending, LOWER-seq backlog
+   * events would make `writeOnce`'s de-dup guard silently drop those backlog events as "already delivered" —
+   * a real loss, not just disorder. Queued here instead, drained in order once replay finishes. */
+  replaying: boolean;
+  pending: Event[];
 }
 
 function writeEvent(res: ServerResponse, e: Event): void {
@@ -42,14 +49,18 @@ export function makeSseHub(model: ReadModel, storeDir: string): SseHub {
 
   return {
     broadcast(batch) {
-      for (const [res, state] of connections) for (const e of batch) writeOnce(res, state, e);
+      for (const [res, state] of connections) {
+        for (const e of batch) {
+          if (state.replaying) state.pending.push(e); // never written directly until replay finishes, in order
+          else writeOnce(res, state, e);
+        }
+      }
     },
     async handle(req, res) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-      const state: ConnectionState = { lastSeq: 0 };
+      const state: ConnectionState = { lastSeq: 0, replaying: true, pending: [] };
       // registered BEFORE any await: a live broadcast arriving while the replay below is still in flight is
-      // never lost, only ever de-duplicated by `writeOnce`'s own `lastSeq` guard (contracts/web-live-push.md:
-      // "exactly once", proven by construction, not by timing).
+      // never lost — queued (above), then drained below, in order, once replay finishes.
       connections.set(res, state);
       req.on("close", () => connections.delete(res));
 
@@ -71,6 +82,12 @@ export function makeSseHub(model: ReadModel, storeDir: string): SseHub {
       } finally {
         await reader.close();
       }
+      // replay (or the snapshot) is now fully written — anything broadcast() queued in the meantime is
+      // already in commit (seq-ascending) order; drain it the same de-duplicated way as a direct write.
+      state.replaying = false;
+      const queued = state.pending;
+      state.pending = [];
+      for (const e of queued) writeOnce(res, state, e);
     },
   };
 }
