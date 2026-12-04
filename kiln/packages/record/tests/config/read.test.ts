@@ -11,7 +11,7 @@ const FIXTURE = fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", 
 
 test("readConfig parses the valid fixture into the right shape", () => {
   const parsed = readConfig(FIXTURE);
-  assert.equal(parsed.roles.size, 6);
+  assert.equal(parsed.roles.size, 7); // r18: agents/planner.md joins the six r17 roles
   const worker = parsed.roles.get("worker")!;
   assert.equal(worker.role, "worker");
   assert.equal(worker.kind, "work");

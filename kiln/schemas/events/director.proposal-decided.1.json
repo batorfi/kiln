@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:director.proposal-decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "decidedBy": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decision": {
+   "enum": [
+    "accepted",
+    "rejected"
+   ],
+   "type": "string"
+  },
+  "draftId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "proposalId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "proposalId",
+  "draftId",
+  "decision",
+  "decidedBy"
+ ],
+ "title": "director.proposal-decided (version 1)",
+ "type": "object"
+}

@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-valid-split",
+  "kind": "split",
+  "unit": "22",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "split r2 into r2a and r2b (not yet real rows — a draft names only what exists today)" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "rows": ["r2"] },
+  "appliedChanges": [],
+  "checked": null
+}

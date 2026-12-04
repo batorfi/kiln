@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-unresolved-row",
+  "kind": "split",
+  "unit": "10",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "split the row into two smaller ones" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "roles": ["worker"], "rows": ["r-ghost"] },
+  "appliedChanges": [],
+  "checked": null
+}

@@ -15,7 +15,7 @@ test("the valid fixture passes, with parsed present", () => {
   assert.equal(r.ok, true);
   assert.deepEqual(r.failures, []);
   assert.ok(r.parsed);
-  assert.equal(r.parsed!.roles.size, 6);
+  assert.equal(r.parsed!.roles.size, 7); // r18: agents/planner.md joins the six r17 roles
 });
 
 test("a failing check's result never carries parsed", () => {

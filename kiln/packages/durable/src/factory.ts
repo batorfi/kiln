@@ -22,6 +22,7 @@ import type { Consumer } from "./record/consumer.ts";
 import { factoryLogConsumer } from "./record/consumers/factory-log.ts";
 import { archiveKind, ensureArchives } from "./record/archive-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
+import { decideProposal } from "./record/proposal.ts";
 import type { Channel, CommandApi, GateApi, Inspection, LaneApi, TaskApi, WorkersApi } from "./types.ts";
 
 export interface FactoryOptions {
@@ -116,7 +117,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     commands: makeCommandApi(services),
     serve: async () => {
       if (channel) return channel;
-      channel = await startChannel(socketPath, { ready: () => services.ready, open: gates.open, submit: gates.submit, state: gates.state, walks });
+      channel = await startChannel(socketPath, { ready: () => services.ready, open: gates.open, submit: gates.submit, state: gates.state, walks, decideProposal: (key, draftId, proposalId, decision, decidedBy) => decideProposal(services, key, draftId, proposalId, decision, decidedBy) });
       return channel;
     },
     inspect: (gateId?: string) => inspectStore(opts.store, gateId),

@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-valid-roadmap-proposal",
+  "kind": "roadmap-proposal",
+  "unit": "21",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "propose r4 depends on r3, matching the explainer's own dependency table" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "rows": ["r3"] },
+  "appliedChanges": [],
+  "checked": null
+}

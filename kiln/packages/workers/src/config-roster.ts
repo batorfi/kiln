@@ -71,15 +71,26 @@ function loadedConfig(): ParsedConfig {
 }
 
 /** A role's file and its tiers.yaml binding together — both required (data-model.md §2: "role must have an
- * agents/<role>.md file; a name without one is refused"), so either one missing is the same UnknownRoleError. */
+ * agents/<role>.md file; a name without one is refused"), so either one missing is the same UnknownRoleError —
+ * EXCEPT a `kind: "planner"` role with no `tiers.yaml` entry at all (r18, FR-002, research R2): it defaults to
+ * `"strongest"` rather than throwing. This is a recorded default, not a second resolution path — every other
+ * role, and an explicitly-bound planner (cheap or not), still resolves through the `typeof rawTier === "string"`
+ * branch below, unchanged; `bindRole`/`isJudge` (contracts/src/roles.ts) never run differently for a planner,
+ * since it is never a member of `roster.judges` (research R3). */
 function entryFor(role: string): { roleFile: RoleFile; tier: Tier } {
   const config = loadedConfig();
   const roleFile = config.roles.get(role);
-  const tier = config.tiers[role];
-  if (!roleFile || typeof tier !== "string") {
+  if (!roleFile) {
     throw new UnknownRoleError(`"${role}" is not a configured role (needs both agents/${role}.md and a tiers.yaml binding; known: ${[...config.roles.keys()].join(", ")})`);
   }
-  return { roleFile, tier: tier as Tier };
+  const rawTier = config.tiers[role];
+  if (typeof rawTier === "string") {
+    return { roleFile, tier: rawTier as Tier };
+  }
+  if (roleFile.kind === "planner") {
+    return { roleFile, tier: "strongest" };
+  }
+  throw new UnknownRoleError(`"${role}" is not a configured role (needs both agents/${role}.md and a tiers.yaml binding; known: ${[...config.roles.keys()].join(", ")})`);
 }
 
 /**

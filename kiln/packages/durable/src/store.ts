@@ -2,8 +2,8 @@
 // `library/` implements these interfaces; nothing outside it can see how. No import of the library here, no library name (SC-010).
 import type { JSON, OutboxEntry, StoredOutboxEntry, TaskId } from "./types.ts";
 
-export type DocName = "kiln.store" | "kiln.gate" | "kiln.brief" | "kiln.move" | "kiln.command" | "kiln.lane" | "kiln.outbox" | "kiln.walk" | "kiln.event" | "kiln.record" | "kiln.cursor" | "kiln.projection" | "kiln.archive" | "kiln.config-blob";
-export const DOC_NAMES: readonly DocName[] = ["kiln.store", "kiln.gate", "kiln.brief", "kiln.move", "kiln.command", "kiln.lane", "kiln.outbox", "kiln.walk", "kiln.event", "kiln.record", "kiln.cursor", "kiln.projection", "kiln.archive", "kiln.config-blob"];
+export type DocName = "kiln.store" | "kiln.gate" | "kiln.brief" | "kiln.move" | "kiln.command" | "kiln.lane" | "kiln.outbox" | "kiln.walk" | "kiln.event" | "kiln.record" | "kiln.cursor" | "kiln.projection" | "kiln.archive" | "kiln.config-blob" | "kiln.draft" | "kiln.draft-target";
+export const DOC_NAMES: readonly DocName[] = ["kiln.store", "kiln.gate", "kiln.brief", "kiln.move", "kiln.command", "kiln.lane", "kiln.outbox", "kiln.walk", "kiln.event", "kiln.record", "kiln.cursor", "kiln.projection", "kiln.archive", "kiln.config-blob", "kiln.draft", "kiln.draft-target"];
 
 /** Who owns a task: the factory itself, or another task. */
 export type Owner = { kind: "factory" } | { kind: "task"; taskId: TaskId };

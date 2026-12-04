@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-unresolved-role",
+  "kind": "work-plan",
+  "unit": "9",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "assign the step to the fastest available role" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "roles": ["ghost-role"], "rows": ["r1"] },
+  "appliedChanges": [],
+  "checked": null
+}
