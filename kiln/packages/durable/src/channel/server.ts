@@ -5,8 +5,9 @@ import net from "node:net";
 import { dirname } from "node:path";
 import { userInfo } from "node:os";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
-import { ChannelUnsafe, type Channel, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome } from "../types.ts";
+import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
+import type { ProposalDecisionResult } from "../record/proposal.ts";
 import { MAX_LINE, encode, parseRequest, type ChannelReply } from "./protocol.ts";
 
 export interface ChannelHandlers {
@@ -16,6 +17,8 @@ export interface ChannelHandlers {
   state(gateId: string): Promise<GateState>;
   /** r14: the walks of features. */
   walks: WalkApi;
+  /** r18 (research R8): a person's accept/reject of a specific, named proposal. */
+  decideProposal(key: Key, draftId: string, proposalId: string, decision: "accepted" | "rejected", decidedBy: string): Promise<CommandOutcome<ProposalDecisionResult>>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -49,6 +52,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           // waits on an in-process event (never a timer, never a poll) and answers from the store; an owner that closes releases it with an error
           case "feature.move": return send({ id: req.id, ok: true, result: await handlers.walks.move(req.feature, req.key, req.move) });
           case "feature.next": return send({ id: req.id, ok: true, result: await handlers.walks.next(req.feature, req.after, gone.signal) });
+          case "proposal.decide": return send({ id: req.id, ok: true, result: await handlers.decideProposal(req.key, req.draftId, req.proposalId, req.decision, req.decidedBy) });
         }
       } catch (e) {
         send({ id: req.id, ok: false, error: `owner error: ${(e as Error).message}` });

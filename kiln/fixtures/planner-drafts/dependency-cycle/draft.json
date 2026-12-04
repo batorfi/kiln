@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-dependency-cycle",
+  "kind": "work-plan",
+  "unit": "11",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "order r1 before r2, and r2 before r1 (deliberately wrong)" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "roles": ["worker"], "rows": ["r1", "r2"], "dependencies": [{ "from": "r1", "to": "r2" }, { "from": "r2", "to": "r1" }] },
+  "appliedChanges": [],
+  "checked": null
+}

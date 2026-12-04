@@ -1,0 +1,44 @@
+{
+ "$id": "kiln:event:director.draft-created/1",
+ "additionalProperties": false,
+ "properties": {
+  "draftDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "draftId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "draftRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "roadmap-proposal",
+    "work-plan",
+    "split"
+   ],
+   "type": "string"
+  },
+  "tier": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "draftId",
+  "kind",
+  "unit",
+  "tier",
+  "draftRef",
+  "draftDigest"
+ ],
+ "title": "director.draft-created (version 1)",
+ "type": "object"
+}

@@ -50,6 +50,9 @@ export const EXAMPLES: Record<string, unknown> = {
   "model.checked": { modelId: "gemma4:12b", provider: "ollama-local", version: `sha256:${D64}`, capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 } },
   "config.changed": { file: "tiers.yaml", afterRef: `config-blob:${D64}`, afterDigest: D64 },
   "agent.version-changed": { role: "worker", fromVersion: 1, toVersion: 2, afterRef: `config-blob:${D64}`, afterDigest: D64 },
+  "director.draft-created": { draftId: "d1", kind: "work-plan", unit: "9", tier: "strongest", draftRef: `draft:${D64}`, draftDigest: D64 },
+  "director.draft-checked": { draftId: "d1", result: "pass", faultCodes: [], faultsRef: `kiln.draft:d1#checked.faults`, faultsDigest: D64 },
+  "director.proposal-decided": { proposalId: "d1:0", draftId: "d1", decision: "accepted", decidedBy: "human@batorfi" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

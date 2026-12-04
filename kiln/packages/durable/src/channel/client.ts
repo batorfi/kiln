@@ -1,9 +1,10 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import net from "node:net";
-import { ChannelError, refused, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome, type TaskCreateOutcome } from "../types.ts";
+import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
+import type { ProposalDecisionResult } from "../record/proposal.ts";
 import { encode, type ChannelReply, type ChannelRequest } from "./protocol.ts";
 
 export const CONNECTION_LOST = "connection-lost";
@@ -23,6 +24,9 @@ export interface ChannelClient {
   featureNext(feature: string, after?: string): Promise<WalkView>;
   /** r14: a reject made on the feature at any time. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
   featureMove(feature: string, key: Key, move: FeatureMove): Promise<FeatureOutcome>;
+  /** r18 (research R8): a person's accept/reject of a specific, named proposal. An unknown outcome (connection
+   * lost) is `refused(store-error)`: retry the SAME key. */
+  decideProposal(key: Key, draftId: string, proposalId: string, decision: "accepted" | "rejected", decidedBy: string): Promise<CommandOutcome<ProposalDecisionResult>>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -92,6 +96,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     admit: async (key, feature, walk) => answered(await request({ op: "feature.admit", key, feature, walk }), (why) => refused("store-error", { detail: why })) as TaskCreateOutcome,
     featureMove: async (feature, key, move) => answered(await request({ op: "feature.move", feature, key, move }), (why) => refused("store-error", { detail: why })) as FeatureOutcome,
+    decideProposal: async (key, draftId, proposalId, decision, decidedBy) => answered(await request({ op: "proposal.decide", key, draftId, proposalId, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ProposalDecisionResult>,
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

@@ -1,0 +1,23 @@
+{
+  "draftId": "fixture-valid-work-plan",
+  "kind": "work-plan",
+  "unit": "20",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "order r1 before r2, matching their existing dependency" }],
+  "citations": [],
+  "proposals": [
+    {
+      "proposalId": "fixture-valid-work-plan:0",
+      "targetRef": "r1",
+      "originalDigest": "8908800e3c8a28af91bf99e0c4fc0a81e6f9e58bbdeb96821ea737c1f77340d0",
+      "proposedRef": "proposed-r1-text",
+      "proposedDigest": "2e810a6261fff1e422effb205240d9983ec1ea0690eb1548a8b3531d3052634c",
+      "reason": "tighten r1's acceptance criteria",
+      "decision": "pending"
+    }
+  ],
+  "references": { "roles": ["worker"], "rows": ["r1", "r2"], "dependencies": [{ "from": "r1", "to": "r2" }] },
+  "appliedChanges": [{ "targetRef": "r2" }],
+  "checked": null
+}

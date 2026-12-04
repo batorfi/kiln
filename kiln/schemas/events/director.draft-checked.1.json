@@ -1,0 +1,41 @@
+{
+ "$id": "kiln:event:director.draft-checked/1",
+ "additionalProperties": false,
+ "properties": {
+  "draftId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "faultCodes": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "faultsDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "faultsRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "result": {
+   "enum": [
+    "pass",
+    "fail"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "draftId",
+  "result",
+  "faultCodes",
+  "faultsRef",
+  "faultsDigest"
+ ],
+ "title": "director.draft-checked (version 1)",
+ "type": "object"
+}

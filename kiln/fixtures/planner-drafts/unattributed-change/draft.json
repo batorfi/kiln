@@ -1,0 +1,13 @@
+{
+  "draftId": "fixture-unattributed-change",
+  "kind": "work-plan",
+  "unit": "12",
+  "role": "planner",
+  "tier": "strongest",
+  "choices": [{ "reason": "tighten r1's acceptance criteria" }],
+  "citations": [],
+  "proposals": [],
+  "references": { "roles": ["worker"], "rows": ["r1"] },
+  "appliedChanges": [{ "targetRef": "r1" }],
+  "checked": null
+}

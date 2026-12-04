@@ -1,0 +1,5 @@
+{
+  "roles": ["worker", "verifier", "planner"],
+  "rows": ["r1", "r2", "r3"],
+  "rowOwner": [["r1", "person"], ["r2", "planner"]]
+}
