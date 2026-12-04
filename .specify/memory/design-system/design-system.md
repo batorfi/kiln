@@ -9,7 +9,7 @@ implementation:
   tokens_build: <to be set when the web front door is built — a build step turns tokens/*.json into CSS variables>
   components: <to be set — the front door's component library path>
   external: ~
-status: draft                   # draft · approved — the theme direction was approved by human@batorfi on 2026-10-25; the manifest awaits formal approval at the Roadmap gate (DSN-12)
+status: approved                # the theme direction was approved by human@batorfi on 2026-10-25; the manifest itself formally approved at the Roadmap gate on 2026-12-04 (DSN-12 resolved)
 ---
 # KILN design system
 

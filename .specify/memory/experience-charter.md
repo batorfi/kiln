@@ -2,15 +2,15 @@
 charter: experience
 product: KILN
 version: 0.1.0
-status: draft — awaiting approval by human@batorfi
-approved_by: ~
-approved: ~
+status: approved
+approved_by: human@batorfi
+approved: 2026-12-04T13:07:52Z
 brief: docs/concepts/user-experience.md
 ---
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. It is a **draft**: it takes effect only when a person approves it (event `charter.approved`). The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log). The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
 
 ## Users and situations
 
