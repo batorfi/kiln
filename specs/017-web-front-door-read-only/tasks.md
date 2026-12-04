@@ -155,12 +155,12 @@ description: "Task list for web front door, read-only (row r19)"
 
 **Purpose**: the guardrails, the documents, and the accessibility pass across all three screens.
 
-- [ ] T040 [P] FR-024/SC-006: a greyscale pass and a screen-reader-label audit across all three screens' own markup (S1, S4, S5) — the already-approved charter's own accessibility floor, applied for the first time (`contracts/web-screens.md`'s own "Accessibility" section).
-- [ ] T041 `npm run check` unaffected (still the same count, `PASS`) — confirmed directly, foreground; `kiln check boundaries` confirms `SRV/src/` imports only `contracts`, `record`, `durable` (already granted, no new edge needed).
-- [ ] T042 [P] Ran `S/quickstart.md`'s six scenarios end to end — recorded in `S/baseline.md`, any doc defect found fixed in `quickstart.md`/`contracts/*.md` directly.
-- [ ] T043 [P] `SRV/kiln.json`'s and `WEB/kiln.json`'s `responsibility` strings confirmed still accurate now that both have real content. `S/overview.md` and `S/implementation-report.md` written, matching r17/r18's own house style.
-- [ ] T044 SC-005 confirmed directly: enumerate every route this row's own server accepts; confirm none is a move, a command, or anything else that changes factory state (quickstart Scenario 6).
-- [ ] T045 Final guardrails, all confirmed directly: `git diff main -- legacy` empty; `legacy/` tree id unchanged from T001; `specs/ROADMAP.md` sha256 unchanged from T001; `npm run check` all `PASS`. Full final `npm test`/`npm run proof` sweep, no new failure class beyond any already-established flake.
+- [X] T040 [P] FR-024/SC-006: a greyscale pass and a screen-reader-label audit across all three screens' own markup (S1, S4, S5) — the already-approved charter's own accessibility floor, applied for the first time (`contracts/web-screens.md`'s own "Accessibility" section).
+- [X] T041 `npm run check` unaffected (still the same count, `PASS`) — confirmed directly, foreground; `kiln check boundaries` confirms `SRV/src/` imports only `contracts`, `record`, `durable` (already granted, no new edge needed).
+- [X] T042 [P] Ran `S/quickstart.md`'s six scenarios end to end — recorded in `S/baseline.md`, any doc defect found fixed in `quickstart.md`/`contracts/*.md` directly.
+- [X] T043 [P] `SRV/kiln.json`'s and `WEB/kiln.json`'s `responsibility` strings confirmed still accurate now that both have real content. `S/overview.md` and `S/implementation-report.md` written, matching r17/r18's own house style.
+- [X] T044 SC-005 confirmed directly: enumerate every route this row's own server accepts; confirm none is a move, a command, or anything else that changes factory state (quickstart Scenario 6).
+- [X] T045 Final guardrails, all confirmed directly: `git diff main -- legacy` empty; `legacy/` tree id unchanged from T001; `specs/ROADMAP.md` sha256 unchanged from T001; `npm run check` all `PASS`. Full final `npm test`/`npm run proof` sweep, no new failure class beyond any already-established flake.
 
 ---
 
