@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; max-width: 60rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; border-bottom: 1px solid #8884; padding-bottom: 0.25rem; }
+  .status-line { font-size: 0.9rem; opacity: 0.75; }
+  .gate-rail { list-style: none; padding: 0; margin: 0; }
+  .gate-rail li { padding: 0.35rem 0; border-bottom: 1px solid #8882; }
+  .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 0.3rem; font-size: 0.8rem; font-weight: 600; }
+  .badge.open { background: #c99a0022; color: #8a6400; }
+  .badge.idle { background: #22882222; color: #1a6b1a; }
+  .up-next { opacity: 0.8; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid #8882; font-size: 0.9rem; }
+  input, button { font-size: 0.9rem; padding: 0.3rem 0.5rem; }
+  .empty { opacity: 0.6; font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KILN — Workshop overview</h1>
+  <p class="status-line" id="workshop-status">connecting…</p>
+</header>
+
+<!-- S1 Workshop overview: this row's own single-factory honesty (FR-021) -->
+<section aria-label="Workshop overview">
+  <p id="workshop-attention" role="status"></p>
+  <h2>Basic metrics</h2>
+  <table id="metrics-table" aria-label="Event counts by type">
+    <thead><tr><th scope="col">Event type</th><th scope="col">Count</th><th scope="col">Last seen</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- S4 Factory live view, minus every step-in region (FR-022: no steer/pause/abort/end-delegation here) -->
+<section aria-label="Factory live view">
+  <h2>Factory live view</h2>
+  <div id="gate-region" role="status"></div>
+  <div id="step-region" role="status"></div>
+  <h3>Up next</h3>
+  <ol class="up-next" id="up-next-list"></ol>
+</section>
+
+<!-- S5 Feature record: a read-only lookup, never a second source of truth over kiln record show -->
+<section aria-label="Feature record">
+  <h2>Feature record</h2>
+  <form id="feature-form">
+    <label for="feature-name">Feature</label>
+    <input id="feature-name" name="feature" type="text" placeholder="e.g. f1">
+    <button type="submit">Look up</button>
+  </form>
+  <div id="feature-result"></div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
+
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
+
+  // Every value folded from the record (a gate key, a decider, a step label, ...) is free-form text that
+  // ultimately traces back to a `kiln` CLI argument or a committed event's own data — never assumed safe to
+  // drop into innerHTML unescaped, the same discipline a server-rendered page would need.
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function renderWorkshop(workshop, metrics) {
+    document.getElementById("workshop-status").textContent = "factories: " + workshop.factoryCount;
+    document.getElementById("workshop-attention").textContent = workshop.needsAttention
+      ? "Needs your attention: a gate is waiting."
+      : "Idle — nothing is waiting on you right now.";
+    var body = document.querySelector("#metrics-table tbody");
+    body.innerHTML = "";
+    var types = Object.keys(metrics).sort();
+    if (types.length === 0) {
+      body.innerHTML = '<tr><td colspan="3" class="empty">No events yet.</td></tr>';
+      return;
+    }
+    for (var i = 0; i < types.length; i++) {
+      var t = types[i], m = metrics[t];
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + escapeHtml(t) + "</td><td>" + escapeHtml(m.count) + "</td><td>" + escapeHtml(m.lastAt || "") + "</td>";
+      body.appendChild(tr);
+    }
+  }
+
+  function renderFactory(factory) {
+    var gateRegion = document.getElementById("gate-region");
+    gateRegion.innerHTML = factory.liveGate
+      ? '<span class="badge open">Gate open</span> ' + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
+      : '<span class="badge idle">No gate waiting</span>';
+    var stepRegion = document.getElementById("step-region");
+    stepRegion.textContent = factory.runningStep
+      ? "Running: " + factory.runningStep.label + " (unit " + factory.runningStep.unit + ")"
+      : "Nothing is running right now.";
+    var list = document.getElementById("up-next-list");
+    list.innerHTML = "";
+    if (!factory.upNext || factory.upNext.length === 0) {
+      list.innerHTML = '<li class="empty">Nothing queued.</li>';
+    } else {
+      for (var i = 0; i < factory.upNext.length; i++) {
+        var li = document.createElement("li");
+        li.textContent = factory.upNext[i].label;
+        list.appendChild(li);
+      }
+    }
+  }
+
+  var currentWorkshop = { factoryCount: 1, needsAttention: false };
+  var currentFactory = { liveGate: null, runningStep: null, upNext: [] };
+  var currentMetrics = {};
+
+  function applyEvent(e) {
+    // a direct, honest re-fold mirroring server/src/read-model.ts's own fold() — the browser never guesses
+    // at state between pushes; every live frame is itself a real, cataloged event.
+    var m = currentMetrics[e.type] || { count: 0, lastAt: null };
+    m.count += 1; m.lastAt = e.time;
+    currentMetrics[e.type] = m;
+    if (e.type === "gate.opened") { currentFactory.liveGate = { gateId: e.subject, gateKey: e.data.gateKey }; currentWorkshop.needsAttention = true; }
+    else if (e.type === "gate.settled") { if (currentFactory.liveGate && currentFactory.liveGate.gateId === e.subject) currentFactory.liveGate = null; currentWorkshop.needsAttention = false; }
+    else if (e.type === "unit.queued") { currentFactory.upNext.push({ unit: String(e.data.unit), label: e.data.label }); }
+    else if (e.type === "unit.started") { currentFactory.runningStep = { unit: String(e.data.unit), label: e.data.label }; currentFactory.upNext = currentFactory.upNext.filter(function (u) { return u.unit !== String(e.data.unit); }); }
+    else if (e.type === "unit.settled" || e.type === "unit.failed" || e.type === "unit.aborted") { if (currentFactory.runningStep && currentFactory.runningStep.unit === String(e.data.unit)) currentFactory.runningStep = null; }
+    renderWorkshop(currentWorkshop, currentMetrics);
+    renderFactory(currentFactory);
+  }
+
+  var source = new EventSource(withSecret("/events"));
+  source.addEventListener("snapshot", function (ev) {
+    var snap = JSON.parse(ev.data);
+    currentWorkshop = snap.workshop; currentFactory = snap.factory; currentMetrics = snap.metrics;
+    renderWorkshop(currentWorkshop, currentMetrics);
+    renderFactory(currentFactory);
+  });
+  source.onmessage = function (ev) { applyEvent(JSON.parse(ev.data)); };
+  source.onerror = function () { document.getElementById("workshop-status").textContent = "reconnecting…"; };
+
+  document.getElementById("feature-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = document.getElementById("feature-name").value.trim();
+    var out = document.getElementById("feature-result");
+    if (!name) { out.innerHTML = '<p class="empty">Enter a feature name.</p>'; return; }
+    fetch(withSecret("/feature?name=" + encodeURIComponent(name)))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.found) { out.innerHTML = '<p class="empty">No history recorded for "' + escapeHtml(name) + '".</p>'; return; }
+        var html = "<h3>Gates</h3><ol>";
+        data.gates.forEach(function (g) { html += "<li>" + escapeHtml(g.gateKey) + ": " + escapeHtml(g.decision || "open") + (g.decidedBy ? " — " + escapeHtml(g.decidedBy) : "") + "</li>"; });
+        html += "</ol><h3>Steps</h3><ol>";
+        data.steps.forEach(function (s) { html += "<li>" + escapeHtml(s.label) + ": " + escapeHtml(s.status) + "</li>"; });
+        html += "</ol>";
+        out.innerHTML = html;
+      })
+      .catch(function () { out.innerHTML = '<p class="empty">Could not reach the server.</p>'; });
+  });
+})();
+</script>
+</body>
+</html>

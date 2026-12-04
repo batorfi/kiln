@@ -1,6 +1,8 @@
-// r13 T058 — "no network" is observed, not only promised (FR-045, SC-007): while the owner serves, after a move, and after a SIGKILL and restart, the operating system lists NO network socket for the
-// owner process; a control proves the probe can see a real TCP listener (so an empty answer means something); and the sources are scanned for `listen`/`connect` with a port or host, independently of
-// the lint's own rule.
+// r13 T058 — "no network beyond loopback" is observed, not only promised (FR-045, SC-007): while the owner serves, after a move, and after a SIGKILL and restart, the operating system lists NO
+// non-loopback network socket for the owner process (r19: it DOES now hold exactly one loopback-only TCP listener — the web front door, by design, never a second escape hatch); a control proves the
+// probe can see a real TCP listener (so an empty answer means something); and the sources are scanned for `listen`/`connect` with a port or host, independently of the lint's own rule — r19's one real
+// HTTP listener (`packages/server/src/http.ts`, on the SAME `checks/network-allowlist.json` the fetch-pattern check already reads) must bind the named `LOOPBACK_HOST` constant, never a variable or a
+// different literal; every other file is held to the original, unmodified rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -22,6 +24,18 @@ function networkFiles(pid: number): string {
 /** Unix-domain sockets of the process (the channel is one of them). */
 const unixFiles = (pid: number): string => spawnSync("lsof", ["-nP", "-a", "-U", "-p", String(pid)], { encoding: "utf8" }).stdout;
 
+/** r19: the owner may now hold exactly one TCP listener — the web front door — and it must be loopback-only.
+ * An empty answer is still fine (whatever moment this is sampled at); any non-empty line must be a LISTEN on
+ * 127.0.0.1, never an established connection, never 0.0.0.0, never any other interface. */
+function assertOnlyLoopbackListener(pid: number, label: string): void {
+  const seen = networkFiles(pid);
+  if (seen === "") return;
+  for (const line of seen.split("\n")) {
+    if (line.trim() === "") continue;
+    assert.match(line, /TCP 127\.0\.0\.1:\d+\s*\(LISTEN\)/, `${label}: a network socket that is not a loopback LISTEN: "${line}"`);
+  }
+}
+
 test("the probe sees a real TCP listener (control: an empty answer for the owner means something)", async (t) => {
   const child = spawn(process.execPath, ["-e", "require('node:net').createServer().listen(0, '127.0.0.1', () => console.log('up')); setInterval(() => {}, 1000)"], { stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill("SIGKILL"));
@@ -30,7 +44,7 @@ test("the probe sees a real TCP listener (control: an empty answer for the owner
   assert.match(seen, /TCP .*LISTEN/, `the probe must list the listener; it printed: "${seen}"`);
 });
 
-test("the owner has NO network socket while serving, after a move, and after a SIGKILL and restart — only a Unix-domain socket", async (t) => {
+test("the owner has no network socket beyond its own loopback-only web front door while serving, after a move, and after a SIGKILL and restart", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k13nn-"));
   const env = { TMPDIR: dir };
   const store = join(dir, "s");
@@ -47,27 +61,32 @@ test("the owner has NO network socket while serving, after a move, and after a S
   };
 
   const first = await start();
-  assert.equal(networkFiles(first.pid), "", "serving");
+  assertOnlyLoopbackListener(first.pid, "serving");
   assert.match(unixFiles(first.pid), /\.sock/, "the owner does hold its Unix-domain socket (the probe is looking at the right process)");
 
   const o = await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:demo:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", BRIEF, "--by", "factory"], env);
   const ref = json(o).gate.briefRef as string;
   const m = await kiln(["gate", "move", "--store", store, "--gate", "gate:demo:gate0:1", "--key", "m1", "--kind", "approve", "--by", "p@test", "--brief-ref", ref], env);
   assert.equal(json(m).status, "committed");
-  assert.equal(networkFiles(first.pid), "", "after a move");
+  assertOnlyLoopbackListener(first.pid, "after a move");
 
   first.kill("SIGKILL");
   await first.exited;
   const second = await start();
   assert.notEqual(second.pid, first.pid);
-  assert.equal(networkFiles(second.pid), "", "after a SIGKILL and restart");
+  assertOnlyLoopbackListener(second.pid, "after a SIGKILL and restart");
   assert.equal(json(await kiln(["gate", "state", "--store", store, "--gate", "gate:demo:gate0:1"], env)).state, "settled", "and it still serves what was settled");
 });
 
-test("no source file anywhere listens or connects with a port or host (asserted independently of the lint)", () => {
+test("no source file anywhere listens or connects with a port or host — except the one, named, loopback-only exception (asserted independently of the lint)", () => {
   // r16: `checks/network-allowlist.json` is the one place a loopback-only fetch is reviewed and named; this
   // independent check reads the SAME allowlist (not a second hardcoded exception) so the two can never silently
   // diverge — a file only skips the fetch-pattern assertion below if it is actually listed there, loopback-only.
+  // r19: the SAME allowlist now also names `packages/server/src/http.ts` — the web front door's own, real TCP
+  // listener. It is not merely skipped: its `.listen(...)` call is held to its OWN concrete rule (the host
+  // argument must be the literal `LOOPBACK_HOST` identifier, never a variable or a different literal), and it
+  // may import `node:http`/`node:https` only — never `node:http2`/`dgram`/`tls`/`dns`, which this row has no
+  // use for and would be a wider escape hatch than the one actually reviewed.
   const allowlist = JSON.parse(readFileSync(join(kilnDir, "checks", "network-allowlist.json"), "utf8")) as { entries: Array<{ path: string; loopbackOnly: boolean }> };
   const allowedFetch = new Set(allowlist.entries.filter((e) => e.loopbackOnly).map((e) => e.path));
   const files: string[] = [];
@@ -83,16 +102,27 @@ test("no source file anywhere listens or connects with a port or host (asserted 
   assert.ok(files.length > 20, `the scan saw ${files.length} files`);
   let channelCalls = 0;
   for (const f of files) {
+    const relPath = relative(kilnDir, f);
     const text = readFileSync(f, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const isAllowedListener = allowedFetch.has(relPath);
     for (const m of text.matchAll(/\.(listen|connect|createConnection)\s*\(([^)]*)\)/g)) {
-      const first = m[2].split(",")[0].trim();
-      assert.doesNotMatch(first, /^\d|^\{|port|host/i, `${relative(kilnDir, f)}: .${m[1]}(${m[2]}) looks like a port or host`);
-      assert.match(first, /^(socketPath|path)$/, `${relative(kilnDir, f)}: .${m[1]}(${first}) is not a socket PATH variable`);
+      const args = m[2].split(",").map((s) => s.trim());
+      if (isAllowedListener) {
+        assert.equal(args[1], "LOOPBACK_HOST", `${relPath}: .${m[1]}(${m[2]}) — the host argument must be the named LOOPBACK_HOST constant, never a variable or a different literal`);
+        channelCalls++;
+        continue;
+      }
+      assert.doesNotMatch(args[0], /^\d|^\{|port|host/i, `${relPath}: .${m[1]}(${m[2]}) looks like a port or host`);
+      assert.match(args[0], /^(socketPath|path)$/, `${relPath}: .${m[1]}(${args[0]}) is not a socket PATH variable`);
       channelCalls++;
     }
-    if (!allowedFetch.has(relative(kilnDir, f))) assert.doesNotMatch(text, /\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/, relative(kilnDir, f));
-    assert.doesNotMatch(text, /node:(http|https|http2|dgram|tls|dns)\b/, relative(kilnDir, f));
+    if (isAllowedListener) {
+      assert.doesNotMatch(text, /node:(http2|dgram|tls|dns)\b/, relPath);
+    } else {
+      assert.doesNotMatch(text, /\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/, relPath);
+      assert.doesNotMatch(text, /node:(http|https|http2|dgram|tls|dns)\b/, relPath);
+    }
   }
-  assert.equal(channelCalls, 2, "exactly the two channel calls were seen (server listen, client connect) — the scan is not vacuous");
+  assert.equal(channelCalls, 3, "exactly three listen/connect calls were seen (the Unix channel's server+client, and the web front door's one loopback HTTP listen) — the scan is not vacuous");
   assert.ok(allowedFetch.size >= 1, "the allowlist-aware skip above is exercised for real, not vacuously");
 });

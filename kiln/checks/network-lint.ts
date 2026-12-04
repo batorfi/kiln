@@ -71,8 +71,12 @@ export function scanTextDetailed(text: string, path: string, allowlist: readonly
   for (const { specifier: spec } of moduleLoads(tokens)) {
     if (spec === null) computed = true; // a COMPUTED import()/require(): not one plain string literal, so the module cannot be read from the source
     else if (NET_MODULE.test(spec)) {
-      if (!allowances.localIpc) out.push({ code: "network-import", detail: `imports the network/process module "${spec}"` });
-      else if (!NET_ONLY.test(spec)) out.push({ code: "network-local-ipc-other", detail: `imports "${spec}" — a local-IPC file may import node:net only` });
+      // r19: a file on the GENERAL loopback allowlist (`allowed`) may import a network module directly, not
+      // only call a global like `fetch` — an HTTP SERVER (unlike an outbound fetch call) has no import-free
+      // form. `localIpc`'s own narrower allowance (`node:net` only, for a Unix-domain-socket client/server)
+      // is unchanged and still checked separately below.
+      if (!allowances.localIpc && !allowed) out.push({ code: "network-import", detail: `imports the network/process module "${spec}"` });
+      else if (allowances.localIpc && !allowed && !NET_ONLY.test(spec)) out.push({ code: "network-local-ipc-other", detail: `imports "${spec}" — a local-IPC file may import node:net only` });
     } else if (!INTERNAL_SPECIFIER.test(spec) && !allowances.externalSpecifiers?.has(spec)) out.push({ code: "network-external-dependency", detail: `external dependency "${spec}"` });
   }
   if (computed) out.push({ code: "network-computed", detail: "a COMPUTED import()/require() — it can load any module, invisibly to every specifier check" });
