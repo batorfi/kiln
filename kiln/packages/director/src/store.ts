@@ -18,12 +18,28 @@ import type { Tx } from "#durable/store.ts";
 import type { CommandApi, CommandOutcome } from "#durable/types.ts";
 import type { Draft, DraftCheckResult } from "#contracts/director/draft.ts";
 
+/** research R19 (r17, re-confirmed here): an ownerless writer (`durable/src/admin.ts`'s `openAdminWriter`,
+ * used by test harnesses and by `cli/src/config-commands.ts`'s own precedent) and a live owner's own
+ * connection can collide on the underlying library's own id allocation when a commit from each lands around
+ * the same moment — a genuine, pre-existing limitation, never this row's bug. `commitDraftCreated`'s own
+ * production call path (from a real `planner.ts`, through `Factory.commands`) runs as the OWNER's own
+ * connection and never hits this; a bare `commands.run`-shaped caller that happens to be a SEPARATE
+ * connection (any `AdminWriter`) is covered by retrying the exact way `config-commands.ts`'s own
+ * `applyConfigChange` already does. */
+async function runRetrying<T>(commands: CommandApi, key: string, kind: string, request: Parameters<CommandApi["run"]>[2], effect: (tx: Tx) => Promise<T>, tries = 20): Promise<CommandOutcome<T>> {
+  for (let i = 0; ; i++) {
+    const r = await commands.run(key, kind, request, effect);
+    if (!(r.status === "refused" && r.reason === "store-error") || i >= tries) return r;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 /** Step 1 of contracts/director-draft.md: a planner unit's output becomes a stored draft, announced by exactly
  * one `director.draft-created` event. `actor: "director"` by default — the event-actor grammar names this
  * literal specifically for the director's own orchestration facts, never a person's or a task's own act. */
 export async function commitDraftCreated(commands: CommandApi, draft: Draft, actor = "director"): Promise<CommandOutcome<{ draftId: string }>> {
   const key = `draft-created:${draft.draftId}`;
-  return commands.run(key, "draft.create", { draftId: draft.draftId, kind: draft.kind, unit: draft.unit, tier: draft.tier }, async (tx: Tx) => {
+  return runRetrying(commands, key, "draft.create", { draftId: draft.draftId, kind: draft.kind, unit: draft.unit, tier: draft.tier }, async (tx: Tx) => {
     await tx.doc<Draft>("kiln.draft", draft.draftId, draft);
     const digest = sha256Hex(canonicalJson(draft));
     await appendEvent(tx, {
@@ -42,7 +58,7 @@ export async function commitDraftCreated(commands: CommandApi, draft: Draft, act
  * document (never a second source of truth — data-model.md §3) and announced by `director.draft-checked`. */
 export async function commitDraftChecked(commands: CommandApi, draft: Draft, result: DraftCheckResult, actor = "director"): Promise<CommandOutcome<{ draftId: string; result: "pass" | "fail" }>> {
   const key = `draft-checked:${draft.draftId}`;
-  return commands.run(key, "draft.check", { draftId: draft.draftId, result: result.result, faults: result.faults }, async (tx: Tx) => {
+  return runRetrying(commands, key, "draft.check", { draftId: draft.draftId, result: result.result, faults: result.faults }, async (tx: Tx) => {
     const stored = await tx.doc<Draft>("kiln.draft", draft.draftId, draft);
     stored.checked = result;
     // the full {code, detail}[] list lives on the draft document alone (`stored.checked.faults`, just set
@@ -65,9 +81,12 @@ export async function commitDraftChecked(commands: CommandApi, draft: Draft, res
  * engineer's row already has a value" (`durable/src/record/proposal.ts`'s `kiln.draft-target`). Test/CLI-level
  * only: this row builds no real hook from any row kind into this mechanism (Clarifications). */
 export async function seedDraftTarget(commands: CommandApi, targetRef: string, content: string): Promise<void> {
-  await commands.run(`seed-target:${targetRef}:${sha256Hex(content)}`, "draft-target.seed", { targetRef, digest: sha256Hex(content) }, async (tx: Tx) => {
+  await runRetrying(commands, `seed-target:${targetRef}:${sha256Hex(content)}`, "draft-target.seed", { targetRef, digest: sha256Hex(content) }, async (tx: Tx) => {
     const target = await tx.doc<{ content: string }>("kiln.draft-target", targetRef, { content: "" });
     target.content = content;
+    // `runCommand`'s own effect-result handling (`plain(result)`, `JSON.parse(JSON.stringify(...))`) throws on
+    // `undefined` — every effect here returns a real, plain JSON value, never implicitly `undefined`.
+    return { targetRef };
   });
 }
 
@@ -76,8 +95,9 @@ export async function seedDraftTarget(commands: CommandApi, targetRef: string, c
  * `proposedRef`/`proposedDigest` pair a `DraftProposal` needs. */
 export async function writeProposedContent(commands: CommandApi, content: string): Promise<{ ref: string; digest: string }> {
   let out: { ref: string; digest: string } | undefined;
-  await commands.run(`write-proposed:${sha256Hex(content)}`, "draft-proposed.write", { digest: sha256Hex(content) }, async (tx: Tx) => {
+  await runRetrying(commands, `write-proposed:${sha256Hex(content)}`, "draft-proposed.write", { digest: sha256Hex(content) }, async (tx: Tx) => {
     out = await writeConfigBlob(tx, content);
+    return out;
   });
   return out!;
 }

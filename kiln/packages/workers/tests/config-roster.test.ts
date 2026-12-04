@@ -7,7 +7,9 @@
 // leak in, but within this one file, later tests deliberately build on an earlier load.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { v2 } from "#contracts/flow/v2.ts";
 import { TierPolicyError } from "#contracts/roles.ts";
@@ -32,10 +34,10 @@ test("bindConversationRole/toolsFor before any loadConfigRoster call fail by nam
 
 test("loadConfigRoster against the valid fixture returns the parsed tree (and caches it for the tests below)", () => {
   const parsed = loadConfigRoster(fixture("kiln.config-valid"), roster);
-  assert.equal(parsed.roles.size, 6);
+  assert.equal(parsed.roles.size, 7); // r18: agents/planner.md joins the six r17 roles
 });
 
-test("every one of the six configured roles resolves: tier from tiers.yaml, systemPrompt verbatim from the role file's body", () => {
+test("every one of the seven configured roles resolves: tier from tiers.yaml (or, for the planner alone, r18's own default), systemPrompt verbatim from the role file's body", () => {
   const expectedTiers: Record<string, string> = {
     "architecture-critic": "strongest",
     "design-critic": "strongest",
@@ -43,6 +45,10 @@ test("every one of the six configured roles resolves: tier from tiers.yaml, syst
     "ui-reviewer": "strongest",
     verifier: "strongest",
     worker: "standard",
+    // r18 T015/research R2: the fixture's own tiers.yaml names no "planner" entry at all — this is the
+    // real, shared "valid" fixture proving the default-to-strongest path holds even here, not just in a
+    // bespoke scratch test.
+    planner: "strongest",
   };
   for (const [role, tier] of Object.entries(expectedTiers)) {
     const bound = bindConversationRole(role, roster);
@@ -102,4 +108,21 @@ test("TierPolicyError still fires through config-roster's own call path for a ju
   assert.throws(() => bindConversationRole("worker", rosterTreatingWorkerAsJudge), TierPolicyError);
   // the same role, same tree, under the real roster (worker is not actually a judge) binds fine
   assert.doesNotThrow(() => bindConversationRole("worker", roster));
+});
+
+test("r18 FR-031/research R6: a planner's resolved tier is whatever tiers.yaml says AT THE MOMENT loadConfigRoster runs — never a value carried over from an earlier load", () => {
+  // the default fixture names no explicit "planner" entry — confirmed, explicitly, before changing anything
+  loadConfigRoster(fixture("kiln.config-valid"), roster);
+  assert.equal(bindConversationRole("planner", roster).tier, "strongest");
+
+  const scratch = mkdtempSync(join(tmpdir(), "k18-config-roster-"));
+  try {
+    cpSync(fixture("kiln.config-valid"), scratch, { recursive: true });
+    writeFileSync(join(scratch, "tiers.yaml"), `${readFileSync(join(scratch, "tiers.yaml"), "utf8")}\nplanner: standard\n`);
+    loadConfigRoster(scratch, roster);
+    assert.equal(bindConversationRole("planner", roster).tier, "standard", "a FRESH load resolves the NEW binding — never the earlier, already-cached default");
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+    loadConfigRoster(fixture("kiln.config-valid"), roster); // restore a known-good cache for any test that runs after this one
+  }
 });
