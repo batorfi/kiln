@@ -160,7 +160,7 @@ test("the REAL tree passes, scans a non-trivial number of files, and the allowli
   const r = checkNetwork();
   assert.deepEqual(r.failures, []);
   assert.ok((r.scanned ?? 0) >= 15, `scanned ${r.scanned}`);
-  assert.ok(r.notes.some((n) => /allowlist: 2 entries/.test(n)));
+  assert.ok(r.notes.some((n) => /allowlist: 3 entries/.test(n)));
 });
 
 // ── r19: a file on the general allowlist may import a network module directly (an HTTP server has no
