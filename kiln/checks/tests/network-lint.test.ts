@@ -156,11 +156,29 @@ test("a malformed allowlist fails network-allowlist-invalid instead of throwing"
   tree({ ...OK, "checks/network-allowlist.json": "{ not json" }, (k) => assert.deepEqual(codes(checkNetwork({ kilnDir: k })), ["network-allowlist-invalid"]));
 });
 
-test("the REAL tree passes, scans a non-trivial number of files, and the allowlist has r16's one loopback-only entry", () => {
+test("the REAL tree passes, scans a non-trivial number of files, and the allowlist has r16's and r19's loopback-only entries", () => {
   const r = checkNetwork();
   assert.deepEqual(r.failures, []);
   assert.ok((r.scanned ?? 0) >= 15, `scanned ${r.scanned}`);
-  assert.ok(r.notes.some((n) => /allowlist: 1 entry/.test(n)));
+  assert.ok(r.notes.some((n) => /allowlist: 2 entries/.test(n)));
+});
+
+// ── r19: a file on the general allowlist may import a network module directly (an HTTP server has no
+// import-free form, unlike an outbound fetch call) ──────────────────────────────────────────────────────────
+test("an allowlisted file may import node:http/node:https directly — the import-ban exempts the general allowlist too, not just localIpc", () => {
+  const allow = { schema: 1 as const, entries: [entry("packages/server/src/http.ts")] };
+  tree({ ...OK, "packages/server/src/http.ts": 'import { createServer } from "node:http";\nexport const s = createServer();\n' }, (k) => {
+    assert.deepEqual(checkNetwork({ kilnDir: k, allowlist: allow }).failures, []);
+  });
+});
+
+test("the SAME node:http import, on a file NOT on the allowlist, still fails network-import (the exemption is per-path, never general)", () => {
+  const allow = { schema: 1 as const, entries: [entry("packages/server/src/http.ts")] };
+  // the allowlisted path itself must exist too (an allowlist entry naming a missing file is its own, separate
+  // failure — `allowlist-missing-file`, tested above) — this test is only about the UNLISTED sibling file.
+  tree({ ...OK, "packages/server/src/http.ts": "export const ok = 1;\n", "packages/server/src/other.ts": 'import { createServer } from "node:http";\nexport const s = createServer();\n' }, (k) => {
+    assert.deepEqual(codes(checkNetwork({ kilnDir: k, allowlist: allow })), ["network-import"]);
+  });
 });
 
 // ── lex.ts: what the boundary check shares ──────────────────────────────────────────────────────────────────────────────────────────

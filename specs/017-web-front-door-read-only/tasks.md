@@ -38,7 +38,7 @@ description: "Task list for web front door, read-only (row r19)"
 
 - [ ] T001 Take the **"before"** readings and create `S/baseline.md`: Node/npm versions; `cd kiln && npm test`, `npm run proof`, `npm run check` exit codes, counts and seconds (r18's closing state, PR #11); `git rev-parse HEAD:legacy` and the hash of `specs/ROADMAP.md`.
 - [ ] T002 [P] Scaffold `SRV/src/` and `SRV/tests/` (the package's first source files — `kiln.json` already exists, reading "arrives with r19").
-- [ ] T003 [P] Scaffold `WEB/dist/` with a minimal placeholder `index.html` (so `http.ts` has something real to serve from day one — the real markup for each screen is built in that screen's own phase, US2/US4/US5).
+- [ ] T003 [P] Scaffold `WEB/public/` with a minimal placeholder `index.html` (so `http.ts` has something real to serve from day one — the real markup for each screen is built in that screen's own phase, US2/US4/US5).
 
 **Checkpoint**: `npm test` and `npm run check` unaffected (empty `server/src/` and a placeholder asset don't change any existing behavior yet).
 
@@ -86,7 +86,7 @@ description: "Task list for web front door, read-only (row r19)"
 - [ ] T015 [US2] `CLI/src/gate-commands.ts`'s `ownerCommand`: registers the new consumer via `f.backbone.register(...)` (the tested "late registration" path, research R1) once `startOwner` resolves, right alongside T007's own wiring (depends on T007, T014).
 - [ ] T016 [US2] `SRV/src/sse.ts` (contracts/web-live-push.md): a new SSE endpoint — on connect, writes a full current snapshot of `ReadModel.factory`, then tails live: every batch `read-model.ts` folds is also forwarded to every open connection as one SSE frame per event, `id:` set to that event's own `seq` (no reconnect/`Last-Event-ID` handling yet — that's US3) (depends on T014).
 - [ ] T017 [US2] `SRV/src/http.ts`: wires the SSE route behind `checkRequest` (T010) (depends on T016).
-- [ ] T018 [P] [US2] `WEB/dist`: the Factory live view (S4) markup — the gate rail, the running step (or plainly that nothing is running), and what's next; explicitly no delegation or step-in regions (FR-022, `contracts/web-screens.md`).
+- [ ] T018 [P] [US2] `WEB/public`: the Factory live view (S4) markup — the gate rail, the running step (or plainly that nothing is running), and what's next; explicitly no delegation or step-in regions (FR-022, `contracts/web-screens.md`).
 - [ ] T019 [US2] `SRV/src/http.ts`: serves the Factory live view route (depends on T018).
 - [ ] T020 [US2] Tests: drive a real feature through a gate via the existing CLI (unchanged); confirm the SSE stream emits the matching frame with no browser-side request repeating (User Story 2 Acceptance Scenarios 1/2, quickstart Scenario 2); confirm the screen's displayed state matches `kiln feature state`'s own account exactly (Acceptance Scenario 3); confirm an idle running-step region says so plainly, never a stale label (Acceptance Scenario 4).
 - [ ] T021 [US2] **Checkpoint**: green; commit; `S/baseline.md`.
@@ -117,7 +117,7 @@ description: "Task list for web front door, read-only (row r19)"
 **Independent Test**: open the workshop overview in a few factory states (idle, a gate waiting, mid-step); show each is visible at a glance, correctly.
 
 - [ ] T026 [P] [US4] `SRV/src/read-model.ts`: the `workshop` slice (`factoryCount: 1`, `needsAttention`) — folded from the same event batches T014 already processes, no second read path (data-model.md §2).
-- [ ] T027 [P] [US4] `WEB/dist`: the Workshop overview (S1) markup — per the approved charter's own region list (R1 Page header … R5 Legend), showing the one factory honestly as one (FR-021).
+- [ ] T027 [P] [US4] `WEB/public`: the Workshop overview (S1) markup — per the approved charter's own region list (R1 Page header … R5 Legend), showing the one factory honestly as one (FR-021).
 - [ ] T028 [US4] `SRV/src/http.ts`: serves the Workshop overview route, behind the session check (depends on T026, T027).
 - [ ] T029 [US4] Tests: a gate-waiting state is the most prominent thing shown (Acceptance Scenario 1); an idle factory says so plainly (Acceptance Scenario 2); the screen never implies more than one factory (Acceptance Scenario 3); it updates live, the same way US2's screen does (Acceptance Scenario 4, quickstart Scenario 4).
 - [ ] T030 [US4] **Checkpoint**: green; commit; `S/baseline.md`.
@@ -131,7 +131,7 @@ description: "Task list for web front door, read-only (row r19)"
 **Independent Test**: open a feature's record view; show every gate, decider and step matches `kiln record show`'s own account exactly.
 
 - [ ] T031 [P] [US5] `SRV/src/read-model.ts`: the `features` map slice (one entry per feature with a committed history: gates, deciders, steps), folded from the same events, keyed by `Event.correlation` (data-model.md §2).
-- [ ] T032 [P] [US5] `WEB/dist`: the Feature record (S5) markup — per the approved charter's own region list (R1 Page header … R5 Steps).
+- [ ] T032 [P] [US5] `WEB/public`: the Feature record (S5) markup — per the approved charter's own region list (R1 Page header … R5 Steps).
 - [ ] T033 [US5] `SRV/src/http.ts`: serves the Feature record route for a given feature, behind the session check (depends on T031, T032).
 - [ ] T034 [US5] Tests: a feature with real history shows every gate/decider/outcome, each traceable to a specific event (Acceptance Scenario 1); compared directly against `kiln record show`'s own output for the same feature, they agree (Acceptance Scenario 2, quickstart Scenario 4); a feature with no history at all says so, never a blank page (Acceptance Scenario 3); nothing in it ever contradicts the live view (Acceptance Scenario 4).
 - [ ] T035 [US5] **Checkpoint**: green; commit; `S/baseline.md`.
@@ -145,7 +145,7 @@ description: "Task list for web front door, read-only (row r19)"
 **Independent Test**: drive a feature through a few gates and a model swap; show displayed counts match a direct count of the same event types.
 
 - [ ] T036 [US6] `SRV/src/metrics.ts` (data-model.md §5): folds the same event batches `read-model.ts` already processes into `Map<eventType, {count, lastAt}>` — no new read path, no derived rate (FR-030, Clarifications).
-- [ ] T037 [US6] `WEB/dist`: a small metrics panel added to the Workshop overview (S1) markup from T027 (depends on T027, T036).
+- [ ] T037 [US6] `WEB/public`: a small metrics panel added to the Workshop overview (S1) markup from T027 (depends on T027, T036).
 - [ ] T038 [US6] Tests: each displayed number matches a direct count/timestamp of one real event type (Acceptance Scenario 1); it updates live, the same as every other read model (Acceptance Scenario 2); zero matching events reads as `0`, never blank (Acceptance Scenario 3, FR-031); a metric this row does not build (human-loop timing, cost, throughput) is simply absent, never fabricated (Acceptance Scenario 4).
 - [ ] T039 [US6] **Checkpoint**: green; commit; `S/baseline.md`.
 

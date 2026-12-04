@@ -5,25 +5,36 @@ import { readFileSync } from "node:fs";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { startOwner } from "#durable/owner.ts";
+import { loadOrCreateSecret } from "#server/session.ts";
+import { startWebServer, type WebServer } from "#server/http.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { startConfigWatch } from "./config-watch.ts";
 
-/** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then `ready`. */
+/** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
+ * URL (r19 T007), then `ready`. */
 export async function ownerCommand(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f || need(f, ["store"])) return usage("error" in f ? f.error : need(f, ["store"])!);
   let owner;
   let real;
+  let web: WebServer | undefined;
+  let secret = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
     real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers });
+    // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
+    // already shares, never a second process with its own view of state. The secret survives a restart of
+    // THIS SAME store (research R3); a different store gets its own.
+    secret = await loadOrCreateSecret(owner.factory.commands);
+    web = await startWebServer({ secret });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
+    await web?.stop();
     return 1;
   }
   // r17 T043 (research R18): the owner has no in-process way to notice a commit from config-commands.ts's/
@@ -34,17 +45,18 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void owner.stop().catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([owner.stop(), web!.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
   console.log("listening");
+  console.log(`web: http://127.0.0.1:${web.port}/?secret=${secret}`);
   try {
     await owner.ready;
   } catch (e) {
     console.error(`not ready: ${(e as Error).message}`);
     configWatch.stop();
-    await owner.stop();
+    await Promise.all([owner.stop(), web.stop()]);
     return 1;
   }
   console.log("ready");

@@ -5,6 +5,11 @@
       "path": "packages/lane/src/residency.ts",
       "reason": "r16: the residency manager talks to the host's own Ollama directly (load/unload/probe/reconcile) — the one package besides workers/ that reaches it, loopback only.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/http.ts",
+      "reason": "r19: the web front door's own HTTP server. Imports node:http to create and listen, never to call out; binds LOOPBACK_HOST (127.0.0.1) only, hardcoded, with no configuration option to widen it.",
+      "loopbackOnly": true
     }
   ]
 }

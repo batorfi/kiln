@@ -89,7 +89,7 @@ kiln/packages/
 │   ├── http.ts                         # the plain node:http server: routes, static-asset serving
 │   └── metrics.ts                      # FR-030/031: counts/timestamps per real event type, folded alongside read-model.ts
 ├── web/
-│   └── dist/                           # NEW — the prebuilt assets for S1/S4/S5 (built by a plan-level, not spec-level, step)
+│   └── public/                         # NEW — the prebuilt assets for S1/S4/S5 (built by a plan-level, not spec-level, step; "dist" avoided — kiln/.gitignore's blanket "dist/" rule would silently drop committed assets)
 ├── durable/src/
 │   └── store.ts                        # EDITED — DocName/DOC_NAMES gains "kiln.web-session"
 └── cli/src/
