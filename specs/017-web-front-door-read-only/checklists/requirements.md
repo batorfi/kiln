@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain — three real scope ambiguities (whether S3 "Coming back" is in scope; what "basic" means for OBS-1's metrics; whether session security needs an actual mutating endpoint to defend) are each resolved directly in the Clarifications section, grounded in the explainer's own authoritative scope list and the real, current event catalog, not left open.
+- [x] No [NEEDS CLARIFICATION] markers remain — four real scope ambiguities (whether S3 "Coming back" is in scope; what "basic" means for OBS-1's metrics; whether session security needs an actual mutating endpoint to defend; whether a server restart mints a new secret or reuses the one already-open browser tabs hold) are each resolved directly in the Clarifications section, grounded in the explainer's own authoritative scope list, the real, current event catalog, and (for the last) resolving a genuine internal contradiction between FR-002 and User Story 3's own acceptance scenario — not left open. A fifth gap (the charter's own accessibility floor, omitted from the first draft) was not a genuine ambiguity — the already-approved charter had already settled it — so it was folded straight into FR-024/SC-006 instead of raised as a question.
 - [x] Requirements are testable and unambiguous — each FR names an observable outcome (a refusal, a live update, a reconnect's own completeness).
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic — SC-004 refers to the existing `kiln` CLI's own tooling by name as this repository's existing yardstick (the same convention r15's/r18's own checklists already accepted for an equivalent reference), not a new technology choice.
