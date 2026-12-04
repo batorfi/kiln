@@ -24,6 +24,13 @@ Corrections and findings made during implementation, beyond what `plan.md`/`rese
 
 10. **`checks/boundaries.json`'s `cli` layer did not declare `director` as an allowed import**, caught by running `kiln check` from the correct directory after everything else looked done: `cli` already imports `durable`/`lane`/`workers` directly for `owner`/`gate`/`feature`/`model-commands.ts`/`config-commands.ts`; `server`'s own entry already listed `director` (anticipating it), but `cli`'s did not. Fixed by adding `"director"` to `cli`'s `imports` list — the same kind of one-line, additive boundary change r17 made for its own new seams, never a relaxation of anything already enforced.
 
+## Code review findings, fixed
+
+11. **Accepting a proposal never verified its `proposedRef` blob was actually written.** `tx.doc`'s "create-from-seed-if-absent" semantics meant a dangling ref (one `checkDraft` never validates — nothing in this row checks a proposal's blob exists) silently resolved to an empty seed, and the accept applied that empty content as if it had succeeded. Fixed: after fetching the blob, `digestOf(blob.content)` is recomputed and compared against the requested `digest`; a mismatch (which a never-written blob always produces, since its seed's digest is `sha256("")`, not the real one) refuses `invalid-move` by name instead of applying anything. New regression test in `durable/tests/record/proposal.test.ts`.
+12. **`liveTargetDigest` conflated "never seeded" with "seeded, and the real content happens to be the empty string."** Both read back as `existing.content === ""`, so a legitimately-empty target could never pass its own staleness check again — every accept/reject against it refused `"stale"` forever. Fixed: `DraftTarget.content` is `string | null`, seeded `null` ("never seeded," distinct from any real string); `liveTargetDigest`/`seedDraftTarget` updated to match. New regression test confirms an unchanged, legitimately-empty target accepts cleanly.
+13. **Two test files reimplemented `sha256` locally instead of reusing `durable/src/canonical.ts`'s `sha256Hex`.** Fixed in both `durable/tests/record/proposal.test.ts` and `cli/tests/director-commands.test.ts` — a test now asserts against the production hash, never a hand-copied one that could silently drift from it.
+14. (nit, fixed) `director/src/planner.ts`'s `runPlannerUnit` fetched the task list twice in a row for the same data — the `until()` poll's own closure now captures the task it already found, instead of re-fetching immediately after.
+
 ## Scope not built this row (by design, per spec Clarifications/Assumptions)
 
 - No draft kind (`roadmap-proposal`/`work-plan`/`split`) wires into any real gate's live brief.

@@ -60,9 +60,11 @@ export async function runPlannerUnit(f: Factory, key: string, model: string, wor
   const created = await schedulePlannerUnit(f, key, model, workspace);
   if (created.status === "refused") throw new Error(`could not schedule the planner unit: ${JSON.stringify(created)}`);
   const unitId = (created as { id: number }).id;
-  await until(async () => (await f.tasks.list()).find((t) => t.id === unitId)?.status === "terminal", `unit ${unitId} to settle`);
-  const tasks = await f.tasks.list();
-  const unit = tasks.find((t) => t.id === unitId);
+  let unit: Awaited<ReturnType<Factory["tasks"]["list"]>>[number] | undefined;
+  await until(async () => {
+    unit = (await f.tasks.list()).find((t) => t.id === unitId);
+    return unit?.status === "terminal";
+  }, `unit ${unitId} to settle`);
   if (!unit?.outcome || unit.outcome.status !== "completed") throw new Error(`planner unit ${unitId} did not complete: ${JSON.stringify(unit?.outcome)}`);
   const output = unit.outcome.result as unknown as PlannerOutput;
   return draftFromUnitOutput(f, String(unitId), tier, output, snapshot);

@@ -7,17 +7,19 @@
 // `record/proposal.ts`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { connect } from "#durable/channel/client.ts";
 import { openReader } from "#durable/library/open.ts";
+import { sha256Hex } from "#durable/canonical.ts";
 import { commitDraftCreated, seedDraftTarget, writeProposedContent } from "#director/store.ts";
 import { newDraft, type DraftProposal } from "#contracts/director/draft.ts";
 
-const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+// code review finding: reuse the production hash, never a locally re-implemented one — if `canonical.ts`'s
+// own hashing convention ever changes, a duplicate here would silently drift instead of failing loudly.
+const sha256 = sha256Hex;
 
 async function withFactory(run: (f: Factory, store: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k18-proposal-"));
@@ -152,6 +154,49 @@ test("a nonexistent proposal (or draft) is refused by name, never silently treat
     const outcome = await client.decideProposal("k-missing-1", "no-such-draft", "no-such-proposal", "accepted", "human@test");
     assert.equal(outcome.status, "refused");
     assert.equal((outcome as { reason: string }).reason, "invalid-move");
+  } finally {
+    client.close();
+  }
+}));
+
+// code review findings, both CONFIRMED and fixed directly in proposal.ts:
+
+test("accepting a proposal whose proposedRef blob was never written is refused by name, never applied as empty content", () => withFactory(async (f, store) => {
+  await seedDraftTarget(f.commands, "row:dangling-ref", "original text");
+  // a dangling proposedRef — a well-formed "config-blob:<sha256>" string, but nothing ever wrote that blob
+  // (e.g. a planner's own structured output naming a ref it never actually produced)
+  const danglingDigest = sha256("never written");
+  const draft = newDraft({
+    kind: "work-plan", unit: "9", tier: "strongest", choices: [{ reason: "x" }],
+    proposals: [{ proposalId: "pending", targetRef: "row:dangling-ref", originalDigest: sha256("original text"), proposedRef: `config-blob:${danglingDigest}`, proposedDigest: danglingDigest, reason: "t", decision: "pending" }],
+  });
+  draft.proposals[0].proposalId = `${draft.draftId}:0`;
+  await commitDraftCreated(f.commands, draft);
+  const channel = await f.serve();
+  const client = await connect(channel.socketPath);
+  try {
+    const outcome = await client.decideProposal("k-dangling-1", draft.draftId, draft.proposals[0].proposalId, "accepted", "human@test");
+    assert.equal(outcome.status, "refused");
+    assert.equal((outcome as { reason: string }).reason, "invalid-move");
+    const reader = await openReader(store);
+    try {
+      const target = await reader.snapshot<{ content: string }>("kiln.draft-target", "row:dangling-ref");
+      assert.equal(target!.content, "original text", "a refused accept must never wipe the target's content to empty");
+    } finally {
+      await reader.close();
+    }
+  } finally {
+    client.close();
+  }
+}));
+
+test("a target whose live content is legitimately the empty string is not mistaken for a missing (stale) target", () => withFactory(async (f) => {
+  const { draftId, proposal } = await makeProposalDraft(f, "row:legitimately-empty", "", "proposed text");
+  const channel = await f.serve();
+  const client = await connect(channel.socketPath);
+  try {
+    const outcome = await client.decideProposal("k-empty-1", draftId, proposal.proposalId, "accepted", "human@test");
+    assert.equal(outcome.status, "applied", "an unchanged, legitimately-empty target must not be refused as stale");
   } finally {
     client.close();
   }

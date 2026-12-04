@@ -34,6 +34,10 @@
 * **The deterministic core, unchanged (US4).** Proven by construction (zero diff in `contracts/src/flow/*`/`moves.ts`/`durable/src/walk/*`) plus two direct checks: `MOVE_KINDS` is still the same nine entries; `planner.ts` has no `catch`/retry around a unit's own lifecycle (`director/tests/deterministic-core.test.ts`). `roleVersion` resolves live: a planner unit's spec never carries one, and rebinding `tiers.yaml` between planning and start changes what gets recorded (`workers/tests/config-roster.test.ts`'s own R6 test).
 * **A factual question is answered from the record, never a model (US5).** Every answer names a real event id as its source; asking any question — supported or not — leaves the record's event count and task state unchanged, checked directly (`director/tests/questions.test.ts`, `cli/tests/director-commands.test.ts`).
 
+## 3a. Code review
+
+`/code-review` found two real correctness bugs, both in `durable/src/record/proposal.ts`, both fixed directly: accepting a proposal never verified its `proposedRef` blob was actually written, so a dangling ref silently applied empty content as a "success"; and the staleness check conflated "target never seeded" with "target seeded, legitimately empty," permanently refusing a legitimately-empty target as stale. Both now have regression tests. Two nits (a reviewer-flagged redundant `tasks.list()` fetch, and two test files reimplementing `sha256` instead of reusing `canonical.ts`'s) were fixed alongside. Full detail in `notes.md` #11–#14.
+
 ## 4. What's left before merge
 
 - **A genuine fresh-clone run of `quickstart.md`'s six scenarios** was not performed (no second checkout was made this session) — every scenario is instead proven by the real test suite named alongside it. Recommended before merge, matching r17's own T055.

@@ -13,7 +13,7 @@
 // generic enough, by construction, to hold a proposal's "proposed" text too, with no change to that file).
 import { Refuse, runCommand } from "../commands.ts";
 import { appendEvent } from "./append.ts";
-import { digestFromRef } from "#record/config/blob.ts";
+import { digestFromRef, digestOf } from "#record/config/blob.ts";
 import type { ConfigBlob } from "./config-blob.ts";
 import { sha256Hex } from "../canonical.ts";
 import type { Services } from "../services.ts";
@@ -26,9 +26,12 @@ import type { Draft, DraftProposal } from "#contracts/director/draft.ts";
  * (Clarifications: "unwired, like the roadmap proposal") — this is the generic, bounded mechanism that lets
  * accept/reject be proven end to end (FR-022, SC-002) without inventing or touching any specific row store.
  * Unlike `kiln.config-blob` (write-once by content hash), this document's `content` field is mutated in place:
- * it is literally the "current value" a later accept changes. */
+ * it is literally the "current value" a later accept changes. `content: null` is the seed's own "never
+ * seeded at all" value — distinct from a target whose real, live content happens to be the empty string
+ * (code review finding: the two must not collapse into the same "missing" case, or a legitimately empty
+ * target can never pass its own staleness check again). */
 export interface DraftTarget {
-  content: string;
+  content: string | null;
 }
 
 function placeholderDraft(draftId: string): Draft {
@@ -36,8 +39,8 @@ function placeholderDraft(draftId: string): Draft {
 }
 
 async function liveTargetDigest(tx: Tx, targetRef: string): Promise<string | undefined> {
-  const existing = await tx.doc<DraftTarget>("kiln.draft-target", targetRef, { content: "" } as never);
-  return typeof existing.content === "string" && existing.content !== "" ? sha256Hex(existing.content) : undefined;
+  const existing = await tx.doc<DraftTarget>("kiln.draft-target", targetRef, { content: null });
+  return existing.content === null ? undefined : sha256Hex(existing.content);
 }
 
 export type ProposalDecisionResult = { proposalId: string; draftId: string; decision: "accepted" | "rejected" };
@@ -72,7 +75,13 @@ export async function decideProposal(s: Services, key: Key, draftId: string, pro
         const digest = digestFromRef(proposal.proposedRef);
         if (!digest) throw new Refuse(refused("invalid-move", { detail: `proposal ${proposalId}'s proposedRef "${proposal.proposedRef}" is malformed` }));
         const blob = await tx.doc<ConfigBlob>("kiln.config-blob", digest, { content: "" });
-        const target = await tx.doc<DraftTarget>("kiln.draft-target", proposal.targetRef, { content: "" });
+        // `tx.doc` creates-from-seed when absent (code review finding): a dangling proposedRef that was
+        // never actually written would otherwise silently resolve to the empty seed and wipe the target's
+        // content on "success." Checked by recomputing the seed's own hash, never by trusting its presence.
+        if (digestOf(blob.content) !== digest) {
+          throw new Refuse(refused("invalid-move", { detail: `proposal ${proposalId}'s proposedRef "${proposal.proposedRef}" names a blob that was never written` }));
+        }
+        const target = await tx.doc<DraftTarget>("kiln.draft-target", proposal.targetRef, { content: null });
         target.content = blob.content;
       }
       await appendEvent(tx, {

@@ -9,18 +9,19 @@
 // fixtures here is simply to never overlap with the owner's own lifetime at all — a real draft/proposal's
 // production creation path (`commitDraftCreated`, from a real `planner.ts`) runs as the owner's OWN
 // connection in the first place (`Factory.commands`), so this ordering is test-harness-only, not a product gap.
-import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openAdminWriter } from "#durable/admin.ts";
+import { sha256Hex } from "#durable/canonical.ts";
 import { commitDraftChecked, commitDraftCreated, seedDraftTarget, writeProposedContent } from "#director/store.ts";
 import { newDraft } from "#contracts/director/draft.ts";
 import { startKilnOwner, kiln, json, type KilnOwner } from "./support/kiln.ts";
 
-const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+// code review finding: reuse the production hash, never a locally re-implemented one.
+const sha256 = sha256Hex;
 
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "k18-director-cli-"));

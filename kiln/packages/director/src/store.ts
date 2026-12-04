@@ -82,7 +82,9 @@ export async function commitDraftChecked(commands: CommandApi, draft: Draft, res
  * only: this row builds no real hook from any row kind into this mechanism (Clarifications). */
 export async function seedDraftTarget(commands: CommandApi, targetRef: string, content: string): Promise<void> {
   await runRetrying(commands, `seed-target:${targetRef}:${sha256Hex(content)}`, "draft-target.seed", { targetRef, digest: sha256Hex(content) }, async (tx: Tx) => {
-    const target = await tx.doc<{ content: string }>("kiln.draft-target", targetRef, { content: "" });
+    // `content: null` matches `durable/src/record/proposal.ts`'s own `DraftTarget` seed — "never seeded"
+    // must stay distinguishable from a target whose real content happens to be the empty string.
+    const target = await tx.doc<{ content: string | null }>("kiln.draft-target", targetRef, { content: null });
     target.content = content;
     // `runCommand`'s own effect-result handling (`plain(result)`, `JSON.parse(JSON.stringify(...))`) throws on
     // `undefined` — every effect here returns a real, plain JSON value, never implicitly `undefined`.
