@@ -31,7 +31,7 @@ test("F1: a feature is admitted once — the same key repeats, another key is re
 test("F1: a feature whose walk has ended cannot be admitted again either", () => withFactory(async (f) => {
   await f.walks.admit("adm-1", "gone", PLAIN);
   const g = (await f.walks.next("gone")).openGate!;
-  await f.gates.submit(g.gateId, "no", mkMove(g, { kind: "reject", note: "not now" }));
+  await f.gates.submit(g.gateId, "no", await mkMove(f, g, { kind: "reject", note: "not now" }));
   assert.equal((await f.walks.next("gone", g.gateId)).status, "not-admitted");
   const again = await f.walks.admit("adm-2", "gone", PLAIN);
   assert.equal(again.status, "refused");
@@ -56,7 +56,7 @@ test("F4: a `next` whose caller went away is released at once and rejects", () =
   // and an already-aborted signal never starts a wait
   await assert.rejects(f.walks.next("f", g.gateId, gone.signal), /went away/);
   // the walk itself is unaffected: a fresh `next` still answers when something changes
-  await f.gates.submit(g.gateId, "ap", mkMove(g, { admit: {} }));
+  await f.gates.submit(g.gateId, "ap", await mkMove(f, g, { admit: {} }));
   assert.notEqual((await f.walks.next("f", g.gateId)).openGate?.gateId, g.gateId);
 }));
 
@@ -87,7 +87,7 @@ test("F3: a feature-level move that arrives while the person's own move is being
     const at = await walkTo(f, "f", "9-pr");
     hold = new Promise<void>((r) => (release = r));
     const g = at.openGate!;
-    assert.equal((await f.gates.submit(g.gateId, "ap", mkMove(g, {}))).status, "committed");
+    assert.equal((await f.gates.submit(g.gateId, "ap", await mkMove(f, g, {}))).status, "committed");
     await reached; // the gate is settled, the walk has not consumed it
 
     const r = await f.walks.move("f", "fm1", { kind: "reject", decidedBy: DECIDER, target: "2-architecture", note: "too late" });

@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Event } from "#contracts/events/types.ts";
 import { fromReader, headOf, readRecord } from "#durable/record/read.ts";
 import { openReader } from "#durable/library/open.ts";
-import type { ReadModel } from "./read-model.ts";
+import { workshopStatusOf, type ReadModel } from "./read-model.ts";
 
 export interface SseHub {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>;
@@ -30,12 +30,7 @@ function writeEvent(res: ServerResponse, e: Event): void {
 }
 
 function serializeModel(model: ReadModel): unknown {
-  return {
-    workshop: model.workshop,
-    factory: model.factory,
-    features: [...model.features.values()],
-    metrics: Object.fromEntries(model.metrics),
-  };
+  return workshopStatusOf(model);
 }
 
 export function makeSseHub(model: ReadModel, storeDir: string): SseHub {

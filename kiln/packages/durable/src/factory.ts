@@ -23,7 +23,11 @@ import { factoryLogConsumer } from "./record/consumers/factory-log.ts";
 import { archiveKind, ensureArchives } from "./record/archive-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
-import type { Channel, CommandApi, GateApi, Inspection, LaneApi, TaskApi, WorkersApi } from "./types.ts";
+import { assembleBrief } from "./walk/full-brief.ts";
+import { assembleNeeds } from "./needs/assemble.ts";
+import { evidenceCostOfGateId, requestEvidence, type EvidenceCost, type EvidenceRequestResult } from "./gate/evidence.ts";
+import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
+import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, TaskApi, WorkersApi } from "./types.ts";
 
 export interface FactoryOptions {
   /** The store directory — one per factory. */
@@ -38,6 +42,10 @@ export interface FactoryOptions {
   lane?: LaneApi;
   /** r16 T019: the workers port, implemented in packages/workers, injected here (durable cannot import workers). */
   workers?: WorkersApi;
+  /** r20: the needs-you port, implemented in packages/server, injected here (durable cannot import server). */
+  needs?: NeedsApi;
+  /** r20 US6: the policy port (BRIEF-6), implemented in packages/cli from the SAME kiln.config/ `createRealWorkers` already validated, injected here (durable cannot import workers/config-roster.ts). */
+  policy?: PolicyApi;
   /** How long start-up may take before the owner says it is not ready instead of claiming to be (FR-043). Default 5000 ms. */
   readyTimeoutMs?: number;
   /** TESTS ONLY: overrides the installed library version used by the store-version guard (FR-047). There is no environment variable. */
@@ -58,6 +66,18 @@ export interface Factory {
   readonly walks: WalkApi;
   /** r15: delivers committed events to consumers with durable cursors. */
   readonly backbone: Backbone;
+  /** r20 (WEB-6): the real ten-part brief, read directly in-process (never a second, channel-routed copy for the web server, which shares this SAME process — research.md R9's own reasoning). */
+  brief(gateId: string): Promise<import("./walk/full-brief.ts").GateBriefResult | null>;
+  /** r20 (DIR-6, WEB-6): Needs you — the three sections, assembled fresh, read directly in-process by the browser and over the channel by `kiln needs`/`kiln status` (same reasoning as `brief`). */
+  needs(order?: NeedsOrder): Promise<NeedsYouItem[]>;
+  /** r20 (WEB-6): the same workshop/factory projection the browser's SSE snapshot carries — `kiln status`'s own data. `null` when no needs port was injected (a factory without a web server). */
+  workshopStatus(): Promise<JSON | null>;
+  /** r20 (US6, T043): what a grant would cost, read directly in-process (never a second, independently-derived copy of the real request's own check). */
+  evidenceCost(gateId: string): Promise<EvidenceCost>;
+  /** r20 (US6, T013): the real request/grant, read directly in-process by the web route; `kiln gate evidence` reaches the SAME thing over the channel. */
+  requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
+  /** r20 (US6, T042, BRIEF-6): KILN's own opinion, ONLY when explicitly asked — never part of `brief()`'s own output, never merged into its `evidence`. */
+  askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -69,7 +89,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), ready: false, lane: opts.lane, workers: opts.workers, watch: new Watch() };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch() };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -114,10 +134,25 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     gates,
     tasks,
     walks,
+    brief: (gateId) => assembleBrief(services, gateId),
+    needs: (order) => assembleNeeds(services, order),
+    workshopStatus: async () => (services.needs ? services.needs.workshopStatus() : null),
+    evidenceCost: (gateId) => evidenceCostOfGateId(services, gateId),
+    requestEvidence: (gateId, key, requestedBy, model, workspace) => requestEvidence(services, gateId, key, requestedBy, model, workspace),
+    askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
     commands: makeCommandApi(services),
     serve: async () => {
       if (channel) return channel;
-      channel = await startChannel(socketPath, { ready: () => services.ready, open: gates.open, submit: gates.submit, state: gates.state, walks, decideProposal: (key, draftId, proposalId, decision, decidedBy) => decideProposal(services, key, draftId, proposalId, decision, decidedBy) });
+      channel = await startChannel(socketPath, {
+        ready: () => services.ready, open: gates.open, submit: gates.submit, state: gates.state, walks,
+        decideProposal: (key, draftId, proposalId, decision, decidedBy) => decideProposal(services, key, draftId, proposalId, decision, decidedBy),
+        brief: (gateId) => assembleBrief(services, gateId),
+        needs: (order) => assembleNeeds(services, order),
+        workshopStatus: async () => (services.needs ? services.needs.workshopStatus() : null),
+        evidenceCost: async (gateId) => evidenceCostOfGateId(services, gateId),
+        requestEvidence: (gateId, key, requestedBy, model, workspace) => requestEvidence(services, gateId, key, requestedBy, model, workspace),
+        askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
+      });
       return channel;
     },
     inspect: (gateId?: string) => inspectStore(opts.store, gateId),

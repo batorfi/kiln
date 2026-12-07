@@ -70,6 +70,17 @@ function loadedConfig(): ParsedConfig {
   return current;
 }
 
+/** The SAME cached tree `bindConversationRole`/`toolsFor` already read — `config-watch.ts`'s poll keeps it
+ * current (replacing it within `intervalMs` of any real config change, T043), so a caller of THIS function
+ * never needs to re-parse `kiln.config/` from disk itself to see a live value (code review finding, r20:
+ * `cli/src/real-workers.ts`'s `PolicyApi.resolveModelFor` used to call `loadConfigRoster` — a full re-parse
+ * and re-validate of the whole tree — on every single call, including every gate-brief read, not only a
+ * real evidence request). Throws the SAME `ConfigInvalidError` `loadedConfig()` always has when nothing has
+ * loaded a tree yet. */
+export function currentConfig(): ParsedConfig {
+  return loadedConfig();
+}
+
 /** A role's file and its tiers.yaml binding together — both required (data-model.md §2: "role must have an
  * agents/<role>.md file; a name without one is refused"), so either one missing is the same UnknownRoleError —
  * EXCEPT a `kind: "planner"` role with no `tiers.yaml` entry at all (r18, FR-002, research R2): it defaults to

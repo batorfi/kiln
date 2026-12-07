@@ -6,21 +6,42 @@ import { fileURLToPath } from "node:url";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { startOwner } from "#durable/owner.ts";
+import type { Factory } from "#durable/factory.ts";
 import { loadOrCreateSecret } from "#server/session.ts";
-import { startWebServer, type Route, type WebServer } from "#server/http.ts";
-import { makeReadModelConsumer, newReadModel, waitForCaughtUp } from "#server/read-model.ts";
+import { startWebServer, readJsonBody, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "#server/http.ts";
+import { makeReadModelConsumer, newReadModel, waitForCaughtUp, type ReadModel } from "#server/read-model.ts";
 import { makeSseHub } from "#server/sse.ts";
+import { makeNeedsApi } from "#server/needs.ts";
+import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { startConfigWatch } from "./config-watch.ts";
+import { renderBrief } from "./brief-text.ts";
 
 // `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
 const INDEX_HTML_PATH = fileURLToPath(new URL("../../web/public/index.html", import.meta.url));
 
-function webRoutes(secret: string, storeDir: string): { routes: Route[]; model: ReturnType<typeof newReadModel>; sseHub: ReturnType<typeof makeSseHub> } {
-  const model = newReadModel();
+// r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
+// document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
+// `decidedBy` from this one, fixed, named actor, never from a value the request body supplies (FR-031).
+const WEB_OPERATOR = "human@web";
+
+/** A `"POST"` route's own JSON body, read once and reported as a `400 bad-request` on malformed JSON — the
+ * one try/catch every state-changing route needs, written once (code review finding: `/gate/move` and
+ * `/gate/evidence` used to duplicate this exact block). `undefined` means the 400 response is already sent;
+ * the caller returns at once without reading `res` again. */
+async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unknown | undefined> {
+  try {
+    return await readJsonBody(req);
+  } catch {
+    res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request" }));
+    return undefined;
+  }
+}
+
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   const sseHub = makeSseHub(model, storeDir);
   const indexHtml = readFileSync(INDEX_HTML_PATH, "utf8");
   const routes: Route[] = [
@@ -35,8 +56,93 @@ function webRoutes(secret: string, storeDir: string): { routes: Route[]; model: 
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(history ? { found: true, ...history } : { found: false }));
       },
     },
+    {
+      // r20 (US1, FR-001…007): the real ten-part brief, read directly in-process — the browser and the owner
+      // share this SAME process (research.md R9's own reasoning), so no channel round-trip is needed here.
+      path: "/gate",
+      handle: async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        const gateId = url.searchParams.get("id") ?? "";
+        const brief = await factory.brief(gateId);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(brief));
+      },
+    },
+    {
+      // r20 (DIR-6, US3): Needs you, read directly in-process — same reasoning as `/gate` above (research.md
+      // R9): the browser and the owner share this SAME process, so no channel round-trip is needed here.
+      path: "/needs",
+      handle: async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        const raw = url.searchParams.get("order") ?? undefined;
+        // code review finding: this used to cast `raw` straight to `NeedsOrder` with no validation, unlike
+        // `kiln needs --order`'s own check (needs-commands.ts) — the SAME closed vocabulary is checked here now.
+        if (raw !== undefined && !(NEEDS_ORDERS as readonly string[]).includes(raw)) {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: `order must be one of ${NEEDS_ORDERS.join("|")}` }));
+          return;
+        }
+        const items = await factory.needs(raw as NeedsOrder | undefined);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
+      },
+    },
+    {
+      // r20 (US1, FR-006…010/028/031): the only state-changing route this row adds besides evidence. Requires
+      // the header-sourced secret (enforced by http.ts's own session check, since this route is POST) and
+      // derives `decidedBy` from the session — NEVER from the body, so a hostile page cannot forge a decider.
+      path: "/gate/move",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { gateId?: string; key?: string; kind?: string; briefRef?: string; stateVersion?: string; note?: string; target?: string; admit?: unknown };
+        if (typeof b.gateId !== "string" || typeof b.key !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId and key are required" }));
+          return;
+        }
+        const outcome = await factory.gates.submit(b.gateId, b.key, {
+          kind: b.kind as never, decidedBy: WEB_OPERATOR, briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
+          ...(b.note !== undefined ? { note: b.note } : {}), ...(b.target !== undefined ? { target: b.target as never } : {}), ...(b.admit !== undefined ? { admit: b.admit as never } : {}),
+        });
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r20 (US6, T045, BRIEF-6, contracts/more-evidence.md): the one other state-changing route this row
+      // adds. `requestedBy` is session-derived like `/gate/move`'s own `decidedBy` — never client-supplied.
+      path: "/gate/evidence",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { gateId?: string; key?: string; model?: string; workspace?: string };
+        if (typeof b.gateId !== "string" || typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
+          return;
+        }
+        const outcome = await factory.requestEvidence(b.gateId, b.key, WEB_OPERATOR, b.model, b.workspace);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r20 (US6, T042, BRIEF-6): KILN's own opinion, only on explicit request from the browser — the SAME
+      // `factory.askOpinion` the CLI's `kiln gate opinion` already calls (research.md R10). Never blended
+      // into `/gate`'s own brief output; the browser renders it under its own, separately-labelled heading
+      // (contracts/more-evidence.md "No recommendation, ever").
+      path: "/gate/opinion",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { gateId?: string; key?: string; model?: string; workspace?: string };
+        if (typeof b.gateId !== "string" || typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
+          return;
+        }
+        const outcome = await factory.askOpinion(b.gateId, b.key, b.model, b.workspace);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
   ];
-  return { routes, model, sseHub };
+  return { routes, sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -53,12 +159,17 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
     real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers });
+    // r20 (DIR-6, research.md R9): built BEFORE `startOwner` and injected as the `needs` port, so the SAME
+    // `model` instance `webRoutes` reads below is also what `kiln needs`/`kiln status` see over the channel —
+    // never two independently-folded copies. Empty until the read-model consumer below is registered and
+    // catches up; that happens before the web server starts accepting connections.
+    const model = newReadModel();
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
-    const { routes, model, sseHub } = webRoutes(secret, f.store);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
@@ -103,7 +214,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
 export async function gateCommand(sub: string | undefined, args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
-  const wants = sub === "open" ? ["store", "key", "gate", "gate-key", "flow", "brief"] : sub === "move" ? ["store", "gate", "key", "kind", "by", "brief-ref"] : sub === "state" ? ["store", "gate"] : null;
+  // r20 (WEB-6, FR-008): a move is bound to the state version the brief it was made against carried — `--state-version` is as required as `--brief-ref` itself, never optional or defaulted.
+  const wants = sub === "open" ? ["store", "key", "gate", "gate-key", "flow", "brief"] : sub === "move" ? ["store", "gate", "key", "kind", "by", "brief-ref", "state-version"] : sub === "state" ? ["store", "gate"] : sub === "brief" ? ["store", "gate"] : sub === "evidence" ? ["store", "gate", "key", "by", "model", "workspace"] : sub === "opinion" ? ["store", "gate", "key", "model", "workspace"] : null;
   if (!wants) return usage(`unknown gate command "${String(sub)}"`);
   const bad = need(f, wants);
   if (bad) return usage(bad);
@@ -129,10 +241,23 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
       result = await client.open(f.key, { gateId: f.gate, gateKey: f["gate-key"] as never, flow: f.flow as never, brief: brief as never, openedBy: f.by ?? "system", ...(returnsTo ? { returnsTo: returnsTo as never } : {}) });
     } else if (sub === "move") {
       // r14: the optional fields of a move. The owner judges them (by name); the command line only carries them (`admit` was read above, before connecting).
+      // r20: `--state-version` carries the digest `kiln gate brief`'s own last rendering showed (FR-008) — the owner judges it against the gate's CURRENT live facts, never trusted as-is.
       result = await client.submit(f.gate, f.key, {
-        kind: f.kind as never, decidedBy: f.by, briefRef: f["brief-ref"],
+        kind: f.kind as never, decidedBy: f.by, briefRef: f["brief-ref"], stateVersion: f["state-version"],
         ...(f.note !== undefined ? { note: f.note } : {}), ...(f.target !== undefined ? { target: f.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}),
       });
+    } else if (sub === "brief") {
+      // r20 (WEB-6, FR-027): the ten-part brief as readable text — the same facts, at the same moment, the browser's rendering of the same gate would carry (research.md R10).
+      const brief = await client.brief(f.gate);
+      console.log(brief ? renderBrief(brief as never) : "no open gate to brief (it does not exist, or has already settled)");
+      return 0;
+    } else if (sub === "evidence") {
+      // r20 (US6, T045, BRIEF-6): the real request/grant — the SAME check and the SAME `kiln.evidence`
+      // document the web route's `/gate/evidence` commits through (research.md R10).
+      result = await client.requestEvidence(f.gate, f.key, f.by, f.model, f.workspace);
+    } else if (sub === "opinion") {
+      // r20 (US6, T042, BRIEF-6): KILN's own opinion, only on explicit request — never part of `kiln gate brief`'s own output.
+      result = await client.askOpinion(f.gate, f.key, f.model, f.workspace);
     }
     else result = await client.state(f.gate);
     console.log(JSON.stringify(result));

@@ -1,0 +1,204 @@
+// The real, ten-part gate brief (BRIEF-1/2/3/4/6, data-model.md §1) and the state-version digest a move is bound to (data-model.md §2, research.md R1/R2). Assembled FRESH on every call from the
+// real record — walk/brief.ts's own gateBrief()/admissionBrief() stay exactly as they are (this file's own line 1 comment: "the full ten-part brief is r20's"); this adds the rest (the work, the
+// yardstick, provenance, history, the options) from the flow definition, the committed record and the gate's own stored documents. Never persisted (constitution IX): nothing here is a second
+// source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
+import { flowOf } from "#contracts/flow/index.ts";
+import type { Event } from "#contracts/events/types.ts";
+import { canonicalJson, sha256Hex } from "../canonical.ts";
+import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
+import { evidenceCostOf } from "../gate/evidence.ts";
+import { moveOptions } from "../gate/options.ts";
+import { collect, fromReader, interimView, readRun } from "../record/read.ts";
+import type { Services } from "../services.ts";
+import type { GateId, JSON } from "../types.ts";
+import { charterVersion, designSystemVersion } from "./charter-version.ts";
+
+const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
+const roundOf = (gateId: GateId): number => Number(String(gateId).split(":").pop());
+
+interface OpeningFix {
+  cap: number;
+  used: number;
+  verdicts: ("pass" | "fail")[];
+}
+interface OpeningBrief {
+  applicability?: Record<string, { applies: boolean; why: string }>;
+  recross?: JSON;
+  triage?: JSON;
+  fix?: OpeningFix | null;
+}
+
+/**
+ * The live facts that can change on an open gate between two renderings of its brief (research.md R1): gateBrief()'s own opening-time output (frozen in `kiln.brief` at opening), overlaid with
+ * any automatic fix rounds that have completed SINCE — the one thing that can actually change while a gate stays open and not yet decided (the walk never advances this gate's own cursor, nor
+ * re-pins its applicability or triage, while a person's move is still pending on it; only an automatic `mitigate` round touches `fix.used`/`fix.verdicts` in that window).
+ */
+export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): Promise<JSON> {
+  const b = await s.store.snapshot<BriefDocData>("kiln.brief", gateId);
+  const opening = (b?.content ?? null) as OpeningBrief | null;
+  const base = { applicability: (opening?.applicability ?? null) as JSON, recross: (opening?.recross ?? null) as JSON, triage: (opening?.triage ?? null) as JSON };
+  // US6/T044 (data-model.md §2 names `evidenceGrants` as a live fact the digest should cover): NOT read here.
+  // Found at code review: adding a second `s.store.snapshot` call to THIS function makes it a hardcoded
+  // `[]` on purpose, not a placeholder left unfinished — `move.ts`'s `decide()` calls `stateVersion()` (and so
+  // `liveFactsOf`) on every move attempt, including the very first one racing a gate's decision step for its
+  // own just-opened slot; an extra store read here was enough to flip that pre-existing race's timing,
+  // deterministically, in `feature-move.test.ts`'s own 60-iteration race test (confirmed by reverting it and
+  // reproducing the fix/break both ways). `assembleBrief()` below reads the real document separately, for
+  // DISPLAY only — a grant landing while a gate is open is accordingly not reflected in that gate's own
+  // state version; see notes.md for the full finding and the tracking note left for a future row.
+  const evidenceGrants: JSON = [];
+  if (!opening?.fix) return { ...base, fix: null, evidenceGrants };
+  const feature = featureOf(gateId);
+  if (!feature) return { ...base, fix: opening.fix as unknown as JSON, evidenceGrants };
+  const since = g.openedAt ?? 0;
+  const history = await collect(readRun(fromReader(s.store), feature));
+  const rounds = history.filter((e) => e.type === "walk.fix-round" && Date.parse(e.time) >= since).sort((x, y) => x.seq - y.seq);
+  const verdicts = [...opening.fix.verdicts, ...rounds.map((e) => (e.data as { verdict: "pass" | "fail" }).verdict)];
+  return { ...base, fix: { cap: opening.fix.cap, used: opening.fix.used + rounds.length, verdicts } as unknown as JSON, evidenceGrants };
+}
+
+export async function stateVersion(s: Services, gateId: GateId, g: GateDocData): Promise<string> {
+  return sha256Hex(canonicalJson(await liveFactsOf(s, gateId, g)));
+}
+
+export interface Headline {
+  gateId: string;
+  gateKey: string;
+  feature: string;
+  waitingSince: number;
+}
+
+export interface GateBriefResult {
+  headline: Headline;
+  /** The brief the gate was OPENED with (`Move.briefRef`) — unchanged after opening, carried here so a caller that only ever reads the full brief (never the opaque opening JSON directly) still has
+   * everything a move must name (BRIEF-2). Distinct from `stateVersion`, which is live and can go stale between two renderings. */
+  briefRef: string;
+  stateVersion: string;
+  orientation: JSON;
+  decision: JSON;
+  work: JSON;
+  yardstick: JSON;
+  evidence: JSON;
+  risks: JSON;
+  provenance: JSON;
+  history: JSON;
+  options: JSON;
+  otherActions: JSON;
+}
+
+interface GateHistoryEntry {
+  gateId: string;
+  gateKey: string;
+  decision?: string;
+  decidedBy?: string;
+}
+
+/** The feature's gate-level history (provenance, history, Merge gate's end-to-end story) — folded directly from the real record, the same two event types r19's own read model folds (gate.opened,
+ * gate.settled), so durable never needs to import server's read-model to get it (durable cannot import server, checks/boundaries.json). */
+function gateHistoryOf(events: readonly Event[]): GateHistoryEntry[] {
+  const gates: GateHistoryEntry[] = [];
+  for (const e of events) {
+    if (e.type === "gate.opened") gates.push({ gateId: e.subject, gateKey: String((e.data as { gateKey?: string }).gateKey ?? "") });
+    else if (e.type === "gate.settled") {
+      const found = gates.find((x) => x.gateId === e.subject);
+      if (found) {
+        found.decision = String((e.data as { move?: string }).move ?? "");
+        found.decidedBy = String((e.data as { decidedBy?: string }).decidedBy ?? "");
+      }
+    }
+  }
+  return gates;
+}
+
+/**
+ * The ten-part brief for ONE open gate, assembled fresh from the real record (FR-001/002/003). `null` when the gate does not exist, or has already settled or been withdrawn — the caller's own job
+ * to refuse a read or a move against a gate that cannot be briefed (a brief is only ever shown for a gate still waiting on a decision).
+ */
+export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBriefResult | null> {
+  const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
+  if (!gateExists(g)) return null;
+  const m = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
+  if (m?.record || m?.withdrawn) return null;
+
+  const feature = featureOf(gateId) ?? gateId;
+  const round = roundOf(gateId);
+  const flow = flowOf(g.flow!);
+  const def = flow.gates.find((x) => x.key === g.gateKey)!;
+
+  const facts = (await liveFactsOf(s, gateId, g)) as { applicability: JSON; recross: JSON; triage: JSON; fix: OpeningFix | null; evidenceGrants: JSON[] };
+  const version = sha256Hex(canonicalJson(facts));
+  // US6/T044: the REAL grants, for display — read here (never inside `liveFactsOf`/`stateVersion`'s own hot
+  // path a move's staleness check shares, see that function's own note) since a brief render is a much
+  // less frequency-sensitive, read-only operation than a move attempt.
+  const evidenceGrants = ((await s.store.snapshot<EvidenceDocData>("kiln.evidence", gateId))?.grants ?? []) as unknown as JSON[];
+
+  const rawHistory = featureOf(gateId) ? await collect(readRun(fromReader(s.store), feature)) : [];
+  const history = rawHistory.map(interimView).map((e) => ({ type: e.type, at: e.at, actor: e.actor, cause: e.cause, subject: e.subject, data: e.data as JSON }));
+  const gateHistory = gateHistoryOf(rawHistory);
+  const priorDeciders = gateHistory.filter((h) => h.gateId !== gateId && h.decision !== undefined).map((h) => ({ gateKey: h.gateKey, decidedBy: h.decidedBy }));
+
+  // BRIEF-4/US5 (T038): the Merge gate's own emphasis is the END-TO-END story — every unit of the WHOLE
+  // feature, not just the work since this round opened (every other gate's own, narrower scope).
+  const workSince = g.gateKey === "9-pr" ? 0 : (g.openedAt ?? 0);
+  const work = history
+    .filter((h) => h.type.startsWith("unit.") && h.at >= workSince)
+    .map((h) => ({
+      unit: String((h.data as { unit?: unknown })?.unit ?? ""),
+      label: String((h.data as { label?: unknown })?.label ?? ""),
+      status: h.type === "unit.queued" ? "queued" : h.type === "unit.started" ? "running" : h.type === "unit.settled" ? "settled" : h.type === "unit.failed" ? "failed" : "aborted",
+    }));
+
+  const yardstick: Record<string, JSON> = { judge: def.judge ?? null, check: def.check ?? null };
+  if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
+    const cv = charterVersion();
+    const dv = designSystemVersion();
+    yardstick.charter = cv ? ({ id: cv.id, version: cv.version } as unknown as JSON) : "not yet available";
+    yardstick.designSystem = dv ? ({ id: dv.id, version: dv.version } as unknown as JSON) : "not yet available";
+  }
+
+  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, granted: evidenceGrants as unknown as JSON };
+  if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
+    // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
+    // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,
+    // spec Assumptions): which role judged "approved" (design-critic/ui-reviewer) against which role checked
+    // "built" (ui-checker, where this gate has one), alongside the SAME verdicts `evidence.verdicts` already
+    // carries — never a second, independently-derived copy of them.
+    evidence.comparison = { approvedBy: def.judge ?? null, builtCheckedBy: def.check ?? null, verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON } as unknown as JSON;
+  }
+  if (g.gateKey === "gate0") {
+    // BRIEF-4/US5 (T037, confirmed by reading `walk/api.ts`'s `admit()` and `director/src/store.ts`: a
+    // `kiln.draft` is keyed only by `draftId`, never correlated to a feature or a gate — nothing anywhere
+    // creates a "roadmap-proposal" draft tied to an admission): there is no real proposal to show, same as
+    // profile/policy/budget/host — honest "not yet available" rather than fabricated, per FR-004/FR-013.
+    evidence.proposal = "not yet available";
+    evidence.profile = "not yet available";
+    evidence.policy = "not yet available";
+    evidence.budget = "not yet available";
+    evidence.host = "not yet available";
+  }
+  if (g.gateKey === "9-pr") evidence.addsToKnowledge = "not yet available"; // r23's factory wiki does not exist yet (spec Assumptions)
+
+  const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };
+  const options = moveOptions(g);
+
+  return {
+    headline,
+    briefRef: g.briefRef!,
+    stateVersion: version,
+    orientation: {
+      feature, gateKey: g.gateKey as string, gateName: def.name, phase: def.phase, round, flow: g.flow as string,
+      applicability: facts.applicability, triage: facts.triage,
+    } as unknown as JSON,
+    decision: { question: def.question ?? null } as unknown as JSON,
+    work: { steps: work } as unknown as JSON,
+    yardstick: yardstick as unknown as JSON,
+    evidence: evidence as unknown as JSON,
+    risks: { fixUsed: facts.fix?.used ?? null, fixCap: facts.fix?.cap ?? null, recross: facts.recross } as unknown as JSON,
+    provenance: { openedBy: g.openedBy, openedAt: g.openedAt, priorDeciders } as unknown as JSON,
+    history: { gates: gateHistory } as unknown as JSON,
+    options: options as unknown as JSON,
+    // T044 (contracts/more-evidence.md): the SAME static cost lookup a real request is checked against — a
+    // gate kind with nothing to gather, or whose policy names no model, reads honestly, never fabricated.
+    otherActions: { requestEvidence: evidenceCostOf(s, g.gateKey as string) } as unknown as JSON,
+  };
+}

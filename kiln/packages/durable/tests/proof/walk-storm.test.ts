@@ -54,7 +54,8 @@ test("seven kills in a row with no move: the same gate stays open and waiting, n
       assert.deepEqual(i.tasks.filter((t) => t.status === "terminal"), [], "no task ended: a restart settles nothing");
     }
 
-    const moved = await withClient((c) => c.submit(gate.gateId, "m1", { kind: "approve", decidedBy: DECIDER, briefRef: gate.briefRef, admit: {} }));
+    const shown = await withClient((c) => c.brief(gate.gateId));
+    const moved = await withClient((c) => c.submit(gate.gateId, "m1", { kind: "approve", decidedBy: DECIDER, briefRef: gate.briefRef, stateVersion: (shown as { stateVersion: string }).stateVersion, admit: {} }));
     assert.equal(moved.status, "committed");
     const next = await withClient((c) => c.featureNext("f1", gate.gateId));
     assert.equal(next.openGate?.gateKey, "1-concept", "the walk went on after the storm");

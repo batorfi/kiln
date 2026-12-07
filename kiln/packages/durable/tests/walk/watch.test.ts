@@ -38,7 +38,8 @@ test("feature next: with a stale `after` it answers at once; with the current ga
   assert.deepEqual(i.timers, [], "no timer on any gate or decision");
 
   const g = first.openGate!;
-  const m = await f.gates.submit(g.gateId, "m1", { kind: "approve", decidedBy: "script:r14", briefRef: g.briefRef, admit: {} });
+  const shown = await f.brief(g.gateId);
+  const m = await f.gates.submit(g.gateId, "m1", { kind: "approve", decidedBy: "script:r14", briefRef: g.briefRef, stateVersion: shown!.stateVersion, admit: {} });
   assert.equal(m.status, "committed");
   const v = await waiting;
   assert.equal(v.openGate?.gateKey, "1-concept", "the next gate opened and the waiter woke");

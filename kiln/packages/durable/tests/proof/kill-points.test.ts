@@ -6,7 +6,7 @@
 // A point that never fires fails BY NAME (never vacuous). `recover.start` is a recovery-phase point: the owner is killed once, then restarted with the point armed so it dies during recovery.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { GATE_KILL_POINTS } from "#durable/hooks.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants, checkStability } from "./support/oracle.ts";
@@ -15,9 +15,10 @@ import { makeStore, runOwner, runThenKill } from "./support/harness.ts";
 
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const REF = briefRef(BRIEF);
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: REF } };
+const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV } };
 const LET_GATE_TASK_RUN = { op: "sleep", ms: 1200 }; // gives the gate task time to wake and settle (so gate.wake / gate.settled can fire)
 
 /** Every declared point of the gate's own life. The unit and lane points are proven by their own proofs (units.test.ts, lane-task.test.ts). */

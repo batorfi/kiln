@@ -27,7 +27,8 @@ test("a store made the r13 way reopens under the new owner, keeps its settled ga
     await f.ready;
     const opened = await f.gates.open("o1", { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" });
     assert.equal(opened.status, "opened");
-    const moved = await f.gates.submit(GATE, "m1", { kind: "approve", decidedBy: "human@test", briefRef: briefRef(BRIEF) });
+    const shown = await f.brief(GATE);
+    const moved = await f.gates.submit(GATE, "m1", { kind: "approve", decidedBy: "human@test", briefRef: briefRef(BRIEF), stateVersion: shown!.stateVersion });
     assert.equal(moved.status, "committed");
     await f.close();
 

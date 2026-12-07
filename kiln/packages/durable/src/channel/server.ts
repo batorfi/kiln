@@ -5,9 +5,12 @@ import net from "node:net";
 import { dirname } from "node:path";
 import { userInfo } from "node:os";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
-import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome } from "../types.ts";
+import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
+import type { GateBriefResult } from "../walk/full-brief.ts";
+import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
+import type { PlannerOpinion } from "../gate/opinion.ts";
 import { MAX_LINE, encode, parseRequest, type ChannelReply } from "./protocol.ts";
 
 export interface ChannelHandlers {
@@ -19,6 +22,18 @@ export interface ChannelHandlers {
   walks: WalkApi;
   /** r18 (research R8): a person's accept/reject of a specific, named proposal. */
   decideProposal(key: Key, draftId: string, proposalId: string, decision: "accepted" | "rejected", decidedBy: string): Promise<CommandOutcome<ProposalDecisionResult>>;
+  /** r20 (WEB-6): the ten-part brief, `null` when the gate does not exist or is no longer open. */
+  brief(gateId: string): Promise<GateBriefResult | null>;
+  /** r20 (DIR-6): Needs you, assembled fresh. */
+  needs(order?: NeedsOrder): Promise<NeedsYouItem[]>;
+  /** r20 (WEB-6): `kiln status`'s own data; `null` when no needs port was injected. */
+  workshopStatus(): Promise<JSON | null>;
+  /** r20 (US6, T043): what a grant would cost, before anything commits. */
+  evidenceCost(gateId: string): Promise<EvidenceCost>;
+  /** r20 (US6, T013): the real request/grant. Can take a while (the real unit it schedules) — the caller waits with no timeout, same as `feature.next`. */
+  requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
+  /** r20 (US6, T042): KILN's own opinion, only on explicit request. */
+  askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -53,6 +68,12 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "feature.move": return send({ id: req.id, ok: true, result: await handlers.walks.move(req.feature, req.key, req.move) });
           case "feature.next": return send({ id: req.id, ok: true, result: await handlers.walks.next(req.feature, req.after, gone.signal) });
           case "proposal.decide": return send({ id: req.id, ok: true, result: await handlers.decideProposal(req.key, req.draftId, req.proposalId, req.decision, req.decidedBy) });
+          case "gate.brief": return send({ id: req.id, ok: true, result: await handlers.brief(req.gateId) });
+          case "person.needs": return send({ id: req.id, ok: true, result: await handlers.needs(req.order) });
+          case "workshop.status": return send({ id: req.id, ok: true, result: await handlers.workshopStatus() });
+          case "evidence.cost": return send({ id: req.id, ok: true, result: await handlers.evidenceCost(req.gateId) });
+          case "evidence.request": return send({ id: req.id, ok: true, result: await handlers.requestEvidence(req.gateId, req.key, req.requestedBy, req.model, req.workspace) });
+          case "gate.opinion": return send({ id: req.id, ok: true, result: await handlers.askOpinion(req.gateId, req.key, req.model, req.workspace) });
         }
       } catch (e) {
         send({ id: req.id, ok: false, error: `owner error: ${(e as Error).message}` });

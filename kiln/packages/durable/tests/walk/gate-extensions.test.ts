@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { checkRoadmap } from "#durable/tasks/validate.ts";
 import type { GateSpec, Move, Refusal } from "#durable/types.ts";
@@ -13,7 +13,9 @@ import { checkInvariants } from "../proof/support/oracle.ts";
 
 const BRIEF = { title: "a brief" };
 const REF = briefRef(BRIEF);
-const mv = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "human@test", briefRef: REF, ...over });
+// r20: BRIEF is opaque (no `fix` field), so every gate this file opens has the SAME live-facts digest — liveFactsOf's own no-fix shape (walk/full-brief.ts), computed here the same way move.ts does.
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
+const mv = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "human@test", briefRef: REF, stateVersion: SV, ...over });
 
 async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k14-ext-"));
@@ -119,7 +121,7 @@ test("equality covers the new fields: a changed note under the same key is a key
   const move = mv({ kind: "reject", note: "first", target: "3-spec" });
   const a = await f.gates.submit(G, "k1", move);
   assert.equal(a.status, "committed");
-  const again = await f.gates.submit(G, "k1", { target: "3-spec", note: "first", briefRef: REF, decidedBy: "human@test", kind: "reject" });
+  const again = await f.gates.submit(G, "k1", { target: "3-spec", note: "first", briefRef: REF, stateVersion: SV, decidedBy: "human@test", kind: "reject" });
   assert.equal(again.status, "repeat", "key order never matters");
   const changed = await f.gates.submit(G, "k1", mv({ kind: "reject", note: "second", target: "3-spec" }));
   assert.equal(changed.status, "refused");
@@ -149,7 +151,7 @@ test("an unknown field on a move is neither stored nor part of a repeat (a deleg
   await open(f, G, { returnsTo: [] });
   const ok = await f.gates.submit(G, "k", { ...mv(), delegation: { by: "x" } } as never);
   assert.equal(ok.status, "committed");
-  if (ok.status === "committed") assert.deepEqual(Object.keys(ok.record.move).sort(), ["briefRef", "decidedBy", "kind"]);
+  if (ok.status === "committed") assert.deepEqual(Object.keys(ok.record.move).sort(), ["briefRef", "decidedBy", "kind", "stateVersion"]);
 }));
 
 // ── T032: a gate of a WALK is bound to its feature in the opening commit ───────────────────────────────────────────────────────────────────────────────────────────────────

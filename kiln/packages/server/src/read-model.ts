@@ -11,6 +11,8 @@ export interface GateEntry {
   gateKey: string;
   decision?: string;
   decidedBy?: string;
+  /** r20 (data-model.md §6): when `gate.settled` folded — "worth knowing"'s own `waitingSince` (needs/index.ts). Absent while the gate is still open. */
+  decidedAt?: number;
 }
 
 export interface StepEntry {
@@ -104,6 +106,7 @@ export function fold(model: ReadModel, e: Event): void {
         if (gate) {
           gate.decision = data.move;
           gate.decidedBy = data.decidedBy;
+          gate.decidedAt = Date.parse(e.time);
         }
       }
       break;
@@ -150,6 +153,17 @@ export function makeReadModelConsumer(model: ReadModel, onBatch?: (batch: readon
       for (const e of batch) fold(model, e);
       onBatch?.(batch);
     },
+  };
+}
+
+/** r20 (WEB-6): the SAME projection `kiln status`'s channel op and the browser's SSE snapshot (`sse.ts`'s
+ * `serializeModel`) both return — one shape, never two independently-derived ones. */
+export function workshopStatusOf(model: ReadModel): unknown {
+  return {
+    workshop: model.workshop,
+    factory: model.factory,
+    features: [...model.features.values()],
+    metrics: Object.fromEntries(model.metrics),
   };
 }
 

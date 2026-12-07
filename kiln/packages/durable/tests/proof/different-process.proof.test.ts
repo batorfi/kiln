@@ -6,7 +6,7 @@
 // They are reported under their own names (prefix "separate process:"), so a point is not counted twice; the last test fails by name if a variant of any case did not run.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { GATE_KILL_POINTS } from "#durable/hooks.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants, checkStability } from "./support/oracle.ts";
@@ -20,6 +20,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 const GATE = "gate:demo:gate0:1";
 const BRIEF_FILE = fileURLToPath(new URL("../../../../fixtures/demo-brief.json", import.meta.url));
 const REF = briefRef(JSON.parse(readFileSync(BRIEF_FILE, "utf8")));
+// r20: BRIEF_FILE is opaque (no `fix` field) — the same no-fix live-facts digest walk/full-brief.ts's liveFactsOf computes for any such gate (move-shape.test.ts and others use the identical constant).
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
 const REPEATS = 100;
 const RACERS = 100;
 const CONCURRENCY = 25; // command-line processes in flight at once (each is a whole Node process)
@@ -29,7 +31,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const env = (ts: TestStore) => ({ TMPDIR: ts.dir });
 const open = (ts: TestStore, key = "o1"): Promise<Ran> => kiln(["gate", "open", "--store", ts.store, "--key", key, "--gate", GATE, "--gate-key", "gate0", "--flow", "v2", "--brief", BRIEF_FILE, "--by", "factory"], env(ts));
 const move = (ts: TestStore, key: string, kind = "approve", by = "person@example", ref = REF, gate = GATE): Promise<Ran> =>
-  kiln(["gate", "move", "--store", ts.store, "--gate", gate, "--key", key, "--kind", kind, "--by", by, "--brief-ref", ref], env(ts));
+  kiln(["gate", "move", "--store", ts.store, "--gate", gate, "--key", key, "--kind", kind, "--by", by, "--brief-ref", ref, "--state-version", SV], env(ts));
 const state = (ts: TestStore): Promise<Ran> => kiln(["gate", "state", "--store", ts.store, "--gate", GATE], env(ts));
 const tally = (rs: any[]) => ({ committed: rs.filter((r) => r.status === "committed"), repeat: rs.filter((r) => r.status === "repeat"), refused: rs.filter((r) => r.status === "refused") });
 async function pool<T>(n: number, concurrency: number, f: (i: number) => Promise<T>): Promise<T[]> {

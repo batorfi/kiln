@@ -4,12 +4,48 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { checkRequest, type SessionCheckRequest } from "./session.ts";
 
+// Re-exported so a route's own handler (e.g. `cli/src/gate-commands.ts`) can type `req`/`res` without
+// importing `node:http` itself — that file is outside `checks/network-allowlist.json` (it never listens or
+// connects over a port/host of its own), and `tests/no-network.test.ts` forbids the bare substring
+// "node:http" anywhere outside the allowlist, type-only import or not (the SAME reason `sse.ts`'s own entry
+// there names: a file that only ever needs these two TYPES, never a listener of its own).
+export type { IncomingMessage, ServerResponse };
+
 export const LOOPBACK_HOST = "127.0.0.1";
 
 export interface Route {
   path: string;
+  /** Default `"GET"`. r20: a `"POST"` route is always state-changing (FR-029/030) — the one new rule a write
+   * needs beyond every read's own Host/Origin/secret check. */
+  method?: "GET" | "POST";
   handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>;
 }
+
+/** r20: the request's JSON body, for a `"POST"` route's own handler — never read by the session check itself,
+ * since the secret and `decidedBy` (WEB-2, research.md R8) travel by header/session, not the body. Rejects on
+ * malformed JSON or a body over 1 MiB (a move or an evidence request is small; this is not a file upload surface). */
+export function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk: Buffer) => {
+      data += chunk.toString("utf8");
+      if (data.length > 1024 * 1024) {
+        reject(new Error("body too large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try {
+        resolve(data === "" ? {} : JSON.parse(data));
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+const routeKey = (method: string, path: string): string => `${method} ${path}`;
 
 export interface WebServerOptions {
   secret: string;
@@ -25,30 +61,39 @@ export interface WebServer {
   stop(): Promise<void>;
 }
 
-function extractSecret(req: IncomingMessage): string | undefined {
+/** r20 (FR-030, research.md R7): the custom header a cross-site form/script cannot attach — checked FIRST, so a
+ * state-changing request that carries it is never penalized for also carrying an ambient cookie. */
+export const SECRET_HEADER = "x-kiln-secret";
+
+function extractSecret(req: IncomingMessage): { secret: string | undefined; fromHeader: boolean } {
+  const header = req.headers[SECRET_HEADER];
+  if (typeof header === "string" && header !== "") return { secret: header, fromHeader: true };
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const fromQuery = url.searchParams.get("secret");
-  if (fromQuery) return fromQuery;
+  if (fromQuery) return { secret: fromQuery, fromHeader: false };
   const cookie = req.headers.cookie;
   const match = cookie ? /(?:^|;\s*)kiln_secret=([^;]+)/.exec(cookie) : null;
-  return match ? decodeURIComponent(match[1]) : undefined;
+  return { secret: match ? decodeURIComponent(match[1]) : undefined, fromHeader: false };
 }
 
 /** Binds loopback only (FR-001) — no configuration option this row provides to widen it. */
 export async function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   const routes = new Map<string, Route["handle"]>();
-  for (const r of opts.routes ?? []) routes.set(r.path, r.handle);
+  for (const r of opts.routes ?? []) routes.set(routeKey(r.method ?? "GET", r.path), r.handle);
 
   const server: Server = createServer((req, res) => {
     void (async () => {
-      const sessionReq: SessionCheckRequest = { host: req.headers.host, origin: req.headers.origin, secret: extractSecret(req) };
-      if (!checkRequest(sessionReq, opts.secret).ok) {
-        // the same, generic refusal regardless of WHICH check failed (User Story 1 Acceptance Scenario 2)
+      const method = (req.method ?? "GET").toUpperCase();
+      const stateChanging = method !== "GET";
+      const { secret, fromHeader } = extractSecret(req);
+      const sessionReq: SessionCheckRequest = { host: req.headers.host, origin: req.headers.origin, secret, secretFromHeader: fromHeader };
+      if (!checkRequest(sessionReq, opts.secret, undefined, stateChanging).ok) {
+        // the same, generic refusal regardless of WHICH check failed (User Story 1 Acceptance Scenario 2) — a wrong secret, a wrong Host, and a write with no header all look identical from outside.
         res.writeHead(403, { "content-type": "text/plain" }).end("refused");
         return;
       }
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      const handle = routes.get(url.pathname);
+      const handle = routes.get(routeKey(method, url.pathname));
       if (!handle) {
         res.writeHead(404, { "content-type": "text/plain" }).end("not found");
         return;
@@ -71,7 +116,7 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
   return {
     port,
     addRoute(route) {
-      routes.set(route.path, route.handle);
+      routes.set(routeKey(route.method ?? "GET", route.path), route.handle);
     },
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

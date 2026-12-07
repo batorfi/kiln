@@ -78,7 +78,12 @@ export async function drive(o: DriveOptions): Promise<{ steps: DriveStep[]; last
       const m = pick(o.script, g.gateKey, g.round);
       if (!m) throw new Error(`the script has no move for ${g.gateKey}#${g.round}`);
       if (m.stop) return { steps, last: view };
-      const args = ["gate", "move", "--store", o.store, "--gate", g.gateId, "--key", `m:${g.gateId}`, "--kind", m.kind, "--by", by, "--brief-ref", g.briefRef];
+      // r20 (FR-007/008): the state version the full brief carried WHEN SHOWN — read it exactly the way a person
+      // would, by asking `kiln gate brief` for the current rendering, never fabricated or reused from an earlier step.
+      const briefOut = await kiln(["gate", "brief", "--store", o.store, "--gate", g.gateId], o.env, o.subprocessTimeoutMs);
+      const sv = /^state-version: (.+)$/m.exec(briefOut.stdout)?.[1];
+      if (!sv) throw new Error(`gate brief did not print a state-version for ${g.gateId}: ${briefOut.stdout}${briefOut.stderr}`);
+      const args = ["gate", "move", "--store", o.store, "--gate", g.gateId, "--key", `m:${g.gateId}`, "--kind", m.kind, "--by", by, "--brief-ref", g.briefRef, "--state-version", sv];
       if (m.note !== undefined) args.push("--note", m.note);
       if (m.target !== undefined) args.push("--target", m.target);
       if (m.admit !== undefined) {

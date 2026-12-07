@@ -12,9 +12,10 @@ import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
 import { createResidency } from "#lane/residency.ts";
 import { createWorkers } from "#workers/conversation.ts";
-import { loadConfigRoster } from "#workers/config-roster.ts";
+import { currentConfig, loadConfigRoster } from "#workers/config-roster.ts";
+import type { ParsedConfig } from "#record/config/read.ts";
 import { v2 } from "#contracts/flow/v2.ts";
-import type { WorkersApi } from "#durable/types.ts";
+import type { PolicyApi, WorkersApi } from "#durable/types.ts";
 
 const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // used only when providers/ollama-local.yaml names no residency_budget_bytes of its own (a 96 GB M-series host measured, r16 research) — a documented code default, not a silent one, same precedent as config-roster.ts's own TIER_TIMEOUTS
 const DEFAULT_PORT = 11434;
@@ -24,10 +25,31 @@ const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).
 export interface RealWorkers {
   lane: LaneModule;
   workers: WorkersApi;
+  /** r20 US6 (BRIEF-6): the policy port `gate/evidence.ts` is injected with — "a model the policy allows" is
+   * this SAME `kiln.config/tiers.yaml`/`models.yaml` tree `loadConfigRoster` just validated, read fresh on
+   * every call, never a second parse. */
+  policy: PolicyApi;
   /** The resolved `kiln.config/` directory this call actually used (the `dir` argument, or `DEFAULT_CONFIG_DIR`
    * when it was omitted) — T043's poller (`config-watch.ts`) needs the SAME directory `loadConfigRoster` just
    * validated against, not a second, independently-derived default that could drift from this one. */
   configDir: string;
+}
+
+/** The ONE allowlist check (research.md R6): a judge binds only to the "strongest" tier (constitution II), so
+ * resolving "the model this role runs on" is resolving the single model entry declared for that tier — `null`
+ * when the role is unbound, bound to anything but "strongest", no model declares that tier at all (the SAME
+ * resolution `record/config/judge-tier.ts`'s own `checkJudgeTier` already performs at `kiln check config`
+ * time; this is the live, per-request echo of it, not a second rule), or the tree no longer parses/validates
+ * at all (an honest gap, same as every other "not yet available" this row names — never thrown through the
+ * `PolicyApi` port, which promises `null`, not an exception). Reads `config-roster.ts`'s own already-current
+ * cache (code review fix, r20: this used to call `loadConfigRoster` — a full re-parse/re-validate of the
+ * whole tree — on EVERY call, including every gate-brief read); `config-watch.ts`'s poll keeps that cache
+ * current within its own interval of any real change, so this is still never a stale snapshot, at the cost
+ * of no re-parse of its own. */
+function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
+  if (parsed.tiers[role] !== "strongest") return null;
+  const model = [...parsed.models.values()].find((m) => m.tier === "strongest");
+  return model ? String(model.id) : null;
 }
 
 /** The `ollama-local` provider file is absent from an otherwise-valid `kiln.config/` tree — `checkConfig`'s own
@@ -64,5 +86,14 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers
   // T033's own note: the readiness-capability guarantee (FR-040/041/042) silently does not hold unless something
   // supplies a real `probe` here — this is that something. `residency.probe` is already fresh-every-call (T033).
   const workers = createWorkers({ kilnProvider, port, probe: (model) => residency.probe(model) });
-  return { lane, workers, configDir: dir };
+  const policy: PolicyApi = {
+    resolveModelFor: (role) => {
+      try {
+        return resolveModelFor(currentConfig(), role);
+      } catch {
+        return null; // the tree no longer parses/validates: an honest gap, never thrown through this port
+      }
+    },
+  };
+  return { lane, workers, policy, configDir: dir };
 }

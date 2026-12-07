@@ -39,8 +39,11 @@ export interface SessionCheckRequest {
   host?: string;
   /** The request's own `Origin` header, if any. */
   origin?: string;
-  /** The secret the request carried (however it was extracted — a query parameter or a cookie — Phase 1 detail). */
+  /** The secret the request carried (however it was extracted — a query parameter, a cookie, or the r20 header). */
   secret?: string;
+  /** r20 (FR-030, data-model.md §7, research.md R7): true when the secret arrived by a means a cross-site form/script cannot attach (a custom request header) — never ambiently, the way a cookie
+   * is. Checked only for routes the server itself marks state-changing; a read-only route never looks at this field. */
+  secretFromHeader?: boolean;
 }
 
 export type SessionCheckResult = { ok: true } | { ok: false };
@@ -49,8 +52,11 @@ export type SessionCheckResult = { ok: true } | { ok: false };
  * contracts/web-session.md: Host/Origin first, then the secret — both refusals shaped identically (FR-002/003),
  * so a wrong secret and a wrong Host look the same from outside (User Story 1 Acceptance Scenarios 2/3). Pure:
  * no I/O, testable with no server running at all.
+ * `stateChanging` (r20, FR-029/030): when true, the secret arriving only as a cookie (never as the header) is
+ * refused exactly the same generic way — a cross-site request can attach a cookie ambiently but cannot attach
+ * the header, so this is the one additional rule a WRITE needs beyond what every read already required.
  */
-export function checkRequest(req: SessionCheckRequest, secret: string, loopbackHosts: readonly string[] = ["localhost", "127.0.0.1", "[::1]"]): SessionCheckResult {
+export function checkRequest(req: SessionCheckRequest, secret: string, loopbackHosts: readonly string[] = ["localhost", "127.0.0.1", "[::1]"], stateChanging = false): SessionCheckResult {
   // A bracketed IPv6 literal ("[::1]:4100") has colons INSIDE the brackets too — splitting on every ":" (the
   // original approach) mangles it down to just "[". The port, if any, always comes after the closing "]".
   const hostnameOf = (value: string): string => {
@@ -64,5 +70,6 @@ export function checkRequest(req: SessionCheckRequest, secret: string, loopbackH
   if (typeof req.host !== "string" || !loopbackHosts.includes(hostnameOf(req.host))) return { ok: false };
   if (req.origin !== undefined && !loopbackHosts.includes(hostnameOf(req.origin))) return { ok: false };
   if (typeof req.secret !== "string" || req.secret === "" || req.secret !== secret) return { ok: false };
+  if (stateChanging && !req.secretFromHeader) return { ok: false };
   return { ok: true };
 }

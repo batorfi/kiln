@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { Hooks } from "#durable/hooks.ts";
 import type { GateSpec, Move, Outcome } from "#durable/types.ts";
@@ -15,7 +15,8 @@ const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap", items: [1, 2] };
 const SPEC: GateSpec = { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" };
 const REF = briefRef(BRIEF);
-const move = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "person@example", briefRef: REF, ...over });
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field)
+const move = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV, ...over });
 
 async function withGate(run: (f: Factory, ctl: { failNextWrite(): void }) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k13-out-"));

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { checkInvariants } from "./../proof/support/oracle.ts";
 import { checkWalkInvariants, walkGateIds } from "./../proof/support/walk-oracle.ts";
-import { drive, INTERFACE, mkMove, moveHere, openedOrder, PLAIN, rowOf, walkTo, withFactory } from "./support.ts";
+import { DECIDER, drive, INTERFACE, mkMove, moveHere, openedOrder, PLAIN, rowOf, walkTo, withFactory } from "./support.ts";
 import type { Refusal } from "#durable/types.ts";
 
 const brief = (v: { openGate: { brief: unknown } | null }) => v.openGate!.brief as Record<string, any>;
@@ -13,7 +13,7 @@ const brief = (v: { openGate: { brief: unknown } | null }) => v.openGate!.brief 
 test("revise: a note is required; with one the SAME gate opens a new round and the note is the next step's instruction", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f", PLAIN);
   const at = await walkTo(f, "f", "3-spec");
-  const bad = await f.gates.submit(at.openGate!.gateId, "x", mkMove(at.openGate!, { kind: "revise" }));
+  const bad = await f.gates.submit(at.openGate!.gateId, "x", await mkMove(f, at.openGate!, { kind: "revise" }));
   assert.equal((bad as Refusal).reason, "invalid-move");
   assert.match((bad as Refusal).detail ?? "", /needs a note/);
   const { next } = await moveHere(f, "f", at, { kind: "revise", note: "FR-3 is not testable: give it a number" });
@@ -92,7 +92,7 @@ test("a re-crossed gate whose upstream is unchanged says plainly that nothing it
 test("reject → the roadmap at Concept ends the walk (left the lane); at any other gate the target is refused", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f", PLAIN);
   const mid = await walkTo(f, "f", "4-plan");
-  const refused = await f.gates.submit(mid.openGate!.gateId, "x", mkMove(mid.openGate!, { kind: "reject", note: "n", target: "roadmap" }));
+  const refused = await f.gates.submit(mid.openGate!.gateId, "x", await mkMove(f, mid.openGate!, { kind: "reject", note: "n", target: "roadmap" }));
   assert.equal((refused as Refusal).reason, "invalid-move");
   assert.match((refused as Refusal).detail ?? "", /"roadmap" is not a place this gate can send work/);
 
@@ -158,14 +158,15 @@ test("split+revise at Implementation → a split is recorded with the remainder 
   assert.ok(!("remainder" in (split.data as object)));
   assert.equal(split.actor, "script:r14");
   assert.ok(!next.history.some((h) => h.type === "walk.admitted" && h.subject !== "f"), "nothing was admitted: only the Roadmap gate admits");
-  const noReject = await f.gates.submit((await moveHere(f, "f", next, {}, "a1")).next.openGate!.gateId, "x", mkMove(impl.openGate!, { kind: "reject", note: "n" }));
+  // r20: `impl.openGate` is long settled by now (f.brief answers null for it) — only the submission's OWN gate id (the now-open round 2) matters for this refusal, and only `status` is asserted below.
+  const noReject = await f.gates.submit((await moveHere(f, "f", next, {}, "a1")).next.openGate!.gateId, "x", { kind: "reject", decidedBy: DECIDER, briefRef: impl.openGate!.briefRef, stateVersion: "0".repeat(64), note: "n" });
   assert.equal((noReject as Refusal).status, "refused", "Implementation has no reject");
 }));
 
 test("a target that is not applicable is never offered: the refusal lists only the gates this walk actually crossed", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f", PLAIN);
   const at = await walkTo(f, "f", "3-spec");
-  const r = await f.gates.submit(at.openGate!.gateId, "x", mkMove(at.openGate!, { kind: "reject", note: "n", target: "2a-experience" }));
+  const r = await f.gates.submit(at.openGate!.gateId, "x", await mkMove(f, at.openGate!, { kind: "reject", note: "n", target: "2a-experience" }));
   assert.equal((r as Refusal).reason, "invalid-move");
   assert.match((r as Refusal).detail ?? "", /allowed: 3-spec, 1-concept, 2-architecture\)/, "Experience design is not applicable here, so it is not a place to go back to");
 }));

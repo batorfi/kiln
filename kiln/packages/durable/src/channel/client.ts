@@ -1,10 +1,13 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import net from "node:net";
-import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type Key, type Move, type OpenOutcome, type Outcome, type TaskCreateOutcome } from "../types.ts";
+import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
+import type { GateBriefResult } from "../walk/full-brief.ts";
+import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
+import type { PlannerOpinion } from "../gate/opinion.ts";
 import { encode, type ChannelReply, type ChannelRequest } from "./protocol.ts";
 
 export const CONNECTION_LOST = "connection-lost";
@@ -27,6 +30,18 @@ export interface ChannelClient {
   /** r18 (research R8): a person's accept/reject of a specific, named proposal. An unknown outcome (connection
    * lost) is `refused(store-error)`: retry the SAME key. */
   decideProposal(key: Key, draftId: string, proposalId: string, decision: "accepted" | "rejected", decidedBy: string): Promise<CommandOutcome<ProposalDecisionResult>>;
+  /** r20 (WEB-6): the ten-part brief. A read: throws `ChannelError` when the owner cannot be heard. */
+  brief(gateId: string): Promise<GateBriefResult | null>;
+  /** r20 (DIR-6): Needs you. A read: throws `ChannelError` when the owner cannot be heard. */
+  needs(order?: NeedsOrder): Promise<NeedsYouItem[]>;
+  /** r20 (WEB-6): `kiln status`'s own data. A read: throws `ChannelError` when the owner cannot be heard. */
+  workshopStatus(): Promise<JSON | null>;
+  /** r20 (US6, T043): what a grant would cost. A read: throws `ChannelError` when the owner cannot be heard. */
+  evidenceCost(gateId: string): Promise<EvidenceCost>;
+  /** r20 (US6, T013): the real request/grant. Can take a while (the real unit it schedules) — WAITS with no timeout, same as `featureNext`; throws `ChannelError("outcome-unknown")` if the owner goes away mid-request (retry the SAME key). */
+  requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
+  /** r20 (US6, T042): KILN's own opinion, only on explicit request — throws `ChannelError` when the owner cannot be heard. */
+  askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -97,6 +112,42 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     admit: async (key, feature, walk) => answered(await request({ op: "feature.admit", key, feature, walk }), (why) => refused("store-error", { detail: why })) as TaskCreateOutcome,
     featureMove: async (feature, key, move) => answered(await request({ op: "feature.move", feature, key, move }), (why) => refused("store-error", { detail: why })) as FeatureOutcome,
     decideProposal: async (key, draftId, proposalId, decision, decidedBy) => answered(await request({ op: "proposal.decide", key, draftId, proposalId, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ProposalDecisionResult>,
+    brief: async (gateId) => {
+      const r = await request({ op: "gate.brief", gateId });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as GateBriefResult | null;
+    },
+    needs: async (order) => {
+      const r = await request({ op: "person.needs", ...(order !== undefined ? { order } : {}) });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as NeedsYouItem[];
+    },
+    workshopStatus: async () => {
+      const r = await request({ op: "workshop.status" });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | null;
+    },
+    evidenceCost: async (gateId) => {
+      const r = await request({ op: "evidence.cost", gateId });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as EvidenceCost;
+    },
+    requestEvidence: async (gateId, key, requestedBy, model, workspace) => {
+      const r = await request({ op: "evidence.request", gateId, key, requestedBy, model, workspace }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as CommandOutcome<EvidenceRequestResult>;
+    },
+    askOpinion: async (gateId, key, model, workspace) => {
+      const r = await request({ op: "gate.opinion", gateId, key, model, workspace }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as { status: "asked"; opinion: PlannerOpinion } | Refusal;
+    },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

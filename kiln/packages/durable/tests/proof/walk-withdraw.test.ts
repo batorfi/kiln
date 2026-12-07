@@ -47,7 +47,8 @@ for (const [point, expectWithdrawnBeforeRetry] of [["walk.withdraw-received", fa
         const v = await withClient((c) => c.featureNext("f1", after));
         gate = v.openGate!;
         if (gate.gateKey === "3-spec") break;
-        const r = await withClient((c) => c.submit(gate.gateId, `m:${gate.gateId}`, { kind: "approve", decidedBy: DECIDER, briefRef: gate.briefRef, ...(gate.gateKey === "gate0" ? { admit: {} } : {}) }));
+        const shown1 = await withClient((c) => c.brief(gate.gateId));
+        const r = await withClient((c) => c.submit(gate.gateId, `m:${gate.gateId}`, { kind: "approve", decidedBy: DECIDER, briefRef: gate.briefRef, stateVersion: (shown1 as { stateVersion: string }).stateVersion, ...(gate.gateKey === "gate0" ? { admit: {} } : {}) }));
         assert.equal(r.status, "committed");
         after = gate.gateId;
       }
@@ -80,7 +81,8 @@ for (const [point, expectWithdrawnBeforeRetry] of [["walk.withdraw-received", fa
       after = back.openGate!.gateId;
       let g2 = back.openGate!;
       for (;;) {
-        const r = await withClient((c) => c.submit(g2.gateId, `m2:${g2.gateId}`, { kind: "approve", decidedBy: DECIDER, briefRef: g2.briefRef }));
+        const shown2 = await withClient((c) => c.brief(g2.gateId));
+        const r = await withClient((c) => c.submit(g2.gateId, `m2:${g2.gateId}`, { kind: "approve", decidedBy: DECIDER, briefRef: g2.briefRef, stateVersion: (shown2 as { stateVersion: string }).stateVersion }));
         assert.equal(r.status, "committed");
         const v = await withClient((c) => c.featureNext("f1", g2.gateId));
         if (!v.openGate) { assert.equal(v.status, "done"); break; }

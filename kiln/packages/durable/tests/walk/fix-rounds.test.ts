@@ -55,11 +55,11 @@ test("a cap outside 0–3 is refused at the Roadmap gate by name, and a person c
   await f.walks.admit("k1", "f", PLAIN);
   const g0 = (await f.walks.next("f")).openGate!;
   for (const bad of [4, -1, 2.5]) {
-    const r = await f.gates.submit(g0.gateId, "x", mkMove(g0, { admit: { fixRounds: bad as never } }));
+    const r = await f.gates.submit(g0.gateId, "x", await mkMove(f, g0, { admit: { fixRounds: bad as never } }));
     assert.equal((r as Refusal).reason, "invalid-move");
     assert.match((r as Refusal).detail ?? "", /fixRounds must be 0, 1, 2 or 3/);
   }
-  const mit = await f.gates.submit(g0.gateId, "y", mkMove(g0, { kind: "mitigate" }));
+  const mit = await f.gates.submit(g0.gateId, "y", await mkMove(f, g0, { kind: "mitigate" }));
   assert.match((mit as Refusal).detail ?? "", /"mitigate" is not a move a person can make/);
   assert.equal((await f.gates.state(g0.gateId)).state, "waiting");
 }));

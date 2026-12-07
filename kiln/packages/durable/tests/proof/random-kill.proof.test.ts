@@ -3,7 +3,7 @@
 // It can show a violation (that counts); 300 clean trials prove nothing about absence, so the named points of kill-points.test.ts carry the proof. The seed is printed so a failing trial replays.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants } from "./support/oracle.ts";
 import { killNow, makeStore, runThenKill, spawnOwner } from "./support/harness.ts";
@@ -13,8 +13,9 @@ export const SEED = 20261026;
 const MAX_DELAY_MS = 60;
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF) } };
+const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF), stateVersion: SV } };
 
 /** mulberry32 — a small, well-known seeded generator. */
 function rng(seed: number): () => number {

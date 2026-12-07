@@ -53,7 +53,7 @@ test("feature admit is keyed exactly once; feature next returns the admission ga
   assert.equal(v.openGate.brief.kind, "admission");
   assert.equal(next.stdout.trim().split("\n").length, 1, "one JSON line out");
 
-  const bad = await kiln(["gate", "move", "--store", w.store, "--gate", v.openGate.gateId, "--key", "x", "--kind", "restart", "--by", "script:r14", "--brief-ref", v.openGate.briefRef, "--note", "n"], w.env);
+  const bad = await kiln(["gate", "move", "--store", w.store, "--gate", v.openGate.gateId, "--key", "x", "--kind", "restart", "--by", "script:r14", "--brief-ref", v.openGate.briefRef, "--state-version", "0".repeat(64), "--note", "n"], w.env);
   assert.equal(bad.code, 0);
   assert.equal(last(bad).reason, "invalid-move");
   assert.match(last(bad).detail, /"restart" is not a move of this gate/);
@@ -93,7 +93,7 @@ test("US2: the plain feature walks 10 gates through the CLI; the two interface g
     assert.deepEqual([h.data.reason.verdict, h.data.reason.evaluated.paths, h.data.reason.evaluated.labels], [false, "no-match", "no-match"]);
     assert.equal(h.actor, "factory");
   }
-  const refused = await kiln(["gate", "move", "--store", w.store, "--gate", "gate:f-plain:2a-experience:1", "--key", "x", "--kind", "approve", "--by", "script:r14", "--brief-ref", "0".repeat(64)], w.env);
+  const refused = await kiln(["gate", "move", "--store", w.store, "--gate", "gate:f-plain:2a-experience:1", "--key", "x", "--kind", "approve", "--by", "script:r14", "--brief-ref", "0".repeat(64), "--state-version", "0".repeat(64)], w.env);
   assert.equal(refused.code, 0);
   assert.equal(last(refused).reason, "unknown-gate");
 });

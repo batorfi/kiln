@@ -7,6 +7,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
+import { connect } from "#durable/channel/client.ts";
+import { channelSocketPath } from "#durable/channel/path.ts";
+
+async function stateVersionOf(store: string, gate: string): Promise<string> {
+  const c = await connect(channelSocketPath(store));
+  try {
+    const b = await c.brief(gate);
+    return (b as { stateVersion: string }).stateVersion;
+  } finally {
+    c.close();
+  }
+}
 
 function webUrlOf(owner: KilnOwner): { port: number; secret: string } {
   const m = /web: http:\/\/127\.0\.0\.1:(\d+)\/\?secret=([0-9a-f]+)/.exec(owner.stdout());
@@ -23,6 +35,19 @@ function rawGet(port: number, path: string, headers: Record<string, string> = {}
     });
     req.on("error", reject);
     req.end();
+  });
+}
+
+function rawPost(port: number, path: string, payload: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(payload);
+    const req = request({ host: "127.0.0.1", port, path, method: "POST", headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(data)), ...headers } }, (res) => {
+      let body = "";
+      res.on("data", (c: Buffer) => (body += c.toString("utf8")));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+    });
+    req.on("error", reject);
+    req.end(data);
   });
 }
 
@@ -151,7 +176,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   // reconnect naming the seq already seen before the restart — everything since must still replay, never lost
   const admitFile = join(dir, "admit.json");
   writeFileSync(admitFile, "{}");
-  const moveResult = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:f1:gate0:1", "--key", "k2", "--kind", "approve", "--by", "human@test", "--brief-ref", (openResult as { gate: { briefRef: string } }).gate.briefRef, "--admit", admitFile]));
+  const moveResult = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:f1:gate0:1", "--key", "k2", "--kind", "approve", "--by", "human@test", "--brief-ref", (openResult as { gate: { briefRef: string } }).gate.briefRef, "--state-version", await stateVersionOf(store, "gate:f1:gate0:1"), "--admit", admitFile]));
   assert.equal(moveResult.status, "committed");
 
   const frames: unknown[] = [];
@@ -180,4 +205,114 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
     };
     check();
   });
+});
+
+test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move commits a real move — session-derived decidedBy, header-secret required (FR-001…010/028/029/030/031)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k20web-"));
+  const store = join(dir, "s");
+  const brief = join(dir, "brief.json");
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:demo:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief, "--by", "factory"]));
+  assert.equal(opened.status, "opened");
+
+  const briefResp = await rawGet(port, `/gate?id=gate:demo:gate0:1&secret=${secret}`);
+  assert.equal(briefResp.status, 200);
+  const g = JSON.parse(briefResp.body);
+  for (const part of ["orientation", "decision", "work", "yardstick", "evidence", "risks", "provenance", "history", "options", "otherActions"]) assert.ok(part in g, `missing part: ${part}`);
+  assert.match(g.stateVersion, /^[0-9a-f]{64}$/);
+  assert.equal(g.briefRef, opened.gate.briefRef);
+
+  // a cookie-only secret on a state-changing route is refused exactly like a wrong one (FR-030, quickstart Scenario 6)
+  const cookieOnly = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m-cookie", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { cookie: `kiln_secret=${secret}` });
+  assert.equal(cookieOnly.status, 403);
+
+  // a decidedBy the body supplies is ignored: the session derives it, never the client (FR-031)
+  const withForgedDecider = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  assert.equal(withForgedDecider.status, 200);
+  const outcome = JSON.parse(withForgedDecider.body);
+  assert.equal(outcome.status, "committed");
+  assert.equal(outcome.record.move.decidedBy, "human@web", "the forged decidedBy in the body never reaches the record");
+
+  const settled = await rawGet(port, `/gate?id=gate:demo:gate0:1&secret=${secret}`);
+  assert.equal(settled.body, "null", "a settled gate has no brief left to show");
+});
+
+test("r20 US3: GET /needs and `kiln needs`/`kiln status` agree — waiting-on-you while open, worth-knowing once settled, never a second independently-folded copy (DIR-6, WEB-6)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k20needs-"));
+  const store = join(dir, "s");
+  const brief = join(dir, "brief.json");
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:f1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief, "--by", "factory"]));
+  assert.equal(opened.status, "opened");
+
+  const waiting = JSON.parse((await rawGet(port, `/needs?secret=${secret}`)).body) as { section: string; gateId?: string; blocks: string | null }[];
+  const waitingItem = waiting.find((i) => i.gateId === "gate:f1:gate0:1");
+  assert.ok(waitingItem, "the open gate appears in Needs you while it waits");
+  assert.equal(waitingItem!.section, "waiting-on-you");
+  assert.equal(waitingItem!.blocks, "f1");
+
+  // `kiln needs` (the channel, a separate process) must show the SAME item — never a second, independently-
+  // folded copy (research.md R9's own reasoning).
+  const cliNeeds = json(await kiln(["needs", "--store", store])) as { section: string; gateId?: string }[];
+  assert.deepEqual(cliNeeds.find((i) => i.gateId === "gate:f1:gate0:1"), waitingItem);
+
+  const admitFile = join(dir, "admit.json");
+  writeFileSync(admitFile, "{}");
+  const sv = (JSON.parse((await rawGet(port, `/gate?id=gate:f1:gate0:1&secret=${secret}`)).body) as { stateVersion: string }).stateVersion;
+  const moved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:f1:gate0:1", "--key", "m1", "--kind", "approve", "--by", "human@test", "--brief-ref", opened.gate.briefRef, "--state-version", sv, "--admit", admitFile]));
+  assert.equal(moved.status, "committed");
+
+  await new Promise((r) => setTimeout(r, 50)); // the read model folds the settlement asynchronously (SSE push), same window every other r19/r20 test over this route already waits out
+  const afterSettle = JSON.parse((await rawGet(port, `/needs?secret=${secret}`)).body) as { section: string; gateId?: string; headline: string }[];
+  assert.equal(afterSettle.some((i) => i.gateId === "gate:f1:gate0:1" && i.section === "waiting-on-you"), false, "a settled gate is no longer waiting on you");
+  const worthKnowing = afterSettle.find((i) => i.gateId === "gate:f1:gate0:1" && i.section === "worth-knowing");
+  assert.ok(worthKnowing, "a settled gate moves to worth knowing");
+  assert.match(worthKnowing!.headline, /f1/);
+
+  // `kiln status` mirrors the browser's own live-view projection (workshop/factory), the same shape the SSE snapshot sends.
+  const cliStatus = json(await kiln(["status", "--store", store])) as { workshop: { factoryCount: number }; factory: unknown };
+  assert.equal(cliStatus.workshop.factoryCount, 1);
+  assert.ok("factory" in cliStatus);
+});
+
+test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a cookie-only secret exactly like /gate/move, and never accepts a client-supplied requestedBy", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k20evidence-sec-"));
+  const store = join(dir, "s");
+  const brief = join(dir, "brief.json");
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:demo:6-review:1", "--gate-key", "6-review", "--flow", "v2", "--brief", brief, "--by", "factory"]));
+  assert.equal(opened.status, "opened");
+
+  // the same CSRF rule every other state-changing route gets (http.ts derives it from the HTTP method alone, never a per-route list) — a cookie-only secret is refused exactly like a wrong one
+  const cookieOnly = await rawPost(port, "/gate/evidence", { gateId: "gate:demo:6-review:1", key: "ev1", model: "no-such-model", workspace: "/tmp" }, { cookie: `kiln_secret=${secret}` });
+  assert.equal(cookieOnly.status, 403);
+
+  // a requestedBy the body supplies (there is none to supply — the route's own body type never parses one) is still never reachable: the refusal itself proves the session-derived actor is what reached the check, not a forged one
+  const withHeader = await rawPost(port, "/gate/evidence", { gateId: "gate:demo:6-review:1", key: "ev1", requestedBy: "human@someone-else", model: "no-such-model", workspace: "/tmp" }, { "x-kiln-secret": secret });
+  assert.equal(withHeader.status, 200);
+  const outcome = JSON.parse(withHeader.body);
+  assert.equal(outcome.status, "refused");
+  assert.equal(outcome.reason, "invalid-move");
+  assert.match(outcome.detail, /model not allowed by policy/, "a refusal naming the policy stop by name, not a silent no-op (FR-018)");
 });

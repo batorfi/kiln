@@ -16,7 +16,7 @@ const REF = briefRef(JSON.parse(readFileSync(BRIEF_FILE, "utf8")));
 test("usage errors are exit 2 and send nothing: a flag with no value, and a malformed --admit file", async () => {
   const dir = mkdtempSync(join(tmpdir(), "k14-flags-"));
   try {
-    const base = ["gate", "move", "--store", join(dir, "s"), "--gate", "g", "--key", "k", "--kind", "approve", "--by", "h@test", "--brief-ref", "x"];
+    const base = ["gate", "move", "--store", join(dir, "s"), "--gate", "g", "--key", "k", "--kind", "approve", "--by", "h@test", "--brief-ref", "x", "--state-version", "0".repeat(64)];
     const noValue = await kiln([...base, "--note"], { TMPDIR: dir });
     assert.equal(noValue.code, 2, noValue.stderr);
     assert.match(noValue.stderr, /bad argument "--note"/);
@@ -45,7 +45,14 @@ test("the new flags reach the owner: a refusal by name is exit 0, and the commit
   assert.equal(opened.code, 0, opened.stderr);
   assert.deepEqual(json(opened).gate.noteRequired, ["revise", "reject"], "--returns-to opens the gate with the walk's semantics");
 
-  const move = (key: string, kind: string, extra: string[]) => kiln(["gate", "move", "--store", store, "--gate", "gate:f:gate0:1", "--key", key, "--kind", kind, "--by", "human@test", "--brief-ref", REF, ...extra], env);
+  // r20: fetched through the REAL `kiln gate brief` CLI, not a direct channel connection — this test moves
+  // the owner's socket directory to a CUSTOM TMPDIR (`env`, above), which only a spawned child (never this
+  // test process itself) actually has; a direct connect() here resolves the WRONG socket path (ENOENT).
+  const move = async (key: string, kind: string, extra: string[]) => {
+    const briefOut = await kiln(["gate", "brief", "--store", store, "--gate", "gate:f:gate0:1"], env);
+    const sv = /^state-version: (.+)$/m.exec(briefOut.stdout)?.[1] ?? "0".repeat(64);
+    return kiln(["gate", "move", "--store", store, "--gate", "gate:f:gate0:1", "--key", key, "--kind", kind, "--by", "human@test", "--brief-ref", REF, "--state-version", sv, ...extra], env);
+  };
   const noNote = await move("m1", "revise", []);
   assert.equal(noNote.code, 0, "a refusal is an answer");
   assert.equal(json(noNote).reason, "invalid-move");

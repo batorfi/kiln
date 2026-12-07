@@ -14,4 +14,9 @@ export const gateEntries: CatalogEntry[] = [
   entry("gate.not-applicable", obj({ gate: nonEmpty, reason: reasonSchema })),
   entry("gate.became-applicable", obj({ gate: nonEmpty, reason: reasonSchema })),
   entry("gate.skipped", obj({ gate: nonEmpty, ...contentPair("reasoning") })),
+  // r20 US6 (BRIEF-6, data-model.md §4, contracts/more-evidence.md): "request more evidence" is additive —
+  // the request is announced BEFORE the unit runs (cost already shown), the grant once it settles. Neither
+  // ever replaces or hides an earlier grant (FR-017): each is its own event, appended, never rewritten.
+  entry("gate.evidence-requested", obj({ requestId: nonEmpty, model: nonEmpty, estimatedUnits: int })),
+  entry("gate.evidence-granted", obj({ requestId: nonEmpty, unit: int })),
 ];
