@@ -23,7 +23,8 @@ test("a move with no decider, or one outside the actor grammar, is refused by na
     }
     assert.deepEqual(await f.gates.state("gate:demo:gate0:1"), { state: "waiting" });
     assert.ok(!(await f.inspect()).outbox.some((e) => e.type === "move.committed" || e.type === "gate.settled"));
-    const ok = await f.gates.submit("gate:demo:gate0:1", "m-ok", { kind: "approve", decidedBy: "human@batorfi", briefRef: ref, admit: {} });
+    const shown = await f.brief("gate:demo:gate0:1");
+    const ok = await f.gates.submit("gate:demo:gate0:1", "m-ok", { kind: "approve", decidedBy: "human@batorfi", briefRef: ref, stateVersion: shown!.stateVersion, admit: {} });
     assert.equal(ok.status, "committed");
     await f.walks.state("demo"); // let the gate task settle
     for (let i = 0; i < 100 && !(await f.inspect()).outbox.some((e) => e.type === "gate.settled"); i++) await new Promise((r) => setTimeout(r, 20));

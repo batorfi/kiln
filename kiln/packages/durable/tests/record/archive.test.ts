@@ -82,11 +82,12 @@ test("an archived feature's keys are not reusable: a repeat is a repeat, another
   await until(archived(store, "w"), "the archive");
   const rev = d.steps.find((s) => s.kind === "revise")!;
   const refBrief = ((await openReader(store).then(async (r) => { const b = await r.snapshot<{ briefRef: string }>("kiln.gate", rev.gateId); await r.close(); return b; })))!.briefRef;
-  const same = await f.gates.submit(rev.gateId, `m:${rev.gateId}`, { kind: "revise", decidedBy: "human@r15-script", briefRef: refBrief, note: NOTE });
+  // r20: the gate is archived now — `f.brief` answers null for it (nothing left to decide) — reuse the exact live digest `drive()` captured when the original move actually committed.
+  const same = await f.gates.submit(rev.gateId, `m:${rev.gateId}`, { kind: "revise", decidedBy: "human@r15-script", briefRef: refBrief, stateVersion: rev.stateVersion, note: NOTE });
   assert.equal(same.status, "repeat", JSON.stringify(same));
-  const other = await f.gates.submit(rev.gateId, `m:${rev.gateId}`, { kind: "revise", decidedBy: "human@r15-script", briefRef: refBrief, note: "another note" });
+  const other = await f.gates.submit(rev.gateId, `m:${rev.gateId}`, { kind: "revise", decidedBy: "human@r15-script", briefRef: refBrief, stateVersion: rev.stateVersion, note: "another note" });
   assert.deepEqual([other.status, (other as Refusal).reason], ["refused", "key-conflict"]);
-  const stale = await f.gates.submit(rev.gateId, "someone-elses-key", { kind: "approve", decidedBy: "human@r15-script", briefRef: refBrief });
+  const stale = await f.gates.submit(rev.gateId, "someone-elses-key", { kind: "approve", decidedBy: "human@r15-script", briefRef: refBrief, stateVersion: rev.stateVersion });
   assert.equal((stale as Refusal).reason, "stale");
   const again = await f.walks.admit("a-new-key", "w", PLAIN);
   assert.deepEqual([again.status, (again as Refusal).reason], ["refused", "key-conflict"], "the feature name is not admittable again");
@@ -95,10 +96,10 @@ test("an archived feature's keys are not reusable: a repeat is a repeat, another
 test("a walk that left the lane, and one that was not admitted, are archived too", () => withFactory(async (f, store) => {
   await f.walks.admit("k1", "gone", PLAIN);
   const at = await walkTo(f, "gone", "1-concept");
-  await f.gates.submit(at.openGate!.gateId, "x", mkMove(at.openGate!, { kind: "reject", note: "not worth it", target: "roadmap", decidedBy: "human@r15-script" }));
+  await f.gates.submit(at.openGate!.gateId, "x", await mkMove(f, at.openGate!, { kind: "reject", note: "not worth it", target: "roadmap", decidedBy: "human@r15-script" }));
   await f.walks.admit("k2", "no", PLAIN);
   const g = (await f.walks.next("no")).openGate!;
-  await f.gates.submit(g.gateId, "n", mkMove(g, { kind: "reject", note: "not now", decidedBy: "human@r15-script" }));
+  await f.gates.submit(g.gateId, "n", await mkMove(f, g, { kind: "reject", note: "not now", decidedBy: "human@r15-script" }));
   await until(archived(store, "gone"), "the left-lane archive");
   await until(archived(store, "no"), "the not-admitted archive");
   assert.equal((await f.inspect()).outbox.filter((e) => e.type === "feature.archived").length, 2);

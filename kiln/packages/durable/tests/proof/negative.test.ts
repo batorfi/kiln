@@ -2,7 +2,7 @@
 // seam and NOWHERE else; and a run that exercised nothing must fail by name. If either of these passed vacuously, every "held" the real gate ever earned would be worthless.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants } from "./support/oracle.ts";
 import { assertAllFired, ProofVacuous } from "./support/guard.ts";
@@ -10,8 +10,9 @@ import { makeStore, runOwner } from "./support/harness.ts";
 
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF) } };
+const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF), stateVersion: SV } };
 
 test("the BROKEN gate killed between its two commits leaves a move on a gate that never settled — the oracle reports I2 and I3", async () => {
   const ts = makeStore();

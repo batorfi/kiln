@@ -3,7 +3,7 @@
 // saw 178–197 ms for two tasks; this is the number for a hundred). If it ever exceeds 2 s the fix is to register the decisions in parallel — never to relax the criterion.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants } from "./support/oracle.ts";
 import { makeStore, runThenKill } from "./support/harness.ts";
@@ -13,6 +13,7 @@ export const UNITS = 20;
 export const READY_BUDGET_MS = 2000;
 const BRIEF = { title: "Scale" };
 const REF = briefRef(BRIEF);
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — same digest for all 100 gates
 const gateId = (n: number) => `gate:scale:gate0:${n}`;
 
 test(`${GATES} open gates and ${UNITS} live units: after a SIGKILL the owner is ready, and every waiting gate accepts a move, within ${READY_BUDGET_MS} ms`, async () => {
@@ -29,7 +30,7 @@ test(`${GATES} open gates and ${UNITS} live units: after a SIGKILL the owner is 
     assert.equal(before.tasks.filter((t) => t.kind === "kiln.unit" && t.status !== "terminal").length, UNITS, "20 live units");
 
     // restart: time to ready, then a move on every gate
-    const moves = Array.from({ length: GATES }, (_, n) => ({ gate: gateId(n), key: `m${n}`, move: { kind: "approve", decidedBy: "person@example", briefRef: REF } }));
+    const moves = Array.from({ length: GATES }, (_, n) => ({ gate: gateId(n), key: `m${n}`, move: { kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV } }));
     const restarted = await runThenKill(ts, { script: [{ op: "early", gate: gateId(0), key: "m0", move: moves[0].move }, { op: "ready" }, { op: "submitAll", moves: moves.slice(1), concurrency: 25 }], timeoutMs: 120_000 });
     const [early, ready, all] = restarted.results as [{ before: any; after: any }, { ready: boolean; readyMs: number }, { results: any[]; ms: number; sinceStartMs: number }];
     console.log(`scale: ${GATES} gates + ${UNITS} live units → ready in ${ready.readyMs} ms; ${GATES - 1} moves committed in a further ${all.ms} ms (${all.sinceStartMs} ms after start)`);

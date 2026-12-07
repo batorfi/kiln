@@ -65,6 +65,16 @@ test("checkRequest: a missing Origin is NOT itself a refusal — a plain top-lev
   assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s" }, "s"), { ok: true });
 });
 
+test("r20 (FR-029/030): a state-changing request needs the secret by header, not only correct — a cookie/query-sourced secret is refused even though it is otherwise right", () => {
+  assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s", secretFromHeader: false }, "s", undefined, true), { ok: false });
+  assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s", secretFromHeader: true }, "s", undefined, true), { ok: true });
+});
+
+test("r20: the header-secret rule applies ONLY to state-changing requests — a read with no header-sourced secret still passes", () => {
+  assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s", secretFromHeader: false }, "s", undefined, false), { ok: true });
+  assert.deepEqual(checkRequest({ host: "127.0.0.1", secret: "s" }, "s"), { ok: true }, "stateChanging defaults to false — every pre-r20 call site is unaffected");
+});
+
 test("checkRequest: a bracketed IPv6 loopback literal with a port is recognized, not mangled by its own internal colons", () => {
   assert.deepEqual(checkRequest({ host: "[::1]:4100", origin: "http://[::1]:4100", secret: "s" }, "s"), { ok: true });
   assert.deepEqual(checkRequest({ host: "[::1]", secret: "s" }, "s"), { ok: true }, "no port at all must still work");

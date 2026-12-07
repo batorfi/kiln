@@ -61,6 +61,9 @@ export interface Move {
   decidedBy: string;
   /** The brief AS SEEN: must equal the gate's `briefRef`. */
   briefRef: string;
+  /** r20: the live-facts digest the full ten-part brief carried WHEN SHOWN (specs/018-gates-on-the-web/data-model.md §2/§3) — distinct from `briefRef`, which never changes after opening. A move whose
+   * digest no longer matches the gate's CURRENT live facts (e.g. an automatic fix round completed while it was being read) is refused `stale`, distinctly from another move having already settled the gate. */
+  stateVersion: string;
   /** r14: required for the corrective kinds (GATE-5); becomes the next step's instruction. */
   note?: string;
   /** r14: a reject's target when it is not the same gate. Must be one the gate was opened to accept. */
@@ -310,4 +313,40 @@ export interface TaskApi {
 export interface Channel {
   readonly socketPath: string;
   close(): Promise<void>;
+}
+
+// ── needs you (r20, data-model.md §6; the "worth knowing" projection is implemented in packages/server, injected here — durable cannot import server, checks/boundaries.json) ──
+export type NeedsSection = "waiting-on-you" | "suggestions" | "worth-knowing";
+export interface NeedsYouItem {
+  section: NeedsSection;
+  /** Same headline shape a gate brief's own headline carries (full-brief.ts). */
+  headline: string;
+  /** "What it blocks" — a feature name, a row, null if nothing. */
+  blocks: string | null;
+  /** The default sort's primary key — derived, not stored. */
+  stakes: number;
+  /** The default sort's secondary key. */
+  blockingOthers: boolean;
+  /** The default sort's tertiary key (ms epoch). */
+  waitingSince: number;
+  /** Present for "waiting-on-you" items — links to the gate's own brief. */
+  gateId?: GateId;
+}
+export type NeedsOrder = "default" | "oldest-first" | "teammates-first" | "by-factory";
+/** The closed vocabulary `NeedsOrder` names — the ONE list a caller validates an `order` value against (the CLI's `kiln needs --order` and the web's `GET /needs?order=` alike, never two
+ * independently-typed-out copies that could drift). */
+export const NEEDS_ORDERS: readonly NeedsOrder[] = ["default", "oldest-first", "teammates-first", "by-factory"];
+/** The port `server` injects so "worth knowing" (drawn from r19's read model, which `durable` cannot import) is the SAME object the browser and `kiln needs`/`kiln status` both read — never two independently-folded copies. */
+export interface NeedsApi {
+  worthKnowing(): Promise<NeedsYouItem[]>;
+  workshopStatus(): Promise<JSON>;
+}
+
+// ── the policy port (r20 US6, BRIEF-6, research.md R6: implemented in packages/cli from the SAME kiln.config/ `kiln owner` already validated at startup, injected here — durable cannot import workers/config-roster.ts) ──
+/** "A model the policy allows" (BRIEF-6) is `kiln.config/tiers.yaml`'s/`models.yaml`'s own allowlist — never a new policy engine (research.md R6's own scope line). Every evidence-gathering unit is always a
+ * re-run of the gate's own JUDGE role, and a judge binds only to the "strongest" tier (constitution II), so one lookup serves both the cost estimate and the allow-check: the model the config resolves a
+ * role to RIGHT NOW. Read fresh on every call — no process-lifetime cache in `durable` itself, same discipline as `charter-version.ts`. */
+export interface PolicyApi {
+  /** `null` when the config names no model for `role`'s own tier — the honest gap (never fabricated). */
+  resolveModelFor(role: string): string | null;
 }

@@ -30,7 +30,7 @@ test("a plain feature walks 9 feature gates after the Roadmap gate; Experience d
 test("a move on a gate that is not applicable is refused unknown-gate: there is nothing to decide", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f-plain", PLAIN);
   await drive(f, "f-plain", (g, n) => (n >= 3 ? undefined : approveAll(g, n)));
-  const r = await f.gates.submit("gate:f-plain:2a-experience:1", "x", { kind: "approve", decidedBy: "script:r14", briefRef: "0".repeat(64) });
+  const r = await f.gates.submit("gate:f-plain:2a-experience:1", "x", { kind: "approve", decidedBy: "script:r14", briefRef: "0".repeat(64), stateVersion: "0".repeat(64) });
   assert.equal(r.status, "refused");
   assert.equal((r as { reason: string }).reason, "unknown-gate");
 }));

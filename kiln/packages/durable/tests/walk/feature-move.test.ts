@@ -29,8 +29,9 @@ test("a gate is open: the feature-level reject WITHDRAWS it — no move record, 
   assert.ok(entries.includes(`gate.withdrawn|${DECIDER}|fm1`) && entries.includes(`move.committed|${DECIDER}|fm1`));
   assert.ok(!entries.some((e) => e.startsWith("gate.settled")));
 
-  // a person\'s move on the withdrawn gate: stale, naming the feature move
-  const late = await f.gates.submit(g.gateId, "late", mkMove(g, {}));
+  // a person\'s move on the withdrawn gate: stale, naming the feature move. r20: the gate is withdrawn now, so `f.brief` (and so `mkMove`) answers null for it — a placeholder state version is
+  // fine here, since the withdrawn-gate check settles this refusal before the live comparison is ever reached.
+  const late = await f.gates.submit(g.gateId, "late", { kind: "approve", decidedBy: DECIDER, briefRef: g.briefRef, stateVersion: "0".repeat(64) });
   assert.equal((late as Refusal).reason, "stale");
   assert.equal((late as Refusal).winner, "fm1");
 
@@ -46,7 +47,7 @@ test("no gate is open (a step is running): the move is RECORDED, the walk applie
   await f.walks.admit("k1", "f", { ...PLAIN, script: { stepMs: 300 } });
   const at = await walkTo(f, "f", "2-architecture");
   const g = at.openGate!;
-  await f.gates.submit(g.gateId, "ap", mkMove(g, {}));
+  await f.gates.submit(g.gateId, "ap", await mkMove(f, g, {}));
   // 3-spec\'s author is working (300 ms): the row has consumed the approval and parked on that step, so NO gate is open and none is waiting to be consumed
   await new Promise((r) => setTimeout(r, 120));
   const r = await f.walks.move("f", "fm1", fm("1-concept", "back to the concept"));
@@ -77,7 +78,7 @@ test("keyed exactly once: the same key and an equal move is a repeat; the same k
 test("first move wins: a second feature-level move while one waits for the walk is refused naming the first", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f", { ...PLAIN, script: { stepMs: 400 } });
   const at = await walkTo(f, "f", "2-architecture");
-  await f.gates.submit(at.openGate!.gateId, "ap", mkMove(at.openGate!, {}));
+  await f.gates.submit(at.openGate!.gateId, "ap", await mkMove(f, at.openGate!, {}));
   await new Promise((r) => setTimeout(r, 120));
   const a = await f.walks.move("f", "fm1", fm("1-concept"));
   assert.equal(a.status, "committed");
@@ -133,7 +134,7 @@ test("a person\'s move on the gate and a feature-level move racing for it: exact
     await f.walks.admit(`k${n}`, feature, PLAIN);
     const at = await walkTo(f, feature, "2-architecture");
     const g = at.openGate!;
-    const [p, m] = await Promise.all([f.gates.submit(g.gateId, "person", mkMove(g, {})), f.walks.move(feature, "fmove", fm("1-concept", "race"))]);
+    const [p, m] = await Promise.all([f.gates.submit(g.gateId, "person", await mkMove(f, g, {})), f.walks.move(feature, "fmove", fm("1-concept", "race"))]);
     const personOk = p.status === "committed";
     const featureOk = m.status === "committed";
     if (personOk) personWon++;

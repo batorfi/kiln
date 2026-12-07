@@ -17,7 +17,8 @@ test("extra fields on a move are not stored, and a retry that differs only in th
     const gateId = "gate:demo:gate0:1";
     const opened = await f.gates.open("o1", { gateId, gateKey: "gate0", flow: "v2", brief, openedBy: "factory" });
     assert.equal(opened.status, "opened");
-    const base = { kind: "approve", decidedBy: "person@example", briefRef: briefRef(brief) } as const;
+    const shown = await f.brief(gateId);
+    const base = { kind: "approve", decidedBy: "person@example", briefRef: briefRef(brief), stateVersion: shown!.stateVersion } as const;
     const first = await f.gates.submit(gateId, "m1", { ...base, comment: "extra", nested: { a: 1 } } as never);
     assert.equal(first.status, "committed");
     assert.deepEqual((first as { record: { move: object } }).record.move, base, "only the fields the record holds are stored");

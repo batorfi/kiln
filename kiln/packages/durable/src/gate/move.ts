@@ -8,6 +8,7 @@ import { flowOf } from "#contracts/flow/index.ts";
 import { isActor } from "#contracts/events/grammar.ts";
 import type { Services } from "../services.ts";
 import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
+import { stateVersion } from "../walk/full-brief.ts";
 
 // Equal means equal in EVERY field the record holds (r14: the note, the target and the admission decisions too) — compared as canonical JSON, so key order never matters.
 /** A move's identity for `repeat` / `key-conflict`: every field the record holds, with a note taken as its DIGEST — so a move whose feature was archived (its note text gone, its digest kept) still repeats. */
@@ -68,6 +69,9 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     if (typeof move.kind !== "string") return refused("invalid-move", { detail: "the move has no kind" });
     if ("noteDigest" in move) return refused("invalid-move", { detail: "noteDigest is what the archive leaves of a note: a caller sends the note, never its digest" });
     if (typeof move.briefRef !== "string" || move.briefRef === "") return refused("invalid-move", { detail: "the move names no brief: a decision is made on a brief that was shown" });
+    // r20 (FR-008, data-model.md §3): a decision is made on facts that were shown, not merely a brief that was opened with — checked right alongside briefRef, the other "which version was this
+    // judged against" field. The LIVE comparison (facts may have changed since) happens once the gate's own stored document is in hand, below.
+    if (typeof move.stateVersion !== "string" || move.stateVersion === "") return refused("invalid-move", { detail: "the move names no state version: a decision is made on facts that were shown" });
 
     const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
     if (!gateExists(g)) return refused("unknown-gate");
@@ -75,19 +79,26 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     const ended = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
     if (!ended?.record && ended?.withdrawn) return refused("stale", { winner: ended.withdrawn.key, detail: "the gate was withdrawn by a feature-level move" });
     if ((move.kind as string) === "mitigate") return refused("invalid-move", { detail: `"mitigate" is not a move a person can make (it is the factory's automatic fix round, never a settlement)` });
+    // r20 (research.md R4): the SAME wording `moveOptions()` gives the brief's "unavailable, and why" for exactly this case — kept as the ORIGINAL, unconditional vocabulary check (not routed
+    // through moveOptions()'s own enumeration, which only ever lists the closed MOVE_KINDS set) so an arbitrary string that is not even a move kind at all is refused exactly as it always was.
     if (!g.vocabulary.includes(move.kind)) return refused("invalid-move", { detail: `"${move.kind}" is not a move of this gate (allowed: ${g.vocabulary.join(", ")})` });
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
     const extras = judgeExtras(g, move);
     if (extras) return refused("invalid-move", { detail: extras });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
-    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
+    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
     let how: "arrived" | "raced" = "arrived";
     for (let attempt = 0; attempt < 8; attempt++) {
       const doc = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
       const rec = doc?.record ?? null;
+      // FR-010: everything above and this record-based judgment are UNCHANGED — a resubmission against an already-settled or already-withdrawn gate is judged by the stored record alone, exactly
+      // as before r20. Only once we know there is NOTHING decided yet does r20's own check apply: this move is about to compete to BE the decision, so it must be judged against facts as they
+      // are RIGHT NOW, not as they were when the brief was shown (FR-008) — checked fresh on every attempt, since a race that loops here can itself span a live change.
       if (rec) return judge(plain(rec), key, move, how);
       if (doc?.withdrawn) return refused("stale", { winner: doc.withdrawn.key, detail: "the gate was withdrawn by a feature-level move" });
+      const current = await stateVersion(s, gateId, g);
+      if (move.stateVersion !== current) return refused("stale", { detail: "the gate's own facts changed since this brief was shown; re-read the brief and move again" });
       const slot = s.slots.get(gateId);
       if (!slot || !slot.registered) {
         if (slot?.taken && slot.inflight) {

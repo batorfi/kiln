@@ -20,6 +20,16 @@
   td, th { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid #8882; font-size: 0.9rem; }
   input, button { font-size: 0.9rem; padding: 0.3rem 0.5rem; }
   .empty { opacity: 0.6; font-style: italic; }
+  .brief-part { margin: 0.75rem 0; }
+  .brief-part h3 { font-size: 0.9rem; margin: 0 0 0.25rem; }
+  .brief-part pre { background: #8881; padding: 0.5rem; overflow-x: auto; font-size: 0.8rem; margin: 0; }
+  .unavailable-list { opacity: 0.75; font-size: 0.85rem; }
+  .move-form { margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; }
+  .move-form label { display: flex; flex-direction: column; font-size: 0.8rem; gap: 0.2rem; }
+  .needs-order { float: right; font-size: 0.85rem; }
+  .needs-list { list-style: none; padding: 0; margin: 0; }
+  .needs-list li { padding: 0.35rem 0; border-bottom: 1px solid #8882; }
+  .needs-list .blocks { opacity: 0.7; font-size: 0.85rem; }
 </style>
 </head>
 <body>
@@ -36,6 +46,34 @@
     <thead><tr><th scope="col">Event type</th><th scope="col">Count</th><th scope="col">Last seen</th></tr></thead>
     <tbody></tbody>
   </table>
+</section>
+
+<!-- S2 Needs you (r20, DIR-6): three sections, each item a headline and what it blocks — NEVER a move control
+     (FR-005); re-ordering only re-sorts, it never hides an item (FR-022). -->
+<section aria-label="Needs you">
+  <h2>Needs you
+    <label class="needs-order">Order
+      <select id="needs-order-select">
+        <option value="default">Default (stakes, blocking, waiting)</option>
+        <option value="oldest-first">Oldest first</option>
+        <option value="teammates-first">Teammates first</option>
+        <option value="by-factory">By factory</option>
+      </select>
+    </label>
+  </h2>
+  <h3>Waiting on you</h3>
+  <ul class="needs-list" id="needs-waiting"><li class="empty">Nothing is waiting on you.</li></ul>
+  <h3>Suggestions</h3>
+  <ul class="needs-list" id="needs-suggestions"><li class="empty">No suggestions right now.</li></ul>
+  <h3>Worth knowing</h3>
+  <ul class="needs-list" id="needs-worth-knowing"><li class="empty">Nothing new to report.</li></ul>
+</section>
+
+<!-- S6 Gate brief (r20, FR-001…010/028/031): the ten-part brief — complete before any move control appears
+     (FR-003), and a move is only ever possible from here, never from the headline alone (FR-005/006). -->
+<section aria-label="Gate brief">
+  <h2>Gate brief</h2>
+  <div id="gate-brief-region"><p class="empty">No gate is open right now.</p></div>
 </section>
 
 <!-- S4 Factory live view, minus every step-in region (FR-022: no steer/pause/abort/end-delegation here) -->
@@ -121,9 +159,171 @@
     }
   }
 
+  // S2 Needs you (r20, DIR-6): the three sections, re-fetched from /needs (never re-folded client-side —
+  // "worth knowing" is a server-side projection of the read model, FR-005/022 same discipline as the brief
+  // above) whenever a real committed event could have changed the open-gate set or the settled history.
+  var needsSectionIds = { "waiting-on-you": "needs-waiting", suggestions: "needs-suggestions", "worth-knowing": "needs-worth-knowing" };
+  var needsEmptyText = { "waiting-on-you": "Nothing is waiting on you.", suggestions: "No suggestions right now.", "worth-knowing": "Nothing new to report." };
+
+  function renderNeeds(items) {
+    var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
+    items.forEach(function (i) { (bySection[i.section] || bySection.suggestions).push(i); });
+    Object.keys(needsSectionIds).forEach(function (section) {
+      var list = document.getElementById(needsSectionIds[section]);
+      var rows = bySection[section];
+      if (!rows.length) { list.innerHTML = '<li class="empty">' + escapeHtml(needsEmptyText[section]) + "</li>"; return; }
+      list.innerHTML = rows.map(function (i) {
+        return "<li>" + escapeHtml(i.headline) + (i.blocks ? '<div class="blocks">blocks: ' + escapeHtml(i.blocks) + "</div>" : "") + "</li>";
+      }).join("");
+    });
+  }
+
+  function fetchNeeds() {
+    var order = document.getElementById("needs-order-select").value;
+    fetch(withSecret("/needs?order=" + encodeURIComponent(order)))
+      .then(function (r) { return r.json(); })
+      .then(renderNeeds)
+      .catch(function () { /* the brief/workshop regions already report a lost connection */ });
+  }
+  document.getElementById("needs-order-select").addEventListener("change", fetchNeeds);
+
   var currentWorkshop = { factoryCount: 1, needsAttention: false };
   var currentFactory = { liveGate: null, runningStep: null, upNext: [] };
   var currentMetrics = {};
+
+  // S6 Gate brief (r20): the brief is ALWAYS re-fetched from /gate — never re-folded client-side from SSE
+  // frames the way the workshop/factory regions above are, since the ten-part shape is assembled server-side
+  // from the real record on every read (FR-002/003) and must never be a second, independently-derived copy.
+  var currentGateId = null;
+  var briefPartLabels = [
+    ["orientation", "1. Orientation"], ["decision", "2. The decision"], ["work", "3. The work"],
+    ["yardstick", "4. The yardstick"], ["evidence", "5. The evidence"], ["risks", "6. Risks and open issues"],
+    ["provenance", "7. Provenance"], ["history", "8. History"], ["options", "9. The options"], ["otherActions", "10. Other actions"],
+  ];
+  var moveMessage = "";
+  // code review finding: the browser used to render "10. Other actions" as raw JSON only — no control existed
+  // anywhere in the browser to actually request evidence or ask KILN's opinion (BRIEF-6, T042/T045). These two
+  // stay visually separate (own <h4>, own message, own result area) — an opinion is never blended into the
+  // evidence region above it (contracts/more-evidence.md "No recommendation, ever").
+  var evidenceMessage = "";
+  var opinionMessage = "";
+  var opinionResult = null;
+
+  function renderGateBrief(brief) {
+    var region = document.getElementById("gate-brief-region");
+    // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
+    // never a move control of their own; a move is only ever possible from the full brief rendered here.
+    document.title = brief ? "KILN — " + brief.headline.gateKey + " (" + brief.headline.feature + ")" : "KILN";
+    if (!brief) { region.innerHTML = '<p class="empty">No gate is open right now.</p>'; return; }
+    var html = "";
+    for (var i = 0; i < briefPartLabels.length; i++) {
+      var key = briefPartLabels[i][0], label = briefPartLabels[i][1];
+      if (key === "options" || key === "otherActions") continue; // rendered as their own forms below, not as raw JSON
+      html += '<div class="brief-part"><h3>' + escapeHtml(label) + '</h3><pre>' + escapeHtml(JSON.stringify(brief[key], null, 2)) + "</pre></div>";
+    }
+    html += '<div class="brief-part"><h3>9. The options</h3>';
+    if (brief.options.unavailable && brief.options.unavailable.length) {
+      html += '<ul class="unavailable-list">';
+      brief.options.unavailable.forEach(function (u) { html += "<li>" + escapeHtml(u.kind) + ": " + escapeHtml(u.reason) + "</li>"; });
+      html += "</ul>";
+    }
+    html += '<form class="move-form" id="move-form">' +
+      '<label>Move<select name="kind">' + brief.options.available.map(function (a) { return '<option value="' + escapeHtml(a.kind) + '">' + escapeHtml(a.kind) + (a.note === "required" ? " (note required)" : "") + "</option>"; }).join("") + "</select></label>" +
+      '<label>Note<input type="text" name="note"></label>' +
+      '<button type="submit">Decide</button>' +
+      (moveMessage ? '<span role="status">' + escapeHtml(moveMessage) + "</span>" : "") +
+      "</form>";
+
+    html += '<div class="brief-part"><h3>10. Other actions</h3>';
+    var evCost = brief.otherActions && brief.otherActions.requestEvidence;
+    html += '<div><h4>Request more evidence</h4>';
+    if (evCost && evCost.available) {
+      html += '<form class="move-form" id="evidence-form">' +
+        '<input type="hidden" name="model" value="' + escapeHtml(evCost.cost.model) + '">' +
+        '<label>Workspace<input type="text" name="workspace" placeholder="/path/to/workspace" required></label>' +
+        '<button type="submit">Request (' + escapeHtml(evCost.cost.model) + ", " + escapeHtml(String(evCost.cost.estimatedUnits)) + " unit)</button>" +
+        (evidenceMessage ? '<span role="status">' + escapeHtml(evidenceMessage) + "</span>" : "") +
+        "</form>";
+    } else {
+      html += '<p class="empty">' + escapeHtml((evCost && evCost.why) || "not available for this gate") + "</p>";
+    }
+    html += "</div>";
+    // BRIEF-6: a labelled planner step, kept visually apart from "5. The evidence" above — never a recommended move.
+    html += '<div><h4>Ask KILN’s opinion</h4><p class="empty">A separate, labelled note — never a recommended move, never blended into the evidence above.</p>' +
+      '<form class="move-form" id="opinion-form">' +
+      '<label>Model<input type="text" name="model" placeholder="e.g. gemma4:12b" required></label>' +
+      '<label>Workspace<input type="text" name="workspace" placeholder="/path/to/workspace" required></label>' +
+      '<button type="submit">Ask</button>' +
+      (opinionMessage ? '<span role="status">' + escapeHtml(opinionMessage) + "</span>" : "") +
+      "</form>";
+    if (opinionResult) html += '<div class="brief-part"><h4>KILN’s opinion</h4><pre>' + escapeHtml(opinionResult.text) + "</pre></div>";
+    html += "</div></div>";
+
+    region.innerHTML = html;
+    document.getElementById("move-form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var form = ev.target;
+      var kind = form.kind.value;
+      var note = form.note.value;
+      moveMessage = "deciding…";
+      renderGateBrief(brief);
+      fetch(withSecret("/gate/move"), {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+        body: JSON.stringify({
+          gateId: brief.headline.gateId, key: "web:" + brief.headline.gateId + ":" + Date.now() + ":" + Math.random().toString(36).slice(2),
+          kind: kind, briefRef: brief.briefRef, stateVersion: brief.stateVersion, note: note || undefined,
+        }),
+      }).then(function (r) { return r.json(); }).then(function (outcome) {
+        moveMessage = outcome.status === "committed" ? "committed." : outcome.status === "refused" ? "refused: " + outcome.reason + (outcome.detail ? " — " + outcome.detail : "") : JSON.stringify(outcome);
+        fetchBrief();
+      }).catch(function () { moveMessage = "could not reach the server."; renderGateBrief(brief); });
+    });
+    var evidenceForm = document.getElementById("evidence-form");
+    if (evidenceForm) evidenceForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var form = ev.target;
+      evidenceMessage = "requesting…";
+      renderGateBrief(brief);
+      fetch(withSecret("/gate/evidence"), {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+        body: JSON.stringify({
+          gateId: brief.headline.gateId, key: "web-evidence:" + brief.headline.gateId + ":" + Date.now() + ":" + Math.random().toString(36).slice(2),
+          model: form.model.value, workspace: form.workspace.value,
+        }),
+      }).then(function (r) { return r.json(); }).then(function (outcome) {
+        evidenceMessage = outcome.status === "applied" || outcome.status === "repeat" ? "granted." : outcome.status === "refused" ? "refused: " + outcome.reason + (outcome.detail ? " — " + outcome.detail : "") : JSON.stringify(outcome);
+        fetchBrief();
+      }).catch(function () { evidenceMessage = "could not reach the server."; renderGateBrief(brief); });
+    });
+    var opinionForm = document.getElementById("opinion-form");
+    if (opinionForm) opinionForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var form = ev.target;
+      opinionMessage = "asking…";
+      renderGateBrief(brief);
+      fetch(withSecret("/gate/opinion"), {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+        body: JSON.stringify({
+          gateId: brief.headline.gateId, key: "web-opinion:" + brief.headline.gateId + ":" + Date.now() + ":" + Math.random().toString(36).slice(2),
+          model: form.model.value, workspace: form.workspace.value,
+        }),
+      }).then(function (r) { return r.json(); }).then(function (outcome) {
+        if (outcome.status === "asked") { opinionMessage = ""; opinionResult = outcome.opinion; } else { opinionMessage = "refused: " + outcome.reason + (outcome.detail ? " — " + outcome.detail : ""); }
+        renderGateBrief(brief);
+      }).catch(function () { opinionMessage = "could not reach the server."; renderGateBrief(brief); });
+    });
+  }
+
+  function fetchBrief() {
+    if (!currentGateId) { renderGateBrief(null); return; }
+    fetch(withSecret("/gate?id=" + encodeURIComponent(currentGateId)))
+      .then(function (r) { return r.json(); })
+      .then(function (brief) { moveMessage = ""; renderGateBrief(brief); })
+      .catch(function () { renderGateBrief(null); });
+  }
 
   function applyEvent(e) {
     // a direct, honest re-fold mirroring server/src/read-model.ts's own fold() — the browser never guesses
@@ -138,6 +338,14 @@
     else if (e.type === "unit.settled" || e.type === "unit.failed" || e.type === "unit.aborted") { if (currentFactory.runningStep && currentFactory.runningStep.unit === String(e.data.unit)) currentFactory.runningStep = null; }
     renderWorkshop(currentWorkshop, currentMetrics);
     renderFactory(currentFactory);
+    // S6 (FR-024/constitution IX): re-fetch the brief ONLY when a real committed event could have changed it
+    // — a different gate is now open, or this same event belongs to the gate currently shown — never a timer.
+    var liveGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
+    if (liveGateId !== currentGateId) { currentGateId = liveGateId; fetchBrief(); }
+    else if (currentGateId && e.subject === currentGateId) { fetchBrief(); }
+    // S2 (FR-024): re-fetch Needs you only on an event that could change what it shows — a gate opening,
+    // settling or being withdrawn — never a timer, never a reshuffle from idle time alone.
+    if (e.type === "gate.opened" || e.type === "gate.settled" || e.type === "gate.withdrawn") fetchNeeds();
   }
 
   var source = new EventSource(withSecret("/events"));
@@ -146,6 +354,9 @@
     currentWorkshop = snap.workshop; currentFactory = snap.factory; currentMetrics = snap.metrics;
     renderWorkshop(currentWorkshop, currentMetrics);
     renderFactory(currentFactory);
+    currentGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
+    fetchBrief();
+    fetchNeeds();
   });
   source.onmessage = function (ev) { applyEvent(JSON.parse(ev.data)); };
   source.onerror = function () { document.getElementById("workshop-status").textContent = "reconnecting…"; };

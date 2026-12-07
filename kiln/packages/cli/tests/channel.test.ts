@@ -10,6 +10,18 @@ import { fileURLToPath } from "node:url";
 import { directoryProblem } from "#durable/channel/path.ts";
 import { briefRef } from "#durable/canonical.ts";
 import { kiln, json, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
+
+// r20: the live state-version a real move must now carry (FR-008) — fetched through the REAL `kiln gate brief`
+// CLI, exactly like every other call in this file (never a direct channel connection from the test's own
+// process: this file moves the owner's socket directory to a CUSTOM TMPDIR per `w.env`, which only a spawned
+// child — never this process itself — actually has; connecting directly here would resolve the wrong socket
+// path entirely, found the hard way via `ChannelError: ... ENOENT`). A gate that does not exist (or has
+// already settled) prints its own plain "no open gate" line; a placeholder is fine there since the move is
+// refused `unknown-gate`/settled before ever reaching the live comparison.
+async function stateVersionOf(w: { store: string; env: Record<string, string | undefined> }, gate: string): Promise<string> {
+  const r = await kiln(["gate", "brief", "--store", w.store, "--gate", gate], w.env);
+  return /^state-version: (.+)$/m.exec(r.stdout)?.[1] ?? "0".repeat(64);
+}
 import { makeStore, startOwner as startTestOwner, killNow } from "../../durable/tests/proof/support/harness.ts";
 
 const uid = userInfo().uid;
@@ -40,8 +52,13 @@ function world() {
 }
 const open = (w: { env: Record<string, string>; store: string }, key = "o1", gate = "gate:demo:gate0:1") =>
   kiln(["gate", "open", "--store", w.store, "--key", key, "--gate", gate, "--gate-key", "gate0", "--flow", "v2", "--brief", BRIEF, "--by", "factory"], w.env);
-const move = (w: { env: Record<string, string>; store: string }, key: string, kind: string, ref: string, by = "person@example", gate = "gate:demo:gate0:1") =>
-  kiln(["gate", "move", "--store", w.store, "--gate", gate, "--key", key, "--kind", kind, "--by", by, "--brief-ref", ref], w.env);
+// A resubmission of the EXACT same move (data-model.md §3: "same stateVersion too") must carry the same
+// stateVersion the original call did, not a freshly re-fetched one — once the gate settles, a fresh fetch
+// would legitimately see a different (placeholder) value and no longer be the same move at all.
+const moveWith = (w: { env: Record<string, string>; store: string }, key: string, kind: string, ref: string, sv: string, by = "person@example", gate = "gate:demo:gate0:1") =>
+  kiln(["gate", "move", "--store", w.store, "--gate", gate, "--key", key, "--kind", kind, "--by", by, "--brief-ref", ref, "--state-version", sv], w.env);
+const move = async (w: { env: Record<string, string>; store: string }, key: string, kind: string, ref: string, by = "person@example", gate = "gate:demo:gate0:1") =>
+  moveWith(w, key, kind, ref, await stateVersionOf(w, gate), by, gate);
 const state = (w: { env: Record<string, string>; store: string }, gate = "gate:demo:gate0:1") => kiln(["gate", "state", "--store", w.store, "--gate", gate], w.env);
 
 test("every contract outcome comes back from a separate command-line process, one JSON line each, exit 0 for any answered request", async (t) => {
@@ -49,7 +66,7 @@ test("every contract outcome comes back from a separate command-line process, on
   t.after(() => w.cleanup());
   const o = w.owner();
   await o.ready;
-  assert.match(o.stdout(), /^listening\nready\n$/);
+  assert.match(o.stdout(), /^listening\nweb: http:\/\/127\.0\.0\.1:\d+\/\?secret=[0-9a-f]+\nready\n$/);
 
   const opened = await open(w);
   assert.equal(opened.code, 0, opened.stderr);
@@ -78,10 +95,11 @@ test("every contract outcome comes back from a separate command-line process, on
   }
   assert.deepEqual(json(await state(w)), { state: "waiting" }, "every refusal left the gate waiting");
 
-  const first = json(await move(w, "m1", "approve", ref));
+  const sv = await stateVersionOf(w, "gate:demo:gate0:1");
+  const first = json(await moveWith(w, "m1", "approve", ref, sv));
   assert.equal(first.status, "committed");
   assert.equal(first.record.key, "m1");
-  assert.equal(json(await move(w, "m1", "approve", ref)).status, "repeat");
+  assert.equal(json(await moveWith(w, "m1", "approve", ref, sv)).status, "repeat", "the exact same key+move+stateVersion resubmitted is a repeat");
   const stale = json(await move(w, "m2", "reject", ref));
   assert.deepEqual([stale.status, stale.reason, stale.winner], ["refused", "stale", "m1"]);
   const keyConflict = json(await move(w, "m1", "reject", ref));
@@ -96,7 +114,7 @@ test("usage errors exit 2 and name what is wrong; no owner exits 3; nothing open
   t.after(() => w.cleanup());
   const bad = await kiln(["gate", "move", "--store", w.store, "--gate", "g"], w.env);
   assert.equal(bad.code, 2);
-  assert.match(bad.stderr, /missing --key, --kind, --by, --brief-ref/);
+  assert.match(bad.stderr, /missing --key, --kind, --by, --brief-ref, --state-version/);
   assert.equal((await kiln(["gate", "frobnicate", "--store", w.store], w.env)).code, 2);
   assert.equal((await kiln(["owner"], w.env)).code, 2);
   const none = await state(w);

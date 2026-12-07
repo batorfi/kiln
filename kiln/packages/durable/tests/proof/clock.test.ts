@@ -3,7 +3,7 @@
 // is auto-approved — and a person's move still commits. The clock is a FACT (it stamps `decidedAt`), never a trigger.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants } from "./support/oracle.ts";
 import { makeStore, runThenKill } from "./support/harness.ts";
@@ -11,8 +11,9 @@ import { makeStore, runThenKill } from "./support/harness.ts";
 const TEN_YEARS_MS = 10 * 365 * 24 * 3600 * 1000;
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF) } };
+const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF), stateVersion: SV } };
 
 test("a clock ten years ahead, then ten years behind, then real time passing: the gate is still waiting, no timer exists, and nothing was settled", async () => {
   const ts = makeStore();

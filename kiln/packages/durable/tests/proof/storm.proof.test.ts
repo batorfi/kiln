@@ -4,7 +4,7 @@
 // settled with the same record (I5).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants, checkStability } from "./support/oracle.ts";
 import { makeStore, runThenKill } from "./support/harness.ts";
@@ -12,8 +12,9 @@ import { makeStore, runThenKill } from "./support/harness.ts";
 export const STORM_KILLS = 7; // > the library's default restartLimit of 5
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF) } };
+const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF), stateVersion: SV } };
 
 test(`${STORM_KILLS} consecutive kills with no move: still waiting, nothing parked or faulted after each, and the next valid move commits`, async () => {
   const ts = makeStore();

@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:gate.evidence-granted/1",
+ "additionalProperties": false,
+ "properties": {
+  "requestId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "requestId",
+  "unit"
+ ],
+ "title": "gate.evidence-granted (version 1)",
+ "type": "object"
+}

@@ -60,9 +60,10 @@ test("the gate that survived a kill is settled by a move that names the brief it
   const ts = makeStore();
   try {
     await runOwner(ts, { script: [OPEN], killAt: "open.committed", expectDeath: true });
-    const { briefRef } = await import("#durable/canonical.ts");
+    const { briefRef, canonicalJson, sha256Hex } = await import("#durable/canonical.ts");
     const REF = briefRef(SPEC.brief);
-    const run = await runOwner(ts, { script: [OPEN, { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: REF } }] });
+    const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: SPEC.brief is opaque (no fix field)
+    const run = await runOwner(ts, { script: [OPEN, { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV } }] });
     const [opened, committed] = run.results as [{ status: string; gate: { briefRef: string } }, { status: string; record: { move: { briefRef: string } } }];
     assert.equal(opened.status, "repeat");
     assert.equal(opened.gate.briefRef, REF);

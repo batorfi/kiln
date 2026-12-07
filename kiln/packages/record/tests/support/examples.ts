@@ -13,6 +13,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "gate.not-applicable": { gate: "2a-experience", reason: REASON },
   "gate.became-applicable": { gate: "6a-ui-review", reason: REASON },
   "gate.skipped": { gate: "1-concept", reasoningRef: "row:f#triage.reasoning", reasoningDigest: D64 },
+  "gate.evidence-requested": { requestId: "ev1", model: "gemma4:12b", estimatedUnits: 1 },
+  "gate.evidence-granted": { requestId: "ev1", unit: 9 },
   "walk.admitted": { gate: "gate:f:gate0:1", required: [], cap: 2, overrideTriage: false, applicability: { "2a-experience": { applies: false, why: "rule" } }, skipped: [] },
   "walk.returned": { from: "7-verification", round: 1, kind: "reject", target: "@build", recross: ["6-review"], noteRef: "move:gate:f:7-verification:1#note", noteDigest: D64 },
   "walk.split": { from: "5-checkpoint", remainderRef: "move:gate:f:5-checkpoint:1#note", remainderDigest: D64 },

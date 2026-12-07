@@ -2,7 +2,7 @@
 // times; the same key with another request is a `key-conflict` and writes nothing; gate opens and moves obey the same rule; and from a fresh reader's side every key maps to one request hash (I9).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 import { checkInvariants } from "./support/oracle.ts";
 import { makeStore, runThenKill } from "./support/harness.ts";
@@ -64,7 +64,8 @@ test("gate.open and gate.move keys obey the same rule: a repeat is a repeat, ano
   const ts = makeStore();
   try {
     const ref = briefRef(BRIEF);
-    const mv = (over: Record<string, unknown> = {}) => ({ kind: "approve", decidedBy: "person@example", briefRef: ref, ...over });
+    const sv = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field)
+    const mv = (over: Record<string, unknown> = {}) => ({ kind: "approve", decidedBy: "person@example", briefRef: ref, stateVersion: sv, ...over });
     const a = await runThenKill(ts, { script: [
       { op: "open", key: "o1", spec: spec() },
       { op: "open", key: "o1", spec: spec() },                                // repeat

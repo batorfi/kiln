@@ -38,7 +38,8 @@ test("a gate opening and settling is folded into factory.liveGate and the featur
   assert.equal(model.factory.liveGate?.gateKey, "gate0");
   assert.equal(model.workshop.needsAttention, true);
 
-  const outcome = await f.gates.submit("gate:f1:gate0:1", "k-move-1", { kind: "approve", decidedBy: "human@test", briefRef: (opened as { gate: { briefRef: string } }).gate.briefRef, admit: {} } as never);
+  const shown = await f.brief("gate:f1:gate0:1");
+  const outcome = await f.gates.submit("gate:f1:gate0:1", "k-move-1", { kind: "approve", decidedBy: "human@test", briefRef: (opened as { gate: { briefRef: string } }).gate.briefRef, stateVersion: shown!.stateVersion, admit: {} } as never);
   assert.equal(outcome.status, "committed");
   await until(() => model.factory.liveGate === null, "the read model to see the gate settle");
   assert.equal(model.workshop.needsAttention, false);

@@ -3,8 +3,11 @@
 // owner and status (FR-005).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefRef } from "#durable/canonical.ts";
+import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
+
+// r20: the Roadmap gate's own brief here ({kind:"roadmap", factory}) is opaque (no `fix` field) — the same no-fix live-facts digest walk/full-brief.ts's liveFactsOf computes for any such gate.
+const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
 import { checkInvariants } from "./proof/support/oracle.ts";
 import { makeStore, runThenKill, spawnOwner, killNow, runOwner, type TestStore } from "./proof/support/harness.ts";
 
@@ -74,7 +77,7 @@ test("ROADMAP: it opens gate0, waits through restarts, and settles ONLY through 
   const REF = briefRef({ kind: "roadmap", factory: "demo" });
   const bad = await runThenKill(ts, { script: [{ op: "submit", gate: gateId, key: "x", move: { kind: "approve", decidedBy: "", briefRef: REF } }, { op: "sleep", ms: 200 }] });
   assert.equal((bad.results[0] as { reason: string }).reason, "invalid-move", "a move with no decider never settles the Roadmap gate");
-  const ok = await runThenKill(ts, { script: [{ op: "submit", gate: gateId, key: "m1", move: { kind: "approve", decidedBy: "human@example", briefRef: REF } }, { op: "sleep", ms: 2000 }] });
+  const ok = await runThenKill(ts, { script: [{ op: "submit", gate: gateId, key: "m1", move: { kind: "approve", decidedBy: "human@example", briefRef: REF, stateVersion: SV } }, { op: "sleep", ms: 2000 }] });
   assert.equal((ok.results[0] as { status: string }).status, "committed");
   const { t } = await finished(ts, "kiln.roadmap");
   assert.equal(t?.status, "terminal");

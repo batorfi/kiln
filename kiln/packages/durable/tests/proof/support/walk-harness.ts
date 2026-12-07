@@ -139,7 +139,8 @@ async function runWalkOn(ts: TestStore, o: WalkRunOptions): Promise<WalkRun> {
     const m = choose(g, n);
     if (!m) break;
     const key = `m:${g.gateId}`;
-    const answer = await call((c) => c.submit(g.gateId, key, { kind: "approve", decidedBy: DECIDER, briefRef: g.briefRef, ...m } as Move));
+    const shown = await call((c) => c.brief(g.gateId));
+    const answer = await call((c) => c.submit(g.gateId, key, { kind: "approve", decidedBy: DECIDER, briefRef: g.briefRef, stateVersion: (shown as { stateVersion: string }).stateVersion, ...m } as Move));
     steps.push({ gateId: g.gateId, gateKey: g.gateKey, round: g.round, kind: (m.kind ?? "approve") as string, status: answer.status });
     after = g.gateId;
   }
