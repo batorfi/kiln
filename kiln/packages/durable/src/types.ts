@@ -190,10 +190,19 @@ export interface UnitCheckpoint {
   pending?: Array<{ id: string; name: string; arguments: Record<string, unknown> }>;
   /** r16 T023: the round `pending` belongs to, and the last round actually asked for — lets a resume group `toolCalls` back into the rounds the model originally made them in. */
   round?: number;
+  /** r21 (HITL-2, research.md R5): the exact call paused on a risky-tool decision, persisted BEFORE the pause
+   * so a restart resumes waiting on this SAME call rather than re-asking the model for a fresh one. Cleared
+   * once the decision is delivered and acted on. */
+  awaitingDecision?: { id: string; name: string; arguments: Record<string, unknown> };
 }
 export interface UnitResult {
   label: string;
   results: string[];
+  /** r21 (GATE-4, data-model.md §2, research.md R1): present only for a `code-reviewer`/`verifier` unit whose
+   * conversation called `submit-verdict` — the one structured fact `walk.ts`'s delegation check reads. Absent
+   * for every other unit, exactly as today. */
+  verdict?: "approve" | "objection";
+  note?: string;
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
@@ -211,14 +220,59 @@ export interface TurnInput {
   inputs: ArtifactRef[];
   checkpoint: UnitCheckpoint;
   signal: AbortSignal;
+  /**
+   * r21 (HITL-1, research.md R4): `unit.ts` injects this — `workers` cannot read `kiln.steer` itself (cannot
+   * import durable). Called once per invocation, before resuming the model; `undefined` means nothing queued.
+   * Absent entirely for a judge role (`unit.ts` never supplies it then) — FR-009's refusal happens at the
+   * COMMAND, before any write, so this function existing or not is never itself the enforcement.
+   */
+  steerNext?: () => Promise<string | undefined>;
+  /**
+   * r21 (HITL-2, research.md R5): `unit.ts` injects this too, for the SAME reason — a durable read `workers`
+   * cannot make itself. Called only for a call to a `risky: true` tool; `undefined` means no decision
+   * recorded yet (pause), `"allow"`/`"refuse"` resolve it. Absent entirely when the unit has no risky tool in
+   * its own declared set (an unnecessary read is never made).
+   */
+  decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
 }
 /**
  * `"continue"` is declared now but not yet exercised: nothing before T023 gives a turn's checkpoint anywhere to record
  * mid-conversation progress, so today's `runTurn` always finishes synchronously within one call and returns `"done"`.
+ * r21 (HITL-2, research.md R5): `"awaiting-approval"` is the new third kind — a call to a risky tool with no
+ * recorded decision yet; `unit.ts` persists `call` on the checkpoint and pauses, never executing it blind.
  */
-export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult };
+export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 export interface WorkersApi {
   runTurn(input: TurnInput): Promise<TurnResult>;
+}
+
+// ── r21 (GATE-4/HITL-1/HITL-2/WEB-5): the five new document shapes this row adds (data-model.md §1,3,4,5) ──────────
+/** `kiln.delegation`, keyed by feature. Absent `armedAt` means never armed. */
+export interface DelegationDocData {
+  armedBy?: string;
+  armedAt?: number;
+  mergeIncluded?: boolean;
+  endedAt?: number;
+  endedReason?: "objection" | "disarmed";
+  endedBy?: string;
+}
+/** `kiln.steer`, keyed by unit id — append-only, oldest first (data-model.md §3); `delivered` is how many of
+ * `entries` have already been popped into the model's own input, so a resolved ref stays resolvable forever
+ * (the SAME append-only, never-mutated discipline `kiln.evidence`'s own `grants` array already follows). */
+export interface SteerDocData {
+  entries: { text: string; by: string; at: number }[];
+  delivered: number;
+}
+/** `kiln.risky-decision`, keyed by `${unit}:${callId}` (data-model.md §4). */
+export interface RiskyDecisionDocData {
+  tool?: string;
+  decidedBy?: string;
+  decision?: "allow" | "refuse";
+  decidedAt?: number;
+}
+/** `kiln.notify-prefs`, keyed by person (data-model.md §5). */
+export interface NotifyPrefsDocData {
+  notifyOn?: string[];
 }
 
 // ── inspection: read by a fresh reader with NO owner (data-model §7) ─────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import { openGate } from "./gate/open.ts";
 import { submitMove } from "./gate/move.ts";
 import { gateState } from "./gate/state.ts";
 import { Slots } from "./gate/slots.ts";
+import { RiskySlots } from "./tasks/risky-slots.ts";
 import { gateKinds } from "./gate/tasks.ts";
 import { makeTaskApi, shellKinds } from "./tasks/index.ts";
 import { NO_HOOKS, type Hooks } from "./hooks.ts";
@@ -27,6 +28,10 @@ import { assembleBrief } from "./walk/full-brief.ts";
 import { assembleNeeds } from "./needs/assemble.ts";
 import { evidenceCostOfGateId, requestEvidence, type EvidenceCost, type EvidenceRequestResult } from "./gate/evidence.ts";
 import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
+import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
+import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
+import { steer, type SteerOutcome } from "./tasks/steer.ts";
+import { setNotifyPrefs } from "./notify.ts";
 import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, TaskApi, WorkersApi } from "./types.ts";
 
 export interface FactoryOptions {
@@ -78,6 +83,15 @@ export interface Factory {
   requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
   /** r20 (US6, T042, BRIEF-6): KILN's own opinion, ONLY when explicitly asked — never part of `brief()`'s own output, never merged into its `evidence`. */
   askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
+  /** r21 GATE-4 (contracts/delegation.md): arm/disarm the unattended tail, read/written directly in-process. */
+  armDelegation(feature: string, specGateId: string, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome>;
+  disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
+  /** r21 HITL-1 (contracts/steering.md): a short message to a running work step. */
+  steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
+  decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
+  /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
+  setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -89,7 +103,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch() };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch() };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -140,6 +154,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     evidenceCost: (gateId) => evidenceCostOfGateId(services, gateId),
     requestEvidence: (gateId, key, requestedBy, model, workspace) => requestEvidence(services, gateId, key, requestedBy, model, workspace),
     askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
+    armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
+    disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
+    steer: (unit, text, by) => steer(services, unit, text, by),
+    decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
+    setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
     commands: makeCommandApi(services),
     serve: async () => {
       if (channel) return channel;
@@ -152,6 +171,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         evidenceCost: async (gateId) => evidenceCostOfGateId(services, gateId),
         requestEvidence: (gateId, key, requestedBy, model, workspace) => requestEvidence(services, gateId, key, requestedBy, model, workspace),
         askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
+        armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
+        disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
+        steer: (unit, text, by) => steer(services, unit, text, by),
+        decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
+        setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
       });
       return channel;
     },

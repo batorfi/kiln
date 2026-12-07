@@ -331,6 +331,73 @@ test("with no `probe` configured, the capability check is skipped entirely (most
     assert.ok(result);
   }));
 
+// ── r21 GATE-4 (research.md R1): a judge's call to submit-verdict is intercepted before the generic tool path ──
+
+test("a call to submit-verdict becomes the unit's own terminal, structured result — never run through the generic tool-execution path", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("submit-verdict", { verdict: "objection", note: "the diff does not match the spec" }),
+    });
+    // "worker" never declares submit-verdict in its own tools — intercepted regardless, proving this never
+    // depends on whether the role's own declared set happens to include it.
+    const { result, calls } = await runToCompletion(workers, baseInput({ role: "worker" }, workspace));
+    assert.equal(calls, 1, "done on the very first call — never queued as a pending tool call, never a second round");
+    assert.equal(result.verdict, "objection");
+    assert.equal(result.note, "the diff does not match the spec");
+    assert.ok(result.results.includes("the diff does not match the spec"), "the note is the result text when present");
+  }));
+
+test("submit-verdict with no note falls back to the bare verdict word as the result text", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply("submit-verdict", { verdict: "approve" }) });
+    const { result } = await runToCompletion(workers, baseInput({ role: "worker" }, workspace));
+    assert.equal(result.verdict, "approve");
+    assert.equal(result.note, undefined);
+    assert.ok(result.results.includes("approve"));
+  }));
+
+// ── r21 HITL-1 (research.md R4): a queued steering message reaches the model's next round, never mid-tool-call ──
+
+test("a steering message queued AFTER round 0 is popped exactly once and prepended as a real user-turn message in round 1", () =>
+  withWorkspace(async (workspace) => {
+    // round 0 asks fresh (nothing queued yet — the message only arrives in between, as a real person's own
+    // mid-conversation send would); round 0's own single tool call executes inline (no separate "pending"
+    // round needed for one call), so round 1 is ALSO a fresh ask — exactly where the message should land.
+    let calls = 0;
+    const steerNext = async () => (++calls === 2 ? "focus on the error path" : undefined);
+    const messagesByRound: Context["messages"][] = [];
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async (_m, context) => {
+        messagesByRound.push(context.messages);
+        return messagesByRound.length === 1 ? toolCallReply("read-file", { path: "a.txt" }) : textReply("done");
+      },
+    });
+    const first = await workers.runTurn(baseInput({ role: "worker", steerNext }, workspace));
+    assert.equal(first.kind, "continue", "round 0's own tool call executes inline; nothing left pending");
+    assert.equal(first.checkpoint.pending, undefined);
+    const second = await workers.runTurn({ ...baseInput({ role: "worker", steerNext }, workspace), checkpoint: first.checkpoint });
+    assert.equal(second.kind, "done");
+    const renderedRound0 = messagesByRound[0]!.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+    const renderedRound1 = messagesByRound[1]!.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+    assert.doesNotMatch(renderedRound0, /focus on the error path/, "nothing was queued yet when round 0 asked");
+    assert.match(renderedRound1, /focus on the error path/, "round 1 picked up what arrived in between");
+    assert.equal(calls, 2, "consulted once per fresh round, never more");
+  }));
+
+test("steerNext is never consulted mid-tool-call — only before a fresh round", () =>
+  withWorkspace(async (workspace) => {
+    let steerCalls = 0;
+    const steerNext = async () => { steerCalls += 1; return undefined; };
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => multiToolCallReply([{ name: "read-file", args: { path: "a.txt" }, id: "c1" }, { name: "read-file", args: { path: "b.txt" }, id: "c2" }]) });
+    const first = await workers.runTurn(baseInput({ role: "worker", steerNext }, workspace)); // round 0: fresh round, steerNext IS consulted once
+    assert.equal(steerCalls, 1);
+    assert.equal(first.kind, "continue");
+    await workers.runTurn({ ...baseInput({ role: "worker", steerNext }, workspace), checkpoint: first.checkpoint }); // the SECOND queued call (c2) — mid-tool-call, never consults steerNext again
+    assert.equal(steerCalls, 1, "steerNext was not called again while a pending tool call was still being drained");
+  }));
+
 function trivialLane(): LaneApi {
   const held = new Set<number>();
   return {

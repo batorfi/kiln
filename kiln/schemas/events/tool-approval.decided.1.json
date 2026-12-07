@@ -1,0 +1,37 @@
+{
+ "$id": "kiln:event:tool-approval.decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "callId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decidedBy": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decision": {
+   "enum": [
+    "allow",
+    "refuse"
+   ],
+   "type": "string"
+  },
+  "tool": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "tool",
+  "callId",
+  "decision",
+  "decidedBy"
+ ],
+ "title": "tool-approval.decided (version 1)",
+ "type": "object"
+}

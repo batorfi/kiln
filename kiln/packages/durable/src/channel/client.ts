@@ -8,6 +8,9 @@ import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
 import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
 import type { PlannerOpinion } from "../gate/opinion.ts";
+import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
+import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
+import type { SteerOutcome } from "../tasks/steer.ts";
 import { encode, type ChannelReply, type ChannelRequest } from "./protocol.ts";
 
 export const CONNECTION_LOST = "connection-lost";
@@ -42,6 +45,15 @@ export interface ChannelClient {
   requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
   /** r20 (US6, T042): KILN's own opinion, only on explicit request — throws `ChannelError` when the owner cannot be heard. */
   askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
+  /** r21 GATE-4: arm/disarm the unattended tail. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
+  armDelegation(feature: string, specGateId: string, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome>;
+  disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
+  /** r21 HITL-1: a short message to a running work step. */
+  steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
+  decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
+  /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
+  setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -147,6 +159,16 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as { status: "asked"; opinion: PlannerOpinion } | Refusal;
+    },
+    armDelegation: async (feature, specGateId, key, by, mergeIncluded) => answered(await request({ op: "delegation.arm", feature, specGateId, key, by, mergeIncluded }), (why) => refused("store-error", { detail: why })) as ArmOutcome,
+    disarmDelegation: async (feature, key, by) => answered(await request({ op: "delegation.disarm", feature, key, by }), (why) => refused("store-error", { detail: why })) as DisarmOutcome,
+    steer: async (unit, text, by) => answered(await request({ op: "unit.steer", unit, text, by }), (why) => refused("store-error", { detail: why })) as SteerOutcome,
+    decideRisky: async (unit, callId, tool, decision, decidedBy) => answered(await request({ op: "unit.decide-risky", unit, callId, tool, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as DecideRiskyOutcome,
+    setNotifyPrefs: async (person, notifyOn) => {
+      const r = await request({ op: "notify.set-prefs", person, notifyOn });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as { status: "applied" };
     },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });

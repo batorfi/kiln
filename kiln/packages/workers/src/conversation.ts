@@ -41,10 +41,15 @@ export interface UnitCheckpoint {
   toolCalls?: ToolCallLogEntry[];
   pending?: Array<{ id: string; name: string; arguments: Record<string, unknown> }>;
   round?: number;
+  /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
+  awaitingDecision?: { id: string; name: string; arguments: Record<string, unknown> };
 }
 export interface UnitResult {
   label: string;
   results: string[];
+  /** r21 (GATE-4, research.md R1) — mirrors #durable/types.ts's own field, structurally. */
+  verdict?: "approve" | "objection";
+  note?: string;
 }
 export interface TurnInput {
   unit: TaskId;
@@ -54,8 +59,12 @@ export interface TurnInput {
   inputs: ArtifactRef[];
   checkpoint: UnitCheckpoint;
   signal: AbortSignal;
+  /** r21 (HITL-1, research.md R4) — mirrors #durable/types.ts's own field, structurally. */
+  steerNext?: () => Promise<string | undefined>;
+  /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
+  decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
 }
-export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult };
+export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
 export interface InterruptionNotice {
@@ -77,6 +86,8 @@ export function requireCapability(model: Model<"openai-completions">, need: "too
 }
 
 const MAX_TOOL_ROUNDS = 4;
+/** r21 (GATE-4, research.md R1): never run through the ordinary tool-result path — its call becomes the unit's own terminal result. */
+const VERDICT_TOOL = "submit-verdict";
 const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configured (most unit tests); T033 wires the real probed value in whenever one is
 
 /** Deterministic per the spec's own test (WORK-5, FR-005): the same (unit, step) pair always yields the same id — a redone call after a kill reuses it, never mints a new one. */
@@ -98,6 +109,35 @@ function toPiTool(decl: (typeof TOOLS)[ToolName]): Tool {
 export function buildInterruptionNotice(toolCalls: readonly ToolCallLogEntry[] | undefined): InterruptionNotice | null {
   if (!toolCalls || toolCalls.length === 0) return null;
   return { lines: toolCalls.map((e) => ({ name: e.name, arguments: e.arguments, alreadyExecuted: !e.replaySafe })) };
+}
+
+/** r21 (GATE-4, research.md R1): a judge's call to `submit-verdict` is intercepted before it ever reaches the generic tool-execution path. */
+function verdictResult(role: string, priorResults: string[], args: Record<string, unknown>): TurnResult {
+  const verdict = args.verdict as "approve" | "objection";
+  const note = args.note as string | undefined;
+  return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note } };
+}
+
+/**
+ * r21 (HITL-2, research.md R5): for a `risky: true` tool with no decision yet, pauses instead of executing;
+ * `decisionFor` is `unit.ts`'s own durable read (`workers` cannot read `kiln.risky-decision` itself). A
+ * refused call never executes — the model is told plainly, never told it ran.
+ */
+async function executeOrPause(
+  decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
+  call: { id: string; name: string; arguments: Record<string, unknown> },
+  workspace: string,
+  round: number,
+  decisionFor: TurnInput["decisionFor"],
+): Promise<ToolCallLogEntry | "pause"> {
+  let allowed = true;
+  if (decl.risky) {
+    const decision = await decisionFor?.(call.id);
+    if (!decision) return "pause";
+    allowed = decision === "allow";
+  }
+  const res = allowed ? await decl.run(call.arguments, { workspace }) : { content: "refused by a person before it ran", isError: true };
+  return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
 
 function renderInterruptionNotice(notice: InterruptionNotice): Message {
@@ -210,15 +250,28 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const timeoutMs = config.timeoutMsOverride ?? bound.timeoutMs;
       const priorResults = (input.checkpoint.toolCalls ?? []).map((e) => `${e.name}: ${e.result}`);
 
+      // 0) resuming after a risky-call decision landed (research.md R5) — the SAME call, never a fresh one.
+      if (input.checkpoint.awaitingDecision) {
+        const call = input.checkpoint.awaitingDecision;
+        const decl = toolDecls.find((d) => d.name === call.name);
+        if (!decl) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
+        const resolved = await executeOrPause(decl, call, input.workspace, input.checkpoint.round ?? 0, input.decisionFor);
+        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: input.checkpoint, call };
+        const { awaitingDecision: _drop, ...rest } = input.checkpoint;
+        return { kind: "continue", checkpoint: { ...rest, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved] } };
+      }
+
       // 1) a tool call the model already asked for, not yet run — execute exactly one, commit, return. No model call here.
       const pending = input.checkpoint.pending ?? [];
       if (pending.length > 0) {
         const [next, ...rest] = pending;
+        if (next.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, next.arguments);
         const decl = toolDecls.find((d) => d.name === next.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${next.name}", which is not in "${input.role}"'s declared tools`);
-        const res = await decl.run(next.arguments as never, { workspace: input.workspace });
-        const entry: ToolCallLogEntry = { id: next.id, name: next.name, arguments: next.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round: input.checkpoint.round ?? 0 };
-        return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), entry], pending: rest.length > 0 ? rest : undefined } };
+        const round = input.checkpoint.round ?? 0;
+        const resolved = await executeOrPause(decl, next, input.workspace, round, input.decisionFor);
+        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
+        return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
 
       // 2) nothing pending: ask the model for a fresh round, bounded so a model that never stops calling tools cannot loop forever.
@@ -227,6 +280,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
       const piTools = toolDecls.map(toPiTool);
       const messages = buildMessages(input);
+      // r21 (HITL-1, research.md R4): a queued steering message is popped and prepended as a real user-turn
+      // message, exactly once, before the model's next round — never mid-tool-call (branches 0/1 above never reach here).
+      const steer = await input.steerNext?.();
+      if (steer) messages.push({ role: "user", content: steer, timestamp: Date.now() });
       const requestId = requestIdFor(input.unit, input.checkpoint.done, round);
       const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools);
       const calls = reply.content.filter(isToolCall);
@@ -236,12 +293,14 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
 
       const [first, ...rest] = calls;
+      if (first.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, first.arguments);
       const decl = toolDecls.find((d) => d.name === first.name);
       if (!decl) throw new UnknownToolCallError(`the model called "${first.name}", which is not in "${input.role}"'s declared tools`);
-      const res = await decl.run(first.arguments as never, { workspace: input.workspace });
-      const entry: ToolCallLogEntry = { id: first.id, name: first.name, arguments: first.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
-      return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), entry], pending: newPending, round } };
+      const call = { id: first.id, name: first.name, arguments: first.arguments };
+      const resolved = await executeOrPause(decl, call, input.workspace, round, input.decisionFor);
+      if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
+      return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },
   };
 }

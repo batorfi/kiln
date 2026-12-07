@@ -11,12 +11,13 @@ import { laneEntries } from "./lane.ts";
 import { recordEntries } from "./record.ts";
 import { roadmapEntries } from "./roadmap.ts";
 import { systemEntries } from "./system.ts";
+import { toolApprovalEntries } from "./tool-approval.ts";
 import { unitEntries } from "./unit.ts";
 import { walkEntries } from "./walk.ts";
 
 export type { CatalogEntry, JsonSchema } from "./builder.ts";
 
-const all: CatalogEntry[] = [...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries];
+const all: CatalogEntry[] = [...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...toolApprovalEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries];
 
 export const catalog: ReadonlyMap<string, CatalogEntry> = new Map(all.map((e) => [e.type, e]));
 export const catalogEntry = (type: string): CatalogEntry | undefined => catalog.get(type);
