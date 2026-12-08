@@ -19,6 +19,7 @@
 import { openStore } from "./library/open.ts";
 import { NO_HOOKS } from "./hooks.ts";
 import { Slots } from "./gate/slots.ts";
+import { RiskySlots } from "./tasks/risky-slots.ts";
 import { Watch } from "./walk/watch.ts";
 import { runCommand } from "./commands.ts";
 import type { Services } from "./services.ts";
@@ -34,7 +35,7 @@ export interface AdminWriter {
  * a live `kiln owner` process on the same store (a second SQLite connection, not a second scheduler). */
 export async function openAdminWriter(dir: string): Promise<AdminWriter> {
   const store = await openStore({ dir, kinds: [], now: Date.now });
-  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), watch: new Watch() };
+  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), riskySlots: new RiskySlots(), watch: new Watch() };
   return {
     run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor),
     close: () => store.close(),

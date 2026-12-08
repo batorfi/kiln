@@ -33,17 +33,25 @@ export function findForbiddenKey(value: unknown, path = "data"): { key: string; 
 export type RefLocator =
   | { kind: "move"; gateId: string }
   | { kind: "feature-move"; feature: string; key: string }
-  | { kind: "triage"; feature: string };
+  | { kind: "triage"; feature: string }
+  // r21 (HITL-1, data-model.md §3): a steering message, keyed by the unit's own id and its stable, append-only
+  // index in `kiln.steer`'s `entries` array — never removed, so a resolved ref stays resolvable forever.
+  | { kind: "steer"; unit: number; index: number };
 
-/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` */
+/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` · `unit:<id>/steer#<index>` */
 export function refString(r: RefLocator): string {
-  return r.kind === "move" ? `move:${r.gateId}#note` : r.kind === "feature-move" ? `walk:${r.feature}/moves/${r.key}#note` : `row:${r.feature}#triage.reasoning`;
+  if (r.kind === "move") return `move:${r.gateId}#note`;
+  if (r.kind === "feature-move") return `walk:${r.feature}/moves/${r.key}#note`;
+  if (r.kind === "steer") return `unit:${r.unit}/steer#${r.index}`;
+  return `row:${r.feature}#triage.reasoning`;
 }
 export function parseRef(s: string): RefLocator | null {
   let m = /^move:(.+)#note$/.exec(s);
   if (m) return { kind: "move", gateId: m[1] };
   m = /^walk:([^/]+)\/moves\/(.+)#note$/.exec(s);
   if (m) return { kind: "feature-move", feature: m[1], key: m[2] };
+  m = /^unit:(\d+)\/steer#(\d+)$/.exec(s);
+  if (m) return { kind: "steer", unit: Number(m[1]), index: Number(m[2]) };
   m = /^row:(.+)#triage\.reasoning$/.exec(s);
   if (m) return { kind: "triage", feature: m[1] };
   return null;

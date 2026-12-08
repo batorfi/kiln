@@ -7,6 +7,10 @@ import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
 import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
 import type { PlannerOpinion } from "../gate/opinion.ts";
+// r21 (GATE-4/HITL-1/HITL-2/WEB-5): the five new ops this row adds to the owner's channel.
+import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
+import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
+import type { SteerOutcome } from "../tasks/steer.ts";
 
 export type ChannelRequest =
   | { id: number; op: "ping" }
@@ -33,14 +37,23 @@ export type ChannelRequest =
   | { id: number; op: "evidence.cost"; gateId: string }
   | { id: number; op: "evidence.request"; gateId: string; key: Key; requestedBy: string; model: string; workspace: string }
   // r20 (US6, T042, BRIEF-6): KILN's own opinion, only on explicit request — never part of `gate.brief`'s own result.
-  | { id: number; op: "gate.opinion"; gateId: string; key: Key; model: string; workspace: string };
-export type ChannelResult = { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | Refusal | JSON | null;
+  | { id: number; op: "gate.opinion"; gateId: string; key: Key; model: string; workspace: string }
+  // r21 GATE-4 (contracts/delegation.md): arm/disarm the unattended tail.
+  | { id: number; op: "delegation.arm"; feature: string; specGateId: string; key: Key; by: string; mergeIncluded: boolean }
+  | { id: number; op: "delegation.disarm"; feature: string; key: Key; by: string }
+  // r21 HITL-1 (contracts/steering.md): a short message to a running work step.
+  | { id: number; op: "unit.steer"; unit: number; text: string; by: string }
+  // r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call.
+  | { id: number; op: "unit.decide-risky"; unit: number; callId: string; tool: string; decision: "allow" | "refuse"; decidedBy: string }
+  // r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference.
+  | { id: number; op: "notify.set-prefs"; person: string; notifyOn: string[] };
+export type ChannelResult = { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion"];
+const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "unit.steer", "unit.decide-risky", "notify.set-prefs"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

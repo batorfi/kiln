@@ -8,6 +8,11 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln gate brief --store <dir> --gate <id>  (r20: the full ten-part brief, as readable text)
        kiln gate evidence --store <dir> --gate <id> --key <k> --by <actor> --model <model> --workspace <dir>  (r20: request more evidence — additive, costed, policy-bound)
        kiln gate opinion --store <dir> --gate <id> --key <k> --model <model> --workspace <dir>  (r20: KILN's own opinion, only on explicit request — never a recommendation inside the brief)
+       kiln gate delegate arm --store <dir> --feature <f> --spec-gate <gateId> --key <k> --by <actor> [--merge-included true|false]  (r21: arm the unattended tail — only at the Specification gate, by the SAME person who just approved it)
+       kiln gate delegate disarm --store <dir> --feature <f> --key <k> --by <actor>  (r21: voluntarily end an armed, not-yet-objected-to delegation)
+       kiln unit steer --store <dir> --unit <id> --text <text> --by <actor>  (r21: a short message to a running work step — never a judge)
+       kiln unit decide-risky --store <dir> --unit <id> --call <callId> --tool <tool> --decision allow|refuse --by <actor>  (r21: allow or refuse one waiting risky tool call)
+       kiln notify set --store <dir> --person <actor> --gates <key,key,…>  (r21: which gate kinds should actively notify this person — information only)
        kiln needs --store <dir> [--order default|oldest-first|teammates-first|by-factory]  (r20: Needs you — waiting on you, suggestions, worth knowing)
        kiln status --store <dir>  (r20: the same workshop/factory projection the browser's live view shows)
        kiln feature admit --store <dir> --key <k> --feature <f> --walk <file.json>

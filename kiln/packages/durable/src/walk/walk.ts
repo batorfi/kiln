@@ -8,6 +8,7 @@
 import { applicability, cap as capOf, flowOf, targetsOf, triage as triageOf, triageProposal } from "#contracts/flow/index.ts";
 import type { Applicability, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
+import { tryAutoApprove } from "../gate/delegation.ts";
 import { openGate } from "../gate/open.ts";
 import type { MoveDocData } from "../gate/documents.ts";
 import { appendEvent } from "../record/append.ts";
@@ -158,13 +159,19 @@ async function consumePending(s: Services, feature: string, w: WalkState, run: R
 
 // ── work: the scripted units of the cursor gate's next round, one at a time ──────────────────────────────────────────────────────────────────
 export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, run: Run): Promise<void> {
-  const { w, todo, unitId } = task.checkpoint;
+  const { todo, unitId } = task.checkpoint;
+  let w = task.checkpoint.w;
   if (unitId !== undefined) {
     const [o] = await run.outcomes([unitId]);
     if (o.status !== "completed") {
       await run.commit(() => ({ status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}` } }));
       return;
     }
+    // r21 (GATE-4, research.md R1): a real judge unit's own structured verdict, captured the moment it settles —
+    // the ONE place this fact exists (the committed event carries no result data at all). Overwrites whatever
+    // was there before; absent for every non-judge or scripted unit, exactly as before this row.
+    const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
+    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note } };
   }
   const flow = FLOW();
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
@@ -245,7 +252,21 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     throw new Error(`gate ${gateId} could not be opened: ${opened.reason} ${opened.detail ?? ""}`);
   }
   await s.hooks.at("walk.gate-opened");
-  await run.commit(() => ({ status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] }));
+  // r21 (GATE-4, research.md R2): synchronous, right here — before the walk itself ever yields past this
+  // point, so nothing else can have observed this gate as open-and-undecided yet. A no-op when no delegation
+  // is armed, this gate isn't in its scope, or the judge hasn't yet produced a verdict this round.
+  await tryAutoApprove(s, feature, gateId, gate, opened.gate.briefRef, w.lastVerdict);
+  const judged = flow.gates.find((x) => x.key === gate)?.judge !== undefined;
+  await run.commit(async (tx) => {
+    // r21 T013: mirrored into `kiln.walk` only for a judged gate — the same scope `tryAutoApprove` just
+    // used above, so a stateless brief read (full-brief.ts) can show the real verdict with no staleness
+    // risk beyond the one already accepted for delegation itself (doc.ts's own comment on this field).
+    if (judged) {
+      const wd = await walkDoc(tx, feature);
+      wd.lastVerdict = w.lastVerdict ?? null;
+    }
+    return { status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] };
+  });
 }
 
 // ── decide (woken: the gate's task ended): the STORED record says how — a person's move, or a feature-level withdrawal ─────────────────────────────────────────────────────────────────────────────

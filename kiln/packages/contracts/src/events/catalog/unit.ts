@@ -1,8 +1,12 @@
 // Unit events (r15, research R11): a unit is the smallest piece of scripted or real work. `owner` is "factory" or "task:<id>" of the task that created it.
-import { entry, int, intOrNull, nonEmpty, obj, str, type CatalogEntry } from "./builder.ts";
+import { contentPair, entry, int, intOrNull, nonEmpty, obj, str, type CatalogEntry } from "./builder.ts";
 import type { Event, Ctx } from "../types.ts";
 
 const unit = obj({ unit: int, label: str, owner: nonEmpty });
+
+// r21 (HITL-1, data-model.md §3, contracts/steering.md): the steering message's own text is never embedded
+// directly in the event — a ref+digest pair, the SAME convention a corrective move's `note` already uses.
+const unitSteered = obj({ unit: int, by: nonEmpty, ...contentPair("text") }, ["unit", "by", "textRef", "textDigest"]);
 
 // r17 T050 (research R13): `unit.started` moves to schema version 2 — `roleVersion: int | null`, required.
 // `null` only for an upcasted pre-r17 version-1 event (no role version to name); a real integer on every
@@ -30,4 +34,5 @@ const unitStarted: CatalogEntry = {
 export const unitEntries: CatalogEntry[] = [
   ...["unit.queued", "unit.settled", "unit.failed", "unit.aborted"].map((t) => entry(t, unit, t !== "unit.failed")), // unit.failed is catalogued, not emitted: the library writes a failed unit's end, outside any commit of ours
   unitStarted,
+  entry("unit.steered", unitSteered),
 ];

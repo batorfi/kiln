@@ -12,6 +12,7 @@ import { collect, fromReader, interimView, readRun } from "../record/read.ts";
 import type { Services } from "../services.ts";
 import type { GateId, JSON } from "../types.ts";
 import { charterVersion, designSystemVersion } from "./charter-version.ts";
+import type { WalkDoc } from "./doc.ts";
 
 const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 const roundOf = (gateId: GateId): number => Number(String(gateId).split(":").pop());
@@ -156,7 +157,13 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     yardstick.designSystem = dv ? ({ id: dv.id, version: dv.version } as unknown as JSON) : "not yet available";
   }
 
-  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, granted: evidenceGrants as unknown as JSON };
+  // r21 T013: the real judge's own structured verdict for THIS round (GATE-4, research.md R1) — a SEPARATE
+  // fact from `fix.verdicts` above (Verification's own scripted, bounded mitigation rounds, unchanged by
+  // this row on purpose; see tasks.md T011). `null` for an unjudged gate, or when no real conversation has
+  // produced one yet (most gates today) — never fabricated. Read from `kiln.walk`'s own doc, the one durable
+  // mirror of `WalkState.lastVerdict` a stateless brief read can see at all (walk/walk.ts's `open()`).
+  const judgeVerdict = def.judge ? ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.lastVerdict ?? null) : null;
+  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,

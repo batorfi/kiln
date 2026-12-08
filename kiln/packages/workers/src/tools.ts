@@ -19,9 +19,11 @@ export interface ToolDecl {
   name: ToolName;
   /** Declared once, read from this field — never inferred from the tool's name or from what a given call happened to do (FR-010). */
   replaySafe: boolean;
+  /** r21 (HITL-2): declared once per tool, never per call — read straight through from `contracts/tools.ts`. */
+  risky: boolean;
   /** JSON Schema for the tool's arguments, passed to `pi-ai`'s `Tool` declaration (T018). */
   schema: Record<string, unknown>;
-  run(args: { path: string; content?: string }, ctx: { workspace: string }): Promise<ToolResult>;
+  run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<ToolResult>;
 }
 
 export class WorkspaceEscapeError extends Error {
@@ -41,9 +43,10 @@ function resolveInWorkspace(workspace: string, path: string): string {
 const readFileTool: ToolDecl = {
   name: "read-file",
   replaySafe: TOOL_DECLS["read-file"].replaySafe,
+  risky: TOOL_DECLS["read-file"].risky,
   schema: TOOL_DECLS["read-file"].schema,
   async run(args, ctx) {
-    const abs = resolveInWorkspace(ctx.workspace, args.path);
+    const abs = resolveInWorkspace(ctx.workspace, args.path as string);
     try {
       return { content: await readFile(abs, "utf8"), isError: false };
     } catch (e) {
@@ -55,11 +58,12 @@ const readFileTool: ToolDecl = {
 const writeFileTool: ToolDecl = {
   name: "write-file",
   replaySafe: TOOL_DECLS["write-file"].replaySafe,
+  risky: TOOL_DECLS["write-file"].risky,
   schema: TOOL_DECLS["write-file"].schema,
   async run(args, ctx) {
-    const abs = resolveInWorkspace(ctx.workspace, args.path);
+    const abs = resolveInWorkspace(ctx.workspace, args.path as string);
     try {
-      await writeFile(abs, args.content ?? "", "utf8");
+      await writeFile(abs, (args.content as string) ?? "", "utf8");
       return { content: `wrote ${abs}`, isError: false };
     } catch (e) {
       return { content: `write-file failed: ${(e as Error).message}`, isError: true };
@@ -67,7 +71,23 @@ const writeFileTool: ToolDecl = {
   },
 };
 
+// r21 (GATE-4, research.md R1): the judge's own structured verdict. `conversation.ts`'s `runTurn` intercepts a
+// call to THIS tool before it ever reaches the generic run-and-continue path (it becomes the unit's own
+// terminal result instead) — `run()` here exists only so the tool is a complete, declared, schema-checked
+// citizen like any other (config-roster's own per-role tool resolution, `kiln check` style scans), never
+// actually invoked in the normal control flow.
+const submitVerdictTool: ToolDecl = {
+  name: "submit-verdict",
+  replaySafe: TOOL_DECLS["submit-verdict"].replaySafe,
+  risky: TOOL_DECLS["submit-verdict"].risky,
+  schema: TOOL_DECLS["submit-verdict"].schema,
+  async run(args) {
+    return { content: JSON.stringify({ verdict: args.verdict, note: args.note }), isError: false };
+  },
+};
+
 export const TOOLS: Readonly<Record<ToolName, ToolDecl>> = Object.freeze({
   "read-file": readFileTool,
   "write-file": writeFileTool,
+  "submit-verdict": submitVerdictTool,
 });

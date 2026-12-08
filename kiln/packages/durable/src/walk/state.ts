@@ -44,6 +44,14 @@ export interface WalkState {
   fix: { used: number; ix: number; verdicts: ("pass" | "fail")[]; personRejected: boolean };
   /** Units to run before the cursor's own (the build step after a reject or restart). */
   prelude: string[];
+  /** r21 (GATE-4, research.md R1): the most recently completed judge unit's own structured verdict for the
+   * CURRENT cursor's round — set the moment that unit settles (`walk.ts`'s `work()`), read once by `open()`'s
+   * own delegation check immediately afterward, for a gate whose flow definition names a judge at all (an
+   * unjudged gate's auto-cross never reads this field). Known limitation, documented rather than engineered
+   * around (notes.md): a re-crossed gate with no judge step in between could see a stale value from an
+   * earlier round — out of scope for this row's own MVP path, where a judged gate's judge always runs
+   * immediately before its own `open()`. */
+  lastVerdict?: { verdict: "approve" | "objection"; note?: string };
 }
 
 export const pinsOf = (p: PinnedState): Pins => ({

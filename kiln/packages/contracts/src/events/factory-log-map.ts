@@ -27,4 +27,5 @@ export const FACTORY_LOG_MAP: Readonly<Record<string, LogRecordType | null>> = {
   "config.changed": null, "agent.version-changed": null, // r17 Phase 7: a config/role-file edit is a config fact too, same reasoning as model.checked above
   "director.draft-created": null, "director.draft-checked": null, "director.proposal-decided": null, // r18: a planner's draft and its checked outcome, and a person's decision on a proposal, are none of the first program's log vocabulary (no transition/decision/cost it names) — same reasoning as model.checked above
   "gate.evidence-requested": null, "gate.evidence-granted": null, // r20: "more evidence" is additive context for a brief, none of the first program's log vocabulary (no transition/decision/cost it names) — same reasoning as model.checked above
+  "delegation.ended": null, "unit.steered": null, "tool-approval.requested": null, "tool-approval.decided": null, // r21: none of these is a gate's own transition/decision/cost — same reasoning as model.checked above; "delegation.armed" above stays the one pre-delegation line this table has always carried
 };

@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:delegation.ended/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "reason": {
+   "enum": [
+    "objection",
+    "disarmed"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "reason",
+  "by"
+ ],
+ "title": "delegation.ended (version 1)",
+ "type": "object"
+}

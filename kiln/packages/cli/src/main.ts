@@ -27,6 +27,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r20 (DIR-6/WEB-6): `kiln needs` and `kiln status` — the same channel-only discipline as owner/gate/feature above.
   if (command === "needs") return import("./needs-commands.ts").then((m) => m.needsCommand(rest));
   if (command === "status") return import("./needs-commands.ts").then((m) => m.statusCommand(rest));
+  // r21 (HITL-1/HITL-2/WEB-5): `kiln unit steer|decide-risky` and `kiln notify set` — same channel-only discipline.
+  if (command === "unit") return import("./unit-commands.ts").then((m) => m.unitCommand(rest[0], rest.slice(1)));
+  if (command === "notify") return import("./notify-commands.ts").then((m) => m.notifyCommand(rest[0], rest.slice(1)));
   // r18: `kiln director accept|reject` needs the owner channel; `ask-draft`/`ask` need durable's offline
   // reader — none of the four is reachable from bare `kiln check`, same reasoning as owner/gate/feature above.
   if (command === "director") return import("./director-commands.ts").then((m) => m.directorCommand(rest[0], rest.slice(1)));

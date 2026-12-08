@@ -32,10 +32,14 @@
 // uncaught phase error into the task's own `unit.failed` outcome (unit-events.ts) — never a gate, never a clock
 // (constitution V, FR-008): only this ONE step fails, and the gate it belonged to is left exactly as any other
 // failed step leaves it, waiting for a person.
+import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
+import { correlationOfTask } from "../record/runs.ts";
+import { decisionForCall, waitForDecision } from "./risky-slots.ts";
+import { popSteer } from "./steer.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
-import type { ArtifactRef, UnitCheckpoint, UnitResult } from "../types.ts";
+import type { ArtifactRef, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
 import type { UnitSpec } from "./validate.ts";
 
 export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitResult> {
@@ -77,12 +81,45 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
           if (role) {
             // the real generation and any tool calls it makes — all of it, this row's own scope (T018/T019): a
             // kill mid-generation redoing this whole call is exactly the gap US2 (T023-T027) closes next
-            const turn = await s.workers!.runTurn({
-              unit: task.id, role, model: model!, workspace: workspace!,
-              inputs: (inputs ?? []).map((ref): ArtifactRef => ({ ref })),
-              checkpoint: task.checkpoint, signal: run.signal,
-            });
-            if (run.signal.aborted) return; // the factory is closing: nothing is committed
+            // r21 (HITL-1/HITL-2, research.md R4/R5): `steerNext`/`decisionFor` are durable reads `workers`
+            // cannot make itself (it cannot import durable) — injected here, the SAME shape `probe`/`complete`
+            // already use. A loop, not a single call: `"awaiting-approval"` pauses (never executing the call
+            // blind), waits in-memory for a delivered decision, then re-asks with the SAME checkpoint, which
+            // `runTurn`'s own branch 0 resolves without ever re-proposing a fresh call.
+            let checkpoint = task.checkpoint;
+            let turn: TurnResult;
+            for (;;) {
+              turn = await s.workers!.runTurn({
+                unit: task.id, role, model: model!, workspace: workspace!,
+                inputs: (inputs ?? []).map((ref): ArtifactRef => ({ ref })),
+                checkpoint, signal: run.signal,
+                steerNext: () => popSteer(s, task.id),
+                decisionFor: (callId) => decisionForCall(s, task.id, callId),
+              });
+              if (run.signal.aborted) return; // the factory is closing: nothing is committed
+              if (turn.kind !== "awaiting-approval") break;
+              const freshPause = checkpoint.awaitingDecision === undefined; // false only on a restart resuming the SAME still-waiting call
+              checkpoint = turn.checkpoint;
+              if (freshPause) {
+                await run.commit(async (tx) => {
+                  const correlation = await correlationOfTask(tx, (await tx.task(task.id))?.owner ?? null);
+                  await appendEvent(tx, { type: "tool-approval.requested", subject: `unit:${task.id}`, at: s.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, correlation, data: { unit: task.id, tool: turn.call.name, callId: turn.call.id } });
+                  return { status: "running", checkpoint };
+                });
+              }
+              // a gate never holds the lane while it waits on a person; the same discipline applies here —
+              // this could be a long wait, and the model is not running during it.
+              if (held) {
+                await s.lane!.release(task.id);
+                held = false;
+              }
+              await waitForDecision(s, task.id, turn.call.id, run.signal);
+              if (run.signal.aborted) return;
+              if (needsLane) {
+                await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}/risky-resume` });
+                held = true;
+              }
+            }
             await s.hooks.at("unit.step-after-work"); // the work is done and NOT yet recorded: a kill here redoes it
             if (turn.kind === "done") await s.hooks.at("unit.pre-result-commit"); // r16 T026: the generation is finished, its result not yet committed
             await run.commit(async (tx) => {

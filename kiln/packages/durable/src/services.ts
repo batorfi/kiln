@@ -1,5 +1,6 @@
 // What the task kinds and the APIs share inside one open factory. The store is attached after it opens; task handlers read it at run time (after open), never at definition time.
 import type { Slots } from "./gate/slots.ts";
+import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
@@ -13,6 +14,8 @@ export interface Services {
   ready: boolean;
   /** The owner-level wait slots of the gates' decision steps (memory by design, research R2). */
   slots: Slots;
+  /** r21 (HITL-2, research.md R5): the SAME register-wait-deliver idiom as `slots`, keyed by (unit, callId), for a risky tool call paused on a person's decision. */
+  riskySlots: RiskySlots;
   /** The lane port, injected by whoever composes the factory (durable cannot import lane). */
   lane?: LaneApi;
   /** r16 T019: the workers port, injected by whoever composes the factory (durable cannot import workers). A unit with no `role` never reads this — the scripted stand-in is unaffected. */

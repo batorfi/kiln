@@ -25,21 +25,35 @@ interface ConnectionState {
   pending: Event[];
 }
 
-function writeEvent(res: ServerResponse, e: Event): void {
-  res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+function writeEvent(res: ServerResponse, e: Event, notifyWorthy: boolean): void {
+  // r21 (WEB-5, contracts/notifications.md): a transient delivery mark, never a second copy of the record —
+  // the committed event itself is untouched; only this ONE push over the wire carries the extra field.
+  const payload = notifyWorthy ? { ...e, notifyWorthy: true } : e;
+  res.write(`id: ${e.seq}\ndata: ${JSON.stringify(payload)}\n\n`);
 }
 
 function serializeModel(model: ReadModel): unknown {
   return workshopStatusOf(model);
 }
 
-export function makeSseHub(model: ReadModel, storeDir: string): SseHub {
+export function makeSseHub(model: ReadModel, storeDir: string, notifyWorthy?: (gateKey: string) => boolean): SseHub {
   const connections = new Map<ServerResponse, ConnectionState>();
+
+  // Plain and synchronous ON PURPOSE (research.md R6 note, refined during implementation): an async lookup
+  // here would race `broadcast`'s own strict seq-ascending write order across the events of one batch — the
+  // SAME ordering guarantee replay/de-dup depends on. The caller (`gate-commands.ts`) keeps this in-memory
+  // and current, updated synchronously the moment a preference actually changes — never a durable read on
+  // this hot path, never stale beyond that same tick.
+  function isNotifyWorthy(e: Event): boolean {
+    if (!notifyWorthy || e.type !== "gate.opened") return false;
+    const gateKey = (e.data as { gateKey?: unknown } | null)?.gateKey;
+    return typeof gateKey === "string" && notifyWorthy(gateKey);
+  }
 
   function writeOnce(res: ServerResponse, state: ConnectionState, e: Event): void {
     if (e.seq <= state.lastSeq) return; // already delivered via replay or an earlier broadcast — never twice
     state.lastSeq = e.seq;
-    writeEvent(res, e);
+    writeEvent(res, e, isNotifyWorthy(e));
   }
 
   return {

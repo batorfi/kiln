@@ -55,6 +55,10 @@ export const EXAMPLES: Record<string, unknown> = {
   "director.draft-created": { draftId: "d1", kind: "work-plan", unit: "9", tier: "strongest", draftRef: `draft:${D64}`, draftDigest: D64 },
   "director.draft-checked": { draftId: "d1", result: "pass", faultCodes: [], faultsRef: `kiln.draft:d1#checked.faults`, faultsDigest: D64 },
   "director.proposal-decided": { proposalId: "d1:0", draftId: "d1", decision: "accepted", decidedBy: "human@batorfi" },
+  "delegation.ended": { reason: "objection", by: "6-review" },
+  "unit.steered": { unit: 9, by: "human@batorfi", textRef: "unit:9/steer#1", textDigest: D64 },
+  "tool-approval.requested": { unit: 9, tool: "bench-risky", callId: "call_1" },
+  "tool-approval.decided": { unit: 9, tool: "bench-risky", callId: "call_1", decision: "allow", decidedBy: "human@batorfi" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

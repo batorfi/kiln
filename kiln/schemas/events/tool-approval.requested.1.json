@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:tool-approval.requested/1",
+ "additionalProperties": false,
+ "properties": {
+  "callId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "tool": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "tool",
+  "callId"
+ ],
+ "title": "tool-approval.requested (version 1)",
+ "type": "object"
+}

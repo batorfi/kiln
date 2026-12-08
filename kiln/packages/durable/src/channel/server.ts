@@ -11,6 +11,9 @@ import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
 import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
 import type { PlannerOpinion } from "../gate/opinion.ts";
+import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
+import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
+import type { SteerOutcome } from "../tasks/steer.ts";
 import { MAX_LINE, encode, parseRequest, type ChannelReply } from "./protocol.ts";
 
 export interface ChannelHandlers {
@@ -34,6 +37,15 @@ export interface ChannelHandlers {
   requestEvidence(gateId: string, key: Key, requestedBy: string, model: string, workspace: string): Promise<CommandOutcome<EvidenceRequestResult>>;
   /** r20 (US6, T042): KILN's own opinion, only on explicit request. */
   askOpinion(gateId: string, key: Key, model: string, workspace: string): Promise<{ status: "asked"; opinion: PlannerOpinion } | Refusal>;
+  /** r21 GATE-4: arm/disarm the unattended tail. */
+  armDelegation(feature: string, specGateId: string, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome>;
+  disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
+  /** r21 HITL-1: a short message to a running work step. */
+  steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
+  decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
+  /** r21 WEB-5: a person's own per-gate-kind notification preference. */
+  setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -74,6 +86,11 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "evidence.cost": return send({ id: req.id, ok: true, result: await handlers.evidenceCost(req.gateId) });
           case "evidence.request": return send({ id: req.id, ok: true, result: await handlers.requestEvidence(req.gateId, req.key, req.requestedBy, req.model, req.workspace) });
           case "gate.opinion": return send({ id: req.id, ok: true, result: await handlers.askOpinion(req.gateId, req.key, req.model, req.workspace) });
+          case "delegation.arm": return send({ id: req.id, ok: true, result: await handlers.armDelegation(req.feature, req.specGateId, req.key, req.by, req.mergeIncluded) });
+          case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
+          case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });
+          case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });
+          case "notify.set-prefs": return send({ id: req.id, ok: true, result: await handlers.setNotifyPrefs(req.person, req.notifyOn) });
         }
       } catch (e) {
         send({ id: req.id, ok: false, error: `owner error: ${(e as Error).message}` });

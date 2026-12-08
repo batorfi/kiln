@@ -316,3 +316,54 @@ test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a c
   assert.equal(outcome.reason, "invalid-move");
   assert.match(outcome.detail, /model not allowed by policy/, "a refusal naming the policy stop by name, not a silent no-op (FR-018)");
 });
+
+test("r21 T041 (a dedicated security pass): all five new state-changing routes refuse a cookie-only secret, and none accepts a client-supplied actor field", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k21sec-"));
+  const store = join(dir, "s");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  // the SAME CSRF rule every other state-changing route gets, structurally (http.ts derives `stateChanging`
+  // from the HTTP method alone, never a per-route list) — proven directly for each of this row's own routes,
+  // not just assumed from the general mechanism.
+  const routes: Array<{ path: string; body: Record<string, unknown> }> = [
+    { path: "/gate/delegate/arm", body: { feature: "nope", specGateId: "gate:nope:3-spec:1", key: "k", by: "human@attacker" } },
+    { path: "/gate/delegate/disarm", body: { feature: "nope", key: "k", by: "human@attacker" } },
+    { path: "/unit/steer", body: { unit: 999, text: "hi", by: "human@attacker" } },
+    { path: "/unit/decide-risky", body: { unit: 999, callId: "c1", tool: "t", decision: "allow", by: "human@attacker" } },
+    { path: "/notify/set-prefs", body: { notifyOn: ["6-review"], by: "human@attacker" } },
+  ];
+  for (const r of routes) {
+    const cookieOnly = await rawPost(port, r.path, r.body, { cookie: `kiln_secret=${secret}` });
+    assert.equal(cookieOnly.status, 403, r.path);
+  }
+
+  // none of the five routes' own body types even declare an actor-shaped field at all (confirmed by reading
+  // gate-commands.ts directly) — so "a client-supplied actor is never reachable" is proven the same way r20's
+  // own T049 proved it for /gate/evidence: the extra `by` field above is simply never parsed, and the
+  // resulting record names the session-derived actor regardless. Demonstrated concretely for arm/disarm,
+  // the one pair of these five routes with its own actor-shaped outcome field to check.
+  const brief = join(dir, "brief.json");
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
+  const openResult = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:sec:3-spec:1", "--gate-key", "3-spec", "--flow", "v2", "--brief", brief, "--by", "factory"]));
+  assert.equal(openResult.status, "opened");
+  const briefText = await kiln(["gate", "brief", "--store", store, "--gate", "gate:sec:3-spec:1"]);
+  const sv = /^state-version: (.+)$/m.exec(briefText.stdout)?.[1];
+  assert.ok(sv, briefText.stdout);
+  const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", "human@web", "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
+  assert.equal(approved.status, "committed", JSON.stringify(approved));
+
+  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  assert.equal(armed.status, 200);
+  const armedOut = JSON.parse(armed.body);
+  assert.equal(armedOut.status, "applied");
+  assert.equal(armedOut.armedBy, "human@web", "the SESSION-derived actor armed it, never the attacker-supplied body field");
+
+  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  assert.equal(disarmed.status, 200);
+  assert.equal(JSON.parse(disarmed.body).status, "applied");
+});

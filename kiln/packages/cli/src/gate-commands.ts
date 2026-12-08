@@ -42,7 +42,13 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
 }
 
 function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
-  const sseHub = makeSseHub(model, storeDir);
+  // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
+  // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
+  // refined during implementation: an async durable read there would race the strict seq-ascending write
+  // order a batch's own events require). Resets empty across an owner restart — a real, acknowledged limit,
+  // not a lost preference: the durable `kiln.notify-prefs` document itself is unaffected.
+  const notifySet = new Set<string>();
+  const sseHub = makeSseHub(model, storeDir, (gateKey) => notifySet.has(gateKey));
   const indexHtml = readFileSync(INDEX_HTML_PATH, "utf8");
   const routes: Route[] = [
     { path: "/", handle: (_req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(indexHtml); } },
@@ -141,6 +147,88 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
+    {
+      // r21 GATE-4 (contracts/delegation.md): arm the unattended tail. `by` is session-derived like every
+      // other decider field on this front door — never a client-supplied value.
+      path: "/gate/delegate/arm",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { feature?: string; specGateId?: string; key?: string; mergeIncluded?: boolean };
+        if (typeof b.feature !== "string" || typeof b.specGateId !== "string" || typeof b.key !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature, specGateId and key are required" }));
+          return;
+        }
+        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, WEB_OPERATOR, b.mergeIncluded === true);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      path: "/gate/delegate/disarm",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { feature?: string; key?: string };
+        if (typeof b.feature !== "string" || typeof b.key !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature and key are required" }));
+          return;
+        }
+        const outcome = await factory.disarmDelegation(b.feature, b.key, WEB_OPERATOR);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r21 HITL-1 (contracts/steering.md): a short message to a running work step. `by` session-derived.
+      path: "/unit/steer",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { unit?: number; text?: string };
+        if (typeof b.unit !== "number" || typeof b.text !== "string" || b.text.trim() === "") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit and a non-empty text are required" }));
+          return;
+        }
+        const outcome = await factory.steer(b.unit, b.text, WEB_OPERATOR);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. `decidedBy` session-derived.
+      path: "/unit/decide-risky",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { unit?: number; callId?: string; tool?: string; decision?: string };
+        if (typeof b.unit !== "number" || typeof b.callId !== "string" || typeof b.tool !== "string" || (b.decision !== "allow" && b.decision !== "refuse")) {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit, callId, tool and decision (allow|refuse) are required" }));
+          return;
+        }
+        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, WEB_OPERATOR);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference.
+      path: "/notify/set-prefs",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { notifyOn?: unknown };
+        if (!Array.isArray(b.notifyOn) || b.notifyOn.some((x) => typeof x !== "string")) {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "notifyOn is a list of gate keys" }));
+          return;
+        }
+        const outcome = await factory.setNotifyPrefs(WEB_OPERATOR, b.notifyOn as string[]);
+        notifySet.clear();
+        for (const k of b.notifyOn as string[]) notifySet.add(k);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
   ];
   return { routes, sseHub };
 }
@@ -211,7 +299,38 @@ export async function ownerCommand(args: string[]): Promise<number> {
   return stopFailed ? 1 : 0;
 }
 
+/** r21 GATE-4: `kiln gate delegate arm|disarm` — a nested sub-action, dispatched before the flat `wants`
+ * lookup below (its first positional word is the action, never a flag). */
+async function delegateCommand(action: string | undefined, args: string[]): Promise<number> {
+  const f = flags(args);
+  if ("error" in f) return usage(f.error);
+  const wants = action === "arm" ? ["store", "feature", "spec-gate", "key", "by"] : action === "disarm" ? ["store", "feature", "key", "by"] : null;
+  if (!wants) return usage(`unknown gate delegate command "${String(action)}"`);
+  const bad = need(f, wants);
+  if (bad) return usage(bad);
+  let client;
+  try {
+    client = await connect(channelSocketPath(f.store));
+  } catch (e) {
+    console.log(JSON.stringify({ error: "unreachable", detail: (e as Error).message }));
+    return 3;
+  }
+  try {
+    const result = action === "arm"
+      ? await client.armDelegation(f.feature, f["spec-gate"], f.key, f.by, (f["merge-included"] ?? "false") === "true")
+      : await client.disarmDelegation(f.feature, f.key, f.by);
+    console.log(JSON.stringify(result));
+    return 0;
+  } catch (e) {
+    console.log(JSON.stringify({ error: "outcome-unknown", detail: (e as Error).message }));
+    return 4;
+  } finally {
+    client.close();
+  }
+}
+
 export async function gateCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "delegate") return delegateCommand(args[0], args.slice(1));
   const f = flags(args);
   if ("error" in f) return usage(f.error);
   // r20 (WEB-6, FR-008): a move is bound to the state version the brief it was made against carried — `--state-version` is as required as `--brief-ref` itself, never optional or defaulted.
