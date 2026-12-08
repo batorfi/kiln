@@ -256,7 +256,17 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   // point, so nothing else can have observed this gate as open-and-undecided yet. A no-op when no delegation
   // is armed, this gate isn't in its scope, or the judge hasn't yet produced a verdict this round.
   await tryAutoApprove(s, feature, gateId, gate, opened.gate.briefRef, w.lastVerdict);
-  await run.commit(() => ({ status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] }));
+  const judged = flow.gates.find((x) => x.key === gate)?.judge !== undefined;
+  await run.commit(async (tx) => {
+    // r21 T013: mirrored into `kiln.walk` only for a judged gate — the same scope `tryAutoApprove` just
+    // used above, so a stateless brief read (full-brief.ts) can show the real verdict with no staleness
+    // risk beyond the one already accepted for delegation itself (doc.ts's own comment on this field).
+    if (judged) {
+      const wd = await walkDoc(tx, feature);
+      wd.lastVerdict = w.lastVerdict ?? null;
+    }
+    return { status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] };
+  });
 }
 
 // ── decide (woken: the gate's task ended): the STORED record says how — a person's move, or a feature-level withdrawal ─────────────────────────────────────────────────────────────────────────────

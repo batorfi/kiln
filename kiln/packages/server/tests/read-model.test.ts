@@ -6,12 +6,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
+import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { makeReadModelConsumer, newReadModel, type ReadModel } from "#server/read-model.ts";
 
-async function withModel(run: (f: Factory, model: ReadModel) => Promise<void>): Promise<void> {
+async function withModel(run: (f: Factory, model: ReadModel) => Promise<void>, workers?: WorkersApi): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k19-read-model-"));
   const store = join(dir, "s");
-  const f = await openFactory({ store });
+  const f = await openFactory(workers ? { store, lane: fakeLane(), workers } : { store });
   const model = newReadModel();
   try {
     await f.ready;
@@ -21,6 +22,15 @@ async function withModel(run: (f: Factory, model: ReadModel) => Promise<void>): 
     await f.close().catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function fakeLane(): LaneApi {
+  const held = new Set<number>();
+  return {
+    async acquire(step) { held.add(step); return { holder: step, since: Date.now() }; },
+    async release(step) { held.delete(step); },
+    holds(step) { return held.has(step); },
+  };
 }
 
 async function until(cond: () => boolean, what: string, tries = 400): Promise<void> {
@@ -62,6 +72,40 @@ test("a unit starting and settling is folded into factory.runningStep and the fe
   const history = model.features.get("f2")!;
   assert.equal(history.steps[0]?.label, "write-spec");
 }));
+
+// r21 T031: the ONE live-view signal a browser control needs to know "this unit is paused on a risky call" —
+// folded from the real `tool-approval.requested`/`tool-approval.decided` events a real pause/resume produces
+// (unit.ts), never a synthetic Event built by hand (this file's own header discipline).
+const RISKY_CALL = { id: "call-1", name: "risky-tool", arguments: {} };
+function riskyWorkers(): WorkersApi {
+  return {
+    async runTurn(input: TurnInput): Promise<TurnResult> {
+      if (input.checkpoint.awaitingDecision) {
+        const decision = await input.decisionFor?.(input.checkpoint.awaitingDecision.id);
+        if (!decision) return { kind: "awaiting-approval", checkpoint: input.checkpoint, call: input.checkpoint.awaitingDecision };
+        return { kind: "done", result: { label: input.role, results: [decision] } };
+      }
+      return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, awaitingDecision: RISKY_CALL }, call: RISKY_CALL };
+    },
+  };
+}
+
+test("a risky call pausing and being decided is folded into runningStep.awaitingApproval, set then cleared (HITL-2, T031)", () => withModel(async (f, model) => {
+  const r = await f.tasks.create("u1", "kiln.unit", { label: "worker", steps: 1, needsLane: true, model: "m1", role: "worker", workspace: "/tmp" } as never, { kind: "factory" });
+  const unitId = (r as { id: number }).id;
+  await until(() => model.factory.runningStep?.awaitingApproval?.callId === "call-1", "the read model to see the pause");
+  assert.equal(model.factory.runningStep?.awaitingApproval?.tool, "risky-tool");
+
+  const decided = await f.decideRisky(unitId, "call-1", "risky-tool", "allow", "human@a");
+  assert.equal(decided.status, "accepted");
+  // the SAME race the file's own earlier test already accepts (a scripted unit settles essentially
+  // instantly): the fake resolves and settles in one breath, so the "decided but still running"
+  // middle state is too fleeting to poll for reliably. Proven instead: the END state is clean (no
+  // leftover awaitingApproval anywhere), and both real events actually committed, in order.
+  await until(() => model.factory.runningStep === null, "the unit to finish once allowed");
+  const types = (await f.inspect()).outbox.map((e) => e.type);
+  assert.deepEqual(types.filter((t) => t === "tool-approval.requested" || t === "tool-approval.decided"), ["tool-approval.requested", "tool-approval.decided"]);
+}, riskyWorkers()));
 
 test("metrics are a direct count/timestamp of every tracked event type folded, nothing synthesized (FR-030)", () => withModel(async (f, model) => {
   await f.tasks.create("u1", "kiln.unit", { label: "bare", steps: 1 } as never, { kind: "factory" });

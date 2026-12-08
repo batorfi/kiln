@@ -97,6 +97,11 @@ test("an armed tail crosses every clean gate as delegated, including the Code re
     const entry = settled.find((h) => h.subject.includes(`:${key}:`));
     assert.equal((entry?.data as { decidedBy?: string } | undefined)?.decidedBy, "delegation:f", `${key} settled as the delegation, never a person`);
   }
+  // r21 T013: Merge has no judge of its own — its brief must never leak Verification's own real "approve"
+  // verdict (or any other earlier judge's), even though one was JUST produced moments before this gate opened.
+  assert.equal(next.openGate!.gateKey, "9-pr", "stopped exactly at Merge, waiting for a person");
+  const mergeBrief = await f.brief(next.openGate!.gateId);
+  assert.equal((mergeBrief!.evidence as { judgeVerdict?: unknown }).judgeVerdict, null, "an unjudged gate's brief never shows a (possibly stale) verdict from an earlier judged gate");
 }));
 
 test("Verification's judge objects: the tail stops there, and Documentation/Merge wait for a person", () => withFactory(["approve", "objection"], async (f, feature) => {
@@ -111,6 +116,10 @@ test("Verification's judge objects: the tail stops there, and Documentation/Merg
   // Verification's own real judge objects: it stays open, waiting for a person — never auto-approved.
   const verifyMove = atVerify.history.filter((h) => h.type === "gate.settled").pop();
   assert.ok(!verifyMove || !/7-verification/.test(verifyMove.subject), "7-verification has not settled — it is the CURRENT open gate, waiting");
+  // r21 T013: the SAME real verdict that just stopped the tail is also visible on the open gate's own brief —
+  // a person deciding Verification by hand can see exactly what the real judge said, not just that it objected.
+  const verifyBrief = await f.brief(atVerify.openGate!.gateId);
+  assert.equal((verifyBrief!.evidence as { judgeVerdict?: { verdict?: string } }).judgeVerdict?.verdict, "objection", "the brief shows the real judge's own verdict for this round");
 
   const d = (await f.disarmDelegation(feature, "irrelevant", "human@a")) as Refusal;
   assert.equal(d.reason, "invalid-move", "the delegation already ended (by the objection), not by this disarm");

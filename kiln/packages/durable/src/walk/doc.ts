@@ -15,6 +15,13 @@ export interface WalkDoc {
   moves?: Record<Key, FeatureMoveRecord>;
   /** Recorded, not yet consumed by the row. */
   pending?: FeatureMoveRecord | null;
+  /** r21 (GATE-4, data-model.md's own `evidence.verdicts` note): the SAME `WalkState.lastVerdict`
+   * (walk/state.ts), durably mirrored here the moment a judged gate opens — the only way a stateless brief
+   * read (full-brief.ts, which never sees a task's own checkpoint) can show it. Carries the SAME documented
+   * staleness limit as the field it mirrors: correct for the MVP path (a judged gate's own judge always runs
+   * immediately before its own open()), and only ever written when the gate about to open is itself judged
+   * — never for a gate with no judge at all, so a stale value can never leak onto an unrelated brief. */
+  lastVerdict?: { verdict: "approve" | "objection"; note?: string } | null;
 }
 export const WALK_SEED = (feature: string): WalkDoc => ({ feature, status: "admitting", openGateId: null, moves: {}, pending: null });
 export const ENDED: readonly WalkStatus[] = ["left-lane", "not-admitted", "done"];

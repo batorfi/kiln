@@ -15,6 +15,9 @@
   .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 0.3rem; font-size: 0.8rem; font-weight: 600; }
   .badge.open { background: #c99a0022; color: #8a6400; }
   .badge.idle { background: #22882222; color: #1a6b1a; }
+  .badge.delegated { background: #4444aa22; color: #3a3a9a; }
+  .badge.notify { background: #c9004422; color: #c90044; }
+  .badge.risky { background: #8a004422; color: #8a0044; }
   .up-next { opacity: 0.8; }
   table { border-collapse: collapse; width: 100%; }
   td, th { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid #8882; font-size: 0.9rem; }
@@ -74,6 +77,9 @@
 <section aria-label="Gate brief">
   <h2>Gate brief</h2>
   <div id="gate-brief-region"><p class="empty">No gate is open right now.</p></div>
+  <!-- r21 GATE-4 (T016): kept OUTSIDE gate-brief-region on purpose — a `renderGateBrief(null)` (the gate
+       already auto-advanced past Specification) must never wipe out an arm prompt that is still relevant. -->
+  <div id="delegation-region"></div>
 </section>
 
 <!-- S4 Factory live view, minus every step-in region (FR-022: no steer/pause/abort/end-delegation here) -->
@@ -94,6 +100,18 @@
     <button type="submit">Look up</button>
   </form>
   <div id="feature-result"></div>
+</section>
+
+<!-- r21 WEB-5 (T037): information only, never a decision — choosing a gate kind here never changes a
+     waiting gate's own behavior, only whether its opening gets this visible treatment. -->
+<section aria-label="Notifications">
+  <h2>Notifications</h2>
+  <p class="empty">Information only — a gate you don't mark here waits exactly as visibly as it always did, in Needs you above.</p>
+  <form class="move-form" id="notify-form">
+    <label>Gate kinds that should actively notify you<input type="text" name="gates" placeholder="e.g. 6-review,7-verification"></label>
+    <button type="submit">Save</button>
+    <span role="status" id="notify-message"></span>
+  </form>
 </section>
 
 <script>
@@ -137,15 +155,80 @@
     }
   }
 
+  // r21 WEB-5 (T037): set from a LIVE push frame only (applyEvent, below) — never from the snapshot, since
+  // "notify-worthy" is a fact about a gate's own OPENING moment, not a durable property to show forever.
+  var notifyWorthyGateId = null;
+  // r21 HITL-1/HITL-2 (T022/T031): per-unit result messages for the steer/allow/refuse forms below —
+  // the SAME transient-message pattern moveMessage/evidenceMessage/opinionMessage already use.
+  var steerMessage = "";
+  var riskyMessage = "";
+
   function renderFactory(factory) {
     var gateRegion = document.getElementById("gate-region");
+    var notify = factory.liveGate && factory.liveGate.gateId === notifyWorthyGateId;
     gateRegion.innerHTML = factory.liveGate
-      ? '<span class="badge open">Gate open</span> ' + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
+      ? '<span class="badge open">Gate open</span> ' + (notify ? '<span class="badge notify">🔔 notify</span> ' : "") + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
       : '<span class="badge idle">No gate waiting</span>';
     var stepRegion = document.getElementById("step-region");
-    stepRegion.textContent = factory.runningStep
-      ? "Running: " + factory.runningStep.label + " (unit " + factory.runningStep.unit + ")"
-      : "Nothing is running right now.";
+    if (!factory.runningStep) {
+      stepRegion.textContent = "Nothing is running right now.";
+    } else {
+      var step = factory.runningStep;
+      var html = "Running: " + escapeHtml(step.label) + " (unit " + escapeHtml(step.unit) + ")";
+      if (step.awaitingApproval) {
+        // HITL-2: a risky call never executes blind — allow/refuse is the ONLY control offered here, never a silent default.
+        html += '<form class="move-form" id="risky-form">' +
+          '<span class="badge risky">awaiting approval: ' + escapeHtml(step.awaitingApproval.tool) + "</span>" +
+          '<input type="hidden" name="unit" value="' + escapeHtml(step.unit) + '">' +
+          '<input type="hidden" name="callId" value="' + escapeHtml(step.awaitingApproval.callId) + '">' +
+          '<input type="hidden" name="tool" value="' + escapeHtml(step.awaitingApproval.tool) + '">' +
+          '<button type="submit" name="decision" value="allow">Allow</button>' +
+          '<button type="submit" name="decision" value="refuse">Refuse</button>' +
+          (riskyMessage ? '<span role="status">' + escapeHtml(riskyMessage) + "</span>" : "") +
+          "</form>";
+      } else if (step.label.indexOf("judge:") !== 0) {
+        // HITL-1 (constitution I): a judge step is never rendered here — `label`'s own "judge:<gate>:<round>"
+        // shape (walk.ts's own unit-role naming) is the ONE signal available; no new backend field was needed.
+        html += '<form class="move-form" id="steer-form">' +
+          '<input type="hidden" name="unit" value="' + escapeHtml(step.unit) + '">' +
+          '<label>Steer<input type="text" name="text" placeholder="a short message"></label>' +
+          '<button type="submit">Send</button>' +
+          (steerMessage ? '<span role="status">' + escapeHtml(steerMessage) + "</span>" : "") +
+          "</form>";
+      }
+      stepRegion.innerHTML = html;
+      var riskyForm = document.getElementById("risky-form");
+      if (riskyForm) riskyForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var form = ev.target;
+        var decision = (ev.submitter && ev.submitter.value) || "allow";
+        riskyMessage = "deciding…";
+        renderFactory(currentFactory);
+        fetch(withSecret("/unit/decide-risky"), {
+          method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+          body: JSON.stringify({ unit: Number(form.unit.value), callId: form.callId.value, tool: form.tool.value, decision: decision }),
+        }).then(function (r) { return r.json(); }).then(function (outcome) {
+          riskyMessage = outcome.status === "accepted" ? "" : "refused: " + (outcome.reason || JSON.stringify(outcome));
+          renderFactory(currentFactory);
+        }).catch(function () { riskyMessage = "could not reach the server."; renderFactory(currentFactory); });
+      });
+      var steerForm = document.getElementById("steer-form");
+      if (steerForm) steerForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var form = ev.target;
+        var text = form.text.value.trim();
+        if (!text) return;
+        steerMessage = "sending…";
+        renderFactory(currentFactory);
+        fetch(withSecret("/unit/steer"), {
+          method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+          body: JSON.stringify({ unit: Number(form.unit.value), text: text }),
+        }).then(function (r) { return r.json(); }).then(function (outcome) {
+          steerMessage = outcome.status === "accepted" ? "sent." : "refused: " + (outcome.reason || JSON.stringify(outcome));
+          renderFactory(currentFactory);
+        }).catch(function () { steerMessage = "could not reach the server."; renderFactory(currentFactory); });
+      });
+    }
     var list = document.getElementById("up-next-list");
     list.innerHTML = "";
     if (!factory.upNext || factory.upNext.length === 0) {
@@ -208,18 +291,40 @@
   var evidenceMessage = "";
   var opinionMessage = "";
   var opinionResult = null;
+  // r21 GATE-4 (T016): {feature, specGateId} right after an approve-at-Specification commits — the SAME
+  // actor who just approved it is the only one allowed to arm (contracts/delegation.md), so the prompt is
+  // offered immediately, in the same breath, rather than asking the person to go find the control again.
+  var armPrompt = null;
+  var armMessage = "";
+  var disarmMessage = "";
+
+  // r21 (constitution VII, T016): "delegated" is never fabricated — it is read directly off a REAL
+  // `decidedBy` the brief itself already carries (`delegation:<feature>`), never inferred or guessed.
+  function delegatedBadge(decidedBy) {
+    return typeof decidedBy === "string" && decidedBy.indexOf("delegation:") === 0
+      ? ' <span class="badge delegated">🤖 delegated</span>' : "";
+  }
 
   function renderGateBrief(brief) {
     var region = document.getElementById("gate-brief-region");
     // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
     // never a move control of their own; a move is only ever possible from the full brief rendered here.
     document.title = brief ? "KILN — " + brief.headline.gateKey + " (" + brief.headline.feature + ")" : "KILN";
-    if (!brief) { region.innerHTML = '<p class="empty">No gate is open right now.</p>'; return; }
+    if (!brief) { region.innerHTML = '<p class="empty">No gate is open right now.</p>'; renderDelegationRegion(); return; }
     var html = "";
     for (var i = 0; i < briefPartLabels.length; i++) {
       var key = briefPartLabels[i][0], label = briefPartLabels[i][1];
       if (key === "options" || key === "otherActions") continue; // rendered as their own forms below, not as raw JSON
-      html += '<div class="brief-part"><h3>' + escapeHtml(label) + '</h3><pre>' + escapeHtml(JSON.stringify(brief[key], null, 2)) + "</pre></div>";
+      html += '<div class="brief-part"><h3>' + escapeHtml(label) + '</h3>';
+      // T016: a visibly distinct marking wherever a gate's own decidedBy names a delegation — never buried
+      // inside the raw JSON below it, next to the SAME facts a person would otherwise have to read for it.
+      if (key === "provenance" && brief.provenance.priorDeciders && brief.provenance.priorDeciders.length) {
+        html += "<p>" + brief.provenance.priorDeciders.map(function (p) { return escapeHtml(p.gateKey) + delegatedBadge(p.decidedBy); }).join(", ") + "</p>";
+      }
+      if (key === "history" && brief.history.gates && brief.history.gates.length) {
+        html += "<p>" + brief.history.gates.filter(function (g) { return g.decidedBy; }).map(function (g) { return escapeHtml(g.gateKey) + delegatedBadge(g.decidedBy); }).join(", ") + "</p>";
+      }
+      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], null, 2)) + "</pre></div>";
     }
     html += '<div class="brief-part"><h3>9. The options</h3>';
     if (brief.options.unavailable && brief.options.unavailable.length) {
@@ -276,6 +381,12 @@
         }),
       }).then(function (r) { return r.json(); }).then(function (outcome) {
         moveMessage = outcome.status === "committed" ? "committed." : outcome.status === "refused" ? "refused: " + outcome.reason + (outcome.detail ? " — " + outcome.detail : "") : JSON.stringify(outcome);
+        // r21 GATE-4 (T016): offered the moment it becomes possible — arming needs an ALREADY-committed
+        // approve at Specification (contracts/delegation.md), which this commit, if it succeeded, just was.
+        if (outcome.status === "committed" && kind === "approve" && brief.headline.gateKey === "3-spec") {
+          armPrompt = { feature: brief.headline.feature, specGateId: brief.headline.gateId };
+          armMessage = "";
+        }
         fetchBrief();
       }).catch(function () { moveMessage = "could not reach the server."; renderGateBrief(brief); });
     });
@@ -315,6 +426,67 @@
         renderGateBrief(brief);
       }).catch(function () { opinionMessage = "could not reach the server."; renderGateBrief(brief); });
     });
+    renderDelegationRegion();
+  }
+
+  // r21 GATE-4 (T016): the arm follow-up (only right after approving Specification) and a general disarm
+  // control, scoped to whichever feature is currently in view (the open gate's own, or the just-armed one) —
+  // kept OUTSIDE gate-brief-region (see that div's own comment) so a gate auto-advancing past it, or settling
+  // entirely, never wipes out a prompt that is still the person's own very next, relevant choice.
+  function renderDelegationRegion() {
+    var region = document.getElementById("delegation-region");
+    var feature = (armPrompt && armPrompt.feature) || (function () {
+      var m = currentFactory.liveGate && /^gate:([^:]+):/.exec(currentFactory.liveGate.gateId);
+      return m ? m[1] : null;
+    })();
+    var html = "";
+    if (armPrompt) {
+      html += '<div class="brief-part"><h4>Arm the unattended tail?</h4>' +
+        '<p class="empty">Work plan through Documentation will auto-cross while clean; any judge\'s objection, or disarming, stops it for good.</p>' +
+        '<form class="move-form" id="arm-form">' +
+        '<label><input type="checkbox" name="mergeIncluded"> include Merge too</label>' +
+        '<button type="submit">Arm</button>' +
+        '<button type="button" id="arm-dismiss">Not now</button>' +
+        (armMessage ? '<span role="status">' + escapeHtml(armMessage) + "</span>" : "") +
+        "</form></div>";
+    }
+    if (feature) {
+      html += '<div class="brief-part"><form class="move-form" id="disarm-form">' +
+        '<button type="submit">Disarm the unattended tail (feature: ' + escapeHtml(feature) + ")</button>" +
+        (disarmMessage ? '<span role="status">' + escapeHtml(disarmMessage) + "</span>" : "") +
+        "</form></div>";
+    }
+    region.innerHTML = html;
+    var armForm = document.getElementById("arm-form");
+    if (armForm) armForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var mergeIncluded = ev.target.mergeIncluded.checked;
+      armMessage = "arming…";
+      renderDelegationRegion();
+      fetch(withSecret("/gate/delegate/arm"), {
+        method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+        body: JSON.stringify({ feature: armPrompt.feature, specGateId: armPrompt.specGateId, key: "web-arm:" + armPrompt.specGateId + ":" + Date.now(), mergeIncluded: mergeIncluded }),
+      }).then(function (r) { return r.json(); }).then(function (outcome) {
+        if (outcome.status === "applied" || outcome.status === "repeat") { armPrompt = null; armMessage = ""; }
+        else armMessage = "refused: " + (outcome.reason || JSON.stringify(outcome)) + (outcome.detail ? " — " + outcome.detail : "");
+        renderDelegationRegion();
+      }).catch(function () { armMessage = "could not reach the server."; renderDelegationRegion(); });
+    });
+    var dismiss = document.getElementById("arm-dismiss");
+    if (dismiss) dismiss.addEventListener("click", function () { armPrompt = null; armMessage = ""; renderDelegationRegion(); });
+    var disarmForm = document.getElementById("disarm-form");
+    if (disarmForm) disarmForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      disarmMessage = "disarming…";
+      renderDelegationRegion();
+      fetch(withSecret("/gate/delegate/disarm"), {
+        method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+        body: JSON.stringify({ feature: feature, key: "web-disarm:" + feature + ":" + Date.now() }),
+      }).then(function (r) { return r.json(); }).then(function (outcome) {
+        disarmMessage = outcome.status === "applied" || outcome.status === "repeat" ? "disarmed." : "refused: " + (outcome.reason || JSON.stringify(outcome)) + (outcome.detail ? " — " + outcome.detail : "");
+        renderDelegationRegion();
+      }).catch(function () { disarmMessage = "could not reach the server."; renderDelegationRegion(); });
+    });
   }
 
   function fetchBrief() {
@@ -331,11 +503,19 @@
     var m = currentMetrics[e.type] || { count: 0, lastAt: null };
     m.count += 1; m.lastAt = e.time;
     currentMetrics[e.type] = m;
-    if (e.type === "gate.opened") { currentFactory.liveGate = { gateId: e.subject, gateKey: e.data.gateKey }; currentWorkshop.needsAttention = true; }
-    else if (e.type === "gate.settled") { if (currentFactory.liveGate && currentFactory.liveGate.gateId === e.subject) currentFactory.liveGate = null; currentWorkshop.needsAttention = false; }
+    if (e.type === "gate.opened") {
+      currentFactory.liveGate = { gateId: e.subject, gateKey: e.data.gateKey };
+      currentWorkshop.needsAttention = true;
+      // r21 WEB-5 (T037): information only — a LIVE push's own `notifyWorthy` marking (sse.ts), never a
+      // decision and never re-derived client-side; a reconnect's plain snapshot never carries it (by design).
+      notifyWorthyGateId = e.notifyWorthy ? e.subject : null;
+    }
+    else if (e.type === "gate.settled") { if (currentFactory.liveGate && currentFactory.liveGate.gateId === e.subject) currentFactory.liveGate = null; currentWorkshop.needsAttention = false; if (notifyWorthyGateId === e.subject) notifyWorthyGateId = null; }
     else if (e.type === "unit.queued") { currentFactory.upNext.push({ unit: String(e.data.unit), label: e.data.label }); }
     else if (e.type === "unit.started") { currentFactory.runningStep = { unit: String(e.data.unit), label: e.data.label }; currentFactory.upNext = currentFactory.upNext.filter(function (u) { return u.unit !== String(e.data.unit); }); }
     else if (e.type === "unit.settled" || e.type === "unit.failed" || e.type === "unit.aborted") { if (currentFactory.runningStep && currentFactory.runningStep.unit === String(e.data.unit)) currentFactory.runningStep = null; }
+    else if (e.type === "tool-approval.requested") { if (currentFactory.runningStep && currentFactory.runningStep.unit === String(e.data.unit)) currentFactory.runningStep.awaitingApproval = { callId: e.data.callId, tool: e.data.tool }; }
+    else if (e.type === "tool-approval.decided") { if (currentFactory.runningStep && currentFactory.runningStep.unit === String(e.data.unit)) delete currentFactory.runningStep.awaitingApproval; }
     renderWorkshop(currentWorkshop, currentMetrics);
     renderFactory(currentFactory);
     // S6 (FR-024/constitution IX): re-fetch the brief ONLY when a real committed event could have changed it
@@ -378,6 +558,24 @@
         out.innerHTML = html;
       })
       .catch(function () { out.innerHTML = '<p class="empty">Could not reach the server.</p>'; });
+  });
+
+  // r21 WEB-5 (T037): replaces the person's own preference set wholesale (contracts/notifications.md) —
+  // there is no read route for the current set (setNotifyPrefs's own "wholesale, not merged" shape makes one
+  // unnecessary for this control), so the field simply starts empty each time, same as a short preference
+  // form would on any page with no account-wide settings store.
+  document.getElementById("notify-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var gates = form.gates.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    var msg = document.getElementById("notify-message");
+    msg.textContent = "saving…";
+    fetch(withSecret("/notify/set-prefs"), {
+      method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret },
+      body: JSON.stringify({ notifyOn: gates }),
+    }).then(function (r) { return r.json(); }).then(function (outcome) {
+      msg.textContent = outcome.status === "applied" ? "saved." : "refused: " + (outcome.reason || JSON.stringify(outcome));
+    }).catch(function () { msg.textContent = "could not reach the server."; });
   });
 })();
 </script>

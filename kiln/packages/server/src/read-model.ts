@@ -44,7 +44,10 @@ export interface ReadModel {
   workshop: { factoryCount: 1; needsAttention: boolean };
   factory: {
     liveGate: { gateId: string; gateKey: string } | null;
-    runningStep: { unit: string; label: string } | null;
+    /** r21 (HITL-2, T031): `awaitingApproval` is set while this unit's own risky call is paused on a
+     * person's decision (`tool-approval.requested`), cleared the moment it is decided — never a THIRD
+     * running-step shape, just an optional overlay on the existing one. */
+    runningStep: { unit: string; label: string; awaitingApproval?: { callId: string; tool: string } } | null;
     /** Queued (`unit.queued`), not yet started — in the order queued; data-model.md §2's own "upNext". */
     upNext: { unit: string; label: string }[];
   };
@@ -134,6 +137,18 @@ export function fold(model: ReadModel, e: Event): void {
         const step = featureOf(model, feature).steps.find((s) => s.unit === unit);
         if (step) step.status = e.type === "unit.settled" ? "settled" : e.type === "unit.failed" ? "failed" : "aborted";
       }
+      break;
+    }
+    case "tool-approval.requested": {
+      const data = e.data as { unit: number; tool: string; callId: string };
+      const unit = String(data.unit);
+      if (model.factory.runningStep?.unit === unit) model.factory.runningStep.awaitingApproval = { callId: data.callId, tool: data.tool };
+      break;
+    }
+    case "tool-approval.decided": {
+      const data = e.data as { unit: number };
+      const unit = String(data.unit);
+      if (model.factory.runningStep?.unit === unit) delete model.factory.runningStep.awaitingApproval;
       break;
     }
     default:
