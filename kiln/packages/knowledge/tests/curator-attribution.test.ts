@@ -38,6 +38,14 @@ async function curatorCommit(vaultPath: string, message: string): Promise<void> 
   await run("git", ["commit", "-q", "-m", message], { cwd: vaultPath });
 }
 
+test("ensureVault's own scaffold commit is never mistaken for a Curator edit (found running T040's manual quickstart)", () => withFactoryAndVault(async (f, vaultPath, store) => {
+  // withFactoryAndVault already ran ensureVault once; detecting against that SAME fresh vault is the case under test.
+  await detectCuratorEdits(f.commands, vaultPath);
+  const reader = await openReader(store);
+  const events = await collect(readRecord(fromReader(reader))).finally(() => reader.close());
+  assert.equal(events.filter((e) => e.type === "wiki.schema-changed" || e.type === "wiki.page-edited").length, 0);
+}));
+
 test("a direct edit to a page is reported as wiki.page-edited, attributed to its own committer", () => withFactoryAndVault(async (f, vaultPath, store) => {
   await writeVaultFile(vaultPath, "pages/hand-edited.md", "# hand edited\n");
   await curatorCommit(vaultPath, "curator: hand-edit a page");

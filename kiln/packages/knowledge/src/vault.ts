@@ -49,7 +49,10 @@ export async function ensureVault(vaultPath: string): Promise<void> {
   await writeFile(join(vaultPath, "log.md"), LOG_TEMPLATE, "utf8");
   await git(vaultPath, ["init", "-q"]);
   await git(vaultPath, ["add", "-A"]);
-  await git(vaultPath, ["commit", "-q", "-m", "wiki: scaffold the vault"]);
+  // T037 (found running T040's own manual quickstart): the scaffold commit is a SYSTEM action, never a
+  // Curator's — it carries the SAME `kiln-unit:` trailer shape `commitUnitWork` uses, so `listUncuratedCommits`
+  // excludes it for free, never a spurious `wiki.schema-changed` on first use.
+  await git(vaultPath, ["commit", "-q", "-m", "wiki: scaffold the vault\n\nkiln-unit: scaffold"]);
 }
 
 /** Copies a source file into `raw/<slug>.md` verbatim, uncommitted — the ingest's caller commits it together

@@ -28,6 +28,13 @@ export interface WikiRefusal {
 }
 const refuse = (detail: string): WikiRefusal => ({ refused: "invalid-move", detail });
 
+/** The keeper's own final message is an unsafely-cast model output (research.md R3) — a real local model,
+ * run live against T040's own manual quickstart, sometimes produced a shape close to but not exactly
+ * `IngestOutput`/`QueryOutput`/`LintOutput` (an array field missing or not actually an array). Rather than
+ * let that crash the owner with a raw `TypeError` deep in `runIngest`/`runQuery`/`runLint`, every array field
+ * is read defensively here, once, at the one place every operation already trusts the model's shape. */
+const arr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
 const SCHEMA_FILES = new Set(["AGENTS.md", "index.md", "log.md"]);
 
 /** T037 (contracts/lint-and-curator.md): run at the start of every `kiln wiki *` operation that touches the
@@ -57,34 +64,38 @@ export async function runIngest(f: Factory, vaultPath: string, model: string | n
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   await addRawSource(vaultPath, sourceSlug, sourceContent);
-  const created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper");
+  const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
+  const created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
   if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
   const unitId = String((created as { id: number }).id);
   await commitIngestStarted(f.commands, unitId, sourceSlug, by);
   const output = await awaitKeeperOutput<IngestOutput>(f, created);
-  const paths = [...new Set([`raw/${sourceSlug}.md`, ...output.pagesWritten])];
-  const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output.summary || `ingest: ${sourceSlug}`);
-  await commitIngestCompleted(f.commands, unitId, output.pagesWritten, commit, by);
-  for (const contradiction of output.contradictions ?? []) {
+  const pagesWritten = arr(output?.pagesWritten);
+  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
+  const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`);
+  await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
+  for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, contradiction, by);
   }
-  return { ...output, commit };
+  return { ...output, pagesWritten, commit };
 }
 
 export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await detectCuratorEdits(f.commands, vaultPath);
   if (fileAs && await pageExists(vaultPath, fileAs)) return refuse(`pages/${fileAs}.md already exists — a filed answer never overwrites an existing page`);
-  const created = await scheduleKeeperUnit(f, `wiki-query:${randomUUID()}`, "query", model, vaultPath, "keeper");
+  const inputs = [`question: ${question}`, "read index.md first, then whatever pages it points to", ...(fileAs ? [`if you can answer, file it at pages/${fileAs}.md`] : [])];
+  const created = await scheduleKeeperUnit(f, `wiki-query:${randomUUID()}`, "query", model, vaultPath, "keeper", inputs);
   if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
   const unitId = String((created as { id: number }).id);
   const output = await awaitKeeperOutput<QueryOutput>(f, created);
-  if (!output.citedPages || output.citedPages.length === 0) return refuse("no page in the wiki supports an answer to this question");
+  const citedPages = arr(output?.citedPages);
+  if (citedPages.length === 0) return refuse("no page in the wiki supports an answer to this question");
   let commit: string | null = null;
   if (fileAs) commit = await finalizeKeeperWork(vaultPath, unitId, [`pages/${fileAs}.md`], `file answer: ${fileAs}`);
-  await commitQueryAnswered(f.commands, unitId, question, output.answer, output.citedPages, featureId ?? null, by);
+  await commitQueryAnswered(f.commands, unitId, question, String(output?.answer ?? ""), citedPages, featureId ?? null, by);
   if (fileAs && commit) await commitAnswerFiled(f.commands, unitId, fileAs, commit, by);
-  return { ...output, filedAsPage: fileAs, commit };
+  return { ...output, citedPages, filedAsPage: fileAs, commit };
 }
 
 export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string): Promise<{ findings: number } | WikiRefusal> {
@@ -96,10 +107,12 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
     count++;
   }
-  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint");
+  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
   if (created.status === "refused") return refuse(`could not schedule the wiki-lint unit: ${JSON.stringify(created)}`);
   const output = await awaitKeeperOutput<LintOutput>(f, created);
-  for (const finding of output.findings) {
+  const findings = Array.isArray(output?.findings) ? output.findings : [];
+  for (const finding of findings) {
+    if (!finding || typeof finding.text !== "string") continue;
     await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
     count++;
   }

@@ -26,9 +26,15 @@ export interface LintOutput {
 
 /** research.md R2: an ordinary `kiln.unit` task, `kind: "factory"` (not feature-scoped) — the EXACT shape
  * `director/src/planner.ts`'s `schedulePlannerUnit` already schedules for `role: "planner"`, reused here for
- * `role: "keeper"` (ingest/query) or `role: "wiki-lint"` (lint). */
-export async function scheduleKeeperUnit(f: Factory, key: string, operation: KeeperOperation, model: string, workspace: string, role: "keeper" | "wiki-lint"): Promise<TaskCreateOutcome> {
-  return f.tasks.create(key, "kiln.unit", { label: `wiki-${operation}`, steps: 1, needsLane: true, model, workspace, role }, { kind: "factory" });
+ * `role: "keeper"` (ingest/query) or `role: "wiki-lint"` (lint). `inputs` (found running T040's own manual
+ * quickstart against a real local model): with NOTHING operation-specific in the first turn beyond the role
+ * file's own static system prompt, the model had no way to know which file under `raw/` was just added, or
+ * what question it was actually being asked — it asked back for the source instead of reading it. `inputs`
+ * (`conversation.ts`'s own `buildMessages`) renders as plain "- <line>" bullets under "Complete this step." —
+ * free text, not only file paths, carries the SAME question/source hint a person would otherwise have to
+ * paste in by hand. */
+export async function scheduleKeeperUnit(f: Factory, key: string, operation: KeeperOperation, model: string, workspace: string, role: "keeper" | "wiki-lint", inputs: string[] = []): Promise<TaskCreateOutcome> {
+  return f.tasks.create(key, "kiln.unit", { label: `wiki-${operation}`, steps: 1, needsLane: true, model, workspace, role, inputs }, { kind: "factory" });
 }
 
 async function until(cond: () => Promise<boolean>, what: string, tries = 400): Promise<void> {
@@ -40,7 +46,12 @@ async function until(cond: () => Promise<boolean>, what: string, tries = 400): P
 }
 
 /** Waits for the scheduled unit to settle, then returns its plain final message, unsafely cast to `T` —
- * research.md R3's own documented limitation, identical to `director/src/planner.ts`'s `runPlannerUnit`. */
+ * research.md R3's own documented limitation, identical to `director/src/planner.ts`'s `runPlannerUnit`.
+ * Unlike a planner's own single-shot text turn, a keeper's ingest/query conversation is a real multi-turn
+ * tool-calling loop (read-file, write-file) against a real model — found running T040's own manual
+ * quickstart against a real local Ollama model: the SAME 400-try/25ms (10s) default `planner.ts` uses was
+ * too short, timing out a unit that went on to settle correctly ~28s later. 6000 tries (150s) is a generous
+ * upper bound for a local, small model's own multi-turn loop, never a silent shortening of this. */
 export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcome): Promise<T> {
   if (created.status === "refused") throw new Error(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
   const unitId = (created as { id: number }).id;
@@ -48,7 +59,7 @@ export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcom
   await until(async () => {
     unit = (await f.tasks.list()).find((t) => t.id === unitId);
     return unit?.status === "terminal";
-  }, `keeper unit ${unitId} to settle`);
+  }, `keeper unit ${unitId} to settle`, 6000);
   if (!unit?.outcome || unit.outcome.status !== "completed") throw new Error(`keeper unit ${unitId} did not complete: ${JSON.stringify(unit?.outcome)}`);
   return unit.outcome.result as unknown as T;
 }
