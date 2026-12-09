@@ -66,6 +66,13 @@ export interface ChannelClient {
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
+  /** r23: the factory wiki. */
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiLint(by: string): Promise<JSON | Refusal>;
+  wikiFindings(): Promise<JSON | Refusal>;
+  wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -217,6 +224,42 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     alternativeRoadmap: async (sessionId, request_, requestedBy, model, workspace, tier) => {
       const r = await request({ op: "roadmap.alternative", sessionId, request: request_, requestedBy, model, workspace, tier }, 0);
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiIngest: async (sourceSlug, sourceContent, focus, by) => {
+      const r = await request({ op: "wiki.ingest", source: sourceSlug, sourceContent, ...(focus ? { focus } : {}), by }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiQuery: async (question, featureId, fileAs, by) => {
+      const r = await request({ op: "wiki.query", question, ...(featureId ? { feature: featureId } : {}), ...(fileAs ? { fileAs } : {}), by }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiLint: async (by) => {
+      const r = await request({ op: "wiki.lint", by }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiFindings: async () => {
+      const r = await request({ op: "wiki.findings.list" });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiResolveFinding: async (findingId, resolvedBy) => {
+      const r = await request({ op: "wiki.finding.resolve", findingId, resolvedBy });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiRevert: async (ingestUnit, by) => {
+      const r = await request({ op: "wiki.revert", ingestUnit, by });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
     },

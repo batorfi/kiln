@@ -39,7 +39,7 @@ git log fully reconstructs every ingest's and query's history (Principle VII).
 
 ```ts
 interface WikiFindingDocData {
-  id: string;            // stable, assigned at wiki.lint_finding
+  id: string;            // stable, assigned at wiki.lint-finding
   page?: string;         // the page the finding is about, if any (a vault-contract violation may name none)
   text: string;           // the finding itself — never a fix, lint never edits (FR-030)
   status: "open" | "resolved";
@@ -55,18 +55,18 @@ atomically with its causing event, same discipline as `kiln.evidence`/`kiln.risk
 
 | Event | Carries | Caused by |
 |---|---|---|
-| `wiki.ingest_started` | `{ unit, source }` | `kiln wiki ingest` scheduling the unit |
-| `wiki.ingest_completed` | `{ unit, pagesWritten: string[], commit?: string, contradictions?: string[] }` | the finalize step |
-| `wiki.page_edited` | `{ page, by: "curator", commit }` | a Curator's direct, attributed edit (FR-040/041) |
+| `wiki.ingest-started` | `{ unit, source }` | `kiln wiki ingest` scheduling the unit |
+| `wiki.ingest-completed` | `{ unit, pagesWritten: string[], commit?: string, contradictions?: string[] }` | the finalize step |
+| `wiki.page-edited` | `{ page, by: "curator", commit }` | a Curator's direct, attributed edit (FR-040/041) |
 | `wiki.reverted` | `{ ingest: string, commit }` | `kiln wiki revert` |
-| `wiki.query_answered` | `{ unit, question, answer, citedPages: string[], featureId?: string }` | a completed query unit |
-| `wiki.answer_filed` | `{ unit, page, commit }` | a query that chose to file its answer back |
-| `wiki.lint_finding` | `{ findingId, page?, text }` | a lint pass, per finding |
-| `wiki.finding_resolved` | `{ findingId, resolvedBy }` | `kiln wiki findings --resolve` |
-| `wiki.schema_changed` | `{ commit }` | an ingest or edit that touched `AGENTS.md` |
+| `wiki.query-answered` | `{ unit, question, answer, citedPages: string[], featureId?: string }` | a completed query unit |
+| `wiki.answer-filed` | `{ unit, page, commit }` | a query that chose to file its answer back |
+| `wiki.lint-finding` | `{ findingId, page?, text }` | a lint pass, per finding |
+| `wiki.finding-resolved` | `{ findingId, resolvedBy }` | `kiln wiki findings --resolve` |
+| `wiki.schema-changed` | `{ commit }` | an ingest or edit that touched `AGENTS.md` |
 
 Every event's cause and actor follow Principle VII exactly as every existing event already does; `by` on
-`wiki.page_edited` is attribution only (Curator edits are never permission-checked this row — Clarification 1).
+`wiki.page-edited` is attribution only (Curator edits are never permission-checked this row — Clarification 1).
 
 ## §5 — Keeper / Curator (roles, not documents)
 
@@ -79,6 +79,6 @@ Every event's cause and actor follow Principle VII exactly as every existing eve
 
 ## §6 — Wiki citation (a projection, never a document — research.md R9)
 
-A gate brief's "Context from the wiki" entries are `wiki.query_answered`/`wiki.answer_filed` events whose
+A gate brief's "Context from the wiki" entries are `wiki.query-answered`/`wiki.answer-filed` events whose
 `featureId` matches the brief's own feature, read live by `durable/src/walk/full-brief.ts` at brief-assembly time —
 exactly how every other brief section is a fresh projection, never a cached citation list.

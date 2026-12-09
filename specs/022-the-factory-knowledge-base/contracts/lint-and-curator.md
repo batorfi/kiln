@@ -11,7 +11,7 @@
    — stale claims, missing citations, contradictions between pages.
 3. **Lint never edits** (FR-030): the role's own tool list makes a write physically impossible this row — there
    is no "lint tries to fix and we refuse it," there is no write tool to call.
-4. Every finding (mechanical or model-found) becomes one `wiki.lint_finding` event + one `kiln.wiki-finding`
+4. Every finding (mechanical or model-found) becomes one `wiki.lint-finding` event + one `kiln.wiki-finding`
    document, `status: "open"` (data-model.md §3).
 5. **Strongest tier, no family check** (Clarification 3, research.md R8): `wiki-lint` is absent from
    `tiers.yaml`, so `config-roster.ts`'s extended silent-default resolves it to `"strongest"` — the same
@@ -19,7 +19,7 @@
 
 ## `kiln wiki findings [--resolve <id>]`
 
-Lists open findings by default; `--resolve <id>` commits `wiki.finding_resolved { findingId, resolvedBy }` and
+Lists open findings by default; `--resolve <id>` commits `wiki.finding-resolved { findingId, resolvedBy }` and
 flips the document's `status` to `"resolved"`, `resolvedBy` the invoking person's id. A finding is resolved only
 by an explicit person's command — nothing ever auto-resolves one (Principle V's "nothing is ever inferred from
 absence," read onto this row's own small piece of state).
@@ -29,7 +29,7 @@ absence," read onto this row's own small piece of state).
 A Curator may edit any `pages/*.md` file directly (outside any keeper unit) with a normal `git commit` in the
 vault. This row adds NO permission check on that commit — there is no person/role ACL yet to check against (r25).
 What this row DOES add: `kiln wiki` detects a new commit in the vault's own history that no ingest/query/revert
-produced (its message carries no `kiln-unit:` trailer) and commits `wiki.page_edited { page, by: <git
+produced (its message carries no `kiln-unit:` trailer) and commits `wiki.page-edited { page, by: <git
 commit author>, commit }` for it — attribution recorded, never enforcement. `AGENTS.md` itself is just another
-page under this same rule: a Curator's edit to it also commits `wiki.schema_changed { commit }` (FR-042) exactly
+page under this same rule: a Curator's edit to it also commits `wiki.schema-changed { commit }` (FR-042) exactly
 like any other direct edit, with no special-cased approval step.

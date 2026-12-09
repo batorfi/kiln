@@ -35,6 +35,8 @@ export function main(argv: readonly string[]): number | Promise<number> {
   if (command === "director") return import("./director-commands.ts").then((m) => m.directorCommand(rest[0], rest.slice(1)));
   // r22 (US1-US6): `kiln roadmap *` — brief show/edit are pure `kiln.config/` file ops; everything else needs the owner channel, same reasoning as owner/gate/feature above.
   if (command === "roadmap") return import("./roadmap-commands.ts").then((m) => m.roadmapCommand(rest[0], rest.slice(1)));
+  // r23 (research.md R10): `kiln wiki *` — every op needs the owner channel, same reasoning as roadmap above.
+  if (command === "wiki") return import("./wiki-commands.ts").then((m) => m.wikiCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
   if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));

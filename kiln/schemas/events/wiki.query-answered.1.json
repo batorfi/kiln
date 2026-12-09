@@ -1,0 +1,47 @@
+{
+ "$id": "kiln:event:wiki.query-answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "answerDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "answerRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "citedPages": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "featureId": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "question": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "question",
+  "answerRef",
+  "answerDigest",
+  "citedPages"
+ ],
+ "title": "wiki.query-answered (version 1)",
+ "type": "object"
+}

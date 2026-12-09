@@ -5,7 +5,7 @@
 1. CLI reads `<path>` (a file outside the vault — the source to teach the wiki), copies it verbatim into
    `knowledge/factory/raw/<slug>.md` (not yet committed), and sends `wiki.ingest` over the owner channel
    (research.md R10).
-2. The owner commits `wiki.ingest_started { unit, source: slug }`, then calls `scheduleKeeperUnit("ingest", ...)`
+2. The owner commits `wiki.ingest-started { unit, source: slug }`, then calls `scheduleKeeperUnit("ingest", ...)`
    — a `kiln.unit`, role `keeper`, `workspace: knowledge/factory/` (research.md R2). The keeper's conversation
    reads `index.md`, `AGENTS.md` and the new `raw/<slug>.md` via `read-file`, writes new or updated `pages/*.md`
    via `write-file` (each write already gets r16's checkpoint/resume treatment — research.md R4), updates

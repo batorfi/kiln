@@ -83,11 +83,12 @@ export function currentConfig(): ParsedConfig {
 
 /** A role's file and its tiers.yaml binding together — both required (data-model.md §2: "role must have an
  * agents/<role>.md file; a name without one is refused"), so either one missing is the same UnknownRoleError —
- * EXCEPT a `kind: "planner"` role with no `tiers.yaml` entry at all (r18, FR-002, research R2): it defaults to
- * `"strongest"` rather than throwing. This is a recorded default, not a second resolution path — every other
- * role, and an explicitly-bound planner (cheap or not), still resolves through the `typeof rawTier === "string"`
- * branch below, unchanged; `bindRole`/`isJudge` (contracts/src/roles.ts) never run differently for a planner,
- * since it is never a member of `roster.judges` (research R3). */
+ * EXCEPT a `kind: "planner"` OR `kind: "keeper"` role with no `tiers.yaml` entry at all (r18 FR-002 research R2;
+ * r23 research.md R8 extends the SAME default to `keeper` — both the ingest/query keeper and the separate
+ * `wiki-lint` role, since neither ever joins a flow's judge roster, so `bindRole`/`isJudge`'s own hard refusal
+ * never reaches them): it defaults to `"strongest"` rather than throwing. This is a recorded default, not a
+ * second resolution path — every other role, and an explicitly-bound planner or keeper (cheap or not), still
+ * resolves through the `typeof rawTier === "string"` branch below, unchanged. */
 function entryFor(role: string): { roleFile: RoleFile; tier: Tier } {
   const config = loadedConfig();
   const roleFile = config.roles.get(role);
@@ -98,7 +99,7 @@ function entryFor(role: string): { roleFile: RoleFile; tier: Tier } {
   if (typeof rawTier === "string") {
     return { roleFile, tier: rawTier as Tier };
   }
-  if (roleFile.kind === "planner") {
+  if (roleFile.kind === "planner" || roleFile.kind === "keeper") {
     return { roleFile, tier: "strongest" };
   }
   throw new UnknownRoleError(`"${role}" is not a configured role (needs both agents/${role}.md and a tiers.yaml binding; known: ${[...config.roles.keys()].join(", ")})`);

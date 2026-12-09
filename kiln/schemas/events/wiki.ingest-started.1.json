@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:wiki.ingest-started/1",
+ "additionalProperties": false,
+ "properties": {
+  "source": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "source"
+ ],
+ "title": "wiki.ingest-started (version 1)",
+ "type": "object"
+}

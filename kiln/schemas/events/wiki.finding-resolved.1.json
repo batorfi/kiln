@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:wiki.finding-resolved/1",
+ "additionalProperties": false,
+ "properties": {
+  "findingId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "resolvedBy": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "findingId",
+  "resolvedBy"
+ ],
+ "title": "wiki.finding-resolved (version 1)",
+ "type": "object"
+}

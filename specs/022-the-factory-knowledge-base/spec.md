@@ -161,7 +161,7 @@ When a Decider opens a gate brief, it includes a "Context from the wiki" entry: 
 
 - **FR-060**: Ingest, query, and lint MUST each run as an ordinary KILN step on the factory's lane, through the same real, role-driven worker mechanism r16 built — `kind: "keeper"` reusing the existing config and conversation machinery unmodified, never a second, bespoke conversation path.
 - **FR-061**: When `tiers.yaml` leaves the keeper or lint role unbound, it MUST default to the strongest configured tier, accepted and recorded, never refused (Clarifications) — this row does not require or check that lint runs on a different model family than the keeper.
-- **FR-062**: Every wiki operation MUST commit at least one event from the set `wiki.ingest_started`, `wiki.ingest_completed`, `wiki.page_edited`, `wiki.reverted`, `wiki.query_answered`, `wiki.answer_filed`, `wiki.lint_finding`, `wiki.finding_resolved`, `wiki.schema_changed` to the factory's own ordered record, through the same backbone every other event already commits through.
+- **FR-062**: Every wiki operation MUST commit at least one event from the set `wiki.ingest-started`, `wiki.ingest-completed`, `wiki.page-edited`, `wiki.reverted`, `wiki.query-answered`, `wiki.answer-filed`, `wiki.lint-finding`, `wiki.finding-resolved`, `wiki.schema-changed` to the factory's own ordered record, through the same backbone every other event already commits through.
 - **FR-063**: Ingest, query, lint, and revert MUST each reach the `kiln` CLI and the owner's existing channel; this row MUST NOT add a browser screen or region for the wiki (Clarifications) — a cited page already renders inside the existing gate-brief region (FR-050/051) through r20's own rendering, with no new region of its own.
 
 ### Key Entities

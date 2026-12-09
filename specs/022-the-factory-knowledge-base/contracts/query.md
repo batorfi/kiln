@@ -15,7 +15,7 @@
    and finalize (research.md R4) commits it (`git add pages/<page-slug>.md ... `), then `commitAnswerFiled`.
    **Name-collision refusal** (Edge Case): if `<page-slug>` already names a page, the file-back is refused with
    that page's existing path shown, never silently overwritten.
-5. The owner always commits `wiki.query_answered { unit, question, answer, citedPages, featureId? }` — whether or
+5. The owner always commits `wiki.query-answered { unit, question, answer, citedPages, featureId? }` — whether or
    not the answer was filed back. `--feature <id>` is the ONLY way a query is tagged to a feature; nothing in
    this row makes a query automatic (research.md R9) — a person (or a later row's own automated step) decides
    when a question is "about" a feature.
@@ -23,7 +23,7 @@
 ## Gate-brief citation
 
 `durable/src/walk/full-brief.ts`'s existing per-feature brief assembly gains one new, purely additive branch
-(mirroring r20's/r22's own existing gate0 branches): read every `wiki.query_answered`/`wiki.answer_filed` event
+(mirroring r20's/r22's own existing gate0 branches): read every `wiki.query-answered`/`wiki.answer-filed` event
 whose `featureId` equals the brief's own feature, render each as one "Context from the wiki" entry naming the
 page(s) cited (FR-050). **The citation is read-only context, never a gate input** (FR-051/052, Principle X): the
 brief's existing move/decision logic (`gate/move.ts`) is untouched by this row — a wiki citation can appear on a

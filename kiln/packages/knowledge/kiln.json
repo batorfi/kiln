@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/knowledge",
+  "responsibility": "The factory wiki (r23): a git-backed Obsidian vault at `knowledge/factory/` (`paths.ts`), the one seam to the system's own `git` binary plus plain-fs vault helpers (`vault.ts`), the deterministic, model-free vault-contract checker (`lint.ts`), ingest/query/lint scheduled as ordinary `kiln.unit` tasks reusing r16's real-worker mechanism and r18's planner precedent for parsing a model's plain final message as structured output (`keeper.ts`), and the event/document commit helpers for the nine new `wiki.*` events plus `kiln.wiki-finding` (`store.ts`). Imports exactly `contracts`, `record`, `durable`, `workers` (checks/boundaries.json); never `director` or `lane` — a keeper unit is scheduled with the same bare `Factory.tasks.create` primitive `director/src/planner.ts` itself calls, not through `director`."
+}

@@ -66,7 +66,7 @@ document kind.
 ## R5 — One new Durable document: `kiln.wiki-finding`, for lint's open/resolved state only
 
 Citations (FR-050/051) are never a stored, mutable "current state" — they are read straight from the already-
-committed `wiki.query_answered`/`wiki.answer_filed` events (Principle VII: the stream is primary, other views are
+committed `wiki.query-answered`/`wiki.answer-filed` events (Principle VII: the stream is primary, other views are
 projections), so no citation document exists. Lint findings DO need a queryable open/resolved state (`kiln wiki
 lint --list-open`), matching the existing pattern where frequently-queried state is also a materialized document
 committed atomically alongside its causing event (`kiln.evidence`, `kiln.risky-decision`, `kiln.draft`).
@@ -113,7 +113,7 @@ precedent of a default, not a floor.
 `durable`'s own declared imports (`boundaries.json`) are `["contracts", "record"]` — it cannot import `knowledge`,
 and should not need to: the new `wiki.*` events are declared in `contracts/src/events/catalog/knowledge.ts` (durable
 already imports contracts), so `durable/src/walk/full-brief.ts`'s new branch (mirroring r20/r22's own existing
-gate0 branches) reads already-committed `wiki.query_answered`/`wiki.answer_filed` events straight from the event
+gate0 branches) reads already-committed `wiki.query-answered`/`wiki.answer-filed` events straight from the event
 store, filtered by an optional `featureId` tag carried on those events, and renders them as the brief's "Context
 from the wiki" entries (FR-050/051). **Decision**: `kiln wiki query` takes an optional `--feature <id>` flag; the
 event carries that id; `full-brief.ts` never imports `knowledge`, never imports anything beyond what r20/r22 already

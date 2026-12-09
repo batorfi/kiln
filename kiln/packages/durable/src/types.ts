@@ -317,6 +317,25 @@ export interface RoadmapVersionDocData {
 export interface RoadmapSessionDocData {
   turns?: { text: string; by?: string; at: number }[];
 }
+/** `kiln.wiki-finding`, keyed by finding id (r23 data-model.md §3) — a lint finding's own open/resolved state,
+ * the ONE piece of factory-wiki state this row keeps as a materialized document rather than a pure projection
+ * of `wiki.*` events (research.md R5): resolved only by an explicit person's command, never inferred. `text`
+ * is also where `wiki.lint-finding`'s own `textRef` resolves (CONTENT_KEYS/FR-006 — never inlined on the event). */
+export interface WikiFindingDocData {
+  id?: string;
+  page?: string | null;
+  text?: string;
+  status?: "open" | "resolved";
+  openedAt?: number;
+  resolvedAt?: number;
+  resolvedBy?: string;
+}
+/** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly
+ * so `wiki.query-answered`'s `answerRef` has somewhere to resolve to (CONTENT_KEYS/FR-006, the SAME discipline
+ * `kiln.roadmap-session` already follows for a planner's turn text) — never read for any other reason. */
+export interface WikiQueryDocData {
+  answer?: string;
+}
 
 // ── inspection: read by a fresh reader with NO owner (data-model §7) ─────────────────────────────────────────────────────
 export interface Inspection {
