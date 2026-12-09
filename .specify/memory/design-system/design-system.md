@@ -6,8 +6,8 @@ charter: 0.1.0                  # the experience charter version this was made a
 modes: [light, dark]            # every semantic token has a value in each
 breakpoints: { compact: 0, regular: 720, wide: 1200 }
 implementation:
-  tokens_build: <to be set when the web front door is built — a build step turns tokens/*.json into CSS variables>
-  components: <to be set — the front door's component library path>
+  tokens_build: none — hand-transcribed CSS custom properties in kiln/packages/web/public/index.html's own <style> block (r55; no build step)
+  components: kiln/packages/web/public/index.html (no separate component library — one static page's own markup and CSS)
   external: ~
 status: approved                # the theme direction was approved by human@batorfi on 2026-10-25; the manifest itself formally approved at the Roadmap gate on 2026-12-04 (DSN-12 resolved)
 ---

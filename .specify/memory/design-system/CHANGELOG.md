@@ -1,5 +1,11 @@
 # Changelog
 
+## r55 — 2026-12-09 — the front door's first real implementation
+- **What.** `packages/web/public/index.html` restyled against version 0.2.1's own tokens: every raw hex/alpha color and the system-font stack replaced by CSS custom properties named after the semantic tokens (hand-transcribed, no build step); every status indicator (gate state, delegation, notification, risky-action approval) rebuilt as a status-pill, pairing a word with an `aria-hidden` glyph; every action a native `<button>` in a primary/secondary role; the move-bar is one button per move, none pre-selected; the Feature record's gate list is a gate-rail of status-pills; dark mode resolves automatically from `prefers-color-scheme`, no toggle. `implementation.tokens_build`/`implementation.components` filled in (manifest front matter).
+- **Why.** "No product code exists yet" (0.2.0, below) stopped being true the moment a page implements these tokens; leaving the manifest's own placeholders unfilled after that would make the system of record quietly wrong.
+- **Decided by.** This is a pure consumption of the already-approved system (no token, component, pattern, or foundation changes) — no re-approval needed at the Roadmap or Experience design gate.
+- **Breaking.** None — no token, component, pattern, or foundation file renamed, removed, or changed in meaning.
+
 ## 0.2.1 — 2026-10-25 — the logo joins the system
 - **What.** New logo, the *nested gates*: three arches narrowing to one, with one dot — the person — in the last; flat teal from the tokens (three tints deepening inward), Charter Bold wordmark. The ember arch is retired and archived. Brand rule 3 and the colour and imagery foundations updated: there is no separate brand colour.
 - **Why.** The old mark's ember was the only place the warm palette survived; the new mark makes the logo and the interface one system, and the single dot inside the last gate says the person decides.

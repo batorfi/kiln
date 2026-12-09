@@ -5,34 +5,127 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KILN</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; max-width: 60rem; }
-  h1 { font-size: 1.25rem; margin: 0 0 0.25rem; }
-  h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; border-bottom: 1px solid #8884; padding-bottom: 0.25rem; }
-  .status-line { font-size: 0.9rem; opacity: 0.75; }
-  .gate-rail { list-style: none; padding: 0; margin: 0; }
-  .gate-rail li { padding: 0.35rem 0; border-bottom: 1px solid #8882; }
-  .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 0.3rem; font-size: 0.8rem; font-weight: 600; }
-  .badge.open { background: #c99a0022; color: #8a6400; }
-  .badge.idle { background: #22882222; color: #1a6b1a; }
-  .badge.delegated { background: #4444aa22; color: #3a3a9a; }
-  .badge.notify { background: #c9004422; color: #c90044; }
-  .badge.risky { background: #8a004422; color: #8a0044; }
-  .up-next { opacity: 0.8; }
+  /* r55: KILN design system 0.2.1, hand-transcribed from .specify/memory/design-system/tokens/ —
+     specs/021-design-system-web-front-door/contracts/token-mapping.md is the source of truth for
+     every value below; kept in sync by eye, since the token set is frozen (no build step, FR-004). */
+  :root {
+    color-scheme: light dark;
+    --color-surface-page: #F4F1EA;
+    --color-surface-raised: #FFFFFF;
+    --color-surface-sunken: #FAF8F3;
+    --color-surface-rail: #10201F;
+    --color-surface-rail-raised: #1B3331;
+    --color-text-primary: #14201F;
+    --color-text-secondary: #2B3A38;
+    --color-text-muted: #56625F;
+    --color-text-on-accent: #FFFFFF;
+    --color-text-on-rail: #E9EFEC;
+    --color-text-muted-on-rail: #9DB1AC;
+    --color-text-link: #0B5F58;
+    --color-border-default: #DDD7CA;
+    --color-border-strong: #7F8985;
+    --color-action-primary: #0F766E;
+    --color-action-primary-hover: #0B5F58;
+    --color-action-subtle: #DCEEEA;
+    --color-action-on-rail: #2DD4BF;
+    --color-focus-ring: #0F766E;
+    --color-status-wait-fg: #8A4B04;
+    --color-status-wait-bg: #FBEBCB;
+    --color-status-ok-fg: #276B2A;
+    --color-status-ok-bg: #E1F0DC;
+    --color-status-delegated-fg: #5B33B0;
+    --color-status-delegated-bg: #ECE5F9;
+    --color-status-info-fg: #1F4FB8;
+    --color-status-info-bg: #E2EAFB;
+    --color-status-danger-fg: #A82A1D;
+    --color-status-danger-bg: #FBE3DF;
+    --button-primary-bg: var(--color-action-primary);
+    --button-primary-bg-hover: var(--color-action-primary-hover);
+    --button-primary-fg: var(--color-text-on-accent);
+    --button-secondary-bg: var(--color-surface-raised);
+    --button-secondary-border: var(--color-border-strong);
+    --button-secondary-fg: var(--color-text-primary);
+    --card-bg: var(--color-surface-raised);
+    --card-border: var(--color-border-default);
+    --font-display: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+    --font-sans: Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "DejaVu Sans Mono", "SF Mono", Menlo, monospace;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+    --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+    --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-pill: 999px;
+    --duration-fast: 120ms; --duration-base: 200ms;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-surface-page: #0E1A19;
+      --color-surface-raised: #152624;
+      --color-surface-sunken: #0B1514;
+      --color-surface-rail: #0B1514;
+      --color-surface-rail-raised: #1B3331;
+      --color-text-primary: #E9EFEC;
+      --color-text-secondary: #C9D6D2;
+      --color-text-muted: #9DB1AC;
+      --color-text-on-accent: #06201D;
+      --color-text-on-rail: #E9EFEC;
+      --color-text-muted-on-rail: #9DB1AC;
+      --color-text-link: #2DD4BF;
+      --color-border-default: #27403D;
+      --color-border-strong: #5E7873;
+      --color-action-primary: #2DD4BF;
+      --color-action-primary-hover: #5EEAD4;
+      --color-action-subtle: #16403B;
+      --color-action-on-rail: #2DD4BF;
+      --color-focus-ring: #2DD4BF;
+      --color-status-wait-fg: #F2B24A;
+      --color-status-wait-bg: #3A2A0E;
+      --color-status-ok-fg: #86D08A;
+      --color-status-ok-bg: #163019;
+      --color-status-delegated-fg: #C2A9F5;
+      --color-status-delegated-bg: #2A1F4A;
+      --color-status-info-fg: #8FB0F5;
+      --color-status-info-bg: #16284D;
+      --color-status-danger-fg: #F59E92;
+      --color-status-danger-bg: #4A1B16;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0ms !important; }
+  }
+  body { font-family: var(--font-sans); margin: 0; padding: var(--space-6); max-width: 60rem; background: var(--color-surface-page); color: var(--color-text-primary); }
+  h1 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 var(--space-1); }
+  h2 { font-family: var(--font-sans); font-size: 1rem; margin: var(--space-6) 0 var(--space-2); border-bottom: 1px solid var(--color-border-default); padding-bottom: var(--space-1); color: var(--color-text-secondary); }
+  .status-line { font-size: 0.9rem; color: var(--color-text-muted); }
+  .gate-rail { list-style: none; padding: 0; margin: 0; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .gate-rail li { display: inline-flex; align-items: center; }
+  .status-pill { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); font-size: 0.8rem; font-weight: 600; transition: background-color var(--duration-fast), color var(--duration-fast); }
+  .status-pill--wait { background: var(--color-status-wait-bg); color: var(--color-status-wait-fg); }
+  .status-pill--ok { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); }
+  .status-pill--delegated { background: var(--color-status-delegated-bg); color: var(--color-status-delegated-fg); }
+  .status-pill--info { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+  .status-pill--danger { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+  .up-next { color: var(--color-text-muted); }
   table { border-collapse: collapse; width: 100%; }
-  td, th { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid #8882; font-size: 0.9rem; }
-  input, button { font-size: 0.9rem; padding: 0.3rem 0.5rem; }
-  .empty { opacity: 0.6; font-style: italic; }
-  .brief-part { margin: 0.75rem 0; }
-  .brief-part h3 { font-size: 0.9rem; margin: 0 0 0.25rem; }
-  .brief-part pre { background: #8881; padding: 0.5rem; overflow-x: auto; font-size: 0.8rem; margin: 0; }
-  .unavailable-list { opacity: 0.75; font-size: 0.85rem; }
-  .move-form { margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; }
-  .move-form label { display: flex; flex-direction: column; font-size: 0.8rem; gap: 0.2rem; }
+  td, th { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--color-border-default); font-size: 0.9rem; }
+  input, select, textarea { font-size: 0.9rem; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text-primary); font-family: var(--font-sans); }
+  button { font-size: 0.9rem; padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; font-family: var(--font-sans); transition: background-color var(--duration-fast), color var(--duration-fast); }
+  .button--primary { background: var(--button-primary-bg); color: var(--button-primary-fg); }
+  .button--primary:hover { background: var(--button-primary-bg-hover); }
+  .button--secondary { background: var(--button-secondary-bg); color: var(--button-secondary-fg); border-color: var(--button-secondary-border); }
+  :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .empty { color: var(--color-text-muted); font-style: italic; text-align: center; padding: var(--space-3) 0; }
+  .brief-part { margin: var(--space-3) 0; }
+  .brief-part h3 { font-family: var(--font-sans); font-size: 0.9rem; margin: 0 0 var(--space-1); color: var(--color-text-secondary); }
+  .brief-part pre { background: var(--color-surface-sunken); padding: var(--space-2); overflow-x: auto; font-size: 0.8rem; margin: 0; font-family: var(--font-mono); color: var(--color-text-primary); border-radius: var(--radius-sm); }
+  .unavailable-list { color: var(--color-text-muted); font-size: 0.85rem; }
+  .inline-message { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+  .inline-message--info { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+  .move-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-top: var(--space-4); }
+  .move-form { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: end; }
+  .move-form label { display: flex; flex-direction: column; font-size: 0.8rem; gap: var(--space-1); color: var(--color-text-secondary); }
   .needs-order { float: right; font-size: 0.85rem; }
   .needs-list { list-style: none; padding: 0; margin: 0; }
-  .needs-list li { padding: 0.35rem 0; border-bottom: 1px solid #8882; }
-  .needs-list .blocks { opacity: 0.7; font-size: 0.85rem; }
+  .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+  .needs-list .blocks { color: var(--color-text-muted); font-size: 0.85rem; }
 </style>
 </head>
 <body>
@@ -97,7 +190,7 @@
   <form id="feature-form">
     <label for="feature-name">Feature</label>
     <input id="feature-name" name="feature" type="text" placeholder="e.g. f1">
-    <button type="submit">Look up</button>
+    <button class="button button--primary" type="submit">Look up</button>
   </form>
   <div id="feature-result"></div>
 </section>
@@ -114,7 +207,7 @@
   <form class="move-form" id="roadmap-brief-form">
     <label>Goals (one per line)<textarea name="goals" rows="2" style="width:100%"></textarea></label>
     <label>Must-nots (one per line)<textarea name="mustNots" rows="2" style="width:100%"></textarea></label>
-    <button type="submit">Save brief</button>
+    <button class="button button--primary" type="submit">Save brief</button>
     <span role="status" id="roadmap-brief-message"></span>
   </form>
 
@@ -124,7 +217,7 @@
     <label>Row id<input type="text" name="rowId" required></label>
     <label>Short description<input type="text" name="short"></label>
     <label>Depends on (comma-separated row ids)<input type="text" name="deps"></label>
-    <button type="submit">Add / edit row</button>
+    <button class="button button--primary" type="submit">Add / edit row</button>
     <span role="status" id="roadmap-row-message"></span>
   </form>
 
@@ -136,12 +229,12 @@
     <label>Model<input type="text" name="model"></label>
     <label>Workspace<input type="text" name="workspace"></label>
     <label>Tier<input type="text" name="tier" value="strongest"></label>
-    <button type="submit">Ask the planner to shape the roadmap</button>
+    <button class="button button--primary" type="submit">Ask the planner to shape the roadmap</button>
     <span role="status" id="roadmap-shape-message"></span>
   </form>
   <form class="move-form" id="roadmap-ask-form">
     <label>Ask (a template — state/order/history/cause — or a free question)<input type="text" name="question"></label>
-    <button type="submit">Ask</button>
+    <button class="button button--primary" type="submit">Ask</button>
     <span role="status" id="roadmap-ask-message"></span>
   </form>
 
@@ -150,8 +243,8 @@
     <label>Draft id<input type="text" name="draftId"></label>
     <label>Proposal id<input type="text" name="proposalId"></label>
     <label>Key<input type="text" name="key"></label>
-    <button type="submit" name="decision" value="accepted">Accept</button>
-    <button type="submit" name="decision" value="rejected">Reject</button>
+    <button class="button button--primary" type="submit" name="decision" value="accepted">Accept</button>
+    <button class="button button--secondary" type="submit" name="decision" value="rejected">Reject</button>
     <span role="status" id="roadmap-proposal-message"></span>
   </form>
 </section>
@@ -160,10 +253,10 @@
      waiting gate's own behavior, only whether its opening gets this visible treatment. -->
 <section aria-label="Notifications">
   <h2>Notifications</h2>
-  <p class="empty">Information only — a gate you don't mark here waits exactly as visibly as it always did, in Needs you above.</p>
+  <p class="inline-message inline-message--info" role="status"><span aria-hidden="true">ℹ</span> Information only — a gate you don't mark here waits exactly as visibly as it always did, in Needs you above.</p>
   <form class="move-form" id="notify-form">
     <label>Gate kinds that should actively notify you<input type="text" name="gates" placeholder="e.g. 6-review,7-verification"></label>
-    <button type="submit">Save</button>
+    <button class="button button--primary" type="submit">Save</button>
     <span role="status" id="notify-message"></span>
   </form>
 </section>
@@ -187,6 +280,15 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  // r55 (status-pill.md): the ONE place every status in the page is built — a word and a glyph, the
+  // glyph aria-hidden (component spec: "the word is real text; the glyph is aria-hidden") — never color
+  // alone (FR-010). `role` is one of wait/ok/delegated/info, matching a `.status-pill--<role>` CSS rule.
+  function statusPill(role, glyph, word) {
+    return '<span class="status-pill status-pill--' + role + '">' +
+      '<span class="status-pill__glyph" aria-hidden="true">' + glyph + '</span>' +
+      '<span class="status-pill__word">' + escapeHtml(word) + '</span></span>';
   }
 
   function renderWorkshop(workshop, metrics) {
@@ -221,8 +323,8 @@
     var gateRegion = document.getElementById("gate-region");
     var notify = factory.liveGate && factory.liveGate.gateId === notifyWorthyGateId;
     gateRegion.innerHTML = factory.liveGate
-      ? '<span class="badge open">Gate open</span> ' + (notify ? '<span class="badge notify">🔔 notify</span> ' : "") + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
-      : '<span class="badge idle">No gate waiting</span>';
+      ? statusPill("wait", "●", "Gate open") + " " + (notify ? statusPill("info", "🔔", "notify") + " " : "") + escapeHtml(factory.liveGate.gateKey) + " (" + escapeHtml(factory.liveGate.gateId) + ")"
+      : statusPill("ok", "✓", "No gate waiting");
     var stepRegion = document.getElementById("step-region");
     if (!factory.runningStep) {
       stepRegion.textContent = "Nothing is running right now.";
@@ -232,12 +334,12 @@
       if (step.awaitingApproval) {
         // HITL-2: a risky call never executes blind — allow/refuse is the ONLY control offered here, never a silent default.
         html += '<form class="move-form" id="risky-form">' +
-          '<span class="badge risky">awaiting approval: ' + escapeHtml(step.awaitingApproval.tool) + "</span>" +
+          statusPill("wait", "●", "awaiting approval: " + step.awaitingApproval.tool) +
           '<input type="hidden" name="unit" value="' + escapeHtml(step.unit) + '">' +
           '<input type="hidden" name="callId" value="' + escapeHtml(step.awaitingApproval.callId) + '">' +
           '<input type="hidden" name="tool" value="' + escapeHtml(step.awaitingApproval.tool) + '">' +
-          '<button type="submit" name="decision" value="allow">Allow</button>' +
-          '<button type="submit" name="decision" value="refuse">Refuse</button>' +
+          '<button class="button button--primary" type="submit" name="decision" value="allow">Allow</button>' +
+          '<button class="button button--secondary" type="submit" name="decision" value="refuse">Refuse</button>' +
           (riskyMessage ? '<span role="status">' + escapeHtml(riskyMessage) + "</span>" : "") +
           "</form>";
       } else if (step.label.indexOf("judge:") !== 0) {
@@ -246,7 +348,7 @@
         html += '<form class="move-form" id="steer-form">' +
           '<input type="hidden" name="unit" value="' + escapeHtml(step.unit) + '">' +
           '<label>Steer<input type="text" name="text" placeholder="a short message"></label>' +
-          '<button type="submit">Send</button>' +
+          '<button class="button button--primary" type="submit">Send</button>' +
           (steerMessage ? '<span role="status">' + escapeHtml(steerMessage) + "</span>" : "") +
           "</form>";
       }
@@ -290,6 +392,7 @@
     } else {
       for (var i = 0; i < factory.upNext.length; i++) {
         var li = document.createElement("li");
+        li.className = "card";
         li.textContent = factory.upNext[i].label;
         list.appendChild(li);
       }
@@ -310,7 +413,7 @@
       var rows = bySection[section];
       if (!rows.length) { list.innerHTML = '<li class="empty">' + escapeHtml(needsEmptyText[section]) + "</li>"; return; }
       list.innerHTML = rows.map(function (i) {
-        return "<li>" + escapeHtml(i.headline) + (i.blocks ? '<div class="blocks">blocks: ' + escapeHtml(i.blocks) + "</div>" : "") + "</li>";
+        return '<li class="card">' + escapeHtml(i.headline) + (i.blocks ? '<div class="blocks">blocks: ' + escapeHtml(i.blocks) + "</div>" : "") + "</li>";
       }).join("");
     });
   }
@@ -356,7 +459,7 @@
   // `decidedBy` the brief itself already carries (`delegation:<feature>`), never inferred or guessed.
   function delegatedBadge(decidedBy) {
     return typeof decidedBy === "string" && decidedBy.indexOf("delegation:") === 0
-      ? ' <span class="badge delegated">🤖 delegated</span>' : "";
+      ? " " + statusPill("delegated", "🤖", "delegated") : "";
   }
 
   function renderGateBrief(brief) {
@@ -386,10 +489,15 @@
       brief.options.unavailable.forEach(function (u) { html += "<li>" + escapeHtml(u.kind) + ": " + escapeHtml(u.reason) + "</li>"; });
       html += "</ul>";
     }
+    // r55 (move-bar.md): one button per available move, none pre-selected or pre-focused (FR-021) —
+    // replaces the old move dropdown and single "Decide" button; the chosen move is read from
+    // `ev.submitter.value` below, the same pattern risky-form's allow/refuse already uses.
+    var notesRequiredFor = brief.options.available.filter(function (a) { return a.note === "required"; }).map(function (a) { return a.kind; });
     html += '<form class="move-form" id="move-form">' +
-      '<label>Move<select name="kind">' + brief.options.available.map(function (a) { return '<option value="' + escapeHtml(a.kind) + '">' + escapeHtml(a.kind) + (a.note === "required" ? " (note required)" : "") + "</option>"; }).join("") + "</select></label>" +
-      '<label>Note<input type="text" name="note"></label>' +
-      '<button type="submit">Decide</button>' +
+      '<div class="move-bar" role="group" aria-label="Move">' +
+      brief.options.available.map(function (a) { return '<button type="submit" name="kind" value="' + escapeHtml(a.kind) + '" class="button button--secondary">' + escapeHtml(a.kind) + "</button>"; }).join("") +
+      "</div>" +
+      '<label>Note' + (notesRequiredFor.length ? " (required for: " + escapeHtml(notesRequiredFor.join(", ")) + ")" : "") + '<input type="text" name="note"></label>' +
       (moveMessage ? '<span role="status">' + escapeHtml(moveMessage) + "</span>" : "") +
       "</form>";
 
@@ -400,7 +508,7 @@
       html += '<form class="move-form" id="evidence-form">' +
         '<input type="hidden" name="model" value="' + escapeHtml(evCost.cost.model) + '">' +
         '<label>Workspace<input type="text" name="workspace" placeholder="/path/to/workspace" required></label>' +
-        '<button type="submit">Request (' + escapeHtml(evCost.cost.model) + ", " + escapeHtml(String(evCost.cost.estimatedUnits)) + " unit)</button>" +
+        '<button class="button button--primary" type="submit">Request (' + escapeHtml(evCost.cost.model) + ", " + escapeHtml(String(evCost.cost.estimatedUnits)) + " unit)</button>" +
         (evidenceMessage ? '<span role="status">' + escapeHtml(evidenceMessage) + "</span>" : "") +
         "</form>";
     } else {
@@ -412,7 +520,7 @@
       '<form class="move-form" id="opinion-form">' +
       '<label>Model<input type="text" name="model" placeholder="e.g. gemma4:12b" required></label>' +
       '<label>Workspace<input type="text" name="workspace" placeholder="/path/to/workspace" required></label>' +
-      '<button type="submit">Ask</button>' +
+      '<button class="button button--primary" type="submit">Ask</button>' +
       (opinionMessage ? '<span role="status">' + escapeHtml(opinionMessage) + "</span>" : "") +
       "</form>";
     if (opinionResult) html += '<div class="brief-part"><h4>KILN’s opinion</h4><pre>' + escapeHtml(opinionResult.text) + "</pre></div>";
@@ -422,7 +530,7 @@
     document.getElementById("move-form").addEventListener("submit", function (ev) {
       ev.preventDefault();
       var form = ev.target;
-      var kind = form.kind.value;
+      var kind = ev.submitter && ev.submitter.value;
       var note = form.note.value;
       moveMessage = "deciding…";
       renderGateBrief(brief);
@@ -499,14 +607,14 @@
         '<p class="empty">Work plan through Documentation will auto-cross while clean; any judge\'s objection, or disarming, stops it for good.</p>' +
         '<form class="move-form" id="arm-form">' +
         '<label><input type="checkbox" name="mergeIncluded"> include Merge too</label>' +
-        '<button type="submit">Arm</button>' +
-        '<button type="button" id="arm-dismiss">Not now</button>' +
+        '<button class="button button--primary" type="submit">Arm</button>' +
+        '<button class="button button--secondary" type="button" id="arm-dismiss">Not now</button>' +
         (armMessage ? '<span role="status">' + escapeHtml(armMessage) + "</span>" : "") +
         "</form></div>";
     }
     if (feature) {
       html += '<div class="brief-part"><form class="move-form" id="disarm-form">' +
-        '<button type="submit">Disarm the unattended tail (feature: ' + escapeHtml(feature) + ")</button>" +
+        '<button class="button button--primary" type="submit">Disarm the unattended tail (feature: ' + escapeHtml(feature) + ")</button>" +
         (disarmMessage ? '<span role="status">' + escapeHtml(disarmMessage) + "</span>" : "") +
         "</form></div>";
     }
@@ -604,8 +712,16 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.found) { out.innerHTML = '<p class="empty">No history recorded for "' + escapeHtml(name) + '".</p>'; return; }
-        var html = "<h3>Gates</h3><ol>";
-        data.gates.forEach(function (g) { html += "<li>" + escapeHtml(g.gateKey) + ": " + escapeHtml(g.decision || "open") + (g.decidedBy ? " — " + escapeHtml(g.decidedBy) : "") + "</li>"; });
+        var html = "<h3>Gates</h3><ol class=\"gate-rail\">";
+        // r55 (gate-rail.md): one dot per gate, shaped and worded by that gate's own decision state —
+        // the same statusPill() every other status in the page already uses, never a plain text row.
+        data.gates.forEach(function (g) {
+          var delegated = typeof g.decidedBy === "string" && g.decidedBy.indexOf("delegation:") === 0;
+          var role = delegated ? "delegated" : g.decision === "approve" ? "ok" : g.decision === "reject" ? "danger" : "wait";
+          var glyph = delegated ? "🤖" : role === "ok" ? "✓" : role === "danger" ? "✗" : "●";
+          var word = g.gateKey + ": " + (g.decision || "open") + (g.decidedBy ? " — " + g.decidedBy : "");
+          html += "<li>" + statusPill(role, glyph, word) + "</li>";
+        });
         html += "</ol><h3>Steps</h3><ol>";
         data.steps.forEach(function (s) { html += "<li>" + escapeHtml(s.label) + ": " + escapeHtml(s.status) + "</li>"; });
         html += "</ol>";
@@ -652,7 +768,7 @@
         var html = "<table><thead><tr><th>Id</th><th>Short</th><th>Deps</th><th>Origin</th><th>Pinned</th><th></th></tr></thead><tbody>";
         rows.forEach(function (row) {
           html += "<tr><td>" + escapeHtml(row.id) + "</td><td>" + escapeHtml(row.short || "") + "</td><td>" + escapeHtml((row.deps || []).join(", ")) + "</td><td>" + escapeHtml(row.origin || "") + "</td><td>" + (row.pinned ? "yes" : "no") +
-            '</td><td><button type="button" class="roadmap-pin-toggle" data-row-id="' + escapeHtml(row.id) + '" data-pinned="' + (row.pinned ? "1" : "0") + '">' + (row.pinned ? "Unpin" : "Pin") + "</button></td></tr>";
+            '</td><td><button type="button" class="button button--secondary roadmap-pin-toggle" data-row-id="' + escapeHtml(row.id) + '" data-pinned="' + (row.pinned ? "1" : "0") + '">' + (row.pinned ? "Unpin" : "Pin") + "</button></td></tr>";
         });
         html += "</tbody></table>";
         rowsOut.innerHTML = html;

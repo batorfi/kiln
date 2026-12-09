@@ -9,7 +9,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `kiln/packages/web/tests/` directory and a minimal `kiln/packages/web/tests/design-system.test.ts` with one passing placeholder test (`node --test`-shaped, imports `node:fs`/`node:assert`, reads `../public/index.html`) — this package's first test file.
+- [X] T001 Create `kiln/packages/web/tests/` directory and a minimal `kiln/packages/web/tests/design-system.test.ts` with one passing placeholder test (`node --test`-shaped, imports `node:fs`/`node:assert`, reads `../public/index.html`) — this package's first test file.
 
 **Checkpoint**: `node --experimental-strip-types --test packages/web/tests/design-system.test.ts` runs and passes (one trivial assertion).
 
@@ -19,8 +19,8 @@
 
 **Purpose**: the light-mode CSS custom properties every story's rules will reference. No user story's CSS can use `var(--color-...)` before these exist.
 
-- [ ] T002 In `kiln/packages/web/public/index.html`'s `<style>` block, add a `:root { }` rule defining every light-mode custom property from contracts/token-mapping.md's light table (color), plus the non-color block (`--font-display`, `--font-sans`, `--font-mono`, `--space-1` … `--space-12`, `--radius-sm/md/lg/pill`, `--duration-fast/base`) — values exactly as listed, no dark override yet (US4's own task).
-- [ ] T003 [P] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting `:root {` exists in the stylesheet and contains every custom property name contracts/token-mapping.md's light table lists (regex per name, not full-value match — the value is re-verified by eye per quickstart.md).
+- [X] T002 In `kiln/packages/web/public/index.html`'s `<style>` block, add a `:root { }` rule defining every light-mode custom property from contracts/token-mapping.md's light table (color), plus the non-color block (`--font-display`, `--font-sans`, `--font-mono`, `--space-1` … `--space-12`, `--radius-sm/md/lg/pill`, `--duration-fast/base`) — values exactly as listed, no dark override yet (US4's own task).
+- [X] T003 [P] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting `:root {` exists in the stylesheet and contains every custom property name contracts/token-mapping.md's light table lists (regex per name, not full-value match — the value is re-verified by eye per quickstart.md).
 
 **Checkpoint**: the custom properties exist and resolve; nothing in the page visibly changes yet (no selector references them).
 
@@ -34,13 +34,13 @@
 
 ### Tests for User Story 1
 
-- [ ] T004 [P] [US1] In `kiln/packages/web/tests/design-system.test.ts`, add a test that extracts the `<style>` block's text with the `:root`/dark-mode blocks stripped out, and asserts it contains no 3/6/8-digit hex color literal and no occurrence of `system-ui` or the bare word `sans-serif` outside a `var()`/`--font-*` definition.
+- [X] T004 [P] [US1] In `kiln/packages/web/tests/design-system.test.ts`, add a test that extracts the `<style>` block's text with the `:root`/dark-mode blocks stripped out, and asserts it contains no 3/6/8-digit hex color literal and no occurrence of `system-ui` or the bare word `sans-serif` outside a `var()`/`--font-*` definition.
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] In `kiln/packages/web/public/index.html`'s `<style>` block: `body` → `font-family: var(--font-sans)`; `h1` → `font-family: var(--font-display)`; `h2` → keep `font-family: var(--font-sans)` (research.md R1: a section label, not the page's display heading); every `border-bottom`/`border` hex (`h2`, `.gate-rail li`, `.needs-list li`, `td, th`) → `var(--color-border-default)`; `.brief-part pre` background → `var(--color-surface-sunken)`.
-- [ ] T006 [US1] Same block: replace `.status-line`, `.up-next`, `.empty`, `.unavailable-list`'s `opacity: 0.6-0.8` rules with `color: var(--color-text-muted)` (no opacity — research.md R1 notes opacity would also dim a status-pill's glyph).
-- [ ] T007 [US1] Same block: replace every `margin`/`padding`/`gap` literal px/rem value (`body` padding, `h1`/`h2` margins, `.gate-rail li`/`.needs-list li` padding, `td, th` padding, `.brief-part` margin, `.move-form` gap, `input, button` padding) with the nearest `--space-*` step.
+- [X] T005 [US1] In `kiln/packages/web/public/index.html`'s `<style>` block: `body` → `font-family: var(--font-sans)`; `h1` → `font-family: var(--font-display)`; `h2` → keep `font-family: var(--font-sans)` (research.md R1: a section label, not the page's display heading); every `border-bottom`/`border` hex (`h2`, `.gate-rail li`, `.needs-list li`, `td, th`) → `var(--color-border-default)`; `.brief-part pre` background → `var(--color-surface-sunken)`.
+- [X] T006 [US1] Same block: replace `.status-line`, `.up-next`, `.empty`, `.unavailable-list`'s `opacity: 0.6-0.8` rules with `color: var(--color-text-muted)` (no opacity — research.md R1 notes opacity would also dim a status-pill's glyph).
+- [X] T007 [US1] Same block: replace every `margin`/`padding`/`gap` literal px/rem value (`body` padding, `h1`/`h2` margins, `.gate-rail li`/`.needs-list li` padding, `td, th` padding, `.brief-part` margin, `.move-form` gap, `input, button` padding) with the nearest `--space-*` step.
 
 **Checkpoint**: User Story 1 independently testable and done — page renders in the approved palette/type/spacing, light mode only, no status-pill or component markup changes yet.
 
@@ -54,15 +54,15 @@
 
 ### Tests for User Story 2
 
-- [ ] T008 [P] [US2] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet defines `.status-pill`, `.status-pill--wait`, `.status-pill--ok`, `.status-pill--delegated`, `.status-pill--info` rules (contracts/component-markup.md's role table), each pairing a `-bg`/`-fg` custom property pair from Phase 2.
-- [ ] T009 [P] [US2] Same file, a second test asserting the JavaScript source contains `status-pill__glyph` and `status-pill__word` as sibling template fragments, and that every `status-pill__glyph` occurrence is immediately followed by `aria-hidden="true"` in the same tag.
+- [X] T008 [P] [US2] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet defines `.status-pill`, `.status-pill--wait`, `.status-pill--ok`, `.status-pill--delegated`, `.status-pill--info` rules (contracts/component-markup.md's role table), each pairing a `-bg`/`-fg` custom property pair from Phase 2.
+- [X] T009 [P] [US2] Same file, a second test asserting the JavaScript source contains `status-pill__glyph` and `status-pill__word` as sibling template fragments, and that every `status-pill__glyph` occurrence is immediately followed by `aria-hidden="true"` in the same tag.
 
 ### Implementation for User Story 2
 
-- [ ] T010 [US2] In `kiln/packages/web/public/index.html`'s `<style>` block: replace the five `.badge*` rules with `.status-pill` (base: inline-flex, gap `--space-1`, `border-radius: var(--radius-pill)`, padding `--space-1 --space-3`) and `.status-pill--wait/--ok/--delegated/--info` (background/color pairs per contracts/component-markup.md, replacing `.badge.open`/`.badge.risky` → `--wait`, `.badge.idle` → `--ok`, `.badge.delegated` → `--delegated`, `.badge.notify` → `--info`).
-- [ ] T011 [US2] Same file, `renderFactory`'s template strings: change the `gate-region` open/idle markup and the risky-approval badge markup to the status-pill shape (contracts/component-markup.md), each wrapping its glyph in `<span class="status-pill__glyph" aria-hidden="true">` and its word in `<span class="status-pill__word">`.
-- [ ] T012 [US2] Same file, `delegatedBadge(decidedBy)`: rewrite its returned markup to the same status-pill shape, moving the 🤖 glyph into its own `aria-hidden` span instead of a bare text prefix.
-- [ ] T013 [US2] Same file: wrap the Notifications section's informational `<p class="empty">` line in an `inline-message` (`role="status"`, `--info` treatment per `components/inline-message.md`) instead of a bare paragraph — the one `inline-message` instance the page has (FR-011).
+- [X] T010 [US2] In `kiln/packages/web/public/index.html`'s `<style>` block: replace the five `.badge*` rules with `.status-pill` (base: inline-flex, gap `--space-1`, `border-radius: var(--radius-pill)`, padding `--space-1 --space-3`) and `.status-pill--wait/--ok/--delegated/--info` (background/color pairs per contracts/component-markup.md, replacing `.badge.open`/`.badge.risky` → `--wait`, `.badge.idle` → `--ok`, `.badge.delegated` → `--delegated`, `.badge.notify` → `--info`).
+- [X] T011 [US2] Same file, `renderFactory`'s template strings: change the `gate-region` open/idle markup and the risky-approval badge markup to the status-pill shape (contracts/component-markup.md), each wrapping its glyph in `<span class="status-pill__glyph" aria-hidden="true">` and its word in `<span class="status-pill__word">`.
+- [X] T012 [US2] Same file, `delegatedBadge(decidedBy)`: rewrite its returned markup to the same status-pill shape, moving the 🤖 glyph into its own `aria-hidden` span instead of a bare text prefix.
+- [X] T013 [US2] Same file: wrap the Notifications section's informational `<p class="empty">` line in an `inline-message` (`role="status"`, `--info` treatment per `components/inline-message.md`) instead of a bare paragraph — the one `inline-message` instance the page has (FR-011).
 
 **Checkpoint**: User Stories 1 and 2 both independently testable — tokens applied, status never color-alone.
 
@@ -76,18 +76,18 @@
 
 ### Tests for User Story 3
 
-- [ ] T014 [P] [US3] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet defines `.button--primary`/`.button--secondary` and a site-wide `:focus-visible { outline: 2px solid var(--color-focus-ring);` rule.
-- [ ] T015 [P] [US3] Same file, a test asserting the JavaScript source no longer contains `<select name="kind">` (the move-bar's old dropdown) and instead contains a `class="move-bar"` block built from `brief.options.available`.
+- [X] T014 [P] [US3] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet defines `.button--primary`/`.button--secondary` and a site-wide `:focus-visible { outline: 2px solid var(--color-focus-ring);` rule.
+- [X] T015 [P] [US3] Same file, a test asserting the JavaScript source no longer contains `<select name="kind">` (the move-bar's old dropdown) and instead contains a `class="move-bar"` block built from `brief.options.available`.
 
 ### Implementation for User Story 3
 
-- [ ] T016 [US3] In `kiln/packages/web/public/index.html`'s `<style>` block: add `.button--primary`/`.button--secondary` (contracts/component-markup.md's button section, `--button-primary-*`/`--button-secondary-*` aliases from Phase 2) and a global `button, input, select, textarea, a:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }`; add `.card` (`--card-bg`, `--card-border`, `--radius-lg`).
-- [ ] T017 [US3] Same file: apply `button--primary`/`button--secondary` classes to every existing `<button>` in both the static markup (`#feature-form`, `#roadmap-*-form`, `#notify-form`) and every JS-built form (`risky-form`, `steer-form`, `move-form`, `evidence-form`, `opinion-form`, `arm-form`/`arm-dismiss`, `disarm-form`), one `--primary` per form per contracts/component-markup.md.
-- [ ] T018 [US3] Same file, `renderGateBrief`'s move-form: replace the `<select name="kind">` with one `<button type="submit" name="kind" value="...">` per `brief.options.available` entry (contracts/component-markup.md's move-bar section), and change the submit handler to read `ev.submitter.value` instead of `form.kind.value`.
-- [ ] T019 [US3] Same file: add `class="card"` to `.needs-list li` and `.up-next li` (replacing their `border-bottom` rule, already pointed at `var(--color-border-default)` from T005, with the `.card` treatment from T016).
-- [ ] T020 [US3] Same file, the Feature record's `data.gates.forEach` rendering (in the `#feature-form` submit handler): rebuild its `<li>` list as a `gate-rail`-shaped row of dots (one `<span class="status-pill status-pill--<role>">` per gate, role derived from `g.decision`/`g.decidedBy` the same way `renderFactory`'s gate badge already is) instead of a plain text `<li>`.
-- [ ] T021 [US3] Same file: for every region's existing `<p class="empty">` fallback (`.empty` already restyled to `--color-text-muted` in T006), add a shared `.empty-state` style (`components/empty-state.md`: centered, muted, no change to the existing markup/class — a styling-only pass, since every empty-state fallback already exists structurally).
-- [ ] T022 [US3] Same file: add `transition: background-color var(--duration-fast), color var(--duration-fast)` to `.button--primary`, `.button--secondary`, and `.status-pill`, plus `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }` (`foundations/motion.md`).
+- [X] T016 [US3] In `kiln/packages/web/public/index.html`'s `<style>` block: add `.button--primary`/`.button--secondary` (contracts/component-markup.md's button section, `--button-primary-*`/`--button-secondary-*` aliases from Phase 2) and a global `button, input, select, textarea, a:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }`; add `.card` (`--card-bg`, `--card-border`, `--radius-lg`).
+- [X] T017 [US3] Same file: apply `button--primary`/`button--secondary` classes to every existing `<button>` in both the static markup (`#feature-form`, `#roadmap-*-form`, `#notify-form`) and every JS-built form (`risky-form`, `steer-form`, `move-form`, `evidence-form`, `opinion-form`, `arm-form`/`arm-dismiss`, `disarm-form`), one `--primary` per form per contracts/component-markup.md.
+- [X] T018 [US3] Same file, `renderGateBrief`'s move-form: replace the `<select name="kind">` with one `<button type="submit" name="kind" value="...">` per `brief.options.available` entry (contracts/component-markup.md's move-bar section), and change the submit handler to read `ev.submitter.value` instead of `form.kind.value`.
+- [X] T019 [US3] Same file: add `class="card"` to `.needs-list li` and `.up-next li` (replacing their `border-bottom` rule, already pointed at `var(--color-border-default)` from T005, with the `.card` treatment from T016).
+- [X] T020 [US3] Same file, the Feature record's `data.gates.forEach` rendering (in the `#feature-form` submit handler): rebuild its `<li>` list as a `gate-rail`-shaped row of dots (one `<span class="status-pill status-pill--<role>">` per gate, role derived from `g.decision`/`g.decidedBy` the same way `renderFactory`'s gate badge already is) instead of a plain text `<li>`.
+- [X] T021 [US3] Same file: for every region's existing `<p class="empty">` fallback (`.empty` already restyled to `--color-text-muted` in T006), add a shared `.empty-state` style (`components/empty-state.md`: centered, muted, no change to the existing markup/class — a styling-only pass, since every empty-state fallback already exists structurally).
+- [X] T022 [US3] Same file: add `transition: background-color var(--duration-fast), color var(--duration-fast)` to `.button--primary`, `.button--secondary`, and `.status-pill`, plus `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }` (`foundations/motion.md`).
 
 **Checkpoint**: User Stories 1-3 independently testable — tokens, status, and every component match their approved spec, in light mode.
 
@@ -101,11 +101,11 @@
 
 ### Tests for User Story 4
 
-- [ ] T023 [P] [US4] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet contains `@media (prefers-color-scheme: dark)` wrapping a `:root { }` block that redefines every custom-property name the light `:root` block (T002) defines — same name set, by regex extraction and set comparison, not value comparison.
+- [X] T023 [P] [US4] In `kiln/packages/web/tests/design-system.test.ts`, add a test asserting the stylesheet contains `@media (prefers-color-scheme: dark)` wrapping a `:root { }` block that redefines every custom-property name the light `:root` block (T002) defines — same name set, by regex extraction and set comparison, not value comparison.
 
 ### Implementation for User Story 4
 
-- [ ] T024 [US4] In `kiln/packages/web/public/index.html`'s `<style>` block, add `@media (prefers-color-scheme: dark) { :root { ... } }` with every color custom property from contracts/token-mapping.md's dark block, same names as T002's light block. No non-color custom property (font/space/radius/duration) changes between modes, so none is repeated here.
+- [X] T024 [US4] In `kiln/packages/web/public/index.html`'s `<style>` block, add `@media (prefers-color-scheme: dark) { :root { ... } }` with every color custom property from contracts/token-mapping.md's dark block, same names as T002's light block. No non-color custom property (font/space/radius/duration) changes between modes, so none is repeated here.
 
 **Checkpoint**: all four P1/P2 user stories independently testable — the page is fully re-skinned in both modes with no markup difference between them.
 
@@ -117,8 +117,8 @@
 
 **Independent Test**: read `.specify/memory/design-system/design-system.md`; `implementation.tokens_build`/`implementation.components` name real paths; `CHANGELOG.md`'s newest entry names this row.
 
-- [ ] T025 [US5] In `.specify/memory/design-system/design-system.md`'s front matter, set `implementation.tokens_build` and `implementation.components` to the values in data-model.md §2's table (both naming `kiln/packages/web/public/index.html`, with `tokens_build` also stating "no build step").
-- [ ] T026 [US5] In `.specify/memory/design-system/CHANGELOG.md`, add a new entry above `## 0.2.1` (same What/Why/Decided by/Breaking format as every existing entry) recording that the web front door (r55) is the system's first real implementation, listing what changed (tokens, status-pill, components, dark mode) and that "no product code exists yet" (0.2.0's words) is no longer true.
+- [X] T025 [US5] In `.specify/memory/design-system/design-system.md`'s front matter, set `implementation.tokens_build` and `implementation.components` to the values in data-model.md §2's table (both naming `kiln/packages/web/public/index.html`, with `tokens_build` also stating "no build step").
+- [X] T026 [US5] In `.specify/memory/design-system/CHANGELOG.md`, add a new entry above `## 0.2.1` (same What/Why/Decided by/Breaking format as every existing entry) recording that the web front door (r55) is the system's first real implementation, listing what changed (tokens, status-pill, components, dark mode) and that "no product code exists yet" (0.2.0's words) is no longer true.
 
 **Checkpoint**: all five user stories independently testable and done.
 
@@ -126,9 +126,9 @@
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T027 Run `node --experimental-strip-types --test packages/web/tests/design-system.test.ts` from `kiln/`; all tests (T003/T004/T008/T009/T014/T015/T023) pass.
-- [ ] T028 Run the full quickstart.md manual validation (SC-001 through SC-006) in a real browser against a running `kiln owner`, in both OS light and dark preference.
-- [ ] T029 Run `kiln check` (network, boundaries, legacy, flow, record, config) from `kiln/` and the existing `packages/cli/tests/web-front-door.test.ts` — both MUST still pass unchanged (plan.md's own Constraints: this row touches no backend code).
+- [X] T027 Run `node --experimental-strip-types --test packages/web/tests/design-system.test.ts` from `kiln/`; all tests (T003/T004/T008/T009/T014/T015/T023) pass.
+- [X] T028 Run the full quickstart.md manual validation (SC-001 through SC-006) in a real browser against a running `kiln owner`, in both OS light and dark preference.
+- [X] T029 Run `kiln check` (network, boundaries, legacy, flow, record, config) from `kiln/` and the existing `packages/cli/tests/web-front-door.test.ts` — both MUST still pass unchanged (plan.md's own Constraints: this row touches no backend code).
 
 ---
 
