@@ -14,7 +14,7 @@ const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
 const REF = briefRef(BRIEF);
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field)
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: BRIEF is opaque (no fix field)
 const mv = (over: Record<string, unknown> = {}) => ({ kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV, ...over });
 const tally = (rs: any[]) => ({ committed: rs.filter((r) => r.status === "committed"), repeat: rs.filter((r) => r.status === "repeat"), refused: rs.filter((r) => r.status === "refused") });
 

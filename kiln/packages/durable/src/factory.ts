@@ -32,7 +32,26 @@ import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } 
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
-import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, TaskApi, WorkersApi } from "./types.ts";
+import { currentRoadmapBrief } from "./roadmap/brief.ts";
+import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, WorkersApi } from "./types.ts";
+
+/** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
+const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
+
+/** r22 (US2-US6): the roadmap port's own shape — see `FactoryOptions.roadmap`'s comment for why this is a
+ * port at all. `shape`/`ask`/`alternative` take the FULL `Factory` because scheduling and waiting on a real
+ * planner unit needs `tasks.create`/`tasks.list` (r18's own `schedulePlannerUnit`/`draftFromUnitOutput`
+ * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
+export interface RoadmapApi {
+  editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  rows(storeDir: string): Promise<RoadmapRowDocData[]>;
+  versions(storeDir: string): Promise<RoadmapVersionDocData[]>;
+  diff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
+  produceVersionAfterProposal(commands: CommandApi, storeDir: string, proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }>>;
+  shape(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON>;
+  ask(f: Factory, storeDir: string, sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON>;
+  alternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON>;
+}
 
 export interface FactoryOptions {
   /** The store directory — one per factory. */
@@ -51,6 +70,14 @@ export interface FactoryOptions {
   needs?: NeedsApi;
   /** r20 US6: the policy port (BRIEF-6), implemented in packages/cli from the SAME kiln.config/ `createRealWorkers` already validated, injected here (durable cannot import workers/config-roster.ts). */
   policy?: PolicyApi;
+  /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
+  configDir?: string;
+  /** r22 (US2-US6, research.md R3): the roadmap port, implemented in `packages/cli` from `director`'s own
+   * roadmap functions, injected here — `durable` cannot import `director` (checks/boundaries.json; it needs
+   * `checkDraft`). Each method is handed exactly what `factory.ts` already has (`commands`, `opts.store`,
+   * `services.configDir`, or the fully-built `factory` object itself for the three that must schedule and
+   * wait on a real `kiln.unit`) — never a captured reference the port builds for itself. */
+  roadmap?: RoadmapApi;
   /** How long start-up may take before the owner says it is not ready instead of claiming to be (FR-043). Default 5000 ms. */
   readyTimeoutMs?: number;
   /** TESTS ONLY: overrides the installed library version used by the store-version guard (FR-047). There is no environment variable. */
@@ -92,6 +119,21 @@ export interface Factory {
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
+  /** r18 (research R8), exposed in-process for the first time by r22's own `/roadmap/proposal` web route
+   * (no prior web route ever needed it) — the SAME `decideProposal` the owner's channel already calls,
+   * never a second, independently-derived mechanism. */
+  decideProposal(key: Key, draftId: string, proposalId: string, decision: "accepted" | "rejected", decidedBy: string): Promise<CommandOutcome<import("./record/proposal.ts").ProposalDecisionResult>>;
+  /** r22 (US1): the current roadmap brief, read directly in-process (never a second, channel-routed copy for the web server — same reasoning as `brief`). `null` when no roadmap port was injected. */
+  roadmapBrief(): Promise<import("#record/config/roadmap-brief.ts").RoadmapBrief>;
+  /** r22 (US2-US6): read/write the roadmap, read directly in-process by the browser; `kiln roadmap *` reaches the SAME thing over the channel. `null`/empty when no roadmap port was injected (a factory without one). */
+  roadmapRows(): Promise<RoadmapRowDocData[]>;
+  roadmapVersions(): Promise<RoadmapVersionDocData[]>;
+  roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
+  shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
+  askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
+  alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -103,7 +145,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch() };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -141,7 +183,14 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const gates: GateApi = { open: (key, spec) => openGate(services, key, spec), submit: (gateId, key, move) => submitMove(services, gateId, key, move), state: (gateId) => gateState(services, gateId) };
   const tasks = makeTaskApi(services);
   const walks = makeWalkApi(services, tasks);
-  return {
+  const commands = makeCommandApi(services);
+  const roadmapPort = opts.roadmap;
+  const noRoadmapPort = { refused: "invalid-move", detail: "no roadmap port is configured for this factory" } as const;
+  // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
+  // exists) and the in-process methods above can both pass the SAME, fully-constructed `Factory` into the
+  // three roadmap-port methods that need to schedule and wait on a real `kiln.unit` (research.md R3) —
+  // never a second, partially-built stand-in.
+  const factory: Factory = {
     ready: readyPromise,
     backbone,
     reports: store.reports,
@@ -159,7 +208,17 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
-    commands: makeCommandApi(services),
+    decideProposal: (key, draftId, proposalId, decision, decidedBy) => decideProposal(services, key, draftId, proposalId, decision, decidedBy),
+    roadmapBrief: () => Promise.resolve(currentRoadmapBrief(services)),
+    roadmapRows: () => (roadmapPort ? roadmapPort.rows(opts.store) : Promise.resolve([])),
+    roadmapVersions: () => (roadmapPort ? roadmapPort.versions(opts.store) : Promise.resolve([])),
+    roadmapDiff: (a, b) => (roadmapPort ? roadmapPort.diff(a, b) : ([] as unknown as JSON)),
+    editRoadmapRow: (rowId, patch, by) => (roadmapPort ? roadmapPort.editRow(commands, opts.store, rowId, patch, by) : Promise.resolve(noRoadmapPort)),
+    produceRoadmapVersionAfterProposal: (proposalId) => (roadmapPort ? roadmapPort.produceVersionAfterProposal(commands, opts.store, proposalId) : Promise.resolve(noRoadmapPort)),
+    shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
+    askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
+    alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
+    commands,
     serve: async () => {
       if (channel) return channel;
       channel = await startChannel(socketPath, {
@@ -176,6 +235,14 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
+        editRoadmapRow: factory.editRoadmapRow,
+        roadmapRows: factory.roadmapRows,
+        roadmapVersions: factory.roadmapVersions,
+        roadmapDiff: factory.roadmapDiff,
+        produceRoadmapVersionAfterProposal: factory.produceRoadmapVersionAfterProposal,
+        shapeRoadmap: factory.shapeRoadmap,
+        askRoadmap: factory.askRoadmap,
+        alternativeRoadmap: factory.alternativeRoadmap,
       });
       return channel;
     },
@@ -193,6 +260,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       }
     },
   };
+  return factory;
 }
 
 /** The task kinds the durable core itself provides (filled in as they are built). */

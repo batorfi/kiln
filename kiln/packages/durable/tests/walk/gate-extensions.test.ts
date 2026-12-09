@@ -13,9 +13,12 @@ import { checkInvariants } from "../proof/support/oracle.ts";
 
 const BRIEF = { title: "a brief" };
 const REF = briefRef(BRIEF);
-// r20: BRIEF is opaque (no `fix` field), so every gate this file opens has the SAME live-facts digest — liveFactsOf's own no-fix shape (walk/full-brief.ts), computed here the same way move.ts does.
+// r20: BRIEF is opaque (no `fix` field), so every non-gate0 gate this file opens has the SAME live-facts digest — liveFactsOf's own no-fix shape (walk/full-brief.ts), computed here the same way move.ts does.
 const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
+// r22: gate0's own stateVersion is bound to the latest passing roadmap version instead (FR-040-045) — both null here since no version is ever produced in this file's gate0 tests.
+const SV0 = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null }));
 const mv = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "human@test", briefRef: REF, stateVersion: SV, ...over });
+const mv0 = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "human@test", briefRef: REF, stateVersion: SV0, ...over });
 
 async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k14-ext-"));
@@ -94,16 +97,16 @@ test("admit belongs to the Roadmap gate's approve; its cap, flags and required g
   refusedWith(await f.gates.submit(V, "k", mv({ admit: {} })), "invalid-move", /admit belongs to the Roadmap gate's approve/);
   const G = "gate:f:gate0:1";
   await open(f, G, { gateKey: "gate0", returnsTo: [] });
-  refusedWith(await f.gates.submit(G, "k", mv({ kind: "revise", note: "n", admit: {} })), "invalid-move", /admit belongs to the Roadmap gate's approve/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { fixRounds: 4 as never } })), "invalid-move", /fixRounds must be 0, 1, 2 or 3/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { fixRounds: -1 as never } })), "invalid-move", /fixRounds must be 0, 1, 2 or 3/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { overrideTriage: "yes" as never } })), "invalid-move", /overrideTriage is true or false/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { require: ["3-spec"] } })), "invalid-move", /"3-spec" is not a gate a person can require \(only the conditional gates: 2a-experience, 6a-ui-review\)/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { require: ["gate0"] } })), "invalid-move", /not a gate a person can require/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { require: "2a-experience" as never } })), "invalid-move", /require is a list/);
-  refusedWith(await f.gates.submit(G, "k", mv({ admit: { delegation: { to: "x" } } as never })), "invalid-move", /admit has no field delegation/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ kind: "revise", note: "n", admit: {} })), "invalid-move", /admit belongs to the Roadmap gate's approve/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { fixRounds: 4 as never } })), "invalid-move", /fixRounds must be 0, 1, 2 or 3/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { fixRounds: -1 as never } })), "invalid-move", /fixRounds must be 0, 1, 2 or 3/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { overrideTriage: "yes" as never } })), "invalid-move", /overrideTriage is true or false/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { require: ["3-spec"] } })), "invalid-move", /"3-spec" is not a gate a person can require \(only the conditional gates: 2a-experience, 6a-ui-review\)/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { require: ["gate0"] } })), "invalid-move", /not a gate a person can require/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { require: "2a-experience" as never } })), "invalid-move", /require is a list/);
+  refusedWith(await f.gates.submit(G, "k", mv0({ admit: { delegation: { to: "x" } } as never })), "invalid-move", /admit has no field delegation/);
   await untouched(f, G);
-  const ok = await f.gates.submit(G, "k", mv({ admit: { require: ["2a-experience"], overrideTriage: true, fixRounds: 1 } }));
+  const ok = await f.gates.submit(G, "k", mv0({ admit: { require: ["2a-experience"], overrideTriage: true, fixRounds: 1 } }));
   assert.equal(ok.status, "committed");
   if (ok.status === "committed") assert.deepEqual(ok.record.move.admit, { require: ["2a-experience"], overrideTriage: true, fixRounds: 1 });
 }));
@@ -133,7 +136,7 @@ test("equality covers the new fields: a changed note under the same key is a key
 test("a gate opened the r13 way needs no note (r13's tests stay as they were)", () => withFactory(async (f) => {
   const G = "gate:old:gate0:1";
   await open(f, G, { gateKey: "gate0" });
-  assert.equal((await f.gates.submit(G, "k", mv({ kind: "reject" }))).status, "committed");
+  assert.equal((await f.gates.submit(G, "k", mv0({ kind: "reject" }))).status, "committed");
 }));
 
 test("there is no delegation anywhere on a move or on the Roadmap task (constitution VI)", () => {

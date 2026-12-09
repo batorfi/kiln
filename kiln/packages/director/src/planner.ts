@@ -16,6 +16,15 @@ export interface PlannerOutput {
   appliedChanges?: DraftAppliedChange[];
 }
 
+/** r22 (US2, contracts/shaping-session.md "The planner asks"): a roadmap-proposal planner step's OTHER
+ * possible output — a question, not a draft (`"kind" in result` is how `director/src/roadmap/session.ts`
+ * tells the two apart, same shape-sniffing research.md R10 documents as this pipeline's own pre-existing,
+ * inherited limitation). */
+export interface PlannerQuestion {
+  text: string;
+  citesBriefEntries: string[];
+}
+
 /**
  * Schedules a planner step as an ordinary, bare `kiln.unit` task (FR-003's own words) — role `"planner"`,
  * reusing `durable/src/tasks/unit.ts`'s existing mechanism verbatim: no new task kind, no new scheduling path.

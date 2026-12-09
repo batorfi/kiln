@@ -1,0 +1,51 @@
+// `director/src/roadmap/rows.ts` (r22 US3, FR-020-022, contracts/roadmap-brief-and-rows.md): a direct, person-
+// authored row edit — add/edit/pin/unpin, all the SAME primitive. Takes effect immediately, no check gates it
+// (FR-020); its own resulting version is checked, atomically, in the SAME commit (research.md R3).
+import { appendEvent } from "#durable/record/append.ts";
+import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
+import type { Tx } from "#durable/store.ts";
+import type { CommandApi, CommandOutcome } from "#durable/types.ts";
+import type { RoadmapRowDocData } from "#durable/types.ts";
+import { allRoadmapRows, produceVersionEffect } from "./versions.ts";
+import { runRetrying } from "../store.ts";
+
+export interface EditRoadmapRowInput {
+  short?: string;
+  deps?: string[];
+  pinned?: boolean;
+}
+
+export interface EditRoadmapRowResult {
+  rowId: string;
+  versionId: string;
+  result: "pass" | "fail";
+}
+
+/** Remove/reorder/split/merge/rename are each this same primitive applied to one or more rows (the contract's
+ * own words) — this row builds no separate command per verb. A brand-new `rowId` (not yet a document) is
+ * created with `origin: "person"`; an existing one has its named fields applied directly. Either way,
+ * `lastChangedBy` becomes `"person"` and a new, checked version is produced in the SAME transaction. */
+export async function editRoadmapRow(commands: CommandApi, storeDir: string, rowId: string, patch: EditRoadmapRowInput, by: string): Promise<CommandOutcome<EditRoadmapRowResult>> {
+  const others = (await allRoadmapRows(storeDir)).filter((r) => r.id !== rowId);
+  const key = `roadmap-row-edit:${rowId}:${sha256Hex(canonicalJson(patch))}:${Date.now()}`;
+  return runRetrying(commands, key, "roadmap.row.edit", { rowId, patch }, async (tx: Tx) => {
+    const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", rowId, { id: rowId, short: "", deps: [], origin: "person", pinned: false, lastChangedBy: "person" });
+    if (!row.origin) row.origin = "person"; // set once, at creation (data-model.md §1) — never overwritten on a later edit of the SAME row
+    if (patch.short !== undefined) row.short = patch.short;
+    if (patch.deps !== undefined) row.deps = patch.deps;
+    if (patch.pinned !== undefined) row.pinned = patch.pinned;
+    row.lastChangedBy = "person";
+
+    const content = canonicalJson({ short: row.short, deps: row.deps, pinned: row.pinned, origin: row.origin });
+    const target = await tx.doc<{ content: string | null }>("kiln.draft-target", `roadmap-row:${rowId}`, { content: null });
+    target.content = content;
+    const contentDigest = sha256Hex(content);
+
+    const at = Date.now();
+    await appendEvent(tx, { type: "roadmap.row-edited", subject: "factory", at, actor: by, cause: key, data: { rowId, by, pinned: !!row.pinned, contentRef: `roadmap-row:${rowId}`, contentDigest } });
+
+    const allRows = [...others, row];
+    const version = await produceVersionEffect(tx, allRows, { kind: "direct-edit", by }, by, at);
+    return { rowId, versionId: version.versionId, result: version.result };
+  });
+}

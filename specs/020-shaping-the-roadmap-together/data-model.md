@@ -74,22 +74,29 @@ interface JourneyCoverageEntry {
 
 **Validation**: computed purely from the experience charter's current text and the version's own rows — no model call, no event committed by computing it (FR-053); a row citing a step id the charter does not define is a separate, named fault (FR-052), carried in `checked.faults` (§3), not here.
 
-## §6. Shaping-session turns — events only, no document family
+## §6. Shaping-session turns — one new document family, plus events
 
-Three new event types (`contracts/src/events/catalog/`), each committed by the mechanism research.md names:
+**Corrected during implementation**: this section originally inlined each turn's own text (`text`/`question`/`answer`/`request`) directly on its event. That is a real defect, not a style choice — `contracts/src/events/grammar.ts`'s `CONTENT_KEYS`/FR-006 already forbid an event from carrying free text directly (`"answer"` is one of the named forbidden keys; `validate.test.ts`'s own "a valid example of every catalog type validates" caught it immediately). Fixed the SAME way `kiln.steer`'s own `entries` array already solves this for a steering message: the turn's own text lives in a new, minimal `kiln.roadmap-session` document (append-only, keyed by `sessionId`), and the event instead carries `turnRef`/`turnDigest` (`contentPair("turn")`, the same pair `walk.returned`'s `noteRef`/`noteDigest` already uses) — a new `RefLocator` kind, `roadmap-session:<sessionId>#<index>`.
+
+```ts
+// kiln.roadmap-session, keyed by sessionId — append-only, oldest first
+interface RoadmapSessionDocData { turns?: { text: string; by?: string; at: number }[] }
+```
+
+Three new event types (`contracts/src/events/catalog/roadmap.ts`), each committed by the mechanism research.md names, each naming only facts/references:
 
 ```ts
 // committed by a planner step (schedulePlannerUnit, research.md R5) — a NEW output shape, not a Draft
-type RoadmapPlannerAsked = { type: "roadmap.planner-asked"; data: { text: string; citesBriefEntries: string[] } };
+type RoadmapPlannerAsked = { type: "roadmap.planner-asked"; data: { sessionId: string; citesBriefEntries: string[]; turnRef: string; turnDigest: string; draftId?: string } };
 
 // committed ONLY for a synthesis question (research.md R6); a record-answered-template question commits nothing (r18 FR-043, unchanged)
-type RoadmapSynthesisAnswered = { type: "roadmap.synthesis-answered"; data: { question: string; answer: string; sources: string[] } };
+type RoadmapSynthesisAnswered = { type: "roadmap.synthesis-answered"; data: { sessionId: string; askedBy: string; turnRef: string; turnDigest: string } };
 
 // committed when an alternative roadmap is requested, before its own planner step runs (FR-012)
-type RoadmapAlternativeRequested = { type: "roadmap.alternative-requested"; data: { request: string; estimatedCost: Cost } };  // `Cost` = contracts/src/types.ts's existing shape
+type RoadmapAlternativeRequested = { type: "roadmap.alternative-requested"; data: { sessionId: string; requestedBy: string; estimatedUnits: number; turnRef: string; turnDigest: string } };
 ```
 
-**Relationships**: read back, in event order, interleaved with `director.draft-created`/`director.proposal-decided`/direct-edit events for the same factory, as the "shaping session" a person reads as a conversation (FR-010/013) — no session-lifecycle state exists anywhere (Clarifications); this IS the whole of what a "session" is.
+**Relationships**: read back, in event order, interleaved with `director.draft-created`/`director.proposal-decided`/direct-edit events for the same factory, as the "shaping session" a person reads as a conversation (FR-010/013) — no session-lifecycle state exists anywhere (Clarifications); this IS the whole of what a "session" is. A turn's own text is read by resolving its `turnRef` against `kiln.roadmap-session`, the same two-step read `move.committed`'s `noteRef` already requires.
 
 ## State transitions summary
 

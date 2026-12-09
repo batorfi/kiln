@@ -7,7 +7,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
-import { commitDraftChecked, commitDraftCreated, readDraft } from "#director/store.ts";
+import { commitAlternativeRequested, commitDraftChecked, commitDraftCreated, commitPlannerAsked, commitSynthesisAnswered, readDraft } from "#director/store.ts";
+import { openReader } from "#durable/library/open.ts";
+import { resolveRef } from "#durable/record/refs.ts";
 import { newDraft } from "#contracts/director/draft.ts";
 
 async function withFactory(run: (f: Factory, store: string) => Promise<void>): Promise<void> {
@@ -67,4 +69,42 @@ test("a draft that failed its check is still stored and still readable, labelled
   const read = await readDraft(store, draft.draftId);
   assert.equal(read!.checked!.result, "fail");
   assert.deepEqual(read!.checked!.faults, [{ code: "unresolved-row", detail: "names row r-ghost" }]);
+}));
+
+// r22 (data-model.md §6, contracts/shaping-session.md): a shaping session's own turns — the text lives in
+// `kiln.roadmap-session`, never inlined on the event (FR-006).
+test("commitPlannerAsked appends the question's own text and names only a ref+digest on the event", () => withFactory(async (f, store) => {
+  const outcome = await commitPlannerAsked(f.commands, "s1", "why is r40 before r41?", ["must-nots[0]"]);
+  assert.equal(outcome.status, "applied");
+  const reader = await openReader(store);
+  try {
+    const text = await resolveRef(reader, "roadmap-session:s1#0");
+    assert.equal(text, "why is r40 before r41?");
+  } finally {
+    await reader.close();
+  }
+  const inspection = await f.inspect();
+  const event = inspection.outbox.find((e) => e.type === "roadmap.planner-asked")!;
+  const data = event.data as Record<string, unknown>;
+  assert.equal(data.turnRef, "roadmap-session:s1#0");
+  assert.equal("question" in data, false);
+  assert.deepEqual(data.citesBriefEntries, ["must-nots[0]"]);
+}));
+
+test("commitSynthesisAnswered and commitAlternativeRequested each append their own turn, independently indexed", () => withFactory(async (f, store) => {
+  await commitPlannerAsked(f.commands, "s1", "first turn", []);
+  await commitSynthesisAnswered(f.commands, "s1", "second turn, the answer", "human@batorfi");
+  await commitAlternativeRequested(f.commands, "s1", "third turn, an alternative request", "human@batorfi", 1);
+  const reader = await openReader(store);
+  try {
+    assert.equal(await resolveRef(reader, "roadmap-session:s1#0"), "first turn");
+    assert.equal(await resolveRef(reader, "roadmap-session:s1#1"), "second turn, the answer");
+    assert.equal(await resolveRef(reader, "roadmap-session:s1#2"), "third turn, an alternative request");
+  } finally {
+    await reader.close();
+  }
+  const inspection = await f.inspect();
+  assert.ok(inspection.outbox.some((e) => e.type === "roadmap.synthesis-answered" && (e.data as { turnRef: string }).turnRef === "roadmap-session:s1#1"));
+  const altEvent = inspection.outbox.find((e) => e.type === "roadmap.alternative-requested")!;
+  assert.deepEqual(altEvent.data, { sessionId: "s1", requestedBy: "human@batorfi", estimatedUnits: 1, turnRef: "roadmap-session:s1#2", turnDigest: (altEvent.data as { turnDigest: string }).turnDigest });
 }));

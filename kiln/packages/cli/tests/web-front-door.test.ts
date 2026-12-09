@@ -3,12 +3,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+
+const validConfigFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
+
+/** A scratch copy of the valid config fixture (same precedent as `model-commands.test.ts`'s own
+ * `scratchConfigDir`) — `kiln owner` needs a full, valid roster/provider tree to start at all, so an r22
+ * roadmap-brief write under this directory never leaks into the repository's own `kiln.config/`. */
+function scratchConfigDir(parent: string): string {
+  const dest = join(parent, "config");
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(validConfigFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(validConfigFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(validConfigFixture, "models.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(validConfigFixture, "providers", "ollama-local.yaml"), "utf8"));
+  return dest;
+}
 
 async function stateVersionOf(store: string, gate: string): Promise<string> {
   const c = await connect(channelSocketPath(store));
@@ -366,4 +385,39 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1", by: "human@attacker" }, { "x-kiln-secret": secret });
   assert.equal(disarmed.status, 200);
   assert.equal(JSON.parse(disarmed.body).status, "applied");
+});
+
+test("r22: the real roadmap routes work through the live web front door (brief, row edit, state read)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k22web-"));
+  const store = join(dir, "s");
+  const config = scratchConfigDir(dir);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store, {}, 20_000, config);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const briefBefore = await rawGet(port, `/roadmap/brief?secret=${secret}`);
+  assert.equal(briefBefore.status, 200);
+  assert.deepEqual(JSON.parse(briefBefore.body).goals, []);
+
+  const briefSaved = await rawPost(port, "/roadmap/brief", { goals: ["ship r22"] }, { "x-kiln-secret": secret });
+  assert.equal(briefSaved.status, 200);
+  assert.equal(JSON.parse(briefSaved.body).ok, true);
+  const briefAfter = await rawGet(port, `/roadmap/brief?secret=${secret}`);
+  assert.deepEqual(JSON.parse(briefAfter.body).goals, ["ship r22"]);
+
+  const rowSaved = await rawPost(port, "/roadmap/row", { rowId: "r1", short: "a real row through the live front door" }, { "x-kiln-secret": secret });
+  assert.equal(rowSaved.status, 200);
+  assert.equal(JSON.parse(rowSaved.body).status, "applied");
+
+  const state = await rawGet(port, `/roadmap?secret=${secret}`);
+  assert.equal(state.status, 200);
+  const parsed = JSON.parse(state.body);
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.rows[0].short, "a real row through the live front door");
+  assert.equal(parsed.versions.length, 1);
+
+  const noSecret = await rawGet(port, "/roadmap");
+  assert.equal(noSecret.status, 403);
 });

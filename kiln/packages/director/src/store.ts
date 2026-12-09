@@ -14,8 +14,10 @@ import { appendEvent } from "#durable/record/append.ts";
 import { openReader } from "#durable/library/open.ts";
 import { writeConfigBlob } from "#durable/record/config-blob.ts";
 import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
+import { pairOf } from "#durable/record/refs.ts";
 import type { Tx } from "#durable/store.ts";
 import type { CommandApi, CommandOutcome } from "#durable/types.ts";
+import type { RoadmapSessionDocData } from "#durable/types.ts";
 import type { Draft, DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** research R19 (r17, re-confirmed here): an ownerless writer (`durable/src/admin.ts`'s `openAdminWriter`,
@@ -26,7 +28,7 @@ import type { Draft, DraftCheckResult } from "#contracts/director/draft.ts";
  * connection and never hits this; a bare `commands.run`-shaped caller that happens to be a SEPARATE
  * connection (any `AdminWriter`) is covered by retrying the exact way `config-commands.ts`'s own
  * `applyConfigChange` already does. */
-async function runRetrying<T>(commands: CommandApi, key: string, kind: string, request: Parameters<CommandApi["run"]>[2], effect: (tx: Tx) => Promise<T>, tries = 20): Promise<CommandOutcome<T>> {
+export async function runRetrying<T>(commands: CommandApi, key: string, kind: string, request: Parameters<CommandApi["run"]>[2], effect: (tx: Tx) => Promise<T>, tries = 20): Promise<CommandOutcome<T>> {
   for (let i = 0; ; i++) {
     const r = await commands.run(key, kind, request, effect);
     if (!(r.status === "refused" && r.reason === "store-error") || i >= tries) return r;
@@ -102,6 +104,53 @@ export async function writeProposedContent(commands: CommandApi, content: string
     return out;
   });
   return out!;
+}
+
+/** r22 (data-model.md §6, contracts/shaping-session.md): appends `text` to `kiln.roadmap-session`'s own
+ * `turns` array (the SAME append-only discipline `kiln.steer`'s own `entries` already follows) and returns
+ * the `turnRef`/`turnDigest` pair the caller's own event names — never the text itself (FR-006). */
+async function appendSessionTurn(tx: Tx, sessionId: string, text: string, by: string | undefined, at: number): Promise<Record<string, string>> {
+  const doc = await tx.doc<RoadmapSessionDocData>("kiln.roadmap-session", sessionId, { turns: [] });
+  const turns = doc.turns ?? [];
+  const index = turns.length;
+  doc.turns = [...turns, { text, by, at }];
+  return pairOf("turn", { kind: "roadmap-session", sessionId, index }, text);
+}
+
+/** contracts/shaping-session.md "The planner asks": a scheduled planner step's `PlannerQuestion` output
+ * becomes `roadmap.planner-asked`. `citesBriefEntries` naming a brief entry that does not exist is refused
+ * by the CALLER before this is invoked (validated against the CURRENT brief — this function never reads it). */
+export async function commitPlannerAsked(commands: CommandApi, sessionId: string, text: string, citesBriefEntries: readonly string[], draftId?: string, actor = "director"): Promise<CommandOutcome<{ sessionId: string }>> {
+  const at = Date.now();
+  const key = `planner-asked:${sessionId}:${sha256Hex(text)}:${at}`;
+  return runRetrying(commands, key, "roadmap.planner-asked", { sessionId, citesBriefEntries }, async (tx: Tx) => {
+    const pair = await appendSessionTurn(tx, sessionId, text, actor, at);
+    await appendEvent(tx, { type: "roadmap.planner-asked", subject: "factory", at, actor, cause: key, data: { sessionId, citesBriefEntries: [...citesBriefEntries], ...(draftId ? { draftId } : {}), ...pair } });
+    return { sessionId };
+  });
+}
+
+/** contracts/shaping-session.md "The engineer asks back": ONLY the synthesis path (a record-answered
+ * template commits nothing, r18 FR-043 unchanged) becomes `roadmap.synthesis-answered`. */
+export async function commitSynthesisAnswered(commands: CommandApi, sessionId: string, answer: string, askedBy: string): Promise<CommandOutcome<{ sessionId: string }>> {
+  const at = Date.now();
+  const key = `synthesis-answered:${sessionId}:${sha256Hex(answer)}:${at}`;
+  return runRetrying(commands, key, "roadmap.synthesis-answered", { sessionId, askedBy }, async (tx: Tx) => {
+    const pair = await appendSessionTurn(tx, sessionId, answer, askedBy, at);
+    await appendEvent(tx, { type: "roadmap.synthesis-answered", subject: "factory", at, actor: askedBy, cause: key, data: { sessionId, askedBy, ...pair } });
+    return { sessionId };
+  });
+}
+
+/** contracts/shaping-session.md "Alternatives" step 2: before the alternative's own draft is even scheduled. */
+export async function commitAlternativeRequested(commands: CommandApi, sessionId: string, request: string, requestedBy: string, estimatedUnits: number): Promise<CommandOutcome<{ sessionId: string }>> {
+  const at = Date.now();
+  const key = `alternative-requested:${sessionId}:${sha256Hex(request)}:${at}`;
+  return runRetrying(commands, key, "roadmap.alternative-requested", { sessionId, requestedBy, estimatedUnits }, async (tx: Tx) => {
+    const pair = await appendSessionTurn(tx, sessionId, request, requestedBy, at);
+    await appendEvent(tx, { type: "roadmap.alternative-requested", subject: "factory", at, actor: requestedBy, cause: key, data: { sessionId, requestedBy, estimatedUnits, ...pair } });
+    return { sessionId };
+  });
 }
 
 /** Offline read, for `kiln director ask-draft` (contracts/director-draft.md Step 3) — never through the owner

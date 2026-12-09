@@ -13,7 +13,7 @@ export const UNITS = 20;
 export const READY_BUDGET_MS = 2000;
 const BRIEF = { title: "Scale" };
 const REF = briefRef(BRIEF);
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — same digest for all 100 gates
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: BRIEF is opaque (no fix field) — same digest for all 100 gates
 const gateId = (n: number) => `gate:scale:gate0:${n}`;
 
 test(`${GATES} open gates and ${UNITS} live units: after a SIGKILL the owner is ready, and every waiting gate accepts a move, within ${READY_BUDGET_MS} ms`, async () => {

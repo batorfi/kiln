@@ -2,6 +2,7 @@
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { Target } from "#contracts/flow/types.ts";
+import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
 export type Key = string;
@@ -273,6 +274,48 @@ export interface RiskyDecisionDocData {
 /** `kiln.notify-prefs`, keyed by person (data-model.md §5). */
 export interface NotifyPrefsDocData {
   notifyOn?: string[];
+}
+/** `kiln.roadmap-row`, keyed by rowId (r22 data-model.md §1). `pinned` is this row's own new concept, distinct
+ * from `lastChangedBy` — a planner-authored row can still be pinned by a person (research.md R3). `content`
+ * mirrors the row's own canonical text, kept in step with the SAME `kiln.draft-target` ref a proposal against
+ * this row digests-checks (research.md R4) — never a second, independently-tracked copy. */
+export interface RoadmapRowDocData {
+  id?: string;
+  short?: string;
+  deps?: string[];
+  origin?: "person" | "planner" | "candidate";
+  pinned?: boolean;
+  lastChangedBy?: "person" | "planner";
+}
+/** One entry of a `kiln.roadmap-version`'s own `coverage` field (r22 data-model.md §5). Never its own document. */
+export interface JourneyCoverageEntry {
+  journeyId: string;
+  stepIds: string[];
+  coveredBy: { rowId: string; stepId: string }[];
+  uncovered: string[];
+}
+/** `kiln.roadmap-version`, keyed by versionId (r22 data-model.md §3) — append-only, never mutated after
+ * creation; the latest PASSING one is what a gate0 brief names as current (research.md R2). */
+export interface RoadmapVersionDocData {
+  versionId?: string;
+  rowIds?: string[];
+  ordering?: string[];
+  producedBy?: { kind: "direct-edit"; by: string } | { kind: "draft"; draftId: string } | { kind: "proposal-decision"; proposalId: string };
+  checked?: DraftCheckResult | null;
+  coverage?: JourneyCoverageEntry[];
+  /** Each row's own content digest AT THE MOMENT this version was produced (FR-032's "changed" row diff needs
+   * this — `diffVersions` is pure over two versions alone, never re-fetching "live" content that may have
+   * moved past either one). Keyed by bare row id. */
+  rowDigests?: Record<string, string>;
+  at?: number;
+}
+/** `kiln.roadmap-session`, keyed by sessionId (r22 data-model.md §6, found during implementation: the
+ * contract's first draft inlined a turn's own text directly on its event, which FR-006 forbids — fixed by
+ * keeping it here instead, append-only, oldest first, the SAME discipline `kiln.steer`'s `entries` already
+ * follows). A `kind`-less field set (`text`/`by`/`at` only) — `kind` lives on the committing EVENT, never
+ * duplicated here. */
+export interface RoadmapSessionDocData {
+  turns?: { text: string; by?: string; at: number }[];
 }
 
 // ── inspection: read by a fresh reader with NO owner (data-model §7) ─────────────────────────────────────────────────────

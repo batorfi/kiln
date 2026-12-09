@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { inspectStore } from "#durable/inspect.ts";
 
-// r20: the Roadmap gate's own brief here ({kind:"roadmap", factory}) is opaque (no `fix` field) — the same no-fix live-facts digest walk/full-brief.ts's liveFactsOf computes for any such gate.
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
+// r22: gate0's own stateVersion is now bound to the latest passing roadmap version (FR-040-045) — walk/full-brief.ts's
+// liveFactsOf returns {roadmapVersionId, roadmapChecked}, both null here since no version is ever produced in this test.
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null }));
 import { checkInvariants } from "./proof/support/oracle.ts";
 import { makeStore, runThenKill, spawnOwner, killNow, runOwner, type TestStore } from "./proof/support/harness.ts";
 

@@ -102,6 +102,60 @@
   <div id="feature-result"></div>
 </section>
 
+<!-- S7 Roadmap (r22, DIR-7/EXP-5): your inputs, the shaping session, the roadmap shaped together, journey
+     coverage. Shaping is reachable at any time, independent of whether gate0 is open (contracts/gate0-
+     binding.md's own "shaping independent of the gate being open") — a minimal, functional region; the
+     teal-and-sand design system itself is r55's own row, not this one's. -->
+<section aria-label="Roadmap">
+  <h2>Roadmap</h2>
+
+  <h3>Your inputs</h3>
+  <div id="roadmap-brief-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-brief-form">
+    <label>Goals (one per line)<textarea name="goals" rows="2" style="width:100%"></textarea></label>
+    <label>Must-nots (one per line)<textarea name="mustNots" rows="2" style="width:100%"></textarea></label>
+    <button type="submit">Save brief</button>
+    <span role="status" id="roadmap-brief-message"></span>
+  </form>
+
+  <h3>The roadmap, shaped together</h3>
+  <div id="roadmap-rows-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-row-form">
+    <label>Row id<input type="text" name="rowId" required></label>
+    <label>Short description<input type="text" name="short"></label>
+    <label>Depends on (comma-separated row ids)<input type="text" name="deps"></label>
+    <button type="submit">Add / edit row</button>
+    <span role="status" id="roadmap-row-message"></span>
+  </form>
+
+  <h3>Every version checked, kept, and compared</h3>
+  <div id="roadmap-versions-region"><p class="empty">loading…</p></div>
+
+  <h3>The planner asks / Alternatives</h3>
+  <form class="move-form" id="roadmap-shape-form">
+    <label>Model<input type="text" name="model"></label>
+    <label>Workspace<input type="text" name="workspace"></label>
+    <label>Tier<input type="text" name="tier" value="strongest"></label>
+    <button type="submit">Ask the planner to shape the roadmap</button>
+    <span role="status" id="roadmap-shape-message"></span>
+  </form>
+  <form class="move-form" id="roadmap-ask-form">
+    <label>Ask (a template — state/order/history/cause — or a free question)<input type="text" name="question"></label>
+    <button type="submit">Ask</button>
+    <span role="status" id="roadmap-ask-message"></span>
+  </form>
+
+  <h3>A pending proposal</h3>
+  <form class="move-form" id="roadmap-proposal-form">
+    <label>Draft id<input type="text" name="draftId"></label>
+    <label>Proposal id<input type="text" name="proposalId"></label>
+    <label>Key<input type="text" name="key"></label>
+    <button type="submit" name="decision" value="accepted">Accept</button>
+    <button type="submit" name="decision" value="rejected">Reject</button>
+    <span role="status" id="roadmap-proposal-message"></span>
+  </form>
+</section>
+
 <!-- r21 WEB-5 (T037): information only, never a decision — choosing a gate kind here never changes a
      waiting gate's own behavior, only whether its opening gets this visible treatment. -->
 <section aria-label="Notifications">
@@ -575,6 +629,113 @@
       body: JSON.stringify({ notifyOn: gates }),
     }).then(function (r) { return r.json(); }).then(function (outcome) {
       msg.textContent = outcome.status === "applied" ? "saved." : "refused: " + (outcome.reason || JSON.stringify(outcome));
+    }).catch(function () { msg.textContent = "could not reach the server."; });
+  });
+
+  // S7 Roadmap (r22). A minimal, functional region — real data through real routes, no design polish (r55).
+  function postRoadmap(path, body) {
+    return fetch(withSecret(path), { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function refreshRoadmapBrief() {
+    fetch(withSecret("/roadmap/brief")).then(function (r) { return r.json(); }).then(function (brief) {
+      var out = document.getElementById("roadmap-brief-region");
+      out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(brief, null, 1)) + "</pre>";
+    }).catch(function () { document.getElementById("roadmap-brief-region").innerHTML = '<p class="empty">Could not reach the server.</p>'; });
+  }
+  function refreshRoadmap() {
+    fetch(withSecret("/roadmap")).then(function (r) { return r.json(); }).then(function (state) {
+      var rows = state.rows || [];
+      var rowsOut = document.getElementById("roadmap-rows-region");
+      if (rows.length === 0) {
+        rowsOut.innerHTML = '<p class="empty">No roadmap rows yet.</p>';
+      } else {
+        var html = "<table><thead><tr><th>Id</th><th>Short</th><th>Deps</th><th>Origin</th><th>Pinned</th><th></th></tr></thead><tbody>";
+        rows.forEach(function (row) {
+          html += "<tr><td>" + escapeHtml(row.id) + "</td><td>" + escapeHtml(row.short || "") + "</td><td>" + escapeHtml((row.deps || []).join(", ")) + "</td><td>" + escapeHtml(row.origin || "") + "</td><td>" + (row.pinned ? "yes" : "no") +
+            '</td><td><button type="button" class="roadmap-pin-toggle" data-row-id="' + escapeHtml(row.id) + '" data-pinned="' + (row.pinned ? "1" : "0") + '">' + (row.pinned ? "Unpin" : "Pin") + "</button></td></tr>";
+        });
+        html += "</tbody></table>";
+        rowsOut.innerHTML = html;
+        rowsOut.querySelectorAll(".roadmap-pin-toggle").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            postRoadmap("/roadmap/row", { rowId: btn.getAttribute("data-row-id"), pinned: btn.getAttribute("data-pinned") !== "1" }).then(refreshRoadmap);
+          });
+        });
+      }
+      var versions = state.versions || [];
+      var versionsOut = document.getElementById("roadmap-versions-region");
+      if (versions.length === 0) {
+        versionsOut.innerHTML = '<p class="empty">No roadmap versions yet.</p>';
+      } else {
+        var vHtml = "<table><thead><tr><th>Version</th><th>Result</th><th>Produced by</th><th>Coverage</th></tr></thead><tbody>";
+        versions.slice().reverse().forEach(function (v) {
+          var uncovered = (v.coverage || []).reduce(function (n, c) { return n + (c.uncovered || []).length; }, 0);
+          vHtml += "<tr><td>" + escapeHtml(v.versionId) + "</td><td>" + escapeHtml((v.checked && v.checked.result) || "") + "</td><td>" + escapeHtml((v.producedBy && v.producedBy.kind) || "") + "</td><td>" + uncovered + " step(s) uncovered</td></tr>";
+        });
+        vHtml += "</tbody></table>";
+        versionsOut.innerHTML = vHtml;
+      }
+    }).catch(function () {
+      document.getElementById("roadmap-rows-region").innerHTML = '<p class="empty">Could not reach the server.</p>';
+      document.getElementById("roadmap-versions-region").innerHTML = "";
+    });
+  }
+  refreshRoadmapBrief();
+  refreshRoadmap();
+
+  document.getElementById("roadmap-brief-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var msg = document.getElementById("roadmap-brief-message");
+    msg.textContent = "saving…";
+    var body = {
+      goals: form.goals.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean),
+      mustNots: form.mustNots.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean),
+    };
+    postRoadmap("/roadmap/brief", body).then(function (result) {
+      msg.textContent = result.ok ? "saved." : "refused: " + JSON.stringify(result.faults);
+      refreshRoadmapBrief();
+    }).catch(function () { msg.textContent = "could not reach the server."; });
+  });
+  document.getElementById("roadmap-row-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var msg = document.getElementById("roadmap-row-message");
+    msg.textContent = "saving…";
+    var deps = form.deps.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    postRoadmap("/roadmap/row", { rowId: form.rowId.value, short: form.short.value, deps: deps }).then(function (outcome) {
+      msg.textContent = outcome.status === "applied" ? "saved." : "refused: " + (outcome.reason || JSON.stringify(outcome));
+      refreshRoadmap();
+    }).catch(function () { msg.textContent = "could not reach the server."; });
+  });
+  document.getElementById("roadmap-shape-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var msg = document.getElementById("roadmap-shape-message");
+    msg.textContent = "asking the planner…";
+    postRoadmap("/roadmap/shape", { key: "shape-" + Date.now(), model: form.model.value, workspace: form.workspace.value, tier: form.tier.value, sessionId: "web-session" }).then(function (result) {
+      msg.textContent = JSON.stringify(result);
+      refreshRoadmap();
+    }).catch(function () { msg.textContent = "could not reach the server."; });
+  });
+  document.getElementById("roadmap-ask-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var msg = document.getElementById("roadmap-ask-message");
+    msg.textContent = "asking…";
+    postRoadmap("/roadmap/ask", { sessionId: "web-session", question: form.question.value, args: {} }).then(function (result) {
+      msg.textContent = JSON.stringify(result);
+    }).catch(function () { msg.textContent = "could not reach the server."; });
+  });
+  document.getElementById("roadmap-proposal-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target;
+    var msg = document.getElementById("roadmap-proposal-message");
+    var decision = ev.submitter && ev.submitter.value === "rejected" ? "rejected" : "accepted";
+    msg.textContent = "deciding…";
+    postRoadmap("/roadmap/proposal", { draftId: form.draftId.value, proposalId: form.proposalId.value, key: form.key.value, decision: decision }).then(function (outcome) {
+      msg.textContent = outcome.status || JSON.stringify(outcome);
+      refreshRoadmap();
     }).catch(function () { msg.textContent = "could not reach the server."; });
   });
 })();

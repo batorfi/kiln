@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:roadmap.row-edited/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "contentDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "contentRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "pinned": {
+   "type": "boolean"
+  },
+  "rowId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "rowId",
+  "by",
+  "contentRef",
+  "contentDigest"
+ ],
+ "title": "roadmap.row-edited (version 1)",
+ "type": "object"
+}

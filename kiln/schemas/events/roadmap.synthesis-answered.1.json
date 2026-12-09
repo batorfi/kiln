@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:roadmap.synthesis-answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "askedBy": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "turnDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "turnRef": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "sessionId",
+  "askedBy",
+  "turnRef",
+  "turnDigest"
+ ],
+ "title": "roadmap.synthesis-answered (version 1)",
+ "type": "object"
+}

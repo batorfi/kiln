@@ -59,6 +59,11 @@ export const EXAMPLES: Record<string, unknown> = {
   "unit.steered": { unit: 9, by: "human@batorfi", textRef: "unit:9/steer#1", textDigest: D64 },
   "tool-approval.requested": { unit: 9, tool: "bench-risky", callId: "call_1" },
   "tool-approval.decided": { unit: 9, tool: "bench-risky", callId: "call_1", decision: "allow", decidedBy: "human@batorfi" },
+  "roadmap.planner-asked": { sessionId: "s1", citesBriefEntries: ["must-not[0]"], turnRef: "roadmap-session:s1#0", turnDigest: D64 },
+  "roadmap.synthesis-answered": { sessionId: "s1", askedBy: "human@batorfi", turnRef: "roadmap-session:s1#1", turnDigest: D64 },
+  "roadmap.alternative-requested": { sessionId: "s1", requestedBy: "human@batorfi", estimatedUnits: 1, turnRef: "roadmap-session:s1#2", turnDigest: D64 },
+  "roadmap.row-edited": { rowId: "candidate-1", by: "human@batorfi", pinned: false, contentRef: "roadmap-row:candidate-1", contentDigest: D64 },
+  "roadmap.version-produced": { versionId: "v1", result: "pass", producedByKind: "direct-edit", rowsDigest: D64 },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

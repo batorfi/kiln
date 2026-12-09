@@ -1,0 +1,154 @@
+// `kiln roadmap *` (r22 US1-US6): the thin command line over `realRoadmapPort`'s channel ops and the brief's
+// direct file ops — against a REAL in-process owner (`openFactory` + `f.serve()`, same socket path
+// `channelSocketPath(store)` a real `kiln owner` subprocess would also listen on).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openFactory, type Factory } from "#durable/factory.ts";
+import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
+import { realRoadmapPort } from "../src/roadmap-port.ts";
+import { roadmapCommand } from "../src/roadmap-commands.ts";
+
+function fakeLane(): LaneApi {
+  const held = new Set<number>();
+  return {
+    async acquire(step) { held.add(step); return { holder: step, since: Date.now() }; },
+    async release(step) { held.delete(step); },
+    holds(step) { return held.has(step); },
+  };
+}
+function fakeWorkers(turnsOf: (input: TurnInput) => TurnResult | Promise<TurnResult>): WorkersApi {
+  return { runTurn: (input) => Promise.resolve(turnsOf(input)) };
+}
+
+function captureLog(): { lines: string[]; restore: () => void } {
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => lines.push(args.map(String).join(" "));
+  return { lines, restore: () => { console.log = original; } };
+}
+
+async function withFactory(workers: WorkersApi, run: (f: Factory, store: string, configDir: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "r22-cli-"));
+  const store = join(dir, "s");
+  const configDir = join(dir, "kiln.config");
+  mkdirSync(configDir, { recursive: true });
+  const f = await openFactory({ store, lane: fakeLane(), workers, configDir, roadmap: realRoadmapPort });
+  try {
+    await f.ready;
+    await f.serve();
+    await run(f, store, configDir);
+  } finally {
+    await f.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("kiln roadmap row add, then rows, round-trip through the real CLI command line", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [] } })), async (f, store) => {
+    void f;
+    const log = captureLog();
+    try {
+      const addExit = await roadmapCommand("row", ["add", "r1", "--store", store, "--by", "human@batorfi", "--short", "a new row"]);
+      assert.equal(addExit, 0);
+      const added = JSON.parse(log.lines.at(-1)!);
+      assert.equal(added.status, "applied");
+
+      const rowsExit = await roadmapCommand("rows", ["--store", store]);
+      assert.equal(rowsExit, 0);
+      const rows = JSON.parse(log.lines.at(-1)!);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].short, "a new row");
+    } finally {
+      log.restore();
+    }
+  }));
+
+test("kiln roadmap row pin/unpin and version list/diff", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [] } })), async (f, store) => {
+    void f;
+    const log = captureLog();
+    try {
+      await roadmapCommand("row", ["add", "r1", "--store", store, "--by", "human@batorfi", "--short", "v1"]);
+      await roadmapCommand("row", ["pin", "r1", "--store", store, "--by", "human@batorfi"]);
+      const rowsExit = await roadmapCommand("rows", ["--store", store]);
+      assert.equal(rowsExit, 0);
+      assert.equal(JSON.parse(log.lines.at(-1)!)[0].pinned, true);
+
+      const listExit = await roadmapCommand("version", ["list", "--store", store]);
+      assert.equal(listExit, 0);
+      const versions = JSON.parse(log.lines.at(-1)!);
+      assert.equal(versions.length, 2);
+
+      const diffExit = await roadmapCommand("version", ["diff", versions[0].versionId, versions[1].versionId, "--store", store]);
+      assert.equal(diffExit, 0);
+      assert.ok(Array.isArray(JSON.parse(log.lines.at(-1)!)));
+    } finally {
+      log.restore();
+    }
+  }));
+
+test("kiln roadmap brief show/edit are pure config-dir file ops — no store/channel needed at all", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "r22-cli-brief-"));
+  const configDir = join(dir, "kiln.config");
+  mkdirSync(configDir, { recursive: true });
+  const log = captureLog();
+  const originalIn: NodeJS.ReadableStream = process.stdin;
+  try {
+    const showBefore = await roadmapCommand("brief", ["show", "--config-dir", configDir]);
+    assert.equal(showBefore, 0);
+    assert.deepEqual(JSON.parse(log.lines.at(-1)!).goals, []);
+
+    writeFileSync(join(dir, "brief-input.yaml"), "goals:\n  - ship r22\n");
+    const { Readable } = await import("node:stream");
+    Object.defineProperty(process, "stdin", { value: Readable.from(["goals:\n  - ship r22\n"]), configurable: true });
+    const editExit = await roadmapCommand("brief", ["edit", "--config-dir", configDir]);
+    assert.equal(editExit, 0);
+    assert.deepEqual(JSON.parse(log.lines.at(-1)!), { ok: true });
+
+    const showAfter = await roadmapCommand("brief", ["show", "--config-dir", configDir]);
+    assert.equal(showAfter, 0);
+    assert.deepEqual(JSON.parse(log.lines.at(-1)!).goals, ["ship r22"]);
+  } finally {
+    Object.defineProperty(process, "stdin", { value: originalIn, configurable: true });
+    log.restore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("kiln roadmap proposal accept produces a version as a follow-up (research.md R3)", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [] } })), async (f, store) => {
+    await roadmapCommand("row", ["add", "r1", "--store", store, "--by", "human@batorfi", "--short", "the engineer's row"]);
+    const { connect } = await import("#durable/channel/client.ts");
+    const { channelSocketPath } = await import("#durable/channel/path.ts");
+    const { canonicalJson, sha256Hex } = await import("#durable/canonical.ts");
+    const { writeProposedContent } = await import("#director/store.ts");
+    const { commitDraftCreated } = await import("#director/store.ts");
+    const { newDraft } = await import("#contracts/director/draft.ts");
+
+    // Never reads `kiln.draft-target` back through a fresh reader (that would need `#durable/library/open.ts`,
+    // off limits outside `durable/` itself) — `row add` above wrote exactly `canonicalJson({ short, deps: [],
+    // pinned: false, origin: "person" })` (director/src/roadmap/rows.ts's own editRoadmapRow), reconstructed here.
+    const beforeContent = canonicalJson({ short: "the engineer's row", deps: [], pinned: false, origin: "person" });
+    const { ref: proposedRef, digest: proposedDigest } = await writeProposedContent(f.commands, "proposed tweak");
+    const draft = newDraft({ kind: "roadmap-proposal", unit: "9", tier: "strongest", choices: [{ reason: "x" }], proposals: [{ proposalId: "pending", targetRef: "roadmap-row:r1", originalDigest: sha256Hex(beforeContent), proposedRef, proposedDigest, reason: "tidy", decision: "pending" }] });
+    draft.proposals[0]!.proposalId = `${draft.draftId}:0`;
+    await commitDraftCreated(f.commands, draft);
+
+    const log = captureLog();
+    try {
+      const versionsBefore = JSON.parse((await (async () => { const c = await connect(channelSocketPath(store)); try { return JSON.stringify(await c.roadmapVersions()); } finally { c.close(); } })()));
+      const exit = await roadmapCommand("proposal", ["accept", draft.proposals[0]!.proposalId, "--store", store, "--draft", draft.draftId, "--key", "k1", "--by", "human@batorfi"]);
+      assert.equal(exit, 0);
+      const outcome = JSON.parse(log.lines.at(-1)!);
+      assert.equal(outcome.status, "applied");
+      const c2 = await connect(channelSocketPath(store));
+      const versionsAfter = await c2.roadmapVersions();
+      c2.close();
+      assert.equal(versionsAfter.length, versionsBefore.length + 1);
+    } finally {
+      log.restore();
+    }
+  }));
