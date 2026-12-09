@@ -16,6 +16,8 @@ import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
+import { realRoadmapPort } from "./roadmap-port.ts";
+import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
 
@@ -41,7 +43,7 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
   }
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -229,6 +231,122 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
+    {
+      // r22 (US1): the current roadmap brief, read directly in-process — same reasoning as `/gate`/`/needs`.
+      path: "/roadmap/brief",
+      handle: async (_req, res) => {
+        const brief = await factory.roadmapBrief();
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(brief));
+      },
+    },
+    {
+      // r22 (US1): S7's own R2 "Your inputs" region writes the SAME file `kiln roadmap brief edit` writes —
+      // a plain `kiln.config/` file op, validated by `writeRoadmapBrief` (FR-002), no owner/channel involved.
+      path: "/roadmap/brief",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as Partial<typeof EMPTY_BRIEF>;
+        const result = writeRoadmapBrief(configDir, { ...EMPTY_BRIEF, ...b });
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+      },
+    },
+    {
+      // r22 (US3/US4): every current row and version, read directly in-process — S7's own R4 region.
+      path: "/roadmap",
+      handle: async (_req, res) => {
+        const [rows, versions] = await Promise.all([factory.roadmapRows(), factory.roadmapVersions()]);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ rows, versions }));
+      },
+    },
+    {
+      // r22 (US3): a direct row edit/pin — `by` is session-derived, never client-supplied (same discipline as `/gate/move`'s own `decidedBy`).
+      path: "/roadmap/row",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { rowId?: string; short?: string; deps?: string[]; pinned?: boolean };
+        if (typeof b.rowId !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "rowId is required" }));
+          return;
+        }
+        const patch: { short?: string; deps?: string[]; pinned?: boolean } = {};
+        if (b.short !== undefined) patch.short = b.short;
+        if (b.deps !== undefined) patch.deps = b.deps;
+        if (b.pinned !== undefined) patch.pinned = b.pinned;
+        const outcome = await factory.editRoadmapRow(b.rowId, patch, WEB_OPERATOR);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
+    {
+      // r22 (US2): schedules a roadmap-proposal planner step and waits for it to settle (S7's own R3 region).
+      path: "/roadmap/shape",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { key?: string; model?: string; workspace?: string; tier?: string; sessionId?: string };
+        if (typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string" || typeof b.tier !== "string" || typeof b.sessionId !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "key, model, workspace, tier and sessionId are required" }));
+          return;
+        }
+        const result = await factory.shapeRoadmap(b.key, b.model, b.workspace, b.tier, b.sessionId);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+      },
+    },
+    {
+      // r22 (US2): a supported template answers instantly; anything else schedules a synthesis step. `askedBy` is session-derived.
+      path: "/roadmap/ask",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { sessionId?: string; question?: string; args?: Record<string, string>; model?: string; workspace?: string };
+        if (typeof b.sessionId !== "string" || typeof b.question !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId and question are required" }));
+          return;
+        }
+        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, WEB_OPERATOR, b.model, b.workspace);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+      },
+    },
+    {
+      // r22 (US2): the cost is shown by `/roadmap/shape`'s own planner-role estimate before this is ever called (FR-012) — the browser's own job, same as `/gate/evidence`'s cost-first discipline.
+      path: "/roadmap/alternative",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { sessionId?: string; request?: string; model?: string; workspace?: string; tier?: string };
+        if (typeof b.sessionId !== "string" || typeof b.request !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string" || typeof b.tier !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId, request, model, workspace and tier are required" }));
+          return;
+        }
+        const result = await factory.alternativeRoadmap(b.sessionId, b.request, WEB_OPERATOR, b.model, b.workspace, b.tier);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+      },
+    },
+    {
+      // r22 (US3/US4): accept/reject a pending proposal against a roadmap row — reuses `decideProposal` (r18,
+      // unmodified) via the SAME `Factory`/channel surface `kiln director accept|reject` already calls; an
+      // accepted proposal's own version-producing follow-up (research.md R3) is made here too.
+      path: "/roadmap/proposal",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { draftId?: string; proposalId?: string; decision?: "accepted" | "rejected"; key?: string };
+        if (typeof b.draftId !== "string" || typeof b.proposalId !== "string" || (b.decision !== "accepted" && b.decision !== "rejected") || typeof b.key !== "string") {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "draftId, proposalId, decision and key are required" }));
+          return;
+        }
+        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, WEB_OPERATOR);
+        if (b.decision === "accepted" && outcome.status !== "refused") await factory.produceRoadmapVersionAfterProposal(b.proposalId);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
+      },
+    },
   ];
   return { routes, sseHub };
 }
@@ -252,12 +370,12 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy });
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));

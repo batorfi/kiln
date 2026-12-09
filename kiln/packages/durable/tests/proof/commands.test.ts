@@ -64,7 +64,7 @@ test("gate.open and gate.move keys obey the same rule: a repeat is a repeat, ano
   const ts = makeStore();
   try {
     const ref = briefRef(BRIEF);
-    const sv = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field)
+    const sv = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: BRIEF is opaque (no fix field)
     const mv = (over: Record<string, unknown> = {}) => ({ kind: "approve", decidedBy: "person@example", briefRef: ref, stateVersion: sv, ...over });
     const a = await runThenKill(ts, { script: [
       { op: "open", key: "o1", spec: spec() },

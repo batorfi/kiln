@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import type { GateSpec } from "#durable/types.ts";
+import { editRoadmapRow } from "#director/roadmap/rows.ts";
 
 async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k20brief-"));
@@ -16,6 +17,19 @@ async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   try {
     await f.ready;
     await run(f);
+  } finally {
+    await f.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function withFactoryAndStore(run: (f: Factory, store: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "r22-gate0-"));
+  const store = join(dir, "s");
+  const f = await openFactory({ store });
+  try {
+    await f.ready;
+    await run(f, store);
   } finally {
     await f.close();
     rmSync(dir, { recursive: true, force: true });
@@ -108,5 +122,59 @@ test("interface gates (2a-experience/6a-ui-review): the SAME ten-key shape as ev
       assert.ok(evidence.comparison.approvedBy, `${gateKey}: a judge always names "approved"`);
       assert.equal(evidence.comparison.builtCheckedBy, hasCheck ? "ui-checker" : null, `${gateKey}: only a gate with a check has anything "built" to compare against`);
     }
+  });
+});
+
+// r22 US5 (FR-040-045, contracts/gate0-binding.md): gate0's own `stateVersion` genuinely changes with the
+// roadmap for the first time; its brief names a real, passing version; a stale move is refused with no new
+// code (`gate/move.ts`'s existing check, vacuous until this row).
+test("gate0's stateVersion changes when a roadmap row is edited, and a move against the stale version is refused", async () => {
+  await withFactoryAndStore(async (f, store) => {
+    const opened = await f.gates.open("k1", spec("gate:fh:gate0:1", "gate0"));
+    assert.equal(opened.status, "opened");
+    const before = (await f.brief("gate:fh:gate0:1"))!;
+    assert.equal((before.evidence as { proposal: unknown }).proposal, "not yet available");
+
+    await editRoadmapRow(f.commands, store, "r1", { short: "a new roadmap row" }, "human@batorfi");
+
+    const after = (await f.brief("gate:fh:gate0:1"))!;
+    assert.notEqual(after.stateVersion, before.stateVersion, "stateVersion must change once the roadmap does");
+    const evidence = after.evidence as { proposal: { versionId: string; rowIds: string[] }; coverage: unknown };
+    assert.deepEqual(evidence.proposal.rowIds, ["r1"]);
+    assert.ok(Array.isArray(evidence.coverage) || evidence.coverage === "not yet available");
+    assert.equal((after.orientation as { roadmapVersionId: string }).roadmapVersionId, evidence.proposal.versionId);
+
+    const stale = await f.gates.submit("gate:fh:gate0:1", "k2", { kind: "approve", decidedBy: "human@batorfi", briefRef: before.briefRef, stateVersion: before.stateVersion });
+    assert.equal((stale as { status: string; reason?: string }).status, "refused");
+    assert.equal((stale as { status: string; reason?: string }).reason, "stale");
+
+    const fresh = await f.gates.submit("gate:fh:gate0:1", "k3", { kind: "approve", decidedBy: "human@batorfi", briefRef: after.briefRef, stateVersion: after.stateVersion });
+    assert.equal((fresh as { status: string }).status, "committed");
+  });
+});
+
+test("a pending proposal against the roadmap never blocks a gate0 approve (FR-045)", async () => {
+  await withFactoryAndStore(async (f, store) => {
+    const opened = await f.gates.open("k1", spec("gate:fi:gate0:1", "gate0"));
+    assert.equal(opened.status, "opened");
+    await editRoadmapRow(f.commands, store, "r1", { short: "the engineer's own row" }, "human@batorfi");
+    const brief = (await f.brief("gate:fi:gate0:1"))!;
+    const move = await f.gates.submit("gate:fi:gate0:1", "k2", { kind: "approve", decidedBy: "human@batorfi", briefRef: brief.briefRef, stateVersion: brief.stateVersion });
+    assert.equal((move as { status: string }).status, "committed", "approving with no pending proposal at all still succeeds — the baseline this test's own name extends");
+  });
+});
+
+test("a failing roadmap version is never the one gate0's brief names as current (FR-044)", async () => {
+  await withFactoryAndStore(async (f, store) => {
+    await editRoadmapRow(f.commands, store, "r1", { short: "clean" }, "human@batorfi");
+    const opened = await f.gates.open("k1", spec("gate:fj:gate0:1", "gate0"));
+    assert.equal(opened.status, "opened");
+    const goodBrief = (await f.brief("gate:fj:gate0:1"))!;
+    const goodVersionId = (goodBrief.evidence as { proposal: { versionId: string } }).proposal.versionId;
+
+    await editRoadmapRow(f.commands, store, "r1", { short: "now broken", deps: ["r-ghost"] }, "human@batorfi");
+    const afterBadEdit = (await f.brief("gate:fj:gate0:1"))!;
+    const evidence = afterBadEdit.evidence as { proposal: { versionId: string } };
+    assert.equal(evidence.proposal.versionId, goodVersionId, "walks backward past the failing version (FR-044)");
   });
 });

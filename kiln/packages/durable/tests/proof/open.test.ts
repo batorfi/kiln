@@ -62,7 +62,7 @@ test("the gate that survived a kill is settled by a move that names the brief it
     await runOwner(ts, { script: [OPEN], killAt: "open.committed", expectDeath: true });
     const { briefRef, canonicalJson, sha256Hex } = await import("#durable/canonical.ts");
     const REF = briefRef(SPEC.brief);
-    const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: SPEC.brief is opaque (no fix field)
+    const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: SPEC.brief is opaque (no fix field)
     const run = await runOwner(ts, { script: [OPEN, { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV } }] });
     const [opened, committed] = run.results as [{ status: string; gate: { briefRef: string } }, { status: string; record: { move: { briefRef: string } } }];
     assert.equal(opened.status, "repeat");

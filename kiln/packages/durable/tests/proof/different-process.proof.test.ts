@@ -21,7 +21,7 @@ const GATE = "gate:demo:gate0:1";
 const BRIEF_FILE = fileURLToPath(new URL("../../../../fixtures/demo-brief.json", import.meta.url));
 const REF = briefRef(JSON.parse(readFileSync(BRIEF_FILE, "utf8")));
 // r20: BRIEF_FILE is opaque (no `fix` field) — the same no-fix live-facts digest walk/full-brief.ts's liveFactsOf computes for any such gate (move-shape.test.ts and others use the identical constant).
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] }));
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null }));
 const REPEATS = 100;
 const RACERS = 100;
 const CONCURRENCY = 25; // command-line processes in flight at once (each is a whole Node process)

@@ -41,8 +41,9 @@ export interface KilnOwner {
   kill(signal?: NodeJS.Signals): void;
 }
 /** `kiln owner --store <dir>` as a child. */
-export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000): KilnOwner {
-  const proc = spawn(process.execPath, [MAIN, "owner", "--store", store], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string): KilnOwner {
+  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : [])];
+  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((res) => proc.once("exit", (code, signal) => res({ code, signal })));

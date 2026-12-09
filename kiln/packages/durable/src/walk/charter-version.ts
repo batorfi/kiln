@@ -38,3 +38,14 @@ export function designSystemVersion(): CharterVersion | null {
   const version = frontmatterField(DESIGN_SYSTEM_PATH, "version");
   return version ? { id: "design-system", version } : null;
 }
+
+/** r22 (EXP-5, research.md R9): the charter's own raw text, for `director/src/roadmap/coverage.ts`'s pure
+ * `computeCoverage` to parse its "Top journeys" section from — read fresh, same discipline as the two
+ * functions above. `null` when the file is missing (never fabricated journeys). */
+export function experienceCharterText(): string | null {
+  try {
+    return readFileSync(CHARTER_PATH, "utf8");
+  } catch {
+    return null;
+  }
+}

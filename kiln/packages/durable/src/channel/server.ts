@@ -5,7 +5,7 @@ import net from "node:net";
 import { dirname } from "node:path";
 import { userInfo } from "node:os";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
-import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal } from "../types.ts";
+import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
@@ -46,6 +46,16 @@ export interface ChannelHandlers {
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5: a person's own per-gate-kind notification preference. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
+  /** r22 (US2-US6): direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept
+   * follow-up — each the SAME `Factory` method `kiln roadmap *`/the browser's own routes call in-process. */
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  roadmapRows(): Promise<RoadmapRowDocData[]>;
+  roadmapVersions(): Promise<RoadmapVersionDocData[]>;
+  roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
+  produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
+  shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
+  askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
+  alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -91,6 +101,14 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });
           case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });
           case "notify.set-prefs": return send({ id: req.id, ok: true, result: await handlers.setNotifyPrefs(req.person, req.notifyOn) });
+          case "roadmap.row.edit": return send({ id: req.id, ok: true, result: await handlers.editRoadmapRow(req.rowId, req.patch, req.by) });
+          case "roadmap.rows.list": return send({ id: req.id, ok: true, result: await handlers.roadmapRows() });
+          case "roadmap.versions.list": return send({ id: req.id, ok: true, result: await handlers.roadmapVersions() });
+          case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });
+          case "roadmap.version.produce-after-proposal": return send({ id: req.id, ok: true, result: await handlers.produceRoadmapVersionAfterProposal(req.proposalId) });
+          case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
+          case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
+          case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });
         }
       } catch (e) {
         send({ id: req.id, ok: false, error: `owner error: ${(e as Error).message}` });

@@ -26,6 +26,10 @@ export interface Services {
   policy?: PolicyApi;
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
+  /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly
+   * (boundaries.json), unlike `lane`/`workers`/`server`, so this is a plain path, not a port. Defaults to the
+   * SAME repo-relative resolution `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already uses. */
+  configDir: string;
   /** r15: delivers committed events to consumers (research R8). Set by the factory. */
   backbone?: import("./record/backbone.ts").Backbone;
   /** Settles when waiting gates can take moves again (the factory's `ready`). A walk's row asks it before it uses the gate API: a step that resumes during start-up must WAIT for readiness, not fail on `not-ready`. */

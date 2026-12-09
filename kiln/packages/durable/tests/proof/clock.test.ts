@@ -11,7 +11,7 @@ import { makeStore, runThenKill } from "./support/harness.ts";
 const TEN_YEARS_MS = 10 * 365 * 24 * 3600 * 1000;
 const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap" };
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: BRIEF is opaque (no fix field) — the same no-fix live-facts digest for any such gate
 const OPEN = { op: "open", key: "o1", spec: { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" } };
 const MOVE = { op: "submit", gate: GATE, key: "m1", move: { kind: "approve", decidedBy: "person@example", briefRef: briefRef(BRIEF), stateVersion: SV } };
 

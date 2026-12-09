@@ -1,7 +1,7 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import net from "node:net";
-import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type TaskCreateOutcome } from "../types.ts";
+import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
@@ -54,6 +54,18 @@ export interface ChannelClient {
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
+  /** r22 (US3): a direct row edit/pin, taking effect immediately. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  /** r22 (US3/US4): every current row/version. A read: throws `ChannelError` when the owner cannot be heard. */
+  roadmapRows(): Promise<RoadmapRowDocData[]>;
+  roadmapVersions(): Promise<RoadmapVersionDocData[]>;
+  roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): Promise<JSON>;
+  /** r22 (US4): the version-producing follow-up after a roadmap-row proposal is accepted (research.md R3 — `decideProposal` itself never produces one). */
+  produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
+  /** r22 (US2): schedules a roadmap-proposal planner step and WAITS for it to settle — no timeout, same as `requestEvidence`. */
+  shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
+  askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
+  alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -169,6 +181,44 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as { status: "applied" };
+    },
+    editRoadmapRow: async (rowId, patch, by) => answered(await request({ op: "roadmap.row.edit", rowId, patch, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal,
+    roadmapRows: async () => {
+      const r = await request({ op: "roadmap.rows.list" });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as RoadmapRowDocData[];
+    },
+    roadmapVersions: async () => {
+      const r = await request({ op: "roadmap.versions.list" });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as RoadmapVersionDocData[];
+    },
+    roadmapDiff: async (a, b) => {
+      const r = await request({ op: "roadmap.versions.diff", a, b });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON;
+    },
+    produceRoadmapVersionAfterProposal: async (proposalId) => answered(await request({ op: "roadmap.version.produce-after-proposal", proposalId }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal,
+    shapeRoadmap: async (key, model, workspace, tier, sessionId) => {
+      const r = await request({ op: "roadmap.shape", key, model, workspace, tier, sessionId }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    askRoadmap: async (sessionId, question, args, askedBy, model, workspace) => {
+      const r = await request({ op: "roadmap.ask", sessionId, question, args, askedBy, ...(model ? { model } : {}), ...(workspace ? { workspace } : {}) }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    alternativeRoadmap: async (sessionId, request_, requestedBy, model, workspace, tier) => {
+      const r = await request({ op: "roadmap.alternative", sessionId, request: request_, requestedBy, model, workspace, tier }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
     },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });

@@ -15,7 +15,7 @@ const GATE = "gate:demo:gate0:1";
 const BRIEF = { title: "Roadmap", items: [1, 2] };
 const SPEC: GateSpec = { gateId: GATE, gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" };
 const REF = briefRef(BRIEF);
-const SV = sha256Hex(canonicalJson({ applicability: null, recross: null, triage: null, fix: null, evidenceGrants: [] })); // r20: BRIEF is opaque (no fix field)
+const SV = sha256Hex(canonicalJson({ roadmapVersionId: null, roadmapChecked: null })); // r20: BRIEF is opaque (no fix field)
 const move = (over: Partial<Move> = {}): Move => ({ kind: "approve", decidedBy: "person@example", briefRef: REF, stateVersion: SV, ...over });
 
 async function withGate(run: (f: Factory, ctl: { failNextWrite(): void }) => Promise<void>): Promise<void> {

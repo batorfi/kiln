@@ -36,13 +36,20 @@ export type RefLocator =
   | { kind: "triage"; feature: string }
   // r21 (HITL-1, data-model.md §3): a steering message, keyed by the unit's own id and its stable, append-only
   // index in `kiln.steer`'s `entries` array — never removed, so a resolved ref stays resolvable forever.
-  | { kind: "steer"; unit: number; index: number };
+  | { kind: "steer"; unit: number; index: number }
+  // r22 (data-model.md §6, contracts/shaping-session.md): a shaping session's own turn text (a planner's
+  // question, a synthesis answer, an alternative's request) — found during implementation: the contract's
+  // first draft inlined this text directly on the event, which `CONTENT_KEYS`/FR-006 already forbid; fixed by
+  // keeping the turn's own text in `kiln.roadmap-session`'s append-only `turns` array, the SAME discipline
+  // `kiln.steer`'s `entries` already follows, and naming it here instead.
+  | { kind: "roadmap-session"; sessionId: string; index: number };
 
-/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` · `unit:<id>/steer#<index>` */
+/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` · `unit:<id>/steer#<index>` · `roadmap-session:<id>#<index>` */
 export function refString(r: RefLocator): string {
   if (r.kind === "move") return `move:${r.gateId}#note`;
   if (r.kind === "feature-move") return `walk:${r.feature}/moves/${r.key}#note`;
   if (r.kind === "steer") return `unit:${r.unit}/steer#${r.index}`;
+  if (r.kind === "roadmap-session") return `roadmap-session:${r.sessionId}#${r.index}`;
   return `row:${r.feature}#triage.reasoning`;
 }
 export function parseRef(s: string): RefLocator | null {
@@ -52,6 +59,8 @@ export function parseRef(s: string): RefLocator | null {
   if (m) return { kind: "feature-move", feature: m[1], key: m[2] };
   m = /^unit:(\d+)\/steer#(\d+)$/.exec(s);
   if (m) return { kind: "steer", unit: Number(m[1]), index: Number(m[2]) };
+  m = /^roadmap-session:(.+)#(\d+)$/.exec(s);
+  if (m) return { kind: "roadmap-session", sessionId: m[1], index: Number(m[2]) };
   m = /^row:(.+)#triage\.reasoning$/.exec(s);
   if (m) return { kind: "triage", feature: m[1] };
   return null;

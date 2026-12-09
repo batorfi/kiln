@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:roadmap.planner-asked/1",
+ "additionalProperties": false,
+ "properties": {
+  "citesBriefEntries": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "draftId": {
+   "type": "string"
+  },
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "turnDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "turnRef": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "sessionId",
+  "citesBriefEntries",
+  "turnRef",
+  "turnDigest"
+ ],
+ "title": "roadmap.planner-asked (version 1)",
+ "type": "object"
+}

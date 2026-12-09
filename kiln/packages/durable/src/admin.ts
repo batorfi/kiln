@@ -26,6 +26,10 @@ import type { Services } from "./services.ts";
 import type { CommandOutcome, JSON, Key } from "./types.ts";
 import type { Tx } from "./store.ts";
 
+/** Same resolution as `factory.ts`'s own `DEFAULT_CONFIG_DIR` — an admin writer never reads `kiln.config/`
+ * itself (only `runCommand`), so this is a placeholder default, never actually read through this path. */
+const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
+
 export interface AdminWriter {
   run<T extends JSON>(key: Key, kind: string, request: JSON, effect: (tx: Tx) => Promise<T>, actor?: string): Promise<CommandOutcome<T>>;
   close(): Promise<void>;
@@ -35,7 +39,7 @@ export interface AdminWriter {
  * a live `kiln owner` process on the same store (a second SQLite connection, not a second scheduler). */
 export async function openAdminWriter(dir: string): Promise<AdminWriter> {
   const store = await openStore({ dir, kinds: [], now: Date.now });
-  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), riskySlots: new RiskySlots(), watch: new Watch() };
+  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), riskySlots: new RiskySlots(), watch: new Watch(), configDir: DEFAULT_CONFIG_DIR };
   return {
     run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor),
     close: () => store.close(),

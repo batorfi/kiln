@@ -13,6 +13,7 @@ import type { Services } from "../services.ts";
 import type { GateId, JSON } from "../types.ts";
 import { charterVersion, designSystemVersion } from "./charter-version.ts";
 import type { WalkDoc } from "./doc.ts";
+import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
 
 const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 const roundOf = (gateId: GateId): number => Number(String(gateId).split(":").pop());
@@ -35,6 +36,15 @@ interface OpeningBrief {
  * re-pins its applicability or triage, while a person's move is still pending on it; only an automatic `mitigate` round touches `fix.used`/`fix.verdicts` in that window).
  */
 export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): Promise<JSON> {
+  // r22 (US5, FR-040-045, contracts/gate0-binding.md, research.md R2): gate0's own `stateVersion` now
+  // genuinely changes whenever the roadmap does — `gate/move.ts`'s existing staleness comparison starts
+  // refusing a stale move with no further code, having run (vacuously) since gate0 existed. An early return:
+  // gate0's own opening brief never carries applicability/recross/triage/fix (confirmed pre-r22: `kiln.roadmap`'s
+  // own `openGate` call), so none of the logic below ever applied to it anyway.
+  if (g.gateKey === "gate0") {
+    const version = await latestPassingRoadmapVersion(s);
+    return { roadmapVersionId: version?.versionId ?? null, roadmapChecked: version?.checked ?? null } as JSON;
+  }
   const b = await s.store.snapshot<BriefDocData>("kiln.brief", gateId);
   const opening = (b?.content ?? null) as OpeningBrief | null;
   const base = { applicability: (opening?.applicability ?? null) as JSON, recross: (opening?.recross ?? null) as JSON, triage: (opening?.triage ?? null) as JSON };
@@ -172,12 +182,15 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     // carries — never a second, independently-derived copy of them.
     evidence.comparison = { approvedBy: def.judge ?? null, builtCheckedBy: def.check ?? null, verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON } as unknown as JSON;
   }
+  let roadmapVersionId: string | null = null;
   if (g.gateKey === "gate0") {
-    // BRIEF-4/US5 (T037, confirmed by reading `walk/api.ts`'s `admit()` and `director/src/store.ts`: a
-    // `kiln.draft` is keyed only by `draftId`, never correlated to a feature or a gate — nothing anywhere
-    // creates a "roadmap-proposal" draft tied to an admission): there is no real proposal to show, same as
-    // profile/policy/budget/host — honest "not yet available" rather than fabricated, per FR-004/FR-013.
-    evidence.proposal = "not yet available";
+    // r22 (US5, FR-040-044, contracts/gate0-binding.md): the latest PASSING version's own content — rows,
+    // origins, pinned state and coverage — replacing the placeholder r20 left here (a `kiln.draft` keyed only
+    // by `draftId`, never correlated to a gate). A failed version is never the one named current (FR-044).
+    const version = await latestPassingRoadmapVersion(s);
+    roadmapVersionId = version?.versionId ?? null;
+    evidence.proposal = (version ? { versionId: version.versionId, rowIds: version.rowIds ?? [], ordering: version.ordering ?? [] } : "not yet available") as JSON;
+    evidence.coverage = (version?.coverage ?? "not yet available") as unknown as JSON;
     evidence.profile = "not yet available";
     evidence.policy = "not yet available";
     evidence.budget = "not yet available";
@@ -195,6 +208,8 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     orientation: {
       feature, gateKey: g.gateKey as string, gateName: def.name, phase: def.phase, round, flow: g.flow as string,
       applicability: facts.applicability, triage: facts.triage,
+      // r22 (US5, FR-040): "which inputs it answers" — named explicitly, never left implicit in `evidence` alone.
+      ...(g.gateKey === "gate0" ? { roadmapVersionId } : {}),
     } as unknown as JSON,
     decision: { question: def.question ?? null } as unknown as JSON,
     work: { steps: work } as unknown as JSON,

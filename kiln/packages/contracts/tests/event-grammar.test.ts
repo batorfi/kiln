@@ -24,6 +24,8 @@ test("a reference round-trips through its locator", () => {
     { kind: "move", gateId: "gate:f:3-spec:1" } as const,
     { kind: "feature-move", feature: "f", key: "fm1" } as const,
     { kind: "triage", feature: "f" } as const,
+    { kind: "steer", unit: 9, index: 0 } as const,
+    { kind: "roadmap-session", sessionId: "s1", index: 2 } as const,
   ]) assert.deepEqual(parseRef(refString(r)), r);
   assert.equal(parseRef("move:x"), null);
   assert.equal(parseRef("nonsense"), null);
