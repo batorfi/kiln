@@ -7,7 +7,7 @@ import type { WikiApi } from "#durable/factory.ts";
 import { listFindings, resolveFinding, runIngest, runLint, runQuery, runRevert } from "#knowledge/operations.ts";
 
 export const realWikiPort: WikiApi = {
-  ingest: (f, vaultPath, model, sourceSlug, sourceContent, focus, by) => runIngest(f, vaultPath, model, sourceSlug, sourceContent, focus, by) as unknown as Promise<import("#durable/types.ts").JSON>,
+  ingest: (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by) => runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by) as unknown as Promise<import("#durable/types.ts").JSON>,
   query: (f, vaultPath, model, question, featureId, fileAs, by) => runQuery(f, vaultPath, model, question, featureId, fileAs, by) as unknown as Promise<import("#durable/types.ts").JSON>,
   lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,

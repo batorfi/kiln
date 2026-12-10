@@ -4,8 +4,9 @@
 // deterministic finalize step (research.md R4) — never a second, independently-tracked copy of any of this.
 import { randomUUID } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
-import type { WikiFindingDocData } from "#durable/types.ts";
-import { openReader } from "#durable/library/open.ts";
+import type { TaskCreateOutcome, WikiFindingDocData } from "#durable/types.ts";
+import { collect, fromReader, readRecord } from "#durable/record/read.ts";
+import { withReader } from "#durable/record/tools.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput, type QueryOutput } from "./keeper.ts";
 import { lintMechanical } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
@@ -59,16 +60,62 @@ export async function detectCuratorEdits(commands: CommandApi, vaultPath: string
   }
 }
 
-export async function runIngest(f: Factory, vaultPath: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null } | WikiRefusal> {
+export type IngestLookup = { kind: "done" } | { kind: "resume"; unit: string } | { kind: "retry" } | { kind: "fresh" };
+
+/** r23 T040 (a real `kill -9` mid-ingest, manually verified): what to do about a prior `wiki.ingest-started`
+ * for this exact source, read directly from the committed record through a fresh, offline reader (the SAME
+ * pattern `listFindings` already uses below, never a second source of truth) plus `f.tasks.list()` for the
+ * unit's own current status:
+ *   - "done": some unit for this source already has a matching `wiki.ingest-completed` — FR-011 (a source is
+ *     never rewritten) must hold; refuse.
+ *   - "resume": the latest unit for this source is still running, OR it already settled but nothing ever
+ *     finalized it (the owner crashed in between) — await and finalize the SAME unit, never schedule a new
+ *     one. Without this, every retry refused outright on `addRawSource`'s own already-exists guard,
+ *     permanently stranding the original unit and silently losing the model's real work.
+ *   - "retry": the latest unit for this source is terminal and genuinely failed/aborted (a live-model
+ *     fault, e.g. a malformed tool call) — a dead end, never worth replaying forever; schedule a fresh unit,
+ *     but never re-write `raw/<slug>.md` (FR-011 again: the file is already there from the earlier attempt).
+ *   - "fresh": no unit has ever started for this source; the ordinary first-time path.
+ */
+export async function lookupIngestState(f: Factory, storeDir: string, source: string): Promise<IngestLookup> {
+  let lastUnit: string | null = null;
+  let everCompleted = false;
+  const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
+  const completedUnits = new Set<string>();
+  for (const e of all) if (e.type === "wiki.ingest-completed") completedUnits.add(String((e.data as { unit?: unknown }).unit ?? ""));
+  for (const e of all) {
+    if (e.type !== "wiki.ingest-started") continue;
+    const d = e.data as { unit?: unknown; source?: unknown };
+    if (String(d.source ?? "") !== source) continue;
+    lastUnit = String(d.unit ?? "");
+    if (completedUnits.has(lastUnit)) everCompleted = true;
+  }
+  if (everCompleted) return { kind: "done" };
+  if (!lastUnit) return { kind: "fresh" };
+  const t = (await f.tasks.list()).find((x) => String(x.id) === lastUnit);
+  if (t && (t.status !== "terminal" || t.outcome?.status === "completed")) return { kind: "resume", unit: lastUnit };
+  return { kind: "retry" };
+}
+
+export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  await addRawSource(vaultPath, sourceSlug, sourceContent);
-  const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
-  const created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
-  if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
-  const unitId = String((created as { id: number }).id);
-  await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+  const state = await lookupIngestState(f, storeDir, sourceSlug);
+  if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
+  let unitId: string;
+  let created: TaskCreateOutcome;
+  if (state.kind === "resume") {
+    unitId = state.unit;
+    created = { status: "created", id: Number(state.unit) };
+  } else {
+    if (state.kind === "fresh") await addRawSource(vaultPath, sourceSlug, sourceContent);
+    const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
+    created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
+    if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
+    unitId = String((created as { id: number }).id);
+    await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+  }
   const output = await awaitKeeperOutput<IngestOutput>(f, created);
   const pagesWritten = arr(output?.pagesWritten);
   const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
@@ -120,12 +167,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
 }
 
 export async function listFindings(storeDir: string): Promise<WikiFindingDocData[]> {
-  const reader = await openReader(storeDir);
-  try {
-    return (await reader.docs<WikiFindingDocData>("kiln.wiki-finding")).map((d) => d.value);
-  } finally {
-    await reader.close();
-  }
+  return withReader(storeDir, async (reader) => (await reader.docs<WikiFindingDocData>("kiln.wiki-finding")).map((d) => d.value));
 }
 
 export async function resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<{ status: "resolved" } | WikiRefusal> {

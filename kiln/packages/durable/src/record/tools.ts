@@ -9,7 +9,11 @@ import { basename, resolve } from "node:path";
 import { ArchiveError, readArchive, verifyArchive } from "./archive.ts";
 import { collect, fromReader, headOf, readRecord, readRun } from "./read.ts";
 
-async function withReader<T>(store: string, f: (r: Awaited<ReturnType<typeof openReader>>) => Promise<T>): Promise<T> {
+/** r23 T040: exported so a package outside `durable` that needs a fresh, ownerless read (e.g.
+ * `knowledge/operations.ts`'s own `listFindings`/`lookupIngestState`) reaches it through this already-sanctioned
+ * module (one of `cli`'s own nine, `channel.test.ts`) rather than `#durable/library/open.ts` directly — the
+ * SAME layering rule `durable/tests/seam.test.ts`'s "nothing outside durable imports its library directory" enforces. */
+export async function withReader<T>(store: string, f: (r: Awaited<ReturnType<typeof openReader>>) => Promise<T>): Promise<T> {
   const r = await openReader(store);
   try {
     return await f(r);

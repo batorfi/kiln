@@ -62,7 +62,13 @@ export interface RoadmapApi {
  * BEFORE the call (`entryFor`'s own silent-default to "strongest" for `kind: "keeper"`, research.md R8) — the
  * port itself never re-resolves it, so there is exactly one place a model name for these roles comes from. */
 export interface WikiApi {
-  ingest(f: Factory, vaultPath: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON>;
+  /** `storeDir` (r23 T040, a real `kill -9` mid-ingest, manually verified): lets `ingest` open a fresh,
+   * offline reader (the SAME pattern `findings` below already uses) to find a PRIOR owner's own
+   * `wiki.ingest-started` for this exact source that never got a matching `wiki.ingest-completed` — e.g. the
+   * owner crashed mid-conversation. Without this, a retried ingest for the same source refused outright on
+   * `addRawSource`'s own already-exists check, permanently stranding the original unit: never finalized,
+   * never retriable, the model's real work silently lost. */
+  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON>;
   query(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON>;
   lint(f: Factory, vaultPath: string, model: string | null, by: string): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
@@ -251,7 +257,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
-    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by) : Promise.resolve(noWikiPort)),
+    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by) : Promise.resolve(noWikiPort)),
     wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by) : Promise.resolve(noWikiPort)),
     wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by) : Promise.resolve(noWikiPort)),
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),

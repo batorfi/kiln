@@ -46,12 +46,20 @@ export async function scheduleKeeperUnit(f: Factory, key: string, operation: Kee
  * typed shape directly, bypassing this wrapping entirely, and a live round trip's resulting draft/page was
  * never checked closely enough to notice. `director/src/planner.ts` likely carries the SAME gap; fixing it
  * there is out of this row's own scope (r18's code, a different row) — noted, not touched. */
+/** A real `gemma4:12b` run (T040's crash-resume re-verification) wrapped its otherwise well-formed final
+ * JSON in a markdown code fence (` ```json\n...\n``` `) — a common chat-model habit this role's prompt never
+ * forbids. Stripped before parsing; a message with no fence is returned unchanged. */
+function stripCodeFence(text: string): string {
+  const m = /^```(?:json)?\s*\n([\s\S]*?)\n?```$/.exec(text.trim());
+  return m ? m[1] : text;
+}
+
 function finalAnswer<T>(result: unknown): T {
   const results = (result as { results?: unknown[] } | undefined)?.results;
   const last = Array.isArray(results) ? results[results.length - 1] : undefined;
   if (typeof last !== "string") throw new Error(`the keeper's own final message was missing or not a string: ${JSON.stringify(result)}`);
   try {
-    return JSON.parse(last) as T;
+    return JSON.parse(stripCodeFence(last)) as T;
   } catch {
     throw new Error(`the keeper's own final message was not valid JSON: ${last}`);
   }
