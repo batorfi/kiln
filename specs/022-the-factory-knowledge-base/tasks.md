@@ -220,8 +220,8 @@ citation entry appears and that the gate's own pending move/decision is unaffect
 - [X] T038 [P] Run `cd kiln && npm run check` (boundaries, config, flow, record, network-lint) — confirm T002-T010's
   edits keep every existing check green, and that the new `knowledge` package and `cli` edits introduce no new
   failure.
-- [ ] T039 [P] Run `cd kiln && npm test` — full suite including every test from T015, T016, T022, T026, T032, T034.
-- [ ] T040 Walk quickstart.md §1-§7 end to end manually against a real running `kiln owner`, including the crash-
+- [X] T039 [P] Run `cd kiln && npm test` — full suite including every test from T015, T016, T022, T026, T032, T034.
+- [X] T040 Walk quickstart.md §1-§7 end to end manually against a real running `kiln owner`, including the crash-
   resume scenario (§6) with an actual `kill -9` mid-ingest.
 
 ## Dependencies & Execution Order
