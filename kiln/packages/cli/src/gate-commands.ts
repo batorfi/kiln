@@ -17,6 +17,7 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { realRoadmapPort } from "./roadmap-port.ts";
+import { realWikiPort } from "./wiki-port.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
@@ -370,7 +371,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort });
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort, wiki: realWikiPort });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

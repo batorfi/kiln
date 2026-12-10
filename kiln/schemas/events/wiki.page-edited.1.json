@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:wiki.page-edited/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "page",
+  "by",
+  "commit"
+ ],
+ "title": "wiki.page-edited (version 1)",
+ "type": "object"
+}

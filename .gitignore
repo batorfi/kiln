@@ -35,3 +35,7 @@ kiln/factory-log/*.log
 # r42 spike (outside kiln/): installed dependencies and generated evidence are not committed
 spikes/r42/node_modules/
 spikes/r42/out/
+
+# r23: the factory wiki vault is its own, self-contained git repository (its own .git/),
+# never tracked as part of this one — same relationship as node_modules/.
+knowledge/factory/

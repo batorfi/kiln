@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:wiki.schema-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "commit"
+ ],
+ "title": "wiki.schema-changed (version 1)",
+ "type": "object"
+}

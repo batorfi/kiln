@@ -15,6 +15,11 @@
       "path": "packages/server/src/sse.ts",
       "reason": "r19: the live-push endpoint served over the SAME loopback-only server as http.ts — imports node:http only for its IncomingMessage/ServerResponse TYPES (never creates a listener of its own).",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/knowledge/src/vault.ts",
+      "reason": "r23 (research.md R7): shells to the system's own `git` binary for the factory wiki vault — init, add, commit, log, revert, all against a local directory only; no npm dependency, no URL or network literal anywhere in the file (there is nothing for the loopback-URL check to find).",
+      "loopbackOnly": true
     }
   ]
 }

@@ -20,6 +20,7 @@
     "#durable/*": "./packages/durable/src/*",
     "#workers/*": "./packages/workers/src/*",
     "#director/*": "./packages/director/src/*",
+    "#knowledge/*": "./packages/knowledge/src/*",
     "#server/*": "./packages/server/src/*",
     "#cli/*": "./packages/cli/src/*",
     "#checks/*": "./checks/*"

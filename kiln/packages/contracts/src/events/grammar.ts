@@ -42,14 +42,22 @@ export type RefLocator =
   // first draft inlined this text directly on the event, which `CONTENT_KEYS`/FR-006 already forbid; fixed by
   // keeping the turn's own text in `kiln.roadmap-session`'s append-only `turns` array, the SAME discipline
   // `kiln.steer`'s `entries` already follows, and naming it here instead.
-  | { kind: "roadmap-session"; sessionId: string; index: number };
+  | { kind: "roadmap-session"; sessionId: string; index: number }
+  // r23 (data-model.md §4, contracts/query.md/lint-and-curator.md): a query's own answer text, and a lint
+  // finding's own text — each kept in its own document (`kiln.wiki-query`, `kiln.wiki-finding`) and named here
+  // instead of inlined on `wiki.query-answered`/`wiki.lint-finding`, the SAME CONTENT_KEYS/FR-006 discipline
+  // `kiln.roadmap-session` already follows for a planner's own turn text.
+  | { kind: "wiki-query"; unit: string }
+  | { kind: "wiki-finding"; id: string };
 
-/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` · `unit:<id>/steer#<index>` · `roadmap-session:<id>#<index>` */
+/** `move:<gateId>#note` · `walk:<feature>/moves/<key>#note` · `row:<feature>#triage.reasoning` · `unit:<id>/steer#<index>` · `roadmap-session:<id>#<index>` · `wiki-query:<unit>#answer` · `wiki-finding:<id>#text` */
 export function refString(r: RefLocator): string {
   if (r.kind === "move") return `move:${r.gateId}#note`;
   if (r.kind === "feature-move") return `walk:${r.feature}/moves/${r.key}#note`;
   if (r.kind === "steer") return `unit:${r.unit}/steer#${r.index}`;
   if (r.kind === "roadmap-session") return `roadmap-session:${r.sessionId}#${r.index}`;
+  if (r.kind === "wiki-query") return `wiki-query:${r.unit}#answer`;
+  if (r.kind === "wiki-finding") return `wiki-finding:${r.id}#text`;
   return `row:${r.feature}#triage.reasoning`;
 }
 export function parseRef(s: string): RefLocator | null {
@@ -61,6 +69,10 @@ export function parseRef(s: string): RefLocator | null {
   if (m) return { kind: "steer", unit: Number(m[1]), index: Number(m[2]) };
   m = /^roadmap-session:(.+)#(\d+)$/.exec(s);
   if (m) return { kind: "roadmap-session", sessionId: m[1], index: Number(m[2]) };
+  m = /^wiki-query:(.+)#answer$/.exec(s);
+  if (m) return { kind: "wiki-query", unit: m[1] };
+  m = /^wiki-finding:(.+)#text$/.exec(s);
+  if (m) return { kind: "wiki-finding", id: m[1] };
   m = /^row:(.+)#triage\.reasoning$/.exec(s);
   if (m) return { kind: "triage", feature: m[1] };
   return null;

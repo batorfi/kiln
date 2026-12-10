@@ -8,7 +8,7 @@ import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { moveOptions } from "../gate/options.ts";
-import { collect, fromReader, interimView, readRun } from "../record/read.ts";
+import { collect, fromReader, interimView, readRecord, readRun } from "../record/read.ts";
 import type { Services } from "../services.ts";
 import type { GateId, JSON } from "../types.ts";
 import { charterVersion, designSystemVersion } from "./charter-version.ts";
@@ -121,6 +121,27 @@ function gateHistoryOf(events: readonly Event[]): GateHistoryEntry[] {
   return gates;
 }
 
+/** r23 (T035, research.md R5/R9, contracts/query.md): the Merge gate's own "does this add to the factory
+ * wiki" evidence — read directly from the committed record's own raw `wiki.query-answered`/`wiki.answer-filed`
+ * events, filtered to THIS feature (`durable` cannot import `knowledge`, checks/boundaries.json, but a brief
+ * never needs to — the wiki's own facts are already events in the SAME record this file already reads).
+ * Never a second source of truth: nothing here is written anywhere, recomputed on every brief read, same
+ * discipline as every other part of this file. `readRecord` scans every event (never run-scoped — a wiki
+ * query is factory-scoped, not run-scoped, data-model.md §2), an honest cost this row accepts (no new index). */
+async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
+  const all = await collect(readRecord(fromReader(s.store)));
+  const filed = new Map<string, { page: string }>();
+  for (const e of all) if (e.type === "wiki.answer-filed") filed.set(String((e.data as { unit?: unknown }).unit ?? ""), { page: String((e.data as { page?: unknown }).page ?? "") });
+  const queries = all
+    .filter((e) => e.type === "wiki.query-answered" && String((e.data as { featureId?: unknown }).featureId ?? "") === feature)
+    .map((e) => {
+      const d = e.data as { unit?: unknown; question?: unknown; citedPages?: unknown };
+      const unit = String(d.unit ?? "");
+      return { unit, question: String(d.question ?? ""), citedPages: (d.citedPages ?? []) as JSON, filedPage: filed.get(unit)?.page ?? null };
+    });
+  return queries as unknown as JSON;
+}
+
 /**
  * The ten-part brief for ONE open gate, assembled fresh from the real record (FR-001/002/003). `null` when the gate does not exist, or has already settled or been withdrawn — the caller's own job
  * to refuse a read or a move against a gate that cannot be briefed (a brief is only ever shown for a gate still waiting on a decision).
@@ -196,7 +217,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.budget = "not yet available";
     evidence.host = "not yet available";
   }
-  if (g.gateKey === "9-pr") evidence.addsToKnowledge = "not yet available"; // r23's factory wiki does not exist yet (spec Assumptions)
+  if (g.gateKey === "9-pr") evidence.addsToKnowledge = await addsToKnowledgeOf(s, feature); // r23 T035: real, read from the wiki's own raw events
 
   const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };
   const options = moveOptions(g);

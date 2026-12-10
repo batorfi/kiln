@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:wiki.lint-finding/1",
+ "additionalProperties": false,
+ "properties": {
+  "findingId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "textDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "textRef": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "findingId",
+  "textRef",
+  "textDigest"
+ ],
+ "title": "wiki.lint-finding (version 1)",
+ "type": "object"
+}

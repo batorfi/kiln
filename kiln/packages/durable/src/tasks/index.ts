@@ -44,6 +44,22 @@ export function makeTaskApi(s: Services): TaskApi {
       if (out.status === "refused") return out;
       return { status: out.status === "applied" ? "created" : "repeat", id: out.result.id };
     },
-    list: async () => (await s.store.tasks()).map((t) => ({ id: t.id, kind: t.kind, owner: t.owner ?? "factory", status: t.status, ...(t.outcome ? { outcome: t.outcome.status === "completed" ? { status: "completed" as const, result: t.outcome.result } : { status: t.outcome.status } } : {}) })),
+    list: async () =>
+      (await s.store.tasks()).map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        owner: t.owner ?? "factory",
+        status: t.status,
+        ...(t.outcome
+          ? {
+              outcome:
+                t.outcome.status === "completed"
+                  ? { status: "completed" as const, result: t.outcome.result }
+                  : t.outcome.status === "aborted"
+                    ? { status: "aborted" as const, reason: t.outcome.reason }
+                    : { status: "failed" as const, message: t.outcome.message },
+            }
+          : {}),
+      })),
   };
 }

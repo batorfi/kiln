@@ -37,6 +37,10 @@ import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Ke
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
+/** r23 (research.md R6): the SAME conventional path `knowledge/src/paths.ts`'s own `DEFAULT_FACTORY_VAULT_PATH`
+ * resolves — duplicated here rather than imported, the identical precedent `DEFAULT_CONFIG_DIR` above already
+ * sets against `cli/src/real-workers.ts` (`durable` cannot import `knowledge`, checks/boundaries.json). */
+const DEFAULT_VAULT_PATH = new URL("../../../../knowledge/factory/", import.meta.url).pathname;
 
 /** r22 (US2-US6): the roadmap port's own shape — see `FactoryOptions.roadmap`'s comment for why this is a
  * port at all. `shape`/`ask`/`alternative` take the FULL `Factory` because scheduling and waiting on a real
@@ -51,6 +55,25 @@ export interface RoadmapApi {
   shape(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON>;
   ask(f: Factory, storeDir: string, sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON>;
   alternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON>;
+}
+
+/** r23 (research.md R1/R2): the factory wiki port — built from `packages/knowledge` in `cli` (`durable`
+ * cannot import `knowledge` directly, checks/boundaries.json). `model` is resolved from `services.policy`
+ * BEFORE the call (`entryFor`'s own silent-default to "strongest" for `kind: "keeper"`, research.md R8) — the
+ * port itself never re-resolves it, so there is exactly one place a model name for these roles comes from. */
+export interface WikiApi {
+  /** `storeDir` (r23 T040, a real `kill -9` mid-ingest, manually verified): lets `ingest` open a fresh,
+   * offline reader (the SAME pattern `findings` below already uses) to find a PRIOR owner's own
+   * `wiki.ingest-started` for this exact source that never got a matching `wiki.ingest-completed` — e.g. the
+   * owner crashed mid-conversation. Without this, a retried ingest for the same source refused outright on
+   * `addRawSource`'s own already-exists check, permanently stranding the original unit: never finalized,
+   * never retriable, the model's real work silently lost. */
+  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON>;
+  query(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON>;
+  lint(f: Factory, vaultPath: string, model: string | null, by: string): Promise<JSON>;
+  findings(storeDir: string): Promise<JSON>;
+  resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
+  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string): Promise<JSON>;
 }
 
 export interface FactoryOptions {
@@ -78,6 +101,11 @@ export interface FactoryOptions {
    * `services.configDir`, or the fully-built `factory` object itself for the three that must schedule and
    * wait on a real `kiln.unit`) — never a captured reference the port builds for itself. */
   roadmap?: RoadmapApi;
+  /** r23 (research.md R1/R6): the factory wiki port, implemented in `packages/cli` from `packages/knowledge`'s
+   * own functions, injected here — `durable` cannot import `knowledge` (checks/boundaries.json). `vaultPath`
+   * defaults to `knowledge/src/paths.ts`'s own fixed, conventional path when omitted (tests pass a tmp dir). */
+  wiki?: WikiApi;
+  vaultPath?: string;
   /** How long start-up may take before the owner says it is not ready instead of claiming to be (FR-043). Default 5000 ms. */
   readyTimeoutMs?: number;
   /** TESTS ONLY: overrides the installed library version used by the store-version guard (FR-047). There is no environment variable. */
@@ -134,6 +162,14 @@ export interface Factory {
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
+  /** r23 (research.md R1-R10): the factory wiki, read/written directly in-process; `kiln wiki *` reaches the
+   * SAME thing over the channel. `null`/a refusal when no wiki port was injected (a factory without one). */
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiLint(by: string): Promise<JSON | Refusal>;
+  wikiFindings(): Promise<JSON | Refusal>;
+  wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -186,6 +222,9 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const commands = makeCommandApi(services);
   const roadmapPort = opts.roadmap;
   const noRoadmapPort = { refused: "invalid-move", detail: "no roadmap port is configured for this factory" } as const;
+  const wikiPort = opts.wiki;
+  const vaultPath = opts.vaultPath ?? DEFAULT_VAULT_PATH;
+  const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
   // exists) and the in-process methods above can both pass the SAME, fully-constructed `Factory` into the
   // three roadmap-port methods that need to schedule and wait on a real `kiln.unit` (research.md R3) —
@@ -218,6 +257,12 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
+    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by) : Promise.resolve(noWikiPort)),
+    wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by) : Promise.resolve(noWikiPort)),
+    wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by) : Promise.resolve(noWikiPort)),
+    wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
+    wikiResolveFinding: (findingId, resolvedBy) => (wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort)),
+    wikiRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by) : Promise.resolve(noWikiPort)),
     commands,
     serve: async () => {
       if (channel) return channel;
@@ -243,6 +288,12 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         shapeRoadmap: factory.shapeRoadmap,
         askRoadmap: factory.askRoadmap,
         alternativeRoadmap: factory.alternativeRoadmap,
+        wikiIngest: factory.wikiIngest,
+        wikiQuery: factory.wikiQuery,
+        wikiLint: factory.wikiLint,
+        wikiFindings: factory.wikiFindings,
+        wikiResolveFinding: factory.wikiResolveFinding,
+        wikiRevert: factory.wikiRevert,
       });
       return channel;
     },

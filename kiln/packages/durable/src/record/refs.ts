@@ -6,7 +6,7 @@ import { parseRef, refString } from "#contracts/events/grammar.ts";
 import { sha256Hex } from "../canonical.ts";
 import type { MoveDocData } from "../gate/documents.ts";
 import type { Reader } from "../store.ts";
-import type { RoadmapSessionDocData, SteerDocData } from "../types.ts";
+import type { RoadmapSessionDocData, SteerDocData, WikiFindingDocData, WikiQueryDocData } from "../types.ts";
 import type { WalkDoc } from "../walk/doc.ts";
 
 export const digestOf = (text: string): string => sha256Hex(text);
@@ -24,7 +24,9 @@ export async function resolveRef(reader: Pick<Reader, "snapshot" | "tasks">, ref
   if (loc.kind === "feature-move") return (await reader.snapshot<WalkDoc>("kiln.walk", loc.feature))?.moves?.[loc.key]?.move.note;
   if (loc.kind === "steer") return (await reader.snapshot<SteerDocData>("kiln.steer", String(loc.unit)))?.entries?.[loc.index]?.text;
   if (loc.kind === "roadmap-session") return (await reader.snapshot<RoadmapSessionDocData>("kiln.roadmap-session", loc.sessionId))?.turns?.[loc.index]?.text;
-  const row = (await reader.tasks({ kind: "kiln.row" })).find((t) => (t.input as { feature?: string } | null)?.feature === loc.feature);
+  if (loc.kind === "wiki-query") return (await reader.snapshot<WikiQueryDocData>("kiln.wiki-query", loc.unit))?.answer;
+  if (loc.kind === "wiki-finding") return (await reader.snapshot<WikiFindingDocData>("kiln.wiki-finding", loc.id))?.text;
+  const row =(await reader.tasks({ kind: "kiln.row" })).find((t) => (t.input as { feature?: string } | null)?.feature === loc.feature);
   return (row?.input as { walk?: { triage?: { reasoning?: string } } } | null)?.walk?.triage?.reasoning;
 }
 

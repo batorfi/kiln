@@ -56,6 +56,13 @@ export interface ChannelHandlers {
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
+  /** r23: the factory wiki — see `durable/src/factory.ts`'s `Factory.wiki*` methods this just forwards to. */
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiLint(by: string): Promise<JSON | Refusal>;
+  wikiFindings(): Promise<JSON | Refusal>;
+  wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -109,6 +116,12 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
           case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });
+          case "wiki.ingest": return send({ id: req.id, ok: true, result: await handlers.wikiIngest(req.source, req.sourceContent, req.focus, req.by) });
+          case "wiki.query": return send({ id: req.id, ok: true, result: await handlers.wikiQuery(req.question, req.feature, req.fileAs, req.by) });
+          case "wiki.lint": return send({ id: req.id, ok: true, result: await handlers.wikiLint(req.by) });
+          case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
+          case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });
+          case "wiki.revert": return send({ id: req.id, ok: true, result: await handlers.wikiRevert(req.ingestUnit, req.by) });
         }
       } catch (e) {
         send({ id: req.id, ok: false, error: `owner error: ${(e as Error).message}` });

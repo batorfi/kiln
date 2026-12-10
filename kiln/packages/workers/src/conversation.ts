@@ -85,7 +85,14 @@ export function requireCapability(model: Model<"openai-completions">, need: "too
   if (!readiness[need]) throw new CapabilityRefused(`"${model.id}" does not support ${need}, required by this role — refused before any conversation opened`);
 }
 
-const MAX_TOOL_ROUNDS = 4;
+// r23 (T040 finding): a round-trip budget shared by every role, not just the two-tool proof it was first
+// sized for. The keeper's own ingest conversation — read the new raw source, read index.md, read any
+// existing page it might contradict, write one or more pages, write index.md, THEN a final plain-text
+// summary turn — routinely needs more than 4 rounds; a real run hit "[tool-round budget exhausted]" before
+// ever reaching its own final answer, confirmed by `knowledge/keeper.ts`'s new `finalAnswer` extraction
+// surfacing this exact message instead of swallowing it as an opaque parse failure. Bumped generously; still
+// a real ceiling against a genuinely runaway conversation, never removed.
+const MAX_TOOL_ROUNDS = 20;
 /** r21 (GATE-4, research.md R1): never run through the ordinary tool-result path — its call becomes the unit's own terminal result. */
 const VERDICT_TOOL = "submit-verdict";
 const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configured (most unit tests); T033 wires the real probed value in whenever one is

@@ -1,0 +1,125 @@
+// r23 T016: the deterministic half of ingest — finalize + the event/document commit — fed a FIXTURE
+// `IngestOutput` directly (never a live model call, same scope limit every other role's test has without a
+// running Ollama). Against a real Factory and a real, throwaway vault — never mocked.
+//
+// r23 T040 (a real `kill -9` mid-ingest, manually verified against a live model): `lookupIngestState`'s own
+// four branches, and `finalAnswer`'s real-model-shaped code-fence fix, driven through `runIngest` end to end
+// with a FAKE `WorkersApi` (the SAME precedent `director/tests/planner.test.ts` already set) rather than
+// Ollama — the one thing this precedent lets a test control that a live model never would: a conversation
+// that fails outright, or one whose final answer is fenced, on command.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openFactory, type Factory } from "#durable/factory.ts";
+import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
+import { finalizeKeeperWork } from "#knowledge/keeper.ts";
+import { lookupIngestState, runIngest } from "#knowledge/operations.ts";
+import { commitIngestCompleted, commitIngestStarted } from "#knowledge/store.ts";
+import { addRawSource, ensureVault, findCommitForUnit } from "#knowledge/vault.ts";
+
+async function withFactoryAndVault(run: (f: Factory, vaultPath: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k23-ingest-"));
+  const store = join(dir, "s");
+  const vaultPath = join(dir, "vault");
+  const f = await openFactory({ store });
+  try {
+    await f.ready;
+    await ensureVault(vaultPath);
+    await run(f, vaultPath);
+  } finally {
+    await f.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function fakeLane(): LaneApi {
+  const held = new Set<number>();
+  return {
+    async acquire(step) { held.add(step); return { holder: step, since: Date.now() }; },
+    async release(step) { held.delete(step); },
+    holds(step) { return held.has(step); },
+  };
+}
+
+function fakeWorkers(turnsOf: (input: TurnInput) => TurnResult | Promise<TurnResult>): WorkersApi {
+  return { runTurn: (input) => Promise.resolve(turnsOf(input)) };
+}
+
+async function withLiveFactoryAndVault(workers: WorkersApi, run: (f: Factory, vaultPath: string, storeDir: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k23-ingest-live-"));
+  const store = join(dir, "s");
+  const vaultPath = join(dir, "vault");
+  const f = await openFactory({ store, lane: fakeLane(), workers });
+  try {
+    await f.ready;
+    await ensureVault(vaultPath);
+    await run(f, vaultPath, store);
+  } finally {
+    await f.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("finalize lands exactly one commit naming the ingested paths; completed event records it", () => withFactoryAndVault(async (f, vaultPath) => {
+  await addRawSource(vaultPath, "s1", "# a source\n");
+  await commitIngestStarted(f.commands, "1", "s1", "human@test");
+  const commit = await finalizeKeeperWork(vaultPath, "1", ["raw/s1.md"], "ingest: s1");
+  assert.ok(commit);
+  const outcome = await commitIngestCompleted(f.commands, "1", ["raw/s1.md"], commit, "human@test");
+  assert.equal(outcome.status, "applied");
+}));
+
+test("a second finalize for the same unit after a simulated crash does not create a second commit", () => withFactoryAndVault(async (_f, vaultPath) => {
+  await addRawSource(vaultPath, "s1", "# a source\n");
+  const first = await finalizeKeeperWork(vaultPath, "1", ["raw/s1.md"], "ingest: s1");
+  const resumed = await finalizeKeeperWork(vaultPath, "1", ["raw/s1.md"], "ingest: s1 (resumed)");
+  assert.equal(first, resumed);
+  assert.equal(await findCommitForUnit(vaultPath, "1"), first);
+}));
+
+test("lookupIngestState is \"fresh\" when no unit has ever started for a source", () => withLiveFactoryAndVault(fakeWorkers(() => ({ kind: "done", result: { label: "x", results: ["{}"] } })), async (f, _vaultPath, store) => {
+  assert.deepEqual(await lookupIngestState(f, store, "never-seen"), { kind: "fresh" });
+}));
+
+test("runIngest: a fresh source with a model that fences its final JSON in ```json still parses and finalizes", () =>
+  withLiveFactoryAndVault(fakeWorkers(() => ({
+    kind: "done",
+    result: { label: "wiki-ingest", results: ["```json\n" + JSON.stringify({ operation: "ingest", pagesWritten: [], summary: "ok", contradictions: [] }) + "\n```"] },
+  })), async (f, vaultPath, store) => {
+    const before = await lookupIngestState(f, store, "s-fresh");
+    assert.deepEqual(before, { kind: "fresh" });
+    const r = await runIngest(f, vaultPath, store, "a-model", "s-fresh", "# a source\n", undefined, "human@test");
+    assert.ok(!("refused" in r), JSON.stringify(r));
+    assert.deepEqual((r as { pagesWritten: string[] }).pagesWritten, []);
+    assert.ok((r as { commit: string | null }).commit);
+    assert.deepEqual(await lookupIngestState(f, store, "s-fresh"), { kind: "done" });
+  }));
+
+test("runIngest: once a source is done, a second ingest for the SAME source refuses (FR-011), never re-scheduling", () =>
+  withLiveFactoryAndVault(fakeWorkers(() => ({
+    kind: "done",
+    result: { label: "wiki-ingest", results: [JSON.stringify({ operation: "ingest", pagesWritten: [], summary: "ok", contradictions: [] })] },
+  })), async (f, vaultPath, store) => {
+    const first = await runIngest(f, vaultPath, store, "a-model", "s-done", "# a source\n", undefined, "human@test");
+    assert.ok(!("refused" in first));
+    const second = await runIngest(f, vaultPath, store, "a-model", "s-done", "# a source\n", undefined, "human@test");
+    assert.ok("refused" in second);
+    assert.match((second as { detail: string }).detail, /FR-011/);
+  }));
+
+test("runIngest: a unit that genuinely fails (e.g. an undeclared tool call) is a dead end — lookupIngestState says \"retry\", and the NEXT ingest schedules a fresh unit rather than replaying the dead one forever", () => {
+  let calls = 0;
+  return withLiveFactoryAndVault(fakeWorkers(() => {
+    calls++;
+    if (calls === 1) throw new Error('the model called "write_file", which is not in "keeper\'s declared tools');
+    return { kind: "done", result: { label: "wiki-ingest", results: [JSON.stringify({ operation: "ingest", pagesWritten: [], summary: "ok", contradictions: [] })] } };
+  }), async (f, vaultPath, store) => {
+    await assert.rejects(runIngest(f, vaultPath, store, "a-model", "s-retry", "# a source\n", undefined, "human@test"));
+    assert.deepEqual(await lookupIngestState(f, store, "s-retry"), { kind: "retry" });
+    const second = await runIngest(f, vaultPath, store, "a-model", "s-retry", "# a source\n", undefined, "human@test");
+    assert.ok(!("refused" in second), JSON.stringify(second));
+    assert.equal(calls, 2);
+  });
+});

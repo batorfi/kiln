@@ -47,7 +47,12 @@ export interface RealWorkers {
  * current within its own interval of any real change, so this is still never a stale snapshot, at the cost
  * of no re-parse of its own. */
 function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
-  if (parsed.tiers[role] !== "strongest") return null;
+  // r23 (research.md R8): a `kind: "planner"` or `kind: "keeper"` role with NO `tiers.yaml` entry at all
+  // silently defaults to "strongest" — the SAME default `workers/src/config-roster.ts`'s own `entryFor`
+  // already applies for the conversation itself; found here too (a planner's model was always typed
+  // explicitly via `--model` until this row's keeper needed this port to resolve one on its own).
+  const tier = parsed.tiers[role] ?? (["planner", "keeper"].includes(parsed.roles.get(role)?.kind ?? "") ? "strongest" : undefined);
+  if (tier !== "strongest") return null;
   const model = [...parsed.models.values()].find((m) => m.tier === "strongest");
   return model ? String(model.id) : null;
 }

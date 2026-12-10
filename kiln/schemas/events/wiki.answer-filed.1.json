@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:wiki.answer-filed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "page",
+  "commit"
+ ],
+ "title": "wiki.answer-filed (version 1)",
+ "type": "object"
+}
