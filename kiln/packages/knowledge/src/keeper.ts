@@ -37,6 +37,26 @@ export async function scheduleKeeperUnit(f: Factory, key: string, operation: Kee
   return f.tasks.create(key, "kiln.unit", { label: `wiki-${operation}`, steps: 1, needsLane: true, model, workspace, role, inputs }, { kind: "factory" });
 }
 
+/** `unit.outcome.result` for a real-role unit is ALWAYS `{label, results: string[]}` — confirmed directly in
+ * `workers/src/conversation.ts`'s own `runTurn` (every `"done"` branch wraps the model's final plain-text
+ * turn as the LAST entry of `results`, after any echoed tool-call results). Found running T040: casting
+ * `unit.outcome.result` straight to `IngestOutput`/`QueryOutput`/`LintOutput` (research.md R3's own
+ * documented pattern, mirroring `director/src/planner.ts`'s `runPlannerUnit`) therefore read `undefined` for
+ * every field — never caught before because every existing test fakes `WorkersApi.runTurn` to return the
+ * typed shape directly, bypassing this wrapping entirely, and a live round trip's resulting draft/page was
+ * never checked closely enough to notice. `director/src/planner.ts` likely carries the SAME gap; fixing it
+ * there is out of this row's own scope (r18's code, a different row) — noted, not touched. */
+function finalAnswer<T>(result: unknown): T {
+  const results = (result as { results?: unknown[] } | undefined)?.results;
+  const last = Array.isArray(results) ? results[results.length - 1] : undefined;
+  if (typeof last !== "string") throw new Error(`the keeper's own final message was missing or not a string: ${JSON.stringify(result)}`);
+  try {
+    return JSON.parse(last) as T;
+  } catch {
+    throw new Error(`the keeper's own final message was not valid JSON: ${last}`);
+  }
+}
+
 async function until(cond: () => Promise<boolean>, what: string, tries = 400): Promise<void> {
   for (let i = 0; i < tries; i++) {
     if (await cond()) return;
@@ -50,8 +70,12 @@ async function until(cond: () => Promise<boolean>, what: string, tries = 400): P
  * Unlike a planner's own single-shot text turn, a keeper's ingest/query conversation is a real multi-turn
  * tool-calling loop (read-file, write-file) against a real model — found running T040's own manual
  * quickstart against a real local Ollama model: the SAME 400-try/25ms (10s) default `planner.ts` uses was
- * too short, timing out a unit that went on to settle correctly ~28s later. 6000 tries (150s) is a generous
- * upper bound for a local, small model's own multi-turn loop, never a silent shortening of this. */
+ * too short, timing out a unit that went on to settle correctly ~28s later. A SECOND real run (a much
+ * larger local model, bound to the "strongest" tier after swapping it in) settled at ~167s — past this
+ * function's own first fix (150s) — and the unit itself completed successfully; only the CLI call's own
+ * wait gave up too early, leaving a real ingest's work scheduled-but-never-finalized. 24000 tries (600s) is
+ * a generous upper bound for whatever local model ends up bound to "strongest" — a real genuine hang still
+ * surfaces, just later; this is never a silent shortening of the check itself. */
 export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcome): Promise<T> {
   if (created.status === "refused") throw new Error(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
   const unitId = (created as { id: number }).id;
@@ -59,9 +83,9 @@ export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcom
   await until(async () => {
     unit = (await f.tasks.list()).find((t) => t.id === unitId);
     return unit?.status === "terminal";
-  }, `keeper unit ${unitId} to settle`, 6000);
+  }, `keeper unit ${unitId} to settle`, 24000);
   if (!unit?.outcome || unit.outcome.status !== "completed") throw new Error(`keeper unit ${unitId} did not complete: ${JSON.stringify(unit?.outcome)}`);
-  return unit.outcome.result as unknown as T;
+  return finalAnswer<T>(unit.outcome.result);
 }
 
 /** research.md R4: the ONE deterministic step after a keeper unit settles — commits exactly the paths named,

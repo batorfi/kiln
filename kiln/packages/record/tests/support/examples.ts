@@ -64,6 +64,15 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap.alternative-requested": { sessionId: "s1", requestedBy: "human@batorfi", estimatedUnits: 1, turnRef: "roadmap-session:s1#2", turnDigest: D64 },
   "roadmap.row-edited": { rowId: "candidate-1", by: "human@batorfi", pinned: false, contentRef: "roadmap-row:candidate-1", contentDigest: D64 },
   "roadmap.version-produced": { versionId: "v1", result: "pass", producedByKind: "direct-edit", rowsDigest: D64 },
+  "wiki.ingest-started": { unit: "9", source: "factory-wiki" },
+  "wiki.ingest-completed": { unit: "9", pagesWritten: ["index.md"], commit: D64 },
+  "wiki.page-edited": { page: "factory-wiki", by: "human@batorfi", commit: D64 },
+  "wiki.reverted": { ingest: "9", commit: D64 },
+  "wiki.query-answered": { unit: "9", question: "what layers does the wiki have?", answerRef: `kiln.wiki-query:9#answer`, answerDigest: D64, citedPages: ["factory-wiki"], featureId: null },
+  "wiki.answer-filed": { unit: "9", page: "factory-wiki-qa", commit: D64 },
+  "wiki.lint-finding": { findingId: "f1", page: "factory-wiki", textRef: `kiln.wiki-finding:f1#text`, textDigest: D64 },
+  "wiki.finding-resolved": { findingId: "f1", resolvedBy: "human@batorfi" },
+  "wiki.schema-changed": { commit: D64 },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

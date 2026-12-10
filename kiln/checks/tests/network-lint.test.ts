@@ -156,11 +156,11 @@ test("a malformed allowlist fails network-allowlist-invalid instead of throwing"
   tree({ ...OK, "checks/network-allowlist.json": "{ not json" }, (k) => assert.deepEqual(codes(checkNetwork({ kilnDir: k })), ["network-allowlist-invalid"]));
 });
 
-test("the REAL tree passes, scans a non-trivial number of files, and the allowlist has r16's and r19's loopback-only entries", () => {
+test("the REAL tree passes, scans a non-trivial number of files, and the allowlist has r16's, r19's and r23's loopback-only entries", () => {
   const r = checkNetwork();
   assert.deepEqual(r.failures, []);
   assert.ok((r.scanned ?? 0) >= 15, `scanned ${r.scanned}`);
-  assert.ok(r.notes.some((n) => /allowlist: 3 entries/.test(n)));
+  assert.ok(r.notes.some((n) => /allowlist: 4 entries/.test(n)));
 });
 
 // ── r19: a file on the general allowlist may import a network module directly (an HTTP server has no

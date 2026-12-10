@@ -136,8 +136,11 @@ export interface TaskSummary {
   /** The owning task, or "factory". */
   owner: TaskId | "factory";
   status: "pending" | "running" | "waiting" | "sleeping" | "completing" | "terminal";
-  /** The outcome of a terminal task, as stored. */
-  outcome?: { status: "completed" | "aborted" | "failed"; result?: JSON };
+  /** The outcome of a terminal task, as stored. `message`/`reason` (r23 T040 finding): `makeTaskApi`'s own
+   * `list()` used to drop these for a non-"completed" outcome, leaving every caller — including
+   * `knowledge/keeper.ts`'s own `awaitKeeperOutput` — with nothing but a bare `{status:"failed"}` to report,
+   * even though the library's own `TaskLite.outcome` had the real detail the whole time. */
+  outcome?: { status: "completed" | "aborted" | "failed"; result?: JSON; message?: string; reason?: string };
 }
 
 // ── the lane port (implemented in packages/lane, injected here: durable cannot import lane) ────────────────────────────────
