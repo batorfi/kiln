@@ -96,7 +96,7 @@ test("Merge gate (9-pr): the end-to-end story — work spans the WHOLE feature, 
     const mergeBrief = (await f.brief("gate:fb:9-pr:1"))!;
     const steps = (mergeBrief.work as { steps: { label: string }[] }).steps;
     assert.ok(steps.some((s) => s.label === "concept research"), "the Merge gate's own work tells the WHOLE feature's end-to-end story, not just since it opened");
-    assert.deepEqual((mergeBrief.evidence as { addsToKnowledge: unknown }).addsToKnowledge, [], "r23's factory wiki is real now (full-brief.wiki.test.ts) — no wiki query was ever answered for THIS feature, so the list is empty, never a placeholder string");
+    assert.deepEqual((mergeBrief.evidence as { addsToKnowledge: { queries: unknown[] } }).addsToKnowledge.queries, [], "r23's factory wiki is real now (full-brief.wiki.test.ts) — no wiki query was ever answered for THIS feature, so the list is empty, never a placeholder string");
   });
 });
 

@@ -68,7 +68,7 @@ Expect: refused outright — `kiln.wiki-learning`'s own `status` becomes `"refus
 Without the restricted flag:
 ```sh
 kiln wiki propose --learning <id>
-kiln wiki query --workshop --question "..."
+kiln wiki query --vault workshop --question "..." --by <actor>
 ```
 Expect: the learning's own content is ingested into `knowledge/workshop/` (a SECOND git repository — `git -C
 knowledge/workshop log --oneline -1` shows a commit distinct from the factory vault's own history); the query

@@ -47,3 +47,11 @@ test("commitUnitWork with no paths commits nothing and returns null", () => with
   await ensureVault(vaultPath);
   assert.equal(await commitUnitWork(vaultPath, "1", [], "nothing to commit"), null);
 }));
+
+test("addRawSource accepts a slug with a subdirectory (r24 research.md R7)", () => withVault(async (vaultPath) => {
+  await ensureVault(vaultPath);
+  const path = await addRawSource(vaultPath, "record/9-pr", "# a gate's own digest\n");
+  assert.match(path, /raw[/\\]record[/\\]9-pr\.md$/);
+  const { raw } = await listVaultFiles(vaultPath);
+  assert.ok(raw.includes("record/9-pr.md"));
+}));

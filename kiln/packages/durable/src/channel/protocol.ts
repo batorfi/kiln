@@ -59,19 +59,24 @@ export type ChannelRequest =
   | { id: number; op: "roadmap.alternative"; sessionId: string; request: string; requestedBy: string; model: string; workspace: string; tier: string }
   // r23 (research.md R10, contracts/ingest.md, query.md, lint-and-curator.md): the factory wiki's own ops —
   // model/workspace resolution happens inside `factory.ts` (services.policy, the fixed vault path), never here.
-  | { id: number; op: "wiki.ingest"; source: string; sourceContent: string; focus?: string; by: string }
-  | { id: number; op: "wiki.query"; question: string; feature?: string; fileAs?: string; by: string }
-  | { id: number; op: "wiki.lint"; by: string }
+  // r24 (research.md R13): `vault` selects the factory wiki (default, when omitted) or the workshop wiki —
+  // the SAME op, never a second, parallel command tree; `kiln wiki findings`/`finding.resolve` carry no
+  // `vault` field (findings are shared per factory, not per vault — notes.md).
+  | { id: number; op: "wiki.ingest"; source: string; sourceContent: string; focus?: string; by: string; vault?: "factory" | "workshop" }
+  | { id: number; op: "wiki.query"; question: string; feature?: string; fileAs?: string; by: string; vault?: "factory" | "workshop" }
+  | { id: number; op: "wiki.lint"; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.findings.list" }
   | { id: number; op: "wiki.finding.resolve"; findingId: string; resolvedBy: string }
-  | { id: number; op: "wiki.revert"; ingestUnit: string; by: string };
+  | { id: number; op: "wiki.revert"; ingestUnit: string; by: string; vault?: "factory" | "workshop" }
+  // r24 T044 (contracts/drift-and-learnings.md §Learnings.4): always factory → workshop, so no `vault` field.
+  | { id: number; op: "wiki.propose-learning"; learningId: string; by: string };
 export type ChannelResult = { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert"];
+const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

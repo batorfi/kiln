@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 const run = promisify(execFile);
 
@@ -57,11 +57,14 @@ export async function ensureVault(vaultPath: string): Promise<void> {
 
 /** Copies a source file into `raw/<slug>.md` verbatim, uncommitted — the ingest's caller commits it together
  * with whatever pages the keeper writes, as ONE commit (contracts/ingest.md step 3-4). Refuses to overwrite an
- * existing `raw/` file (FR-011's immutability — contracts/ingest.md step 6). */
+ * existing `raw/` file (FR-011's immutability — contracts/ingest.md step 6). `slug` may itself contain a `/`
+ * (e.g. `record/<gateId>`, r24 research.md R7) — the containing directory is created first, since `raw/` only
+ * ever pre-existed for a flat slug. */
 export async function addRawSource(vaultPath: string, slug: string, content: string): Promise<string> {
   const path = join(vaultPath, "raw", `${slug}.md`);
   const exists = await readFile(path, "utf8").then(() => true).catch(() => false);
   if (exists) throw new Error(`raw/${slug}.md already exists — a source is never rewritten (FR-011)`);
+  await mkdir(dirname(path), { recursive: true });
   await writeFile(path, content, "utf8");
   return path;
 }
@@ -79,10 +82,16 @@ export async function pageExists(vaultPath: string, pageSlug: string): Promise<b
 }
 
 /** Every `raw/` and `pages/` file name, for the vault-contract's global-uniqueness check (US4/FR-032) and for
- * the keeper's own read access to "what already exists" without yet another tool. */
+ * the keeper's own read access to "what already exists" without yet another tool. `raw/` is listed recursively
+ * (r24 research.md R7/data-model.md §1: `raw/record/<slug>.md` is a real subdirectory now) so a digest or
+ * learning source is never mistaken for a bare directory entry; `pages/` stays a flat list — no page type nests
+ * a page under a subdirectory. */
 export async function listVaultFiles(vaultPath: string): Promise<{ raw: string[]; pages: string[] }> {
-  const list = (dir: string) => readdir(join(vaultPath, dir)).catch(() => [] as string[]);
-  return { raw: await list("raw"), pages: await list("pages") };
+  const pages = await readdir(join(vaultPath, "pages")).catch(() => [] as string[]);
+  const rawRoot = join(vaultPath, "raw");
+  const entries = await readdir(rawRoot, { recursive: true, withFileTypes: true }).catch(() => []);
+  const raw = entries.filter((e) => e.isFile()).map((e) => relative(rawRoot, join(e.parentPath ?? e.path, e.name)).split(sep).join("/"));
+  return { raw, pages };
 }
 
 /** research.md R4: the finalize step. Commits EXACTLY the paths the caller names (never `git add -A`, so an

@@ -6,6 +6,7 @@ import { flowOf } from "#contracts/flow/index.ts";
 import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
+import type { WikiFindingDocData } from "../types.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { moveOptions } from "../gate/options.ts";
 import { collect, fromReader, interimView, readRecord, readRun } from "../record/read.ts";
@@ -97,7 +98,7 @@ export interface GateBriefResult {
   otherActions: JSON;
 }
 
-interface GateHistoryEntry {
+export interface GateHistoryEntry {
   gateId: string;
   gateKey: string;
   decision?: string;
@@ -105,8 +106,9 @@ interface GateHistoryEntry {
 }
 
 /** The feature's gate-level history (provenance, history, Merge gate's end-to-end story) — folded directly from the real record, the same two event types r19's own read model folds (gate.opened,
- * gate.settled), so durable never needs to import server's read-model to get it (durable cannot import server, checks/boundaries.json). */
-function gateHistoryOf(events: readonly Event[]): GateHistoryEntry[] {
+ * gate.settled), so durable never needs to import server's read-model to get it (durable cannot import server, checks/boundaries.json). Exported (r24 research.md R4): `knowledge`'s own digest
+ * consumer reads it the SAME way, for the SAME reason (never a second, independently-derived fold of gate.opened/gate.settled) — `knowledge` already imports `durable`, so this adds no new boundary. */
+export function gateHistoryOf(events: readonly Event[]): GateHistoryEntry[] {
   const gates: GateHistoryEntry[] = [];
   for (const e of events) {
     if (e.type === "gate.opened") gates.push({ gateId: e.subject, gateKey: String((e.data as { gateKey?: string }).gateKey ?? "") });
@@ -121,13 +123,31 @@ function gateHistoryOf(events: readonly Event[]): GateHistoryEntry[] {
   return gates;
 }
 
-/** r23 (T035, research.md R5/R9, contracts/query.md): the Merge gate's own "does this add to the factory
- * wiki" evidence — read directly from the committed record's own raw `wiki.query-answered`/`wiki.answer-filed`
- * events, filtered to THIS feature (`durable` cannot import `knowledge`, checks/boundaries.json, but a brief
- * never needs to — the wiki's own facts are already events in the SAME record this file already reads).
- * Never a second source of truth: nothing here is written anywhere, recomputed on every brief read, same
- * discipline as every other part of this file. `readRecord` scans every event (never run-scoped — a wiki
- * query is factory-scoped, not run-scoped, data-model.md §2), an honest cost this row accepts (no new index). */
+/** r24 T052 (data-model.md §3): the gate key a `wiki.digest-added` event's own `gateId` was settled at maps
+ * to a BEST-SINGLE page-type label for display — "no stored field" (§3) means this is read from CONTEXT
+ * (which gate produced it), the only context a brief can ever see, never from a page's own content (`durable`
+ * cannot import `knowledge` to parse front-matter, checks/boundaries.json). A digest's own `pagesWritten` can
+ * still mix an EXTENDED story page in with a newly opened one at the same gate; `storyPage` below (whichever
+ * page recurs across more than one gate) is what actually distinguishes the two, this table is only a hint. */
+const PAGE_TYPE_BY_GATE: Record<string, string> = {
+  "1-concept": "feature story",
+  "3-spec": "feature story",
+  "2-architecture": "technical overview",
+  "6-review": "explainer",
+  "7-verification": "how-to guide",
+  "9-pr": "reference",
+};
+const gateKeyOfDigest = (gateId: string): string | undefined => /^gate:[^:]+:([^:]+):/.exec(gateId)?.[1];
+
+/** r23 (T035, research.md R5/R9, contracts/query.md), extended r24 T050-T053 (data-model.md §9, FR-050-052):
+ * the gate brief's own live "what this feature has added to the wiki" evidence — read directly from the
+ * committed record's own raw `wiki.*` events, filtered to THIS feature (`durable` cannot import `knowledge`,
+ * checks/boundaries.json, but a brief never needs to — the wiki's own facts are already events in the SAME
+ * record this file already reads). Never a second source of truth: nothing here is written anywhere,
+ * recomputed on every brief read, same discipline as every other part of this file. `readRecord` scans every
+ * event (never run-scoped — a wiki query/digest is factory-scoped, not run-scoped, data-model.md §2), an
+ * honest cost this row accepts (no new index). Read-only, DISPLAY-only evidence (Constitution Article X) —
+ * nothing here is ever read by a move, a delegation, or a check (T055). */
 async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   const all = await collect(readRecord(fromReader(s.store)));
   const filed = new Map<string, { page: string }>();
@@ -139,7 +159,54 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
       const unit = String(d.unit ?? "");
       return { unit, question: String(d.question ?? ""), citedPages: (d.citedPages ?? []) as JSON, filedPage: filed.get(unit)?.page ?? null };
     });
-  return queries as unknown as JSON;
+
+  const digests = all.filter((e) => e.type === "wiki.digest-added" && String((e.data as { featureId?: unknown }).featureId ?? "") === feature);
+  const pageSeenAt = new Map<string, number>();
+  const pageSeenCount = new Map<string, number>();
+  const pageEntries: { page: string; gateKey: string; at: number }[] = [];
+  for (const e of digests.sort((x, y) => x.seq - y.seq)) {
+    const gateId = String((e.data as { gateId?: unknown }).gateId ?? "");
+    const gateKey = gateKeyOfDigest(gateId) ?? "";
+    const at = Date.parse(e.time);
+    for (const page of ((e.data as { pagesWritten?: unknown }).pagesWritten ?? []) as string[]) {
+      if (!pageSeenAt.has(page)) pageSeenAt.set(page, at);
+      pageSeenCount.set(page, (pageSeenCount.get(page) ?? 0) + 1);
+      pageEntries.push({ page, gateKey, at });
+    }
+  }
+  // T052: the feature story is the ONE page extended at every later gate (data-model.md §3) — mechanically,
+  // the only page that ever recurs across more than one gate's own digest; a feature with only one gate
+  // settled so far has no way yet to tell a story page apart from a one-off, so there is none to single out.
+  const storyPage = [...pageSeenCount.entries()].filter(([, n]) => n > 1).sort((a, b) => (pageSeenAt.get(a[0])! - pageSeenAt.get(b[0])!))[0]?.[0] ?? null;
+
+  const findings = await s.store.docs<WikiFindingDocData>("kiln.wiki-finding");
+  const openFindingTextByPage = new Map<string, string[]>();
+  for (const { value: fd } of findings) if (fd.status === "open" && fd.page) openFindingTextByPage.set(fd.page, [...(openFindingTextByPage.get(fd.page) ?? []), fd.text ?? ""]);
+
+  // T052/T053: one entry per DISTINCT page this feature's digests ever wrote, story page first, each carrying
+  // its own gate-derived type label and any STILL-OPEN drift/code-grounded-claims flag for that exact page.
+  const pages = [...new Map(pageEntries.map((e) => [e.page, e])).values()]
+    .sort((a, b) => (a.page === storyPage ? -1 : b.page === storyPage ? 1 : a.at - b.at))
+    .map((e) => ({ page: e.page, gateKey: e.gateKey, firstAddedAt: e.at, type: e.page === storyPage ? "feature story" : PAGE_TYPE_BY_GATE[e.gateKey] ?? "implementation notes", openFindings: openFindingTextByPage.get(e.page) ?? [] }));
+
+  // T051: a learning names the REVEALING event by id (`eventRef`), not the feature directly — the revealing
+  // event's own subject IS the feature, the same way every other event this function reads already is.
+  const subjectOf = new Map(all.map((e) => [e.id, e.subject]));
+  const learnings = all
+    .filter((e) => e.type === "wiki.learning-recorded" && subjectOf.get(String((e.data as { eventRef?: unknown }).eventRef ?? "")) === feature)
+    .map((e) => ({ id: String((e.data as { id?: unknown }).id ?? ""), page: String((e.data as { factoryPage?: unknown }).factoryPage ?? ""), eventRef: String((e.data as { eventRef?: unknown }).eventRef ?? "") }));
+
+  // T054 (FR-052, simplified against this file's own boundary: `durable` cannot import `knowledge`, so this
+  // never reads a vault file directly — only events already in this SAME record). A feature's own workshop/
+  // copy is pinned once, at its gate0 admission (`workshop-pin.ts`); if ANY `wiki.workshop-updated` event has
+  // landed since, the live workshop wiki has moved on since this feature's own pinned copy was taken — a
+  // feature-wide signal, not resolved to which SPECIFIC cited page changed (that detail lives in a vault
+  // page's own front-matter, which this file has no boundary-respecting way to read).
+  const admittedAt = all.find((e) => e.type === "gate.settled" && e.subject.startsWith(`gate:${feature}:gate0:`))?.time;
+  const admittedAtMs = admittedAt === undefined ? undefined : Date.parse(admittedAt);
+  const workshopNewerVersionExists = admittedAtMs !== undefined && all.some((e) => e.type === "wiki.workshop-updated" && Date.parse(e.time) > admittedAtMs);
+
+  return { queries, storyPage, pages, learnings, workshopNewerVersionExists } as unknown as JSON;
 }
 
 /**
@@ -217,7 +284,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.budget = "not yet available";
     evidence.host = "not yet available";
   }
-  if (g.gateKey === "9-pr") evidence.addsToKnowledge = await addsToKnowledgeOf(s, feature); // r23 T035: real, read from the wiki's own raw events
+  // r24 T050 (research.md R11): lifted from "Merge gate only" — a feature's growing knowledge story is
+  // visible at ANY of its open gates now, not only its last one.
+  evidence.addsToKnowledge = await addsToKnowledgeOf(s, feature); // r23 T035 / r24 T050-T053: real, read from the wiki's own raw events
 
   const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };
   const options = moveOptions(g);

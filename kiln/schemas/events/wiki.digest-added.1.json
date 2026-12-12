@@ -1,0 +1,47 @@
+{
+ "$id": "kiln:event:wiki.digest-added/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "featureId": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "gateId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "pagesWritten": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "gateId",
+  "unit",
+  "pagesWritten"
+ ],
+ "title": "wiki.digest-added (version 1)",
+ "type": "object"
+}

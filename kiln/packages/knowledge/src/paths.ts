@@ -4,3 +4,7 @@
 // process's current working directory. A later row (r37, factories-anywhere) may make this configurable; out
 // of scope here (spec.md Assumptions).
 export const DEFAULT_FACTORY_VAULT_PATH = new URL("../../../../knowledge/factory/", import.meta.url).pathname;
+
+// r24 (research.md R2): the workshop wiki is a second, separate self-contained git repository, sibling to the
+// factory vault — same resolution pattern, same "fixed path, not configurable yet" scope.
+export const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", import.meta.url).pathname;

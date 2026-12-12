@@ -73,6 +73,12 @@ export const EXAMPLES: Record<string, unknown> = {
   "wiki.lint-finding": { findingId: "f1", page: "factory-wiki", textRef: `kiln.wiki-finding:f1#text`, textDigest: D64 },
   "wiki.finding-resolved": { findingId: "f1", resolvedBy: "human@batorfi" },
   "wiki.schema-changed": { commit: D64 },
+  "wiki.digest-proposed": { gateId: "9-pr", featureId: "022-the-factory-knowledge-base", source: "record/9-pr" },
+  "wiki.digest-added": { gateId: "9-pr", featureId: "022-the-factory-knowledge-base", unit: "9", pagesWritten: ["factory-wiki-story.md"], commit: D64 },
+  "wiki.page-drifted": { page: "factory-wiki", citedCommit: D64, currentCommit: D64, findingId: "f2" },
+  "wiki.conformance-failed": { check: "code-grounded-claims", page: "factory-wiki", findingId: "f3" },
+  "wiki.learning-recorded": { id: "l1", factoryPage: "factory-wiki-learning-1", eventRef: "walk.fix-round:1" },
+  "wiki.workshop-updated": { unit: "9", pagesWritten: ["index.md"], commit: D64, vault: "workshop" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

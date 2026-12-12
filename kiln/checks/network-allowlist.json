@@ -20,6 +20,11 @@
       "path": "packages/knowledge/src/vault.ts",
       "reason": "r23 (research.md R7): shells to the system's own `git` binary for the factory wiki vault — init, add, commit, log, revert, all against a local directory only; no npm dependency, no URL or network literal anywhere in the file (there is nothing for the loopback-URL check to find).",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/knowledge/src/code.ts",
+      "reason": "r24 (research.md R9): the SAME precedent as vault.ts above — shells to the system's own `git` binary, read-only (show, rev-parse, log --name-only), against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

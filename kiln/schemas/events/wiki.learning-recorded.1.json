@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:wiki.learning-recorded/1",
+ "additionalProperties": false,
+ "properties": {
+  "eventRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "factoryPage": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "id": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "id",
+  "factoryPage",
+  "eventRef"
+ ],
+ "title": "wiki.learning-recorded (version 1)",
+ "type": "object"
+}

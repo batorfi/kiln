@@ -103,3 +103,110 @@ export async function commitSchemaChanged(commands: CommandApi, commit: string, 
     return null;
   });
 }
+
+// ── r24 (data-model.md §7): a gate's own digest, the two new lint checks' findings, a learning, and a
+// workshop-vault op. `wiki.digest-added` and `wiki.workshop-updated` deliberately mirror `wiki.ingest-
+// completed`'s own shape (research.md R4/R2) rather than inventing a second ingest-result schema. ──────────
+
+export async function commitDigestProposed(commands: CommandApi, gateId: string, featureId: string | null, source: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-digest-proposed:${gateId}`;
+  return commands.run(key, "wiki.digest-proposed", { gateId, featureId, source }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.digest-proposed", subject: `wiki-gate:${gateId}`, at: Date.now(), actor: "factory", cause: key, data: { gateId, featureId, source } });
+    return null;
+  });
+}
+
+export async function commitDigestAdded(commands: CommandApi, gateId: string, featureId: string | null, unit: string, pagesWritten: string[], commit: string | null): Promise<CommandOutcome<null>> {
+  const key = `wiki-digest-added:${gateId}`;
+  return commands.run(key, "wiki.digest-added", { gateId, featureId, unit, pagesWritten, commit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.digest-added", subject: `wiki-gate:${gateId}`, at: Date.now(), actor: "factory", cause: key, data: { gateId, featureId, unit, pagesWritten, commit } });
+    return null;
+  });
+}
+
+export async function commitPageDrifted(commands: CommandApi, page: string, citedCommit: string, currentCommit: string, findingId: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-page-drifted:${findingId}`;
+  return commands.run(key, "wiki.page-drifted", { page, citedCommit, currentCommit, findingId }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.page-drifted", subject: `wiki-page:${page}`, at: Date.now(), actor: "factory", cause: key, data: { page, citedCommit, currentCommit, findingId } });
+    return null;
+  });
+}
+
+export async function commitConformanceFailed(commands: CommandApi, check: "code-grounded-claims" | "workshop-copy-edited", page: string, findingId: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-conformance-failed:${findingId}`;
+  return commands.run(key, "wiki.conformance-failed", { check, page, findingId }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.conformance-failed", subject: `wiki-page:${page}`, at: Date.now(), actor: "factory", cause: key, data: { check, page, findingId } });
+    return null;
+  });
+}
+
+export async function commitLearningRecorded(commands: CommandApi, id: string, factoryPage: string, eventRef: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-learning-recorded:${id}`;
+  return commands.run(key, "wiki.learning-recorded", { id, factoryPage, eventRef }, async (tx: Tx) => {
+    await tx.doc<import("#durable/types.ts").WikiLearningDocData>("kiln.wiki-learning", id, {}).then((doc) => {
+      doc.id = id;
+      doc.factoryPage = factoryPage;
+      doc.eventRef = eventRef;
+      doc.status = "recorded";
+      doc.recordedAt = Date.now();
+    });
+    await appendEvent(tx, { type: "wiki.learning-recorded", subject: `wiki-learning:${id}`, at: Date.now(), actor: "factory", cause: key, data: { id, factoryPage, eventRef } });
+    return null;
+  });
+}
+
+/** `by` is whoever actually ran the workshop-vault op (FR-041: attribution, no Curator permission) — unlike
+ * `commitDigestProposed`/`Added` above, this is a person's own action, never the factory's. Keyed by
+ * `unit:commit` rather than `unit` alone: an ingest and a LATER revert of that SAME unit each produce their
+ * own, different commit, so this key never collides between the two — while a genuine retry (same unit, same
+ * resulting commit) still dedupes exactly like every other command key. */
+export async function commitWorkshopUpdated(commands: CommandApi, unit: string, pagesWritten: string[], commit: string | null, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-workshop-updated:${unit}:${commit ?? "none"}`;
+  return commands.run(key, "wiki.workshop-updated", { unit, pagesWritten, commit, vault: "workshop" }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.workshop-updated", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, pagesWritten, commit, vault: "workshop" } });
+    return null;
+  });
+}
+
+/** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): a `kiln.wiki-learning` doc's own three
+ * possible outcomes once `kiln wiki propose --learning` is called — each a PURE doc-status transition, no
+ * catalog event of its own (unlike `wiki.learning-recorded` above): the row's own closed set of six new event
+ * types names no "learning-proposed"/"-accepted"/"-refused" event, and `"accepted"` is already witnessed by
+ * the REAL `wiki.workshop-updated` event the ingest into `knowledge/workshop/` commits on its own (reused,
+ * never duplicated). `CommandApi.run`'s own `kind` string is free-form — it need not name a catalog event at
+ * all when `effect` never calls `appendEvent` — so this stays transactional and idempotent without inventing
+ * an unauthorized seventh event type. */
+export async function commitLearningProposed(commands: CommandApi, id: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-learning-proposed:${id}`;
+  return commands.run(key, "wiki-learning-proposed", { id }, async (tx: Tx) => {
+    await tx.doc<import("#durable/types.ts").WikiLearningDocData>("kiln.wiki-learning", id, {}).then((doc) => {
+      doc.status = "proposed";
+      doc.proposedAt = Date.now();
+    });
+    return null;
+  });
+}
+
+export async function commitLearningAccepted(commands: CommandApi, id: string, decidedBy: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-learning-accepted:${id}`;
+  return commands.run(key, "wiki-learning-accepted", { id }, async (tx: Tx) => {
+    await tx.doc<import("#durable/types.ts").WikiLearningDocData>("kiln.wiki-learning", id, {}).then((doc) => {
+      doc.status = "accepted";
+      doc.decidedAt = Date.now();
+      doc.decidedBy = decidedBy;
+    });
+    return null;
+  });
+}
+
+export async function commitLearningRefusedRestricted(commands: CommandApi, id: string, decidedBy: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-learning-refused-restricted:${id}`;
+  return commands.run(key, "wiki-learning-refused-restricted", { id }, async (tx: Tx) => {
+    await tx.doc<import("#durable/types.ts").WikiLearningDocData>("kiln.wiki-learning", id, {}).then((doc) => {
+      doc.status = "refused-restricted";
+      doc.decidedAt = Date.now();
+      doc.decidedBy = decidedBy;
+    });
+    return null;
+  });
+}

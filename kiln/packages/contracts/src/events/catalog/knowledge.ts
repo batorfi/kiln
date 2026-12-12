@@ -3,7 +3,15 @@
 // `answer` and a finding's own `text` are never inlined (CONTENT_KEYS/FR-006 — found during drafting this
 // catalog, same as roadmap.ts's own "planner-asked" turn text): each is a `contentPair`, resolved through
 // `kiln.wiki-query`/`kiln.wiki-finding` (durable/src/record/refs.ts's `wiki-query`/`wiki-finding` ref kinds).
-import { arrayOf, contentPair, entry, nonEmpty, obj, str, strOrNull, type CatalogEntry } from "./builder.ts";
+//
+// r24 (data-model.md §7) adds six more: a gate's own digest (`wiki.digest-proposed`/`wiki.digest-added`,
+// mirroring `wiki.ingest-started`/`wiki.ingest-completed`'s own shape, tagged by `gateId`/`featureId`), the two
+// new lint checks' findings (`wiki.page-drifted`, `wiki.conformance-failed` — the latter shared by the
+// code-grounded-claims check and the workshop-copy-edited check, distinguished by `check`), a learning
+// (`wiki.learning-recorded`), and a workshop-vault op (`wiki.workshop-updated`, mirroring `wiki.ingest-
+// completed` again, tagged `vault: "workshop"`). None of these needed a new `contentPair` — every new field is
+// either an id, a commit hash, or a list of paths, never free text.
+import { arrayOf, contentPair, entry, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty }, ["unit", "source"])),
@@ -15,4 +23,10 @@ export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.lint-finding", obj({ findingId: nonEmpty, page: strOrNull, ...contentPair("text") }, ["findingId", "textRef", "textDigest"])),
   entry("wiki.finding-resolved", obj({ findingId: nonEmpty, resolvedBy: nonEmpty }, ["findingId", "resolvedBy"])),
   entry("wiki.schema-changed", obj({ commit: nonEmpty }, ["commit"])),
+  entry("wiki.digest-proposed", obj({ gateId: nonEmpty, featureId: strOrNull, source: nonEmpty }, ["gateId", "source"])),
+  entry("wiki.digest-added", obj({ gateId: nonEmpty, featureId: strOrNull, unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull }, ["gateId", "unit", "pagesWritten"])),
+  entry("wiki.page-drifted", obj({ page: nonEmpty, citedCommit: nonEmpty, currentCommit: nonEmpty, findingId: nonEmpty }, ["page", "citedCommit", "currentCommit", "findingId"])),
+  entry("wiki.conformance-failed", obj({ check: oneOfStr("code-grounded-claims", "workshop-copy-edited"), page: nonEmpty, findingId: nonEmpty }, ["check", "page", "findingId"])),
+  entry("wiki.learning-recorded", obj({ id: nonEmpty, factoryPage: nonEmpty, eventRef: nonEmpty }, ["id", "factoryPage", "eventRef"])),
+  entry("wiki.workshop-updated", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull, vault: oneOfStr("workshop") }, ["unit", "pagesWritten", "vault"])),
 ];

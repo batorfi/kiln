@@ -33,20 +33,20 @@ monorepo holding every TypeScript package.
 
 **Purpose**: the shared, single-file groundwork every later phase reads or writes alongside its own work.
 
-- [ ] T001 Add the 6 new event catalog entries (`wiki.digest-proposed`, `wiki.digest-added`, `wiki.page-drifted`,
+- [X] T001 Add the 6 new event catalog entries (`wiki.digest-proposed`, `wiki.digest-added`, `wiki.page-drifted`,
   `wiki.conformance-failed`, `wiki.learning-recorded`, `wiki.workshop-updated`) to
   `kiln/packages/contracts/src/events/catalog/knowledge.ts`, following the SAME `entry(...)`/`obj(...)` shape
   r23's own 9 events already use (data-model.md §7)
-- [ ] T002 Map the 6 new events to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and
+- [X] T002 Map the 6 new events to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and
   `kiln/packages/durable/src/record/tests/support/examples.ts`'s completeness tables, exactly as r23 extended
   the same two tables for its own 9 events
-- [ ] T003 [P] Fix `addRawSource` in `kiln/packages/knowledge/src/vault.ts` to `mkdir(dirname(path), { recursive:
+- [X] T003 [P] Fix `addRawSource` in `kiln/packages/knowledge/src/vault.ts` to `mkdir(dirname(path), { recursive:
   true })` before its `writeFile` call, so a `record/<slug>.md`-style subdirectory slug no longer throws
   (research.md R7)
-- [ ] T004 [P] Add `DEFAULT_WORKSHOP_VAULT_PATH` (`knowledge/workshop/`) to `kiln/packages/knowledge/src/
+- [X] T004 [P] Add `DEFAULT_WORKSHOP_VAULT_PATH` (`knowledge/workshop/`) to `kiln/packages/knowledge/src/
   paths.ts`, beside the existing `DEFAULT_FACTORY_VAULT_PATH`, using the SAME relative `import.meta.url` pattern
   (research.md R2)
-- [ ] T005 [P] Add `knowledge/workshop/` to the repository root `.gitignore`, next to the existing
+- [X] T005 [P] Add `knowledge/workshop/` to the repository root `.gitignore`, next to the existing
   `knowledge/factory/` line
 
 ---
@@ -57,14 +57,14 @@ monorepo holding every TypeScript package.
 
 **⚠️ CRITICAL**: no user story phase should begin until this phase is complete.
 
-- [ ] T006 Begin extending `kiln.config/agents/keeper.md` (version 4→5): add the feature-story page type and
+- [X] T006 Begin extending `kiln.config/agents/keeper.md` (version 4→5): add the feature-story page type and
   its "extend, don't replace, the existing page; mark in-progress at the gate reached so far" rule, plus "cite
   only code excerpts already given to you in the digest — never fetch code yourself" (research.md R12, the
   keeper read-file sandbox finding carried into contracts/digests-and-pages.md's "Code citations" section)
-- [ ] T007 [P] Extend `IngestOutput` in `kiln/packages/knowledge/src/keeper.ts` with an optional field naming
+- [X] T007 [P] Extend `IngestOutput` in `kiln/packages/knowledge/src/keeper.ts` with an optional field naming
   which page type(s) a digest-ingest's own summary touched, read defensively like every other model-shaped
   field `operations.ts`'s `arr()` helper already treats (research.md R12)
-- [ ] T008 [P] Add test fixtures under `kiln/packages/knowledge/tests/support/`: a throwaway, KILN-shaped git
+- [X] T008 [P] Add test fixtures under `kiln/packages/knowledge/tests/support/`: a throwaway, KILN-shaped git
   history (for the drift check and `code.ts`), a fake `Consumer` delivery-batch builder (mirroring
   `director/tests/planner.test.ts`'s own `fakeWorkers` precedent), and a second throwaway-vault helper (calling
   r23's existing vault-creation helper twice, at two distinct paths)
@@ -83,30 +83,30 @@ confirm the SAME story page is extended each time rather than a new one created,
 at Merge. (Showing this story first in a gate brief is US6's own job, verified there — this phase's own test
 reads the vault and record directly.)
 
-- [ ] T009 [P] [US1] Write a test in `kiln/packages/knowledge/tests/digest-consumer.test.ts`: given a committed
+- [X] T009 [P] [US1] Write a test in `kiln/packages/knowledge/tests/digest-consumer.test.ts`: given a committed
   `gate.settled` event with known decision/rejected-alternative/judge-finding/fix-round history, assert an
   assembled digest's text contains each one
-- [ ] T010 [US1] Implement `assembleDigest(gateId, featureId)` in a new `kiln/packages/knowledge/src/digest-
+- [X] T010 [US1] Implement `assembleDigest(gateId, featureId)` in a new `kiln/packages/knowledge/src/digest-
   consumer.ts`, folding a gate's own history the same way `durable/src/walk/full-brief.ts`'s `gateHistoryOf`/
   `work` already fold it for a brief (research.md R4)
-- [ ] T011 [US1] Implement the digest `Consumer` itself in `digest-consumer.ts` (`mode: "effect"`, `deliver`
+- [X] T011 [US1] Implement the digest `Consumer` itself in `digest-consumer.ts` (`mode: "effect"`, `deliver`
   filtering its batch for `gate.settled`), calling r23's existing `lookupIngestState` against source slug
   `record/<gateId>` and skipping any event already classified `"done"` (research.md R5)
-- [ ] T012 [US1] Wire the digest consumer to commit `wiki.digest-proposed { gateId, featureId, source }` and then
+- [X] T012 [US1] Wire the digest consumer to commit `wiki.digest-proposed { gateId, featureId, source }` and then
   call `runIngest(f, FACTORY_VAULT_PATH, storeDir, model, \`record/${gateId}\`, digestText, focus, "factory")` —
   r23's own function, unmodified (contracts/digests-and-pages.md steps 2-3)
-- [ ] T013 [US1] Register the digest consumer on the factory's own backbone in `kiln/packages/cli/src/gate-
+- [X] T013 [US1] Register the digest consumer on the factory's own backbone in `kiln/packages/cli/src/gate-
   commands.ts`, right alongside the existing `owner.factory.backbone.register(makeReadModelConsumer(...))` call
   at line 382 (research.md R5)
-- [ ] T014 [P] [US1] Write a redelivery test: deliver the SAME `gate.settled` batch to the consumer twice;
+- [X] T014 [P] [US1] Write a redelivery test: deliver the SAME `gate.settled` batch to the consumer twice;
   assert exactly one `wiki.digest-added` event and one vault commit land (idempotency, research.md R5)
-- [ ] T015 [US1] Commit `wiki.digest-added { gateId, featureId, unit, pagesWritten, commit }` on the ingest's own
+- [X] T015 [US1] Commit `wiki.digest-added { gateId, featureId, unit, pagesWritten, commit }` on the ingest's own
   settle, via a new `store.ts` helper mirroring r23's `commitIngestCompleted` (data-model.md §7)
-- [ ] T016 [P] [US1] Write an integration test walking one feature through 2-3 gates: assert the SAME story page
+- [X] T016 [P] [US1] Write an integration test walking one feature through 2-3 gates: assert the SAME story page
   is extended each time (one commit per gate against that page), never replaced (quickstart.md step 2)
 - [ ] T017 [P] [US1] Write a test confirming a feature's story page is marked "in progress" together with
   whatever gate it has reached, before Merge, and "complete" only once Merge's own digest is ingested (FR-010)
-- [ ] T018 [US1] Confirm `kiln wiki revert --ingest <unit-id>` (unmodified from r23) reverts a digest's own
+- [X] T018 [US1] Confirm `kiln wiki revert --ingest <unit-id>` (unmodified from r23) reverts a digest's own
   ingest exactly like any other — write a test reverting a digest and asserting the vault returns to its prior
   state (FR-003)
 
@@ -123,28 +123,28 @@ factory vault and pinned per feature at admission.
 confirm the ingest succeeds and is attributed, confirm the page appears in a factory's own read-only `workshop/`
 copy, and confirm a direct edit to that copy is reported, not kept.
 
-- [ ] T019 [US2] Write a test in `kiln/packages/knowledge/tests/workshop-vault.test.ts` creating a SECOND vault
+- [X] T019 [US2] Write a test in `kiln/packages/knowledge/tests/workshop-vault.test.ts` creating a SECOND vault
   at `DEFAULT_WORKSHOP_VAULT_PATH` and running r23's own `runIngest`/`runQuery`/`runLint`/`revertCommit` against
   it unmodified, confirming every function is already vault-path-generic (research.md R2)
-- [ ] T020 [US2] Extend `kiln/packages/cli/src/wiki-commands.ts`: every `kiln wiki ingest|query|lint|revert`
+- [X] T020 [US2] Extend `kiln/packages/cli/src/wiki-commands.ts`: every `kiln wiki ingest|query|lint|revert`
   command gains an optional `--workshop` flag selecting `DEFAULT_WORKSHOP_VAULT_PATH` over the factory vault
   (research.md R13)
-- [ ] T021 [US2] Extend `kiln/packages/durable/src/channel/protocol.ts`'s `wiki.*` op payload types and `OPS`
+- [X] T021 [US2] Extend `kiln/packages/durable/src/channel/protocol.ts`'s `wiki.*` op payload types and `OPS`
   dispatch with a `vault: "factory" | "workshop"` field (default `"factory"`), carried through unchanged
   (research.md R13)
-- [ ] T022 [US2] Extend `kiln/packages/durable/src/channel/server.ts`'s dispatch for these ops to route to the
+- [X] T022 [US2] Extend `kiln/packages/durable/src/channel/server.ts`'s dispatch for these ops to route to the
   workshop vault path when `vault === "workshop"`
-- [ ] T023 [US2] Commit `wiki.workshop-updated { unit, pagesWritten, commit, vault: "workshop" }` from the
+- [X] T023 [US2] Commit `wiki.workshop-updated { unit, pagesWritten, commit, vault: "workshop" }` from the
   workshop-targeted ingest/lint/revert path, via a new `store.ts` helper (data-model.md §7)
-- [ ] T024 [P] [US2] Implement the admission-time pin: a step, triggered off the Roadmap/admission gate's own
+- [X] T024 [P] [US2] Implement the admission-time pin: a step, triggered off the Roadmap/admission gate's own
   `gate.settled` (filtered by the admission `gateKey`, the same filter style the digest consumer already uses),
   that recursively copies `knowledge/workshop/`'s current working tree into the admitted feature's own factory
   vault under `workshop/` (contracts/workshop-wiki.md)
-- [ ] T025 [US2] Implement the `workshop-copy-edited` lint check in `kiln/packages/knowledge/src/lint.ts`: any
+- [X] T025 [US2] Implement the `workshop-copy-edited` lint check in `kiln/packages/knowledge/src/lint.ts`: any
   file under a factory vault's `workshop/` whose content no longer matches the pinned commit it was copied from
   → `wiki.conformance-failed { check: "workshop-copy-edited", page }`, file left untouched (contracts/
   workshop-wiki.md)
-- [ ] T026 [P] [US2] Write an integration test: add a source to `knowledge/workshop/` as a non-Curator actor,
+- [X] T026 [P] [US2] Write an integration test: add a source to `knowledge/workshop/` as a non-Curator actor,
   ingest, confirm attribution; confirm it appears in a factory's `workshop/` copy after the next admission;
   hand-edit that copy and confirm it is reported, not reverted (quickstart.md steps 8-9)
 
@@ -161,27 +161,27 @@ grounded in a short, labelled code excerpt.
 overview exists after Architecture and is revised after Code review, an explainer and a how-to each exist, and
 a reference page is produced from the code itself with no keeper conversation behind it.
 
-- [ ] T027 [US3] Create `kiln/packages/knowledge/src/code.ts`: a read-only `git()`-style seam bound to the
+- [X] T027 [US3] Create `kiln/packages/knowledge/src/code.ts`: a read-only `git()`-style seam bound to the
   repository root (`new URL("../../../../", import.meta.url).pathname`), exposing `currentContentAt(path)` and
   `contentAt(commit, path)` (research.md R9)
-- [ ] T028 [P] [US3] Write a unit test for `code.ts` against T008's throwaway git fixture: `contentAt` at an
+- [X] T028 [P] [US3] Write a unit test for `code.ts` against T008's throwaway git fixture: `contentAt` at an
   older commit differs from `currentContentAt` after a later commit touches the same path
-- [ ] T029 [US3] Extend `assembleDigest` (T010) to fetch ~15-line code excerpts via `code.ts` for Architecture/
+- [X] T029 [US3] Extend `assembleDigest` (T010) to fetch ~15-line code excerpts via `code.ts` for Architecture/
   Code-review/Verification/Merge gates and bake each one, already labelled with path/lines/commit, into
   `raw/record/<gateId>.md` (contracts/digests-and-pages.md "Code citations" — the keeper itself never calls
   `code.ts`, per T006's own sandboxed-`read-file` rule)
-- [ ] T030 [US3] Continue extending `kiln.config/agents/keeper.md` (T006): describe the technical-overview,
+- [X] T030 [US3] Continue extending `kiln.config/agents/keeper.md` (T006): describe the technical-overview,
   explainer, and how-to page types and exactly when each applies (Architecture; Code-review+Verification;
   Verification) (data-model.md §3)
-- [ ] T031 [US3] Create `kiln/packages/knowledge/src/reference.ts`'s `generateReference(featureId, mergeCommit,
+- [X] T031 [US3] Create `kiln/packages/knowledge/src/reference.ts`'s `generateReference(featureId, mergeCommit,
   touchedFiles)`: plain static analysis over `touchedFiles` (exported symbols, CLI subcommand names, config
   keys, event names) producing one `pages/<feature>-reference.md` (research.md R8)
-- [ ] T032 [US3] Wire `generateReference` to run at the Merge gate's own `gate.settled`, writing and committing
+- [X] T032 [US3] Wire `generateReference` to run at the Merge gate's own `gate.settled`, writing and committing
   the page the same way `finalizeKeeperWork` commits any other page — through NO `kiln.unit` task and NO model
   call (research.md R8)
-- [ ] T033 [P] [US3] Write a test: a later merge touching the SAME files regenerates the SAME reference page in
+- [X] T033 [P] [US3] Write a test: a later merge touching the SAME files regenerates the SAME reference page in
   place (front-matter `updated` bumped, citations refreshed) rather than creating a second one
-- [ ] T034 [P] [US3] Write an integration test walking Architecture → Code review → Verification → Merge,
+- [X] T034 [P] [US3] Write an integration test walking Architecture → Code review → Verification → Merge,
   asserting an overview exists and is later revised, an explainer exists, a how-to exists, and the reference
   page's own commit has no `kiln.unit` task tied to it (quickstart.md steps 3-4)
 
@@ -197,20 +197,20 @@ a reference page is produced from the code itself with no keeper conversation be
 let an explainer make an unsupported claim, run lint, confirm it is reported — neither page edited by either
 check.
 
-- [ ] T035 [US4] Implement `checkDrift(vaultPath)` in `kiln/packages/knowledge/src/lint.ts`: for every page with
+- [X] T035 [US4] Implement `checkDrift(vaultPath)` in `kiln/packages/knowledge/src/lint.ts`: for every page with
   a `code: [...]` front-matter entry, compare its baked-in excerpt against `code.ts`'s `currentContentAt`/
   `contentAt` (contracts/drift-and-learnings.md)
-- [ ] T036 [US4] On a mismatch, commit `wiki.page-drifted { page, citedCommit, currentCommit, findingId }` and a
+- [X] T036 [US4] On a mismatch, commit `wiki.page-drifted { page, citedCommit, currentCommit, findingId }` and a
   `kiln.wiki-finding` row, reusing r23's existing document unmodified (data-model.md §5)
-- [ ] T037 [US4] Implement `checkCodeGroundedClaims(vaultPath)` in `lint.ts`: for each explainer/how-to page, ask
+- [X] T037 [US4] Implement `checkCodeGroundedClaims(vaultPath)` in `lint.ts`: for each explainer/how-to page, ask
   the strongest model from a family different than the keeper's own whether its prose's claims hold given its
   own already-baked-in cited excerpts (contracts/drift-and-learnings.md; reuses r23's cross-model lint
   precedent, Clarification 3, unchanged)
-- [ ] T038 [US4] On an unverifiable claim, commit `wiki.conformance-failed { check: "code-grounded-claims", page,
+- [X] T038 [US4] On an unverifiable claim, commit `wiki.conformance-failed { check: "code-grounded-claims", page,
   findingId }` and a `kiln.wiki-finding` row
-- [ ] T039 [P] [US4] Write a test: cite code, change it, run lint, assert a drift finding with the diff shown
+- [X] T039 [P] [US4] Write a test: cite code, change it, run lint, assert a drift finding with the diff shown
   and the cited page itself left unmodified
-- [ ] T040 [P] [US4] Write a test: an explainer's claim unsupported by its own cited excerpt, run lint, assert a
+- [X] T040 [P] [US4] Write a test: an explainer's claim unsupported by its own cited excerpt, run lint, assert a
   code-grounded-claims finding and the page itself left unmodified
 
 **Checkpoint**: User Stories 1-4 are each independently functional.
@@ -225,27 +225,27 @@ block on anything proposed to the workshop wiki.
 **Independent Test**: force a fix round to fail, confirm a learning page is written from that event with no
 delay and shown as a workshop-wiki candidate; mark its source restricted and confirm the proposal is refused.
 
-- [ ] T041 [US5] Add `kiln.wiki-learning` to `kiln/packages/durable/src/store.ts`'s `DocName`/`DOC_NAMES`
+- [X] T041 [US5] Add `kiln.wiki-learning` to `kiln/packages/durable/src/store.ts`'s `DocName`/`DOC_NAMES`
   (data-model.md §4)
-- [ ] T042 [US5] Add a second filter (or extend T011's consumer) in `digest-consumer.ts` for `walk.fix-round`
+- [X] T042 [US5] Add a second filter (or extend T011's consumer) in `digest-consumer.ts` for `walk.fix-round`
   (a failed round), a unit outcome of `"failed"`/`"aborted"`, or a judge's own structured verdict event
   (research.md R6)
-- [ ] T043 [US5] For each not-yet-ingested one (`lookupIngestState` against `record/learning-<eventId>`), write
+- [X] T043 [US5] For each not-yet-ingested one (`lookupIngestState` against `record/learning-<eventId>`), write
   `raw/record/learning-<eventId>.md` and call `runIngest` with a learning-inviting focus hint; on settle, commit
   `wiki.learning-recorded { id, factoryPage, eventRef }` and create a `kiln.wiki-learning` document with
   `status: "recorded"` (contracts/drift-and-learnings.md)
-- [ ] T044 [US5] Implement `kiln wiki propose --learning <id>` in `wiki-commands.ts`: read the learning's own
+- [X] T044 [US5] Implement `kiln wiki propose --learning <id>` in `wiki-commands.ts`: read the learning's own
   factory page's front-matter, and every page it cites via `sources`/`code`, for `restricted: true`
-- [ ] T045 [US5] On `restricted: true` anywhere in that chain, refuse outright: `status` → `"refused-
+- [X] T045 [US5] On `restricted: true` anywhere in that chain, refuse outright: `status` → `"refused-
   restricted"`, nothing written to `knowledge/workshop/` (FR-032, Clarification 1)
-- [ ] T046 [US5] Otherwise, ingest the SAME page content into `knowledge/workshop/`, `status: "proposed"` →
+- [X] T046 [US5] Otherwise, ingest the SAME page content into `knowledge/workshop/`, `status: "proposed"` →
   `"accepted"` once that ingest settles — no human approval gate in either direction (contracts/drift-and-
   learnings.md)
-- [ ] T047 [P] [US5] Write a test: force a fix-round failure, assert a learning page is written with no delay,
+- [X] T047 [P] [US5] Write a test: force a fix-round failure, assert a learning page is written with no delay,
   naming the revealing event (FR-030)
-- [ ] T048 [P] [US5] Write a test: mark a learning's source page `restricted: true`, propose it, assert
+- [X] T048 [P] [US5] Write a test: mark a learning's source page `restricted: true`, propose it, assert
   `status: "refused-restricted"` and nothing lands in `knowledge/workshop/` (FR-032)
-- [ ] T049 [P] [US5] Write a test: propose an unrestricted learning, assert it lands in `knowledge/workshop/`
+- [X] T049 [P] [US5] Write a test: propose an unrestricted learning, assert it lands in `knowledge/workshop/`
   and is queryable via `kiln wiki query --workshop` (FR-031)
 
 **Checkpoint**: User Stories 1-5 are each independently functional.
@@ -261,21 +261,21 @@ drift/staleness/newer-version flags, never affecting any gate's own move.
 workshop-wiki citation; confirm all three render with correct labels and flags, and confirm a gate move succeeds
 unaffected by any of them.
 
-- [ ] T050 [US6] Lift the `g.gateKey === "9-pr"` restriction on `evidence.addsToKnowledge` in `kiln/packages/
+- [X] T050 [US6] Lift the `g.gateKey === "9-pr"` restriction on `evidence.addsToKnowledge` in `kiln/packages/
   durable/src/walk/full-brief.ts`, so it runs for every gate, not only Merge (research.md R11)
-- [ ] T051 [US6] Extend the SAME function to also fold in `wiki.digest-added`, `wiki.page-drifted`,
+- [X] T051 [US6] Extend the SAME function to also fold in `wiki.digest-added`, `wiki.page-drifted`,
   `wiki.conformance-failed`, and `wiki.learning-recorded` events (filtered by `featureId`), alongside r23's
   existing `wiki.query-answered`/`wiki.answer-filed` (data-model.md §9)
-- [ ] T052 [US6] Render the feature's own story page first, then its other pages, each labelled by page type —
+- [X] T052 [US6] Render the feature's own story page first, then its other pages, each labelled by page type —
   read from which `raw/record/*` source produced it (data-model.md §3), never a stored field (FR-050)
-- [ ] T053 [US6] Render a drift/staleness/changed-since-gate-opened flag plainly wherever a flagged page is
+- [X] T053 [US6] Render a drift/staleness/changed-since-gate-opened flag plainly wherever a flagged page is
   cited, extending r23's own staleness flag (FR-051)
-- [ ] T054 [US6] Render a "newer version exists" note for a cited workshop-wiki page whose pinned copy's
+- [X] T054 [US6] Render a "newer version exists" note for a cited workshop-wiki page whose pinned copy's
   `updated` front-matter is older than the live workshop vault's own `index.md` (FR-052, contracts/workshop-
   wiki.md)
-- [ ] T055 [US6] Write a test (or confirm by inspection) that no gate move, delegation, or check reads any of
+- [X] T055 [US6] Write a test (or confirm by inspection) that no gate move, delegation, or check reads any of
   these new citations as its own input — they are assembled strictly for display (FR-053, Constitution X)
-- [ ] T056 [P] [US6] Write an integration test: open a brief for a feature with an in-progress story, a drifted
+- [X] T056 [P] [US6] Write an integration test: open a brief for a feature with an in-progress story, a drifted
   explainer, and a stale workshop-wiki citation; assert all three render with correct labels/flags, and assert a
   gate move succeeds unaffected (quickstart.md step 5)
 
@@ -285,12 +285,12 @@ unaffected by any of them.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T057 [P] Run `cd kiln && npm run check` (boundaries, config, flow, record, network-lint) and fix anything
+- [X] T057 [P] Run `cd kiln && npm run check` (boundaries, config, flow, record, network-lint) and fix anything
   the new files trip
-- [ ] T058 Run `cd kiln && npm test` (the full suite, including every new `packages/knowledge/tests/*` file from
+- [X] T058 Run `cd kiln && npm test` (the full suite, including every new `packages/knowledge/tests/*` file from
   Phases 2-8) and reconcile any failure
-- [ ] T059 [P] Run the full `quickstart.md` validation (all 10 steps) end to end against a real `kiln owner`
-- [ ] T060 Confirm `specs/ROADMAP.md` is untouched by this row's own implementation work — closing r24 there
+- [X] T059 [P] Run the full `quickstart.md` validation (all 10 steps) end to end against a real `kiln owner`
+- [X] T060 Confirm `specs/ROADMAP.md` is untouched by this row's own implementation work — closing r24 there
   happens at PR merge, the same convention r23 followed
 
 ---

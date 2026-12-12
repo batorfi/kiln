@@ -41,6 +41,9 @@ const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).
  * resolves — duplicated here rather than imported, the identical precedent `DEFAULT_CONFIG_DIR` above already
  * sets against `cli/src/real-workers.ts` (`durable` cannot import `knowledge`, checks/boundaries.json). */
 const DEFAULT_VAULT_PATH = new URL("../../../../knowledge/factory/", import.meta.url).pathname;
+/** r24 (research.md R2): the SAME duplication precedent as `DEFAULT_VAULT_PATH` above, for
+ * `knowledge/src/paths.ts`'s own `DEFAULT_WORKSHOP_VAULT_PATH`. */
+const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", import.meta.url).pathname;
 
 /** r22 (US2-US6): the roadmap port's own shape — see `FactoryOptions.roadmap`'s comment for why this is a
  * port at all. `shape`/`ask`/`alternative` take the FULL `Factory` because scheduling and waiting on a real
@@ -68,12 +71,20 @@ export interface WikiApi {
    * owner crashed mid-conversation. Without this, a retried ingest for the same source refused outright on
    * `addRawSource`'s own already-exists check, permanently stranding the original unit: never finalized,
    * never retriable, the model's real work silently lost. */
-  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON>;
-  query(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON>;
-  lint(f: Factory, vaultPath: string, model: string | null, by: string): Promise<JSON>;
+  /** r24 (research.md R2/R13): `vault` is an explicit discriminator, never inferred by comparing `vaultPath`
+   * against a known constant — the SAME call signature serves a test's own tmp-dir vault just as well as the
+   * real `knowledge/factory/`/`knowledge/workshop/` paths. Only `ingest`/`revert` use it today (to also commit
+   * `wiki.workshop-updated`, data-model.md §7) — `query`/`lint` carry it for symmetry and future use. */
+  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  query(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
-  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string): Promise<JSON>;
+  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): the ONE place a page ever crosses from a
+   * factory vault to the workshop vault — always `factoryVaultPath` → `workshopVaultPath`, never the other
+   * direction, so (unlike `ingest`/`query`/`lint`/`revert` above) there is no `vault` discriminator to pass. */
+  proposeLearning(f: Factory, factoryVaultPath: string, workshopVaultPath: string, storeDir: string, model: string | null, learningId: string, by: string): Promise<JSON>;
 }
 
 export interface FactoryOptions {
@@ -106,6 +117,9 @@ export interface FactoryOptions {
    * defaults to `knowledge/src/paths.ts`'s own fixed, conventional path when omitted (tests pass a tmp dir). */
   wiki?: WikiApi;
   vaultPath?: string;
+  /** r24 (research.md R2): the workshop wiki's own vault path — defaults to `knowledge/src/paths.ts`'s own
+   * `DEFAULT_WORKSHOP_VAULT_PATH` when omitted (tests pass a second tmp dir). */
+  workshopVaultPath?: string;
   /** How long start-up may take before the owner says it is not ready instead of claiming to be (FR-043). Default 5000 ms. */
   readyTimeoutMs?: number;
   /** TESTS ONLY: overrides the installed library version used by the store-version guard (FR-047). There is no environment variable. */
@@ -170,6 +184,15 @@ export interface Factory {
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
+  wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
+  /** r24 (research.md R2/R13): the SAME `WikiApi` port, called against `knowledge/workshop/` instead of the
+   * factory vault — `WikiApi.ingest`/`query`/`lint`/`revert` already take `vaultPath` as their own parameter
+   * (r23's own port shape, never changed), so no new port method is needed — only these four new, separately-
+   * bound `Factory` methods, mirroring `wikiIngest`/`wikiQuery`/`wikiLint`/`wikiRevert` exactly. */
+  wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
+  wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -224,6 +247,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const noRoadmapPort = { refused: "invalid-move", detail: "no roadmap port is configured for this factory" } as const;
   const wikiPort = opts.wiki;
   const vaultPath = opts.vaultPath ?? DEFAULT_VAULT_PATH;
+  const workshopVaultPath = opts.workshopVaultPath ?? DEFAULT_WORKSHOP_VAULT_PATH;
   const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
   // exists) and the in-process methods above can both pass the SAME, fully-constructed `Factory` into the
@@ -257,12 +281,17 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
-    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by) : Promise.resolve(noWikiPort)),
-    wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by) : Promise.resolve(noWikiPort)),
-    wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by) : Promise.resolve(noWikiPort)),
+    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort)),
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
     wikiResolveFinding: (findingId, resolvedBy) => (wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort)),
-    wikiRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by) : Promise.resolve(noWikiPort)),
+    wikiRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiProposeLearning: (learningId, by) => (wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort)),
+    wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop") : Promise.resolve(noWikiPort)),
+    wikiWorkshopQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, workshopVaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "workshop") : Promise.resolve(noWikiPort)),
+    wikiWorkshopLint: (by) => (wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort)),
+    wikiWorkshopRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop") : Promise.resolve(noWikiPort)),
     commands,
     serve: async () => {
       if (channel) return channel;
@@ -294,6 +323,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiFindings: factory.wikiFindings,
         wikiResolveFinding: factory.wikiResolveFinding,
         wikiRevert: factory.wikiRevert,
+        wikiProposeLearning: factory.wikiProposeLearning,
+        wikiWorkshopIngest: factory.wikiWorkshopIngest,
+        wikiWorkshopQuery: factory.wikiWorkshopQuery,
+        wikiWorkshopLint: factory.wikiWorkshopLint,
+        wikiWorkshopRevert: factory.wikiWorkshopRevert,
       });
       return channel;
     },

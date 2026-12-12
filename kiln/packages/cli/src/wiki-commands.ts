@@ -38,6 +38,14 @@ function slugify(path: string): string {
   return base.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+/** r24 (research.md R13): `--vault workshop` selects the workshop wiki instead of the factory vault
+ * (the default when omitted) — rejects anything else outright, never silently falling back. */
+function vaultOf(f: Record<string, string>): "factory" | "workshop" | { error: string } {
+  if (f.vault === undefined || f.vault === "factory") return "factory";
+  if (f.vault === "workshop") return "workshop";
+  return { error: `--vault must be "factory" or "workshop", got "${f.vault}"` };
+}
+
 async function ingest(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
@@ -50,7 +58,9 @@ async function ingest(args: string[]): Promise<number> {
     console.log(JSON.stringify({ error: "source-unreadable", detail: (e as Error).message }));
     return 1;
   }
-  const r = await withClient(f.store, (c) => c.wikiIngest(slugify(f.source), sourceContent, f.focus, f.by));
+  const vault = vaultOf(f);
+  if (typeof vault === "object") return usage(vault.error);
+  const r = await withClient(f.store, (c) => c.wikiIngest(slugify(f.source), sourceContent, f.focus, f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -61,7 +71,9 @@ async function query(args: string[]): Promise<number> {
   if ("error" in f) return usage(f.error);
   const bad = need(f, ["store", "question", "by"]);
   if (bad) return usage(bad);
-  const r = await withClient(f.store, (c) => c.wikiQuery(f.question, f.feature, f["file-as"], f.by));
+  const vault = vaultOf(f);
+  if (typeof vault === "object") return usage(vault.error);
+  const r = await withClient(f.store, (c) => c.wikiQuery(f.question, f.feature, f["file-as"], f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -72,7 +84,9 @@ async function lint(args: string[]): Promise<number> {
   if ("error" in f) return usage(f.error);
   const bad = need(f, ["store", "by"]);
   if (bad) return usage(bad);
-  const r = await withClient(f.store, (c) => c.wikiLint(f.by));
+  const vault = vaultOf(f);
+  if (typeof vault === "object") return usage(vault.error);
+  const r = await withClient(f.store, (c) => c.wikiLint(f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -97,12 +111,25 @@ async function findings(args: string[]): Promise<number> {
   return 0;
 }
 
+async function propose(args: string[]): Promise<number> {
+  const f = flags(args);
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store", "learning", "by"]);
+  if (bad) return usage(bad);
+  const r = await withClient(f.store, (c) => c.wikiProposeLearning(f.learning, f.by));
+  if (typeof r === "number") return r;
+  console.log(JSON.stringify(r));
+  return "refused" in (r as object) ? 1 : 0;
+}
+
 async function revert(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
   const bad = need(f, ["store", "ingest", "by"]);
   if (bad) return usage(bad);
-  const r = await withClient(f.store, (c) => c.wikiRevert(f.ingest, f.by));
+  const vault = vaultOf(f);
+  if (typeof vault === "object") return usage(vault.error);
+  const r = await withClient(f.store, (c) => c.wikiRevert(f.ingest, f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -114,5 +141,6 @@ export async function wikiCommand(sub: string | undefined, args: string[]): Prom
   if (sub === "lint") return lint(args);
   if (sub === "findings") return findings(args);
   if (sub === "revert") return revert(args);
+  if (sub === "propose") return propose(args);
   return usage(`unknown wiki command "${String(sub)}"`);
 }

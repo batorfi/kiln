@@ -39,3 +39,6 @@ spikes/r42/out/
 # r23: the factory wiki vault is its own, self-contained git repository (its own .git/),
 # never tracked as part of this one — same relationship as node_modules/.
 knowledge/factory/
+
+# r24: the workshop wiki is a second, separate self-contained git repository, sibling to the factory vault.
+knowledge/workshop/
