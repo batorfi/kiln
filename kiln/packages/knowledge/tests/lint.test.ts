@@ -3,13 +3,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { ensureVault, writeVaultFile } from "#knowledge/vault.ts";
-import { lintMechanical } from "#knowledge/lint.ts";
+import { openFactory, type Factory } from "#durable/factory.ts";
+import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
+import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
+import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintMechanical } from "#knowledge/lint.ts";
+import { withGitFixture } from "./support/git-fixture.ts";
 
 const run = promisify(execFile);
 
@@ -20,6 +23,33 @@ async function withVault(run: (vaultPath: string) => Promise<void>): Promise<voi
     await ensureVault(vaultPath);
     await run(vaultPath);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function fakeLane(): LaneApi {
+  const held = new Set<number>();
+  return {
+    async acquire(step) { held.add(step); return { holder: step, since: Date.now() }; },
+    async release(step) { held.delete(step); },
+    holds(step) { return held.has(step); },
+  };
+}
+
+function fakeWorkers(turnsOf: (input: TurnInput) => TurnResult | Promise<TurnResult>): WorkersApi {
+  return { runTurn: (input) => Promise.resolve(turnsOf(input)) };
+}
+
+async function withFactoryAndVault(workers: WorkersApi, run_: (f: Factory, vaultPath: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k24-lint-claims-"));
+  const vaultPath = join(dir, "vault");
+  const f = await openFactory({ store: join(dir, "s"), lane: fakeLane(), workers });
+  try {
+    await f.ready;
+    await ensureVault(vaultPath);
+    await run_(f, vaultPath);
+  } finally {
+    await f.close().catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -71,3 +101,71 @@ test("a raw/ file committed exactly once is never flagged as rewritten", () => w
   const findings = await lintMechanical(vaultPath);
   assert.ok(!findings.some((f) => f.page === "raw/s2.md"));
 }));
+
+test("a direct edit to the pinned workshop/ copy is flagged, the pin commit itself is not (r24 T025, FR-045)", () => withVault(async (vaultPath) => {
+  await mkdir(join(vaultPath, "workshop", "pages"), { recursive: true });
+  await writeVaultFile(vaultPath, "workshop/pages/index.md", "# workshop\n");
+  await commitUnitWork(vaultPath, "workshop-pin:gate:feat1:gate0:1", ["workshop"], "wiki: pin the workshop wiki");
+  assert.deepEqual(await checkWorkshopCopyEdited(vaultPath), []);
+  await writeVaultFile(vaultPath, "workshop/pages/index.md", "# hand-edited\n");
+  await run("git", ["add", "-A"], { cwd: vaultPath });
+  await run("git", ["commit", "-q", "-m", "a direct, un-trailered edit"], { cwd: vaultPath });
+  const findings = await checkWorkshopCopyEdited(vaultPath);
+  assert.ok(findings.some((f) => f.page === "workshop/pages/index.md" && f.text.includes("edited only in the workshop wiki itself")));
+}));
+
+test("checkDrift flags a page whose cited code changed since, and never edits the page itself (T035/T039)", () =>
+  withGitFixture((fx) => withVault(async (vaultPath) => {
+    const before = `---\ncode: ["${fx.path}@${fx.firstCommit}"]\n---\n# an explainer\n\nThe function returns 1.\n`;
+    await writeVaultFile(vaultPath, "pages/feat1-explainer-lane.md", before);
+    await run("git", ["add", "-A"], { cwd: vaultPath });
+    await run("git", ["commit", "-q", "-m", "ingest: explainer"], { cwd: vaultPath });
+    const findings = await checkDrift(vaultPath, fx.root);
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].page, "pages/feat1-explainer-lane.md");
+    assert.equal(findings[0].citedCommit, fx.firstCommit);
+    assert.equal(findings[0].currentCommit, fx.secondCommit);
+    const stillThere = await readVaultFile(vaultPath, "pages/feat1-explainer-lane.md");
+    assert.equal(stillThere, before, "the cited page itself is left unmodified by the drift check");
+  })));
+
+test("checkDrift compares content, not just commit hashes: an unrelated commit after the cited one never drifts a page whose path never actually changed", () =>
+  withGitFixture(async (fx) => {
+    // a THIRD commit, touching an unrelated file, after fx's own two commits to fx.path
+    await writeFile(join(fx.root, "README.md"), "unrelated\n", "utf8");
+    await run("git", ["add", "README.md"], { cwd: fx.root });
+    await run("git", ["commit", "-q", "-m", "unrelated change"], { cwd: fx.root });
+    await withVault(async (vaultPath) => {
+      const text = `---\ncode: ["${fx.path}@${fx.secondCommit}"]\n---\n# a page\n`;
+      await writeVaultFile(vaultPath, "pages/p.md", text);
+      await run("git", ["add", "-A"], { cwd: vaultPath });
+      await run("git", ["commit", "-q", "-m", "ingest: p"], { cwd: vaultPath });
+      const findings = await checkDrift(vaultPath, fx.root);
+      assert.deepEqual(findings, [], "the cited path's own content never changed since the citation, even though HEAD moved on");
+    });
+  }));
+
+test("checkCodeGroundedClaims flags an explainer page's claim that its own cited excerpt does not support (T037/T040)", () =>
+  withFactoryAndVault(fakeWorkers(() => ({
+    kind: "done",
+    result: { label: "wiki-lint", results: [JSON.stringify({ findings: [{ page: "pages/feat1-explainer-lane.md", text: "claims the function returns 2, but the cited excerpt shows it returns 1" }] })] },
+  })), async (f, vaultPath) => {
+    await writeVaultFile(vaultPath, "pages/feat1-explainer-lane.md", "---\ncode: [\"src/lane.ts@deadbeef\"]\n---\n# an explainer\n\nThe function returns 2.\n");
+    const findings = await checkCodeGroundedClaims(f, vaultPath, "a-model");
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].page, "pages/feat1-explainer-lane.md");
+    assert.match(findings[0].text, /cited excerpt/);
+    assert.equal(await readVaultFile(vaultPath, "pages/feat1-explainer-lane.md"), "---\ncode: [\"src/lane.ts@deadbeef\"]\n---\n# an explainer\n\nThe function returns 2.\n", "the page itself is left unmodified by the claims check");
+  }));
+
+test("checkCodeGroundedClaims never schedules anything when no model resolves for wiki-lint", () =>
+  withFactoryAndVault(fakeWorkers(() => ({ kind: "done", result: { label: "x", results: ["{}"] } })), async (f, vaultPath) => {
+    await writeVaultFile(vaultPath, "pages/feat1-howto.md", "# a how-to\n");
+    assert.deepEqual(await checkCodeGroundedClaims(f, vaultPath, null), []);
+  }));
+
+test("checkCodeGroundedClaims never calls a page outside the explainer/how-to naming convention", () =>
+  withFactoryAndVault(fakeWorkers(() => { throw new Error("should never be called — no explainer/howto page exists"); }), async (f, vaultPath) => {
+    await writeVaultFile(vaultPath, "pages/feat1-story.md", "# a story\n");
+    assert.deepEqual(await checkCodeGroundedClaims(f, vaultPath, "a-model"), []);
+  }));

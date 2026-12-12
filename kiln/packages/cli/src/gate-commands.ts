@@ -18,6 +18,10 @@ import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { realRoadmapPort } from "./roadmap-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
+import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
+import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
+import { makeReferenceConsumer } from "#knowledge/reference.ts";
+import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
@@ -380,6 +384,20 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
+    // r24 (research.md R5): the automatic digest/learning trigger — registered right alongside the read-model
+    // consumer above, the SAME `Factory["backbone"].register` extension point, no new walk-engine hook.
+    // `resolveModel` is a thunk, not a frozen string, so a live `tiers.yaml` edit reaches the very next
+    // delivery — the SAME lazy-resolution precedent `durable/src/factory.ts`'s own `wikiIngest` wiring uses.
+    const resolveKeeperModel = () => real.policy.resolveModelFor("keeper");
+    owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, DEFAULT_FACTORY_VAULT_PATH, resolveKeeperModel));
+    owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, DEFAULT_FACTORY_VAULT_PATH, resolveKeeperModel));
+    // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
+    // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
+    // point, no new walk-engine hook.
+    owner.factory.backbone.register(makeWorkshopPinConsumer(DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH));
+    // r24 T032 (research.md R8): the reference page — NO kiln.unit task, NO model call, generated straight
+    // from the code at the Merge gate's own gate.settled.
+    owner.factory.backbone.register(makeReferenceConsumer(f.store, DEFAULT_FACTORY_VAULT_PATH));
     // `register` starts the catch-up loop in the background and returns at once — waited out here so the
     // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.
     await waitForCaughtUp(owner.factory.backbone, "web-read-model");

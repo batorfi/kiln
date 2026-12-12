@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:wiki.digest-proposed/1",
+ "additionalProperties": false,
+ "properties": {
+  "featureId": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "gateId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "source": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "gateId",
+  "source"
+ ],
+ "title": "wiki.digest-proposed (version 1)",
+ "type": "object"
+}

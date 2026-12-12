@@ -1,0 +1,39 @@
+{
+ "$id": "kiln:event:wiki.workshop-updated/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "pagesWritten": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "vault": {
+   "enum": [
+    "workshop"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "pagesWritten",
+  "vault"
+ ],
+ "title": "wiki.workshop-updated (version 1)",
+ "type": "object"
+}

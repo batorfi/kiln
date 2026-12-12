@@ -1,8 +1,14 @@
 // `packages/knowledge/src/lint.ts` (r23, contracts/vault-and-package.md): the deterministic, model-free half
-// of the vault contract (FR-030-035) — no model call, pure over the vault's own files.
+// of the vault contract (FR-030-035) — no model call, pure over the vault's own files. r24 T037 extends this
+// file with ONE exception, `checkCodeGroundedClaims` — the task's own text names `lint.ts` as where it lives,
+// despite needing a model call, so it stays alongside every other lint check rather than splitting the vault
+// contract's checks across two files.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { commitsTouching, listVaultFiles } from "./vault.ts";
+import type { Factory } from "#durable/factory.ts";
+import { contentAt, currentCommit, DEFAULT_CODE_ROOT } from "./code.ts";
+import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
+import { commitsTouching, listUncuratedCommits, listVaultFiles } from "./vault.ts";
 
 export interface MechanicalFinding {
   page?: string;
@@ -61,14 +67,148 @@ async function checkRawImmutability(raw: string[], vaultPath: string): Promise<M
   return findings;
 }
 
-/** FR-032: every file name globally unique across `raw/` AND `pages/` together. */
+/** FR-032: every file name globally unique across `raw/` AND `pages/` together. The bare name is the LEAF
+ * filename (`name.split("/").pop()`), not `split("/")[1]` — `raw/` may itself nest a file under `record/`
+ * (r24 research.md R7), where `[1]` would name the subdirectory instead of the file. */
 function checkUniqueNames(raw: string[], pages: string[]): MechanicalFinding[] {
   const seen = new Map<string, string>();
   const findings: MechanicalFinding[] = [];
   for (const name of [...raw.map((n) => `raw/${n}`), ...pages.map((n) => `pages/${n}`)]) {
-    const bare = name.split("/")[1];
+    const bare = name.split("/").pop()!;
     if (seen.has(bare)) findings.push({ text: `"${bare}" names more than one file (${seen.get(bare)}, ${name}) — vault file names must be globally unique` });
     else seen.set(bare, name);
+  }
+  return findings;
+}
+
+/** r24 T025 (contracts/workshop-wiki.md, FR-045): a factory vault's own `workshop/` subdirectory is a
+ * READ-ONLY copy, pinned by `workshop-pin.ts` — every commit that ever lands it carries a `kiln-unit:
+ * workshop-pin:<gateId>` trailer. A direct edit to that copy (by hand, or by anything other than the pin
+ * step) lands as an ordinary commit with no such trailer — `listUncuratedCommits` already finds exactly
+ * these (the SAME check `detectCuratorEdits` runs for the factory wiki's own `raw/`/`pages/`), filtered here
+ * to `workshop/` paths. The file itself is left untouched — only reported (Principle V). Returned separately
+ * from `lintMechanical`'s own findings because it is committed as `wiki.conformance-failed`, never the
+ * generic `wiki.lint-finding`. */
+export async function checkWorkshopCopyEdited(vaultPath: string): Promise<MechanicalFinding[]> {
+  const findings: MechanicalFinding[] = [];
+  const seen = new Set<string>();
+  for (const c of await listUncuratedCommits(vaultPath)) {
+    for (const file of c.files) {
+      if (!file.startsWith("workshop/") || seen.has(file)) continue;
+      seen.add(file);
+      findings.push({ page: file, text: `${file} was edited directly inside this factory vault's own workshop/ copy — workshop pages are edited only in the workshop wiki itself (FR-045)` });
+    }
+  }
+  return findings;
+}
+
+export interface DriftFinding {
+  page: string;
+  path: string;
+  citedCommit: string;
+  currentCommit: string;
+}
+
+/** Parses the simple, single-line `code: ["path@commit", ...]` front-matter array `reference.ts`'s own
+ * `renderPage` (and a keeper-written explainer/how-to page citing code, per keeper.md) produces — never a
+ * full YAML parse, the SAME minimalism `checkFrontMatter` above already follows. */
+function parseCodeCitations(text: string): { path: string; commit: string }[] {
+  if (!text.startsWith("---\n")) return [];
+  const end = text.indexOf("\n---", 4);
+  if (end === -1) return [];
+  const m = /^code:\s*\[(.*)\]\s*$/m.exec(text.slice(4, end));
+  if (!m) return [];
+  const out: { path: string; commit: string }[] = [];
+  for (const raw of m[1].split(",")) {
+    const entry = raw.trim().replace(/^"|"$/g, "");
+    const at = entry.lastIndexOf("@");
+    if (at === -1 || entry.length === 0) continue;
+    out.push({ path: entry.slice(0, at), commit: entry.slice(at + 1) });
+  }
+  return out;
+}
+
+/** Parses a simple front-matter scalar (`restricted: true`) or a simple string-list (`sources: ["a", "b"]`),
+ * the SAME single-line-array convention `parseCodeCitations` above already assumes (data-model.md §2: "no
+ * change to the simple front-matter only rule"). */
+function frontMatterOf(text: string): string | null {
+  if (!text.startsWith("---\n")) return null;
+  const end = text.indexOf("\n---", 4);
+  return end === -1 ? null : text.slice(4, end);
+}
+
+function isRestricted(frontMatter: string): boolean {
+  return /^restricted:\s*true\s*$/m.test(frontMatter);
+}
+
+function sourcesOf(frontMatter: string): string[] {
+  const m = /^sources:\s*\[(.*)\]\s*$/m.exec(frontMatter);
+  if (!m) return [];
+  return m[1].split(",").map((s) => s.trim().replace(/^"|"$/g, "")).filter(Boolean);
+}
+
+/** r24 T044-T045 (contracts/drift-and-learnings.md, FR-032, Clarification 1): true when `page` (a path
+ * relative to the vault root, e.g. `pages/learning-1.md`) or any page it cites via its own `sources:` front-
+ * matter (transitively, by bare slug — a vault-internal reference, unlike `code: [...]`'s self-contained
+ * path+commit) is marked `restricted: true` — walked with a `visited` set so a citation cycle can never loop
+ * forever. `code: [...]` citations are never walked: they name paths in the REPOSITORY, which carries no
+ * `restricted` marking of its own — only a vault PAGE can be. */
+export async function pageIsRestricted(vaultPath: string, page: string, visited: Set<string> = new Set()): Promise<boolean> {
+  if (visited.has(page)) return false;
+  visited.add(page);
+  const text = await readFile(join(vaultPath, page), "utf8").catch(() => null);
+  if (text === null) return false;
+  const fm = frontMatterOf(text);
+  if (!fm) return false;
+  if (isRestricted(fm)) return true;
+  for (const cited of sourcesOf(fm)) if (await pageIsRestricted(vaultPath, `pages/${cited}.md`, visited)) return true;
+  return false;
+}
+
+/** r24 T035 (contracts/drift-and-learnings.md, research.md R9): for every page citing `code: ["path@commit"]`
+ * in its own front-matter, compares what that path held AT the cited commit against what it holds now
+ * (`code.ts`'s `contentAt`/`currentCommit`) — a mismatch means the code moved on since the page was written.
+ * Comparing CONTENT, not just commit hashes, so an unrelated commit elsewhere in the repository never flags
+ * a page that cites a path which genuinely never changed. The page itself is never edited — only reported
+ * (Principle V), exactly like every other lint check in this file. */
+export async function checkDrift(vaultPath: string, codeRoot: string = DEFAULT_CODE_ROOT): Promise<DriftFinding[]> {
+  const findings: DriftFinding[] = [];
+  const head = await currentCommit(codeRoot).catch(() => null);
+  if (!head) return findings;
+  const { pages } = await listVaultFiles(vaultPath);
+  for (const name of pages) {
+    const rel = `pages/${name}`;
+    const text = await readFile(join(vaultPath, rel), "utf8").catch(() => null);
+    if (text === null) continue;
+    for (const { path, commit } of parseCodeCitations(text)) {
+      if (commit === head) continue;
+      const [cited, current] = await Promise.all([contentAt(codeRoot, commit, path), contentAt(codeRoot, head, path)]);
+      if (cited !== current) findings.push({ page: rel, path, citedCommit: commit, currentCommit: head });
+    }
+  }
+  return findings;
+}
+
+/** r24 T037 (contracts/drift-and-learnings.md; reuses r23's own Clarification 3 cross-model precedent,
+ * unchanged): for each explainer/how-to page (keeper.md's own naming convention: `<feature>-explainer-
+ * <topic>.md`, `<feature>-howto.md`), schedules ONE `wiki-lint`-role keeper unit asking whether that page's
+ * own prose holds up against the code excerpts it ALREADY cites inline — the SAME `scheduleKeeperUnit`/
+ * `LintOutput` shape `runLint`'s own whole-wiki pass already uses, just pointed at one page instead of the
+ * whole index. `model` is resolved by the caller from `services.policy.resolveModelFor("wiki-lint")` — a
+ * role already configured, by convention, to a different model family than `"keeper"` (unchanged from r23;
+ * this file never checks model family itself). */
+export async function checkCodeGroundedClaims(f: Factory, vaultPath: string, model: string | null): Promise<MechanicalFinding[]> {
+  if (!model) return [];
+  const { pages } = await listVaultFiles(vaultPath);
+  const findings: MechanicalFinding[] = [];
+  for (const name of pages) {
+    if (!/-(explainer-[^/]+|howto)\.md$/.test(name)) continue;
+    const page = `pages/${name}`;
+    const created = await scheduleKeeperUnit(f, `wiki-claims:${name}:${Date.now()}`, "lint", model, vaultPath, "wiki-lint", [`read ONLY ${page} — verify every claim in its prose against the code excerpt(s) it already cites inline; report a finding only for a claim its own cited excerpt does not support`]);
+    if (created.status === "refused") continue;
+    const output = await awaitKeeperOutput<LintOutput>(f, created).catch(() => null);
+    if (!output) continue;
+    for (const finding of output.findings ?? []) if (finding?.text) findings.push({ page: finding.page ?? page, text: finding.text });
   }
   return findings;
 }

@@ -339,6 +339,20 @@ export interface WikiFindingDocData {
 export interface WikiQueryDocData {
   answer?: string;
 }
+/** `kiln.wiki-learning`, keyed by learning id (r24 data-model.md §4) — a learning's own proposal lifecycle:
+ * recorded the moment the revealing event is ingested, later proposed to the workshop wiki, then either
+ * accepted (the ingest into `knowledge/workshop/` settled) or refused outright for touching restricted content
+ * (FR-032) — never inferred, always an explicit step's own result. */
+export interface WikiLearningDocData {
+  id?: string;
+  factoryPage?: string;
+  eventRef?: string;
+  status?: "recorded" | "proposed" | "accepted" | "refused-restricted";
+  recordedAt?: number;
+  proposedAt?: number;
+  decidedAt?: number;
+  decidedBy?: string;
+}
 
 // ── inspection: read by a fresh reader with NO owner (data-model §7) ─────────────────────────────────────────────────────
 export interface Inspection {

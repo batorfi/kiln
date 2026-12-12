@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:wiki.conformance-failed/1",
+ "additionalProperties": false,
+ "properties": {
+  "check": {
+   "enum": [
+    "code-grounded-claims",
+    "workshop-copy-edited"
+   ],
+   "type": "string"
+  },
+  "findingId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "check",
+  "page",
+  "findingId"
+ ],
+ "title": "wiki.conformance-failed (version 1)",
+ "type": "object"
+}

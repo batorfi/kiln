@@ -13,6 +13,10 @@ export interface IngestOutput {
   pagesWritten: string[];
   summary: string;
   contradictions?: string[];
+  /** r24 (research.md R12, `keeper.md` version 5): present only for a digest ingest (a source under
+   * `raw/record/`) — which of `pagesWritten` is which page type. Read defensively like every other
+   * model-shaped field here; absent for an ordinary, non-digest ingest. */
+  pageTypes?: Record<string, "story" | "overview" | "explainer" | "howto">;
 }
 export interface QueryOutput {
   operation: "query";

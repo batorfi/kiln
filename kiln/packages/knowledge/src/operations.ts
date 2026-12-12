@@ -4,24 +4,30 @@
 // deterministic finalize step (research.md R4) — never a second, independently-tracked copy of any of this.
 import { randomUUID } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
-import type { TaskCreateOutcome, WikiFindingDocData } from "#durable/types.ts";
+import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput, type QueryOutput } from "./keeper.ts";
-import { lintMechanical } from "./lint.ts";
+import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
 import {
   commitAnswerFiled,
+  commitConformanceFailed,
   commitFindingResolved,
   commitIngestCompleted,
   commitIngestStarted,
+  commitLearningAccepted,
+  commitLearningProposed,
+  commitLearningRefusedRestricted,
   commitLintFinding,
+  commitPageDrifted,
   commitPageEdited,
   commitQueryAnswered,
   commitReverted,
   commitSchemaChanged,
+  commitWorkshopUpdated,
 } from "./store.ts";
-import { addRawSource, ensureVault, findCommitForUnit, listUncuratedCommits, pageExists, revertCommit, VaultGitError } from "./vault.ts";
+import { addRawSource, ensureVault, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, revertCommit, VaultGitError } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -97,7 +103,7 @@ export async function lookupIngestState(f: Factory, storeDir: string, source: st
   return { kind: "retry" };
 }
 
-export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null } | WikiRefusal> {
+export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
@@ -124,7 +130,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, contradiction, by);
   }
-  return { ...output, pagesWritten, commit };
+  return { ...output, pagesWritten, commit, unit: unitId };
 }
 
 export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null } | WikiRefusal> {
@@ -152,6 +158,28 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   let count = 0;
   for (const finding of await lintMechanical(vaultPath)) {
     await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
+    count++;
+  }
+  // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
+  // conformance check — never folded into the generic mechanical findings above.
+  for (const finding of await checkWorkshopCopyEdited(vaultPath)) {
+    await commitConformanceFailed(f.commands, "workshop-copy-edited", finding.page ?? "", randomUUID());
+    count++;
+  }
+  // r24 T035-T036 (contracts/drift-and-learnings.md): drift is its own dedicated event (`wiki.page-drifted`)
+  // AND a `kiln.wiki-finding` row (data-model.md §5) — never folded into the generic mechanical findings.
+  for (const drift of await checkDrift(vaultPath)) {
+    const findingId = randomUUID();
+    await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
+    await commitLintFinding(f.commands, findingId, drift.page, `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);
+    count++;
+  }
+  // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
+  // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
+  for (const claim of await checkCodeGroundedClaims(f, vaultPath, model)) {
+    const findingId = randomUUID();
+    await commitConformanceFailed(f.commands, "code-grounded-claims", claim.page ?? "", findingId);
+    await commitLintFinding(f.commands, findingId, claim.page ?? null, claim.text, by);
     count++;
   }
   const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
@@ -183,4 +211,28 @@ export async function runRevert(f: Factory, vaultPath: string, ingestUnit: strin
   const commit = await revertCommit(vaultPath, original);
   await commitReverted(f.commands, ingestUnit, commit, by);
   return { commit };
+}
+
+/** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4, FR-030-032, Clarification 1): `kiln wiki
+ * propose --learning <id>` — the ONE place a page ever crosses from a factory wiki to the workshop wiki.
+ * Reads the learning's own factory page's front-matter (transitively, via `pageIsRestricted`) for
+ * `restricted: true` BEFORE touching the workshop vault at all: set anywhere in that chain, the proposal is
+ * refused outright, no human review step either direction (an automatic block, not a pending draft). */
+export async function proposeLearning(f: Factory, factoryVaultPath: string, workshopVaultPath: string, storeDir: string, model: string | null, learningId: string, by: string): Promise<{ status: "accepted" | "refused-restricted" } | WikiRefusal> {
+  const learning = await withReader(storeDir, (reader) => reader.snapshot<WikiLearningDocData>("kiln.wiki-learning", learningId));
+  if (!learning?.factoryPage) return refuse(`no recorded learning ${learningId}`);
+  if (await pageIsRestricted(factoryVaultPath, learning.factoryPage)) {
+    await commitLearningRefusedRestricted(f.commands, learningId, by);
+    return { status: "refused-restricted" };
+  }
+  if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
+  const content = await readVaultFile(factoryVaultPath, learning.factoryPage);
+  if (content === null) return refuse(`${learning.factoryPage} no longer exists in the factory vault`);
+  await commitLearningProposed(f.commands, learningId);
+  const focus = "this page was already written for one factory's own wiki and is being proposed to the workshop wiki because it may hold true beyond that one factory — write it (or something very close to it) as a workshop page.";
+  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by);
+  if ("refused" in result) return result;
+  await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, by);
+  await commitLearningAccepted(f.commands, learningId, by);
+  return { status: "accepted" };
 }

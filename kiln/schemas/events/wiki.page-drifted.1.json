@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:wiki.page-drifted/1",
+ "additionalProperties": false,
+ "properties": {
+  "citedCommit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "currentCommit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "findingId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "page",
+  "citedCommit",
+  "currentCommit",
+  "findingId"
+ ],
+ "title": "wiki.page-drifted (version 1)",
+ "type": "object"
+}
