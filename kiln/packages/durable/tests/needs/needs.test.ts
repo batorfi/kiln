@@ -57,16 +57,29 @@ test("waiting on you: one item per open gate, emphasis gates outrank ordinary on
   });
 });
 
-test("ordering never filters — every accepted NeedsOrder re-sorts the SAME items, oldest-first/teammates-first/by-factory agree (inert but present, DIR-6)", () => {
+test("ordering never filters — every accepted NeedsOrder re-sorts the SAME items; oldest-first/teammates-first still agree (teammates-first inert, DIR-6)", () => {
   const items = [
     { section: "waiting-on-you" as const, headline: "a", blocks: null, stakes: 1, blockingOthers: false, waitingSince: 200 },
     { section: "worth-knowing" as const, headline: "b", blocks: null, stakes: 3, blockingOthers: false, waitingSince: 100 },
   ];
   const byDefault = orderNeeds(items, "default");
   assert.deepEqual(byDefault.map((i) => i.headline), ["b", "a"], "default: stakes desc");
-  for (const order of ["oldest-first", "teammates-first", "by-factory"] as const) {
+  for (const order of ["oldest-first", "teammates-first"] as const) {
     const sorted = orderNeeds(items, order);
     assert.equal(sorted.length, items.length, "never a filter — every item still present");
     assert.deepEqual(sorted.map((i) => i.headline), ["b", "a"], `${order}: oldest first`);
   }
+});
+
+test("by-factory (r25, HOST-1/DIR-6's cross-factory half): items group by factoryId, each group ordered the same way \"default\" orders everything, never a filter", () => {
+  const items = [
+    { section: "worth-knowing" as const, headline: "beta-low", blocks: null, stakes: 1, blockingOthers: false, waitingSince: 100, factoryId: "beta" },
+    { section: "waiting-on-you" as const, headline: "alpha-high", blocks: null, stakes: 5, blockingOthers: false, waitingSince: 300, factoryId: "alpha" },
+    { section: "worth-knowing" as const, headline: "alpha-low", blocks: null, stakes: 1, blockingOthers: false, waitingSince: 200, factoryId: "alpha" },
+    { section: "worth-knowing" as const, headline: "no-factory", blocks: null, stakes: 1, blockingOthers: false, waitingSince: 50 },
+  ];
+  const sorted = orderNeeds(items, "by-factory");
+  assert.equal(sorted.length, items.length, "never a filter — every item still present");
+  // groups sort by factoryId ("" for absent, so it sorts first); within "alpha", stakes desc puts alpha-high before alpha-low.
+  assert.deepEqual(sorted.map((i) => i.headline), ["no-factory", "alpha-high", "alpha-low", "beta-low"]);
 });

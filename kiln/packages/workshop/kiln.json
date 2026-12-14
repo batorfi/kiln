@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/workshop",
+  "responsibility": "r25 (HOST-1, WORK-6, DIR-6's cross-factory half): the factory registry, the worktree-per-factory and branch-per-feature lifecycle, cross-factory file-overlap detection, and cross-factory Needs You aggregation — each a thin layer over its own plain SQLite tables (`store.ts`, `durable`'s shared `openGuardedSqlite`, never a full Pi Durable store) and `durable`'s shared, lightweight event log (`record/simple-log.ts`). Imports exactly `contracts`, `record`, `durable`, `lane`, `workers`, `director` (checks/boundaries.json) — never `host`, its own sibling boundary; the two packages share the supervisor process only through `server`, which imports both."
+}

@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/host",
+  "responsibility": "r25 (LANE-4): the host scheduler — the one real `Residency` instance shared by every factory on this machine (`scheduler.ts`: admission, the register-wait-deliver lease queue reusing `durable`'s own `Slots` idiom, concurrency caps, fair share, never a mid-generation preemption), plus the same-shaped channel-client adapter (`residency-client.ts`) a factory's own lane is wired with instead of `lane`'s private, in-process `createResidency()` once a supervisor is reachable. Imports exactly `contracts`, `record`, `durable`, `lane`, `workers`, `director` (checks/boundaries.json) — never `workshop`, its own sibling boundary; the two packages share the supervisor process only through `server`, which imports both."
+}

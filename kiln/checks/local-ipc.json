@@ -2,6 +2,8 @@
   "schema": 1,
   "entries": [
     { "path": "packages/durable/src/channel/server.ts", "reason": "the owner's private local socket (a Unix-domain socket path, never a port)" },
-    { "path": "packages/durable/src/channel/client.ts", "reason": "the client of that socket (connects by path only)" }
+    { "path": "packages/durable/src/channel/client.ts", "reason": "the client of that socket (connects by path only)" },
+    { "path": "packages/server/src/supervisor/channel/server.ts", "reason": "r25: a second instance of the same pattern, for the supervisor's own private local socket (a Unix-domain socket path, never a port)" },
+    { "path": "packages/server/src/supervisor/channel/client.ts", "reason": "r25: the client of that socket (connects by path only)" }
   ]
 }

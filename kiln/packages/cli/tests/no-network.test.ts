@@ -125,6 +125,6 @@ test("no source file anywhere listens or connects with a port or host — except
       assert.doesNotMatch(text, /node:(http|https|http2|dgram|tls|dns)\b/, relPath);
     }
   }
-  assert.equal(channelCalls, 3, "exactly three listen/connect calls were seen (the Unix channel's server+client, and the web front door's one loopback HTTP listen) — the scan is not vacuous");
+  assert.equal(channelCalls, 5, "exactly five listen/connect calls were seen (the factory's own Unix channel server+client, r25's second supervisor channel server+client, and the web front door's one loopback HTTP listen) — the scan is not vacuous");
   assert.ok(allowedFetch.size >= 1, "the allowlist-aware skip above is exercised for real, not vacuously");
 });

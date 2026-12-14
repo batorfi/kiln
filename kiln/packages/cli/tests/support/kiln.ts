@@ -60,3 +60,24 @@ export function startKilnOwner(store: string, env: Record<string, string | undef
   ready.catch(() => {});
   return { proc, pid: proc.pid!, stdout: () => out, stderr: () => err, exited, ready, kill: (s = "SIGKILL") => void proc.kill(s) };
 }
+
+/** `kiln workshop start --host-dir <dir> --repo-root <dir>` as a child — r25's own analogue of `startKilnOwner`. */
+export function startKilnWorkshop(hostDir: string, repoRoot: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000): KilnOwner {
+  const args = [MAIN, "workshop", "start", "--host-dir", hostDir, "--repo-root", repoRoot];
+  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  let err = "";
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((res) => proc.once("exit", (code, signal) => res({ code, signal })));
+  const ready = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`kiln workshop start was not ready within ${timeoutMs} ms\n${out}${err}`)), timeoutMs);
+    timer.unref();
+    proc.stdout!.setEncoding("utf8").on("data", (d: string) => {
+      out += d;
+      if (/^ready$/m.test(out)) { clearTimeout(timer); resolve(); }
+    });
+    proc.stderr!.setEncoding("utf8").on("data", (d: string) => (err += d));
+    void exited.then(({ code, signal }) => { clearTimeout(timer); reject(new Error(`kiln workshop start ended (code ${code}, signal ${signal}) before ready\n${out}${err}`)); });
+  });
+  ready.catch(() => {});
+  return { proc, pid: proc.pid!, stdout: () => out, stderr: () => err, exited, ready, kill: (s = "SIGKILL") => void proc.kill(s) };
+}

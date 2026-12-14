@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:workshop.worktree-removed/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "path": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "factoryId",
+  "path"
+ ],
+ "title": "workshop.worktree-removed (version 1)",
+ "type": "object"
+}

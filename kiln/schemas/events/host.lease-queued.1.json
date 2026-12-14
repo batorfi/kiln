@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:host.lease-queued/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "factoryId",
+  "model"
+ ],
+ "title": "host.lease-queued (version 1)",
+ "type": "object"
+}

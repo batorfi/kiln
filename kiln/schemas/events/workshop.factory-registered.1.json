@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:workshop.factory-registered/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "store": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "factoryId",
+  "store",
+  "name"
+ ],
+ "title": "workshop.factory-registered (version 1)",
+ "type": "object"
+}

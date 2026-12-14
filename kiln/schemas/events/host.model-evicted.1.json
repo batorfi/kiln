@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:host.model-evicted/1",
+ "additionalProperties": false,
+ "properties": {
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "model"
+ ],
+ "title": "host.model-evicted (version 1)",
+ "type": "object"
+}
