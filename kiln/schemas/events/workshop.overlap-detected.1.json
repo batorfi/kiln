@@ -1,0 +1,55 @@
+{
+ "$id": "kiln:event:workshop.overlap-detected/1",
+ "additionalProperties": false,
+ "properties": {
+  "featureA": {
+   "additionalProperties": false,
+   "properties": {
+    "factoryId": {
+     "minLength": 1,
+     "type": "string"
+    },
+    "feature": {
+     "minLength": 1,
+     "type": "string"
+    }
+   },
+   "required": [
+    "factoryId",
+    "feature"
+   ],
+   "type": "object"
+  },
+  "featureB": {
+   "additionalProperties": false,
+   "properties": {
+    "factoryId": {
+     "minLength": 1,
+     "type": "string"
+    },
+    "feature": {
+     "minLength": 1,
+     "type": "string"
+    }
+   },
+   "required": [
+    "factoryId",
+    "feature"
+   ],
+   "type": "object"
+  },
+  "files": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "featureA",
+  "featureB",
+  "files"
+ ],
+ "title": "workshop.overlap-detected (version 1)",
+ "type": "object"
+}

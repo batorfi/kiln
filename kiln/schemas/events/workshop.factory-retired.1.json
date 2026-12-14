@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:workshop.factory-retired/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "factoryId"
+ ],
+ "title": "workshop.factory-retired (version 1)",
+ "type": "object"
+}

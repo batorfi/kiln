@@ -1,25 +1,29 @@
 # Data Model: One workshop, several factories (r25)
 
-Two kinds of new state: documents inside the supervisor's own, brand-new Pi Durable store (`kiln.host/`, research.md
-R2b/R3), and one new factory-local config file read independently by each factory (research.md R7). No existing
-document, event, or channel op is removed or renamed — every change here is additive, the same discipline r23/r24
-already established.
+Two kinds of new state: records inside the supervisor's own store (`kiln.host/`, research.md R3), and one new
+factory-local config file read independently by each factory (research.md R7). No existing document, event, or
+channel op is removed or renamed — every change here is additive, the same discipline r23/r24 already established.
 
-## §1 — The supervisor's own store: four new Durable document kinds
+**Correction found during implementation (research.md R2b-correction)**: the supervisor's own store is plain
+`node:sqlite` tables (`workshop/src/store.ts`'s `WorkshopStore`) plus an append-only JSONL event log
+(`durable/src/record/simple-log.ts`), never a second Pi Durable store — `openFactory` turned out not to be the
+generic store-opener this row originally assumed. §1.1-§1.3 below are SQLite tables, not Durable documents; §1.4
+(lease state) is unchanged, still memory-only.
+
+## §1 — The supervisor's own store: three SQLite tables plus a lease ledger kept in memory
 
 ```text
-kiln.host/                          # NEW store (research.md R3) — Pi Durable, same owner-lock/channel shape
-├── kiln.factory-registry           # one row per registered factory (§1.1)
-├── kiln.worktree                   # one row per factory's own persistent worktree (§1.2)
-├── kiln.overlap                    # one row per cross-factory file-overlap signal (§1.3)
-└── kiln.lease                      # memory only (research.md R5) — never a Durable document; see §1.4
+kiln.host/                          # NEW store (research.md R3/R2b-correction) — plain SQLite + an event log
+├── workshop.sqlite                 # factory_registry, worktree, overlap_signal tables (§1.1-§1.3)
+├── events.jsonl                    # the workshop.*/host.* audit trail (durable/src/record/simple-log.ts)
+└── owner.lock                      # the SAME `owner-lock.ts` mechanism every factory's own store already uses
 ```
 
 ### §1.1 — `FactoryRegistryEntry` (HOST-1, FR-001-005)
 
 | Field | Type | Notes |
 |---|---|---|
-| `factoryId` | string | stable, assigned at registration |
+| `factoryId` | string | stable, assigned at registration (readable — the given `name`, slugified; a numeric suffix only on collision) |
 | `store` | string | the factory's own Pi Durable store path — the SAME string `channelSocketPath` already hashes (research.md R6) |
 | `name` | string | display name, person-supplied at registration |
 | `registeredAt` | number | |
@@ -136,8 +140,13 @@ unmodified `orderNeeds` (research.md R6) — never a second ordering rule.
 
 ## §7 — New channel ops, on the SUPERVISOR's own NEW channel (never added to a factory's existing one)
 
+**Correction found during implementation (research.md R2c)**: this unified protocol/server/client lives in
+`packages/server/src/supervisor/channel/`, not `packages/host/src/channel/` — `host` and `workshop` are sibling
+packages that may never import each other (`checks/boundaries.json`), and dispatching these ops needs both
+domains; `server` already imports both.
+
 ```ts
-// packages/host/src/channel/protocol.ts (NEW file, same shape as durable/src/channel/protocol.ts, research.md R2a)
+// packages/server/src/supervisor/channel/protocol.ts (NEW file, same shape as durable/src/channel/protocol.ts, research.md R2a/R2c)
 | { id: number; op: "workshop.register"; store: string; name: string }
 | { id: number; op: "workshop.retire"; factoryId: string }
 | { id: number; op: "workshop.registry.list" }
@@ -149,5 +158,6 @@ unmodified `orderNeeds` (research.md R6) — never a second ordering rule.
 ```
 A factory's own EXISTING channel (`durable/src/channel/protocol.ts`) gains NOTHING — the supervisor is a client of
 it (research.md R6), never the reverse; these eight ops exist only on the supervisor's own, separate socket
-(research.md R2a), reached by `packages/host/src/residency-client.ts` (lease ops) and `kiln workshop *` CLI
-commands (registry/needs/overlap ops) alike.
+(research.md R2a), reached by `packages/server/src/supervisor/residency-client.ts` (lease ops, wired into a
+factory's own lane by `cli/src/real-workers.ts`) and `kiln workshop *` CLI commands
+(`cli/src/workshop-commands.ts`, registry/needs/overlap ops) alike.

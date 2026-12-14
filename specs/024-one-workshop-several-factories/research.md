@@ -52,6 +52,50 @@ construction — the same `Factory` open-path every factory process already goes
 code; `kiln workshop start` is simply `Factory`'s own open path pointed at a new, fixed store directory, inheriting
 the live-pid / stale-takeover discipline that already exists, same as every other store in this codebase.
 
+#### R2b-correction (found during implementation) — `openFactory` is not a generic store-opener; the supervisor's own data is plain SQLite + a lightweight event log, never a second Pi Durable store; "no new lock code" still holds
+
+Directly reading `durable/src/factory.ts`'s first ~60 lines (not done before writing the plan) found the claim
+above wrong in its SPECIFIC mechanism, though right in its general shape: `openFactory` is not a reusable,
+domain-free store-opener. It is deeply wired to this codebase's own gate/walk/roadmap/wiki machinery —
+`gateKinds`, `shellKinds`, `makeWalkApi`, the full `RoadmapApi`, the wiki methods, `DEFAULT_VAULT_PATH`,
+`archiveKind`/`ensureArchives` — none of which the supervisor's registry/worktree/overlap/lease data needs or
+wants. The genuinely generic primitive underneath it, `durable/src/library/open.ts`'s `openStore`, requires
+hand-composing new document/command "kinds" against Pi Durable's own low-level `TaskKind`/`DocName`/`Tx` API
+(`store.ts`/`commands.ts`) — real, unfamiliar surface this row had not budgeted time to get right.
+
+**Corrected decision**: the supervisor's own data is plain `node:sqlite` tables (`DatabaseSync`, the exact
+primitive `owner-lock.ts` already uses directly — pulled out into a small shared, guarded opener,
+`durable/src/simple-sqlite.ts`'s `openGuardedSqlite`, so the one Node-busy-timeout footgun `owner-lock.ts`
+already guards against is not copied a second time) for the registry/worktree/overlap tables
+(`workshop/src/store.ts`'s `WorkshopStore`), plus an append-only JSONL audit log for the `workshop.*`/`host.*`
+events (`durable/src/record/simple-log.ts`'s `appendEvent`/`readEvents` — the SAME event envelope shape
+[`type`, `subject`, `actor`, `cause`, `data`] and the SAME `uuid7(time, seq)` id scheme every other committed
+event already carries, `seq` being this log's own line count). Lighter than a full Pi Durable store, but real
+and tested (`durable/tests/record/simple-log.test.ts`, `workshop/tests/registry.test.ts`).
+
+"No new lock code" still holds exactly as decided: `owner-lock.ts`'s `acquireLock`/`releaseLock` are reused
+completely unmodified against `kiln.host/` (R3), proven by a real test (`server/tests/supervisor.test.ts`'s "a
+second supervisor on the SAME host dir is refused") — only the DATA underneath needed correcting, never the
+LOCK.
+
+#### R2c (found during implementation) — the unified supervisor channel lives in `server`, not `host`; `host` and `workshop` are siblings that may never import each other
+
+`plan.md`'s own Project Structure and `data-model.md §7` originally put the unified channel
+(`protocol.ts`/`server.ts`/`client.ts`, dispatching BOTH workshop-domain ops — registry/worktree/overlap/needs —
+and host-domain ops — lease request/release/probe) inside `packages/host/src/channel/`. `checks/boundaries.json`
+(confirmed directly) already pre-declares `host` and `workshop` as SIBLING packages with IDENTICAL import
+lists — neither names the other — so a channel inside `host` that also needs `workshop`'s own registry logic
+cannot exist there without a boundary violation. `server` already imports both (and `cli` already imports
+`server`), so it is the one package legitimately allowed to wire the two together.
+
+**Corrected decision**: the unified channel (`packages/server/src/supervisor/channel/{protocol,server,client}.ts`)
+and the supervisor's own composition root (`packages/server/src/supervisor/supervisor.ts`) live in `server`.
+`host/src/scheduler.ts` and `workshop/src/{registry,worktree,overlap,cross-needs}.ts` stay pure domain logic,
+unaware of the channel or of each other; `server`'s own `supervisor.ts` is the only thing that imports both and
+binds them to the channel's handlers. `cli/src/workshop-commands.ts` (`kiln workshop start|register|retire|list`)
+imports `server` exactly the way `real-workers.ts` already does for the factory side — no new boundary edge
+`checks/boundaries.json` did not already allow.
+
 ## R3 — the supervisor's own durable store lives at a new repo-root directory, `kiln.host/`, sibling to `kiln.config/`
 
 Every existing default path in this codebase is repo-relative via `import.meta.url` (confirmed:

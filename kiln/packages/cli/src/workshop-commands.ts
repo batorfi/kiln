@@ -1,0 +1,71 @@
+// r25 (HOST-1/LANE-4/WORK-6): `kiln workshop start|register|retire|list`. `start` runs the long-lived
+// supervisor process (the SAME "listen, print, wait for SIGTERM/SIGINT" shape `ownerCommand` already uses);
+// the others are thin channel-client calls against an already-running supervisor — the SAME connect-or-report
+// convention `gateCommand` already uses for a factory's own owner channel.
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { channelSocketPath } from "#durable/channel/path.ts";
+import { connect } from "#server/supervisor/channel/client.ts";
+import { startSupervisor } from "#server/supervisor/supervisor.ts";
+import { flags, need } from "./cli-flags.ts";
+
+const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>]
+       kiln workshop register --store <path> --name <name> [--host-dir <path>]
+       kiln workshop retire --factory-id <id> [--host-dir <path>]
+       kiln workshop list [--host-dir <path>]`;
+
+const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // the same documented default `real-workers.ts` uses when a tree names none of its own
+
+function usage(why: string): number {
+  console.error(`${why}\n${USAGE}`);
+  return 2;
+}
+
+export async function workshopCommand(sub: string | undefined, args: string[]): Promise<number> {
+  const f = flags(args);
+  if ("error" in f) return usage(f.error);
+  const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
+
+  if (sub === "start") {
+    const repoRoot = f["repo-root"] ?? process.cwd();
+    const budgetBytes = f["budget-bytes"] ? Number(f["budget-bytes"]) : DEFAULT_BUDGET_BYTES;
+    const port = f.port ? Number(f.port) : undefined;
+    let supervisor;
+    try {
+      supervisor = await startSupervisor({ hostDir, repoRoot, budgetBytes, port });
+    } catch (e) {
+      console.error(`${(e as Error).name}: ${(e as Error).message}`);
+      return 1;
+    }
+    const stopped = new Promise<void>((resolve) => {
+      const stop = (): void => void supervisor!.close().finally(resolve);
+      process.once("SIGTERM", stop);
+      process.once("SIGINT", stop);
+    });
+    console.log("listening");
+    console.log("ready");
+    await stopped;
+    return 0;
+  }
+
+  if (sub === "register" || sub === "retire" || sub === "list") {
+    const wants = sub === "register" ? ["store", "name"] : sub === "retire" ? ["factory-id"] : [];
+    const bad = need(f, wants);
+    if (bad) return usage(bad);
+    let client;
+    try {
+      client = await connect(channelSocketPath(hostDir));
+    } catch (e) {
+      console.log(JSON.stringify({ error: "unreachable", detail: (e as Error).message }));
+      return 3;
+    }
+    try {
+      const result = sub === "register" ? await client.registerFactory(f.store, f.name) : sub === "retire" ? await client.retireFactory(f["factory-id"]) : await client.listFactories();
+      console.log(JSON.stringify(result));
+      return 0;
+    } finally {
+      client.close();
+    }
+  }
+
+  return usage(`unknown workshop command "${String(sub)}"`);
+}

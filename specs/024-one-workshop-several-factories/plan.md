@@ -29,6 +29,14 @@ in by a new worktree module when absent (research.md R10), with the whole-factor
 and the per-feature branch owned by the factory's own existing admission/merge code, exactly split along who
 already has the filesystem access each half needs.
 
+**Two corrections found during implementation** (research.md R2b-correction/R2c — both resolved before the rest
+of tasks.md continued, never left half-applied): (1) the supervisor's own store is plain `node:sqlite` tables
+plus an append-only event log (`durable/src/simple-sqlite.ts`, `durable/src/record/simple-log.ts`), not a second
+Pi Durable store — `openFactory` is not the generic store-opener this plan originally assumed; "no new lock
+code" (`owner-lock.ts`, reused unmodified) still holds. (2) the unified supervisor channel and its composition
+root live in `packages/server/src/supervisor/`, not `packages/host/src/channel/` — `host` and `workshop` are
+sibling packages that may never import each other, and dispatching these ops needs both.
+
 ## Technical Context
 
 **Language/Version**: TypeScript on Node.js (ESM, subpath `imports`) — two new top-level entries to
@@ -37,14 +45,18 @@ its own entry; every other change is inside existing packages' own entries.
 
 **Primary Dependencies**: none new. The supervisor's own channel is a second instance of the exact
 `node:net` Unix-socket pattern `durable/src/channel/{client,server,path}.ts` already is (research.md R2a) — a
-second call site, never a new module or a new npm dependency. The supervisor's own store is a second instance of
-the exact Pi Durable / `owner-lock.ts` pattern every existing store already uses (research.md R2b/R3).
+second call site, never a new module or a new npm dependency, now living in `packages/server/src/supervisor/
+channel/` (research.md R2c). The supervisor's own store reuses `owner-lock.ts`'s exact one-owner-per-store
+mechanism unmodified (research.md R2b/R3); its DATA is plain `node:sqlite` tables, not a second Pi Durable store
+(research.md R2b-correction, found during implementation — `openFactory` is not the generic store-opener
+originally assumed).
 
-**Storage**: a NEW, second Pi Durable store at `kiln.host/` (research.md R3) holding the factory registry,
-worktree records, and overlap signals (data-model.md §1) plus the new `workshop.*`/`host.*` events
-(data-model.md §2) — alongside the UNCHANGED, existing single store every factory already has. Lease state itself
-is memory-only inside the supervisor process, rebuilt from Ollama's own live state on restart (data-model.md
-§1.4, research.md R4/R5) — never persisted, matching `residency.ts`'s own existing, never-persisted bookkeeping.
+**Storage**: `kiln.host/` (research.md R3) holds plain SQLite tables for the factory registry, worktree
+records, and overlap signals (data-model.md §1, `workshop/src/store.ts`'s `WorkshopStore`), plus an append-only
+JSONL log for the new `workshop.*`/`host.*` events (data-model.md §2, `durable/src/record/simple-log.ts`) —
+alongside the UNCHANGED, existing single Pi Durable store every factory already has. Lease state itself is
+memory-only inside the supervisor process, rebuilt from Ollama's own live state on restart (data-model.md §1.4,
+research.md R4/R5) — never persisted, matching `residency.ts`'s own existing, never-persisted bookkeeping.
 A new, optional `kiln.config/people.yaml` (data-model.md §3) is a THIRD kind of state — plain config, read
 independently by each factory, no store at all.
 
@@ -126,11 +138,16 @@ specs/024-one-workshop-several-factories/
 
 ### Source Code (repository root: `kiln/`, plus two new repo-root entries)
 
+**Corrected against the real implementation** (research.md R2b-correction/R2c): `kiln.host/` holds plain SQLite
++ a JSONL log, not a Pi Durable store; the unified channel, its composition root, and the residency-client
+adapter live in `packages/server/src/supervisor/`, not `packages/host/src/channel/` — `host` and `workshop` are
+siblings that may never import each other, and dispatching needs both.
+
 ```text
-kiln.host/                               # NEW: the supervisor's own Pi Durable store (research.md R3)
+kiln.host/                               # NEW: the supervisor's own store — plain SQLite + an event log (research.md R3/R2b-correction)
 .gitignore                               # EXTENDED: kiln.host/ added, next to knowledge/factory/, knowledge/workshop/
 kiln.config/
-└── people.yaml                          # NEW, optional: the single-user role roster (data-model.md §3)
+└── people.yaml                          # NEW, optional: the single-user role roster (data-model.md §3) — PENDING, not yet built
 
 kiln/packages/
 ├── contracts/src/
@@ -139,42 +156,51 @@ kiln/packages/
 │       └── host.ts                      # NEW: 5 host.* events (data-model.md §2)
 ├── record/src/
 │   └── config/
-│       ├── read.ts                      # EXTENDED: readPeople(dir) (research.md R7)
-│       └── schema.ts                    # EXTENDED: validates the 5 role names
+│       ├── read.ts                      # PENDING: readPeople(dir) (research.md R7) — PPL-1 not yet built
+│       └── schema.ts                    # PENDING: validates the 5 role names
 ├── durable/src/
-│   ├── types.ts                         # EXTENDED: RefusalReason gains "not-authorized" (data-model.md §4)
-│   ├── services.ts                      # EXTENDED: optional `people: Map<string, string[]>` field (research.md R8)
+│   ├── types.ts                         # EXTENDED: RefusalReason gains "not-authorized" (data-model.md §4, PPL-1 use PENDING); NeedsYouItem gains optional factoryId (research.md R2c's own cross-needs half)
+│   ├── paths.ts                         # NEW: DEFAULT_HOST_STORE_PATH, shared by host and workshop (research.md R2c)
+│   ├── simple-sqlite.ts                 # NEW: openGuardedSqlite, the shared node:sqlite busy-timeout guard (research.md R2b-correction)
+│   ├── record/
+│   │   └── simple-log.ts                # NEW: appendEvent/readEvents, the supervisor's own JSONL log (research.md R2b-correction)
+│   ├── needs/
+│   │   └── order.ts                     # EXTENDED: "by-factory" is now real, not inert (research.md R6)
+│   ├── services.ts                      # PENDING: optional `people: Map<string, string[]>` field (research.md R8)
 │   ├── gate/
-│   │   ├── move.ts                      # EXTENDED: submitMove checks Decider when `people` is set
-│   │   └── delegation.ts                # EXTENDED: arm/disarm check Operator
+│   │   ├── move.ts                      # PENDING: submitMove checks Decider when `people` is set
+│   │   └── delegation.ts                # PENDING: arm/disarm check Operator
 │   ├── walk/
-│   │   └── input.ts                     # EXTENDED: real.workspace becomes optional (data-model.md §5)
+│   │   └── input.ts                     # PENDING: real.workspace becomes optional (data-model.md §5)
 │   └── channel/
-│       ├── path.ts                      # UNCHANGED: reused as-is by packages/host (research.md R2a)
-│       └── client.ts                    # UNCHANGED: reused as-is by packages/workshop (research.md R6)
+│       ├── path.ts                      # UNCHANGED: reused as-is by server/supervisor (research.md R2a/R2c)
+│       └── client.ts                    # UNCHANGED: reused as-is by workshop/cross-needs.ts (research.md R6)
 ├── lane/src/
 │   └── residency.ts                     # UNCHANGED: its own interface is reused verbatim (research.md R4)
 ├── host/                                # NEW package (research.md R1)
 │   ├── src/
-│   │   ├── supervisor.ts                # the owning process: opens kiln.host/, binds the supervisor channel
-│   │   ├── scheduler.ts                 # the model pool + admission queue (research.md R4/R5, data-model.md §1.4)
-│   │   ├── residency-client.ts          # the SAME-shaped Residency adapter a factory's lane uses instead (research.md R4)
-│   │   └── channel/
-│   │       ├── protocol.ts              # NEW ops (data-model.md §7) — second instance of durable's own shape
-│   │       ├── server.ts
-│   │       └── client.ts
+│   │   └── scheduler.ts                 # the model pool + admission queue (research.md R4/R5, data-model.md §1.4)
 │   └── tests/
 ├── workshop/                            # NEW package (research.md R1)
 │   ├── src/
+│   │   ├── store.ts                     # WorkshopStore: the 3 SQLite tables (data-model.md §1.1-§1.3, research.md R2b-correction)
 │   │   ├── registry.ts                  # FactoryRegistryEntry CRUD (data-model.md §1.1)
-│   │   ├── worktree.ts                  # worktree + branch lifecycle (research.md R10, contract: cross-factory-needs-and-worktrees.md)
+│   │   ├── worktree.ts                  # worktree-PER-FACTORY lifecycle (research.md R10 — per-feature branch half deferred, see worktree.ts's own header)
 │   │   ├── overlap.ts                   # file-intersection check (research.md R11, data-model.md §1.3)
 │   │   └── cross-needs.ts               # cross-factory Needs You aggregation (research.md R6, data-model.md §6)
 │   └── tests/
+├── server/src/
+│   └── supervisor/                      # NEW (research.md R2c — moved here from packages/host during implementation)
+│       ├── supervisor.ts                # the owning process: opens kiln.host/, binds the scheduler + workshop store to one channel
+│       ├── residency-client.ts          # the SAME-shaped Residency adapter a factory's lane uses instead (research.md R4) — not yet wired into real-workers.ts (see below)
+│       └── channel/
+│           ├── protocol.ts              # NEW ops (data-model.md §7) — second instance of durable's own shape
+│           ├── server.ts
+│           └── client.ts
 ├── cli/src/
-│   ├── workshop-commands.ts             # NEW: `kiln workshop start|registry|worktree|overlaps|host`
-│   ├── gate-commands.ts                 # EXTENDED: ownerCommand's startup probes for a supervisor (research.md R2) and wires residency-client when found
-│   └── real-workers.ts                  # EXTENDED: the one call site (line 88-89) chooses createResidency() vs. the host's residency-client
+│   ├── workshop-commands.ts             # NEW: `kiln workshop start|register|retire|list`
+│   ├── gate-commands.ts                 # PENDING: ownerCommand's startup probing for a supervisor (research.md R2) is not yet wired
+│   └── real-workers.ts                  # PENDING: the one call site (line 88-89) choosing createResidency() vs. the host's residency-client is not yet wired
 └── server/src/
     ├── needs.ts                         # EXTENDED: makeNeedsApi optionally fed by workshop.needs (contract: cross-factory-needs-and-worktrees.md)
     └── read-model.ts                    # EXTENDED: workshopStatusOf reads the registry when a supervisor is configured

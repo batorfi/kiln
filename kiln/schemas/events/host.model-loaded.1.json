@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:host.model-loaded/1",
+ "additionalProperties": false,
+ "properties": {
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "sizeBytes": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "model",
+  "sizeBytes"
+ ],
+ "title": "host.model-loaded (version 1)",
+ "type": "object"
+}

@@ -79,6 +79,20 @@ export const EXAMPLES: Record<string, unknown> = {
   "wiki.conformance-failed": { check: "code-grounded-claims", page: "factory-wiki", findingId: "f3" },
   "wiki.learning-recorded": { id: "l1", factoryPage: "factory-wiki-learning-1", eventRef: "walk.fix-round:1" },
   "wiki.workshop-updated": { unit: "9", pagesWritten: ["index.md"], commit: D64, vault: "workshop" },
+  "workshop.factory-registered": { factoryId: "alpha", store: "/tmp/factory-a", name: "alpha" },
+  "workshop.factory-retired": { factoryId: "alpha" },
+  "workshop.worktree-created": { factoryId: "alpha", path: "/tmp/factory-a/.worktree" },
+  "workshop.worktree-removed": { factoryId: "alpha", path: "/tmp/factory-a/.worktree" },
+  "workshop.overlap-detected": {
+    featureA: { factoryId: "alpha", feature: "001-a" },
+    featureB: { factoryId: "beta", feature: "001-b" },
+    files: ["kiln/packages/durable/src/types.ts"],
+  },
+  "host.lease-granted": { factoryId: "alpha", model: "qwen2.5:7b", shared: false },
+  "host.lease-queued": { factoryId: "beta", model: "qwen2.5:14b" },
+  "host.lease-released": { factoryId: "alpha", model: "qwen2.5:7b" },
+  "host.model-loaded": { model: "qwen2.5:7b", sizeBytes: 4_700_000_000 },
+  "host.model-evicted": { model: "qwen2.5:7b" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

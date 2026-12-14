@@ -94,8 +94,8 @@ test("a local-IPC allowlist that is not schema 1 fails network-allowlist-invalid
   scratch(GOOD, NONE, (k) => assert.ok(checkNetwork({ kilnDir: k, allowlist: NONE, externals: {}, localIpc: { schema: 2, entries: [] } as never }).failures.some((f) => f.code === "network-allowlist-invalid")));
 });
 
-test("the real tree: the two channel files are listed, exist, and the check passes", () => {
+test("the real tree: the four channel files (the factory's own channel, and r25's second supervisor channel) are listed, exist, and the check passes", () => {
   const r = checkNetwork();
   assert.deepEqual(r.failures, []);
-  assert.ok(r.notes.some((n) => /local-IPC allowlist: 2 files/.test(n)), r.notes.join("|"));
+  assert.ok(r.notes.some((n) => /local-IPC allowlist: 4 files/.test(n)), r.notes.join("|"));
 });

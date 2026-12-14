@@ -83,8 +83,8 @@ export interface MoveRecord {
   seq: 1;
 }
 
-// ── outcomes: the closed vocabulary (spec FR-016; no new refusal code) ───────────────────────────────────────────────────
-export type RefusalReason = "lost-race" | "stale" | "key-conflict" | "invalid-move" | "unknown-gate" | "not-ready" | "store-error";
+// ── outcomes: the closed vocabulary (spec FR-016; r14's own "no new refusal code" — r25 PPL-1 adds one: a role check, not a race) ──
+export type RefusalReason = "lost-race" | "stale" | "key-conflict" | "invalid-move" | "unknown-gate" | "not-ready" | "store-error" | "not-authorized";
 export type Refusal = { status: "refused"; reason: RefusalReason; winner?: Key; original?: Key; detail?: string };
 export type Outcome = { status: "committed"; record: MoveRecord } | { status: "repeat"; record: MoveRecord } | Refusal;
 export type OpenOutcome = { status: "opened"; gate: GateDocument; taskId: TaskId } | { status: "repeat"; gate: GateDocument; taskId: TaskId } | Refusal;
@@ -464,6 +464,11 @@ export interface NeedsYouItem {
   waitingSince: number;
   /** Present for "waiting-on-you" items — links to the gate's own brief. */
   gateId?: GateId;
+  /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
+   * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
+   * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert
+   * in `needs/order.ts` since r20/r21) an actual grouping rather than a no-op. */
+  factoryId?: string;
 }
 export type NeedsOrder = "default" | "oldest-first" | "teammates-first" | "by-factory";
 /** The closed vocabulary `NeedsOrder` names — the ONE list a caller validates an `order` value against (the CLI's `kiln needs --order` and the web's `GET /needs?order=` alike, never two

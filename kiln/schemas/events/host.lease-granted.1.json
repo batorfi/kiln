@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:host.lease-granted/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "shared": {
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "factoryId",
+  "model",
+  "shared"
+ ],
+ "title": "host.lease-granted (version 1)",
+ "type": "object"
+}

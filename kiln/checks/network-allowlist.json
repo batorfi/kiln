@@ -25,6 +25,16 @@
       "path": "packages/knowledge/src/code.ts",
       "reason": "r24 (research.md R9): the SAME precedent as vault.ts above — shells to the system's own `git` binary, read-only (show, rev-parse, log --name-only), against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/workshop/src/worktree.ts",
+      "reason": "r25 (WORK-6): the SAME precedent as knowledge/src/vault.ts above — shells to the system's own `git` binary (worktree add/remove) against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/workshop/src/overlap.ts",
+      "reason": "r25 (WORK-6): the SAME precedent as worktree.ts above — shells to the system's own `git` binary (diff --name-only), read-only, against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

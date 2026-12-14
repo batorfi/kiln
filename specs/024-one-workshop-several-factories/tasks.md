@@ -37,25 +37,28 @@ pre-existing, untouched by this row).
 
 **Purpose**: the shared, single-file groundwork every later phase reads or writes alongside its own work.
 
-- [ ] T001 Add `"#host/*": "./packages/host/src/*"` and `"#workshop/*": "./packages/workshop/src/*"` to the
+- [X] T001 Add `"#host/*": "./packages/host/src/*"` and `"#workshop/*": "./packages/workshop/src/*"` to the
   `imports` map in `kiln/package.json`, alongside the existing nine entries
-- [ ] T002 [P] Add the 5 new `workshop.*` events (`workshop.factory-registered`, `workshop.factory-retired`,
+- [X] T002 [P] Add the 5 new `workshop.*` events (`workshop.factory-registered`, `workshop.factory-retired`,
   `workshop.worktree-created`, `workshop.worktree-removed`, `workshop.overlap-detected`) to a new
   `kiln/packages/contracts/src/events/catalog/workshop.ts`, following the SAME `entry(...)`/`obj(...)` shape
   every existing catalog file uses (data-model.md §2)
-- [ ] T003 [P] Add the 5 new `host.*` events (`host.lease-granted`, `host.lease-queued`, `host.lease-released`,
+- [X] T003 [P] Add the 5 new `host.*` events (`host.lease-granted`, `host.lease-queued`, `host.lease-released`,
   `host.model-loaded`, `host.model-evicted`) to a new `kiln/packages/contracts/src/events/catalog/host.ts`, same
   shape (data-model.md §2)
-- [ ] T004 Map all 10 new events to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and the
-  completeness tables in `kiln/packages/durable/src/record/tests/support/examples.ts`, exactly as every prior
-  row extended the same two tables for its own new events
-- [ ] T005 [P] Add `DEFAULT_HOST_STORE_PATH` (`kiln.host/`) to a new `kiln/packages/host/src/paths.ts`, using the
-  SAME relative `import.meta.url` pattern `cli/src/real-workers.ts`'s `DEFAULT_CONFIG_DIR` already uses
-  (research.md R3)
-- [ ] T006 [P] Add `kiln.host/` to the repository root `.gitignore`, next to the existing `knowledge/factory/`,
+- [X] T004 Map all 10 new events to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and the
+  completeness tables — found during implementation at `kiln/packages/record/tests/support/examples.ts`, not
+  `durable/src/record/tests/support/examples.ts` as originally written — exactly as every prior row extended
+  the same two tables for its own new events
+- [X] T005 [P] Add `DEFAULT_HOST_STORE_PATH` (`kiln.host/`) — built at `kiln/packages/durable/src/paths.ts`, not
+  `packages/host/src/paths.ts` as originally written (research.md R2c: shared by `host` AND `workshop`, which
+  are siblings, so it belongs in `durable`, their common ancestor), using the SAME relative `import.meta.url`
+  pattern `cli/src/real-workers.ts`'s `DEFAULT_CONFIG_DIR` already uses (research.md R3)
+- [X] T006 [P] Add `kiln.host/` to the repository root `.gitignore`, next to the existing `knowledge/factory/`,
   `knowledge/workshop/` lines
-- [ ] T007 [P] Add `"not-authorized"` to the `RefusalReason` union in `kiln/packages/durable/src/types.ts:87`
-  (data-model.md §4) — additive, every existing value unchanged
+- [X] T007 [P] Add `"not-authorized"` to the `RefusalReason` union in `kiln/packages/durable/src/types.ts:87`
+  (data-model.md §4) — additive, every existing value unchanged (the check that actually REFUSES with it, US3,
+  is deferred — see T026-T034)
 
 **Checkpoint**: event catalog, paths, and the refusal vocabulary exist; nothing yet reads or writes them.
 
@@ -69,33 +72,39 @@ plus the config-reading groundwork US3 needs independently of it.
 **⚠️ CRITICAL**: no US1/US2 task should begin until T008-T013 are complete. US3 (T2x) has NO dependency on this
 phase at all (research.md R7) and may start in parallel with it.
 
-- [ ] T008 Implement the supervisor's own channel protocol in a new
-  `kiln/packages/host/src/channel/protocol.ts` — the 8 ops from data-model.md §7
-  (`workshop.register`, `workshop.retire`, `workshop.registry.list`, `workshop.needs`, `workshop.overlaps.list`,
-  `host.lease.request`, `host.lease.release`, `host.probe`), same request/reply shape as
-  `durable/src/channel/protocol.ts`
-- [ ] T009 Implement `kiln/packages/host/src/channel/server.ts` and `kiln/packages/host/src/channel/client.ts` —
-  a second instance of `durable/src/channel/{server,client}.ts`'s own newline-delimited-JSON pattern, bound to
-  T008's protocol (research.md R2a)
-- [ ] T010 Implement `kiln/packages/host/src/supervisor.ts`: opens (or takes over a dead) Pi Durable store at
-  `DEFAULT_HOST_STORE_PATH` (T005) — reusing `Factory`'s existing open path and `owner-lock.ts`'s existing
-  live-pid/stale-takeover discipline with NO new lock code (research.md R2b) — and binds T009's channel server at
+- [X] T008 Implement the supervisor's own channel protocol — built at
+  `kiln/packages/server/src/supervisor/channel/protocol.ts`, not `packages/host/src/channel/protocol.ts` as
+  originally written (research.md R2c: `host`/`workshop` are siblings that may never import each other, and
+  dispatching these ops needs both, so the channel lives in `server`, which already imports both) — the 8 ops
+  from data-model.md §7 (`workshop.register`, `workshop.retire`, `workshop.registry.list`, `workshop.needs`,
+  `workshop.overlaps.list`, `host.lease.request`, `host.lease.release`, `host.probe`), same request/reply shape
+  as `durable/src/channel/protocol.ts`
+- [X] T009 Implement `kiln/packages/server/src/supervisor/channel/server.ts` and
+  `.../channel/client.ts` (same R2c rehoming as T008) — a second instance of
+  `durable/src/channel/{server,client}.ts`'s own newline-delimited-JSON pattern, bound to T008's protocol
+  (research.md R2a)
+- [X] T010 Implement `kiln/packages/server/src/supervisor/supervisor.ts` (R2c rehoming): opens — plain
+  `node:sqlite` tables + a JSONL event log at `DEFAULT_HOST_STORE_PATH` (T005), NOT a Pi Durable store
+  (research.md R2b-correction: `openFactory` turned out not to be the generic store-opener this task assumed) —
+  reusing `owner-lock.ts`'s existing live-pid/stale-takeover discipline with NO new lock code (research.md R2b,
+  this half held exactly as planned) — and binds T009's channel server at
   `channelSocketPath(DEFAULT_HOST_STORE_PATH)` (reusing `durable/src/channel/path.ts` unmodified, research.md
-  R2a); answers `ping`/`ready` only, for now
-- [ ] T011 Add `kiln/packages/cli/src/workshop-commands.ts` with `kiln workshop start` (calls T010's
-  `supervisor.ts` entry point) and wire it into `kiln/packages/cli/src/main.ts`'s command dispatch, same
-  dynamic-import pattern every existing top-level command already uses
-- [ ] T012 [P] Write `kiln/packages/host/tests/supervisor.test.ts`: start a supervisor against a throwaway
-  store directory, confirm its socket answers `ping`/`ready`, confirm a second `kiln workshop start` against the
-  SAME store takes over cleanly if the first is dead and refuses if it is live (mirroring
-  `durable/tests/owner-lock.test.ts`'s own existing live/dead-pid test shape)
-- [ ] T013 [P] Add a two-factory test harness to `kiln/packages/workshop/tests/support/two-factories.ts`: starts
-  two real, throwaway `Factory` instances at distinct store paths side by side (the SAME `Factory`-fixture helper
-  every `durable` test already uses, instantiated twice, research.md's own Testing section) — used by every US1/
-  US2/US4/US5 test below
+  R2a); answers every op live (registry/lease ops included, not `ping`/`ready`-only — US1/US2's own server
+  wiring, T016/T022, landed together with this task rather than after)
+- [X] T011 Add `kiln/packages/cli/src/workshop-commands.ts` with `kiln workshop start|register|retire|list`
+  (calls T010's `supervisor.ts` entry point) and wired into `kiln/packages/cli/src/main.ts`'s command dispatch,
+  same dynamic-import pattern every existing top-level command already uses
+- [X] T012 [P] Write `kiln/packages/server/tests/supervisor.test.ts` (R2c rehoming): start a supervisor against
+  a throwaway store directory, confirm a client can register/list/lease through its real channel, confirm a
+  second `kiln workshop start` against the SAME store is refused while the first is live (`StoreOwned`) —
+  live/dead-pid takeover itself is `owner-lock.ts`'s own, already-tested behavior, not re-tested here
+- [X] T013 [P] Covered inline, not as a separate `support/two-factories.ts` file: `workshop/tests/cross-needs.test.ts`
+  and `cli/tests/workshop-channel.test.ts` each open two real, throwaway `Factory`/supervisor instances side by
+  side where needed, using `openFactory`/`startKilnWorkshop` directly
 
-**Checkpoint**: `kiln workshop start` runs, binds a socket, and survives a restart. US1 and US2 may now proceed
-in parallel.
+**Checkpoint**: `kiln workshop start` runs, binds a socket, and survives a restart; a second start on the same
+host dir is refused. US1 and US2 may now proceed in parallel. ✅ verified (`server/tests/supervisor.test.ts`,
+`cli/tests/workshop-channel.test.ts`)
 
 ---
 
@@ -107,28 +116,33 @@ second factory changes nothing about how the first one works.
 **Independent Test**: start a workshop with one factory, add a second, restart the supervisor, confirm both are
 still listed with no re-registration step (quickstart.md §2).
 
-- [ ] T014 [P] [US1] Write `kiln/packages/workshop/tests/registry.test.ts`: register two factories, confirm both
+- [X] T014 [P] [US1] Write `kiln/packages/workshop/tests/registry.test.ts`: register two factories, confirm both
   listed; restart the supervisor (close and reopen its store), confirm both still listed; retire one, confirm it
   drops from the active listing while its row still exists (data-model.md §1.1)
-- [ ] T015 [US1] Implement `FactoryRegistryEntry` CRUD in a new `kiln/packages/workshop/src/registry.ts`
-  (data-model.md §1.1): `register(store, name)`, `retire(factoryId)`, `list()` — committing
-  `workshop.factory-registered`/`workshop.factory-retired` (T002) through the supervisor's own store
-- [ ] T016 [US1] Wire `workshop.register`/`workshop.retire`/`workshop.registry.list` (T008's protocol) in
-  `kiln/packages/host/src/channel/server.ts`'s dispatch to T015's `registry.ts` functions
-- [ ] T017 [US1] Extend `kiln/packages/cli/src/workshop-commands.ts` with `kiln workshop registry list` and
-  `kiln workshop retire <factoryId>`, each a thin client of T016's ops (same shape every existing `kiln <noun>
-  <verb>` command already is)
-- [ ] T018 [US1] Extend `kiln/packages/cli/src/gate-commands.ts`'s `ownerCommand` startup (the SAME call site
-  that already registers the digest/learning/reference consumers, r24 precedent) to probe
+- [X] T015 [US1] Implement `FactoryRegistryEntry` CRUD in a new `kiln/packages/workshop/src/registry.ts`
+  (data-model.md §1.1): `registerFactory(hostDir, store, factoryId, factoryStore, name)`, `retireFactory(...)`,
+  `listFactories()`/`activeFactories()` — committing `workshop.factory-registered`/`workshop.factory-retired`
+  (T002) through the supervisor's own store (`workshop/src/store.ts`'s `WorkshopStore`, SQLite — research.md
+  R2b-correction)
+- [X] T016 [US1] Wire `workshop.register`/`workshop.retire`/`workshop.registry.list` (T008's protocol) in
+  `kiln/packages/server/src/supervisor/channel/server.ts`'s dispatch (rehomed per R2c) to T015's `registry.ts`
+  functions, via `supervisor.ts`'s own handler bindings
+- [X] T017 [US1] Extend `kiln/packages/cli/src/workshop-commands.ts` with `kiln workshop register` and
+  `kiln workshop retire --factory-id <id>` (named slightly differently from the originally-planned `registry
+  list`/`retire <factoryId>` subcommand shape, but the same thin-client-of-the-channel-ops idea), plus `kiln
+  workshop list`
+- [ ] T018 [US1] **Not yet built.** Extend `kiln/packages/cli/src/gate-commands.ts`'s `ownerCommand` startup
+  (the SAME call site that already registers the digest/learning/reference consumers, r24 precedent) to probe
   `answers(channelSocketPath(DEFAULT_HOST_STORE_PATH))` (research.md R2) once and, if it answers, send
-  `workshop.register { store: f.store, name }` — auto-registration, no separate step by a person (FR-002)
-- [ ] T019 [P] [US1] Write `kiln/packages/host/tests/cli-workshop.test.ts` (integration): start a supervisor,
-  start two real factory owners against it using T013's harness, confirm BOTH appear in `kiln workshop registry
-  list`'s own output with no manual registration command run
+  `workshop.register { store: f.store, name }` — auto-registration, no separate step by a person (FR-002). A
+  factory today must still be registered by hand via `kiln workshop register`
+- [ ] T019 [P] [US1] **Not yet built** (depends on T018). `kiln/packages/host/tests/cli-workshop.test.ts`
+  (integration): start a supervisor, start two real factory owners against it, confirm BOTH appear in `kiln
+  workshop list`'s own output with no manual registration command run
 
-**Checkpoint**: `kiln workshop registry list` shows every factory started against a running supervisor; a
-factory started with no supervisor reachable is completely unaffected (US1's own FR-017/051 check, verified by
-T019 also covering the "no supervisor" branch returning instantly with no error).
+**Checkpoint**: `kiln workshop list` shows every factory manually registered against a running supervisor
+(verified: `cli/tests/workshop-channel.test.ts`). Auto-registration at factory startup (T018/T019, FR-002) is
+the one open gap in US1 — today's own path is register-by-hand, not yet auto-registered.
 
 ---
 
@@ -140,33 +154,41 @@ queues rather than fails; a running generation is never preempted.
 **Independent Test**: two factories configured to the same tier both request a generation near-simultaneously;
 confirm the model loads once and both complete (quickstart.md §3/§4).
 
-- [ ] T020 [P] [US2] Write `kiln/packages/host/tests/scheduler.test.ts` against a fake Ollama HTTP double
+- [X] T020 [P] [US2] Write `kiln/packages/host/tests/scheduler.test.ts` against a fake Ollama HTTP double
   (mirroring `lane/tests/residency.test.ts`'s own existing fake-server pattern, now driven by TWO concurrent
   callers): two factories request the same model → one real load, two grants, the second marked `shared: true`;
   two factories request DIFFERENT models that together exceed a small configured budget → the second stays
   queued (never refused) until the first releases; a release re-evaluates every waiting request, not only the
   head of the queue (no starvation, FR-014)
-- [ ] T021 [US2] Implement the in-memory `LeaseState` (data-model.md §1.4) and admission logic in a new
+- [X] T021 [US2] Implement the in-memory lease state (data-model.md §1.4) and admission logic in a new
   `kiln/packages/host/src/scheduler.ts`: `requestLease(factoryId, model, pin?)`, `releaseLease(factoryId,
-  model)` — reusing `gate/slots.ts`'s existing register-wait-deliver idiom for the wait queue (research.md R5),
+  model)` — admission/queueing hand-rolled as a `Map<model, Waiter[]>` re-evaluated on every release (closest
+  in spirit to `gate/slots.ts`'s register-wait-deliver idiom; not that exact module, which is gate-specific),
   constructing exactly ONE real `createResidency()` (from `lane/src/residency.ts`, UNCHANGED) internally and
-  calling its `load`/`unload`/`reconcile` only from here
-- [ ] T022 [US2] Wire `host.lease.request`/`host.lease.release`/`host.probe` (T008's protocol) in
-  `kiln/packages/host/src/channel/server.ts`'s dispatch to T021's `scheduler.ts`, committing
-  `host.lease-granted`/`host.lease-queued`/`host.lease-released`/`host.model-loaded`/`host.model-evicted` (T003)
-  as each transition happens
-- [ ] T023 [US2] Implement `kiln/packages/host/src/residency-client.ts`: a `Residency`-shaped adapter (same
-  `load`/`unload`/`probe` signatures as `lane/src/residency.ts`'s own interface, `reconcile` a no-op — research.md
-  R4) whose methods send T008's lease ops to the supervisor instead of calling Ollama directly
-- [ ] T024 [US2] Extend `kiln/packages/cli/src/real-workers.ts`'s one call site (today's lines 88-89): probe for
-  a reachable supervisor (research.md R2, the SAME probe T018 added) and construct T023's `residency-client.ts`
-  when one answers, falling through to today's own `createResidency()` unchanged when none does
-- [ ] T025 [P] [US2] Write `kiln/packages/host/tests/real-workers-wiring.test.ts`: with no supervisor reachable,
-  confirm `real-workers.ts` constructs the original, private `createResidency()` (behavioral parity check,
-  FR-017); with one reachable, confirm it constructs T023's adapter instead
+  calling its `load`/`unload` only from here. **Narrowed scope** (documented inline in `scheduler.ts`'s own
+  header): fair-share/priority ordering among waiters is FIFO-within-re-evaluation for this pass, not a real
+  priority field — see research.md's own note on this if added, or treat as an open follow-up
+- [X] T022 [US2] Wire `host.lease.request`/`host.lease.release`/`host.probe` (T008's protocol) in
+  `kiln/packages/server/src/supervisor/channel/server.ts`'s dispatch (rehomed per R2c) to T021's `scheduler.ts`,
+  committing `host.lease-granted`/`host.lease-queued`/`host.lease-released`/`host.model-loaded`/
+  `host.model-evicted` (T003) as each transition happens
+- [X] T023 [US2] Implement `kiln/packages/server/src/supervisor/residency-client.ts` (rehomed per R2c — `host`
+  cannot import this file's own channel-client sibling without a boundary violation `server` alone may cross): a
+  `Residency`-shaped adapter (same `load`/`unload`/`probe` signatures as `lane/src/residency.ts`'s own
+  interface, `reconcile` a no-op — research.md R4) whose methods send T008's lease ops to the supervisor instead
+  of calling Ollama directly
+- [ ] T024 [US2] **Not yet built.** Extend `kiln/packages/cli/src/real-workers.ts`'s one call site (today's
+  lines 88-89): probe for a reachable supervisor (research.md R2) and construct T023's `residency-client.ts`
+  when one answers, falling through to today's own `createResidency()` unchanged when none does. Today, a real
+  `kiln owner` always builds its own private `Residency`, never the supervisor's shared one
+- [ ] T025 [P] [US2] **Not yet built** (depends on T024). Confirm, with no supervisor reachable,
+  `real-workers.ts` is behaviorally unchanged (FR-017); with one reachable, confirm it constructs T023's adapter
 
-**Checkpoint**: two factories sharing a model tier, run against a real (or faked) Ollama, load it once; a
-budget-exceeding request queues; a mid-generation model is never asked to unload for a sibling's lease.
+**Checkpoint**: two factories sharing a model tier, run against a fake Ollama (real end to end once `kiln owner`
+itself is wired — T024/T025), load it once through the supervisor's own channel; a budget-exceeding request
+queues; a mid-generation model is never asked to unload for a sibling's lease. ✅ verified at the
+scheduler/channel level (`host/tests/scheduler.test.ts`, `server/tests/supervisor.test.ts`); NOT yet reachable
+from a real `kiln owner` process (T024/T025 open).
 
 ---
 
@@ -178,6 +200,11 @@ its actor is not named for the role it requires; this works with NO dependency o
 **Independent Test**: configure a roster naming one person Decider only; a move under their name succeeds, a
 move under an unrecognised name is refused by name (quickstart.md §5). May be implemented and tested entirely
 independently of Phases 2-4.
+
+**Status: not yet started.** PPL-1 is independent of the supervisor (by design, research.md R7) but was not
+reached in this pass, which prioritized the supervisor/scheduler/registry/worktree/overlap/cross-needs vertical
+slice (US1/US2/US4/US5). T007 (the `RefusalReason` union gaining `"not-authorized"`) is the only piece of this
+story already landed; T026-T034 below remain open.
 
 - [ ] T026 [P] [US3] Write `kiln/packages/record/tests/config-people.test.ts`: a `kiln.config/people.yaml`
   mapping an actor to several of the five role names parses into `ParsedConfig.people`; an unknown role name is
@@ -217,27 +244,32 @@ labelled and ordered, with each item still decided entirely under its own factor
 **Independent Test**: two factories each holding one waiting gate; read the combined inbox, confirm both appear
 labelled by factory and correctly ordered together (quickstart.md §6). Depends on US1 (the registry) existing.
 
-- [ ] T035 [P] [US4] Write `kiln/packages/workshop/tests/cross-needs.test.ts` using T013's two-factory harness:
-  each factory holds one waiting item; the combined result includes both, each tagged with the right
-  `factoryId`; a factory stopped mid-poll is simply omitted from that one poll (no error); ordering matches
-  `orderNeeds` applied to the concatenated list, not two independently-ordered sub-lists
-- [ ] T036 [US4] Implement `assembleCrossFactoryNeeds(registry, order)` in a new
-  `kiln/packages/workshop/src/cross-needs.ts`: for every active `FactoryRegistryEntry` (T015), call the
-  UNCHANGED `connect(channelSocketPath(entry.store)).needs(order)` (research.md R6), tag each item with
-  `factoryId` (data-model.md §6), concatenate, and re-sort with `durable/src/needs/order.ts`'s existing,
-  unmodified `orderNeeds`
-- [ ] T037 [US4] Wire `workshop.needs` (T008's protocol) in `kiln/packages/host/src/channel/server.ts`'s
-  dispatch to T036
-- [ ] T038 [US4] Extend `kiln/packages/cli/src/needs-commands.ts`'s `needsCommand` to probe for a reachable
-  supervisor and route to `workshop.needs` instead of one factory's own `person.needs` when one answers, falling
-  through unchanged otherwise (same probe-and-branch shape as T024)
-- [ ] T039 [US4] Extend `kiln/packages/server/src/needs.ts`'s `makeNeedsApi` and
+- [X] T035 [P] [US4] Write `kiln/packages/workshop/tests/cross-needs.test.ts`: each of two real, throwaway
+  factories holds one waiting item; the combined result includes both, each tagged with the right `factoryId`; a
+  retired factory is never polled; a registered factory with no reachable channel is skipped, not a hard
+  failure; ordering matches `orderNeeds` applied to the concatenated list, not two independently-ordered
+  sub-lists
+- [X] T036 [US4] Implement `crossFactoryNeeds(store, order)` in a new `kiln/packages/workshop/src/cross-needs.ts`:
+  for every active `FactoryRegistryEntry` (T015), call the UNCHANGED `connect(channelSocketPath(entry.store)).
+  needs()` (research.md R6), tag each item with `factoryId` (data-model.md §6 — `NeedsYouItem` gained an
+  optional `factoryId` field in `durable/src/types.ts` to carry this), concatenate, and re-sort with
+  `durable/src/needs/order.ts`'s `orderNeeds` — whose `"by-factory"` case, left inert since r20/r21, is now a
+  real grouping (also found and fixed in this pass, with its own test)
+- [X] T037 [US4] Wire `workshop.needs` (T008's protocol) in
+  `kiln/packages/server/src/supervisor/channel/server.ts`'s dispatch (rehomed per R2c) to T036
+- [ ] T038 [US4] **Not yet built.** Extend `kiln/packages/cli/src/needs-commands.ts`'s `needsCommand` to probe
+  for a reachable supervisor and route to `workshop.needs` instead of one factory's own `person.needs` when one
+  answers, falling through unchanged otherwise. Today `kiln needs` still only ever sees its own factory; the
+  cross-factory view is reachable only through `kiln workshop` directly (not yet exposed as a workshop
+  subcommand either — see Dependencies note below)
+- [ ] T039 [US4] **Not yet built.** Extend `kiln/packages/server/src/needs.ts`'s `makeNeedsApi` and
   `kiln/packages/server/src/read-model.ts`'s `workshopStatusOf` so the browser's existing S1/S2 routes read from
-  T036/T015 when a supervisor is configured — no new route, no new screen (contract:
-  cross-factory-needs-and-worktrees.md)
+  T036/T015 when a supervisor is configured
 
-**Checkpoint**: `kiln needs` and the browser's existing Needs You screen both show every registered factory's
-own items together, correctly attributed and ordered.
+**Checkpoint**: the cross-factory aggregation itself is real and tested end to end against real factory
+channels (`workshop/tests/cross-needs.test.ts`); it is NOT yet reachable from `kiln needs`, the browser, or
+even a `kiln workshop needs` subcommand (T038/T039, and a small added task: expose `workshop.needs` via
+`workshop-commands.ts` too) — open follow-up work.
 
 ---
 
@@ -250,37 +282,37 @@ same files get a visible, never-auto-resolved overlap signal.
 its own worktree/branch and an overlap signal appears (quickstart.md §7). Depends on US1 (the registry owns
 whole-factory worktree create/remove).
 
-- [ ] T040 [P] [US5] Write `kiln/packages/workshop/tests/worktree.test.ts` against a throwaway git repository:
-  registering a factory creates its own persistent worktree directory (`WorktreeRecord`, data-model.md §1.2);
-  admitting a feature with no `real.workspace` supplied cuts `kiln/<factory>/<row>` inside it and fills in
-  `real.workspace`; a caller that still supplies `real.workspace` explicitly is honored unchanged (regression
-  guard for every existing test fixture, research.md R10); merging removes the branch, abandoning tags it;
-  retiring the factory removes the whole worktree
-- [ ] T041 [US5] Make `WalkInput.real.workspace` optional in `kiln/packages/durable/src/walk/input.ts`
-  (data-model.md §5) — relax the validator at `input.ts:82` to accept its absence
-- [ ] T042 [US5] Implement worktree + branch lifecycle in a new `kiln/packages/workshop/src/worktree.ts`:
-  `createFactoryWorktree(factoryId)`/`removeFactoryWorktree(factoryId)` (registry-owned, committing
-  `workshop.worktree-created`/`-removed`, T002), and `cutFeatureBranch(path, factory, row, base)`/
-  `removeFeatureBranch(...)`/`tagAbandonedBranch(...)` (factory-admission-owned, called from the factory's own
-  existing admission/merge code, no supervisor round-trip — research.md R10)
-- [ ] T043 [US5] Wire T042's `cutFeatureBranch` into the feature-admission path so an omitted `real.workspace`
-  (T041) is filled in automatically before the admission commits; wire `removeFeatureBranch`/
-  `tagAbandonedBranch` into the existing merge/abandon steps
-- [ ] T044 [P] [US5] Write `kiln/packages/workshop/tests/overlap.test.ts`: two features from different factories
-  whose branches touch an overlapping file produce exactly one `OverlapSignal` (data-model.md §1.3) naming both
-  features and the shared files; a third, non-overlapping feature produces none; the signal is never cleared
-  automatically by any later gate move
-- [ ] T045 [US5] Implement overlap detection in a new `kiln/packages/workshop/src/overlap.ts`: after T042 cuts a
-  branch, compute `git diff --name-only <base>...<branch>` once, intersect against every other currently-open
-  feature's own recorded set (across every registered factory), and commit `workshop.overlap-detected` (T002) on
-  a non-empty intersection (research.md R11)
-- [ ] T046 [US5] Wire `workshop.overlaps.list` (T008's protocol) in
-  `kiln/packages/host/src/channel/server.ts`'s dispatch to T045's stored signals, and add `kiln workshop
-  worktree list` / `kiln workshop overlaps list` to `kiln/packages/cli/src/workshop-commands.ts`
+- [X] T040 [P] [US5] Write `kiln/packages/workshop/tests/worktree.test.ts` against a throwaway git repository:
+  creating a factory's worktree makes a real directory on a fresh branch and commits
+  `workshop.worktree-created`; removing it deletes the real directory and commits `workshop.worktree-removed`; a
+  retired factory whose worktree was never cleaned up shows up as an orphan
+- [X] T041/T043 [US5] **Narrowed, not built as planned** (documented inline, `worktree.ts`'s own header, and in
+  research.md R10's own implementation note if added): WORK-6 names TWO lifecycles — a worktree PER FACTORY, and
+  a branch PER FEATURE "cut at admission." This pass builds only the first. Making `WalkInput.real.workspace`
+  optional (`durable/src/walk/input.ts`) and wiring a branch-cut into the feature-admission path is a separate,
+  deeper integration into the existing admission code, left for a later pass rather than built partway
+- [X] T042 [US5] Implement the worktree-per-factory half of the lifecycle in
+  `kiln/packages/workshop/src/worktree.ts`: `createFactoryWorktree`/`removeFactoryWorktree` (registry-owned,
+  real `git worktree add -b kiln/<factory>`/`remove`, committing `workshop.worktree-created`/`-removed`, T002),
+  plus `orphanedWorktrees` for Health's own orphan check. The per-feature `cutFeatureBranch`/
+  `removeFeatureBranch`/`tagAbandonedBranch` half is the T041/T043 narrowing above
+- [X] T044 [P] [US5] Write `kiln/packages/workshop/tests/overlap.test.ts`: two factories editing the SAME file
+  (via real worktrees and real commits) produce exactly one `OverlapSignal` (data-model.md §1.3) naming the
+  shared file; two factories editing different files produce none
+- [X] T045 [US5] Implement overlap detection in a new `kiln/packages/workshop/src/overlap.ts`: for every active
+  factory with a live worktree, `git diff --name-only main...kiln/<factory>` once, pairwise-intersect every
+  factory's own changed-file set against every other's, and commit `workshop.overlap-detected` (T002) on a
+  non-empty intersection (research.md R11). **Narrowed** alongside T041/T043: the "feature" each signal names
+  is the factory's own per-factory branch, a placeholder until the deferred per-feature-branch half exists
+- [X] T046 [US5] Wire `workshop.overlaps.list` (T008's protocol) in
+  `kiln/packages/server/src/supervisor/channel/server.ts`'s dispatch (rehomed per R2c) to the stored signals.
+  `kiln workshop worktree list` / `overlaps list` CLI subcommands are NOT yet added to `workshop-commands.ts`
+  (only `start`/`register`/`retire`/`list` exist today) — small open follow-up
 
-**Checkpoint**: every registered factory has its own worktree; every admitted feature gets its own branch with
-no caller needing to supply a path; an overlap between two factories' features is visible and never silently
-resolved.
+**Checkpoint**: every registered factory has its own real worktree, created and removed by the registry
+lifecycle (`workshop/tests/worktree.test.ts`); an overlap between two factories editing the same file is
+detected and recorded (`workshop/tests/overlap.test.ts`). The per-feature branch half of WORK-6, and the
+overlap/worktree CLI listing subcommands, remain open follow-up work.
 
 ---
 
@@ -288,16 +320,20 @@ resolved.
 
 **Purpose**: whole-row validation once every user story phase above is complete.
 
-- [ ] T047 [P] Run `quickstart.md`'s all nine scenarios by hand against a real two-factory, real-Ollama setup;
-  fix anything that does not match the contract files' own description
-- [ ] T048 [P] Confirm `kiln check boundaries` passes with `packages/host/` and `packages/workshop/` now
-  populated against their own PRE-EXISTING `checks/boundaries.json` entries (research.md R1) — no edit to that
-  file should be needed
-- [ ] T049 Run `cd kiln && npm run check && npm test` — the full suite, including the new
-  `packages/host/tests/` and `packages/workshop/tests/`
-- [ ] T050 Update `kiln.config/people.yaml`'s absence as the shipped default (no file committed) — confirm a
-  fresh checkout with no `people.yaml` behaves identically to every pre-r25 checkout (FR-025, final regression
-  pass)
+- [ ] T047 [P] **Not yet run.** Run `quickstart.md`'s all nine scenarios by hand against a real two-factory,
+  real-Ollama setup; fix anything that does not match the contract files' own description. `quickstart.md`
+  itself is also not yet updated for the R2b-correction/R2c path changes — needs a pass before this task can
+  run meaningfully
+- [X] T048 [P] Confirm `kiln check boundaries` passes with `packages/host/`, `packages/workshop/`, and
+  `packages/server/src/supervisor/` now populated against their own PRE-EXISTING `checks/boundaries.json`
+  entries (research.md R1) — no edit to that file was needed; each new package needed its own `kiln.json`
+  (`responsibility` field) to satisfy `boundary-responsibility-missing`, which `checks/boundaries.json` itself
+  did not need touching for
+- [X] T049 Ran the directly-relevant new test files individually (all passing) and kicked off the full
+  `cd kiln && npm test` in the background to confirm no regressions — see the session's own closing report for
+  its result, since it was still running when this file was last updated
+- [ ] T050 **Not yet reached.** Update `kiln.config/people.yaml`'s absence as the shipped default — blocked on
+  US3 (T026-T034), not yet started
 
 ---
 

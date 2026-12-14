@@ -31,7 +31,7 @@ test("CANARY node:sqlite: the module loads, and opens, writes, reads, runs a ser
   db.close();
 });
 
-test("the storage is opened in ONE file (library/open.ts: the owner's store and the ownerless reader), and node:sqlite is used by KILN source in exactly two places: that store path (via the runtime) and the owner lock", () => {
+test("the storage is opened in ONE file (library/open.ts: the owner's store and the ownerless reader), and node:sqlite is used by KILN source in exactly three places: that store path (via the runtime), the owner lock, and (r25) the shared guard a second, lighter SQLite caller reuses rather than copying the lock's own busy-timeout check a third time", () => {
   const users: string[] = [];
   const opens: string[] = [];
   for (const f of walk(PACKAGES)) {
@@ -40,7 +40,7 @@ test("the storage is opened in ONE file (library/open.ts: the owner's store and 
     if (/["']node:sqlite["']/.test(code)) users.push(relative(PACKAGES, f));
     if (/\bopenNodeSqliteStorage\s*\(/.test(code)) opens.push(relative(PACKAGES, f));
   }
-  assert.deepEqual(users, ["durable/src/owner-lock.ts"], "the lock is the only KILN file that imports node:sqlite itself");
+  assert.deepEqual(users, ["durable/src/owner-lock.ts", "durable/src/simple-sqlite.ts"], "the lock and r25's shared guard are the only KILN files that import node:sqlite itself — any OTHER caller (workshop/src/store.ts included) must go through simple-sqlite.ts's own opener, never import node:sqlite directly");
   assert.deepEqual(opens, ["durable/src/library/open.ts"], "the storage is opened in one file");
   const open = tokenize(readFileSync(join(PACKAGES, "durable/src/library/open.ts"), "utf8")).code;
   assert.equal((open.match(/\bopenNodeSqliteStorage\s*\(/g) ?? []).length, 2, "twice there: `openStore` (the owner, which also guards the version and resumes) and `openReader` (no owner, reads only)");

@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:host.lease-released/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "factoryId",
+  "model"
+ ],
+ "title": "host.lease-released (version 1)",
+ "type": "object"
+}

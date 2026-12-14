@@ -42,3 +42,7 @@ knowledge/factory/
 
 # r24: the workshop wiki is a second, separate self-contained git repository, sibling to the factory vault.
 knowledge/workshop/
+
+# r25: the workshop supervisor's own store (plain SQLite + a JSONL event log, never a second Pi Durable
+# store — research.md R2b-correction) — sibling to a factory's own kiln.config/ store, never nested in it.
+kiln.host/
