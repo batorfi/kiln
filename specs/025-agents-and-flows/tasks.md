@@ -191,26 +191,45 @@ it; the try-run changes nothing about the feature it replays.
 **Independent Test**: bump a judge role's version; attempt it before a try-run exists (refused); run a try-run;
 attempt again (succeeds); confirm the replayed feature's own record is unchanged (quickstart.md §5).
 
-- [ ] T025 [P] [US3] Write `kiln/packages/cli/tests/gate-try-command.test.ts`: `kiln gates try <gate> --on
-  <feature>` against a real, throwaway feature replays the author/judge conversation and prints the ten-part
-  brief; the feature's own record shows zero new events afterward (FR-032, SC-004); trying a gate the feature
-  never actually crossed still runs (FR-033); trying a built-in and an added gate both work identically
-- [ ] T026 [US3] Implement `kiln/packages/cli/src/gate-try-commands.ts`: opens the named feature's store
-  READ-ONLY, builds its state at the named gate's point, drives `workers/src/conversation.ts`'s existing
-  conversation machinery against an in-memory `Services` projection, and commits one `agent.try_run` event
-  (T004) to the workshop's own store (r25's `kiln.host/`) — never the feature's (contracts/judge-try-runs.md)
-- [ ] T027 [P] [US3] Write `kiln/packages/record/tests/judge-version-try-run-gate.test.ts`: bumping a judge
-  role's version with no prior `agent.try_run` for it is refused by `kiln check config --apply`; a producer
-  role's version bump is unaffected; after a try-run exists for that version, the same bump succeeds
-- [ ] T028 [US3] Extend `kiln/packages/cli/src/config-commands.ts`'s existing all-or-nothing `--apply`
-  pre-check with the new rule: a JUDGE or team-shared role's version bump requires at least one matching
-  `agent.try_run` on record (research.md R8) — read from the workshop's own store when one is configured,
-  skipped entirely when none is (the same "absent means off" discipline r25's own roster check already uses)
-- [ ] T029 [US3] Wire `kiln gates try` into `kiln/packages/cli/src/main.ts`'s command dispatch, the same
-  dynamic-import pattern every existing top-level command already uses
+- [ ] T025 [P] [US3] **DEFERRED** — Write `kiln/packages/cli/tests/gate-try-command.test.ts`: `kiln gates try
+  <gate> --on <feature>` against a real, throwaway feature replays the author/judge conversation and prints
+  the ten-part brief; the feature's own record shows zero new events afterward (FR-032, SC-004); trying a
+  gate the feature never actually crossed still runs (FR-033); trying a built-in and an added gate both work
+  identically
+- [ ] T026 [US3] **DEFERRED** — Implement `kiln/packages/cli/src/gate-try-commands.ts`: opens the named
+  feature's store READ-ONLY, builds its state at the named gate's point, drives `workers/src/
+  conversation.ts`'s existing conversation machinery against an in-memory `Services` projection, and commits
+  one `agent.try-run` event (T004) to the workshop's own store (r25's `kiln.host/`) — never the feature's
+  (contracts/judge-try-runs.md)
 
-**Checkpoint**: a judge version cannot apply without a prior try-run; a try-run changes nothing about the
-feature it replays.
+  **Finding, decided with the user mid-implementation**: a genuinely meaningful try-run needs more than
+  event-log replay. A judge role's own declared tools (confirmed directly: `kiln.config/agents/code-
+  reviewer.md` declares `tools: [read-file, submit-verdict]`) read REAL FILES from the conversation's
+  `workspace` — `conversation.ts`'s own `buildMessages` sends the model only "Complete this step" plus
+  artifact-ref pointers; the model's tools fetch actual content from disk. `kiln.gate`/`kiln.brief`
+  documents persist after settlement and ARE readable directly (`assembleBrief` only refuses by its own
+  choice, not because the documents are gone), so the HISTORICAL BRIEF CONTENT is recoverable — but
+  reconstructing the WORKSPACE a past gate's judge would have read from (which git commit, checked out
+  where) is real git-level state reconstruction, not something this pass has researched. A try-run built
+  without it would hand the judge an empty workspace and produce a degraded or meaningless verdict — actively
+  misleading for a mechanism CFG-7 frames as safety-critical ("a judge instruction change applies only after
+  a try-run"). Given the parallel to T020's walk-engine finding, the user chose to defer rather than ship a
+  narrower, workspace-less version or research the reconstruction mid-pass.
+
+- [ ] T027 [P] [US3] **DEFERRED** (depends on T026) — Write `kiln/packages/record/tests/judge-version-try-
+  run-gate.test.ts`: bumping a judge role's version with no prior `agent.try-run` for it is refused by `kiln
+  check config --apply`; a producer role's version bump is unaffected; after a try-run exists for that
+  version, the same bump succeeds
+- [ ] T028 [US3] **DEFERRED** (depends on T026) — Extend `kiln/packages/cli/src/config-commands.ts`'s
+  existing all-or-nothing `--apply` pre-check with the new rule: a JUDGE or team-shared role's version bump
+  requires at least one matching `agent.try-run` on record (research.md R8) — read from the workshop's own
+  store when one is configured, skipped entirely when none is (the same "absent means off" discipline r25's
+  own roster check already uses)
+- [ ] T029 [US3] **DEFERRED** (depends on T026) — Wire `kiln gates try` into `kiln/packages/cli/src/
+  main.ts`'s command dispatch, the same dynamic-import pattern every existing top-level command already uses
+
+**Checkpoint**: deferred — see the T026 finding above. `agent.try-run` (T004) exists in the catalog with no
+emitter yet; `kiln check record`'s one `catalog-dead-type` fault is the visible, expected consequence.
 
 ---
 
@@ -222,20 +241,23 @@ role's own detail view, without the CLI.
 **Independent Test**: open the Agents screen; confirm every role and its version history appear; launch a
 try-run from a judge role's detail view and confirm the same result the CLI would show (quickstart.md §6).
 
-- [ ] T030 [P] [US4] Write `kiln/packages/server/tests/agents.test.ts`: the read model lists every configured
-  role with kind/version/tier; a role's detail view lists every prior version, marked whether a try-run exists
-  for it; an unconfigured workshop returns an explained empty state, never an error
-- [ ] T031 [US4] Implement `kiln/packages/server/src/agents.ts` (data-model.md §5): builds the read model from
-  `kiln.config/agents/*.md`'s existing parse plus recorded `agent.version-changed`/`agent.try_run` events,
-  mirroring `server/src/needs.ts`'s own shape exactly
-- [ ] T032 [US4] Register the new route on `kiln/packages/server/src/http.ts`'s existing flat route map
-- [ ] T033 [US4] Add one `<section aria-label="Agents">` to `kiln/packages/web/public/index.html` (research.md
-  R10): a role table, a per-role version-history detail view, and — on a judge role's detail view only — a
-  control that calls `kiln gates try` (T026/T029) against a feature the person picks and shows its result in
-  the same screen; re-fetched only on a `config.changed`/`agent.version-changed`/`agent.try_run` event, the same
-  "never poll" rule S2's own client-side code already follows
+- [ ] T030 [P] [US4] **DEFERRED** (depends on T026) — Write `kiln/packages/server/tests/agents.test.ts`: the
+  read model lists every configured role with kind/version/tier; a role's detail view lists every prior
+  version, marked whether a try-run exists for it; an unconfigured workshop returns an explained empty state,
+  never an error
+- [ ] T031 [US4] **DEFERRED** (depends on T026) — Implement `kiln/packages/server/src/agents.ts` (data-
+  model.md §5): builds the read model from `kiln.config/agents/*.md`'s existing parse plus recorded `agent.
+  version-changed`/`agent.try-run` events, mirroring `server/src/needs.ts`'s own shape exactly
+- [ ] T032 [US4] **DEFERRED** (depends on T026, T031) — Register the new route on `kiln/packages/server/src/
+  http.ts`'s existing flat route map
+- [ ] T033 [US4] **DEFERRED** (depends on T026, T029) — Add one `<section aria-label="Agents">` to `kiln/
+  packages/web/public/index.html` (research.md R10): a role table, a per-role version-history detail view,
+  and — on a judge role's detail view only — a control that calls `kiln gates try` (T026/T029) against a
+  feature the person picks and shows its result in the same screen; re-fetched only on a `config.changed`/
+  `agent.version-changed`/`agent.try-run` event, the same "never poll" rule S2's own client-side code already
+  follows
 
-**Checkpoint**: every acceptance scenario of US4 passes against a real `kiln.config/agents/` tree.
+**Checkpoint**: deferred along with US3 (T025-T029), which it depends on directly.
 
 ---
 
@@ -243,12 +265,38 @@ try-run from a judge role's detail view and confirm the same result the CLI woul
 
 **Purpose**: whole-row validation once every user story phase above is complete.
 
-- [ ] T034 [P] Run `quickstart.md`'s six scenarios by hand against a real factory with a populated
-  `kiln.config/agents/` directory; fix anything that does not match the contract files' own description
-- [ ] T035 [P] Confirm `kiln check boundaries` and `kiln check network` still pass with every new file in
-  place — no new package is added this row, so no new boundary or allowlist entry is expected; this task
-  confirms the Constitution Check's own "no violation" holds in practice, not only on paper
-- [ ] T036 Run the full `kiln` test suite; fix any regression before this row is considered done
+- [ ] T034 [P] **DEFERRED** — Run `quickstart.md`'s six scenarios by hand against a real factory with a
+  populated `kiln.config/agents/` directory; scenarios 1-2 (US1) and parts of 3-4 (US2's gate-open-time half)
+  can be run now against what exists; scenarios depending on US2's walk-engine half or US3/US4 cannot, until
+  those land
+- [X] T035 [P] Confirm `kiln check boundaries` and `kiln check network` still pass with every new file in
+  place — confirmed: `boundaries` passes unchanged; `network` needed (and got) one new allowlist entry for
+  `record/src/config/diff-facts.ts` (the same git-shelling precedent as r23/r24/r25's own entries)
+- [ ] T036 **PARTIAL** — Ran the full `kiln` test suite: everything green except one known, expected gap
+  (`catalog-dead-type` for `agent.try-run`, pending T026) and two pre-existing, unrelated failures verified
+  present on the clean tree before this row (`director/src/questions.ts` reaching into `#durable/library/
+  open.ts`'s facade, and `channel.test.ts`'s related module-count check) — not introduced by this row, not
+  fixed by it either.
+
+---
+
+## Status at the end of this implementation pass (decided with the user, not a silent stop)
+
+**Done and tested**: Phase 1 (Setup), Phase 2 (Foundational), Phase 3 (US1 — `kiln check flow`/`kiln check
+config` for added gates and custom flows, complete), and the gate-open-time half of Phase 4 (US2 —
+`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`).
+
+**Deferred, each with a concrete, code-grounded finding above, not a guess**:
+- Phase 4's other half (T020-T024): the walk ENGINE (`durable/src/walk/walk.ts`) itself driving gate
+  ordering/triage/applicability off a per-feature custom flow — `walk.ts` hardcodes `flowOf("v2")` at every
+  internal call site today.
+- Phase 5 (US3, T025-T029): a genuinely meaningful try-run needs real git-workspace reconstruction for a
+  past feature's gate, which this pass has not researched — a judge's own tools read real files, not just
+  the recorded brief.
+- Phase 6 (US4, T030-T033) and the remainder of Phase 7: downstream of the above two.
+
+Each deferred item is a candidate for its own, focused follow-up pass rather than a rushed continuation of
+this one.
 
 ---
 
