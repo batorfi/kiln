@@ -4,10 +4,10 @@
 // commit resolved: it means durable.
 import { KEY_MAX, refused, type FeatureMove, type GateId, type Key, type Move, type MoveRecord, type Outcome } from "../types.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
-import { flowOf } from "#contracts/flow/index.ts";
 import { isActor } from "#contracts/events/grammar.ts";
 import type { Services } from "../services.ts";
 import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
+import { flowOfGate } from "./flow.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 
 // Equal means equal in EVERY field the record holds (r14: the note, the target and the admission decisions too) — compared as canonical JSON, so key order never matters.
@@ -23,7 +23,7 @@ const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The r14 fields of a move, judged against the gate's STORED document (never against the walk's memory). Returns the refusal detail, or `null` when they are fine. */
-function judgeExtras(g: GateDocData, move: Move): string | null {
+function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined): string | null {
   if (move.note !== undefined && typeof move.note !== "string") return "the note is a string";
   if (move.target !== undefined && typeof move.target !== "string") return "the target is a gate key, @build or roadmap";
   const needsNote = g.noteRequired ?? [];
@@ -43,8 +43,8 @@ function judgeExtras(g: GateDocData, move: Move): string | null {
     if (a.overrideTriage !== undefined && typeof a.overrideTriage !== "boolean") return "overrideTriage is true or false";
     if (a.require !== undefined) {
       if (!Array.isArray(a.require) || a.require.some((k) => typeof k !== "string")) return "require is a list of gate keys";
-      const flow = flowOf(g.flow!);
-      const conditional = flow.gates.filter((x) => x.appliesWhen).map((x) => x.key as string);
+      const flow = flowOfGate({ configDir }, g);
+      const conditional = (flow?.gates ?? []).filter((x) => x.appliesWhen).map((x) => x.key as string);
       const bad = (a.require as string[]).find((k) => !conditional.includes(k));
       if (bad !== undefined) return `"${bad}" is not a gate a person can require (only the conditional gates: ${conditional.join(", ")})`;
     }
@@ -83,7 +83,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // through moveOptions()'s own enumeration, which only ever lists the closed MOVE_KINDS set) so an arbitrary string that is not even a move kind at all is refused exactly as it always was.
     if (!g.vocabulary.includes(move.kind)) return refused("invalid-move", { detail: `"${move.kind}" is not a move of this gate (allowed: ${g.vocabulary.join(", ")})` });
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
-    const extras = judgeExtras(g, move);
+    const extras = judgeExtras(g, move, s.configDir);
     if (extras) return refused("invalid-move", { detail: extras });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat

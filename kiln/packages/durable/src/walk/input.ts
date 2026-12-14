@@ -6,9 +6,17 @@ import type { AdmissionFacts, BuiltFacts } from "#contracts/flow/types.ts";
 import { BUILTIN_ORDER } from "#contracts/flow/validate.ts";
 import type { GateKey } from "#contracts/moves.ts";
 
+/** A custom flow's own file stem (`kiln.config/flows/<name>.yaml`) — letters, digits, hyphens, non-empty. */
+export const CUSTOM_FLOW_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
+
 export interface WalkInput {
-  /** Only the default flow is walked (FR-052): a record under v1 is never walked under v2, and v1 is never walked at all. */
-  flow: "v2";
+  /** `"v2"` (FR-052: v1 is never walked), or (r26) a custom flow's own file stem under `kiln.config/flows/`
+   * — resolved fresh against `Services.configDir` by `walk.ts`'s own `resolveFlow`, never cached on this
+   * input. A name this check cannot resolve against the loaded tree is caught lazily, at that walk's first
+   * gate-open attempt (`vocabularyOf`'s existing `invalid-move` refusal) — this validator is pure (no I/O),
+   * so it can only check the NAME's shape, not the tree it names (unlike the builtin case, FR-054's "never
+   * start on a flow the check would refuse" is therefore checked eagerly for `"v2"` only). */
+  flow: "v2" | string;
   /** Known at admission: what the feature touches. Supplied (the director, r18, will compute it). */
   facts: AdmissionFacts;
   /** Read once, at UI review's slot. */
@@ -49,7 +57,10 @@ export function checkWalk(v: unknown): string | null {
   if (!isObj(v)) return "a walk's input is an object";
   const extra = only(v, ["flow", "facts", "built", "triage", "verifier", "script"]);
   if (extra) return `walk: ${extra}`;
-  if (v.flow !== "v2") return `walk.flow must be "v2" (the default flow); ${JSON.stringify(v.flow)} is refused — a record under v1 is never walked under v2, and v1 is never walked`;
+  if (v.flow === "v1") return `walk.flow must be "v2" (the default flow); ${JSON.stringify(v.flow)} is refused — a record under v1 is never walked under v2, and v1 is never walked`;
+  if (v.flow !== "v2" && !(typeof v.flow === "string" && CUSTOM_FLOW_NAME_PATTERN.test(v.flow))) {
+    return `walk.flow must be "v2" or a configured custom flow's own name (${CUSTOM_FLOW_NAME_PATTERN}); ${JSON.stringify(v.flow)} is refused — a record under v1 is never walked under v2, and v1 is never walked`;
+  }
   if (!isObj(v.facts)) return "walk.facts is an object (paths, labels, journeys)";
   const fe = only(v.facts, ["paths", "labels", "journeys"]);
   if (fe) return `walk.facts: ${fe}`;
@@ -91,7 +102,10 @@ export function checkWalk(v: unknown): string | null {
       }
     }
   }
-  // FR-054: never start on a flow the check would refuse
+  // FR-054: never start on a flow the check would refuse — the builtin backbone, checked eagerly here (always
+  // valid in practice, since it ships with the program). A CUSTOM flow's own validity cannot be checked here
+  // (this function is pure, no I/O) — it is caught lazily, at that walk's first gate-open attempt, per this
+  // file's own header comment above `WalkInput.flow`.
   const faults = validateFlow(flowOf("v2"));
   if (faults.length) return `the flow is invalid, so no walk starts on it: ${faults.map((f) => `${f.code}${f.gate ? ` (${f.gate})` : ""}`).join(", ")}`;
   return null;

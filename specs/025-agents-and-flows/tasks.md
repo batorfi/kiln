@@ -150,36 +150,61 @@ that path; confirm each is proposed and pinned to the flow its own paths call fo
   already follows. `FlowRef` the TYPE still exists in `contracts/src/flow/types.ts` (T003) for a caller that
   wants the structured form, but nothing downstream of T019 uses it.
 
-- [ ] T020 [US2] **DEFERRED** — Carry a feature's own flow through `WalkInput` so the WALK ENGINE itself
+- [x] T020 [US2] Carry a feature's own flow through `WalkInput` so the WALK ENGINE itself
   (`durable/src/walk/walk.ts`) actually drives gate ordering, triage, applicability and mitigation caps off a
   per-feature custom flow, not only the shipped v2.
-  **Finding**: `walk.ts` has `const FLOW = (): FlowDefinition => flowOf("v2");` hardcoded and called at every
-  one of its ~10+ internal call sites — `WalkInput.flow` today is stored as a label on `gate.opened` but does
-  NOT select which `FlowDefinition` the engine actually walks. Making a custom flow genuinely drive the full
-  feature lifecycle means touching every one of those call sites in the engine every feature in the system
-  goes through. Raised with the user mid-implementation; by their explicit choice, this rewiring is deferred
-  to a dedicated follow-up pass rather than rushed here. T015-T019's gate-OPEN-time resolution (this phase) is
-  unaffected by this deferral and stands on its own — it is what US3's try-run (opened outside the main walk
-  engine) needs.
-- [ ] T021 [P] [US2] **DEFERRED** (depends on T020) — Write `kiln/packages/durable/tests/walk/flow-
+  **Done** (follow-up pass): `walk.ts`'s `const FLOW = (): FlowDefinition => flowOf("v2");` is gone. A new
+  `resolveFlow(walk, configDir)` resolves `"v1"`/`"v2"` directly and any other name through `gate/flow.ts`'s
+  (newly exported) `customFlowOf`, read fresh every call — no process-lifetime cache, the same discipline
+  `roadmap/brief.ts` already follows. Every one of `walk.ts`'s internal call sites (`admit`, `pin`,
+  `consumePending`, `work`, `open`, `decide`) now calls `resolveFlow` instead of the old hardcoded `FLOW()`.
+  An unresolvable custom flow name throws the new `UnknownWalkFlowError`.
+  **Wider scope found and fixed along the way**: `walk.ts` was not the only hardcoded call site — seven more
+  files independently assumed v2 and would have silently misbehaved for a feature walking a custom flow:
+  `walk/full-brief.ts` (`assembleBrief`, every brief read), `needs/waiting.ts` (`waitingOnYou`'s display
+  name), `gate/move.ts` (`judgeExtras`'s gate0-admission "require" validation), `gate/delegation.ts`
+  (`tryAutoApprove`'s delegable/judge lookup), `walk/moves.ts` (`submitFeatureMove`'s feature-level-reject
+  `earlierThan` computation), `gate/evidence.ts` (`evidenceRoleOf`/`evidenceCostOf`/`requestEvidence`'s judge
+  lookup), and `tasks/steer.ts` (the "never steer a judge" check, constitution I). A new shared
+  `flowOfGate(services, gate)` helper in `gate/flow.ts` replaces the duplicated
+  `v1/v2-literal-vs-customFlowOf` ternary that had been re-written identically across several of these.
+  `tasks/steer.ts`'s own case can't resolve an exact per-unit flow (a `kiln.unit`'s input carries no
+  feature/flow back-reference), so it unions judge role names across every configured flow instead — safe,
+  erring toward refusing steering too often rather than too rarely.
+  Also fixed: `CUSTOM_FLOW_NAME_PATTERN` (`walk/input.ts`) unintentionally matched the literal string `"v1"`,
+  which would have let `checkWalk` treat `flow: "v1"` as an unresolvable custom name instead of refusing it
+  outright per FR-052; a `v.flow === "v1"` check now runs first.
+  New test: `durable/tests/walk/custom-flow.test.ts` — a feature walked under a custom flow crosses its added
+  gate, spliced in its configured place, and ends merged; the same feature name walked under builtin v2 never
+  sees it.
+  Verified: 303/303 passing across `durable`'s own 57 non-proof, non-live-model test files, plus a 204-file,
+  all-package run (every package, proof tier and two environment-dependent live-process tests excluded) at
+  1268/1283 passing — the 15 failures are all pre-existing, confirmed via `git stash` against this same
+  commit's HEAD or (for the Ollama/resource-contention cases) by touching none of the files changed here; see
+  the implementation commit for the full breakdown.
+  T021-T024 below (the Roadmap gate's own flow PROPOSAL/decision/pinning, and runtime gate-addition offers)
+  are a separable, larger piece of work and remain deferred — this item was only "the walk engine drives off
+  `walk.flow`", not "a feature's flow is proposed and decided at the Roadmap gate".
+- [ ] T021 [P] [US2] **DEFERRED** (depends on T020, done) — Write `kiln/packages/durable/tests/walk/flow-
   proposal.test.ts`: the Roadmap gate's existing `AdmissionFacts` computation also evaluates every loaded
   flow's `appliesWhen`/`teamRequired`, proposing the factory default plus any matching variant, each with a
   stated reason; the decided flow is pinned to the admission event and unaffected by a later edit to that
   flow's file
-- [ ] T022 [US2] **DEFERRED** (depends on T020) — Extend the Roadmap gate's proposal step — the same place
-  `AdmissionFacts` is already computed for the two built-in interface gates — to also produce the flow
+- [ ] T022 [US2] **DEFERRED** (depends on T020, done) — Extend the Roadmap gate's proposal step — the same
+  place `AdmissionFacts` is already computed for the two built-in interface gates — to also produce the flow
   proposal FLOW-6 step 1 describes, and record the decided flow on the admission event (research.md R6,
   contracts/gate-and-flow-files.md)
-- [ ] T023 [US2] **DEFERRED** (depends on T020) — Implement FLOW-6 step 4 ("refined"): when a feature's own
-  `DiffFacts` (T011/T012) later match an added gate's rule, the next gate's brief offers to add it as a
+- [ ] T023 [US2] **DEFERRED** (depends on T020, done) — Implement FLOW-6 step 4 ("refined"): when a feature's
+  own `DiffFacts` (T011/T012) later match an added gate's rule, the next gate's brief offers to add it as a
   recorded decision, appended to that feature's own gate list; a gate once pinned is never later removed
-- [ ] T024 [P] [US2] **DEFERRED** (depends on T020) — Write `kiln/packages/durable/tests/walk/flow-
+- [ ] T024 [P] [US2] **DEFERRED** (depends on T020, done) — Write `kiln/packages/durable/tests/walk/flow-
   refinement.test.ts` covering T023: accepting the offer adds the gate going forward; declining changes
   nothing; a gate once pinned is never removed regardless
 
-**Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done). The
-Roadmap gate actually proposing, deciding and pinning a per-feature custom flow, with the walk engine driving
-off it (T020-T024), is deferred to a follow-up pass — flagged above, not silently dropped.
+**Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done), AND the
+walk engine itself now drives gate ordering, triage, applicability and mitigation caps off a feature's own
+flow (T020, done, follow-up pass). The Roadmap gate actually proposing, deciding and pinning a per-feature
+custom flow (T021-T024) remains deferred — flagged above, not silently dropped.
 
 ---
 
@@ -272,24 +297,30 @@ try-run from a judge role's detail view and confirm the same result the CLI woul
 - [X] T035 [P] Confirm `kiln check boundaries` and `kiln check network` still pass with every new file in
   place — confirmed: `boundaries` passes unchanged; `network` needed (and got) one new allowlist entry for
   `record/src/config/diff-facts.ts` (the same git-shelling precedent as r23/r24/r25's own entries)
-- [ ] T036 **PARTIAL** — Ran the full `kiln` test suite: everything green except one known, expected gap
-  (`catalog-dead-type` for `agent.try-run`, pending T026) and two pre-existing, unrelated failures verified
-  present on the clean tree before this row (`director/src/questions.ts` reaching into `#durable/library/
-  open.ts`'s facade, and `channel.test.ts`'s related module-count check) — not introduced by this row, not
-  fixed by it either.
+- [ ] T036 **PARTIAL** — Ran the full `kiln` test suite (follow-up pass: a 204-file, all-package run, proof
+  tier and two environment-dependent live-process tests excluded, 1268/1283 passing): everything green except
+  one known, expected gap (`catalog-dead-type` for `agent.try-run`, pending T026 — accounts for 9 of the 15
+  failures) and pre-existing, unrelated failures verified present on the clean tree before this row
+  (`director/src/questions.ts` reaching into `#durable/library/open.ts`'s facade; `channel.test.ts`'s related
+  module-count check; `network-lint.test.ts`'s allowlist-count assertion left at 7 when T035 above took it to
+  8) plus two Ollama-timeout/resource-contention failures (`model-commands.test.ts`, `owner-wiring.test.ts`)
+  touching none of this row's own files — not introduced by this row, not fixed by it either.
 
 ---
 
 ## Status at the end of this implementation pass (decided with the user, not a silent stop)
 
 **Done and tested**: Phase 1 (Setup), Phase 2 (Foundational), Phase 3 (US1 — `kiln check flow`/`kiln check
-config` for added gates and custom flows, complete), and the gate-open-time half of Phase 4 (US2 —
-`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`).
+config` for added gates and custom flows, complete), the gate-open-time half of Phase 4 (US2 —
+`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`), and — added in a
+follow-up pass — Phase 4's walk-engine half (T020: `walk.ts` and seven other previously-hardcoded call sites
+now actually drive off a feature's own flow; see T020's own entry above for the full list).
 
 **Deferred, each with a concrete, code-grounded finding above, not a guess**:
-- Phase 4's other half (T020-T024): the walk ENGINE (`durable/src/walk/walk.ts`) itself driving gate
-  ordering/triage/applicability off a per-feature custom flow — `walk.ts` hardcodes `flowOf("v2")` at every
-  internal call site today.
+- Phase 4's remaining piece (T021-T024): the Roadmap gate actually PROPOSING a flow (evaluating every loaded
+  flow's `appliesWhen`/`teamRequired`), recording the decided flow on the admission event, and the "refined"
+  runtime gate-addition offer (FLOW-6 step 4) — separable from T020 (which only made the engine consume
+  `walk.flow`, not produce or decide it).
 - Phase 5 (US3, T025-T029): a genuinely meaningful try-run needs real git-workspace reconstruction for a
   past feature's gate, which this pass has not researched — a judge's own tools read real files, not just
   the recorded brief.

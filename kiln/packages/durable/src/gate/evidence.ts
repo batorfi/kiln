@@ -14,12 +14,13 @@
 // configuration in which a provider could reach this far and still require egress. Not implemented as a
 // check that could never trigger (no dead code) — documented here instead, same honest-scoping discipline
 // as T037's own finding (tasks.md).
-import { flowOf } from "#contracts/flow/index.ts";
 import { Refuse, runCommand } from "../commands.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { refused, type CommandOutcome, type GateId, type JSON, type Key, type TaskId, type UnitResult } from "../types.ts";
 import { gateExists, type EvidenceDocData, type EvidenceGrant, type GateDocData, type MoveDocData } from "./documents.ts";
+import { flowOfGate } from "./flow.ts";
+import type { FlowDefinition } from "#contracts/flow/types.ts";
 
 /** A small, visible, policy-named bound (research.md R6: "no arbitrary ceiling... but a real, visible,
  * policy-named bound is still required") — never a silent, unexplained cap. */
@@ -28,8 +29,8 @@ export const EVIDENCE_CAP_DEFAULT = 3;
 /** The gate kinds with an evidence-gathering unit at all: one with a judge role to re-run. Every other kind
  * has nothing "more evidence" could mean (contracts/more-evidence.md's own "a gate kind with nothing to
  * gather"). */
-function evidenceRoleOf(gateKey: string): string | null {
-  return flowOf("v2").gates.find((g) => g.key === gateKey)?.judge ?? null;
+function evidenceRoleOf(flow: FlowDefinition, gateKey: string): string | null {
+  return flow.gates.find((g) => g.key === gateKey)?.judge ?? null;
 }
 
 export interface EvidenceCost {
@@ -40,8 +41,8 @@ export interface EvidenceCost {
 
 /** T043 (contracts/more-evidence.md §1): what a grant would cost, shown BEFORE anything commits — read
  * fresh from the SAME policy port a real grant would be checked against, never a live probe. */
-export function evidenceCostOf(s: Services, gateKey: string): EvidenceCost {
-  const role = evidenceRoleOf(gateKey);
+export function evidenceCostOf(s: Services, flow: FlowDefinition, gateKey: string): EvidenceCost {
+  const role = evidenceRoleOf(flow, gateKey);
   if (!role) return { available: false, why: "no evidence-gathering unit exists for this gate kind", cost: null };
   const model = s.policy?.resolveModelFor(role) ?? null;
   if (!model) return { available: false, why: "the model policy is not configured", cost: null };
@@ -53,7 +54,9 @@ export function evidenceCostOf(s: Services, gateKey: string): EvidenceCost {
 export async function evidenceCostOfGateId(s: Services, gateId: GateId): Promise<EvidenceCost> {
   const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
   if (!gateExists(g)) return { available: false, why: "no such open gate", cost: null };
-  return evidenceCostOf(s, g.gateKey as string);
+  const flow = flowOfGate(s, g);
+  if (!flow) return { available: false, why: "this gate's own flow no longer resolves", cost: null };
+  return evidenceCostOf(s, flow, g.gateKey as string);
 }
 
 export interface EvidenceRequestResult {
@@ -88,7 +91,8 @@ export async function requestEvidence(s: Services, gateId: GateId, key: Key, req
   const m = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
   if (m?.record || m?.withdrawn) return refused("stale", { detail: "this gate is no longer open: evidence is only ever requested for a gate still waiting on a decision" });
 
-  const role = evidenceRoleOf(g.gateKey as string);
+  const flow = flowOfGate(s, g);
+  const role = flow ? evidenceRoleOf(flow, g.gateKey as string) : null;
   if (!role) return refused("invalid-move", { detail: "no evidence-gathering unit exists for this gate kind" });
   // T013 (contracts/more-evidence.md §2, BRIEF-6 "limited to models the policy allows"): the ONE check — the
   // requested model must be the model the SAME policy would name for this role right now. Covers both "named
