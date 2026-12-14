@@ -15,6 +15,7 @@ export const ALL_CODES = [
   "flow-returns-to-invalid", "flow-restart-no-restore-point", "flow-mitigate-cap-invalid", "flow-mitigate-no-cap",
   "flow-triage-forbidden", "flow-arming-point", "flow-arming-roadmap", "flow-arming-added-gate", "flow-delegable-invalid",
   "flow-cycle", "flow-vacuous", "flow-version",
+  "flow-required-gate-missing",
 ] as const;
 
 export interface NegativeMember {
@@ -76,6 +77,7 @@ export const NEGATIVE: NegativeMember[] = [
   { rule: "the placement graph has no cycle", codes: ["flow-cycle"], mutate: edit((d) => d.gates.splice(6, 0, extra("x-a", { after: "x-b" as GateKey }), extra("x-b", { after: "x-a" as GateKey }))) },
   { rule: "a check examines something", codes: ["flow-vacuous"], mutate: edit((d) => (d.gates = [])) },
   { rule: "the version is one the program knows", codes: ["flow-version"], mutate: edit((d) => ((d as { version: string }).version = "v3")) },
+  { rule: "a team-required gate (unconditional) may not be dropped from a flow", codes: ["flow-required-gate-missing"], mutate: edit((d) => (d.knownRequiredGates = [extra("x-team-required", { teamRequired: {} })])) },
   // two faults in one flow: the check reports BOTH
   { rule: "two faults — no Roadmap gate, and so also an anchor and a missing built-in", codes: ["flow-anchor-first", "flow-builtin-missing"], also: ["flow-builtin-order", "flow-delegable-invalid"], mutate: edit((d) => remove(d, "gate0")) },
   { rule: "three faults in different rules — Roadmap arming, a cap out of range, an unknown judge", codes: ["flow-arming-roadmap", "flow-mitigate-cap-invalid", "flow-role-unknown"], mutate: edit((d) => { gate(d, "gate0").armsTail = true; gate(d, "7-verification").mitigationCap = { default: 2, min: 0, max: 9 }; gate(d, "2-architecture").judge = "ghost"; }) },

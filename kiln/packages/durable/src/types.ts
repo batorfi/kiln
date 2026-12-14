@@ -20,7 +20,9 @@ export const GATE_ID_PATTERN = /^[a-z0-9][a-z0-9:._-]{0,159}$/;
 export interface GateSpec {
   gateId: GateId;
   gateKey: GateKey;
-  flow: FlowVersion;
+  /** `"v1"`/`"v2"` for a built-in flow, or (r26) a `kiln.config/flows/<name>.yaml` file's own stem for a
+   * custom one — resolved against `Services.configDir` by `gate/flow.ts`'s `vocabularyOf`/`noteRequiredOf`. */
+  flow: FlowVersion | string;
   /** The brief AS IT WILL BE SHOWN — opaque JSON to this row. */
   brief: JSON;
   /** Who opens it: a task id, or "factory". Becomes the actor of `gate.opened`. */
@@ -34,7 +36,7 @@ export interface GateSpec {
 export interface GateDocument {
   gateId: GateId;
   gateKey: GateKey;
-  flow: FlowVersion;
+  flow: FlowVersion | string;
   /** The move kinds the flow allows at this gate AS OF OPENING. */
   vocabulary: MoveKind[];
   /** r14: the kinds of that vocabulary that need a note (GATE-5), as of opening. Absent in a gate opened by r13: read as none. */

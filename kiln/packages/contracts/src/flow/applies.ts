@@ -7,7 +7,7 @@
 //   · Only UI review can turn on after admission (`atUiSlot`), and nothing here ever turns an applicable gate off.
 import type { GateKey } from "../moves.ts";
 import { firstMatch } from "./glob.ts";
-import type { AdmissionFacts, Applicability, BuiltFacts, GateDefinition, PredicateState, Reason } from "./types.ts";
+import type { AdmissionFacts, Applicability, BuiltFacts, DiffFacts, GateDefinition, PredicateState, Reason } from "./types.ts";
 
 const list = (xs: readonly string[]): string => `[${xs.join(", ")}]`;
 
@@ -80,6 +80,37 @@ export function atUiSlot(gate: GateDefinition, pinned: Applicability, built: Bui
     evaluated: { diff: "match" satisfies PredicateState },
     verdict: true,
     text: `applies: the changed files meet "${hit}" (the gate was pinned not applicable at admission)`,
+  };
+  return { gate: gate.key, applies: true, why: "became-applicable", reason };
+}
+
+/**
+ * A sibling to `atUiSlot`, for ADDED gates only (r26, FLOW-4/FLOW-6 step 4): re-evaluates `gate.appliesWhen`
+ * against `DiffFacts` at any later gate, not one fixed slot — an added gate's own rule may need checking
+ * again at whichever gate the feature happens to be crossing, not only UI review's own slot. Same contract as
+ * `atUiSlot`: `null` means nothing changes; a gate already applicable, required, or with no diff-shaped rule
+ * never turns off here. `dependencyChanged`/`lockfileChanged` are read the same generic boolean-name way
+ * `atUiSlot` already reads `BuiltFacts` (via `diff`); `fileTypes`/`sizeOverLines` are not booleans, so they are
+ * checked structurally instead.
+ */
+export function atFlowRefinement(gate: GateDefinition, pinned: Applicability, facts: DiffFacts | undefined): Applicability | null {
+  if (pinned.applies || facts === undefined) return null;
+  const rule = gate.appliesWhen;
+  if (!rule) return null;
+
+  const diff = rule.diff;
+  const diffHit = diff?.find((p) => (facts as Record<string, boolean | undefined>)[p] === true);
+  const typeHit = rule.fileTypes?.find((t) => facts.fileTypesChanged?.includes(t));
+  const sizeHit = rule.sizeOverLines !== undefined && facts.changedLines !== undefined && facts.changedLines > rule.sizeOverLines;
+
+  if (diffHit === undefined && typeHit === undefined && !sizeHit) return null;
+
+  const why = diffHit !== undefined ? `the changed files meet "${diffHit}"` : typeHit !== undefined ? `a changed file's type matches "${typeHit}"` : `the diff's ${facts.changedLines} changed lines exceed ${rule.sizeOverLines}`;
+  const reason: Reason = {
+    rule: { diff, fileTypes: rule.fileTypes, sizeOverLines: rule.sizeOverLines },
+    evaluated: { diff: "match" satisfies PredicateState },
+    verdict: true,
+    text: `applies: ${why} (the gate was pinned not applicable at admission)`,
   };
   return { gate: gate.key, applies: true, why: "became-applicable", reason };
 }

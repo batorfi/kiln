@@ -1,0 +1,42 @@
+{
+ "$id": "kiln:event:agent.try-run/1",
+ "additionalProperties": false,
+ "properties": {
+  "briefDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "briefRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "roleVersions": {
+   "additionalProperties": {
+    "type": "integer"
+   },
+   "type": "object"
+  }
+ },
+ "required": [
+  "gate",
+  "roleVersions",
+  "factoryId",
+  "feature",
+  "briefRef",
+  "briefDigest"
+ ],
+ "title": "agent.try-run (version 1)",
+ "type": "object"
+}

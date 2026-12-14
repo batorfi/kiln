@@ -20,7 +20,7 @@ export async function openGate(s: Services, key: Key, spec: GateSpec, opts: { aw
   if (!s.ready) return refused("not-ready", { detail: "the owner has not finished starting; retry the same key" });
   if (!validKey(key)) return refused("invalid-move", { detail: "the key is a non-empty string of at most 200 characters" });
   if (typeof spec?.gateId !== "string" || !GATE_ID_PATTERN.test(spec.gateId)) return refused("invalid-move", { detail: `the gate id must match ${GATE_ID_PATTERN}` });
-  const vocabulary = vocabularyOf(spec.gateKey, spec.flow);
+  const vocabulary = vocabularyOf(spec.gateKey, spec.flow, s.configDir);
   if (!vocabulary) return refused("invalid-move", { detail: `"${String(spec.gateKey)}" is not a gate of flow ${String(spec.flow)}` });
   if (typeof spec.openedBy !== "string" || spec.openedBy.trim() === "") return refused("invalid-move", { detail: "openedBy names who opens the gate (it becomes the actor of gate.opened)" });
   if (!isActor(spec.openedBy)) return refused("invalid-move", { detail: `openedBy "${spec.openedBy}" is not an actor id (a task:<n>, factory, system, director, <name>@<token> or script:<name>)` });
@@ -38,7 +38,7 @@ export async function openGate(s: Services, key: Key, spec: GateSpec, opts: { aw
     const g = await tx.doc<GateDocData>("kiln.gate", spec.gateId, {});
     if (g.gateId !== undefined) throw new Refuse(refused("key-conflict", { original: g.openKey })); // this gate id was opened under another key
     const openedAt = s.now();
-    const gate: GateDocument = { gateId: spec.gateId, gateKey: spec.gateKey, flow: spec.flow, vocabulary, noteRequired: carriesWalkSemantics ? (noteRequiredOf(spec.gateKey, spec.flow) ?? []) : [], returnsTo: [...(spec.returnsTo ?? [])], briefRef: ref, openedBy: spec.openedBy, openedAt, openKey: key };
+    const gate: GateDocument = { gateId: spec.gateId, gateKey: spec.gateKey, flow: spec.flow, vocabulary, noteRequired: carriesWalkSemantics ? (noteRequiredOf(spec.gateKey, spec.flow, s.configDir) ?? []) : [], returnsTo: [...(spec.returnsTo ?? [])], briefRef: ref, openedBy: spec.openedBy, openedAt, openKey: key };
     Object.assign(g, plain(gate)); // drafts take ownership of what they are given: hand them copies
     const brief = await tx.doc<BriefDocData>("kiln.brief", spec.gateId, {});
     brief.briefRef = ref;

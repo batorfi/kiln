@@ -50,7 +50,9 @@ export function validateFlow(def: FlowDefinition): Fault[] {
   // ── conditional (interface) gates ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   for (const g of gates) {
     const conditional = g.key in CONDITIONAL;
-    if (g.appliesWhen && !conditional) add("flow-conditional-unexpected", `"${g.key}" carries applies_when, but only the two interface gates may`, g.key);
+    // r26: an ADDED gate may carry applies_when too (FLOW-4's own deterministic diff predicates) — only a
+    // BUILT-IN gate outside the two fixed interface slots is refused for carrying one.
+    if (g.appliesWhen && !conditional && g.origin !== "added") add("flow-conditional-unexpected", `"${g.key}" carries applies_when, but only the two interface gates may`, g.key);
     if (conditional && !g.appliesWhen) add("flow-conditional-unexpected", `the interface gate "${g.key}" carries no applies_when rule`, g.key);
     if (conditional && at(CONDITIONAL[g.key]) >= 0 && at(g.key) !== at(CONDITIONAL[g.key]) + 1) add("flow-conditional-placement", `"${g.key}" must come directly after "${CONDITIONAL[g.key]}"`, g.key);
     for (const p of g.appliesWhen?.paths ?? []) {
@@ -154,6 +156,18 @@ export function validateFlow(def: FlowDefinition): Fault[] {
       seen.push(cur);
       cur = after.get(cur);
     }
+  }
+
+  // ── team-required gates, the unconditional case (r26, FLOW-5/FLOW-7) ─────────────────────────────────────────────────────────────────────
+  // Only the UNCONDITIONAL case (no paths/labels at all — required for every feature, no matter what it
+  // touches) is checked here, fact-free, the same way every other rule above needs no admission facts to run.
+  // A teamRequired gate SCOPED to specific paths/labels is checked at ADMISSION time instead
+  // (contracts/gate-and-flow-files.md "Choosing, per feature" §1-2), when a real feature's own facts exist to
+  // match against — this function alone has none to evaluate that scoped case honestly.
+  for (const rg of def.knownRequiredGates ?? []) {
+    const tr = rg.teamRequired;
+    if (!tr || tr.paths?.length || tr.labels?.length) continue;
+    if (!keys.includes(rg.key as string)) add("flow-required-gate-missing", `"${rg.key}" is required for every feature and may not be dropped from this flow`, rg.key as GateKey);
   }
   return faults;
 }

@@ -35,6 +35,11 @@
       "path": "packages/workshop/src/overlap.ts",
       "reason": "r25 (WORK-6): the SAME precedent as worktree.ts above — shells to the system's own `git` binary (diff --name-only), read-only, against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/record/src/config/diff-facts.ts",
+      "reason": "r26 (research.md R4): the SAME precedent as worktree.ts/overlap.ts above — shells to the system's own `git` binary (diff --name-status, diff --numstat), read-only, against the local worktree only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

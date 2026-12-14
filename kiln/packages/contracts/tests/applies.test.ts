@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applicability, atUiSlot, flowOf, gateDef } from "#contracts/flow/index.ts";
-import type { Applicability } from "#contracts/flow/types.ts";
+import { applicability, atFlowRefinement, atUiSlot, flowOf, gateDef } from "#contracts/flow/index.ts";
+import type { Applicability, GateDefinition } from "#contracts/flow/types.ts";
 
 const v2 = flowOf("v2");
 const EXP = gateDef(v2, "2a-experience");
@@ -88,6 +88,36 @@ test("nothing ever turns an applicable gate off, a required gate stays, and Expe
   assert.equal(atUiSlot(UI, required, { ui_files_changed: true }), null, "already applicable: nothing to turn on");
   const expAway = applicability(EXP, { paths: ["src/a.ts"] });
   assert.equal(atUiSlot(EXP, expAway, { ui_files_changed: true }), null, "Experience design has no diff rule and does not change");
+});
+
+const ADDED_GATE: GateDefinition = {
+  key: "license-check",
+  name: "Licence check",
+  phase: "release",
+  moves: ["approve"],
+  rules: { approve: { note: "optional", leads: "next" } },
+  delegable: "never",
+  origin: "added",
+  appliesWhen: { fileTypes: [".sql"], sizeOverLines: 100 },
+};
+
+test("r26: atFlowRefinement turns an added gate on for a matching file type, a size threshold, or a named diff flag — and in no other case", () => {
+  const away = applicability(ADDED_GATE, {});
+  assert.equal(atFlowRefinement(ADDED_GATE, away, { fileTypesChanged: [".sql"] })?.applies, true);
+  assert.equal(atFlowRefinement(ADDED_GATE, away, { changedLines: 500 })?.applies, true);
+  assert.equal(atFlowRefinement(ADDED_GATE, away, { fileTypesChanged: [".ts"], changedLines: 10 }), null);
+  assert.equal(atFlowRefinement(ADDED_GATE, away, undefined), null);
+  const dependencyGate: GateDefinition = { ...ADDED_GATE, appliesWhen: { diff: ["dependencyChanged"] } };
+  const depAway = applicability(dependencyGate, {});
+  assert.equal(atFlowRefinement(dependencyGate, depAway, { dependencyChanged: true })?.applies, true);
+  assert.equal(atFlowRefinement(dependencyGate, depAway, { dependencyChanged: false }), null);
+});
+
+test("r26: atFlowRefinement never turns an already-applicable or rule-less gate off or on again", () => {
+  const applies = applicability(ADDED_GATE, {}, ["license-check"]);
+  assert.equal(atFlowRefinement(ADDED_GATE, applies, { fileTypesChanged: [".sql"] }), null);
+  const noRule: GateDefinition = { ...ADDED_GATE, appliesWhen: undefined };
+  assert.equal(atFlowRefinement(noRule, applicability(noRule, {}), { fileTypesChanged: [".sql"] }), null);
 });
 
 test("the module reaches no clock, no environment and no model", () => {

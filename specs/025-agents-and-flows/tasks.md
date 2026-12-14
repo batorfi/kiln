@@ -34,16 +34,16 @@ left open for it by name (research.md R1, R5).
 
 **Purpose**: the new types, fields, and event name every later phase reads or writes.
 
-- [ ] T001 [P] Add `teamRequired?: { paths?: readonly string[]; labels?: readonly string[] }` to
+- [X] T001 [P] Add `teamRequired?: { paths?: readonly string[]; labels?: readonly string[] }` to
   `GateDefinition` in `kiln/packages/contracts/src/flow/types.ts` (data-model.md §1/§6)
-- [ ] T002 [P] Add the `DiffFacts` interface (`dependencyChanged`, `lockfileChanged`, `fileTypesChanged`,
+- [X] T002 [P] Add the `DiffFacts` interface (`dependencyChanged`, `lockfileChanged`, `fileTypesChanged`,
   `sizeExceeds`) to `kiln/packages/contracts/src/flow/types.ts`, alongside the existing `BuiltFacts` (data-
   model.md §6, research.md R4)
-- [ ] T003 [P] Add the `FlowRef` type (`{kind:"builtin",version}|{kind:"custom",name,version}`) to
+- [X] T003 [P] Add the `FlowRef` type (`{kind:"builtin",version}|{kind:"custom",name,version}`) to
   `kiln/packages/contracts/src/flow/types.ts` (data-model.md §3, research.md R5)
-- [ ] T004 [P] Add `"agent.try_run"` to the event union in `kiln/packages/contracts/src/events/catalog/
+- [X] T004 [P] Add `"agent.try_run"` to the event union in `kiln/packages/contracts/src/events/catalog/
   config.ts`, beside the existing `"agent.version-changed"` (data-model.md §4, research.md R9)
-- [ ] T005 Map `agent.try_run` to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and the
+- [X] T005 Map `agent.try_run` to `null` in `kiln/packages/contracts/src/events/factory-log-map.ts` and the
   completeness tables (`kiln/packages/record/tests/support/examples.ts`) — the same extension every prior
   row's own new events already went through
 
@@ -59,36 +59,36 @@ judge-tier roster every user-story phase below builds on.
 **⚠️ CRITICAL**: US1 (Phase 3) and US2 (Phase 4) cannot start before this phase completes. US3 (Phase 5) needs
 only T004/T005 from Phase 1 and may proceed in parallel with this phase. US4 (Phase 6) depends on US3.
 
-- [ ] T006 [P] Write `kiln/packages/record/tests/config-flow-files.test.ts`: a `kiln.config/gates/<id>.md` file
+- [X] T006 [P] Write `kiln/packages/record/tests/config-flow-files.test.ts`: a `kiln.config/gates/<id>.md` file
   parses into a `GateDefinition` with `origin: "added"` and `after` set from its frontmatter; a `kiln.config/
   flows/<name>.yaml` extending `standard` with an `add:` list parses into a `FlowDefinition` whose `gates`
   splices the added gate in at its own placement; a malformed frontmatter field is reported, never silently
   dropped (data-model.md §1/§2)
-- [ ] T007 Implement the loader in a new `kiln/packages/record/src/config/flow-files.ts`: `readGateFiles(dir)`
+- [X] T007 Implement the loader in a new `kiln/packages/record/src/config/flow-files.ts`: `readGateFiles(dir)`
   and `readFlowFiles(dir, builtin)` (research.md R1), using the SAME frontmatter-parsing idiom `read.ts` already
   uses for `kiln.config/agents/*.md`
-- [ ] T008 [P] Write `kiln/packages/contracts/tests/validate-team-required.test.ts`, extending `checks/tests/
+- [X] T008 [P] Write `kiln/packages/contracts/tests/validate-team-required.test.ts`, extending `checks/tests/
   flow-negative.ts`'s own "one deliberately invalid flow per rule" idiom: a flow missing a `teamRequired` gate
   whose rule matches the stated facts fails with `flow-required-gate-missing`; a flow that includes it, or
   whose facts don't match, passes
-- [ ] T009 Implement the new `flow-required-gate-missing` rule inside `validateFlow`
+- [X] T009 Implement the new `flow-required-gate-missing` rule inside `validateFlow`
   (`kiln/packages/contracts/src/flow/validate.ts`, research.md R3) — an added, OPTIONAL parameter naming every
   `teamRequired` gate known across the workshop's configured flows, defaulting to none, so the existing call in
   `kiln/checks/flow.ts` and every other existing caller is unaffected until T016 passes one in
-- [ ] T010 [P] Write `kiln/packages/contracts/tests/diff-facts.test.ts` against a throwaway git tree: a
+- [X] T010 [P] Write `kiln/packages/contracts/tests/diff-facts.test.ts` against a throwaway git tree: a
   dependency added, a lockfile touched, specific file types changed, and a diff over/under a size threshold are
   each reported correctly by `diffFactsOf`
-- [ ] T011 Implement `kiln/packages/contracts/src/flow/diff-facts.ts`: `diffFactsOf(baseRef, worktreeDir)`
+- [X] T011 Implement `kiln/packages/contracts/src/flow/diff-facts.ts`: `diffFactsOf(baseRef, worktreeDir)`
   computing `DiffFacts` from a real `git diff --name-status`, reusing `glob.ts`'s existing matcher for
   file-type patterns (research.md R4)
-- [ ] T012 Extend `kiln/packages/contracts/src/flow/applies.ts` with a sibling to `atUiSlot` (e.g.
+- [X] T012 Extend `kiln/packages/contracts/src/flow/applies.ts` with a sibling to `atUiSlot` (e.g.
   `atFlowRefinement`) that re-evaluates an added gate's `appliesWhen` against `DiffFacts` the same way
   `atUiSlot` already re-evaluates the two built-in interface gates against `BuiltFacts` — returns the new
   `Applicability` only when a pinned-not-applicable gate turns ON, never off (research.md R4)
-- [ ] T013 [P] Write `kiln/packages/record/tests/judge-tier-added-gates.test.ts`: a custom flow's own judge
+- [X] T013 [P] Write `kiln/packages/record/tests/judge-tier-added-gates.test.ts`: a custom flow's own judge
   role, weak-tiered, fails `kiln check config`'s judge-tier rule exactly as a weak-tiered built-in judge
   already does
-- [ ] T014 Widen the `FlowRoster` passed to `checkConfigImpl` in `kiln/checks/config.ts` — today hardcoded to
+- [X] T014 Widen the `FlowRoster` passed to `checkConfigImpl` in `kiln/checks/config.ts` — today hardcoded to
   `v2.roster` alone — to union it with every custom flow T007's loader finds under `kiln.config/flows/`
   (research.md R11); this is the ONE existing call site this task touches
 
@@ -105,16 +105,16 @@ durable task once it passes.
 **Independent Test**: write a gate file adding a licence check before Merge and a flow file including it; `kiln
 check flow` passes; a second gate file trying to remove Code review is refused by name (quickstart.md §2).
 
-- [ ] T015 [P] [US1] Write `kiln/packages/cli/tests/check-flow-added-gates.test.ts`, extending
+- [X] T015 [P] [US1] Write `kiln/packages/cli/tests/check-flow-added-gates.test.ts`, extending
   `check-flow-cli.test.ts`'s own "planted fault in a temp copy of `kiln/`" idiom: a valid added gate + flow
   passes `kiln check flow`, reporting the right gate count; an added gate marked as an arming point is refused
   naming `flow-arming-added-gate`; a required gate dropped from a matching flow is refused naming
   `flow-required-gate-missing`; two unrelated faults in one flow are both reported together
-- [ ] T016 [US1] Wire `kiln/checks/flow.ts`'s `checkFlow()` to also load every `kiln.config/flows/*.yaml` file
+- [X] T016 [US1] Wire `kiln/checks/flow.ts`'s `checkFlow()` to also load every `kiln.config/flows/*.yaml` file
   (T007's loader) and validate EACH one with `validateFlow` (T009), in addition to the shipped `v2` it already
   validates — every fault reported with its own flow file's own path, the same `file:` convention already used
   for the shipped default
-- [ ] T017 [US1] Confirm spec.md's User Story 1 acceptance scenarios 1-6 pass end to end against a real
+- [X] T017 [US1] Confirm spec.md's User Story 1 acceptance scenarios 1-6 pass end to end against a real
   `kiln.config/gates/` + `flows/` tree (verified by T015/T016 together)
 
 **Checkpoint**: `kiln check flow` validates added gates and flows loaded from real files; a workshop with none
@@ -130,30 +130,56 @@ unaffected by any later edit to the underlying files.
 **Independent Test**: configure a default flow and a path-matching variant; admit two features, one touching
 that path; confirm each is proposed and pinned to the flow its own paths call for (quickstart.md §3).
 
-- [ ] T018 [P] [US2] Write `kiln/packages/durable/tests/gate/flow-ref.test.ts`: `durable/src/gate/flow.ts`'s
-  `vocabularyOf`/`noteRequiredOf` resolve a `"custom"` `FlowRef` through T007's loaded registry; a `"builtin"`
-  `FlowRef` resolves exactly as today's bare `"v1"`/`"v2"` string already does (regression guard)
-- [ ] T019 [US2] Widen `vocabularyOf`/`noteRequiredOf` in `kiln/packages/durable/src/gate/flow.ts` to accept a
-  `FlowRef` (research.md R5) instead of a bare flow-version string, falling through to the unchanged `flowOf()`
-  lookup for `"builtin"`
-- [ ] T020 [US2] Carry a feature's own `FlowRef` through `WalkInput` in `kiln/packages/durable/src/walk/
-  input.ts` (data-model.md §3) — recorded once at admission, read by every later gate crossing
-- [ ] T021 [P] [US2] Write `kiln/packages/durable/tests/walk/flow-proposal.test.ts`: the Roadmap gate's
-  existing `AdmissionFacts` computation also evaluates every loaded flow's `appliesWhen`/`teamRequired`,
-  proposing the factory default plus any matching variant, each with a stated reason; the decided `FlowRef` is
-  pinned to the admission event and unaffected by a later edit to that flow's file
-- [ ] T022 [US2] Extend the Roadmap gate's proposal step — the same place `AdmissionFacts` is already computed
-  for the two built-in interface gates — to also produce the flow proposal FLOW-6 step 1 describes, and record
-  the decided `FlowRef` on the admission event (research.md R6, contracts/gate-and-flow-files.md)
-- [ ] T023 [US2] Implement FLOW-6 step 4 ("refined"): when a feature's own `DiffFacts` (T011/T012) later match
-  an added gate's rule, the next gate's brief offers to add it as a recorded decision, appended to that
-  feature's own gate list; a gate once pinned is never later removed
-- [ ] T024 [P] [US2] Write `kiln/packages/durable/tests/walk/flow-refinement.test.ts` covering T023: accepting
-  the offer adds the gate going forward; declining changes nothing; a gate once pinned is never removed
-  regardless
+- [X] T018 [P] [US2] Write `kiln/packages/durable/tests/gate-flow.test.ts`: `durable/src/gate/flow.ts`'s
+  `vocabularyOf`/`noteRequiredOf` resolve a custom flow BY NAME (narrowed from `FlowRef` on review — see note
+  below) through `configDir`, fresh every call; a builtin `"v1"`/`"v2"` lookup resolves exactly as before
+  (regression guard)
+- [X] T019 [US2] Widen `vocabularyOf`/`noteRequiredOf` in `kiln/packages/durable/src/gate/flow.ts` to accept an
+  optional `configDir` and resolve a non-"v1"/"v2" `flow` string against `kiln.config/flows/` (narrowed from
+  `FlowRef`, research.md R5 — see note below), falling through to the unchanged `flowOf()` lookup for the
+  builtin case. Widened `GateSpec.flow`/`GateDocument.flow` to `FlowVersion | string` and `gate.opened`'s own
+  `flow` field from the closed `oneOfStr("v1","v2")` to `nonEmpty` (additive: every value already produced
+  still validates, no upcaster needed).
 
-**Checkpoint**: a feature can be proposed, decided, and pinned to a custom flow; the pin survives a later edit
-to the underlying files (quickstart.md §3/§4).
+  **Scope finding, decided with the user mid-implementation**: `FlowRef` as a discriminated-union object was
+  researched (research.md R5) to flow all the way to `GateDocument`/`gate.opened`'s own `data.flow` field — but
+  that field is a live, already-replayed event schema; widening its TYPE (not just its value set) would be a
+  real versioning change to a shipped event, not a free refactor. The user chose the narrower, lower-risk
+  design: `flow` stays a plain string throughout (a custom flow's own file stem instead of "v1"/"v2"),
+  resolved against `configDir` lazily — the SAME no-process-lifetime-cache discipline `roadmap/brief.ts`
+  already follows. `FlowRef` the TYPE still exists in `contracts/src/flow/types.ts` (T003) for a caller that
+  wants the structured form, but nothing downstream of T019 uses it.
+
+- [ ] T020 [US2] **DEFERRED** — Carry a feature's own flow through `WalkInput` so the WALK ENGINE itself
+  (`durable/src/walk/walk.ts`) actually drives gate ordering, triage, applicability and mitigation caps off a
+  per-feature custom flow, not only the shipped v2.
+  **Finding**: `walk.ts` has `const FLOW = (): FlowDefinition => flowOf("v2");` hardcoded and called at every
+  one of its ~10+ internal call sites — `WalkInput.flow` today is stored as a label on `gate.opened` but does
+  NOT select which `FlowDefinition` the engine actually walks. Making a custom flow genuinely drive the full
+  feature lifecycle means touching every one of those call sites in the engine every feature in the system
+  goes through. Raised with the user mid-implementation; by their explicit choice, this rewiring is deferred
+  to a dedicated follow-up pass rather than rushed here. T015-T019's gate-OPEN-time resolution (this phase) is
+  unaffected by this deferral and stands on its own — it is what US3's try-run (opened outside the main walk
+  engine) needs.
+- [ ] T021 [P] [US2] **DEFERRED** (depends on T020) — Write `kiln/packages/durable/tests/walk/flow-
+  proposal.test.ts`: the Roadmap gate's existing `AdmissionFacts` computation also evaluates every loaded
+  flow's `appliesWhen`/`teamRequired`, proposing the factory default plus any matching variant, each with a
+  stated reason; the decided flow is pinned to the admission event and unaffected by a later edit to that
+  flow's file
+- [ ] T022 [US2] **DEFERRED** (depends on T020) — Extend the Roadmap gate's proposal step — the same place
+  `AdmissionFacts` is already computed for the two built-in interface gates — to also produce the flow
+  proposal FLOW-6 step 1 describes, and record the decided flow on the admission event (research.md R6,
+  contracts/gate-and-flow-files.md)
+- [ ] T023 [US2] **DEFERRED** (depends on T020) — Implement FLOW-6 step 4 ("refined"): when a feature's own
+  `DiffFacts` (T011/T012) later match an added gate's rule, the next gate's brief offers to add it as a
+  recorded decision, appended to that feature's own gate list; a gate once pinned is never later removed
+- [ ] T024 [P] [US2] **DEFERRED** (depends on T020) — Write `kiln/packages/durable/tests/walk/flow-
+  refinement.test.ts` covering T023: accepting the offer adds the gate going forward; declining changes
+  nothing; a gate once pinned is never removed regardless
+
+**Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done). The
+Roadmap gate actually proposing, deciding and pinning a per-feature custom flow, with the walk engine driving
+off it (T020-T024), is deferred to a follow-up pass — flagged above, not silently dropped.
 
 ---
 

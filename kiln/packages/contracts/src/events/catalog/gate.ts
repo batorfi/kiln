@@ -4,7 +4,10 @@ import { contentPair, entry, hexDigest, int, legacyEntry, legacyGate, nonEmpty, 
 const cost = obj({ switches: int, wallClock: str });
 
 export const gateEntries: CatalogEntry[] = [
-  entry("gate.opened", obj({ briefRef: nonEmpty, gateKey: nonEmpty, flow: oneOfStr("v1", "v2"), round: int }, ["briefRef", "gateKey"])),
+  // r26: `flow` widens from the closed "v1"/"v2" enum to any non-empty string — a custom, loaded flow's own
+  // name (research.md R5, narrowed: the field itself stays a plain string, never a FlowRef object). Additive:
+  // every value "v1"/"v2" already produced still validates, so no new version or upcaster is needed.
+  entry("gate.opened", obj({ briefRef: nonEmpty, gateKey: nonEmpty, flow: nonEmpty, round: int }, ["briefRef", "gateKey"])),
   legacyEntry("gate.waiting", obj({ gate: str, token: str, deadline: str })),
   // the first program's `gate-completion`: unlike gate.settled it MAY lack a decider (the stream the first program kept because it fails) — and for that reason it can never be committed
   legacyEntry("gate.completed", obj({ gate: legacyGate, move: nonEmpty, cost, decidedBy: nonEmpty, preDelegation: obj({ of: nonEmpty, by: nonEmpty, at: nonEmpty, reviewer: str }, ["of", "by", "at"]), flow: oneOfStr("v1", "v2") }, ["gate", "move", "cost"])),
