@@ -24,4 +24,12 @@ export const configEntries: CatalogEntry[] = [
     "agent.version-changed",
     obj({ role: nonEmpty, fromVersion: intOrNull, toVersion: int, ...contentPair("before"), ...contentPair("after") }, ["role", "toVersion", "afterRef", "afterDigest"]),
   ),
+  // r26 (data-model.md §4, research R9, FLOW-8/CFG-7): an ungated replay of one gate's author/judge conversation against a past feature. Committed to the WORKSHOP's own store
+  // (r25's kiln.host/), never the replayed feature's — a try-run changes nothing about the feature it runs against (FR-032). `roleVersions` is role name -> version tried, an open
+  // map (unlike every other schema here, never `additionalProperties: false`) since the set of roles a gate involves is itself data, not a fixed shape. `brief`, like every other
+  // brief-bearing event, is a content pair, never the brief inlined.
+  entry(
+    "agent.try-run",
+    obj({ gate: nonEmpty, roleVersions: { type: "object", additionalProperties: { type: "integer" } }, factoryId: nonEmpty, feature: nonEmpty, ...contentPair("brief") }, ["gate", "roleVersions", "factoryId", "feature", "briefRef", "briefDigest"]),
+  ),
 ];

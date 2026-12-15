@@ -8,9 +8,11 @@
 import { applicability, cap as capOf, flowOf, targetsOf, triage as triageOf, triageProposal } from "#contracts/flow/index.ts";
 import type { Applicability, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
+import { customFlowOf } from "../gate/flow.ts";
 import { tryAutoApprove } from "../gate/delegation.ts";
 import { openGate } from "../gate/open.ts";
 import type { MoveDocData } from "../gate/documents.ts";
+import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { pairOf } from "../record/refs.ts";
@@ -18,6 +20,7 @@ import type { Services } from "../services.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
 import type { Admit, JSON, TaskId } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
+import { proposeFlow } from "./flow-proposal.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
 import { applyFeatureReject, applyMove, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
@@ -37,7 +40,42 @@ export interface WalkResult {
 }
 type Run = Runtime<any, WalkResult>;
 type Task<C extends WalkCheckpoint> = RunningTask<{ feature: string; walk: WalkInput }, C>;
-const FLOW = (): FlowDefinition => flowOf("v2");
+
+export class UnknownWalkFlowError extends Error {
+  override name = "UnknownWalkFlowError";
+}
+
+/**
+ * r26 (T020, narrowed per the US2 finding — see tasks.md): the flow THIS walk actually runs under — `"v2"`
+ * unchanged, or a custom flow resolved fresh against `s.configDir` every call (the same no-process-lifetime-
+ * cache discipline `roadmap/brief.ts`/`gate/flow.ts` already follow). Replaces the OLD `FLOW()`'s hardcoded
+ * `flowOf("v2")`, called at every one of this file's own phases — this IS what lets a per-feature custom
+ * flow actually drive gate ordering, triage, applicability and mitigation caps, not just be recorded as a
+ * label on `gate.opened` (`gate/flow.ts`'s own, narrower, gate-open-time-only resolution). Throws, naming the
+ * flow, when a custom name does not resolve — `admit`'s own first gate-open attempt never reaches this throw
+ * for an UNCONFIGURED name (FR-054's lazy half, input.ts's own comment): `vocabularyOf` already refuses that
+ * case by name through `openGate`, before `pin`'s own call here would ever run.
+ */
+function resolveFlow(walk: WalkInput, configDir: string | undefined): FlowDefinition {
+  if (walk.flow === "v1" || walk.flow === "v2") return flowOf(walk.flow);
+  const custom = customFlowOf(walk.flow, configDir);
+  if (!custom) throw new UnknownWalkFlowError(`walk.flow "${walk.flow}" does not resolve against ${configDir ?? "(no configDir)"}'s configured flows`);
+  return custom;
+}
+
+/**
+ * r26 (FLOW-6, done-right follow-up pass): once admission has pinned a flow (`pin()`'s own `resolveFlow`
+ * call, the ONE live read left), every LATER phase reads the FROZEN snapshot `w.pinned.flow` instead of
+ * re-resolving the live file — the only way the engine stays immune to a later edit of the gate/flow file,
+ * as FLOW-6 itself asks for. `resolveFlow` is still the right call for `admit`/`pin` themselves: nothing is
+ * pinned yet when `admit` builds the admission brief, and `pin` is the commit that PRODUCES the snapshot
+ * this function then reads back on every later phase. Absent only for a walk whose checkpoint predates this
+ * field (an already-pinned, in-flight feature from before this change) — falls back to the live lookup it
+ * already used, never a hard failure.
+ */
+function flowFor(w: WalkState, walk: WalkInput, configDir: string | undefined): FlowDefinition {
+  return w.pinned.flow ?? resolveFlow(walk, configDir);
+}
 const done = (r: WalkResult): NextState<any, WalkResult> => ({ status: "terminal", outcome: { status: "completed", result: r } });
 const factoryActor = "factory";
 
@@ -52,9 +90,9 @@ export async function admit(s: Services, task: Task<Extract<WalkCheckpoint, { ph
   const { feature, walk } = task.input;
   const { round, instruction } = task.checkpoint;
   const gateId = `gate:${feature}:gate0:${round}`;
-  const brief = admissionBrief(FLOW(), feature, round, walk.facts, walk.triage, instruction);
+  const brief = admissionBrief(resolveFlow(walk, s.configDir), feature, round, walk.facts, walk.triage, instruction, proposeFlow(walk.facts, s.configDir));
   await s.whenReady; // resumed during start-up: the gate API answers not-ready until the owner has converged
-  const opened = await openGate(s, `walk:${feature}:open:gate0:${round}`, { gateId, gateKey: "gate0", flow: "v2", brief, openedBy: `task:${task.id}`, returnsTo: [], walk: { feature } }, { awaitRegistered: false });
+  const opened = await openGate(s, `walk:${feature}:open:gate0:${round}`, { gateId, gateKey: "gate0", flow: walk.flow, brief, openedBy: `task:${task.id}`, returnsTo: [], walk: { feature } }, { awaitRegistered: false });
   if (opened.status === "refused") throw new Error(`the admission gate could not be opened: ${opened.reason} ${opened.detail ?? ""}`);
   await s.hooks.at("walk.admit-opened");
   await run.commit(() => ({ status: "waiting", checkpoint: { phase: "admission", round, gateId }, on: [opened.taskId] }));
@@ -89,7 +127,14 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   const { feature, walk } = task.input;
   const { admission: adm } = task.checkpoint;
   await s.hooks.at("walk.pin-begin");
-  const flow = FLOW();
+  // r26 (FLOW-6, done-right follow-up pass): `plain()` first — a flow loaded from `kiln.config/gates/*.md`
+  // (record/src/config/flow-files.ts's own `readGateFile`) carries SOME optional fields set explicitly to
+  // `undefined` rather than omitted (e.g. an added gate with no `after`); this object is about to be FROZEN
+  // into the row's own checkpoint (`pinned.flow`) and the `kiln.walk` document (`wd.pinnedFlow`) below, both
+  // of which the task runtime validates as strict JSON — `plain()` (the SAME JSON round-trip already used to
+  // cross a commit boundary elsewhere) drops those `undefined`-valued keys first, exactly as `JSON.stringify`
+  // already treats them.
+  const flow = plain(resolveFlow(walk, s.configDir));
   const required = (adm.admit.require ?? []) as GateKey[];
   const applic: Partial<Record<GateKey, Applicability>> = {};
   for (const g of flow.gates) if (g.appliesWhen) applic[g.key] = applicability(g, walk.facts, required);
@@ -100,16 +145,22 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   const skipped: Partial<Record<GateKey, string>> = {};
   for (const k of skip) skipped[k] = walk.triage!.reasoning;
   const c = capOf(flow, adm.admit.fixRounds);
-  const pinned: PinnedState = { applicability: applic, skipped, required, cap: capChecked(c), overrideTriage: adm.admit.overrideTriage === true };
+  // r26 (FLOW-6, done-right follow-up pass): `flow` here is `pin`'s own ONE live read — the LAST one for
+  // this feature. Frozen into `pinned.flow` (read by every later phase, `walk.ts`'s `flowFor`) and mirrored
+  // onto `WalkDoc.pinnedFlow` (read by every reader outside the row task, `gate/flow.ts`'s
+  // `pinnedFlowOfGate`) in the SAME commit below — so nothing resolves this feature's flow against the live
+  // file again after this point.
+  const pinned: PinnedState = { applicability: applic, skipped, required, cap: capChecked(c), overrideTriage: adm.admit.overrideTriage === true, flow };
   const first = nextAfterGate0(flow, pinned);
   const w = { ...startState(flow, pinned, first), fix: { used: 0, ix: 0, verdicts: [] as ("pass" | "fail")[], personRejected: false } };
 
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
     wd.status = "active";
+    wd.pinnedFlow = flow;
     await appendEvent(tx, {
       type: "walk.admitted", subject: feature, at: s.now(), actor: adm.decidedBy, cause: adm.key,
-      data: { gate: adm.gateId, required, cap: pinned.cap, overrideTriage: pinned.overrideTriage, applicability: Object.fromEntries(Object.entries(applic).map(([k, a]) => [k, { applies: a!.applies, why: a!.why }])), skipped: skip } as unknown as JSON,
+      data: { gate: adm.gateId, required, cap: pinned.cap, overrideTriage: pinned.overrideTriage, applicability: Object.fromEntries(Object.entries(applic).map(([k, a]) => [k, { applies: a!.applies, why: a!.why }])), skipped: skip, flow: walk.flow, flowDigest: sha256Hex(canonicalJson(flow)) } as unknown as JSON,
     });
     for (const [k, a] of Object.entries(applic) as [GateKey, Applicability][]) {
       if (a.applies) continue;
@@ -137,10 +188,10 @@ function nextAfterGate0(flow: FlowDefinition, pinned: PinnedState): GateKey {
 
 // ── a feature-level move waiting for the walk (recorded while no gate was open, or left by a withdrawn gate): applied BEFORE anything else, and the step that was running is ignored ──────────────
 /** If a feature-level move is pending, applies it in ONE commit (clearing it) and returns true; the caller then ends its phase. */
-async function consumePending(s: Services, feature: string, w: WalkState, run: Run): Promise<boolean> {
+async function consumePending(s: Services, feature: string, w: WalkState, walk: WalkInput, run: Run): Promise<boolean> {
   const peek = await s.store.snapshot<WalkDoc>("kiln.walk", feature);
   if (!peek?.pending) return false;
-  const flow = FLOW();
+  const flow = flowFor(w, walk, s.configDir);
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
     const f = wd.pending;
@@ -173,9 +224,9 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
     if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note } };
   }
-  const flow = FLOW();
+  const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
-  if (await consumePending(s, task.input.feature, w, run)) return;
+  if (await consumePending(s, task.input.feature, w, task.input.walk, run)) return;
   if (todo.length === 0) {
     // Verification runs its bounded automatic fix rounds before the gate opens for a person
     const next = flow.gates.find((g) => g.key === w.cursor)?.mitigationCap ? "verify" : "open";
@@ -215,7 +266,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
 export async function verify(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "verify" }>>, run: Run): Promise<void> {
   const { feature, walk } = task.input;
   const { w } = task.checkpoint;
-  if (await consumePending(s, feature, w, run)) return;
+  if (await consumePending(s, feature, w, walk, run)) return;
   const verdict = (walk.verifier ?? [])[w.fix.ix] ?? "pass";
   const fix = { ...w.fix, ix: w.fix.ix + 1, verdicts: [...w.fix.verdicts, verdict] };
   if (verdict === "fail" && !w.fix.personRejected && w.fix.used < w.pinned.cap) {
@@ -235,8 +286,8 @@ export async function verify(s: Services, task: Task<Extract<WalkCheckpoint, { p
 // ── open: the cursor gate's next round, bound to the feature, under a deterministic key ──────────────────────────────────────────────────────
 export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "open" }>>, run: Run): Promise<void> {
   const { feature, walk } = task.input;
-  const flow = FLOW();
   const base = task.checkpoint.w;
+  const flow = flowFor(base, walk, s.configDir);
   const gate = base.cursor;
   const round = (base.rounds[gate] ?? 0) + 1;
   const w = { ...withRev(flow, base, gate, round, (walk.script?.sameContent ?? []).includes(gate)), rounds: { ...base.rounds, [gate]: round } };
@@ -244,18 +295,18 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   await s.hooks.at("walk.gate-opening");
   await s.whenReady;
   const opened = await openGate(s, `walk:${feature}:open:${gate}:${round}`, {
-    gateId, gateKey: gate, flow: "v2", brief: gateBrief(flow, feature, w, gate, round), openedBy: `task:${task.id}`, returnsTo: targetsOf(flow, gate, pinsOf(w.pinned)), walk: { feature },
+    gateId, gateKey: gate, flow: walk.flow, brief: gateBrief(flow, feature, w, gate, round), openedBy: `task:${task.id}`, returnsTo: targetsOf(flow, gate, pinsOf(w.pinned)), walk: { feature }, knownFlow: flow,
   }, { awaitRegistered: false });
   if (opened.status === "refused") {
     // a feature-level move was recorded between the last look and this opening: the opening is refused (no gate), and the walk applies the move instead
-    if (opened.reason === "stale" && /feature-moved/.test(opened.detail ?? "") && (await consumePending(s, feature, base, run))) return;
+    if (opened.reason === "stale" && /feature-moved/.test(opened.detail ?? "") && (await consumePending(s, feature, base, walk, run))) return;
     throw new Error(`gate ${gateId} could not be opened: ${opened.reason} ${opened.detail ?? ""}`);
   }
   await s.hooks.at("walk.gate-opened");
   // r21 (GATE-4, research.md R2): synchronous, right here — before the walk itself ever yields past this
   // point, so nothing else can have observed this gate as open-and-undecided yet. A no-op when no delegation
   // is armed, this gate isn't in its scope, or the judge hasn't yet produced a verdict this round.
-  await tryAutoApprove(s, feature, gateId, gate, opened.gate.briefRef, w.lastVerdict);
+  await tryAutoApprove(s, feature, gateId, gate, opened.gate.briefRef, w.lastVerdict, flow);
   const judged = flow.gates.find((x) => x.key === gate)?.judge !== undefined;
   await run.commit(async (tx) => {
     // r21 T013: mirrored into `kiln.walk` only for a judged gate — the same scope `tryAutoApprove` just
@@ -273,7 +324,7 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
 export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "decide" }>>, run: Run): Promise<void> {
   const { feature, walk } = task.input;
   const { w, gateId } = task.checkpoint;
-  const flow = FLOW();
+  const flow = flowFor(w, walk, s.configDir);
   const doc = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
   const rec = doc?.record ?? null;
   await s.hooks.at("walk.settled-read");

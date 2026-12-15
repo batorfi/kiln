@@ -7,8 +7,12 @@ export interface AppliesWhen {
   labels?: readonly string[];
   /** Experience design: the row cites a charter journey step. */
   journeys?: "any";
-  /** UI review: ui_files_changed, tokens_changed, routes_changed. */
+  /** UI review: ui_files_changed, tokens_changed, routes_changed. An added gate may also name `dependencyChanged`/`lockfileChanged` here — both booleans on `DiffFacts`, read the same generic way. */
   diff?: readonly string[];
+  /** r26, added gates only: matched against `DiffFacts.fileTypesChanged` — unlike `diff`, this can't be a bare boolean-name lookup, since the fact itself is a list, not a flag. */
+  fileTypes?: readonly string[];
+  /** r26, added gates only: matched against `DiffFacts.changedLines` (strictly greater than). */
+  sizeOverLines?: number;
 }
 
 // ── r14: the rules the walk executes (specs/012-…/data-model.md §1–§2). All additions are OPTIONAL: flow v1 and every r12 record stay valid. ──────────────────────────────────────
@@ -26,7 +30,8 @@ export interface MoveRule {
 export type Delegable = "never" | "default" | "explicit";
 
 export interface GateDefinition {
-  key: GateKey;
+  /** A built-in gate's own `GateKey`, or (r26, `origin: "added"`) an arbitrary id a gate file declares — `validate.ts` already treats this as plain `string` internally (`g.key as string`), so the field is typed that way here rather than the closed built-in union. */
+  key: GateKey | string;
   /** The plain name people read. v1 = the first program's names; v2 = GATE-1's. */
   name: string;
   /** One question per gate (v2 only; v1 carries none). */
@@ -46,8 +51,10 @@ export interface GateDefinition {
   mitigationCap?: { default: number; min: number; max: number };
   /** Absent = built-in. `added` is r26's: the check refuses arming on it and follows `after` for cycles. */
   origin?: "built-in" | "added";
-  /** Reserved for added gates (r26): where the gate sits. */
-  after?: GateKey;
+  /** Reserved for added gates (r26): where the gate sits — a built-in `GateKey` or another added gate's own `key`. */
+  after?: GateKey | string;
+  /** r26: a flow may not drop this gate for a feature whose paths/labels match — checked by `validateFlow` (FLOW-5/FLOW-7). Distinct from `appliesWhen`: this is a per-FLOW constraint on which gates a chosen flow may omit, never a per-feature applicability rule. */
+  teamRequired?: { paths?: readonly string[]; labels?: readonly string[] };
   /** One rule per move kind in `moves` (and per `automatic` kind). */
   rules?: Partial<Record<MoveKind, MoveRule>>;
   /** Triage may skip this gate. Concept and Architecture only — never Documentation, never a judged gate after Architecture. */
@@ -74,6 +81,27 @@ export interface FlowDefinition {
   roster: RoleRoster;
   /** A flow may forbid triage skipping altogether (`no_triage_skip`). */
   noTriageSkip?: boolean;
+  /** r26: every gate ANY configured gate file marks `teamRequired`, across the whole workshop — not only
+   * this flow's own `gates`. `validateFlow` refuses this flow if it omits one of these UNCONDITIONALLY
+   * (no `paths`/`labels` at all). A caller populates this once per workshop, the same value on every flow it
+   * checks; it is data carried alongside the flow being checked, never itself validated as part of it. */
+  knownRequiredGates?: readonly GateDefinition[];
+}
+
+// ── r26: naming a feature's pinned flow, and an added gate's own deterministic diff predicates ────────────────────────────────────────────────────────────────────────────────
+/** How a feature's own pinned flow is named and replayed: a built-in version, unchanged, or a loaded custom flow by name and version (research.md R5). */
+export type FlowRef = { kind: "builtin"; version: FlowVersion } | { kind: "custom"; name: string; version: number };
+/**
+ * Deterministic, added-gate-only diff predicates (FLOW-4) — a sibling to `BuiltFacts`, never a replacement: `BuiltFacts` is read once, at UI review's own fixed slot, for the two
+ * BUILT-IN interface gates; an added gate's `applies_when` may need re-evaluating at any later gate (FLOW-6 step 4), so the two are computed and consulted separately (research.md R4).
+ */
+export interface DiffFacts {
+  dependencyChanged?: boolean;
+  lockfileChanged?: boolean;
+  /** Distinct extensions actually touched (e.g. [".sql", ".ts"]), matched against a gate's own `fileTypes`. */
+  fileTypesChanged?: readonly string[];
+  /** Total added+removed lines in the diff, compared against a gate's own `sizeOverLines`. */
+  changedLines?: number;
 }
 
 // ── facts, applicability and reasons (contracts/flow-data.md §3) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -92,7 +120,7 @@ export interface BuiltFacts {
 export type PredicateState = "match" | "no-match" | "absent";
 /** WHY a gate applies or not: canonical JSON, so the same facts give the same bytes. */
 export interface Reason {
-  rule: { paths?: readonly string[]; labels?: readonly string[]; journeys?: "any"; diff?: readonly string[] };
+  rule: { paths?: readonly string[]; labels?: readonly string[]; journeys?: "any"; diff?: readonly string[]; fileTypes?: readonly string[]; sizeOverLines?: number };
   evaluated: { paths?: PredicateState; labels?: PredicateState; journeys?: PredicateState; diff?: PredicateState };
   verdict: boolean;
   text: string;

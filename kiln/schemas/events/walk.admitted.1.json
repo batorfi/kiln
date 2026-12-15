@@ -24,6 +24,14 @@
   "cap": {
    "type": "integer"
   },
+  "flow": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "flowDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
   "gate": {
    "minLength": 1,
    "type": "string"

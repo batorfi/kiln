@@ -17,6 +17,12 @@ export interface PinnedState {
   /** Verification's automatic fix rounds (0–3). */
   cap: number;
   overrideTriage: boolean;
+  /** r26 (FLOW-6: "pinned with gate versions at admission... unaffected by a later edit to that flow's
+   * file"): the EXACT `FlowDefinition` `pin()` resolved, frozen into the row's own checkpoint — every phase
+   * after `pin` reads THIS, never re-resolving the live file (`walk.ts`'s `flowFor`). Optional only for a
+   * walk whose checkpoint predates this field (an in-flight feature pinned before this change): such a walk
+   * falls back to the live, name-based resolution it already used, exactly as before — never a hard failure. */
+  flow?: FlowDefinition;
 }
 export interface Approval {
   round: number;

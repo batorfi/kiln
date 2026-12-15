@@ -119,6 +119,7 @@ export function checkRecord(opts: RecordCheckOptions = {}): CheckResult {
     for (const [n, schema] of Object.entries(e.versions)) {
       for (const { path, s } of objectSchemas(schema as Record<string, unknown>, `${type}/${n}`)) {
         if (path.endsWith(".applicability") && typeof s.additionalProperties === "object") continue; // a map keyed by gate: its values are the closed objects, checked as `.*`
+        if (path.endsWith(".roleVersions")) continue; // r26: a map keyed by role name -> version tried; its VALUES are a primitive (integer), nothing further to check as `.*`
         if (s.additionalProperties !== false) fail("catalog-schema-open", `${path}: an object schema must be closed (additionalProperties: false) so a content field cannot slip in`);
         for (const k of Object.keys((s.properties as object) ?? {})) if (FORBIDDEN_KEYS.includes(k)) fail("catalog-forbidden-key", `${path} declares the forbidden key "${k}": facts and references only`);
       }

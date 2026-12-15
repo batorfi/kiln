@@ -3,7 +3,6 @@
 // `walk.ts`'s `open()` phase, between the gate opening and the walk's own "decide" checkpoint — so a delegated
 // approve is submitted through the EXACT SAME `submitMove` a person's own move already uses (research.md R2),
 // never a second settlement path.
-import { flowOf } from "#contracts/flow/index.ts";
 import type { Delegable, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import { Refuse, runCommand } from "../commands.ts";
@@ -83,10 +82,9 @@ const POLL_DEADLINE_MS = 3000; // mirrors gate/open.ts's own `registered()` wait
  * the delegation in the SAME call. On clean, submits the auto-approve through the real move intake, retrying
  * briefly on `not-ready` (the decision step registering) — never a second settlement path, never inferred.
  */
-export async function tryAutoApprove(s: Services, feature: string, gateId: GateId, gateKey: GateKey, briefRef: string, lastVerdict: { verdict: "approve" | "objection"; note?: string } | undefined): Promise<void> {
+export async function tryAutoApprove(s: Services, feature: string, gateId: GateId, gateKey: GateKey, briefRef: string, lastVerdict: { verdict: "approve" | "objection"; note?: string } | undefined, flow: FlowDefinition): Promise<void> {
   const doc = await s.store.snapshot<DelegationDocData>("kiln.delegation", feature);
   if (!doc?.armedAt || doc.endedAt !== undefined) return; // never armed, or already ended
-  const flow = flowOf("v2");
   const def = flow.gates.find((g) => g.key === gateKey);
   if (!def || !coversGate(def.delegable, doc.mergeIncluded === true)) return; // not in this delegation's scope — leave the delegation itself untouched
   if (def.judge) {

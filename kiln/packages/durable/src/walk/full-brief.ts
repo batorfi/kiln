@@ -2,10 +2,10 @@
 // real record — walk/brief.ts's own gateBrief()/admissionBrief() stay exactly as they are (this file's own line 1 comment: "the full ten-part brief is r20's"); this adds the rest (the work, the
 // yardstick, provenance, history, the options) from the flow definition, the committed record and the gate's own stored documents. Never persisted (constitution IX): nothing here is a second
 // source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
-import { flowOf } from "#contracts/flow/index.ts";
 import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
+import { pinnedFlowOfGate } from "../gate/flow.ts";
 import type { WikiFindingDocData } from "../types.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { moveOptions } from "../gate/options.ts";
@@ -221,7 +221,8 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
 
   const feature = featureOf(gateId) ?? gateId;
   const round = roundOf(gateId);
-  const flow = flowOf(g.flow!);
+  const flow = await pinnedFlowOfGate(s, g, gateId);
+  if (!flow) throw new Error(`gate ${gateId}'s own flow "${g.flow}" does not resolve against this workshop's configured flows`);
   const def = flow.gates.find((x) => x.key === g.gateKey)!;
 
   const facts = (await liveFactsOf(s, gateId, g)) as { applicability: JSON; recross: JSON; triage: JSON; fix: OpeningFix | null; evidenceGrants: JSON[] };
@@ -311,6 +312,6 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     options: options as unknown as JSON,
     // T044 (contracts/more-evidence.md): the SAME static cost lookup a real request is checked against — a
     // gate kind with nothing to gather, or whose policy names no model, reads honestly, never fabricated.
-    otherActions: { requestEvidence: evidenceCostOf(s, g.gateKey as string) } as unknown as JSON,
+    otherActions: { requestEvidence: evidenceCostOf(s, flow, g.gateKey as string) } as unknown as JSON,
   };
 }

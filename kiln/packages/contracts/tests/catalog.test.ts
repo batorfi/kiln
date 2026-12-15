@@ -27,6 +27,7 @@ test("every object schema is closed: an unknown field — content included — i
   for (const [type, e] of catalog) {
     for (const { path, s } of objects(e.versions[e.current], type)) {
       if (path.endsWith(".applicability")) continue; // a map keyed by gate: its VALUES are closed objects, checked as `.*`
+      if (path.endsWith(".roleVersions")) continue; // r26: a map keyed by role name -> version tried; its VALUES are a primitive (integer), nothing further to check as `.*`
       assert.equal(s.additionalProperties, false, `${path} is open`);
     }
   }

@@ -24,6 +24,21 @@ export async function withFactory(run: (f: Factory, store: string) => Promise<vo
   }
 }
 
+/** r26 (T020-T024): like `withFactory`, but opened against a chosen `configDir` — so a walk's own `flow`
+ * (a custom name) resolves through THAT tree, not the repo's own `kiln.config/`. */
+export async function withConfiguredFactory(configDir: string, run: (f: Factory, store: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k14-walk-cfg-"));
+  const store = join(dir, "s");
+  const f = await openFactory({ store, configDir });
+  try {
+    await f.ready;
+    await run(f, store);
+  } finally {
+    await f.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** What to send at an open gate; `undefined` stops the driver there. */
 export type Chooser = (gate: OpenGateView, n: number) => Partial<Move> | undefined;
 export const approveAll: Chooser = (g) => ({ kind: "approve", ...(g.gateKey === "gate0" ? { admit: {} } : {}) });

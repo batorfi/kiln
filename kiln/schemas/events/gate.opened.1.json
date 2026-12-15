@@ -7,10 +7,7 @@
    "type": "string"
   },
   "flow": {
-   "enum": [
-    "v1",
-    "v2"
-   ],
+   "minLength": 1,
    "type": "string"
   },
   "gateKey": {

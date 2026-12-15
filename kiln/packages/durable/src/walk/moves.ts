@@ -4,9 +4,11 @@
 //   · no gate is open → one commit records the move as `pending`; the row consumes it at its next wake and ignores the step it was running
 // Everything is judged against the STORE (the `kiln.walk` document), never against memory.
 import { earlierThan, flowOf } from "#contracts/flow/index.ts";
+import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import type { MoveDocData } from "../gate/documents.ts";
 import { deliverWithdraw } from "../gate/move.ts";
+import { customFlowOf } from "../gate/flow.ts";
 import { isActor } from "#contracts/events/grammar.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
@@ -21,12 +23,20 @@ const identity = (m: FeatureMove & { noteDigest?: string }): unknown => {
 };
 const sameMove = (a: FeatureMove, b: FeatureMove): boolean => canonicalJson(identity(a)) === canonicalJson(identity(b));
 
-/** The gate the walk is at and its state, from the row's checkpoint (the one place a walk's state lives). */
-async function cursorOf(s: Services, feature: string): Promise<{ w: WalkState } | null> {
+/** The gate the walk is at, its state, and the flow it is actually walking — from the row's own checkpoint and input (the one place both live).
+ * r26 (FLOW-6, done-right follow-up pass): `w.pinned.flow` — the SAME frozen snapshot `walk.ts`'s own
+ * `flowFor` reads — is preferred whenever it is set (every walk pinned after this change: `cursorOf` is only
+ * ever reached for an ALREADY-admitted feature, `submitFeatureMove`'s own "admitting" refusal above runs
+ * first). Falls through to the live, name-based lookup only for a walk pinned before this field existed. */
+async function cursorOf(s: Services, feature: string): Promise<{ w: WalkState; flow: FlowDefinition } | null> {
   const rows = await s.store.tasks({ kind: "kiln.row" });
   const row = rows.find((t) => (t.input as { feature?: string } | null)?.feature === feature);
   const w = (row?.checkpoint as { w?: WalkState } | undefined)?.w;
-  return w ? { w } : null;
+  if (!w) return null;
+  const walkFlow = (row!.input as { walk?: { flow?: string } }).walk?.flow ?? "v2";
+  const flow = w.pinned.flow ?? (walkFlow === "v1" || walkFlow === "v2" ? flowOf(walkFlow) : customFlowOf(walkFlow, s.configDir));
+  if (!flow) throw new Error(`the walk of ${feature} names a flow ("${walkFlow}") that no longer resolves against this workshop's configured flows`);
+  return { w, flow };
 }
 
 export async function submitFeatureMove(s: Services, feature: string, key: Key, move: FeatureMove): Promise<FeatureOutcome> {
@@ -53,8 +63,7 @@ export async function submitFeatureMove(s: Services, feature: string, key: Key, 
 
       const at = await cursorOf(s, feature);
       if (!at) return refused("stale", { detail: "the walk has no state to return from yet" });
-      const flow = flowOf("v2");
-      const allowed = earlierThan(flow, at.w.cursor, pinsOf(at.w.pinned));
+      const allowed = earlierThan(at.flow, at.w.cursor, pinsOf(at.w.pinned));
       if (!allowed.includes(move.target)) {
         return refused("invalid-move", { detail: `"${move.target}" is not a place this feature can go back to from ${at.w.cursor} (allowed: ${allowed.join(", ") || "none"})` });
       }

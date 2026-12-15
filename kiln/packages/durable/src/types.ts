@@ -1,7 +1,7 @@
 // The contract's types, in KILN's own terms (specs/011-durable-core-gate-contract/contracts/{gate-contract,seam-api}.md, data-model.md §2–§5).
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
-import type { Target } from "#contracts/flow/types.ts";
+import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
 import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
@@ -20,7 +20,9 @@ export const GATE_ID_PATTERN = /^[a-z0-9][a-z0-9:._-]{0,159}$/;
 export interface GateSpec {
   gateId: GateId;
   gateKey: GateKey;
-  flow: FlowVersion;
+  /** `"v1"`/`"v2"` for a built-in flow, or (r26) a `kiln.config/flows/<name>.yaml` file's own stem for a
+   * custom one — resolved against `Services.configDir` by `gate/flow.ts`'s `vocabularyOf`/`noteRequiredOf`. */
+  flow: FlowVersion | string;
   /** The brief AS IT WILL BE SHOWN — opaque JSON to this row. */
   brief: JSON;
   /** Who opens it: a task id, or "factory". Becomes the actor of `gate.opened`. */
@@ -29,12 +31,20 @@ export interface GateSpec {
   returnsTo?: Target[];
   /** r14: opens the gate AS A GATE OF A WALK — in the same commit the feature's `kiln.walk` document records it as the open gate, and the opening is refused while a feature-level move is pending. */
   walk?: { feature: string };
+  /** r26 (FLOW-6, done-right follow-up pass): when given, `openGate` derives this gate's vocabulary/note-
+   * required directly from THIS already-resolved flow (`gate/flow.ts`'s `vocabularyFromFlow`/
+   * `noteRequiredFromFlow`) instead of re-resolving `flow` by name against the live `kiln.config/` tree —
+   * `walk.ts`'s `admit`/`open` pass their own pinned flow (post-admission), so an admitted feature's gates
+   * keep opening correctly even after the underlying gate/flow file is later edited or deleted. Absent for
+   * every caller that only has a flow NAME (gate0's own non-walk open in `tasks/roadmap.ts`, a direct
+   * `GateApi.open` call) — the existing live, name-based lookup is unchanged for those. */
+  knownFlow?: FlowDefinition;
 }
 /** The one document written when a gate opens (`kiln.gate`) — never changed afterwards. */
 export interface GateDocument {
   gateId: GateId;
   gateKey: GateKey;
-  flow: FlowVersion;
+  flow: FlowVersion | string;
   /** The move kinds the flow allows at this gate AS OF OPENING. */
   vocabulary: MoveKind[];
   /** r14: the kinds of that vocabulary that need a note (GATE-5), as of opening. Absent in a gate opened by r13: read as none. */
