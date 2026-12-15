@@ -5,7 +5,7 @@
 import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
-import { flowOfGate } from "../gate/flow.ts";
+import { pinnedFlowOfGate } from "../gate/flow.ts";
 import type { WikiFindingDocData } from "../types.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { moveOptions } from "../gate/options.ts";
@@ -221,7 +221,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
 
   const feature = featureOf(gateId) ?? gateId;
   const round = roundOf(gateId);
-  const flow = flowOfGate(s, g);
+  const flow = await pinnedFlowOfGate(s, g, gateId);
   if (!flow) throw new Error(`gate ${gateId}'s own flow "${g.flow}" does not resolve against this workshop's configured flows`);
   const def = flow.gates.find((x) => x.key === g.gateKey)!;
 

@@ -1,7 +1,7 @@
 // The contract's types, in KILN's own terms (specs/011-durable-core-gate-contract/contracts/{gate-contract,seam-api}.md, data-model.md §2–§5).
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
-import type { Target } from "#contracts/flow/types.ts";
+import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
 import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
@@ -31,6 +31,14 @@ export interface GateSpec {
   returnsTo?: Target[];
   /** r14: opens the gate AS A GATE OF A WALK — in the same commit the feature's `kiln.walk` document records it as the open gate, and the opening is refused while a feature-level move is pending. */
   walk?: { feature: string };
+  /** r26 (FLOW-6, done-right follow-up pass): when given, `openGate` derives this gate's vocabulary/note-
+   * required directly from THIS already-resolved flow (`gate/flow.ts`'s `vocabularyFromFlow`/
+   * `noteRequiredFromFlow`) instead of re-resolving `flow` by name against the live `kiln.config/` tree —
+   * `walk.ts`'s `admit`/`open` pass their own pinned flow (post-admission), so an admitted feature's gates
+   * keep opening correctly even after the underlying gate/flow file is later edited or deleted. Absent for
+   * every caller that only has a flow NAME (gate0's own non-walk open in `tasks/roadmap.ts`, a direct
+   * `GateApi.open` call) — the existing live, name-based lookup is unchanged for those. */
+  knownFlow?: FlowDefinition;
 }
 /** The one document written when a gate opens (`kiln.gate`) — never changed afterwards. */
 export interface GateDocument {

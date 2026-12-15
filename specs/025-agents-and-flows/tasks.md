@@ -190,8 +190,8 @@ that path; confirm each is proposed and pinned to the flow its own paths call fo
   any matching variant, each with a stated reason; `admissionBrief` carries the proposal verbatim; the
   decided flow's name is recorded on `walk.admitted`, for a custom flow exactly as for the builtin.
   **Done, narrowed scope (decided with the user mid-implementation, same pattern as T019/T026's own findings)**:
-  "unaffected by a later edit to that flow's file" (true version-pinning immunity) is NOT covered — see T022's
-  own entry below for why.
+  "unaffected by a later edit to that flow's file" (true version-pinning immunity) was NOT covered in this
+  pass — see T022's own entry below for why, and for the THIRD follow-up pass that later built it.
 - [x] T022 [US2] Extend the Roadmap gate's admission step to produce the flow proposal FLOW-6 step 1
   describes, and record the decided flow on the admission event (research.md R6, contracts/gate-and-flow-
   files.md).
@@ -219,6 +219,53 @@ that path; confirm each is proposed and pinned to the flow its own paths call fo
   way `walk.facts` already is, by whoever drives the walk), and the decided flow's NAME (not a version) is
   recorded on `walk.admitted`. Genuine gate-version pinning remains a DEFERRED, separate finding, parallel to
   T026's own — a candidate for its own future pass, not built here.
+  **Done right (third follow-up pass, "gate-version pinning", chosen by the user over T023/T024 and US3 when
+  offered the choice)**: rather than adding a `version` field to gate/flow files (T022's own narrower
+  alternative, which would still need every READER re-resolving by name against the live tree), the feature's
+  own RESOLVED `FlowDefinition` — not just its name — is frozen at `pin()` time and read back everywhere else
+  this feature's flow is needed, immune to any later edit (or deletion) of the underlying `kiln.config/`
+  file. The resolved object is sanitized with `plain()` first (a gate file legitimately sets some optional
+  fields to literal `undefined` rather than omitting them — `canonicalJson`/the task runtime's own checkpoint
+  validator both reject that as non-strict JSON; `plain()` is the SAME JSON-round-trip helper already used to
+  cross a commit boundary elsewhere).
+  - `WalkState.pinned.flow?: FlowDefinition` (`walk/state.ts`) — the row's own checkpoint, read by `walk.ts`'s
+    new `flowFor(w, walk, configDir)` (falls back to the existing live `resolveFlow` only for a walk pinned
+    before this field existed) at every one of `consumePending`/`work`/`open`/`decide`'s call sites.
+  - `WalkDoc.pinnedFlow?: FlowDefinition` (`walk/doc.ts`) — the SAME value, mirrored in `pin()`'s own commit,
+    for every reader OUTSIDE the row task: `gate/flow.ts`'s new `pinnedFlowOfGate(s, g, gateId)` resolves the
+    feature from the gate id, reads `WalkDoc.pinnedFlow` first, and only falls through to the live
+    `flowOfGate` before admission has pinned anything (gate0 itself) or for a pre-existing walk. Threaded into
+    `full-brief.ts`'s `assembleBrief`, `needs/waiting.ts`'s `waitingOnYou`, and both call sites in
+    `gate/evidence.ts`. `gate/move.ts`'s one remaining `flowOfGate` call (gate0's own pre-pin `admit.require`
+    validation) and `gate/delegation.ts`'s `tryAutoApprove` (already receives an already-resolved `flow`
+    parameter from `open()`) are deliberately left on the live/passed-in path — correctly, nothing is pinned
+    yet for the former, and the latter was already fixed by T020.
+  - **A second, independently-discovered live-resolution site**: `gate/open.ts`'s `openGate` — called by
+    `walk.ts`'s `open()` on EVERY gate crossing — was re-resolving the gate's own move vocabulary and
+    note-required set by NAME against the live tree via `vocabularyOf`/`noteRequiredOf`, entirely bypassing
+    `flowOfGate`/`pinnedFlowOfGate`. This was found only by testing the "file deleted after pinning" scenario
+    end-to-end: the pinned engine and the pinned brief/evidence paths were already correct, but the very next
+    gate-open after deletion threw `invalid-move` inside `openGate`, failing the row task silently (`status:
+    "failed"`) with `walks.next()` then hanging forever waiting on an event that would never arrive (a
+    pre-existing gap in `nextWalk`'s own wait logic for a FAILED row, not something this pass fixes — flagged,
+    not built). Fixed by widening `GateSpec` with an optional `knownFlow?: FlowDefinition` (`types.ts`):
+    `openGate` derives the vocabulary/note-required directly from it via two new, purely-computed helpers
+    (`gate/flow.ts`'s `vocabularyFromFlow`/`noteRequiredFromFlow`) when given, instead of re-resolving by
+    name. `walk.ts`'s `open()` (the one walk-of-a-feature call site that runs post-pin) now passes its own
+    already-resolved `flow` as `knownFlow`; `admit()`'s pre-pin gate0 open and `tasks/roadmap.ts`'s
+    non-walk gate0 open (always hardcoded `"v2"`) are untouched, correctly still live.
+  - `walk.admitted` gained a second new optional field, `flowDigest: hexDigest` (`contracts/events/catalog/
+    walk.ts`) — `sha256Hex(canonicalJson(flow))` of the pinned (already-`plain`'d) flow, so two features
+    pinned to flows with different content (e.g. one with an added gate, one without) are visibly
+    distinguishable on the event even when both happen to share a flow NAME across an edit. Schema
+    regenerated again (`node tests/tools/gen-event-schemas.ts`) for this second field.
+  New test: `durable/tests/walk/flow-pinning.test.ts` — a feature already pinned to a custom flow keeps
+  crossing its added gate, and its open gate's brief/evidence-cost still resolve, after BOTH the flow and
+  gate files are deleted entirely (the exact edge case spec.md's own Edge Cases section names); a second test
+  confirms `flowDigest` differs between a custom and the builtin flow.
+  Verified: the same 21-file `walk`/`gate`/`needs` battery at 115/115 passing, plus the full 118-file,
+  non-proof `durable`/`contracts`/`record`/`cli` battery at 668/674 — the SAME 6 pre-existing failures as
+  T020's/T022's own prior verification passes (none touching the files changed here).
 - [ ] T023 [US2] **DEFERRED** — Implement FLOW-6 step 4 ("refined"): when a feature's own `DiffFacts`
   (T011/T012, already built) later match an added gate's rule, the next gate's brief offers to add it as a
   recorded decision, appended to that feature's own gate list; a gate once pinned is never later removed.
@@ -241,9 +288,11 @@ that path; confirm each is proposed and pinned to the flow its own paths call fo
 
 **Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done), the
 walk engine itself now drives gate ordering, triage, applicability and mitigation caps off a feature's own
-flow (T020, done, follow-up pass), and the Roadmap gate now PROPOSES a flow with reasons and records the
-decided one by name on the admission event (T021/T022, done, second follow-up pass — narrowed: name only, no
-version pinning). The mid-flight "refined" gate-addition offer (T023/T024) remains deferred — flagged above,
+flow (T020, done, follow-up pass), the Roadmap gate PROPOSES a flow with reasons and records the decided one
+by name on the admission event (T021/T022, done, second follow-up pass), and (T022, done, third follow-up
+pass) the feature's own RESOLVED flow is pinned at admission and read back everywhere afterward — the
+engine, the brief, evidence cost, and gate-opening itself — immune to a later edit or deletion of the
+underlying file. The mid-flight "refined" gate-addition offer (T023/T024) remains deferred — flagged above,
 not silently dropped, for the same shape of reason as T026's try-run finding.
 
 ---
@@ -352,20 +401,20 @@ try-run from a judge role's detail view and confirm the same result the CLI woul
 
 **Done and tested**: Phase 1 (Setup), Phase 2 (Foundational), Phase 3 (US1 — `kiln check flow`/`kiln check
 config` for added gates and custom flows, complete), the gate-open-time half of Phase 4 (US2 —
-`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`), and — added across two
+`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`), and — added across three
 follow-up passes — the rest of Phase 4 except its mid-flight refinement offer: T020 (`walk.ts` and seven other
-previously-hardcoded call sites now actually drive off a feature's own flow) and T021/T022 (the Roadmap gate
+previously-hardcoded call sites now actually drive off a feature's own flow), T021/T022 (the Roadmap gate
 now proposes a flow with reasons, shown in the admission brief, and records the decided flow's name on
-`walk.admitted`). See each task's own entry above for the full detail and the scope each one narrowed.
+`walk.admitted`), and T022's own third pass (genuine gate-version pinning: the feature's RESOLVED flow,
+frozen at admission and read back by the engine, the brief, evidence cost, and gate-opening itself, immune to
+a later edit or deletion of the underlying file). See each task's own entry above for the full detail and the
+scope each one narrowed.
 
 **Deferred, each with a concrete, code-grounded finding above, not a guess**:
 - Phase 4's one remaining piece (T023/T024): the mid-flight "refined" gate-addition offer (FLOW-6 step 4) —
   its pure logic already exists (`atFlowRefinement`, T012), but wiring fresh `DiffFacts` into a running walk
   at every later gate needs either a `Move` schema change or the same git-workspace access T026 already found
-  missing for the try-run. Also deferred, found while building T022: genuine gate-VERSION pinning (immune to
-  a later edit of the flow/gate file) — no `version` field exists anywhere in `GateDefinition`/`FlowDefinition`
-  today, and building it would mean reworking `resolveFlow`'s (T020) deliberate no-cache design a second time
-  in this same pass. Both are candidates for their own focused follow-up, not built here.
+  missing for the try-run. This is a candidate for its own focused follow-up, not built here.
 - Phase 5 (US3, T025-T029): a genuinely meaningful try-run needs real git-workspace reconstruction for a
   past feature's gate, which this pass has not researched — a judge's own tools read real files, not just
   the recorded brief.

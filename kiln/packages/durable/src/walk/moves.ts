@@ -23,14 +23,18 @@ const identity = (m: FeatureMove & { noteDigest?: string }): unknown => {
 };
 const sameMove = (a: FeatureMove, b: FeatureMove): boolean => canonicalJson(identity(a)) === canonicalJson(identity(b));
 
-/** The gate the walk is at, its state, and the flow it is actually walking — from the row's own checkpoint and input (the one place both live). */
+/** The gate the walk is at, its state, and the flow it is actually walking — from the row's own checkpoint and input (the one place both live).
+ * r26 (FLOW-6, done-right follow-up pass): `w.pinned.flow` — the SAME frozen snapshot `walk.ts`'s own
+ * `flowFor` reads — is preferred whenever it is set (every walk pinned after this change: `cursorOf` is only
+ * ever reached for an ALREADY-admitted feature, `submitFeatureMove`'s own "admitting" refusal above runs
+ * first). Falls through to the live, name-based lookup only for a walk pinned before this field existed. */
 async function cursorOf(s: Services, feature: string): Promise<{ w: WalkState; flow: FlowDefinition } | null> {
   const rows = await s.store.tasks({ kind: "kiln.row" });
   const row = rows.find((t) => (t.input as { feature?: string } | null)?.feature === feature);
   const w = (row?.checkpoint as { w?: WalkState } | undefined)?.w;
   if (!w) return null;
   const walkFlow = (row!.input as { walk?: { flow?: string } }).walk?.flow ?? "v2";
-  const flow = walkFlow === "v1" || walkFlow === "v2" ? flowOf(walkFlow) : customFlowOf(walkFlow, s.configDir);
+  const flow = w.pinned.flow ?? (walkFlow === "v1" || walkFlow === "v2" ? flowOf(walkFlow) : customFlowOf(walkFlow, s.configDir));
   if (!flow) throw new Error(`the walk of ${feature} names a flow ("${walkFlow}") that no longer resolves against this workshop's configured flows`);
   return { w, flow };
 }

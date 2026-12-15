@@ -2,7 +2,7 @@
 // `factory.ts`'s own `converge()` already uses (`store.tasks({kind:"kiln.decision"})` filtered to
 // non-terminal), never a second, independently-derived notion of "which gates are open".
 import { gateExists, type GateDocData } from "../gate/documents.ts";
-import { flowOfGate } from "../gate/flow.ts";
+import { pinnedFlowOfGate } from "../gate/flow.ts";
 import type { Services } from "../services.ts";
 import type { NeedsYouItem } from "../types.ts";
 
@@ -25,7 +25,7 @@ export async function waitingOnYou(s: Services): Promise<NeedsYouItem[]> {
     const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
     if (!gateExists(g)) continue;
     const feature = featureOf(gateId) ?? gateId;
-    const flow = flowOfGate(s, g);
+    const flow = await pinnedFlowOfGate(s, g, gateId);
     const def = flow?.gates.find((x) => x.key === g.gateKey);
     items.push({
       section: "waiting-on-you",

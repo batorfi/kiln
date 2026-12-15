@@ -19,7 +19,7 @@ import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { refused, type CommandOutcome, type GateId, type JSON, type Key, type TaskId, type UnitResult } from "../types.ts";
 import { gateExists, type EvidenceDocData, type EvidenceGrant, type GateDocData, type MoveDocData } from "./documents.ts";
-import { flowOfGate } from "./flow.ts";
+import { pinnedFlowOfGate } from "./flow.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
 
 /** A small, visible, policy-named bound (research.md R6: "no arbitrary ceiling... but a real, visible,
@@ -54,7 +54,7 @@ export function evidenceCostOf(s: Services, flow: FlowDefinition, gateKey: strin
 export async function evidenceCostOfGateId(s: Services, gateId: GateId): Promise<EvidenceCost> {
   const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
   if (!gateExists(g)) return { available: false, why: "no such open gate", cost: null };
-  const flow = flowOfGate(s, g);
+  const flow = await pinnedFlowOfGate(s, g, gateId);
   if (!flow) return { available: false, why: "this gate's own flow no longer resolves", cost: null };
   return evidenceCostOf(s, flow, g.gateKey as string);
 }
@@ -91,7 +91,7 @@ export async function requestEvidence(s: Services, gateId: GateId, key: Key, req
   const m = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
   if (m?.record || m?.withdrawn) return refused("stale", { detail: "this gate is no longer open: evidence is only ever requested for a gate still waiting on a decision" });
 
-  const flow = flowOfGate(s, g);
+  const flow = await pinnedFlowOfGate(s, g, gateId);
   const role = flow ? evidenceRoleOf(flow, g.gateKey as string) : null;
   if (!role) return refused("invalid-move", { detail: "no evidence-gathering unit exists for this gate kind" });
   // T013 (contracts/more-evidence.md §2, BRIEF-6 "limited to models the policy allows"): the ONE check — the
