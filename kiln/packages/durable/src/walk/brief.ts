@@ -4,12 +4,16 @@ import { applicability, gateDef } from "#contracts/flow/index.ts";
 import type { AdmissionFacts, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import type { JSON } from "../types.ts";
+import type { FlowProposal } from "./flow-proposal.ts";
 import { vectorOf, type WalkState } from "./state.ts";
 
 const CONDITIONAL_GATES = (flow: FlowDefinition): GateKey[] => flow.gates.filter((g) => g.appliesWhen).map((g) => g.key);
 
-/** The brief of the admission crossing: what the person is asked to admit, with the proposals the walk will pin when they approve (they may require a gate or override triage in their move). */
-export function admissionBrief(flow: FlowDefinition, feature: string, round: number, facts: AdmissionFacts, triage: { skip: boolean; reasoning: string } | undefined, instruction: string | undefined): JSON {
+/** The brief of the admission crossing: what the person is asked to admit, with the proposals the walk will pin when they approve (they may require a gate or override triage in their move).
+ * `flowProposal` (r26, FLOW-6 step 1): shown for information only — which configured flow is already chosen
+ * (`walk.flow`, decided the same way `walk.facts` already is, outside this engine) plus the OTHER flows a
+ * person could instead have picked, each with a stated reason (`proposeFlow`). */
+export function admissionBrief(flow: FlowDefinition, feature: string, round: number, facts: AdmissionFacts, triage: { skip: boolean; reasoning: string } | undefined, instruction: string | undefined, flowProposal: FlowProposal[] = []): JSON {
   const proposal: Record<string, JSON> = {};
   for (const key of CONDITIONAL_GATES(flow)) {
     const a = applicability(gateDef(flow, key), facts, []);
@@ -23,6 +27,7 @@ export function admissionBrief(flow: FlowDefinition, feature: string, round: num
     interfaceGates: proposal,
     triage: triage ? { proposed: triage.skip, reasoning: triage.reasoning } : { proposed: false },
     fixRounds: { default: cap?.default ?? 2, min: cap?.min ?? 0, max: cap?.max ?? 3 },
+    flowProposal: flowProposal as unknown as JSON,
   };
 }
 

@@ -185,26 +185,66 @@ that path; confirm each is proposed and pinned to the flow its own paths call fo
   T021-T024 below (the Roadmap gate's own flow PROPOSAL/decision/pinning, and runtime gate-addition offers)
   are a separable, larger piece of work and remain deferred — this item was only "the walk engine drives off
   `walk.flow`", not "a feature's flow is proposed and decided at the Roadmap gate".
-- [ ] T021 [P] [US2] **DEFERRED** (depends on T020, done) — Write `kiln/packages/durable/tests/walk/flow-
-  proposal.test.ts`: the Roadmap gate's existing `AdmissionFacts` computation also evaluates every loaded
-  flow's `appliesWhen`/`teamRequired`, proposing the factory default plus any matching variant, each with a
-  stated reason; the decided flow is pinned to the admission event and unaffected by a later edit to that
-  flow's file
-- [ ] T022 [US2] **DEFERRED** (depends on T020, done) — Extend the Roadmap gate's proposal step — the same
-  place `AdmissionFacts` is already computed for the two built-in interface gates — to also produce the flow
-  proposal FLOW-6 step 1 describes, and record the decided flow on the admission event (research.md R6,
-  contracts/gate-and-flow-files.md)
-- [ ] T023 [US2] **DEFERRED** (depends on T020, done) — Implement FLOW-6 step 4 ("refined"): when a feature's
-  own `DiffFacts` (T011/T012) later match an added gate's rule, the next gate's brief offers to add it as a
-  recorded decision, appended to that feature's own gate list; a gate once pinned is never later removed
-- [ ] T024 [P] [US2] **DEFERRED** (depends on T020, done) — Write `kiln/packages/durable/tests/walk/flow-
+- [x] T021 [P] [US2] Write `kiln/packages/durable/tests/walk/flow-proposal.test.ts`: `proposeFlow` evaluates
+  every loaded flow's added-gate `appliesWhen` against `AdmissionFacts`, proposing the factory default plus
+  any matching variant, each with a stated reason; `admissionBrief` carries the proposal verbatim; the
+  decided flow's name is recorded on `walk.admitted`, for a custom flow exactly as for the builtin.
+  **Done, narrowed scope (decided with the user mid-implementation, same pattern as T019/T026's own findings)**:
+  "unaffected by a later edit to that flow's file" (true version-pinning immunity) is NOT covered — see T022's
+  own entry below for why.
+- [x] T022 [US2] Extend the Roadmap gate's admission step to produce the flow proposal FLOW-6 step 1
+  describes, and record the decided flow on the admission event (research.md R6, contracts/gate-and-flow-
+  files.md).
+  **Done**: a new `durable/src/walk/flow-proposal.ts` (`proposeFlow`) is called from `walk.ts`'s `admit()`
+  and threaded into `admissionBrief` (`walk/brief.ts`) as a new, informational `flowProposal` field. `pin()`
+  now records `flow: walk.flow` on `walk.admitted` (new, optional field on that event's catalog schema —
+  additive, no upcaster needed, the same discipline T019's `GateSpec.flow` widening used). The new field
+  required regenerating `schemas/events/walk.admitted.1.json` (`node tests/tools/gen-event-schemas.ts`) — caught
+  by `kiln check record`'s own `catalog-schemas-stale` rule on the first verification pass, fixed before commit.
+  Verified: the same 118-file, non-proof `durable`/`contracts`/`record`/`cli` battery T020 ran (the two known-
+  hanging files still excluded) at 666/672 passing — the 6 failures are the same pre-existing ones T020/T036
+  already found (`agent.try-run` catalog-dead-type, `channel.test.ts`'s regex false-positive, `seam.test.ts`'s
+  `director/questions.ts` reach) plus one Ollama/resource-contention flake in `real-workers.test.ts` (passed
+  in isolation; the file's own real-owner-conversation test needs a reachable live model, same category as
+  the earlier `model-commands.test.ts`/`owner-wiring.test.ts` flakes) — none touching the files changed here.
+  **Scope finding, decided with the user mid-implementation**: digging in surfaced a gap bigger than this
+  task's own text assumed — `GateDefinition`/`FlowDefinition` have NO `version` field parsed anywhere (FLOW-4
+  names "version" as one of a gate file's own frontmatter fields; the T007 loader never reads it), and
+  `resolveFlow` (T020) deliberately re-reads the live file fresh on every call, with no cache and no pinned
+  snapshot. Building REAL "pinned with gate versions... unaffected by a later edit" immunity would mean (a)
+  adding version parsing to gate/flow files, which doesn't exist, and (b) reworking `resolveFlow` to read a
+  frozen snapshot once pinned instead of the live tree — a second rearchitecture of what T020 just shipped and
+  verified, in the same pass. The user chose the narrower design actually built here: the brief shows a flow
+  PROPOSAL (informational — no new `Admit.flow` decision field, since `walk.flow` is still supplied the same
+  way `walk.facts` already is, by whoever drives the walk), and the decided flow's NAME (not a version) is
+  recorded on `walk.admitted`. Genuine gate-version pinning remains a DEFERRED, separate finding, parallel to
+  T026's own — a candidate for its own future pass, not built here.
+- [ ] T023 [US2] **DEFERRED** — Implement FLOW-6 step 4 ("refined"): when a feature's own `DiffFacts`
+  (T011/T012, already built) later match an added gate's rule, the next gate's brief offers to add it as a
+  recorded decision, appended to that feature's own gate list; a gate once pinned is never later removed.
+  **Finding, decided with the user (same pass as T022's)**: the PURE logic half already exists —
+  `contracts/flow/applies.ts`'s `atFlowRefinement` (T012) correctly re-evaluates an added, pinned-not-
+  applicable gate's rule against a `DiffFacts` value and returns the new `Applicability` when it turns on.
+  What is missing is WHERE that `DiffFacts` value comes from inside a running walk: `atUiSlot`'s existing
+  precedent (`BuiltFacts`) is a single snapshot supplied once on `WalkInput.built`, read only at one fixed
+  slot (UI review) — but `atFlowRefinement`'s own contract needs fresh facts "at any later gate, not one
+  fixed slot" (its own docstring), which means either (a) a NEW field on every move carrying fresh `DiffFacts`
+  with it (a schema change to `Move` itself, touching every existing move), or (b) the walk engine computing
+  `diffFactsOf` (T011) itself from a real git worktree per gate crossing — which is the SAME git-workspace-
+  reconstruction problem T026 already found and deferred for the try-run (`durable` has no access to a real
+  checked-out feature workspace today). Either path opens a new, unresearched design question on par with
+  T026's own, in the same pass as T020's and T022's reworks — so this stays deferred, alongside T026, rather
+  than improvised here.
+- [ ] T024 [P] [US2] **DEFERRED** (depends on T023) — Write `kiln/packages/durable/tests/walk/flow-
   refinement.test.ts` covering T023: accepting the offer adds the gate going forward; declining changes
   nothing; a gate once pinned is never removed regardless
 
-**Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done), AND the
+**Checkpoint**: a custom flow's own vocabulary resolves correctly at gate-open time (T018/T019, done), the
 walk engine itself now drives gate ordering, triage, applicability and mitigation caps off a feature's own
-flow (T020, done, follow-up pass). The Roadmap gate actually proposing, deciding and pinning a per-feature
-custom flow (T021-T024) remains deferred — flagged above, not silently dropped.
+flow (T020, done, follow-up pass), and the Roadmap gate now PROPOSES a flow with reasons and records the
+decided one by name on the admission event (T021/T022, done, second follow-up pass — narrowed: name only, no
+version pinning). The mid-flight "refined" gate-addition offer (T023/T024) remains deferred — flagged above,
+not silently dropped, for the same shape of reason as T026's try-run finding.
 
 ---
 
@@ -312,15 +352,20 @@ try-run from a judge role's detail view and confirm the same result the CLI woul
 
 **Done and tested**: Phase 1 (Setup), Phase 2 (Foundational), Phase 3 (US1 — `kiln check flow`/`kiln check
 config` for added gates and custom flows, complete), the gate-open-time half of Phase 4 (US2 —
-`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`), and — added in a
-follow-up pass — Phase 4's walk-engine half (T020: `walk.ts` and seven other previously-hardcoded call sites
-now actually drive off a feature's own flow; see T020's own entry above for the full list).
+`vocabularyOf`/`noteRequiredOf` resolving a custom flow by name through `configDir`), and — added across two
+follow-up passes — the rest of Phase 4 except its mid-flight refinement offer: T020 (`walk.ts` and seven other
+previously-hardcoded call sites now actually drive off a feature's own flow) and T021/T022 (the Roadmap gate
+now proposes a flow with reasons, shown in the admission brief, and records the decided flow's name on
+`walk.admitted`). See each task's own entry above for the full detail and the scope each one narrowed.
 
 **Deferred, each with a concrete, code-grounded finding above, not a guess**:
-- Phase 4's remaining piece (T021-T024): the Roadmap gate actually PROPOSING a flow (evaluating every loaded
-  flow's `appliesWhen`/`teamRequired`), recording the decided flow on the admission event, and the "refined"
-  runtime gate-addition offer (FLOW-6 step 4) — separable from T020 (which only made the engine consume
-  `walk.flow`, not produce or decide it).
+- Phase 4's one remaining piece (T023/T024): the mid-flight "refined" gate-addition offer (FLOW-6 step 4) —
+  its pure logic already exists (`atFlowRefinement`, T012), but wiring fresh `DiffFacts` into a running walk
+  at every later gate needs either a `Move` schema change or the same git-workspace access T026 already found
+  missing for the try-run. Also deferred, found while building T022: genuine gate-VERSION pinning (immune to
+  a later edit of the flow/gate file) — no `version` field exists anywhere in `GateDefinition`/`FlowDefinition`
+  today, and building it would mean reworking `resolveFlow`'s (T020) deliberate no-cache design a second time
+  in this same pass. Both are candidates for their own focused follow-up, not built here.
 - Phase 5 (US3, T025-T029): a genuinely meaningful try-run needs real git-workspace reconstruction for a
   past feature's gate, which this pass has not researched — a judge's own tools read real files, not just
   the recorded brief.

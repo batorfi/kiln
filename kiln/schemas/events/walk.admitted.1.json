@@ -24,6 +24,10 @@
   "cap": {
    "type": "integer"
   },
+  "flow": {
+   "minLength": 1,
+   "type": "string"
+  },
   "gate": {
    "minLength": 1,
    "type": "string"

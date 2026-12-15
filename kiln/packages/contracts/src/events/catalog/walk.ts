@@ -8,7 +8,11 @@ export const walkEntries: CatalogEntry[] = [
     gate: nonEmpty, required: arrayOf(str), cap: int, overrideTriage: bool,
     applicability: { type: "object", additionalProperties: obj({ applies: bool, why: str }) },
     skipped: arrayOf(str),
-  })),
+    // r26 (T022, FLOW-6 step 1): the decided flow's own name only — "v2", or a custom flow's file stem.
+    // Optional: an event committed before this field existed still validates against this SAME schema
+    // version (additive, no upcaster needed — the same discipline T019's `GateSpec.flow` widening used).
+    flow: nonEmpty,
+  }, ["gate", "required", "cap", "overrideTriage", "applicability", "skipped"])),
   entry("walk.returned", obj({
     from: nonEmpty, round: int, kind: nonEmpty, target: nonEmpty, scope: oneOfStr("feature"), work: str, recross: arrayOf(str), ...contentPair("note"),
   }, ["from", "kind", "target", "recross", "noteRef", "noteDigest"])),

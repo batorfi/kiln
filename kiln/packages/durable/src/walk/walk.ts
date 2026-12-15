@@ -19,6 +19,7 @@ import type { Services } from "../services.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
 import type { Admit, JSON, TaskId } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
+import { proposeFlow } from "./flow-proposal.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
 import { applyFeatureReject, applyMove, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
@@ -74,7 +75,7 @@ export async function admit(s: Services, task: Task<Extract<WalkCheckpoint, { ph
   const { feature, walk } = task.input;
   const { round, instruction } = task.checkpoint;
   const gateId = `gate:${feature}:gate0:${round}`;
-  const brief = admissionBrief(resolveFlow(walk, s.configDir), feature, round, walk.facts, walk.triage, instruction);
+  const brief = admissionBrief(resolveFlow(walk, s.configDir), feature, round, walk.facts, walk.triage, instruction, proposeFlow(walk.facts, s.configDir));
   await s.whenReady; // resumed during start-up: the gate API answers not-ready until the owner has converged
   const opened = await openGate(s, `walk:${feature}:open:gate0:${round}`, { gateId, gateKey: "gate0", flow: walk.flow, brief, openedBy: `task:${task.id}`, returnsTo: [], walk: { feature } }, { awaitRegistered: false });
   if (opened.status === "refused") throw new Error(`the admission gate could not be opened: ${opened.reason} ${opened.detail ?? ""}`);
@@ -131,7 +132,7 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
     wd.status = "active";
     await appendEvent(tx, {
       type: "walk.admitted", subject: feature, at: s.now(), actor: adm.decidedBy, cause: adm.key,
-      data: { gate: adm.gateId, required, cap: pinned.cap, overrideTriage: pinned.overrideTriage, applicability: Object.fromEntries(Object.entries(applic).map(([k, a]) => [k, { applies: a!.applies, why: a!.why }])), skipped: skip } as unknown as JSON,
+      data: { gate: adm.gateId, required, cap: pinned.cap, overrideTriage: pinned.overrideTriage, applicability: Object.fromEntries(Object.entries(applic).map(([k, a]) => [k, { applies: a!.applies, why: a!.why }])), skipped: skip, flow: walk.flow } as unknown as JSON,
     });
     for (const [k, a] of Object.entries(applic) as [GateKey, Applicability][]) {
       if (a.applies) continue;
