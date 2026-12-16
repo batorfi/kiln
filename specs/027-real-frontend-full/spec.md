@@ -21,6 +21,10 @@
 
 - Q: While reviewing the batch of 19 screens, human@batorfi pointed out that every nav-rail destination except Record already contained its own list (Needs you, Feed, Factories, Team space, Knowledge, Bench, Insights, Models & policy all do; Record went straight to one hardcoded feature's detail). Is this a real gap, and if so what closes it? → A: **Yes — add S20 Records, a new charter screen** (experience charter amended to version 0.3.0, same day, at human@batorfi's own request). S20 is a list of every finished or in-review feature across every factory (name, factory, outcome, merge date, deciders); "Open" on a row leads to the existing S5, which stays exactly as built — one feature's full gate-by-gate account. The charter now names 20 screens; this spec's screen count, FRs, and success criteria are updated throughout to match. FR-032's boundary against altering the charter is superseded for this one, explicitly authorized addition — it still holds against undirected changes.
 
+### Session 2026-12-16 (clarify)
+
+- Q: Should the 20 screens this row builds implement the design system's responsive breakpoints (compact/regular/wide — the nav rail becomes a top bar and the gate brief collapses to one column below 1200px), or is this row scoped to the wide desktop layout only? → A: **Wide desktop only.** This row's screens target the design system's "wide" breakpoint (≥ 1200px); the compact top-bar nav-rail transform and the regular/compact single-column gate-brief collapse are explicitly out of this row's own scope, deferred to a later, named row (FR-033). This matches what the batch already built — fixed desktop-width layouts, no breakpoint media queries — rather than retrofitting three layout variants across 20 screens unplanned, and keeps the gap recorded rather than silently dropped.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Every screen is real, and the whole UX can be walked end to end (Priority: P1)
@@ -95,6 +99,7 @@ Every screen's PNG is a screenshot of that screen's own real markup, built from 
 - What happens when a later row's real backend data turns out not to match this row's mock fixture shape for that screen? Reconciling the mismatch is that later row's own job; this row's fixtures are a best-effort match to the server's existing channel endpoints (Clarifications), not a frozen contract that binds a later row's own real shape.
 - What happens when a screen named by the charter has no journey linking to it yet? It still gets a real page and is reachable from the shared frame's own navigation (every screen's region list includes a way back to Workshop overview), even if no charter journey names a path to it directly.
 - What happens when two screens show overlapping information (e.g., Needs you and Workshop overview)? Each renders its own real mock data independently; this row does not invent a shared cache or state layer beyond the one swappable data-source module.
+- What happens when the frontend is viewed in a browser window narrower than the design system's wide breakpoint (1200px)? The screen keeps its wide-breakpoint layout and may require horizontal scrolling — this row does not implement the compact or regular responsive layouts (FR-033); that gap is a later, named row's own deliverable, not a defect in this one.
 
 ## Requirements *(mandatory)*
 
@@ -126,8 +131,9 @@ Every screen's PNG is a screenshot of that screen's own real markup, built from 
 **Scope boundaries (this row's own text; other rows' territory)**
 
 - **FR-030**: This row MUST NOT wire any screen to a real backend, a live model, or real factory/workshop data — every screen's data stays static mock content until its own later, backend-wired row claims it.
-- **FR-031**: This row MUST NOT change, rebuild, or re-approve a screen already shipped with real data by an earlier row (there are none yet, since no screen-owning row has shipped before this one) — a future amendment, not this row.
+- **FR-031**: This row MUST NOT change, rebuild, or re-approve a screen already shipped with real data by an earlier row — concretely, S1 Workshop overview, already live and real via `index.html` since r19–r55 (corrected during planning, plan.md's own research.md R1: the original text's "there are none yet" was wrong). `index.html` stays untouched; `s1-workshop-overview.html` is this row's own separate, newly-authored artifact, not a replacement for it — reconciling the two is a future amendment's job, not this row's.
 - **FR-032**: This row MUST NOT alter the approved design system itself (`.specify/memory/design-system/`) or the experience charter's own wireframes beyond an explicit, human-directed amendment recorded in Clarifications (as happened once already, adding S20 Records); absent such direction, it builds against them as they stand.
+- **FR-033**: This row's 20 screens MUST target the design system's "wide" breakpoint (≥ 1200px) only (Clarifications); the "compact" top-bar nav-rail transform and the "regular"/"compact" single-column gate-brief collapse the design system also names are explicitly out of scope and MUST NOT be expected of this row's own acceptance — a later, named row's own deliverable.
 
 ### Key Entities
 
