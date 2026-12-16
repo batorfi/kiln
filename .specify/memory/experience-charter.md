@@ -1,7 +1,7 @@
 ---
 charter: experience
 product: KILN
-version: 0.2.0
+version: 0.3.0
 status: approved
 approved_by: human@batorfi
 approved: 2026-12-16T00:00:00Z
@@ -10,7 +10,7 @@ brief: docs/concepts/user-experience.md
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. The charter now names 20 screens. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
 
 ## Users and situations
 
@@ -40,7 +40,7 @@ KILN's own charter, written to the structure in `docs/concepts/experience-charte
 - J3 **Shape and decide the roadmap** — build: J3.1 give the planner my inputs → J3.2 answer its questions → J3.3 compare and shape versions → J3.4 check journey coverage and flow per feature → J3.5 decide at the Roadmap gate. Screen: S7.
 - J4 **Watch and steer a factory** — build: J4.1 watch the running step → J4.2 steer or pause → J4.3 answer a question from a step → J4.4 abort or end a delegation → J4.5 see cost and what left. Screens: S4, S2.
 - J5 **Delegate and keep control** — build: J5.1 arm a delegation with limits → J5.2 see exactly what it covers → J5.3 see delegated passes in the gate rail → J5.4 see a delegation end on objection. Screens: S6, S4, S3.
-- J6 **Audit a finished feature** — build: J6.1 open the feature record → J6.2 read each gate and its decider → J6.3 see what left the machine → J6.4 see steps and models. Screen: S5.
+- J6 **Audit a finished feature** — build: J6.1 open the feature record → J6.2 read each gate and its decider → J6.3 see what left the machine → J6.4 see steps and models. Screens: S20, S5.
 - J7 **First run** — build: J7.1 check the machine → J7.2 choose models → J7.3 choose workshop and storage → J7.4 set up the first factory (constitution, charter, design system) → J7.5 first roadmap → J7.6 see a whole demo feature first. Screen: S11.
 - J8 **Work with a team** — build: J8.1 see who builds what and claims → J8.2 decide or sign a team roadmap change → J8.3 answer a request → J8.4 see overlap in my brief. Screens: S10, S6.
 - J9 **Control where models run and spend** — build: J9.1 see what may leave → J9.2 map roles to models → J9.3 see budgets and stops → J9.4 review configuration changes. Screen: S9.
@@ -68,7 +68,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S4 Factory live — one factory's current work, seen as it happens, with every way to step in · serves: J4.1 · J4.2 · J4.4 · J4.5 · J5.3 · J1.7
   regions: R1 Page header · R2 Gate rail · R3 Delegation · R4 The running step · R5 Step in · R6 Up next · R7 This feature so far
   wireframe: wireframes/s4-factory-live.svg
-- S5 Feature record — one feature, rebuilt from the record alone: every gate, every decider, every step · serves: J6.1 · J6.2 · J6.3 · J6.4 · J4.5
+- S5 Feature record — one feature, rebuilt from the record alone: every gate, every decider, every step · serves: J6.2 · J6.3 · J6.4 · J4.5 · links: S20
   regions: R1 Page header · R2 Totals · R3 Gates · R4 What left the machine · R5 Steps
   wireframe: wireframes/s5-feature-record.svg
 - S6 Gate brief — the ten-part brief at any gate: enough to decide without digging, and the only place a move is made · serves: J1.2 · J1.3 · J1.4 · J1.5 · J1.6 · J5.1 · J5.2 · J8.4
@@ -99,6 +99,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S16 Insights — measurements over time · serves: J6.1 · links: S5 · no wireframe: list + chart; follows P1
 - S17 Bench — experiments on models and prompts · serves: J9.2 · no wireframe: list + detail; follows P1
 - S18 People — members and roles · serves: J8.1 · links: S10 · no wireframe: list; follows P1
+- S20 Records — every finished or in-review feature across every factory, found here before opening one's own full account · serves: J6.1 · links: S5 · no wireframe: list; follows P1 (added 2026-12-16, version 0.3.0)
 
 ## Wireframes
 
