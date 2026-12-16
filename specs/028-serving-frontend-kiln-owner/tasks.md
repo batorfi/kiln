@@ -21,7 +21,7 @@ assertions in the new test file exercise them.
 
 **Purpose**: the one piece of shared infrastructure every later task depends on.
 
-- [ ] T001 Create `kiln/packages/cli/tests/frontend-serving.test.ts` with a test harness that starts a real web server (`startWebServer`/`webRoutes`) against a temporary test store, mirroring `web-front-door.test.ts`'s own setup/teardown — no assertions yet.
+- [X] T001 Create `kiln/packages/cli/tests/frontend-serving.test.ts` with a test harness that starts a real web server (`startWebServer`/`webRoutes`) against a temporary test store, mirroring `web-front-door.test.ts`'s own setup/teardown — no assertions yet.
 
 **Checkpoint**: every task below can add to this file's own running server.
 
@@ -33,7 +33,7 @@ assertions in the new test file exercise them.
 
 **⚠️ CRITICAL**: write this first so it fails until the implementation tasks below make it pass (TDD discipline, matching r57's own `frontend-pages.test.ts` precedent).
 
-- [ ] T002 In `frontend-serving.test.ts`, write the failing assertions for all three user stories (quickstart.md): (1) every one of the 19 non-S1 screens, `shared.css`, and every file under `data/` responds `200` with the correct content-type and byte-identical content, and the same request with no/wrong secret is refused `403` (US1); (2) `GET /s1-workshop-overview.html` responds `302` with `Location: /` (US2); (3) a parent-directory traversal path, a dotfile path, a non-allowlisted extension, a directory request, and `GET /index.html` (not separately registered) are all `404` (US3). Depends on T001.
+- [X] T002 In `frontend-serving.test.ts`, write the failing assertions for all three user stories (quickstart.md): (1) every one of the 19 non-S1 screens, `shared.css`, and every file under `data/` responds `200` with the correct content-type and byte-identical content, and the same request with no/wrong secret is refused `403` (US1); (2) `GET /s1-workshop-overview.html` responds `302` with `Location: /` (US2); (3) a parent-directory traversal path, a dotfile path, a non-allowlisted extension, a directory request, and `GET /index.html` (not separately registered) are all `404` (US3). Depends on T001.
 
 **Checkpoint**: `node --experimental-strip-types --test kiln/packages/cli/tests/frontend-serving.test.ts` runs and fails on every assertion above, since `webRoutes` does not walk `public/` yet.
 
@@ -45,7 +45,7 @@ assertions in the new test file exercise them.
 
 **Independent Test**: start a real `kiln owner`, request each screen's own URL plus its shared assets with a valid secret, confirm correct content; repeat with no secret and confirm refusal (spec.md's own Independent Test for US1).
 
-- [ ] T003 [US1] In `webRoutes` (`kiln/packages/cli/src/gate-commands.ts`), walk `kiln/packages/web/public/` and `kiln/packages/web/public/data/` (`readdirSync`, matching the directory-walk idiom `health/bundle.ts`/`rebuild-check.ts` already use elsewhere, research.md R1/R4), filter to `.html`/`.js`/`.css`, `readFileSync` each once, and register one `Route` per file at `/` + its relative path from `public/`, with content-type `text/html; charset=utf-8` / `text/javascript; charset=utf-8` / `text/css; charset=utf-8` respectively (data-model.md §1/§3). Exclude `index.html` itself from this walk — it keeps its own existing, separate `/` registration, never a second one at `/index.html` (data-model.md §1's exclusion). Depends on T001, T002.
+- [X] T003 [US1] In `webRoutes` (`kiln/packages/cli/src/gate-commands.ts`), walk `kiln/packages/web/public/` and `kiln/packages/web/public/data/` (`readdirSync`, matching the directory-walk idiom `health/bundle.ts`/`rebuild-check.ts` already use elsewhere, research.md R1/R4), filter to `.html`/`.js`/`.css`, `readFileSync` each once, and register one `Route` per file at `/` + its relative path from `public/`, with content-type `text/html; charset=utf-8` / `text/javascript; charset=utf-8` / `text/css; charset=utf-8` respectively (data-model.md §1/§3). Exclude `index.html` itself from this walk — it keeps its own existing, separate `/` registration, never a second one at `/index.html` (data-model.md §1's exclusion). Depends on T001, T002.
 
 **Checkpoint**: T002's US1 assertions now pass.
 
@@ -57,7 +57,7 @@ assertions in the new test file exercise them.
 
 **Independent Test**: request `s1-workshop-overview.html`'s own path through a running `kiln owner` and confirm a `302` to `/`; separately confirm the file itself, opened directly, is untouched (spec.md's own Independent Test for US2).
 
-- [ ] T004 [US2] In the same `webRoutes` walk (T003), special-case `s1-workshop-overview.html`: register its route with a handler that always responds `302 Found`, `Location: /`, never reading or returning that file's own bytes (data-model.md §2). Depends on T003 (the generic per-file registration loop must exist first, so this task overrides exactly one of its entries rather than duplicating the walk).
+- [X] T004 [US2] In the same `webRoutes` walk (T003), special-case `s1-workshop-overview.html`: register its route with a handler that always responds `302 Found`, `Location: /`, never reading or returning that file's own bytes (data-model.md §2). Depends on T003 (the generic per-file registration loop must exist first, so this task overrides exactly one of its entries rather than duplicating the walk).
 
 **Checkpoint**: T002's US2 assertion now passes; every other screen's own `href="s1-workshop-overview.html"` link needs no change to work through this redirect.
 
@@ -79,9 +79,9 @@ No new tasks — already satisfied by T003's design.
 
 **Purpose**: the row's own final acceptance (quickstart.md).
 
-- [ ] T005 Run `node --experimental-strip-types --test kiln/packages/cli/tests/frontend-serving.test.ts` and confirm every assertion from T002 now passes (GREEN). Depends on T002, T003, T004.
-- [ ] T006 Run `node --experimental-strip-types --test kiln/packages/cli/tests/web-front-door.test.ts` and confirm it still passes unmodified — no existing route's behavior changed (SC-004). Depends on T003, T004.
-- [ ] T007 Manual walkthrough per quickstart.md steps 1-7: start a real `kiln owner`, confirm a non-S1 screen loads correctly through it, confirm the S1 redirect from both a nav-rail click and a direct request, confirm the same file opened directly (no `kiln owner`) is unaffected, confirm a traversal/non-allowlisted-extension request 404s, and confirm `index.html`'s own existing regions are unchanged. Depends on T005, T006.
+- [X] T005 Run `node --experimental-strip-types --test kiln/packages/cli/tests/frontend-serving.test.ts` and confirm every assertion from T002 now passes (GREEN). Depends on T002, T003, T004.
+- [X] T006 Run `node --experimental-strip-types --test kiln/packages/cli/tests/web-front-door.test.ts` and confirm it still passes unmodified — no existing route's behavior changed (SC-004). Depends on T003, T004.
+- [X] T007 Manual walkthrough per quickstart.md steps 1-7: start a real `kiln owner`, confirm a non-S1 screen loads correctly through it, confirm the S1 redirect from both a nav-rail click and a direct request, confirm the same file opened directly (no `kiln owner`) is unaffected, confirm a traversal/non-allowlisted-extension request 404s, and confirm `index.html`'s own existing regions are unchanged. Depends on T005, T006.
 
 ---
 
