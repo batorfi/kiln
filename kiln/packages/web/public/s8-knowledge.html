@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Knowledge</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html" aria-current="page">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S8 Knowledge — R1 Page header and ask · R2 Pages · R3 Page · R4 Answer · R5 Findings -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Knowledge</p>
+      <h1>Knowledge</h1>
+      <p class="page-header__subtext">Scope: this factory &middot; workshop &middot; team</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" placeholder="Ask or search &mdash; &ldquo;why does billing retry three times?&rdquo;">
+    <a href="#" class="button button--quiet">Ask</a>
+  </div>
+
+  <div class="columns--three">
+    <section class="card" aria-label="Pages">
+      <p class="section-label">Pages</p>
+      <div id="s8-pages"></div>
+      <div class="kb-tags" id="s8-page-tags"></div>
+    </section>
+
+    <section class="card" aria-label="Page">
+      <div class="kb-eyebrow">
+        <p class="section-label" id="s8-open-page-title">Retry policy</p>
+        <span class="chip chip--source" id="s8-open-page-source">from a person</span>
+      </div>
+      <h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.6rem" id="s8-open-page-heading">Retry policy</h2>
+      <p id="s8-open-page-body">Payments retry up to three times with exponential backoff. The limit is read from settings; the default is 3. Invoice payments never retry on a declined card.</p>
+      <p class="link-line" id="s8-open-page-citations"></p>
+
+      <div class="snippet-box">
+        <div class="snippet-box__file" id="s8-snippet-file">src/retry.ts:41</div>
+        <div id="s8-snippet-code">const limit = settings.get('retries.limit', 3)</div>
+      </div>
+
+      <p style="margin:0; color: var(--color-text-muted)" id="s8-open-page-footnote">Context for steps — never an authority.</p>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap: var(--space-4)">
+      <section class="card" aria-label="Answer">
+        <p class="section-label">Answer</p>
+        <p id="s8-answer-text">Three, by default: the limit lives in settings (retry policy, citation 1) and defaults to 3 (citation 2).</p>
+        <p class="link-line" id="s8-answer-links"></p>
+        <span id="s8-answer-pill"></span>
+        <p class="link-line" style="margin-top: var(--space-4)"><a href="#">File the answer</a> &middot; <a href="#">Dismiss</a></p>
+      </section>
+
+      <section class="card" aria-label="Findings">
+        <p class="section-label">Findings</p>
+        <div id="s8-findings"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s8-knowledge.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s8-knowledge"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s8-pages").innerHTML = data.pages.map(function (p) {
+    return '<a class="kb-page-item" href="#"><h3>' + escapeHtml(p.title) + '</h3><p>' + escapeHtml(p.source) + '</p></a>';
+  }).join("");
+
+  document.getElementById("s8-page-tags").innerHTML = data.pageTags.map(function (t) {
+    return statusPill(t.kind, t.glyph, t.word);
+  }).join("");
+
+  var page = data.openPage;
+  document.getElementById("s8-open-page-title").textContent = page.title;
+  document.getElementById("s8-open-page-source").textContent = page.source;
+  document.getElementById("s8-open-page-heading").textContent = page.title;
+  document.getElementById("s8-open-page-body").textContent = page.body;
+  document.getElementById("s8-open-page-citations").innerHTML = page.citations.map(function (c) {
+    return '<a href="#">' + escapeHtml(c) + '</a>';
+  }).join(" · ") + ".";
+  document.getElementById("s8-snippet-file").textContent = page.snippetFile;
+  document.getElementById("s8-snippet-code").textContent = page.snippetCode;
+  document.getElementById("s8-open-page-footnote").textContent = page.footnote;
+
+  document.getElementById("s8-answer-text").textContent = data.answer.text;
+  document.getElementById("s8-answer-links").innerHTML = data.answer.links.map(function (l) {
+    return '<a href="#">' + escapeHtml(l) + '</a>';
+  }).join(" · ");
+  document.getElementById("s8-answer-pill").innerHTML = statusPill(data.answer.pill.kind, data.answer.pill.glyph, data.answer.pill.word);
+
+  document.getElementById("s8-findings").innerHTML = data.findings.map(function (f, i) {
+    var bottom = i === data.findings.length - 1 ? "0" : "var(--space-4)";
+    return '<p style="margin:0">' + escapeHtml(f.label) + '</p>' +
+      '<p class="link-line" style="margin:var(--space-1) 0 ' + bottom + '"><a href="#">How to resolve &rarr;</a></p>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

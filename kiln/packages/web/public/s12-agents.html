@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Agents</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html" aria-current="page">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S12 Agents — follows P1 (table + detail), linked from S9 — roles, prompts and models per role -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb"><a href="s9-models-and-policy.html">Models &amp; policy</a> &rsaquo; Agents</p>
+      <h1>Agents</h1>
+      <p class="page-header__subtext">Every role in the factory, the prompt it runs, and the model behind it.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="columns">
+    <section class="card" aria-label="Agents list">
+      <table class="list-table">
+        <thead><tr><th>Role</th><th>Prompt</th><th>Model</th><th>Kind</th></tr></thead>
+        <tbody id="s12-agents-list"></tbody>
+      </table>
+    </section>
+
+    <section class="card" aria-label="Role detail">
+      <p class="section-label" id="s12-detail-eyebrow">Code reviewer &middot; judge</p>
+      <h2 id="s12-detail-title" style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">Code reviewer</h2>
+      <p id="s12-detail-description">Reads the diff against the specification and the yardstick, runs the test suite, and files findings by severity. Never decides the gate.</p>
+      <div class="role-row" style="border-bottom:none; padding-top: var(--space-4)"><h3>Prompt</h3><span class="role-row__meta mono" id="s12-detail-prompt">judge.v2.md</span></div>
+      <div class="role-row"><h3>Model</h3><span class="role-row__meta" id="s12-detail-model">qwen3-coder &middot; local &middot; strongest</span></div>
+      <div class="role-row" style="border-bottom:none"><h3>Policy</h3><span class="role-row__meta" id="s12-detail-policy">judges are pinned to the strongest model</span></div>
+      <p class="side-note" style="margin-top: var(--space-4)">See <a href="s9-models-and-policy.html">Models &amp; policy</a> to change the model this role may use.</p>
+    </section>
+  </div>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s12-agents.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s12-agents"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s12-agents-list").innerHTML = data.roles.map(function (r) {
+    return "<tr><td><strong>" + escapeHtml(r.role) + "</strong></td><td>" + escapeHtml(r.prompt) +
+      "</td><td>" + escapeHtml(r.model) + "</td><td>" + escapeHtml(r.kind) + "</td></tr>";
+  }).join("");
+
+  var d = data.detail;
+  document.getElementById("s12-detail-eyebrow").textContent = d.eyebrow;
+  document.getElementById("s12-detail-title").textContent = d.title;
+  document.getElementById("s12-detail-description").textContent = d.description;
+  document.getElementById("s12-detail-prompt").textContent = d.prompt;
+  document.getElementById("s12-detail-model").textContent = d.model;
+  document.getElementById("s12-detail-policy").textContent = d.policy;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+// T002 (tasks.md, Phase 2 Foundational): static-text-scan checks over all 20 screens this row builds
+// (r57), the same discipline design-system.test.ts already uses for index.html, scoped here to the
+// public/ package's own screen set and its data/ fixture layer (quickstart.md, contracts/data-source-module.md).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
+const dataDir = fileURLToPath(new URL("../public/data/", import.meta.url));
+
+const screenFiles = readdirSync(publicDir)
+  .filter((f) => /^s\d+-[a-z-]+\.html$/.test(f))
+  .sort();
+
+function read(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
+test("T002a: every href to a screen page resolves to a file that exists under public/", () => {
+  const existing = new Set(readdirSync(publicDir).filter((f) => f.endsWith(".html")));
+  for (const file of screenFiles) {
+    const html = read(publicDir + file);
+    const hrefs = html.match(/href="(s\d+-[a-z-]+\.html)"/g) ?? [];
+    for (const href of hrefs) {
+      const target = href.slice(6, -1);
+      assert.ok(existing.has(target), `${file}: dead link to ${target}`);
+    }
+  }
+  assert.ok(screenFiles.length === 20, `expected 20 screen files, found ${screenFiles.length}`);
+});
+
+test("T002b: no screen or data/*.js file calls a live backend", () => {
+  const forbidden = [/fetch\(/, /XMLHttpRequest/, /import\(/, /type="module"/];
+  const files = screenFiles.map((f) => publicDir + f);
+  if (existsSync(dataDir)) {
+    for (const f of readdirSync(dataDir)) {
+      if (f.endsWith(".js")) files.push(dataDir + f);
+    }
+  }
+  for (const path of files) {
+    const text = read(path);
+    for (const pattern of forbidden) {
+      assert.doesNotMatch(text, pattern, `${path} matches forbidden pattern ${pattern}`);
+    }
+  }
+});
+
+test("T002c: every screen loads data/shared.js and its own data/<id>.js", () => {
+  for (const file of screenFiles) {
+    const html = read(publicDir + file);
+    const screenId = file.replace(/\.html$/, "");
+    assert.match(html, /<script src="data\/shared\.js"><\/script>/, `${file}: missing data/shared.js`);
+    const ownScriptRe = new RegExp('<script src="data/' + screenId + '\\.js"></script>');
+    assert.match(html, ownScriptRe, `${file}: missing its own data/${screenId}.js`);
+    assert.ok(existsSync(dataDir + screenId + ".js"), `${file}: data/${screenId}.js does not exist on disk`);
+  }
+});
+
+// Depth-counting block removal — same approach design-system.test.ts's own extractRootBlock uses, needed
+// because the dark-mode block nests a second `:root { ... }` inside `@media { ... }` at a different
+// indentation than the light block's own bare closing brace.
+function removeBlock(css: string, openPattern: RegExp): string {
+  const m = openPattern.exec(css);
+  if (!m) return css;
+  const start = m.index;
+  let i = m.index + m[0].length;
+  let depth = 1;
+  for (; i < css.length && depth > 0; i++) {
+    if (css[i] === "{") depth++;
+    else if (css[i] === "}") depth--;
+  }
+  return css.slice(0, start) + css.slice(i);
+}
+
+test("T002d: shared.css defines no raw hex color outside its own token-consuming rules", () => {
+  const css = read(publicDir + "shared.css");
+  let withoutTokenBlocks = removeBlock(css, /:root\s*\{/);
+  withoutTokenBlocks = removeBlock(withoutTokenBlocks, /@media \(prefers-color-scheme: dark\)\s*\{/);
+  assert.doesNotMatch(
+    withoutTokenBlocks,
+    /#[0-9a-fA-F]{3}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{8}\b/,
+    "a raw hex color literal remains outside shared.css's own token blocks"
+  );
+});

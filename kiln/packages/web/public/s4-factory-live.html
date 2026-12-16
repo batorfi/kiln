@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — orders-api — Factory live</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S4 Factory live — R1 Page header · R2 Gate rail · R3 Delegation · R4 The running step · R5 Step in · R6 Up next · R7 This feature so far -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb" id="s4-breadcrumb"></p>
+      <h1 id="s4-headline"></h1>
+      <p class="page-header__subtext" id="s4-subtext"></p>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
+      <button class="button button--primary" type="button">Feed KILN</button>
+      <div style="display:flex; gap: var(--space-2); align-items:center">
+        <span id="s4-status"></span>
+        <span class="chip" id="s4-run-chip"></span>
+      </div>
+    </div>
+  </div>
+
+  <section class="card" aria-label="Gates for this feature">
+    <p class="section-label">Gates for this feature</p>
+    <ul class="gate-track" id="s4-gate-track"></ul>
+  </section>
+
+  <div class="columns" style="margin-top: var(--space-6)">
+    <section class="card" aria-label="The running step">
+      <p class="section-label">The running step</p>
+      <div style="display:flex; align-items:center; gap: var(--space-3)">
+        <h3 style="margin:0; font-family: var(--font-sans); font-size:1.15rem" id="s4-step-name"></h3>
+        <span class="chip" id="s4-step-model"></span>
+        <span class="chip" style="background: var(--color-action-subtle); border-color: var(--color-action-primary); color: var(--color-action-primary-hover)" id="s4-step-lane"></span>
+      </div>
+
+      <div class="step-log" id="s4-step-log"></div>
+
+      <div class="terminal" id="s4-terminal"></div>
+
+      <p style="font-size:0.85rem; color: var(--color-text-muted); margin:0">What you see here is what is recorded — there is no live-only truth.</p>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap: var(--space-4)">
+      <section class="card" aria-label="Delegation">
+        <p class="section-label" style="margin-bottom: var(--space-1)">Delegation</p>
+        <h3 style="margin:0 0 var(--space-1); font-family: var(--font-sans); font-size:1.05rem" id="s4-delegation-title"></h3>
+        <p style="margin:0; font-size:0.88rem; color: var(--color-text-secondary)" id="s4-delegation-note"></p>
+      </section>
+
+      <section class="card" aria-label="Step in">
+        <p class="section-label">Step in</p>
+        <div class="step-in-stack">
+          <button class="button button--secondary" type="button">Steer this step</button>
+          <button class="button button--secondary" type="button">Pause after this step</button>
+          <button class="button button--secondary" type="button">Abort this step</button>
+          <button class="button button--end-delegation" type="button">End the delegation</button>
+        </div>
+        <p class="step-in-stack__note">Recorded under your name. None decides a gate.</p>
+      </section>
+
+      <section class="card" aria-label="Up next">
+        <p class="section-label" style="margin-bottom: var(--space-1)">Up next</p>
+        <h3 style="margin:0 0 var(--space-1); font-family: var(--font-sans); font-size:1.05rem" id="s4-upnext-title"></h3>
+        <p style="margin:0; font-size:0.88rem; color: var(--color-text-secondary)" id="s4-upnext-note"></p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" aria-label="This feature so far" style="margin-top: var(--space-6)">
+    <p class="section-label">This feature so far</p>
+    <div class="big-stat-row" id="s4-big-stats"></div>
+  </section>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s4-factory-live.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s4-factory-live"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s4-breadcrumb").textContent = data.breadcrumb;
+  document.getElementById("s4-headline").textContent = data.headline;
+  document.getElementById("s4-subtext").textContent = data.subtext;
+  document.getElementById("s4-status").outerHTML = statusPill(data.status.kind, data.status.glyph, data.status.word);
+  document.getElementById("s4-run-chip").textContent = data.runChip;
+
+  document.getElementById("s4-gate-track").innerHTML = data.gateTrack.map(function (g) {
+    var dotClass = "gate-track__dot" + (g.state === "ok" ? " gate-track__dot--ok" : g.state === "current" ? " gate-track__dot--current" : "");
+    var glyph = g.state === "ok" ? "&#10003;" : g.state === "current" ? "&#9432;" : "";
+    return '<li class="gate-track__item"><span class="' + dotClass + '" aria-hidden="true">' + glyph + '</span>' +
+      '<span class="gate-track__label">' + escapeHtml(g.label) + '</span></li>';
+  }).join("");
+
+  document.getElementById("s4-step-name").textContent = data.runningStep.name;
+  document.getElementById("s4-step-model").textContent = data.runningStep.model;
+  document.getElementById("s4-step-lane").textContent = data.runningStep.lane;
+
+  document.getElementById("s4-step-log").innerHTML = data.runningStep.log.map(function (l) {
+    return '<div class="step-log__line"><span class="step-log__time">' + escapeHtml(l.time) + '</span><span>' + escapeHtml(l.text) + '</span></div>';
+  }).join("");
+
+  document.getElementById("s4-terminal").innerHTML = data.runningStep.terminal.map(function (t) {
+    var cls = t.variant === "prompt" ? " class=\"terminal__prompt\"" : t.variant === "ok" ? " class=\"terminal__ok\"" : t.variant === "muted" ? " class=\"terminal__muted\"" : "";
+    return '<div' + cls + '>' + escapeHtml(t.text) + '</div>';
+  }).join("");
+
+  document.getElementById("s4-delegation-title").textContent = data.delegation.title;
+  document.getElementById("s4-delegation-note").textContent = data.delegation.note;
+
+  document.getElementById("s4-upnext-title").textContent = data.upNext.title;
+  document.getElementById("s4-upnext-note").textContent = data.upNext.note;
+
+  document.getElementById("s4-big-stats").innerHTML = data.bigStats.map(function (s) {
+    return '<div><p class="big-stat__value">' + escapeHtml(s.value) + '</p><p class="big-stat__label">' + escapeHtml(s.label) + '</p></div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — orders-api — Roadmap</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S7 Roadmap — R1 Page header · R2 Your inputs · R3 The planner asks · R4 The roadmap, shaped together · R5 Journey coverage · R6 Flow per feature · R7 How the factory runs · R8 Moves -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb" id="s7-breadcrumb">orders-api &rsaquo; Roadmap</p>
+      <h1 id="s7-headline">Which features do we build, in what order?</h1>
+      <p class="page-header__subtext" id="s7-subtext">Proposed version 3 &middot; checked &middot; compare with version 2</p>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
+      <button class="button button--primary" type="button">Feed KILN</button>
+      <span id="s7-header-pill"></span>
+    </div>
+  </div>
+
+  <div class="columns">
+    <div>
+      <section class="card" aria-label="Your inputs">
+        <p class="section-label">Your inputs</p>
+        <ul class="input-list" id="s7-inputs"></ul>
+        <a href="#" class="button button--quiet">+ Add an input</a>
+      </section>
+
+      <section class="card" aria-label="The planner asks" style="margin-top: var(--space-4)">
+        <p class="section-label">The planner asks</p>
+        <p style="margin:0">Invoice payments and card checkout both touch the cart. Which comes first?</p>
+        <div class="choice-row">
+          <button class="choice-btn" type="button">Invoices first</button>
+          <button class="choice-btn" type="button">Cards first</button>
+          <a href="#" class="button button--quiet">Answer in my words</a>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Journey coverage" style="margin-top: var(--space-4)">
+        <p class="section-label">Journey coverage</p>
+        <div id="s7-journey-coverage"></div>
+        <p class="side-note" style="margin-top: var(--space-2)" id="s7-journey-note">5 checks &middot; 1 gap shown &middot; never blocking</p>
+      </section>
+
+      <section class="card" aria-label="How the factory runs" style="margin-top: var(--space-4)">
+        <p class="section-label">How the factory runs</p>
+        <p style="margin:0" id="s7-factory-run-note">Profile local-only &middot; egress none &middot; budget $5.00 &middot; host studio-m5 (fit: measured, 41 of 64 GB).</p>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-label="The roadmap, shaped together">
+        <p class="section-label">The roadmap, shaped together</p>
+        <div id="s7-roadmap-items"></div>
+      </section>
+
+      <section class="card" aria-label="Flow per feature" style="margin-top: var(--space-4)">
+        <p class="section-label">Flow per feature</p>
+        <p style="margin:0">Experience design and UI review apply to Invoice payments and Show progress (they touch the interface). Not applicable to Retry limits and Export to CSV — recorded as such.</p>
+      </section>
+
+      <section class="card" aria-label="Moves" style="margin-top: var(--space-4)">
+        <p class="section-label">Moves</p>
+        <p class="side-note">Applies to exactly version 3, as you read it.</p>
+        <div class="move-row">
+          <button class="button button--secondary" type="button">Approve</button>
+          <button class="button button--secondary" type="button">Revise</button>
+          <button class="button button--secondary" type="button">Reject</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s7-roadmap.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s7-roadmap"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s7-breadcrumb").textContent = data.breadcrumb;
+  document.getElementById("s7-headline").textContent = data.headline;
+  document.getElementById("s7-subtext").textContent = data.subtext;
+  document.getElementById("s7-header-pill").innerHTML = statusPill(data.headerPill.kind, data.headerPill.glyph, data.headerPill.word);
+  document.getElementById("s7-journey-note").textContent = data.journeyNote;
+  document.getElementById("s7-factory-run-note").textContent = data.factoryRunNote;
+
+  document.getElementById("s7-inputs").innerHTML = data.inputs.map(function (i) {
+    return '<li>' + escapeHtml(i) + '</li>';
+  }).join("");
+
+  document.getElementById("s7-journey-coverage").innerHTML = data.journeyCoverage.map(function (j) {
+    return '<div class="coverage-row"><span>' + escapeHtml(j.label) + '</span>' + statusPill(j.kind, j.glyph, j.word) + '</div>';
+  }).join("");
+
+  document.getElementById("s7-roadmap-items").innerHTML = data.roadmapItems.map(function (r) {
+    return '<div class="roadmap-item"><div><p class="roadmap-item__title">' + escapeHtml(r.title) + '</p>' +
+      '<p class="roadmap-item__tag">' + escapeHtml(r.tag) + '</p></div>' + statusPill(r.kind, r.glyph, r.word) + '</div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

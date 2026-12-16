@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Feed</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html" aria-current="page">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S19 Feed — R1 Page header and Feed KILN · R2 Filters · R3 Fed items · R4 Rule of the Feed -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb"><a href="s1-workshop-overview.html">Workshop</a> &rsaquo; Feed</p>
+      <h1 id="s19-headline">4 things you fed are sorted and waiting for your say</h1>
+      <p class="page-header__subtext">Nothing here blocks any factory. Decide when it suits you.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="filter-row">
+    <span class="filter-row__order" id="s19-filter-order">Newest first &middot; filter by factory &#9662;</span>
+  </div>
+
+  <section class="card" aria-label="Fed items">
+    <div id="s19-items"></div>
+  </section>
+
+  <p class="side-note" style="margin-top: var(--space-4)">&ldquo;&rarr;&rdquo; is KILN's proposal, never a decision. No proposal is selected for you.</p>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s19-feed.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s19-feed"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  function pill(kind, glyph, word) {
+    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
+      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  }
+
+  document.getElementById("s19-headline").textContent = data.headline;
+
+  var buttonsHtml = data.filters.map(function (f) {
+    return '<button class="chip--seg" type="button" aria-pressed="' + (f.pressed ? "true" : "false") + '">' +
+      escapeHtml(f.label) + ' ' + f.count + '</button>';
+  }).join("");
+  document.getElementById("s19-filter-order").insertAdjacentHTML("beforebegin", buttonsHtml);
+
+  document.getElementById("s19-items").innerHTML = data.items.map(function (item) {
+    var proposalsHtml = item.proposals.map(function (p) {
+      if (p.muted) return '<span class="feed-item__proposal feed-item__proposal--muted">' + escapeHtml(p.text) + '</span>';
+      return '<a class="feed-item__proposal" href="' + p.href + '">&rarr; ' + escapeHtml(p.text) + '</a>';
+    }).join("");
+    return '<div class="feed-item">' +
+      '<span class="feed-item__icon" aria-hidden="true">' + escapeHtml(item.icon) + '</span>' +
+      '<div class="feed-item__body"><h3>' + escapeHtml(item.title) + '</h3>' +
+      '<p class="feed-item__meta">' + escapeHtml(item.meta) + '</p>' +
+      '<div class="feed-item__proposals">' + proposalsHtml + '</div></div>' +
+      '<div class="feed-item__side">' + pill(item.statusKind, item.statusGlyph, item.statusWord) +
+      '<a href="' + item.openHref + '">Open</a></div></div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>
