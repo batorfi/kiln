@@ -1,16 +1,16 @@
 ---
 charter: experience
 product: KILN
-version: 0.1.0
+version: 0.2.0
 status: approved
 approved_by: human@batorfi
-approved: 2026-12-04T13:07:52Z
+approved: 2026-12-16T00:00:00Z
 brief: docs/concepts/user-experience.md
 ---
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log). The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
 
 ## Users and situations
 
@@ -96,8 +96,8 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S13 Flows — gate sequences and conditions, read-only for built-ins · serves: J3.4 · links: S7 · no wireframe: list + diagram; follows P1
 - S14 Hosts — machines, memory, fit · serves: J9.1 · links: S9 · no wireframe: table; follows P1
 - S15 Health — checks and recovery state · serves: J2.2 · links: S3 · no wireframe: checklist; follows P1
-- S16 Insights — measurements over time · serves: J6.1 · links: S5 · no wireframe: deferred
-- S17 Bench — experiments on models and prompts · serves: J9.2 · no wireframe: deferred
+- S16 Insights — measurements over time · serves: J6.1 · links: S5 · no wireframe: list + chart; follows P1
+- S17 Bench — experiments on models and prompts · serves: J9.2 · no wireframe: list + detail; follows P1
 - S18 People — members and roles · serves: J8.1 · links: S10 · no wireframe: list; follows P1
 
 ## Wireframes
@@ -165,5 +165,7 @@ KILN's own design system (`.specify/memory/design-system/`, seed defined in `doc
 
 - Q1 CLI charter: text brief layout and commands (J11).
 - Q2 Editor surface: which of S4 and S6 come first (J12).
-- Q3 Whether Insights (S16) and Bench (S17) warrant wireframes before they are built.
+- ~~Q3 Whether Insights (S16) and Bench (S17) warrant wireframes before they are built.~~ Decided 2026-12-16: no
+  dedicated wireframe — both follow pattern P1 (table/list + detail) like S12–S15 and S18; both now ship with
+  `kiln-v1` (`specs/ROADMAP.md`'s own gate log, r36 and r35 respectively), not left deferred.
 - Q4 Mobile web: read-only Needs you and Coming back only, or none.

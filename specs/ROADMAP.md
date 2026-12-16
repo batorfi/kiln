@@ -2,7 +2,7 @@
 
 > **Admitted.** **human@batorfi** approved this program at the **Roadmap gate** (internal id `gate0`) on
 > **2026-10-22T12:20:22Z**, as proposed — written from scratch on 2026-10-20 and revised on 2026-10-21 (decisions, team
-> space, r42) and 2026-10-22 (r43–r52: explore, Zed, remote judges) and 2026-10-25 (r53 the Feed, in `kiln-v1`, and r54 its remainder, in `kiln-v1.x` — added at human@batorfi's request, queued until the next Roadmap gate) and 2026-10-25 again (the twelve-gate flow of constitution 2.1.0 and the experience charter, design system and interface gates folded into r12, r14, r15, r17, r19, r20, r22, r28–r30, r32 and r43 as `edit-rows` text — at human@batorfi's request, then **approved at the Roadmap gate on 2026-10-25T18:17:27Z** (`gate0.note`, entry 2): no row, dependency or order changed) and 2026-12-08 (r55, the design system wired into the web front door — added at human@batorfi's request, `gate0.note` entry 15, queued right after r22, deps r21, no other row or order changed) from the PRD
+> space, r42) and 2026-10-22 (r43–r52: explore, Zed, remote judges) and 2026-10-25 (r53 the Feed, in `kiln-v1`, and r54 its remainder, in `kiln-v1.x` — added at human@batorfi's request, queued until the next Roadmap gate) and 2026-10-25 again (the twelve-gate flow of constitution 2.1.0 and the experience charter, design system and interface gates folded into r12, r14, r15, r17, r19, r20, r22, r28–r30, r32 and r43 as `edit-rows` text — at human@batorfi's request, then **approved at the Roadmap gate on 2026-10-25T18:17:27Z** (`gate0.note`, entry 2): no row, dependency or order changed) and 2026-12-08 (r55, the design system wired into the web front door — added at human@batorfi's request, `gate0.note` entry 15, queued right after r22, deps r21, no other row or order changed) and 2026-12-15 (kiln-v1's own scope extended through r37 at human@batorfi's request: r34, r36, r37 and r45 move from kiln-v1.x into kiln-v1, each losing its dependency on r32 — the release row — and gaining a real one instead (r37 now depends on r25/r26; r36 and r45 now depend on r27; r34 gains no new dependency); r33 and r35 follow r45 and r34 respectively, already satisfied through that same chain; r54 follows r35 and additionally becomes a new direct dependency of r32, so the release genuinely waits on it; r32 itself gains r34, r36, r37, r45 and r54 as five new direct dependencies; no row dropped, no existing dependency removed from any row outside this set, kiln-v1.x now 9 rows) and 2026-12-16 (r33 added as a sixth direct dependency of r32, at human@batorfi's request: 2026-12-15's own amendment moved r33 out of `kiln-v1.x` and onto r45, but never made r33 itself gate the release — r32 depended on r45 without depending on what r45 itself was built to lead to; fixed so all five rows human@batorfi named — r45, r33, r36, r37, r54 — actually block the release, not just r33's own four siblings; the table projection below, left stale by 2026-12-15's edit, is also brought into line: r32/r45/r33/r34/r35/r36/r37/r54 lose their stale `kiln-v1.x` phase label and deps column, replaced with the head's own current phase and deps; no row dropped, no dependency removed) and 2026-12-16 again (at human@batorfi's request, the full 19-screen UX of the experience charter — both WEB-3's Must-core and Should-rest screens, and the charter-only, no-PRD-citation screens beyond WEB-3 — is now committed to `kiln-v1`, not left optional or unclaimed: r27 gains the Health screen (S15); r28's already-implied browser flow is made explicit as the First run screen (S11); r33 gains Models & policy (S9); r35 gains Bench (S17, un-deferring `experience-charter.md`'s own prior "no wireframe: deferred" note for it, amended the same day); r36 gains Insights (S16, un-deferring the charter's matching note) and Flows (S13, left unclaimed when r26 closed having built only S12 Agents); r37 gains Hosts (S14); r39 gains Team space (S10) and People (S18); r53 gains an explicit claim to the Feed screen (S19, already functionally implied); and a new row, **r56** ("Knowledge on the web"), claims Knowledge (S8) since its natural owners, r23 and r24, already closed without building it — deps r24, queued right after r24 in the ordering, and a new seventh direct dependency of r32 so it also gates the release; no row dropped, no existing dependency removed, kiln-v1.x unchanged at 9 rows (S0-S7, S9-S19 minus the deferred-no-longer S16/S17 are now ALL kiln-v1's own commitment; only each row's own not-yet-written spec can still narrow this, the same way every spec in this program always could) and 2026-12-16 a third time (at human@batorfi's own request, relaying a separate side-conversation's proposal: a new row, **r57** ("A clickable prototype of the full 19-screen UX"), added for a static, mock-data-only, clickable walkthrough of all 19 charter screens, built against r55's already-approved design-system tokens, so the whole UX concept can be reviewed and signed off independent of when each screen's own real, backend-wired row ships — deps r55 only, queued right after r55 in the ordering, and an eighth direct dependency of r32 so it also gates the release; human@batorfi confirmed, when asked, that this row's markup/CSS is REUSED as each real screen's own row's starting commit, not thrown away once that row ships its real version — noted in r57's own short text and in each of r27/r28/r33/r35/r36/r37/r39/r53/r56's own future implementation, though none of their own roadmap text was changed by this; no row dropped, no existing dependency removed) from the PRD
 > ([`docs/prd/kiln-prd.md`](../docs/prd/kiln-prd.md)) and the concept set in [`docs/concepts/`](../docs/concepts). **r12, the admitted first row, closed `done` at PR #2 (merged 2026-10-25T18:34:50Z; gate entry 3); r42, the go/no-go spike, closed `done` at PR #4 (merged 2026-10-26T12:42:41Z; verdict `go`; gate entry 4); r13, the durable core and the gate contract, closed `done` at PR #6 (gate entry 5); r14, gates as data walked headless, closed `done` at PR #7 (gate entry 6); r15, the record, closed `done` at PR #8 (gate entry 7); r16, real local workers, closed `done` at PR #9 (merged 2026-11-03T06:27:40Z; gate entry 8); r17, configuration as files, closed `done` at PR #10 (merged 2026-12-03T05:33:18Z; gate entry 9); r18, the director, closed `done` at PR #11 (merged 2026-12-04T12:00:53Z; gate entry 10); r19, web front door read-only, closed `done` at PR #12 (merged 2026-12-04T18:35:53Z; gate entry 12); r20, gates on the web, closed `done` at PR #13 (merged 2026-12-07T05:59:47Z; gate entry 13); r21, stepping in, closed `done` at PR #14 (merged 2026-12-08T06:02:42Z; gate entry 14); r22, shaping the roadmap together, closed `done` at PR #17 (merged 2026-12-09T09:36:18Z, completing PR #15's incomplete merge; gate entry 16); r55, the design system wired into the web front door, closed `done` at PR #16 (merged 2026-12-09T09:36:44Z; gate entry 17); r23, the factory knowledge base, closed `done` at PR #18 (merged 2026-12-10T08:31:54Z; gate entry 18); r24, implementation knowledge and the workshop wiki, closed `done` at PR #19 (merged 2026-12-12T18:41:33Z; gate entry 19); r25, one workshop several factories, closed `done` at PR #21 (merged 2026-12-14T08:04:56Z; gate entry 20); r26, agents and flows, closed `done` at PR #22 (merged 2026-12-15T10:22:02Z; gate entry 21); r27 is the
 > next row in the committed ordering.** Every other row stays `queued` until its own first gate opens; the Roadmap gate re-opens after every merged
 > or abandoned feature, where the program can be revised with **approve / revise / reject / edit-rows / add-row / drop-row**.
@@ -21,7 +21,7 @@
 {
  "deliverable": "kiln-v1 — the new KILN (local web front door on Pi Durable), per docs/prd/kiln-prd.md",
  "owner": "human@batorfi",
- "updated": "2026-12-14T08:04:56Z",
+ "updated": "2026-12-16T00:00:00Z",
  "rows": [
   {
    "id": "r12",
@@ -188,7 +188,7 @@
   },
   {
    "id": "r27",
-   "short": "Health and broken guarantees — the observe-never-act health watcher with signals, baselines and unknown-since states; broken-guarantee signals always critical and kept in the record; core metrics derived from events; kiln health",
+   "short": "Health and broken guarantees — the observe-never-act health watcher with signals, baselines and unknown-since states; broken-guarantee signals always critical and kept in the record; core metrics derived from events; kiln health, and the Health screen in the browser (S15, read-only: signals, heartbeats, recovery reports)",
    "deps": [
     "r19",
     "r15"
@@ -197,7 +197,7 @@
   },
   {
    "id": "r28",
-   "short": "First run — kiln init (browser or terminal) and kiln doctor: machine check, models recommended and checked, workshop and storage, a first factory from a repository with Spec Kit adopted or added and the constitution confirmed, the experience charter and design system set up and approved by a person, knowledge bootstrap, and the first roadmap shaped together; kiln doctor checks that Ollama's cloud features are off on local-only hosts",
+   "short": "First run — the First run screen in the browser (S11) and kiln doctor: machine check, models recommended and checked, workshop and storage, a first factory from a repository with Spec Kit adopted or added and the constitution confirmed, the experience charter and design system set up and approved by a person, knowledge bootstrap, and the first roadmap shaped together; kiln doctor checks that Ollama's cloud features are off on local-only hosts",
    "deps": [
     "r17",
     "r22",
@@ -261,7 +261,7 @@
   },
   {
    "id": "r39",
-   "short": "Team space, part 2 — claims and protected paths with overlap at the Work plan gate, requests and mirrored reviews between workshops (required reviews condition approve), the team-aware Merge gate with the code host's merge queue, published progress, team knowledge",
+   "short": "Team space, part 2 — claims and protected paths with overlap at the Work plan gate, requests and mirrored reviews between workshops (required reviews condition approve), the team-aware Merge gate with the code host's merge queue, published progress, team knowledge, the Team space screen in the browser (S10), and the People screen (S18: members and roles, completing r25's own single-user PPL-1)",
    "deps": [
     "r38",
     "r31"
@@ -278,24 +278,32 @@
     "r27",
     "r29",
     "r31",
+    "r33",
+    "r34",
+    "r36",
+    "r37",
     "r39",
     "r43",
     "r44",
-    "r53"
+    "r45",
+    "r53",
+    "r54",
+    "r56",
+    "r57"
    ],
    "status": "queued"
   },
   {
    "id": "r45",
-   "short": "Remote judges (kiln-v1.x) — a judges-only hybrid: architecture critic, code reviewer and verifier on a remote frontier model through a direct provider or OpenRouter pinned (only, allow_fallbacks false, data_collection deny, zdr where required, require_parameters), judge-context egress policy, budgets that pause, model served and provider recorded with a mismatch as a broken guarantee; workers and the planner stay local",
+   "short": "Remote judges — a judges-only hybrid: architecture critic, code reviewer and verifier on a remote frontier model through a direct provider or OpenRouter pinned (only, allow_fallbacks false, data_collection deny, zdr where required, require_parameters), judge-context egress policy, budgets that pause, model served and provider recorded with a mismatch as a broken guarantee; workers and the planner stay local",
    "deps": [
-    "r32"
+    "r27"
    ],
    "status": "queued"
   },
   {
    "id": "r33",
-   "short": "Models beyond the machine (kiln-v1.x) — building on r45's remote judges: the model catalog with locality, profiles, per-role routing with cross-family judging, egress policy checked before sending, budgets, fallback as policy, policy stops in Needs you",
+   "short": "Models beyond the machine — building on r45's remote judges: the model catalog with locality, profiles, per-role routing with cross-family judging, egress policy checked before sending, budgets, fallback as policy, policy stops in Needs you, and the Models & policy screen in the browser (S9)",
    "deps": [
     "r45"
    ],
@@ -303,15 +311,13 @@
   },
   {
    "id": "r34",
-   "short": "The bench, part 1 (kiln-v1.x) — the private notebook with capture and promotion, keeper suggestions, research steps with cited results, origin and maturity labels",
-   "deps": [
-    "r32"
-   ],
+   "short": "The bench, part 1 — the private notebook with capture and promotion, keeper suggestions, research steps with cited results, origin and maturity labels",
+   "deps": [],
    "status": "queued"
   },
   {
    "id": "r35",
-   "short": "The bench, part 2 (kiln-v1.x) — spikes in throwaway worktrees with spike reports, propose as feature, the candidate list with evidence and readiness at the Roadmap gate, and bench work shared in a team",
+   "short": "The bench, part 2 — spikes in throwaway worktrees with spike reports, propose as feature, the candidate list with evidence and readiness at the Roadmap gate, bench work shared in a team, and the Bench screen in the browser (S17: notebook, research, spikes and candidates together)",
    "deps": [
     "r34"
    ],
@@ -319,17 +325,18 @@
   },
   {
    "id": "r36",
-   "short": "Observability in full (kiln-v1.x) — per-feature traces, insights with honest numbers, time travel in the record explorer, a feature's journey, the opt-in loopback OpenTelemetry export",
+   "short": "Observability in full — per-feature traces, insights with honest numbers, time travel in the record explorer, a feature's journey, the opt-in loopback OpenTelemetry export, the Insights screen in the browser (S16), and the Flows screen (S13, read-only — r26 claimed only S12 Agents, leaving S13 to this row)",
    "deps": [
-    "r32"
+    "r27"
    ],
    "status": "queued"
   },
   {
    "id": "r37",
-   "short": "Factories anywhere (kiln-v1.x) — the host runtime and channel, host join and measure, placement decided at the Roadmap gate, moves with handover, sleeping hosts, network failure that never approves anything, and shared hosts serving several member workshops of a team",
+   "short": "Factories anywhere — the host runtime and channel, host join and measure, placement decided at the Roadmap gate, moves with handover, sleeping hosts, network failure that never approves anything, shared hosts serving several member workshops of a team, and the Hosts screen in the browser (S14)",
    "deps": [
-    "r32"
+    "r25",
+    "r26"
    ],
    "status": "queued"
   },
@@ -412,7 +419,7 @@
   },
   {
    "id": "r53",
-   "short": "The Feed — free-form intake of notes, links, screenshots, files, voice notes, tickets and folders, kept untouched; a labelled planner draft proposes destinations from a closed list (only those that exist in the build: roadmap input, gate evidence, knowledge page, question for a step, suggestions, not now); a person routes or takes it back; every use shows 'from your feed'",
+   "short": "The Feed — the Feed screen in the browser (S19): free-form intake of notes, links, screenshots, files, voice notes, tickets and folders, kept untouched; a labelled planner draft proposes destinations from a closed list (only those that exist in the build: roadmap input, gate evidence, knowledge page, question for a step, suggestions, not now); a person routes or takes it back; every use shows 'from your feed'",
    "deps": [
     "r22",
     "r24"
@@ -421,7 +428,7 @@
   },
   {
    "id": "r54",
-   "short": "The Feed, the rest (kiln-v1.x) — the destinations the bench provides (keep as a note in the notebook, feature candidates), share a single item to the team, and the opt-in watched inbox folder with capture from other surfaces",
+   "short": "The Feed, the rest — the destinations the bench provides (keep as a note in the notebook, feature candidates), share a single item to the team, and the opt-in watched inbox folder with capture from other surfaces",
    "deps": [
     "r53",
     "r35",
@@ -438,6 +445,22 @@
    "status": "done",
    "spec": "specs/021-design-system-web-front-door/spec.md",
    "outcome": "@PR#16"
+  },
+  {
+   "id": "r56",
+   "short": "Knowledge on the web — the Knowledge screen in the browser (S8): search, read and ask the factory wiki and the workshop wiki r23/r24 already built, with citations and honest drift/restricted flags, matching the same read-only query surface kiln wiki already gives the CLI; no new authoring surface, the vault stays the source of truth",
+   "deps": [
+    "r24"
+   ],
+   "status": "queued"
+  },
+  {
+   "id": "r57",
+   "short": "A clickable prototype of the full 19-screen UX — every screen the experience charter names, built real against r55's already-approved design-system tokens with mock data only, no live backend, navigable end to end so the whole UX concept can be reviewed and signed off on now, independent of when each screen's own real, backend-wired row ships; decided at human@batorfi's own request (2026-12-16): its markup/CSS is REUSED, not thrown away — each real screen's own row (r27, r28, r33, r35, r36, r37, r39, r53, r56, and any later row that touches an already-shipped screen) starts from this prototype's own commit for that screen as its first commit, rather than building the UI from scratch; this row neither blocks nor is blocked by any of them, only by r55",
+   "deps": [
+    "r55"
+   ],
+   "status": "queued"
   }
  ],
  "ordering": [
@@ -454,8 +477,10 @@
   "r21",
   "r22",
   "r55",
+  "r57",
   "r23",
   "r24",
+  "r56",
   "r25",
   "r26",
   "r27",
@@ -468,7 +493,6 @@
   "r31",
   "r38",
   "r39",
-  "r32",
   "r45",
   "r33",
   "r34",
@@ -476,6 +500,7 @@
   "r54",
   "r36",
   "r37",
+  "r32",
   "r46",
   "r47",
   "r48",
@@ -518,8 +543,10 @@ is in [`explainers/`](./explainers/README.md).*
 | r21 | Front door | **Stepping in** | r20 | HITL-1/2, GATE-4, WEB-5 | an armed tail crosses clean gates as *delegated*, and stops at the first objection; a judge cannot be steered |
 | r22 | Front door | **Shaping the roadmap together** | r20 | DIR-7, EXP-5 | a roadmap shaped from inputs, conversation and pinned edits; approve admits exactly the version read |
 | r55 | Front door | **The design system wired into the web front door** | r21 | EXP-2, EXP-6, WEB-3 | the web front door's screens and regions render from KILN's own approved teal-and-sand tokens, typography and status colours instead of placeholder CSS |
+| r57 | Front door | **The full 19-screen UX prototype** | r55 | EXP-6, WEB-3 (Must and Should) | every charter screen, clickable and real-looking against r55's own tokens, mock data only — signs off the whole UX concept now; reused as each real screen's own starting commit |
 | r23 | Knowledge | **The factory knowledge base** | r20 | KNOW-1 (factory), 2, 3, 4, BRIEF-5 | a wiki that opens cleanly in Obsidian and Zed; briefs cite pages and flag stale ones |
 | r24 | Knowledge | **Implementation knowledge and the workshop wiki** | r23 | KNOW-1 (workshop), 5, 6 | a merged feature has a feature story grounded at a commit; a code change flags the pages it drifts |
+| r56 | Knowledge | **Knowledge on the web** | r24 | WEB-3 (Should), KNOW-1…6 (read) | the Knowledge screen (S8) answers a question with citations and an honest "restricted" or "drifted" flag, read-only — the vault, not the browser, stays the source of truth |
 | r25 | Workshop | **One workshop, several factories** | r20 | HOST-1, HOST-2 (in-process), LANE-4, WORK-6, PPL-1 (single user) | three factories on one host share the model pool; one Needs you across them |
 | r26 | Workshop | **Agents and flows** | r18, r25 | CFG-2, CFG-7 (try-runs), FLOW-4…9 | an added gate defined, checked, tried on a past feature, and chosen for one feature at the Roadmap gate |
 | r27 | Workshop | **Health and broken guarantees** | r19, r15 | OBS-1 (core), OBS-3, OBS-5, OBS-6 | an injected broken guarantee is critical and recorded; a silent watcher shows *unknown*, never healthy |
@@ -532,14 +559,14 @@ is in [`explainers/`](./explainers/README.md).*
 | r31 | Getting started | **Existing codebases, part 2: baseline, territory, process** | r30, r21 | BROWN-2, 3, 5, 8 | a feature outside its territory is flagged at Code review; pre-existing failures never block on their own |
 | r38 | Team | **Team space, part 1** | r24, r25 | TEAM-1, 2, 3, 8 | a team roadmap change takes effect only when the quorum has signed |
 | r39 | Team | **Team space, part 2** | r38, r31 | TEAM-4…7, HITL-4 | overlapping claims surface at the Work plan gate; a required teammate review conditions *approve*; the Merge gate uses the code host's queue |
-| r32 | Release | **Cut the kiln-v1 release** | r21, r24, r26, r27, r29, r31, r39, r43, r44, r53 | §3.1 goals, M14 | a newcomer installs KILN, runs first setup on a real repository and decides its first Roadmap gate in under an hour |
-| r45 | kiln-v1.x | **Remote judges (judges-only hybrid)** | r32 | MOD-6, MOD-1 (remote), HITL-3 | a code reviewer runs on a pinned remote model; a provider outage makes the judged step wait; the egress audit lists each request with model served, provider and cost |
-| r33 | kiln-v1.x | **Models beyond the machine** | r45 | MOD-1 (remote), MOD-2…5, HITL-3, CFG-6 (remote) | a hybrid factory's cloud judge sees only what policy allows; a local-only factory reaches nothing beyond loopback |
-| r34 | kiln-v1.x | **The bench, part 1: notebook and research** | r32 | BENCH-1…4, BENCH-7 | a notebook entry promoted to knowledge keeps its origin; research results are cited |
-| r35 | kiln-v1.x | **The bench, part 2: spikes and candidates** | r34 | BENCH-5, 6, 8, 9, 10–12 | a spike's report becomes evidence on a candidate shown at the Roadmap gate; spike code never merges |
-| r54 | kiln-v1.x | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes* |
-| r36 | kiln-v1.x | **Observability in full** | r32 | OBS-2, OBS-4, EVT-6, GATE-7 | one trace per feature; insights with counts and sample sizes; time travel to any moment |
-| r37 | kiln-v1.x | **Factories anywhere** | r32 | HOST-2 (separate), HOST-3…7, WEB-2 (network), CFG-5, TEAM-9 | a factory moves between hosts with handover; a network failure approves nothing |
+| r32 | Release | **Cut the kiln-v1 release** | r21, r24, r26, r27, r29, r31, r33, r34, r36, r37, r39, r43, r44, r45, r53, r54, r56, r57 | §3.1 goals, M14 | a newcomer installs KILN, runs first setup on a real repository and decides its first Roadmap gate in under an hour |
+| r45 | Models | **Remote judges (judges-only hybrid)** | r27 | MOD-6, MOD-1 (remote), HITL-3 | a code reviewer runs on a pinned remote model; a provider outage makes the judged step wait; the egress audit lists each request with model served, provider and cost |
+| r33 | Models | **Models beyond the machine** | r45 | MOD-1 (remote), MOD-2…5, HITL-3, CFG-6 (remote) | a hybrid factory's cloud judge sees only what policy allows; a local-only factory reaches nothing beyond loopback |
+| r34 | Bench | **The bench, part 1: notebook and research** | — | BENCH-1…4, BENCH-7 | a notebook entry promoted to knowledge keeps its origin; research results are cited |
+| r35 | Bench | **The bench, part 2: spikes and candidates** | r34 | BENCH-5, 6, 8, 9, 10–12 | a spike's report becomes evidence on a candidate shown at the Roadmap gate; spike code never merges |
+| r54 | Workshop | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes* |
+| r36 | Observability | **Observability in full** | r27 | OBS-2, OBS-4, EVT-6, GATE-7 | one trace per feature; insights with counts and sample sizes; time travel to any moment |
+| r37 | Workshop | **Factories anywhere** | r25, r26 | HOST-2 (separate), HOST-3…7, WEB-2 (network), CFG-5, TEAM-9 | a factory moves between hosts with handover; a network failure approves nothing |
 | r46 | kiln-v1.x | **Explore: as-is specifications** | r32 | EXPL-6, EXPL-7 | a module's as-is specification cites every requirement to code; a person confirms or corrects each; characterization-test proposals pin the confirmed ones |
 | r47 | kiln-v1.x | **Explore: tours and archaeology** | r32 | EXPL-4, EXPL-5 | an expert-reviewed tour opens every stop at its line; recovered decisions are confirmed, corrected or rejected by a person |
 | r48 | kiln-v1.x | **Explore: readiness** | r46, r35 | EXPL-8, EXPL-10 | the readiness report names candidate territories and first features with evidence and scores no person; adoption stages 0–2 are recorded |
@@ -568,26 +595,50 @@ before anything is built on it.
 | **Durable core** | r42, r13–r15 | a feature walks the twelve-gate flow headless, survives any crash, and is fully recorded |
 | **Workers** | r16–r17 | real local models doing the work and judging it, configured as files |
 | **Director** | r18 | deterministic orchestration with a checked planner |
-| **Front door** | r19–r22 | a person runs a real feature from the browser — gates, briefs, delegation, steering, roadmap shaping |
-| **Knowledge** | r23–r24 | a factory wiki and implementation knowledge readable in Obsidian and Zed |
-| **Workshop** | r25–r27, r53 | several factories, added gates and flows, health with broken-guarantee signals, and the Feed — a free-form intake a person sorts |
-| **Getting started** | r28–r31 | first run, new codebases, existing codebases with a full scan |
+| **Front door** | r19–r22, r55, r57 | a person runs a real feature from the browser — gates, briefs, delegation, steering, roadmap shaping — in KILN's own design system, with a clickable mock of all 19 charter screens for sign-off |
+| **Knowledge** | r23–r24, r56 | a factory wiki and implementation knowledge readable in Obsidian and Zed, and the Knowledge screen (S8) in the browser |
+| **Workshop** | r25–r27, r37, r53–r54 | several factories, added gates and flows, health with broken-guarantee signals and the Health screen (S15), factories anywhere with the Hosts screen (S14, with shared hosts), and the Feed screen (S19), including its rest |
+| **Getting started** | r28–r31 | the First run screen (S11) in the browser, new codebases, existing codebases with a full scan |
 | **Explore and editor** | r43, r44 | exploring a codebase before adopting the factory; KILN in Zed — links, tasks, vaults and a read-only MCP server |
-| **Team** | r38–r39 | a small team of personal workshops sharing one codebase through a team space — roadmap, claims, reviews, merging |
+| **Team** | r38–r39 | a small team of personal workshops sharing one codebase through a team space — roadmap, claims, reviews, merging — with the Team space (S10) and People (S18) screens |
+| **Models** | r45, r33 | remote judges first, a pinned judges-only hybrid, then models beyond the machine for every role, with the Models & policy screen (S9) |
+| **Bench** | r34–r35 | the private notebook with research steps, spikes in throwaway worktrees, and the candidate list the Roadmap gate reads, with the Bench screen (S17) |
+| **Observability** | r36 | per-feature traces, insights with honest numbers, time travel in the record explorer, with the Insights screen (S16) and the Flows screen (S13, unclaimed when r26 closed) |
 | **Release** | r32 | **`kiln-v1`** |
-| **kiln-v1.x** | r45, r33–r37, r46–r49, r40–r41, r50–r52, r54 | remote judges first, then models beyond the machine, the bench, full observability, factories anywhere (with shared hosts), the rest of Explore, brownfield and greenfield, KILN in Zed phases 2–4, and the rest of the Feed |
+| **kiln-v1.x** | r40–r41, r46–r52 | the rest of Explore (as-is specifications, tours, readiness, legacy languages), the rest of existing and new codebases, and KILN in Zed phases 2–4 |
 
-**The `kiln-v1` line.** r12–r32 (with r42, r38, r39, r43, r44 and r53) deliver the PRD's definition of `kiln-v1`: M0–M8 and **M12 (the team
-space)** plus the *Must* items of M9, M15 and M16, and M14's release. M12 joined `kiln-v1` on 2026-10-21, when a **small
-team** became the primary user (`user-experience.md` decision 23); shared hosts (TEAM-9) stay with factories anywhere in
-`kiln-v1.x`, and team bench work (BENCH-9) with the bench. The release depends on every `kiln-v1` row (r21, r24, r26, r27, r29, r31, r39, r43, r44, r53 and, through them, the rest), matching
-PRD M14. r43 (the explore space) and r44 (KILN in Zed, phase 1) joined `kiln-v1` on 2026-10-22 as the minimal parts of
-the Explore and editor proposals. r53 (the Feed) joined `kiln-v1` on 2026-10-25; the destinations that need the bench, sharing and the watched inbox (FEED-6, 7) follow in r54.
+**The `kiln-v1` line.** r12–r32 (with r42, r38, r39, r43, r44, r53 and, since 2026-12-15/16, r33–r37 and r54) deliver the PRD's
+definition of `kiln-v1`: M0–M8 and **M12 (the team space)** plus the *Must* items of M9, M15 and M16, and M14's release. M12
+joined `kiln-v1` on 2026-10-21, when a **small team** became the primary user (`user-experience.md` decision 23). The release
+depends on every `kiln-v1` row (r21, r24, r26, r27, r29, r31, r33, r34, r36, r37, r39, r43, r44, r45, r53, r54 and, through
+them, the rest), matching PRD M14. r43 (the explore space) and r44 (KILN in Zed, phase 1) joined `kiln-v1` on 2026-10-22 as
+the minimal parts of the Explore and editor proposals. r53 (the Feed) joined `kiln-v1` on 2026-10-25; r54, the rest of the
+Feed (the destinations that need the bench, sharing and the watched inbox, FEED-6, 7), joined on 2026-12-15 — and with it,
+the bench (r34, r35) and factories anywhere (r37), which r54 and the release's own dependency chain already needed: shared
+hosts (TEAM-9) and team bench work (BENCH-9) are no longer deferred to `kiln-v1.x`, they ship with the release. r45 (remote
+judges) and r36 (observability in full) also joined on 2026-12-15, each now depending on r27 instead of on the release; r33
+(models beyond the machine, which depends on r45) joined on 2026-12-16, closing the gap left when 2026-12-15's edit moved
+r45 without also making r33 itself gate the release. r56 (Knowledge on the web) joined `kiln-v1` on 2026-12-16 too, as a new
+row depending on the already-`done` r24 — the one screen left behind when its natural owners (r23, r24) closed without it.
+r57 (the full 19-screen UX prototype) joined the same day, depending only on r55 — a mock-data, clickable walkthrough of
+every charter screen for early sign-off, reused as each real screen's own row (r27, r28, r33, r35, r36, r37, r39, r53, r56)
+starts its UI, rather than thrown away once the real screen ships.
 
-**After `kiln-v1`.** r45, r33–r37, r46–r52, r54, r40 and r41 follow as `kiln-v1.x`; **r45 (remote judges) comes first**, and r33
-builds on it. Each depends only on the release (or on its own earlier part), so their
-order can be reshaped freely at later Roadmap gates without touching anything built before. r40 and r41 wait for the bench
-(r35) because their evidence comes from research and spikes. r54 (the rest of the Feed) also waits for the bench: kept notes land in the notebook (r34) and feature candidates in the candidate list (r35); until then the Feed (r53) offers only the destinations that exist.
+**Every mockup screen ships with the release, not just the core ones.** Also decided 2026-12-16, at human@batorfi's own
+request: the experience charter's full 19-screen UX — WEB-3's *Must (core)* screens (already built: S1, S3–S7) and its
+*Should (rest)* screens alike — is now `kiln-v1`'s own commitment, not an optional extension left to chance. Every
+previously-unclaimed or charter-deferred screen now has a named, `kiln-v1` row: S8 Knowledge → r56; S9 Models & policy →
+r33; S10 Team space and S18 People → r39; S11 First run → r28 (already implied, now explicit); S13 Flows → r36 (unclaimed
+when r26 closed having built only S12 Agents); S14 Hosts → r37; S15 Health → r27; S16 Insights and S17 Bench → r36/r35
+respectively, un-deferring `experience-charter.md`'s own prior "no wireframe: deferred" note for both (amended the same
+day). Each row's own *claim* to build its screen is now set at the roadmap level; each row's own *spec* still decides the
+screen's exact shape when that row is specified — the same relationship r26's spec already had with S12/S13, just resolved
+the other way for every remaining screen at once.
+
+**After `kiln-v1`.** r46–r52, r40 and r41 follow as `kiln-v1.x`. Each depends only on the release (or on its own earlier
+part, or on r35 — already in `kiln-v1` since 2026-12-15 through r54), so their order can be reshaped freely at later Roadmap
+gates without touching anything built before. r40 and r41 wait on r35 because their evidence comes from research and
+spikes; r48 (Explore: readiness) does too, for the same reason.
 
 ## Decisions needed before rows fire
 
