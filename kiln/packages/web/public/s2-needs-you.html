@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Needs you</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html" aria-current="page">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S2 Needs you — R1 Page header · R2 Waiting on you · R3 Suggestions · R4 Worth knowing · R5 What Needs you never does -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb"><a href="s1-workshop-overview.html">Workshop</a> &rsaquo; Needs you</p>
+      <h1>4 things are waiting on you</h1>
+      <p class="page-header__subtext">Two of them are stopping a factory. The rest can wait.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="filter-row">
+    <button class="chip--seg" type="button" aria-pressed="true">All</button>
+    <button class="chip--seg" type="button" aria-pressed="false">billing</button>
+    <button class="chip--seg" type="button" aria-pressed="false">orders-api</button>
+    <button class="chip--seg" type="button" aria-pressed="false">mobile</button>
+    <span class="filter-row__order">Order: what it blocks, then waited &middot; filter by kind &#9662;</span>
+  </div>
+
+  <section aria-label="Waiting on you">
+    <p class="section-label">Waiting on you</p>
+
+    <div class="card gate-card">
+      <div class="gate-card__top">
+        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Gate</span>
+        <span class="gate-card__waited">stops billing &middot; waited 2 h</span>
+      </div>
+      <p class="gate-card__question">Is the retry change ready to merge?</p>
+      <p class="gate-card__meta">billing &middot; Code review &middot; judged: 2 findings, none blocking</p>
+      <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=billing">Open</a></div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-card__top">
+        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Gate</span>
+        <span class="gate-card__waited">stops orders-api &middot; waited 40 min</span>
+      </div>
+      <p class="gate-card__question">Which features go into version 3?</p>
+      <p class="gate-card__meta">orders-api &middot; Roadmap gate &middot; checked &middot; 6 features</p>
+      <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=orders-api">Open</a></div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-card__top">
+        <span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">✕</span> Policy stop</span>
+        <span class="gate-card__waited">stops one step &middot; waited 3 h</span>
+      </div>
+      <p class="gate-card__question">billing asked a cloud model to read invoices/</p>
+      <p class="gate-card__meta">Blocked by the local-only rule &middot; allow once, or keep blocked</p>
+      <div class="gate-card__footer"><a class="button button--quiet" href="s4-factory-live.html?f=billing">Open</a></div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-card__top">
+        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Question</span>
+        <span class="gate-card__waited">waited 1 day</span>
+      </div>
+      <p class="gate-card__question">Should the retry limit be a setting?</p>
+      <p class="gate-card__meta">From the Specification step in orders-api &middot; answer in your words</p>
+      <div class="gate-card__footer"><a class="button button--quiet" href="s4-factory-live.html?f=orders-api">Open</a></div>
+    </div>
+  </section>
+
+  <div class="columns--even">
+    <section aria-label="Suggestions">
+      <p class="section-label">Suggestions — nothing is stopped</p>
+      <div class="card note-card">
+        <h3>Promote a spike to a candidate</h3>
+        <p>The swap-cost spike answered its question. Add it to the roadmap candidates, or leave it.</p>
+        <a class="button button--quiet" href="s7-roadmap.html">Look at it</a>
+      </div>
+    </section>
+    <section aria-label="Worth knowing">
+      <p class="section-label">Worth knowing — no action</p>
+      <div class="card note-card">
+        <h3>Delegation ended in orders-api</h3>
+        <p>Anna objected at Documentation. The gate is back with you, waiting like any other.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="callout">
+    <h3>What Needs you never does</h3>
+    <p>It never decides, approves or expires anything. Waiting never escalates and never times out. It only notifies you about items waiting on you.</p>
+  </div>
+</main>
+
+</div>
+</body>
+</html>

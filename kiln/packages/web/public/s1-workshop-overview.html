@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Workshop overview</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<!-- S0 the frame / C:nav-rail: same on every screen, Needs you first, never reorders by activity -->
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S1 Workshop overview — R1 Page header · R2 Needs you now · R3 While you were away · R4 Factories · R5 Legend -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="page-header__eyebrow">Workshop</p>
+      <h1>3 decisions are waiting for you</h1>
+      <p class="page-header__subtext">Nothing is wrong. orders-api and billing are stopped at gates; mobile has not started.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="columns">
+    <section aria-label="Needs you now">
+      <p class="section-label">Needs you now</p>
+
+      <div class="card gate-card">
+        <div class="gate-card__top">
+          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
+          <span class="gate-card__waited">waited 40 min</span>
+        </div>
+        <p class="gate-card__question">Which features go into version 3?</p>
+        <p class="gate-card__meta">Roadmap gate · orders-api</p>
+        <div class="gate-card__chips">
+          <span class="chip">version 3 · 6 features</span>
+          <span class="chip">checked</span>
+        </div>
+        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=orders-api">Open gate brief</a></div>
+      </div>
+
+      <div class="card gate-card">
+        <div class="gate-card__top">
+          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
+          <span class="gate-card__waited">waited 2 h</span>
+        </div>
+        <p class="gate-card__question">Is the retry change ready to merge?</p>
+        <p class="gate-card__meta">Code review · billing · judged</p>
+        <div class="gate-card__chips">
+          <span class="chip">judge: 2 findings, none blocking</span>
+          <span class="chip">128 tests passed</span>
+        </div>
+        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=billing">Open gate brief</a></div>
+      </div>
+
+      <div class="card gate-card">
+        <div class="gate-card__top">
+          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
+          <span class="gate-card__waited">waited 1 day</span>
+        </div>
+        <p class="gate-card__question">Is this the right structure for offline sync?</p>
+        <p class="gate-card__meta">Architecture · mobile · judged</p>
+        <div class="gate-card__chips">
+          <span class="chip">judge: 1 blocking finding</span>
+        </div>
+        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=mobile">Open gate brief</a></div>
+      </div>
+    </section>
+
+    <aside aria-label="While you were away">
+      <p class="section-label">While you were away</p>
+      <div class="card">
+        <ul class="timeline">
+          <li><strong>Recovered after a crash</strong><span>billing resumed 14 min ago at the last committed step</span></li>
+          <li><strong>Delegation stopped</strong><span>Anna objected at Documentation in orders-api</span></li>
+          <li><strong>Overlap found</strong><span>shared/config.ts touched by Anna's factory and yours</span></li>
+          <li><strong>Blocked by policy</strong><span>a request to a cloud model was refused for billing</span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <section aria-label="Factories" style="margin-top: var(--space-8)">
+    <p class="section-label">Factories</p>
+    <div class="factory-grid">
+      <div class="card">
+        <div class="factory-card__top">
+          <h3 class="factory-card__name">orders-api</h3>
+          <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Working</span>
+        </div>
+        <p class="factory-card__headline">Retry limits as a setting</p>
+        <p class="factory-card__meta">local-only · Roadmap v3 · 2 of 6 done</p>
+        <div class="progress-dots" aria-hidden="true">
+          <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="current"></span><span class="waiting"></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
+      </div>
+
+      <div class="card">
+        <div class="factory-card__top">
+          <h3 class="factory-card__name">billing</h3>
+          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
+        </div>
+        <p class="factory-card__headline">Invoice retries</p>
+        <p class="factory-card__meta">hybrid · Roadmap v2 · 4 of 5 done</p>
+        <div class="progress-dots" aria-hidden="true">
+          <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="waiting"></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
+      </div>
+
+      <div class="card">
+        <div class="factory-card__top">
+          <h3 class="factory-card__name">mobile</h3>
+          <span class="status-pill status-pill--neutral">– New</span>
+        </div>
+        <p class="factory-card__headline">No feature admitted yet</p>
+        <p class="factory-card__meta">local-only · no roadmap yet</p>
+        <div class="progress-dots" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="legend" aria-label="Legend">
+    <span class="legend__item"><span class="legend__glyph legend__glyph--ok" aria-hidden="true">✓</span> Decided by a human</span>
+    <span class="legend__item"><span class="legend__glyph legend__glyph--delegated" aria-hidden="true">◆</span> Passed under delegation</span>
+    <span class="legend__item"><span class="legend__glyph legend__glyph--wait" aria-hidden="true">●</span> Waiting for you</span>
+    <span class="legend__item"><span class="legend__glyph legend__glyph--info" aria-hidden="true">ⓘ</span> Working</span>
+    <span class="legend__item"><span class="legend__glyph legend__glyph--neutral" aria-hidden="true">–</span> Skipped / not applicable</span>
+  </div>
+</main>
+
+</div>
+</body>
+</html>
