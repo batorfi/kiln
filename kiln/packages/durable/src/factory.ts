@@ -33,7 +33,7 @@ import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
-import type { Channel, CommandApi, CommandOutcome, GateApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, WorkersApi } from "./types.ts";
+import type { Channel, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -102,6 +102,8 @@ export interface FactoryOptions {
   workers?: WorkersApi;
   /** r20: the needs-you port, implemented in packages/server, injected here (durable cannot import server). */
   needs?: NeedsApi;
+  /** r27 (research.md R4): the health port, implemented in packages/server, injected here (durable cannot import server) — absent means a broken-guarantee report from inside `lane`/`workers` is simply never recorded. */
+  health?: HealthApi;
   /** r20 US6: the policy port (BRIEF-6), implemented in packages/cli from the SAME kiln.config/ `createRealWorkers` already validated, injected here (durable cannot import workers/config-roster.ts). */
   policy?: PolicyApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
@@ -204,7 +206,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;

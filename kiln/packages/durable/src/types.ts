@@ -498,3 +498,26 @@ export interface PolicyApi {
   /** `null` when the config names no model for `role`'s own tier — the honest gap (never fabricated). */
   resolveModelFor(role: string): string | null;
 }
+
+// ── the health port (r27, research.md R4; implemented in packages/server from the workshop's own signal
+// table and `kiln.config/health.yaml`, injected here — durable cannot import workshop) ────────────────────
+export interface HealthApi {
+  /**
+   * Consulted by `tasks/row.ts` before dispatching the walk's NEXT phase, never mid-phase (contracts/
+   * broken-guarantee-events.md): a configured pause-only rule (data-model.md §6) whose `when` conditionKey
+   * currently has an open signal for this feature's own host. `null` means nothing holds it. Synchronous and
+   * stateless — it answers from whatever is live right now, so a condition that clears is never "resumed" by
+   * Health (FR-008); the next call simply answers `null` again on its own.
+   */
+  shouldHold(feature: string): "pause" | "hold" | null;
+
+  /**
+   * Reports an already-detected broken guarantee from inside `lane`/`workers` — packages that cannot import
+   * `workshop`/`server` any more than `durable` itself can (`checks/boundaries.json`). Fire-and-forget,
+   * synchronous: the caller's own refusal (a throw) still happens immediately after this call — Health only
+   * RECORDS what already happened, it never suppresses or delays it (H1, observe-never-act). Absent means the
+   * report is simply never recorded, the SAME "absent degrades to never acting" discipline every other
+   * optional port here documents for itself.
+   */
+  reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+}

@@ -18,7 +18,7 @@ import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { buildInterruptionNotice, createWorkers, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
-import { loadConfigRoster, UnknownRoleError } from "#workers/config-roster.ts";
+import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
 
@@ -190,6 +190,36 @@ test("an unknown role is refused before any complete() call", () =>
     const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => { called = true; return textReply("x"); } });
     await assert.rejects(() => workers.runTurn(baseInput({ role: "nonexistent-role" }, workspace)), UnknownRoleError);
     assert.equal(called, false);
+  }));
+
+// ── r27 OBS-5: a TierPolicyError refusal (judge bound weaker than strongest) reports through services.health
+// before it propagates. checkConfig already refuses any LOADABLE config with this mismatch (config-roster.test.ts),
+// so the only way to exercise this defensive catch is the SAME technique config-roster.test.ts itself uses: widen
+// the real roster's own `judges` list in place (it is a plain, unfrozen array) so a non-judge role is treated as
+// one, then restore it — never leave a mutated roster for a test after this one.
+test("a TierPolicyError (judge bound weaker than strongest) reports through services.health, then still throws", () =>
+  withWorkspace(async (workspace) => {
+    const reports: unknown[] = [];
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => { throw new Error("must never be called: the refusal happens before any complete() call"); },
+      health: { shouldHold: () => null, reportBrokenGuarantee: (d) => reports.push(d) },
+    });
+    v2.roster.judges.push("worker"); // "worker" resolves to "standard" tier in the loaded fixture — a judge binding this role must refuse
+    try {
+      await assert.rejects(() => workers.runTurn(baseInput({ role: "worker" }, workspace)), TierPolicyError);
+    } finally {
+      v2.roster.judges.pop();
+    }
+    assert.equal(reports.length, 1);
+    assert.deepEqual(reports[0], {
+      condition: "judge-off-strongest",
+      subject: "role:worker",
+      headline: 'role "worker" was bound to a tier weaker than "strongest"',
+      whyItMatters: 'G2/L1 config error: judge role "worker" cannot bind tier "standard"; must be "strongest" (P-II)',
+      evidence: { role: "worker" },
+      directorAction: null,
+    });
   }));
 
 test("requestIdFor is deterministic per (unit, step): the same pair always yields the same id, a redone call never mints a new one", () => {

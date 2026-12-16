@@ -4,16 +4,20 @@
 // convention `gateCommand` already uses for a factory's own owner channel.
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+import { ConfigParseError, readConfig } from "#record/config/read.ts";
+import { checkHealth, type Fault } from "#record/config/schema.ts";
 import { connect } from "#server/supervisor/channel/client.ts";
 import { startSupervisor } from "#server/supervisor/supervisor.ts";
 import { flags, need } from "./cli-flags.ts";
 
-const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>]
+const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>] [--config-dir <path>]
        kiln workshop register --store <path> --name <name> [--host-dir <path>]
        kiln workshop retire --factory-id <id> [--host-dir <path>]
        kiln workshop list [--host-dir <path>]`;
 
 const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // the same documented default `real-workers.ts` uses when a tree names none of its own
+/** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
+const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);
@@ -29,9 +33,37 @@ export async function workshopCommand(sub: string | undefined, args: string[]): 
     const repoRoot = f["repo-root"] ?? process.cwd();
     const budgetBytes = f["budget-bytes"] ? Number(f["budget-bytes"]) : DEFAULT_BUDGET_BYTES;
     const port = f.port ? Number(f.port) : undefined;
+    const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
+    // r27 (FR-003, research.md R6): health.yaml's own four overridable numbers — checked here, before the
+    // watcher ever starts, "like any other configuration change" (FR-003); a malformed health.yaml refuses
+    // the whole start, the SAME discipline a bad role/tier/model file already gets under `kiln check config`.
+    let healthConfig: { tickIntervalMs?: number; stillLearningBelow?: number; farOutsideDeviations?: number; unknownSinceMissedTicks?: number } | undefined;
+    try {
+      const health = readConfig(configDir).health;
+      if (health) {
+        const faults: Fault[] = [];
+        checkHealth(health, faults);
+        if (faults.length > 0) {
+          console.error(faults.map((f_) => f_.detail).join("\n"));
+          return 1;
+        }
+        healthConfig = {
+          tickIntervalMs: health.tickIntervalMs as number | undefined,
+          stillLearningBelow: health.stillLearningBelow as number | undefined,
+          farOutsideDeviations: health.farOutsideDeviations as number | undefined,
+          unknownSinceMissedTicks: health.unknownSinceMissedTicks as number | undefined,
+        };
+      }
+    } catch (e) {
+      if (e instanceof ConfigParseError) {
+        console.error(e.message);
+        return 1;
+      }
+      throw e;
+    }
     let supervisor;
     try {
-      supervisor = await startSupervisor({ hostDir, repoRoot, budgetBytes, port });
+      supervisor = await startSupervisor({ hostDir, repoRoot, budgetBytes, port, health: healthConfig });
     } catch (e) {
       console.error(`${(e as Error).name}: ${(e as Error).message}`);
       return 1;

@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:health.signal-updated/1",
+ "additionalProperties": false,
+ "properties": {
+  "conditionKey": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "evidence": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "id": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "recurrenceCount": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "id",
+  "conditionKey",
+  "evidence",
+  "recurrenceCount"
+ ],
+ "title": "health.signal-updated (version 1)",
+ "type": "object"
+}

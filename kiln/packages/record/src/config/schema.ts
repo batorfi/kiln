@@ -2,7 +2,7 @@
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
 import { isKnownTool } from "#contracts/tools.ts";
-import type { ModelEntry, ParsedConfig, ProviderFile, RoleFile } from "./read.ts";
+import type { HealthConfigFile, ModelEntry, ParsedConfig, ProviderFile, RoleFile } from "./read.ts";
 
 export interface Fault {
   code: string;
@@ -124,6 +124,44 @@ function checkTiersReferToRealRoles(parsed: ParsedConfig, faults: Fault[]): void
   }
 }
 
+const PAUSE_ONLY_ACTIONS = new Set(["pause", "hold"]);
+/** The ONE key this row explicitly refuses, by name (FR-011, Edge Cases): a hand-edited `health.yaml` has no
+ * field for a broken-guarantee signal's severity, so an attempt to add one is a fault, never silently ignored
+ * like a genuinely unknown key elsewhere in this config system. */
+const BROKEN_GUARANTEE_SEVERITY_KEY = "broken_guarantee_severity";
+
+/** research.md R6: four implementation defaults, each individually overridable (FR-003) — never required,
+ * each checked only when the key is present at all. */
+const OVERRIDABLE_DEFAULTS: { field: keyof HealthConfigFile; key: string }[] = [
+  { field: "tickIntervalMs", key: "tick_interval_ms" },
+  { field: "stillLearningBelow", key: "still_learning_below" },
+  { field: "farOutsideDeviations", key: "far_outside_deviations" },
+  { field: "unknownSinceMissedTicks", key: "unknown_since_missed_ticks" },
+];
+
+/** Exported so `kiln workshop start` can check `health.yaml` alone, before the watcher ever reads its four
+ * overridable numbers (research.md R6, FR-003) — it needs no role/tier/provider/model validation of its own. */
+export function checkHealth(h: HealthConfigFile, faults: Fault[]): void {
+  if (BROKEN_GUARANTEE_SEVERITY_KEY in h.raw) {
+    faults.push({ code: "health-broken-guarantee-severity-configured", file: h.file, detail: `${h.file}: "${BROKEN_GUARANTEE_SEVERITY_KEY}" is not a configurable field — a broken-guarantee signal's severity is always critical (FR-011)` });
+  }
+  for (const { field, key } of OVERRIDABLE_DEFAULTS) {
+    const v = h[field];
+    if (v !== undefined && !(typeof v === "number" && v > 0)) faults.push({ code: "health-default-invalid", file: h.file, detail: `${h.file}: "${key}" must be a positive number, got ${JSON.stringify(v)}` });
+  }
+  if (!Array.isArray(h.rules)) {
+    faults.push({ code: "health-rules-invalid", file: h.file, detail: `${h.file}: "rules" must be a list, got ${JSON.stringify(h.rules)}` });
+    return;
+  }
+  h.rules.forEach((rule, i) => {
+    if (typeof rule !== "object" || rule === null) { faults.push({ code: "health-rule-invalid", file: h.file, detail: `${h.file}: rules[${i}] is not a mapping` }); return; }
+    const r = rule as Record<string, unknown>;
+    if (typeof r.name !== "string" || r.name.trim() === "") faults.push({ code: "health-rule-name-missing", file: h.file, detail: `${h.file}: rules[${i}] has no non-empty "name"` });
+    if (typeof r.when !== "string" || r.when.trim() === "") faults.push({ code: "health-rule-when-missing", file: h.file, detail: `${h.file}: rules[${i}] has no non-empty "when"` });
+    if (typeof r.action !== "string" || !PAUSE_ONLY_ACTIONS.has(r.action)) faults.push({ code: "health-rule-action-invalid", file: h.file, detail: `${h.file}: rules[${i}]'s "action" must be "pause" or "hold" — nothing else is accepted (FR-027), got ${JSON.stringify(r.action)}` });
+  });
+}
+
 /** Validates the shape of everything readConfig parsed. Pure; makes no network call, imports nothing from
  * durable/lane/workers (R2). Returns every fault found — never stops at the first. */
 export function validateShape(parsed: ParsedConfig): Fault[] {
@@ -133,5 +171,6 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   checkTiersReferToRealRoles(parsed, faults);
   for (const [name, p] of parsed.providers) checkProvider(name, p, faults);
   for (const [id, m] of parsed.models) checkModel(id, m, faults);
+  if (parsed.health) checkHealth(parsed.health, faults);
   return faults;
 }

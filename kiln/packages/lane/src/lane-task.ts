@@ -84,7 +84,17 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
       // can adopt a model `keep_alive:-1` kept resident from before it died, instead of reporting its own empty,
       // fresh-process bookkeeping as a broken guarantee. See residency.ts's `reconcile()` for the full reasoning.
       const broken = await residency.reconcile(w.opts.model);
-      if (broken) throw new LaneError(`broken guarantee: Ollama is running "${broken.model}" outside KILN's residency path — ${broken.detail}`);
+      if (broken) {
+        sv.health?.reportBrokenGuarantee({
+          condition: "model-outside-residency",
+          subject: `model:${broken.model}`,
+          headline: `Ollama is running "${broken.model}" outside KILN's residency path`,
+          whyItMatters: broken.detail,
+          evidence: { model: broken.model, detail: broken.detail },
+          directorAction: null,
+        });
+        throw new LaneError(`broken guarantee: Ollama is running "${broken.model}" outside KILN's residency path — ${broken.detail}`);
+      }
       await residency.load(w.opts.model, { pin: w.opts.pin === true, signal: w.opts.signal });
     }
     await sv.store.commit(async (tx) => {

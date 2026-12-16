@@ -6,6 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
+import { uuid7 } from "#contracts/events/id.ts";
 
 type DatabaseSync = ReturnType<typeof openGuardedSqlite>;
 
@@ -34,6 +35,71 @@ export interface OverlapSignal {
   acknowledgedBy: string | null;
 }
 
+// ── r27 (data-model.md §1-§3, research.md R2): health signals, baselines, and heartbeats — one `WorkshopStore`
+// per host, so none of these three tables is ever shared across hosts (FR-031) by construction. ─────────────
+export type HealthSeverity = "critical" | "warning" | "info";
+export type HealthSignalState = "raised" | "acknowledged" | "snoozed" | "resolved";
+export interface HealthSignal {
+  id: string;
+  domain: string;
+  conditionKey: string;
+  headline: string;
+  subject: string;
+  severity: HealthSeverity;
+  raisedAt: number;
+  updatedAt: number;
+  resolvedAt: number | null;
+  since: number;
+  recurrenceCount: number;
+  whyItMatters: string;
+  evidence: unknown;
+  likelyCause: string | null;
+  suggestedAction: string | null;
+  directorAction: string | null;
+  clearsWhen: string;
+  state: HealthSignalState;
+  snoozedUntil: number | null;
+  acknowledgedAt: number | null;
+  brokenGuarantee: boolean;
+  lastDigestAt: number | null;
+}
+export interface RaiseSignalInput {
+  domain: string;
+  conditionKey: string;
+  subject: string;
+  headline: string;
+  severity: HealthSeverity;
+  whyItMatters: string;
+  evidence: unknown;
+  likelyCause?: string | null;
+  suggestedAction?: string | null;
+  directorAction?: string | null;
+  clearsWhen: string;
+  brokenGuarantee: boolean;
+}
+export interface HealthBaseline {
+  domain: string;
+  conditionKey: string;
+  sampleCount: number;
+  mean: number;
+  m2: number;
+  lastValue: number;
+  updatedAt: number;
+}
+export interface HealthHeartbeat {
+  component: string;
+  lastSeenAt: number;
+}
+
+/** A broken-guarantee signal (data-model.md §1: "never snoozable, FR-012") was asked to snooze — refused by
+ * name (contracts/kiln-health-cli.md), never silently converted to an acknowledge. */
+export class BrokenGuaranteeNeverSnoozed extends Error {
+  override name = "BrokenGuaranteeNeverSnoozed";
+  constructor(id: string) {
+    super(`signal ${id} is a broken-guarantee signal: it can only be acknowledged, never snoozed (FR-012)`);
+  }
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS factory_registry (
   factory_id TEXT PRIMARY KEY,
@@ -58,6 +124,46 @@ CREATE TABLE IF NOT EXISTS overlap_signal (
   feature_b_feature TEXT NOT NULL,
   files TEXT NOT NULL,
   acknowledged_by TEXT
+);
+CREATE TABLE IF NOT EXISTS health_signal (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT UNIQUE NOT NULL,
+  domain TEXT NOT NULL,
+  condition_key TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  headline TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  raised_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  resolved_at INTEGER,
+  since INTEGER NOT NULL,
+  recurrence_count INTEGER NOT NULL,
+  why_it_matters TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  likely_cause TEXT,
+  suggested_action TEXT,
+  director_action TEXT,
+  clears_when TEXT NOT NULL,
+  state TEXT NOT NULL,
+  snoozed_until INTEGER,
+  acknowledged_at INTEGER,
+  broken_guarantee INTEGER NOT NULL,
+  last_digest_at INTEGER,
+  UNIQUE (domain, condition_key, subject)
+);
+CREATE TABLE IF NOT EXISTS health_baseline (
+  domain TEXT NOT NULL,
+  condition_key TEXT NOT NULL,
+  sample_count INTEGER NOT NULL,
+  mean REAL NOT NULL,
+  m2 REAL NOT NULL,
+  last_value REAL NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (domain, condition_key)
+);
+CREATE TABLE IF NOT EXISTS health_heartbeat (
+  component TEXT PRIMARY KEY,
+  last_seen_at INTEGER NOT NULL
 );
 `;
 
@@ -123,4 +229,147 @@ export class WorkshopStore {
       acknowledgedBy: r.acknowledged_by,
     }));
   }
+
+  // ── r27 (data-model.md §1): health signals ──────────────────────────────────────────────────────────────
+  private rowToSignal(r: HealthSignalRow): HealthSignal {
+    return {
+      id: r.id, domain: r.domain, conditionKey: r.condition_key, subject: r.subject, headline: r.headline, severity: r.severity as HealthSeverity,
+      raisedAt: r.raised_at, updatedAt: r.updated_at, resolvedAt: r.resolved_at, since: r.since, recurrenceCount: r.recurrence_count,
+      whyItMatters: r.why_it_matters, evidence: JSON.parse(r.evidence), likelyCause: r.likely_cause, suggestedAction: r.suggested_action,
+      directorAction: r.director_action, clearsWhen: r.clears_when, state: r.state as HealthSignalState, snoozedUntil: r.snoozed_until,
+      acknowledgedAt: r.acknowledged_at, brokenGuarantee: r.broken_guarantee === 1, lastDigestAt: r.last_digest_at,
+    };
+  }
+
+  /**
+   * De-duplicated by (domain, conditionKey, subject) — FOREVER, not just while open (FR-006): a resolved
+   * signal that matches re-raises on the SAME row (since preserved, recurrenceCount incremented), an already-
+   * open one is updated in place (new evidence), and only a genuinely new tuple creates a new row.
+   */
+  raiseSignal(input: RaiseSignalInput, now: number): HealthSignal {
+    const existing = this.db.prepare("SELECT * FROM health_signal WHERE domain = ? AND condition_key = ? AND subject = ?").get(input.domain, input.conditionKey, input.subject) as HealthSignalRow | undefined;
+    const evidence = JSON.stringify(input.evidence);
+    if (!existing) {
+      const ins = this.db.prepare(
+        "INSERT INTO health_signal (id, domain, condition_key, subject, headline, severity, raised_at, updated_at, resolved_at, since, recurrence_count, why_it_matters, evidence, likely_cause, suggested_action, director_action, clears_when, state, snoozed_until, acknowledged_at, broken_guarantee, last_digest_at) VALUES ('', ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?, ?, ?, ?, ?, 'raised', NULL, NULL, ?, NULL)",
+      ).run(input.domain, input.conditionKey, input.subject, input.headline, input.severity, now, now, now, input.whyItMatters, evidence, input.likelyCause ?? null, input.suggestedAction ?? null, input.directorAction ?? null, input.clearsWhen, input.brokenGuarantee ? 1 : 0);
+      const seq = this.db.prepare("SELECT last_insert_rowid() AS seq").get() as { seq: number };
+      const id = uuid7(now, seq.seq);
+      this.db.prepare("UPDATE health_signal SET id = ? WHERE seq = ?").run(id, seq.seq);
+      return this.rowToSignal({ ...(this.db.prepare("SELECT * FROM health_signal WHERE seq = ?").get(seq.seq) as HealthSignalRow) });
+    }
+    const reraising = existing.state === "resolved";
+    this.db.prepare(
+      "UPDATE health_signal SET headline = ?, severity = ?, updated_at = ?, why_it_matters = ?, evidence = ?, likely_cause = ?, suggested_action = ?, director_action = ?, clears_when = ?" +
+        (reraising ? ", state = 'raised', resolved_at = NULL, recurrence_count = recurrence_count + 1" : "") +
+        " WHERE id = ?",
+    ).run(input.headline, input.severity, now, input.whyItMatters, evidence, input.likelyCause ?? null, input.suggestedAction ?? null, input.directorAction ?? null, input.clearsWhen, existing.id);
+    return this.rowToSignal(this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(existing.id) as HealthSignalRow);
+  }
+
+  /** Refreshes an already-open signal's evidence/headline without changing its `since`/`recurrenceCount` —
+   * the narrower half of `raiseSignal`'s own update path, for a caller that already holds the signal's id. */
+  updateSignal(id: string, patch: { headline?: string; evidence?: unknown; whyItMatters?: string; directorAction?: string | null }, now: number): HealthSignal | null {
+    const existing = this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow | undefined;
+    if (!existing) return null;
+    this.db.prepare("UPDATE health_signal SET updated_at = ?, headline = COALESCE(?, headline), evidence = COALESCE(?, evidence), why_it_matters = COALESCE(?, why_it_matters), director_action = COALESCE(?, director_action) WHERE id = ?")
+      .run(now, patch.headline ?? null, patch.evidence !== undefined ? JSON.stringify(patch.evidence) : null, patch.whyItMatters ?? null, patch.directorAction ?? null, id);
+    return this.rowToSignal(this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow);
+  }
+
+  resolveSignal(id: string, now: number): HealthSignal | null {
+    this.db.prepare("UPDATE health_signal SET state = 'resolved', resolved_at = ? WHERE id = ? AND state != 'resolved'").run(now, id);
+    const r = this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow | undefined;
+    return r ? this.rowToSignal(r) : null;
+  }
+
+  /** Always allowed, even for a broken-guarantee signal (FR-012: acknowledge is the one side-state it may still reach). */
+  acknowledgeSignal(id: string, now: number): HealthSignal | null {
+    this.db.prepare("UPDATE health_signal SET state = 'acknowledged', acknowledged_at = ? WHERE id = ?").run(now, id);
+    const r = this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow | undefined;
+    return r ? this.rowToSignal(r) : null;
+  }
+
+  /** Throws `BrokenGuaranteeNeverSnoozed` for a signal with `brokenGuarantee: true` (FR-012) — refused, never silently turned into an acknowledge. */
+  snoozeSignal(id: string, until: number, now: number): HealthSignal {
+    const existing = this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow | undefined;
+    if (!existing) throw new Error(`no signal ${id}`);
+    if (existing.broken_guarantee === 1) throw new BrokenGuaranteeNeverSnoozed(id);
+    this.db.prepare("UPDATE health_signal SET state = 'snoozed', snoozed_until = ?, updated_at = ? WHERE id = ?").run(until, now, id);
+    return this.rowToSignal(this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow);
+  }
+
+  getSignal(id: string): HealthSignal | null {
+    const r = this.db.prepare("SELECT * FROM health_signal WHERE id = ?").get(id) as HealthSignalRow | undefined;
+    return r ? this.rowToSignal(r) : null;
+  }
+
+  /** r27 (FR-026): records that today's one-line digest for a persisting acknowledged signal was just shown — the watcher's own tick calls this, never a second time the same day (`digestDue` below guards that). */
+  markDigested(id: string, now: number): void {
+    this.db.prepare("UPDATE health_signal SET last_digest_at = ? WHERE id = ?").run(now, id);
+  }
+
+  /** The signal for this exact (domain, conditionKey, subject) tuple, at any state — `null` means `raiseSignal`
+   * would create a brand new row. Lets a caller (e.g. a broken-guarantee surfacing path) tell "a fresh
+   * occurrence" apart from "the same one, observed again" BEFORE calling `raiseSignal`, without `raiseSignal`
+   * itself needing to report it (data-model.md §4: only a fresh occurrence gets its own permanent event). */
+  findSignal(domain: string, conditionKey: string, subject: string): HealthSignal | null {
+    const r = this.db.prepare("SELECT * FROM health_signal WHERE domain = ? AND condition_key = ? AND subject = ?").get(domain, conditionKey, subject) as HealthSignalRow | undefined;
+    return r ? this.rowToSignal(r) : null;
+  }
+
+  /** Every signal currently NOT resolved, newest first — a snoozed-until-past-due one is still listed as
+   * "snoozed" here; re-evaluating it as newly raised is the watcher's own job (contracts/health-signals.md), not a read. */
+  listSignals(filter: { state?: HealthSignalState } = {}): HealthSignal[] {
+    const rows = filter.state
+      ? (this.db.prepare("SELECT * FROM health_signal WHERE state = ? ORDER BY raised_at DESC").all(filter.state) as HealthSignalRow[])
+      : (this.db.prepare("SELECT * FROM health_signal WHERE state != 'resolved' ORDER BY raised_at DESC").all() as HealthSignalRow[]);
+    return rows.map((r) => this.rowToSignal(r));
+  }
+
+  /** Removes resolved signals and heartbeats older than `olderThanMs` (research.md R9) — never a baseline,
+   * never an open signal, never touches the permanent `health.broken_guarantee` event log (FR-013: that log
+   * has no deletion path at all, so it is not this method's concern). */
+  pruneHealthTelemetry(olderThanMs: number, now: number): void {
+    const cutoff = now - olderThanMs;
+    this.db.prepare("DELETE FROM health_signal WHERE state = 'resolved' AND resolved_at < ?").run(cutoff);
+    this.db.prepare("DELETE FROM health_heartbeat WHERE last_seen_at < ?").run(cutoff);
+  }
+
+  // ── r27 (data-model.md §2): baselines, Welford's running moments ───────────────────────────────────────
+  getBaseline(domain: string, conditionKey: string): HealthBaseline | null {
+    const r = this.db.prepare("SELECT * FROM health_baseline WHERE domain = ? AND condition_key = ?").get(domain, conditionKey) as HealthBaselineRow | undefined;
+    return r ? { domain: r.domain, conditionKey: r.condition_key, sampleCount: r.sample_count, mean: r.mean, m2: r.m2, lastValue: r.last_value, updatedAt: r.updated_at } : null;
+  }
+
+  /** Overwrites the stored baseline with exactly what the caller computed (`server/src/health/baseline.ts`'s
+   * own Welford step) — the store never recomputes a baseline itself, it only persists one (FR-030/FR-032). */
+  putBaseline(b: HealthBaseline): void {
+    this.db.prepare(
+      "INSERT INTO health_baseline (domain, condition_key, sample_count, mean, m2, last_value, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT (domain, condition_key) DO UPDATE SET sample_count = excluded.sample_count, mean = excluded.mean, m2 = excluded.m2, last_value = excluded.last_value, updated_at = excluded.updated_at",
+    ).run(b.domain, b.conditionKey, b.sampleCount, b.mean, b.m2, b.lastValue, b.updatedAt);
+  }
+
+  // ── r27 (data-model.md §3): heartbeats ──────────────────────────────────────────────────────────────────
+  writeHeartbeat(component: string, now: number): void {
+    this.db.prepare("INSERT INTO health_heartbeat (component, last_seen_at) VALUES (?, ?) ON CONFLICT (component) DO UPDATE SET last_seen_at = excluded.last_seen_at").run(component, now);
+  }
+  getHeartbeat(component: string): HealthHeartbeat | null {
+    const r = this.db.prepare("SELECT component, last_seen_at FROM health_heartbeat WHERE component = ?").get(component) as { component: string; last_seen_at: number } | undefined;
+    return r ? { component: r.component, lastSeenAt: r.last_seen_at } : null;
+  }
+  listHeartbeats(): HealthHeartbeat[] {
+    const rows = this.db.prepare("SELECT component, last_seen_at FROM health_heartbeat ORDER BY component").all() as Array<{ component: string; last_seen_at: number }>;
+    return rows.map((r) => ({ component: r.component, lastSeenAt: r.last_seen_at }));
+  }
 }
+
+interface HealthSignalRow {
+  seq: number; id: string; domain: string; condition_key: string; subject: string; headline: string; severity: string;
+  raised_at: number; updated_at: number; resolved_at: number | null; since: number; recurrence_count: number;
+  why_it_matters: string; evidence: string; likely_cause: string | null; suggested_action: string | null;
+  director_action: string | null; clears_when: string; state: string; snoozed_until: number | null;
+  acknowledged_at: number | null; broken_guarantee: number; last_digest_at: number | null;
+}
+interface HealthBaselineRow { domain: string; condition_key: string; sample_count: number; mean: number; m2: number; last_value: number; updated_at: number }

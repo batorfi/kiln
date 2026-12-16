@@ -16,7 +16,7 @@ import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
 import { createOllamaProvider, modelFor } from "./provider.ts";
-import { bindConversationRole, toolsFor } from "./config-roster.ts";
+import { bindConversationRole, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
@@ -65,6 +65,13 @@ export interface TurnInput {
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
+
+/** r27 — mirrors #durable/types.ts's own `HealthApi` port, structurally, the SAME port-inversion this file's
+ * own header already uses for every other durable-shaped type. */
+export interface HealthApi {
+  shouldHold(feature: string): "pause" | "hold" | null;
+  reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+}
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
 export interface InterruptionNotice {
@@ -209,6 +216,8 @@ export interface WorkersConfig {
   complete?: (model: Model<"openai-completions">, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
+  /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
+  health?: HealthApi;
 }
 
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
@@ -252,7 +261,22 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
   return {
     async runTurn(input: TurnInput): Promise<TurnResult> {
-      const bound = bindConversationRole(input.role, flows.v2.roster); // throws BEFORE any pi-ai call (constitution II, T015)
+      let bound: ReturnType<typeof bindConversationRole>;
+      try {
+        bound = bindConversationRole(input.role, flows.v2.roster); // throws BEFORE any pi-ai call (constitution II, T015)
+      } catch (e) {
+        if (e instanceof TierPolicyError) {
+          config.health?.reportBrokenGuarantee({
+            condition: "judge-off-strongest",
+            subject: `role:${input.role}`,
+            headline: `role "${input.role}" was bound to a tier weaker than "strongest"`,
+            whyItMatters: e.message,
+            evidence: { role: input.role },
+            directorAction: null,
+          });
+        }
+        throw e;
+      }
       const toolDecls = toolsFor(input.role); // throws on an undeclared tool name, before any pi-ai call (T008)
       const timeoutMs = config.timeoutMsOverride ?? bound.timeoutMs;
       const priorResults = (input.checkpoint.toolCalls ?? []).map((e) => `${e.name}: ${e.result}`);

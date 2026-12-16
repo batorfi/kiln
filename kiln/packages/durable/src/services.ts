@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { LaneApi, NeedsApi, PolicyApi, WorkersApi } from "./types.ts";
+import type { HealthApi, LaneApi, NeedsApi, PolicyApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -24,6 +24,8 @@ export interface Services {
   needs?: NeedsApi;
   /** r20 US6: the policy port (BRIEF-6), injected by whoever composes the factory (durable cannot import workers/config-roster.ts). Absent means "request more evidence" degrades to "the model policy is not configured" (honest, not fabricated). */
   policy?: PolicyApi;
+  /** r27 (research.md R4): the health port, injected by whoever composes the factory (durable cannot import workshop). Absent means the walk's step driver never holds — the same "absent degrades to never acting" discipline `lane`/`workers`/`needs`/`policy` already document for themselves. */
+  health?: HealthApi;
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
   /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly

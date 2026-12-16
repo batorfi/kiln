@@ -14,6 +14,25 @@ type RowCheckpoint = ScriptCheckpoint | walk.WalkCheckpoint;
 type ScriptResult = { units: number; results: JSON[] };
 type RowResult = ScriptResult | walk.WalkResult;
 
+const HOLD_POLL_MS = 1000;
+
+/** r27 (research.md R4, FR-014/FR-027): waits while `s.health?.shouldHold(feature)` says to pause or hold a
+ * walk's next phase — an ordinary in-process `await`, never a durable sleep (the library's own adapter
+ * deliberately exposes none, `library/tasks.ts`'s own header comment). Nothing commits while held, so a
+ * crash/restart simply re-enters this SAME wait from the last committed checkpoint — no new durable
+ * mechanism, no change to `NextState`. `shouldHold` is a stateless, LIVE predicate, never an action Health
+ * performs, so a condition that later clears is never "resumed" by Health — the next poll just answers `null`
+ * on its own (H1, FR-008). `s.health` absent degrades to never holding, the SAME convention every other
+ * optional `Services` port already follows. */
+export async function awaitHold(s: Services, feature: string, signal: AbortSignal, pollMs = HOLD_POLL_MS): Promise<void> {
+  while (!signal.aborted && s.health?.shouldHold(feature)) {
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, pollMs);
+      signal.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+    });
+  }
+}
+
 export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResult> {
   // The script form's handlers read `script`; a row created with `walk` never enters them (its initial phase is `admit`).
   const scriptOf = (input: RowInput) => (input as { script: import("./validate.ts").UnitSpec[] }).script;
@@ -45,13 +64,13 @@ export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResul
         }
         await run.commit(() => ({ status: "running", checkpoint: { phase: "run", index: task.checkpoint.index + 1, unitIds: task.checkpoint.unitIds } }));
       },
-      admit: (task, run) => walk.admit(s, task as never, run),
-      admission: (task, run) => walk.admission(s, task as never, run),
-      pin: (task, run) => walk.pin(s, task as never, run),
-      work: (task, run) => walk.work(s, task as never, run),
-      verify: (task, run) => walk.verify(s, task as never, run),
-      open: (task, run) => walk.open(s, task as never, run),
-      decide: (task, run) => walk.decide(s, task as never, run),
+      admit: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.admit(s, task as never, run); },
+      admission: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.admission(s, task as never, run); },
+      pin: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.pin(s, task as never, run); },
+      work: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.work(s, task as never, run); },
+      verify: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.verify(s, task as never, run); },
+      open: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.open(s, task as never, run); },
+      decide: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.decide(s, task as never, run); },
     },
     abort: async (_task, run) => {
       await run.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }));

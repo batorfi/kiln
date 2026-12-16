@@ -94,6 +94,13 @@ export const EXAMPLES: Record<string, unknown> = {
   "host.lease-released": { factoryId: "alpha", model: "qwen2.5:7b" },
   "host.model-loaded": { model: "qwen2.5:7b", sizeBytes: 4_700_000_000 },
   "host.model-evicted": { model: "qwen2.5:7b" },
+  "health.signal-raised": { id: "s1", domain: "models", conditionKey: "load-timeout", headline: "model m1 is loading far slower than usual", subject: "model:m1", severity: "warning", since: 1000, whyItMatters: "a slow load holds up every step waiting on this model", evidence: "{\"ms\":9000}", likelyCause: null, suggestedAction: null, directorAction: null, clearsWhen: "the next load is within baseline", brokenGuarantee: false },
+  "health.signal-updated": { id: "s1", conditionKey: "load-timeout", evidence: "{\"ms\":9500}", recurrenceCount: 0 },
+  "health.signal-resolved": { id: "s1", conditionKey: "load-timeout" },
+  "health.signal-acknowledged": { id: "s1", by: "human@batorfi" },
+  "health.signal-snoozed": { id: "s1", by: "human@batorfi", until: 2000 },
+  "health.watcher-heartbeat": { component: "watcher" },
+  "health.broken-guarantee": { condition: "two-store-owners", evidence: "{\"pid\":123}", directorAction: null },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {
