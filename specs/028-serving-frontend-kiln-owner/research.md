@@ -83,3 +83,43 @@ uses are `health/bundle.ts` (listing `kiln.config/*.yaml` files for a diagnostic
 a config/log directory, neither serves a file back over HTTP. Confirms this row is not duplicating an existing
 capability; the `webRoutes` extension (R1) is new, built from the same directory-walk idiom this codebase
 already uses elsewhere for an analogous purpose.
+
+## R5 — Not planned for: a browser's own declarative asset requests carry no secret (found during manual verification, after implementation)
+
+R1-R4 above, and this row's own `plan.md`, assumed the existing session check (secret on every request,
+`packages/server/src/session.ts`) would cover the new routes with zero new code, since every route — old and
+new — resolves through the identical `checkRequest` call before any handler runs. That is true for a
+hand-crafted request, which is all this row's own automated tests and manual `curl` walkthrough ever used
+(matching every other row's own test style in this codebase, since nothing reachable through `kiln owner` had
+ever been loaded in a real browser before this row). It is not true for a browser's own `<link
+href="shared.css">`/`<script src="data/*.js">` requests: the browser issues those itself, from the markup, with
+no secret appended — there is no call site in the page's own code to add one to, unlike the page's own
+`fetch`/`EventSource` calls (which already read the secret out of `location.search` and append it themselves,
+e.g. `index.html`'s `/events?secret=...`).
+
+Found only by actually opening a screen (`s2-needs-you.html`) in a real browser through a real `kiln owner`:
+the page rendered unstyled, with `shared.css`/`data/shared.js`/`data/s2-needs-you.js` all refused `403`.
+
+**Decision:** `startWebServer` now sets a session cookie (`kiln_secret=<secret>`) on every request that passes
+the session check, reusing cookie-reading logic (`extractSecret`) r19/r20 already built and never connected to
+anything that set the cookie. A browser's own subsequent same-origin requests — including the declarative ones
+above — now carry it automatically.
+
+**Rationale:** this is the one case a cookie is the right tool, not a loophole: `checkRequest`'s own existing
+rule already refuses a cookie-only secret for a state-changing request (r20, FR-029/030), so the cookie can only
+ever make a *read* succeed that the query-string secret would already have authorized moments earlier on the
+same page load. `SameSite=Strict` keeps it off any cross-site request, including a top-level navigation from
+another origin.
+
+**Alternatives considered:** (a) rewrite each served HTML file's own `<link>`/`<script src>` tags at serve time
+to append `?secret=...` — rejected, since it would mean this row's "serve this file's own bytes, read once"
+promise (data-model.md §1/§3) becomes "serve a per-request-mutated copy," breaking the byte-identical guarantee
+this row's own tests check, for a problem the existing cookie machinery already solves more simply. (b) require
+every screen's own markup to add inline JS that reads `location.search` and rewrites its own asset URLs before
+the browser requests them — rejected as exactly the kind of screen-markup change r57's own FR-014 and this
+row's own FR-005/FR-020 forbid.
+
+**Scope note:** this crosses `plan.md`'s own stated constraint ("no new routing primitive in `http.ts`"). It is
+not a new routing primitive — no new dispatch path, no new route-matching rule — but it is a change to
+`packages/server/src/http.ts`, which the plan had scoped as untouched. Flagged plainly rather than made
+quietly; see data-model.md §4 and the implementation report §4a for the full writeup.

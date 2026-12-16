@@ -92,6 +92,13 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
         res.writeHead(403, { "content-type": "text/plain" }).end("refused");
         return;
       }
+      // r58: a page's own declarative <link>/<script src> requests carry no secret of their own — the browser
+      // issues them, not the page's JS, so there is no call site to append `?secret=` to. Mirroring the secret
+      // onto a cookie (already read by `extractSecret` above; never sufficient alone for a state-changing
+      // request, `checkRequest`'s own `stateChanging` rule) lets those same-origin requests authenticate
+      // ambiently, the one case a cookie is the right tool rather than a loophole. `SameSite=Strict` keeps it
+      // off any cross-site request entirely, including a top-level navigation from another origin.
+      res.setHeader("set-cookie", `kiln_secret=${opts.secret}; Path=/; HttpOnly; SameSite=Strict`);
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       const handle = routes.get(routeKey(method, url.pathname));
       if (!handle) {

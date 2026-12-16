@@ -44,6 +44,35 @@ Each such request still passes through `startWebServer`'s own existing session c
 secret) before the handler ever runs — no new code path around it; this row adds `Route` entries to the same
 array the existing `/` route is already built from, not a second dispatch mechanism.
 
+## 4. Session cookie (found during manual browser verification — not in the original plan)
+
+**Not anticipated by this row's own research/plan**: every file in the route table above, once built, still
+passes through `startWebServer`'s existing session check, which requires the secret on every request
+(spec.md's own FR-002). That check was always exercised by hand-crafted requests that explicitly carry
+`?secret=...` — true of every route this program had ever shipped before this row, because nothing a browser
+served declaratively (a `<link>`/`<script src>`) had ever been reachable over this server until this row made
+it so. A real browser's own automatic request for `shared.css` or `data/<screen>.js`, fired by the HTML tag
+itself rather than by the page's own JavaScript, carries no secret at all — there is no call site in the markup
+to append one to. Confirmed directly: loading `s2-needs-you.html` through a real `kiln owner` in an actual
+browser rendered as unstyled plain text, with `shared.css`/`data/shared.js`/`data/s2-needs-you.js` each refused
+`403`, even though every one of those same paths served `200` when requested directly with `?secret=...`
+appended by hand (exactly what this row's own automated tests, written before this was caught, did).
+
+**Fix**: `startWebServer` (`packages/server/src/http.ts`) now sets a `Set-Cookie: kiln_secret=<secret>;
+Path=/; HttpOnly; SameSite=Strict` header on every request that passes the session check. `extractSecret`
+already read a `kiln_secret` cookie (built in r19/r20, never wired to anything that set it) and `checkRequest`
+already refuses a cookie-only secret for a state-changing request (FR-029/030) — this row's fix is the one
+missing piece: something that actually sets the cookie. A browser's own declarative asset requests, fired after
+the page itself already loaded with `?secret=...` in its URL, now carry the cookie ambiently and authenticate;
+a cross-site request cannot, since `SameSite=Strict` keeps the cookie off any request that didn't originate
+from a top-level navigation already on this origin, and a write still requires the header regardless of the
+cookie's presence (unchanged — `packages/server/tests/session.test.ts`'s own existing assertions for this
+still pass unmodified).
+
+**Scope note**: this row's own `plan.md` had explicitly scoped `packages/server/src/http.ts` as untouched. This
+one change crossed that boundary — made necessary by a gap this row's own research did not surface, found only
+by actually loading a screen in a real browser rather than by raw HTTP requests alone.
+
 ## Out of scope — confirmed, not merely omitted
 
 No change to any of the 20 screens' own markup, CSS, or `data/*.js` fixture content (FR-005/FR-020). No change

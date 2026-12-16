@@ -46,6 +46,19 @@ function rawGet(port: number, path: string, headers: Record<string, string> = {}
   });
 }
 
+function rawPost(port: number, path: string, payload: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(payload);
+    const req = request({ host: "127.0.0.1", port, path, method: "POST", headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(data)), ...headers } }, (res) => {
+      let body = "";
+      res.on("data", (c: Buffer) => (body += c.toString("utf8")));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+    });
+    req.on("error", reject);
+    req.end(data);
+  });
+}
+
 async function withOwner<T>(fn: (port: number, secret: string) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), "k58web-"));
   const store = join(dir, "s");
@@ -84,6 +97,30 @@ test("US1: every screen besides S1, shared.css, and every data/*.js fixture is r
       assert.equal(r.body, readFileSync(join(PUBLIC_DIR, "data", dataFile), "utf8"));
       assert.match(String(r.headers["content-type"]), /text\/javascript/);
     }
+  });
+});
+
+test("US1 (real-browser flow): a page's own declarative <link>/<script src> requests, carrying no secret of their own, still authenticate — via the session cookie set on the page load that preceded them — but a cookie alone never authenticates a write", async () => {
+  await withOwner(async (port, secret) => {
+    const page = await rawGet(port, `/s2-needs-you.html?secret=${secret}`);
+    assert.equal(page.status, 200);
+    const setCookie = String(page.headers["set-cookie"]);
+    const cookieMatch = /kiln_secret=([^;]+)/.exec(setCookie);
+    assert.ok(cookieMatch, "the page load must set a kiln_secret cookie for its own declarative asset requests to use");
+    const cookieHeader = `kiln_secret=${cookieMatch![1]}`;
+
+    // no `?secret=` on any of these — exactly how a browser's own <link>/<script src> fires them
+    const css = await rawGet(port, "/shared.css", { cookie: cookieHeader });
+    assert.equal(css.status, 200, "shared.css must be reachable via the cookie alone, with no secret in its own URL");
+    const sharedJs = await rawGet(port, "/data/shared.js", { cookie: cookieHeader });
+    assert.equal(sharedJs.status, 200);
+    const screenJs = await rawGet(port, "/data/s2-needs-you.js", { cookie: cookieHeader });
+    assert.equal(screenJs.status, 200);
+
+    // the cookie is deliberately never enough for a write (session.ts's own stateChanging rule) — only the
+    // header (never attachable by a cross-site request) satisfies it, exactly as every other POST route already requires
+    const write = await rawPost(port, "/roadmap/brief", { goals: [] }, { cookie: cookieHeader });
+    assert.equal(write.status, 403, "a cookie-only secret must never authenticate a state-changing request");
   });
 });
 
