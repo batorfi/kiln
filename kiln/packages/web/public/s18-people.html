@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html" aria-current="page">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -61,23 +61,36 @@
   <section class="card" aria-label="People list">
     <table class="list-table">
       <thead><tr><th>Person</th><th>Factories</th><th>Host</th><th>Role</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Zsolt</strong></td><td>orders-api, billing</td><td>studio-m5</td><td>Owner</td></tr>
-        <tr><td><strong>Anna</strong></td><td>payments, mobile</td><td>annas-mini</td><td>Member</td></tr>
-        <tr><td><strong>Bence</strong></td><td>docs-site</td><td>gpu-01</td><td>Member</td></tr>
-      </tbody>
+      <tbody id="s18-people-list"></tbody>
     </table>
   </section>
 
-  <section class="card" aria-label="Zsolt detail" style="margin-top: var(--space-6); max-width: 480px">
-    <p class="section-label">Zsolt</p>
-    <h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">Zsolt</h2>
-    <div class="role-row"><h3>Factories</h3><span class="role-row__meta">orders-api, billing</span></div>
-    <div class="role-row"><h3>Host</h3><span class="role-row__meta">studio-m5</span></div>
-    <div class="role-row" style="border-bottom:none"><h3>Role</h3><span class="role-row__meta">Owner &middot; can change team rules</span></div>
-  </section>
+  <section class="card" aria-label="Zsolt detail" style="margin-top: var(--space-6); max-width: 480px" id="s18-detail"></section>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s18-people.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s18-people"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s18-people-list").innerHTML = data.people.map(function (p) {
+    return '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + escapeHtml(p.factories) +
+      '</td><td>' + escapeHtml(p.host) + '</td><td>' + escapeHtml(p.role) + '</td></tr>';
+  }).join("");
+
+  var d = data.detail;
+  document.getElementById("s18-detail").innerHTML =
+    '<p class="section-label">' + escapeHtml(d.name) + '</p>' +
+    '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
+    d.rows.map(function (r, i) {
+      var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
+      return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+    }).join("");
+})();
+</script>
 </body>
 </html>

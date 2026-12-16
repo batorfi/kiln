@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html" aria-current="page">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html" aria-current="page">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -51,74 +51,58 @@
 <main class="content">
   <div class="page-header">
     <div>
-      <p class="breadcrumb">billing &rsaquo; Invoice retries</p>
-      <h1>Is the retry change ready to merge?</h1>
-      <p class="page-header__subtext">Code review &middot; judged &middot; round 1 &middot; waited 2 h &middot; decided so far by Zsolt</p>
+      <p class="breadcrumb" id="s6-breadcrumb"></p>
+      <h1 id="s6-headline"></h1>
+      <p class="page-header__subtext" id="s6-subtext"></p>
     </div>
     <div style="display:flex; gap: var(--space-2); align-items:center">
-      <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
-      <span class="chip">hybrid</span>
+      <span id="s6-status"></span>
+      <span class="chip" id="s6-run-chip"></span>
     </div>
   </div>
 
   <section class="card" aria-label="Gates for this feature">
-    <ul class="gate-track">
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Roadmap</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Concept</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Arch.</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Exp.</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Spec</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Plan</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Build</span></li>
-      <li class="gate-track__item gate-track__item--current"><span class="gate-track__dot gate-track__dot--wait" aria-hidden="true">&#9679;</span><span class="gate-track__label">Review</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">UI</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Verify</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Docs</span></li>
-      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Merge</span></li>
-    </ul>
+    <ul class="gate-track" id="s6-gate-track"></ul>
   </section>
 
   <div class="columns" style="margin-top: var(--space-6)">
     <div>
       <section class="card brief-region" aria-label="The decision">
         <p class="section-label">The decision</p>
-        <p>Approving commits the change to the Documentation gate. It does not commit to merging. At stake if wrong: a retry limit that cannot be configured.</p>
+        <p id="s6-decision"></p>
       </section>
 
       <section class="card brief-region" aria-label="The work">
         <p class="section-label">The work</p>
-        <p>Retry limits are now read from settings instead of a constant. 14 files changed; the default stays 3.</p>
+        <p id="s6-work-summary"></p>
         <div class="terminal">
-          <div class="terminal__del">- const RETRY_LIMIT = 3;</div>
-          <div class="terminal__add">+ const limit = settings.get('retries.limit', 3);</div>
-          <div class="terminal__file">src/retry.ts:41</div>
+          <div class="terminal__del" id="s6-diff-del"></div>
+          <div class="terminal__add" id="s6-diff-add"></div>
+          <div class="terminal__file" id="s6-diff-file"></div>
         </div>
       </section>
 
       <section class="card brief-region" aria-label="The yardstick">
         <p class="section-label">The yardstick</p>
-        <p>Specification v2 (approved 9 Oct) &middot; Constitution 2.1.0, Principle VI &middot; Charter pinned 0.1.0 &middot; Knowledge: retry policy page, cited.</p>
+        <p id="s6-yardstick"></p>
       </section>
 
       <section class="card brief-region" aria-label="The evidence">
         <p class="section-label">The evidence</p>
-        <div class="brief-region__chips">
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> 2 findings &middot; none blocking</span>
-          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> 128 passed</span>
-        </div>
-        <p>Judge: retry limit validated on save is untested in one path. Staging checkout flow could not run on this machine — shown as missing, not passed.</p>
+        <div class="brief-region__chips" id="s6-evidence-chips"></div>
+        <p id="s6-evidence-note"></p>
       </section>
 
       <section class="card brief-region" aria-label="Risks and open issues" style="margin-bottom:0">
         <p class="section-label">Risks and open issues</p>
-        <p>Overlap with Anna's factory on shared/config.ts &middot; no staging evidence</p>
+        <p id="s6-risks"></p>
       </section>
     </div>
 
     <div>
       <section class="card" aria-label="Your options">
         <p class="section-label">Your options</p>
-        <p class="side-note">No move is selected. You decide as Zsolt.</p>
+        <p class="side-note" id="s6-options-note"></p>
         <div class="option-list">
           <button class="option-card" type="button"><strong>Approve</strong><span>moves to Documentation</span></button>
           <button class="option-card" type="button"><strong>Revise</strong><span>your note goes back to the same author</span></button>
@@ -136,17 +120,54 @@
 
       <section class="card" aria-label="Provenance" style="margin-top: var(--space-4)">
         <p class="section-label">Provenance</p>
-        <p class="side-note">writer &middot; cloud &middot; billing host &middot; steered once by you</p>
+        <p class="side-note" id="s6-provenance"></p>
       </section>
 
       <section class="card" aria-label="History" style="margin-top: var(--space-4)">
         <p class="section-label">History</p>
-        <p class="side-note">round 1 &middot; delegation off &middot; stopped: judged gate</p>
+        <p class="side-note" id="s6-history"></p>
       </section>
     </div>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s6-gate-brief.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s6-gate-brief"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s6-breadcrumb").textContent = data.breadcrumb;
+  document.getElementById("s6-headline").textContent = data.headline;
+  document.getElementById("s6-subtext").textContent = data.subtext;
+  document.getElementById("s6-status").outerHTML = statusPill(data.status.kind, data.status.glyph, data.status.word);
+  document.getElementById("s6-run-chip").textContent = data.runChip;
+
+  document.getElementById("s6-gate-track").innerHTML = data.gateTrack.map(function (g) {
+    return '<li class="gate-track__item' + (g.current ? ' gate-track__item--current' : '') + '">' +
+      '<span class="gate-track__dot' + (g.dotModifier ? ' gate-track__dot--' + g.dotModifier : '') + '" aria-hidden="true">' + (g.glyph || '') + '</span>' +
+      '<span class="gate-track__label">' + escapeHtml(g.label) + '</span></li>';
+  }).join("");
+
+  document.getElementById("s6-decision").textContent = data.decision;
+  document.getElementById("s6-work-summary").textContent = data.work.summary;
+  document.getElementById("s6-diff-del").textContent = data.work.diffDel;
+  document.getElementById("s6-diff-add").textContent = data.work.diffAdd;
+  document.getElementById("s6-diff-file").textContent = data.work.diffFile;
+  document.getElementById("s6-yardstick").textContent = data.yardstick;
+
+  document.getElementById("s6-evidence-chips").innerHTML = data.evidenceChips.map(function (c) {
+    return statusPill(c.kind, c.glyph, c.word);
+  }).join("");
+  document.getElementById("s6-evidence-note").textContent = data.evidenceNote;
+  document.getElementById("s6-risks").textContent = data.risks;
+  document.getElementById("s6-options-note").textContent = data.optionsNote;
+  document.getElementById("s6-provenance").textContent = data.provenance;
+  document.getElementById("s6-history").textContent = data.history;
+})();
+</script>
 </body>
 </html>

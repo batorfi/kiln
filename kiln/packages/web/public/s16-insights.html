@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -62,28 +62,37 @@
     <section class="card" aria-label="Measurements list">
       <table class="list-table">
         <thead><tr><th>Measure</th><th>This month</th><th>Last month</th><th>Trend</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Time to merge</strong></td><td>2 d 3 h</td><td>2 d 14 h</td><td>faster</td></tr>
-          <tr><td><strong>Gate rounds per feature</strong></td><td>1.6</td><td>1.9</td><td>fewer</td></tr>
-          <tr><td><strong>Waiting on humans</strong></td><td>5 h 05 min</td><td>6 h 40 min</td><td>less</td></tr>
-          <tr><td><strong>Cloud spend</strong></td><td>$3.20</td><td>$5.80</td><td>lower</td></tr>
-        </tbody>
+        <tbody id="s16-measurements-list"></tbody>
       </table>
     </section>
 
     <section class="card" aria-label="Time to merge, by week">
       <p class="section-label">Time to merge, by week</p>
-      <div class="bar-chart">
-        <div class="bar-chart__col"><div class="bar-chart__bar" style="height:70%"></div><span class="bar-chart__label">W1</span></div>
-        <div class="bar-chart__col"><div class="bar-chart__bar" style="height:85%"></div><span class="bar-chart__label">W2</span></div>
-        <div class="bar-chart__col"><div class="bar-chart__bar" style="height:55%"></div><span class="bar-chart__label">W3</span></div>
-        <div class="bar-chart__col"><div class="bar-chart__bar" style="height:40%"></div><span class="bar-chart__label">W4</span></div>
-      </div>
+      <div class="bar-chart" id="s16-bar-chart"></div>
       <p class="side-note">Measured from gate record timestamps alone — nothing inferred.</p>
     </section>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s16-insights.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s16-insights"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s16-measurements-list").innerHTML = data.measurements.map(function (m) {
+    return "<tr><td><strong>" + escapeHtml(m.name) + "</strong></td><td>" + escapeHtml(m.thisMonth) +
+      "</td><td>" + escapeHtml(m.lastMonth) + "</td><td>" + escapeHtml(m.trend) + "</td></tr>";
+  }).join("");
+
+  document.getElementById("s16-bar-chart").innerHTML = data.weeklyBars.map(function (b) {
+    return '<div class="bar-chart__col"><div class="bar-chart__bar" style="height:' + b.heightPct + '%"></div>' +
+      '<span class="bar-chart__label">' + escapeHtml(b.label) + '</span></div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

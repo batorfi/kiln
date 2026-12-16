@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html" aria-current="page">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -64,40 +64,33 @@
     </div>
     <table class="list-table">
       <thead><tr><th>Feature</th><th>Factory</th><th>Outcome</th><th>Merged</th><th>Deciders</th></tr></thead>
-      <tbody>
-        <tr>
-          <td><a href="s5-feature-record.html"><strong>Invoice retries</strong></a></td>
-          <td>billing</td>
-          <td><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> merged</span></td>
-          <td>21 October</td>
-          <td>Zsolt</td>
-        </tr>
-        <tr>
-          <td><a href="s5-feature-record.html"><strong>Checkout retry limit</strong></a></td>
-          <td>orders-api</td>
-          <td><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> merged</span></td>
-          <td>19 October</td>
-          <td>Zsolt, Anna</td>
-        </tr>
-        <tr>
-          <td><a href="s5-feature-record.html"><strong>Legacy PDF export</strong></a></td>
-          <td>orders-api</td>
-          <td><span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> dropped</span></td>
-          <td>14 October</td>
-          <td>Zsolt</td>
-        </tr>
-        <tr>
-          <td><a href="s5-feature-record.html"><strong>Idempotency keys</strong></a></td>
-          <td>mobile</td>
-          <td><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> merged</span></td>
-          <td>8 October</td>
-          <td>Anna</td>
-        </tr>
-      </tbody>
+      <tbody id="s20-records-list"></tbody>
     </table>
   </section>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s20-records.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s20-records"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  function pill(kind, glyph, word) {
+    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
+      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  }
+
+  document.getElementById("s20-records-list").innerHTML = data.records.map(function (r) {
+    return '<tr><td><a href="' + r.href + '"><strong>' + escapeHtml(r.name) + '</strong></a></td>' +
+      '<td>' + escapeHtml(r.factory) + '</td>' +
+      '<td>' + pill(r.outcomeKind, r.outcomeGlyph, r.outcomeWord) + '</td>' +
+      '<td>' + escapeHtml(r.merged) + '</td>' +
+      '<td>' + escapeHtml(r.deciders) + '</td></tr>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

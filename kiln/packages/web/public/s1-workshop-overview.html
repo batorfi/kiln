@@ -22,8 +22,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -34,7 +34,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -43,8 +43,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -53,8 +53,8 @@
   <div class="page-header">
     <div>
       <p class="page-header__eyebrow">Workshop</p>
-      <h1>3 decisions are waiting for you</h1>
-      <p class="page-header__subtext">Nothing is wrong. orders-api and billing are stopped at gates; mobile has not started.</p>
+      <h1 id="s1-headline">3 decisions are waiting for you</h1>
+      <p class="page-header__subtext" id="s1-subtext">Nothing is wrong. orders-api and billing are stopped at gates; mobile has not started.</p>
     </div>
     <button class="button button--primary" type="button">Feed KILN</button>
   </div>
@@ -62,104 +62,20 @@
   <div class="columns">
     <section aria-label="Needs you now">
       <p class="section-label">Needs you now</p>
-
-      <div class="card gate-card">
-        <div class="gate-card__top">
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
-          <span class="gate-card__waited">waited 40 min</span>
-        </div>
-        <p class="gate-card__question">Which features go into version 3?</p>
-        <p class="gate-card__meta">Roadmap gate · orders-api</p>
-        <div class="gate-card__chips">
-          <span class="chip">version 3 · 6 features</span>
-          <span class="chip">checked</span>
-        </div>
-        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=orders-api">Open gate brief</a></div>
-      </div>
-
-      <div class="card gate-card">
-        <div class="gate-card__top">
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
-          <span class="gate-card__waited">waited 2 h</span>
-        </div>
-        <p class="gate-card__question">Is the retry change ready to merge?</p>
-        <p class="gate-card__meta">Code review · billing · judged</p>
-        <div class="gate-card__chips">
-          <span class="chip">judge: 2 findings, none blocking</span>
-          <span class="chip">128 tests passed</span>
-        </div>
-        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=billing">Open gate brief</a></div>
-      </div>
-
-      <div class="card gate-card">
-        <div class="gate-card__top">
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
-          <span class="gate-card__waited">waited 1 day</span>
-        </div>
-        <p class="gate-card__question">Is this the right structure for offline sync?</p>
-        <p class="gate-card__meta">Architecture · mobile · judged</p>
-        <div class="gate-card__chips">
-          <span class="chip">judge: 1 blocking finding</span>
-        </div>
-        <div class="gate-card__footer"><a class="button button--quiet" href="s6-gate-brief.html?f=mobile">Open gate brief</a></div>
-      </div>
+      <div id="s1-needs-you-now"></div>
     </section>
 
     <aside aria-label="While you were away">
       <p class="section-label">While you were away</p>
       <div class="card">
-        <ul class="timeline">
-          <li><strong>Recovered after a crash</strong><span>billing resumed 14 min ago at the last committed step</span></li>
-          <li><strong>Delegation stopped</strong><span>Anna objected at Documentation in orders-api</span></li>
-          <li><strong>Overlap found</strong><span>shared/config.ts touched by Anna's factory and yours</span></li>
-          <li><strong>Blocked by policy</strong><span>a request to a cloud model was refused for billing</span></li>
-        </ul>
+        <ul class="timeline" id="s1-while-away"></ul>
       </div>
     </aside>
   </div>
 
   <section aria-label="Factories" style="margin-top: var(--space-8)">
     <p class="section-label">Factories</p>
-    <div class="factory-grid">
-      <div class="card">
-        <div class="factory-card__top">
-          <h3 class="factory-card__name">orders-api</h3>
-          <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Working</span>
-        </div>
-        <p class="factory-card__headline">Retry limits as a setting</p>
-        <p class="factory-card__meta">local-only · Roadmap v3 · 2 of 6 done</p>
-        <div class="progress-dots" aria-hidden="true">
-          <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="current"></span><span class="waiting"></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
-      </div>
-
-      <div class="card">
-        <div class="factory-card__top">
-          <h3 class="factory-card__name">billing</h3>
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span> Waiting for you</span>
-        </div>
-        <p class="factory-card__headline">Invoice retries</p>
-        <p class="factory-card__meta">hybrid · Roadmap v2 · 4 of 5 done</p>
-        <div class="progress-dots" aria-hidden="true">
-          <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="waiting"></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
-      </div>
-
-      <div class="card">
-        <div class="factory-card__top">
-          <h3 class="factory-card__name">mobile</h3>
-          <span class="status-pill status-pill--neutral">– New</span>
-        </div>
-        <p class="factory-card__headline">No feature admitted yet</p>
-        <p class="factory-card__meta">local-only · no roadmap yet</p>
-        <div class="progress-dots" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p class="factory-card__footer">Today: 3 h 10 min machine time · 4 swaps</p>
-      </div>
-    </div>
+    <div class="factory-grid" id="s1-factories-grid"></div>
   </section>
 
   <div class="legend" aria-label="Legend">
@@ -172,5 +88,47 @@
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s1-workshop-overview.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s1-workshop-overview"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s1-headline").textContent = data.headline;
+  document.getElementById("s1-subtext").textContent = data.subtext;
+
+  document.getElementById("s1-needs-you-now").innerHTML = data.needsYouNow.map(function (g) {
+    return '<div class="card gate-card">' +
+      '<div class="gate-card__top">' + statusPill("wait", "●", "Waiting for you") +
+      '<span class="gate-card__waited">' + escapeHtml(g.waited) + '</span></div>' +
+      '<p class="gate-card__question">' + escapeHtml(g.question) + '</p>' +
+      '<p class="gate-card__meta">' + escapeHtml(g.meta) + '</p>' +
+      '<div class="gate-card__chips">' + g.chips.map(function (c) {
+        return '<span class="chip">' + escapeHtml(c) + '</span>';
+      }).join("") + '</div>' +
+      '<div class="gate-card__footer"><a class="button button--quiet" href="' + g.briefHref + '">Open gate brief</a></div>' +
+      '</div>';
+  }).join("");
+
+  document.getElementById("s1-while-away").innerHTML = data.whileAway.map(function (item) {
+    return '<li><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.detail) + '</span></li>';
+  }).join("");
+
+  document.getElementById("s1-factories-grid").innerHTML = data.factories.map(function (f) {
+    return '<div class="card">' +
+      '<div class="factory-card__top"><h3 class="factory-card__name">' + escapeHtml(f.name) + '</h3>' +
+      statusPill(f.statusKind, f.statusGlyph, f.statusWord) + '</div>' +
+      '<p class="factory-card__headline">' + escapeHtml(f.headline) + '</p>' +
+      '<p class="factory-card__meta">' + escapeHtml(f.meta) + '</p>' +
+      '<div class="progress-dots" aria-hidden="true">' + f.dots.map(function (d) {
+        return '<span class="' + d + '"></span>';
+      }).join("") + '</div>' +
+      '<p class="factory-card__footer">' + escapeHtml(f.footer) + '</p>' +
+      '</div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

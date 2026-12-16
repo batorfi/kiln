@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html" aria-current="page">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html" aria-current="page">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -52,120 +52,59 @@
   <div class="page-header">
     <div>
       <p class="breadcrumb"><a href="s1-workshop-overview.html">Workshop</a> &rsaquo; Feed</p>
-      <h1>4 things you fed are sorted and waiting for your say</h1>
+      <h1 id="s19-headline">4 things you fed are sorted and waiting for your say</h1>
       <p class="page-header__subtext">Nothing here blocks any factory. Decide when it suits you.</p>
     </div>
     <button class="button button--primary" type="button">Feed KILN</button>
   </div>
 
   <div class="filter-row">
-    <button class="chip--seg" type="button" aria-pressed="false">All 11</button>
-    <button class="chip--seg" type="button" aria-pressed="true">Waiting for you 4</button>
-    <button class="chip--seg" type="button" aria-pressed="false">Kept as notes 5</button>
-    <button class="chip--seg" type="button" aria-pressed="false">Done 2</button>
-    <span class="filter-row__order">Newest first &middot; filter by factory &#9662;</span>
+    <span class="filter-row__order" id="s19-filter-order">Newest first &middot; filter by factory &#9662;</span>
   </div>
 
   <section class="card" aria-label="Fed items">
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">IMG</span>
-      <div class="feed-item__body">
-        <h3>The checkout page loses the cart when switching from card to invoice</h3>
-        <p class="feed-item__meta">shot + link + ticket &middot; today 14:12</p>
-        <div class="feed-item__proposals">
-          <a class="feed-item__proposal" href="#">&rarr; Feature candidate &middot; orders-api</a>
-          <a class="feed-item__proposal" href="#">&rarr; Knowledge page</a>
-          <a class="feed-item__proposal" href="#">&rarr; Keep as note</a>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
-        <a href="s6-gate-brief.html">Open</a>
-      </div>
-    </div>
-
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">NOTE</span>
-      <div class="feed-item__body">
-        <h3>Retry limits should be a setting, not a constant</h3>
-        <p class="feed-item__meta">note &middot; yesterday 17:40</p>
-        <div class="feed-item__proposals">
-          <a class="feed-item__proposal" href="#">&rarr; Roadmap input</a>
-          <a class="feed-item__proposal" href="#">&rarr; Knowledge page</a>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
-        <a href="#">Open</a>
-      </div>
-    </div>
-
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">FILE</span>
-      <div class="feed-item__body">
-        <h3>legacy-export-spec.pdf</h3>
-        <p class="feed-item__meta">file &middot; 3 days ago</p>
-        <div class="feed-item__proposals">
-          <a class="feed-item__proposal" href="#">&rarr; Knowledge page &middot; cited from the spec</a>
-          <a class="feed-item__proposal" href="#">&rarr; Evidence for BILL-440</a>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
-        <a href="#">Open</a>
-      </div>
-    </div>
-
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">NOTE</span>
-      <div class="feed-item__body">
-        <h3>&ldquo;We should stop shipping on Fridays&rdquo;</h3>
-        <p class="feed-item__meta">note &middot; Sunday</p>
-        <div class="feed-item__proposals">
-          <a class="feed-item__proposal" href="#">&rarr; Suggestion to the constitution (you decide the wording)</a>
-          <a class="feed-item__proposal" href="#">&rarr; Keep as note</a>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
-        <a href="#">Open</a>
-      </div>
-    </div>
-
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">LINK</span>
-      <div class="feed-item__body">
-        <h3>Article on idempotency keys</h3>
-        <p class="feed-item__meta">link &middot; 2 days ago</p>
-        <div class="feed-item__proposals">
-          <span class="feed-item__proposal feed-item__proposal--muted">Saved in your notebook &middot; you chose this</span>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Kept as a note</span>
-        <a href="#">Open</a>
-      </div>
-    </div>
-
-    <div class="feed-item">
-      <span class="feed-item__icon" aria-hidden="true">REC</span>
-      <div class="feed-item__body">
-        <h3>Voice note: onboarding screens should show progress</h3>
-        <p class="feed-item__meta">voice &middot; last week</p>
-        <div class="feed-item__proposals">
-          <span class="feed-item__proposal feed-item__proposal--muted">Became roadmap input in orders-api v3</span>
-        </div>
-      </div>
-      <div class="feed-item__side">
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Done</span>
-        <a href="#">Open</a>
-      </div>
-    </div>
+    <div id="s19-items"></div>
   </section>
 
   <p class="side-note" style="margin-top: var(--space-4)">&ldquo;&rarr;&rdquo; is KILN's proposal, never a decision. No proposal is selected for you.</p>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s19-feed.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s19-feed"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  function pill(kind, glyph, word) {
+    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
+      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  }
+
+  document.getElementById("s19-headline").textContent = data.headline;
+
+  var buttonsHtml = data.filters.map(function (f) {
+    return '<button class="chip--seg" type="button" aria-pressed="' + (f.pressed ? "true" : "false") + '">' +
+      escapeHtml(f.label) + ' ' + f.count + '</button>';
+  }).join("");
+  document.getElementById("s19-filter-order").insertAdjacentHTML("beforebegin", buttonsHtml);
+
+  document.getElementById("s19-items").innerHTML = data.items.map(function (item) {
+    var proposalsHtml = item.proposals.map(function (p) {
+      if (p.muted) return '<span class="feed-item__proposal feed-item__proposal--muted">' + escapeHtml(p.text) + '</span>';
+      return '<a class="feed-item__proposal" href="' + p.href + '">&rarr; ' + escapeHtml(p.text) + '</a>';
+    }).join("");
+    return '<div class="feed-item">' +
+      '<span class="feed-item__icon" aria-hidden="true">' + escapeHtml(item.icon) + '</span>' +
+      '<div class="feed-item__body"><h3>' + escapeHtml(item.title) + '</h3>' +
+      '<p class="feed-item__meta">' + escapeHtml(item.meta) + '</p>' +
+      '<div class="feed-item__proposals">' + proposalsHtml + '</div></div>' +
+      '<div class="feed-item__side">' + pill(item.statusKind, item.statusGlyph, item.statusWord) +
+      '<a href="' + item.openHref + '">Open</a></div></div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

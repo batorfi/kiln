@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html" aria-current="page">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -57,38 +57,20 @@
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
       <button class="button button--primary" type="button">Feed KILN</button>
-      <div style="display:flex; gap: var(--space-2)">
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Synced</span>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> All signatures valid</span>
-      </div>
+      <div style="display:flex; gap: var(--space-2)" id="s10-header-pills"></div>
     </div>
   </div>
 
-  <div class="workshop-row">
-    <div class="card workshop-card"><h3>Zsolt</h3><p>orders-api, billing</p><p class="muted">host studio-m5</p></div>
-    <div class="card workshop-card"><h3>Anna</h3><p>payments, mobile</p><p class="muted">host annas-mini</p></div>
-    <div class="card workshop-card"><h3>Bence</h3><p>docs-site</p><p class="muted">host gpu-01</p></div>
-  </div>
+  <div class="workshop-row" id="s10-workshops"></div>
 
   <div class="columns">
     <section class="card" aria-label="Team roadmap">
       <p class="section-label">Team roadmap</p>
-      <div class="roadmap-item">
-        <div><p class="roadmap-item__title">Invoice payments</p><p class="roadmap-item__tag">Zsolt &middot; in Code review</p></div>
-        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Active</span>
-      </div>
-      <div class="roadmap-item">
-        <div><p class="roadmap-item__title">Offline cart</p><p class="roadmap-item__tag">Anna &middot; claimed</p></div>
-        <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> Claimed</span>
-      </div>
-      <div class="roadmap-item" style="margin-bottom:0">
-        <div><p class="roadmap-item__title">Docs search</p><p class="roadmap-item__tag">Bence &middot; merged</p></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Merged</span>
-      </div>
+      <div id="s10-team-roadmap"></div>
 
       <div class="proposal-box">
-        <p class="proposal-box__title">Proposed change: add &ldquo;Export to CSV&rdquo; — signed by Anna, Bence</p>
-        <p>1 of 2 needed &middot; your signature makes the quorum</p>
+        <p class="proposal-box__title" id="s10-proposal-title">Proposed change: add &ldquo;Export to CSV&rdquo; — signed by Anna, Bence</p>
+        <p id="s10-proposal-note">1 of 2 needed &middot; your signature makes the quorum</p>
         <div class="proposal-box__actions">
           <button class="button button--secondary" type="button">Comment</button>
           <button class="button button--primary" type="button">Sign the change</button>
@@ -99,42 +81,67 @@
     <div>
       <section class="card" aria-label="Requests">
         <p class="section-label">Requests</p>
-        <p style="margin:0">Anna asks your opinion on the retry settings design. Your answer is her evidence — never a decision for her.</p>
+        <p style="margin:0" id="s10-requests-note">Anna asks your opinion on the retry settings design. Your answer is her evidence — never a decision for her.</p>
       </section>
 
       <section class="card" aria-label="Published" style="margin-top: var(--space-4)">
         <p class="section-label">Published</p>
-        <p style="margin:0">Bence published a feature story: Docs search.</p>
-        <p style="margin:var(--space-2) 0 0">Anna published her gate record for payments.</p>
+        <div id="s10-published"></div>
       </section>
 
       <section class="card" aria-label="Team rules" style="margin-top: var(--space-4)">
         <p class="section-label">Team rules</p>
-        <p style="margin:0">Merge needs one other approval &middot; policy floor: local-only for secrets &middot; protected paths include the constitution, charter and design system — changes by pull request, approved by their named owners.</p>
+        <p style="margin:0" id="s10-team-rules-note">Merge needs one other approval &middot; policy floor: local-only for secrets &middot; protected paths include the constitution, charter and design system — changes by pull request, approved by their named owners.</p>
       </section>
     </div>
   </div>
 
   <section class="card" aria-label="Claims" style="margin-top: var(--space-6)">
     <p class="section-label">Claims</p>
-    <div class="claim-row">
-      <span class="claim-row__path">src/payments/**</span>
-      <span class="claim-row__owner">Anna &middot; advisory</span>
-      <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> Advisory</span>
-    </div>
-    <div class="claim-row">
-      <span class="claim-row__path">shared/config.ts</span>
-      <span class="claim-row__owner">Zsolt and Anna &middot; overlap</span>
-      <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Overlap</span>
-    </div>
-    <div class="claim-row">
-      <span class="claim-row__path">db/migrations/**</span>
-      <span class="claim-row__owner">protected &middot; exclusive to Zsolt</span>
-      <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Protected</span>
-    </div>
+    <div id="s10-claims"></div>
   </section>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s10-team-space.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s10-team-space"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s10-header-pills").innerHTML = data.headerPills.map(function (p) {
+    return statusPill(p.kind, p.glyph, p.word);
+  }).join("");
+
+  document.getElementById("s10-workshops").innerHTML = data.workshops.map(function (w) {
+    return '<div class="card workshop-card"><h3>' + escapeHtml(w.name) + '</h3><p>' + escapeHtml(w.factories) + '</p>' +
+      '<p class="muted">' + escapeHtml(w.host) + '</p></div>';
+  }).join("");
+
+  document.getElementById("s10-team-roadmap").innerHTML = data.teamRoadmap.map(function (r, i) {
+    var style = i === data.teamRoadmap.length - 1 ? ' style="margin-bottom:0"' : '';
+    return '<div class="roadmap-item"' + style + '><div><p class="roadmap-item__title">' + escapeHtml(r.title) + '</p>' +
+      '<p class="roadmap-item__tag">' + escapeHtml(r.tag) + '</p></div>' + statusPill(r.kind, r.glyph, r.word) + '</div>';
+  }).join("");
+
+  document.getElementById("s10-proposal-title").textContent = data.proposal.title;
+  document.getElementById("s10-proposal-note").textContent = data.proposal.note;
+  document.getElementById("s10-requests-note").textContent = data.requestsNote;
+
+  document.getElementById("s10-published").innerHTML = data.published.map(function (p, i) {
+    var style = i === 0 ? "margin:0" : "margin:var(--space-2) 0 0";
+    return '<p style="' + style + '">' + escapeHtml(p) + '</p>';
+  }).join("");
+
+  document.getElementById("s10-team-rules-note").textContent = data.teamRulesNote;
+
+  document.getElementById("s10-claims").innerHTML = data.claims.map(function (c) {
+    return '<div class="claim-row"><span class="claim-row__path">' + escapeHtml(c.path) + '</span>' +
+      '<span class="claim-row__owner">' + escapeHtml(c.owner) + '</span>' + statusPill(c.kind, c.glyph, c.word) + '</div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

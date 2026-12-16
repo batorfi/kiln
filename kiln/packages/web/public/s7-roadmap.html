@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -51,13 +51,13 @@
 <main class="content">
   <div class="page-header">
     <div>
-      <p class="breadcrumb">orders-api &rsaquo; Roadmap</p>
-      <h1>Which features do we build, in what order?</h1>
-      <p class="page-header__subtext">Proposed version 3 &middot; checked &middot; compare with version 2</p>
+      <p class="breadcrumb" id="s7-breadcrumb">orders-api &rsaquo; Roadmap</p>
+      <h1 id="s7-headline">Which features do we build, in what order?</h1>
+      <p class="page-header__subtext" id="s7-subtext">Proposed version 3 &middot; checked &middot; compare with version 2</p>
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
       <button class="button button--primary" type="button">Feed KILN</button>
-      <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
+      <span id="s7-header-pill"></span>
     </div>
   </div>
 
@@ -65,12 +65,7 @@
     <div>
       <section class="card" aria-label="Your inputs">
         <p class="section-label">Your inputs</p>
-        <ul class="input-list">
-          <li>Goal: customers can pay by invoice</li>
-          <li>Must have: retry limits as a setting</li>
-          <li>Constraint: no new cloud dependency</li>
-          <li>Order: onboarding progress before CSV export</li>
-        </ul>
+        <ul class="input-list" id="s7-inputs"></ul>
         <a href="#" class="button button--quiet">+ Add an input</a>
       </section>
 
@@ -86,50 +81,20 @@
 
       <section class="card" aria-label="Journey coverage" style="margin-top: var(--space-4)">
         <p class="section-label">Journey coverage</p>
-        <div class="coverage-row">
-          <span>J1 Decide at a gate</span>
-          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> complete</span>
-        </div>
-        <div class="coverage-row">
-          <span>J3 Shape the roadmap</span>
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> partial</span>
-        </div>
-        <div class="coverage-row">
-          <span>J10 Ask the knowledge</span>
-          <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> deferred</span>
-        </div>
-        <p class="side-note" style="margin-top: var(--space-2)">5 checks &middot; 1 gap shown &middot; never blocking</p>
+        <div id="s7-journey-coverage"></div>
+        <p class="side-note" style="margin-top: var(--space-2)" id="s7-journey-note">5 checks &middot; 1 gap shown &middot; never blocking</p>
       </section>
 
       <section class="card" aria-label="How the factory runs" style="margin-top: var(--space-4)">
         <p class="section-label">How the factory runs</p>
-        <p style="margin:0">Profile local-only &middot; egress none &middot; budget $5.00 &middot; host studio-m5 (fit: measured, 41 of 64 GB).</p>
+        <p style="margin:0" id="s7-factory-run-note">Profile local-only &middot; egress none &middot; budget $5.00 &middot; host studio-m5 (fit: measured, 41 of 64 GB).</p>
       </section>
     </div>
 
     <div>
       <section class="card" aria-label="The roadmap, shaped together">
         <p class="section-label">The roadmap, shaped together</p>
-        <div class="roadmap-item">
-          <div><p class="roadmap-item__title">1 Invoice payments</p><p class="roadmap-item__tag">from you</p></div>
-          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> ready</span>
-        </div>
-        <div class="roadmap-item">
-          <div><p class="roadmap-item__title">2 Retry limits as a setting</p><p class="roadmap-item__tag">from your feed</p></div>
-          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> ready</span>
-        </div>
-        <div class="roadmap-item">
-          <div><p class="roadmap-item__title">3 Show progress in onboarding</p><p class="roadmap-item__tag">from your feed</p></div>
-          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> thin</span>
-        </div>
-        <div class="roadmap-item">
-          <div><p class="roadmap-item__title">4 Offline cart</p><p class="roadmap-item__tag">from the planner</p></div>
-          <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> unknown</span>
-        </div>
-        <div class="roadmap-item">
-          <div><p class="roadmap-item__title">5 Export to CSV</p><p class="roadmap-item__tag">from the planner</p></div>
-          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> ready</span>
-        </div>
+        <div id="s7-roadmap-items"></div>
       </section>
 
       <section class="card" aria-label="Flow per feature" style="margin-top: var(--space-4)">
@@ -151,5 +116,34 @@
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s7-roadmap.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s7-roadmap"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s7-breadcrumb").textContent = data.breadcrumb;
+  document.getElementById("s7-headline").textContent = data.headline;
+  document.getElementById("s7-subtext").textContent = data.subtext;
+  document.getElementById("s7-header-pill").innerHTML = statusPill(data.headerPill.kind, data.headerPill.glyph, data.headerPill.word);
+  document.getElementById("s7-journey-note").textContent = data.journeyNote;
+  document.getElementById("s7-factory-run-note").textContent = data.factoryRunNote;
+
+  document.getElementById("s7-inputs").innerHTML = data.inputs.map(function (i) {
+    return '<li>' + escapeHtml(i) + '</li>';
+  }).join("");
+
+  document.getElementById("s7-journey-coverage").innerHTML = data.journeyCoverage.map(function (j) {
+    return '<div class="coverage-row"><span>' + escapeHtml(j.label) + '</span>' + statusPill(j.kind, j.glyph, j.word) + '</div>';
+  }).join("");
+
+  document.getElementById("s7-roadmap-items").innerHTML = data.roadmapItems.map(function (r) {
+    return '<div class="roadmap-item"><div><p class="roadmap-item__title">' + escapeHtml(r.title) + '</p>' +
+      '<p class="roadmap-item__tag">' + escapeHtml(r.tag) + '</p></div>' + statusPill(r.kind, r.glyph, r.word) + '</div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

@@ -74,16 +74,13 @@
     <div>
       <section class="card" aria-label="What KILN found">
         <p class="section-label">What KILN found</p>
-        <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> present</span><span>git 2.45</span></div>
-        <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> present</span><span>Node 22</span></div>
-        <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> present</span><span>Ollama &middot; 2 models</span></div>
-        <div class="found-row"><span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> missing</span><span>Spec Kit</span></div>
+        <div id="s11-found"></div>
         <p class="side-note" style="margin-top: var(--space-3)">KILN never installs system software. For Spec Kit: run <code>uvx specify init</code>.</p>
       </section>
 
       <section class="card" aria-label="What stays local" style="margin-top: var(--space-4)">
         <p class="section-label">What stays local</p>
-        <p style="margin:0">Nothing leaves this machine. 3 files written so far &middot; 6 minutes in.</p>
+        <p style="margin:0" id="s11-stay-local-note">Nothing leaves this machine. 3 files written so far &middot; 6 minutes in.</p>
       </section>
     </div>
   </div>
@@ -104,5 +101,20 @@
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s11-first-run.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s11-first-run"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s11-found").innerHTML = data.found.map(function (f) {
+    return '<div class="found-row">' + statusPill(f.kind, f.glyph, f.word) + '<span>' + escapeHtml(f.label) + '</span></div>';
+  }).join("");
+
+  document.getElementById("s11-stay-local-note").textContent = data.stayLocalNote;
+})();
+</script>
 </body>
 </html>

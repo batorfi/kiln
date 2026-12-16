@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -61,21 +61,16 @@
   <div class="columns" style="grid-template-columns: 1fr 1fr">
     <section class="card" aria-label="Where things run">
       <p class="section-label">Where things run</p>
-      <div class="run-item"><h3>orders-api</h3><p>local-only &middot; nothing leaves</p></div>
-      <div class="run-item"><h3>billing</h3><p>hybrid &middot; writer may use a cloud model, not for invoices/</p></div>
-      <div class="run-item"><h3>mobile</h3><p>local-only &middot; nothing leaves</p></div>
-      <p class="danger-text">Requests blocked so far: 3</p>
+      <div id="s9-where-things-run"></div>
+      <p class="danger-text" id="s9-blocked-count">Requests blocked so far: 3</p>
     </section>
 
     <section class="card" aria-label="Roles and models">
       <p class="section-label">Roles and models</p>
-      <div class="role-row"><h3>Planner</h3><span class="role-row__meta">gemma-3 &middot; local</span></div>
-      <div class="role-row"><h3>Writer</h3><span class="role-row__meta">claude &middot; cloud (billing) / qwen3 &middot; local</span></div>
-      <div class="role-row"><h3>Code reviewer &middot; judge</h3><span class="role-row__meta">qwen3-coder &middot; local &middot; strongest</span></div>
-      <div class="role-row"><h3>Verifier &middot; judge</h3><span class="role-row__meta">qwen3-coder &middot; local &middot; strongest</span></div>
+      <div id="s9-roles"></div>
       <div class="policy-note">
-        <span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> Refused: a weaker judge</span>
-        <p>Judges are pinned to the strongest model.</p>
+        <span id="s9-policy-pill"></span>
+        <p id="s9-policy-text">Judges are pinned to the strongest model.</p>
       </div>
     </section>
   </div>
@@ -83,54 +78,56 @@
   <div class="columns" style="grid-template-columns: 1fr 1fr; margin-top: var(--space-6)">
     <section class="card" aria-label="Budgets and spend">
       <p class="section-label">Budgets and spend</p>
-      <div class="budget-row">
-        <div class="budget-row__top"><h3>orders-api</h3><span>$0.00 of $5.00</span></div>
-        <div class="budget-bar"><div class="budget-bar__fill" style="width:1%"></div></div>
-      </div>
-      <div class="budget-row">
-        <div class="budget-row__top"><h3>billing</h3><span>$3.20 of $10.00</span></div>
-        <div class="budget-bar"><div class="budget-bar__fill" style="width:32%"></div></div>
-      </div>
-      <div class="budget-row">
-        <div class="budget-row__top"><h3>mobile</h3><span>$0.00 of $5.00</span></div>
-        <div class="budget-bar"><div class="budget-bar__fill" style="width:1%"></div></div>
-      </div>
+      <div id="s9-budgets"></div>
     </section>
 
     <section class="card" aria-label="Model catalog and checks">
       <p class="section-label">Model catalog and checks</p>
-      <div class="catalog-row">
-        <div><h3>gemma-3 12B</h3><p>fits &middot; 9 GB &middot; reads images</p></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> checked</span>
-      </div>
-      <div class="catalog-row">
-        <div><h3>qwen3-coder 32B</h3><p>fits &middot; 21 GB &middot; text only</p></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> checked</span>
-      </div>
-      <div class="catalog-row">
-        <div><h3>claude (cloud)</h3><p>policy: hybrid only</p></div>
-        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> by policy</span>
-      </div>
+      <div id="s9-catalog"></div>
     </section>
   </div>
 
   <section class="card" aria-label="Changes" style="margin-top: var(--space-6)">
     <p class="section-label">Changes</p>
-    <div class="change-row">
-      <span class="change-row__time">Oct 24 16:40</span>
-      <div><h3>billing egress rule</h3><p>invoices/ blocked &rarr; blocked (unchanged), writer allowed cloud &middot; by Zsolt</p></div>
-    </div>
-    <div class="change-row">
-      <span class="change-row__time">Oct 23 09:10</span>
-      <div><h3>billing budget</h3><p>$5.00 &rarr; $10.00 &middot; by Zsolt</p></div>
-    </div>
-    <div class="change-row">
-      <span class="change-row__time">Oct 20 11:02</span>
-      <div><h3>judge model</h3><p>qwen3-coder pinned for both judges &middot; by Zsolt</p></div>
-    </div>
+    <div id="s9-changes"></div>
   </section>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s9-models-and-policy.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s9-models-and-policy"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s9-where-things-run").innerHTML = data.whereThingsRun.map(function (r) {
+    return '<div class="run-item"><h3>' + escapeHtml(r.name) + '</h3><p>' + escapeHtml(r.detail) + '</p></div>';
+  }).join("");
+  document.getElementById("s9-blocked-count").textContent = "Requests blocked so far: " + data.blockedCount;
+
+  document.getElementById("s9-roles").innerHTML = data.roles.map(function (r) {
+    return '<div class="role-row"><h3>' + escapeHtml(r.name) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+  }).join("");
+  document.getElementById("s9-policy-pill").innerHTML = statusPill(data.policyNote.pill.kind, data.policyNote.pill.glyph, data.policyNote.pill.word);
+  document.getElementById("s9-policy-text").textContent = data.policyNote.text;
+
+  document.getElementById("s9-budgets").innerHTML = data.budgets.map(function (b) {
+    return '<div class="budget-row"><div class="budget-row__top"><h3>' + escapeHtml(b.name) + '</h3><span>' + escapeHtml(b.spent) + '</span></div>' +
+      '<div class="budget-bar"><div class="budget-bar__fill" style="width:' + b.percent + '%"></div></div></div>';
+  }).join("");
+
+  document.getElementById("s9-catalog").innerHTML = data.catalog.map(function (c) {
+    return '<div class="catalog-row"><div><h3>' + escapeHtml(c.name) + '</h3><p>' + escapeHtml(c.detail) + '</p></div>' +
+      statusPill(c.kind, c.glyph, c.word) + '</div>';
+  }).join("");
+
+  document.getElementById("s9-changes").innerHTML = data.changes.map(function (c) {
+    return '<div class="change-row"><span class="change-row__time">' + escapeHtml(c.time) + '</span>' +
+      '<div><h3>' + escapeHtml(c.title) + '</h3><p>' + escapeHtml(c.detail) + '</p></div></div>';
+  }).join("");
+})();
+</script>
 </body>
 </html>

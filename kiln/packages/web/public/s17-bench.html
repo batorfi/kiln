@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -62,26 +62,45 @@
     <section class="card" aria-label="Experiments list">
       <table class="list-table">
         <thead><tr><th>Experiment</th><th>Role</th><th>Candidates</th><th>Status</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Judge model swap</strong></td><td>Code reviewer</td><td>qwen3-coder vs qwen3-32b</td><td><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> decided</span></td></tr>
-          <tr><td><strong>Writer prompt v6</strong></td><td>Writer</td><td>v5 vs v6</td><td><span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> running</span></td></tr>
-          <tr><td><strong>Planner on gemma-3 vs qwen3</strong></td><td>Planner</td><td>gemma-3 vs qwen3</td><td><span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> queued</span></td></tr>
-        </tbody>
+        <tbody id="s17-experiments-list"></tbody>
       </table>
     </section>
 
-    <section class="card" aria-label="Experiment detail">
-      <p class="section-label">Judge model swap &middot; decided</p>
-      <h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">Judge model swap</h2>
-      <p>20 past code reviews replayed against both candidates. qwen3-coder agreed with the human decision in 19 of 20; qwen3-32b in 15 of 20.</p>
-      <div class="role-row"><h3>Candidates</h3><span class="role-row__meta">qwen3-coder 32B vs qwen3 32B (general)</span></div>
-      <div class="role-row"><h3>Agreement with human</h3><span class="role-row__meta">19/20 vs 15/20</span></div>
-      <div class="role-row" style="border-bottom:none"><h3>Decision</h3><span class="role-row__meta">qwen3-coder pinned for both judges &middot; by Zsolt</span></div>
-      <p class="side-note" style="margin-top: var(--space-4)">Recorded as the Oct 20 change in <a href="s9-models-and-policy.html">Models &amp; policy</a>.</p>
-    </section>
+    <section class="card" aria-label="Experiment detail" id="s17-detail"></section>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s17-bench.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s17-bench"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  function pill(kind, glyph, word) {
+    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
+      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  }
+
+  document.getElementById("s17-experiments-list").innerHTML = data.experiments.map(function (e) {
+    return '<tr><td><strong>' + escapeHtml(e.name) + '</strong></td><td>' + escapeHtml(e.role) + '</td><td>' +
+      escapeHtml(e.candidates) + '</td><td>' + pill(e.statusKind, e.statusGlyph, e.statusWord) + '</td></tr>';
+  }).join("");
+
+  var d = data.detail;
+  document.getElementById("s17-detail").innerHTML =
+    '<p class="section-label">' + escapeHtml(d.name) + ' &middot; ' + escapeHtml(d.statusLabel) + '</p>' +
+    '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
+    '<p>' + escapeHtml(d.summary) + '</p>' +
+    d.rows.map(function (r, i) {
+      var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
+      return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+    }).join("") +
+    '<p class="side-note" style="margin-top: var(--space-4)">' + escapeHtml(d.sideNotePrefix) +
+    '<a href="' + d.sideNoteHref + '">' + escapeHtml(d.sideNoteLinkText) + '</a>.</p>';
+})();
+</script>
 </body>
 </html>

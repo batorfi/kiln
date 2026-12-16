@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -51,93 +51,81 @@
 <main class="content">
   <div class="page-header">
     <div>
-      <p class="breadcrumb"><a href="s20-records.html">Record</a> &rsaquo; billing</p>
-      <h1>Invoice retries — merged 21 October</h1>
-      <p class="page-header__subtext">Rebuilt from the record alone. Every decision names who made it.</p>
+      <p class="breadcrumb" id="s5-breadcrumb"></p>
+      <h1 id="s5-headline"></h1>
+      <p class="page-header__subtext" id="s5-subtext"></p>
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
       <button class="button button--primary" type="button">Feed KILN</button>
       <div style="display:flex; gap: var(--space-2); align-items:center">
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Merged</span>
-        <span class="chip">hybrid</span>
+        <span id="s5-status"></span>
+        <span class="chip" id="s5-run-chip"></span>
       </div>
     </div>
   </div>
 
-  <div class="totals-row">
-    <div class="card"><p class="big-stat__value">2 d 3 h</p><p class="big-stat__label">from admission to merge</p></div>
-    <div class="card"><p class="big-stat__value">14 h 40 min</p><p class="big-stat__label">machine time &middot; 22 swaps</p></div>
-    <div class="card"><p class="big-stat__value">$3.20</p><p class="big-stat__label">of $10.00 budget</p></div>
-    <div class="card"><p class="big-stat__value">5 h 05 min</p><p class="big-stat__label">waiting on humans</p></div>
-  </div>
+  <div class="totals-row" id="s5-totals"></div>
 
   <div class="columns">
     <section class="card" aria-label="Gates">
       <p class="section-label">Gates</p>
-
-      <div class="record-gate">
-        <div class="record-gate__top"><h3>Roadmap</h3><span class="record-gate__decider">Zsolt</span></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Decided by a human</span>
-        <p class="record-gate__detail">admitted version 2, feature 3 of 5</p>
-      </div>
-
-      <div class="record-gate">
-        <div class="record-gate__top"><h3>Architecture</h3><span class="record-gate__decider">Zsolt</span></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Decided by a human</span>
-        <p class="record-gate__detail">approved after 1 revise: &ldquo;keep retries in one module&rdquo;</p>
-      </div>
-
-      <div class="record-gate">
-        <div class="record-gate__top"><h3>Specification</h3><span class="record-gate__decider">Delegation (Zsolt)</span></div>
-        <span class="status-pill status-pill--delegated"><span class="status-pill__glyph" aria-hidden="true">&#9670;</span> Passed under delegation</span>
-        <p class="record-gate__detail">armed Tue 09:12; no objection</p>
-      </div>
-
-      <div class="record-gate">
-        <div class="record-gate__top"><h3>Implementation</h3><span class="record-gate__decider">Zsolt</span></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Decided by a human</span>
-        <p class="record-gate__detail">approved</p>
-      </div>
-
-      <div class="record-gate">
-        <div class="record-gate__top"><h3>Code review</h3><span class="record-gate__decider">Zsolt</span></div>
-        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Decided by a human</span>
-        <p class="record-gate__detail">2 rounds; objection: &ldquo;limit not a setting&rdquo; &rarr; fixed</p>
-      </div>
-
-      <div class="record-gate" style="margin-bottom:0">
-        <div class="record-gate__top"><h3>UI review</h3><span class="record-gate__decider">Not applicable</span></div>
-        <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> Not applicable</span>
-        <p class="record-gate__detail">no interface change recorded</p>
-      </div>
+      <div id="s5-gates"></div>
     </section>
 
     <div style="display:flex; flex-direction:column; gap: var(--space-4)">
       <section class="card" aria-label="What left the machine">
         <p class="section-label">What left the machine</p>
-        <ul class="timeline timeline--inline" style="margin:0">
-          <li><strong>11:20</strong><span>writer &middot; cloud model &middot; 2 KB &middot; rule hybrid-1</span></li>
-          <li><strong>11:52</strong><span>writer &middot; cloud model &middot; 3 KB &middot; rule hybrid-1</span></li>
-          <li><strong>14:03</strong><span>request blocked by local-only rule</span></li>
-        </ul>
-        <p class="note-ok">Secrets scan: clean</p>
-        <p>1 request blocked by policy</p>
+        <ul class="timeline timeline--inline" style="margin:0" id="s5-left-machine"></ul>
+        <p class="note-ok" id="s5-secrets-note"></p>
+        <p id="s5-blocked-note"></p>
       </section>
 
       <section class="card" aria-label="Steps">
         <p class="section-label">Steps</p>
-        <div class="stack-list">
-          <div><h4>Planner</h4><p>local &middot; gemma-3 &middot; 3 steps &middot; 12 min</p></div>
-          <div><h4>Writer</h4><p>cloud &middot; claude &middot; 9 steps &middot; 4 h 10 min</p></div>
-          <div><h4>Code reviewer</h4><p>local &middot; qwen3 &middot; judge &middot; strongest model</p></div>
-          <div><h4>Verifier</h4><p>local &middot; qwen3 &middot; judge &middot; strongest model</p></div>
-        </div>
-        <p class="note-ok">Judges ran on a different family than the author.</p>
+        <div class="stack-list" id="s5-steps"></div>
+        <p class="note-ok" id="s5-judge-note"></p>
       </section>
     </div>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s5-feature-record.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s5-feature-record"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s5-breadcrumb").innerHTML = '<a href="s20-records.html">Record</a> &rsaquo; ' + escapeHtml(data.factoryName);
+  document.getElementById("s5-headline").textContent = data.headline;
+  document.getElementById("s5-subtext").textContent = data.subtext;
+  document.getElementById("s5-status").outerHTML = statusPill(data.status.kind, data.status.glyph, data.status.word);
+  document.getElementById("s5-run-chip").textContent = data.runChip;
+
+  document.getElementById("s5-totals").innerHTML = data.totals.map(function (t) {
+    return '<div class="card"><p class="big-stat__value">' + escapeHtml(t.value) + '</p><p class="big-stat__label">' + escapeHtml(t.label) + '</p></div>';
+  }).join("");
+
+  document.getElementById("s5-gates").innerHTML = data.gates.map(function (g, i) {
+    return '<div class="record-gate"' + (i === data.gates.length - 1 ? ' style="margin-bottom:0"' : '') + '>' +
+      '<div class="record-gate__top"><h3>' + escapeHtml(g.name) + '</h3><span class="record-gate__decider">' + escapeHtml(g.decider) + '</span></div>' +
+      statusPill(g.statusKind, g.statusGlyph, g.statusWord) +
+      '<p class="record-gate__detail">' + escapeHtml(g.detail) + '</p></div>';
+  }).join("");
+
+  document.getElementById("s5-left-machine").innerHTML = data.leftMachine.map(function (l) {
+    return '<li><strong>' + escapeHtml(l.time) + '</strong><span>' + escapeHtml(l.detail) + '</span></li>';
+  }).join("");
+  document.getElementById("s5-secrets-note").textContent = data.secretsNote;
+  document.getElementById("s5-blocked-note").textContent = data.blockedNote;
+
+  document.getElementById("s5-steps").innerHTML = data.steps.map(function (s) {
+    return '<div><h4>' + escapeHtml(s.name) + '</h4><p>' + escapeHtml(s.detail) + '</p></div>';
+  }).join("");
+  document.getElementById("s5-judge-note").textContent = data.judgeNote;
+})();
+</script>
 </body>
 </html>

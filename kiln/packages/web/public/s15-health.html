@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -61,21 +61,32 @@
   <div class="columns">
     <section class="card" aria-label="Checks">
       <p class="section-label">Checks</p>
-      <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> passing</span><span>Disk space &middot; 120 GB free</span></div>
-      <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> passing</span><span>Model server reachable &middot; Ollama</span></div>
-      <div class="found-row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> passing</span><span>Git worktree clean &middot; orders-api</span></div>
-      <div class="found-row"><span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> degraded</span><span>Git worktree &middot; billing &middot; 1 step redone on last recovery</span></div>
-      <div class="found-row"><span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> failing</span><span>Secrets scanner &middot; binary not found on PATH</span></div>
+      <div id="s15-checks-list"></div>
     </section>
 
     <section class="card" aria-label="Recovery state">
       <p class="section-label">Recovery state</p>
-      <p style="margin:0">Last crash recovery: Saturday 02:16. 3 steps resumed from their last committed point; 2 gates stayed exactly where they were.</p>
+      <p style="margin:0" id="s15-recovery-summary">Last crash recovery: Saturday 02:16. 3 steps resumed from their last committed point; 2 gates stayed exactly where they were.</p>
       <p class="side-note" style="margin-top: var(--space-4)">See the full account on <a href="s3-coming-back.html">Coming back</a>.</p>
     </section>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s15-health.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s15-health"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s15-checks-list").innerHTML = data.checks.map(function (c) {
+    return '<div class="found-row">' + statusPill(c.kind, c.glyph, c.word) + '<span>' + escapeHtml(c.detail) + '</span></div>';
+  }).join("");
+
+  document.getElementById("s15-recovery-summary").textContent = data.recoverySummary;
+})();
+</script>
 </body>
 </html>

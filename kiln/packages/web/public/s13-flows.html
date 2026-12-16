@@ -21,8 +21,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
@@ -33,7 +33,7 @@
   </ul>
 
   <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list">
+  <ul class="nav-rail__list" id="frame-factories-list">
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
     <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
@@ -42,8 +42,8 @@
   <div class="nav-rail__spacer"></div>
   <div class="nav-rail__host">
     <strong>This machine</strong>
-    memory 41 of 64 GB in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
   </div>
 </nav>
 
@@ -62,35 +62,46 @@
     <section class="card" aria-label="Flows list">
       <table class="list-table">
         <thead><tr><th>Flow</th><th>Gates</th><th>Applies when</th><th>Kind</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Full flow</strong></td><td>12</td><td>touches the interface</td><td>built-in</td></tr>
-          <tr><td><strong>No-UI flow</strong></td><td>10</td><td>no interface change</td><td>built-in</td></tr>
-          <tr><td><strong>Hotfix flow</strong></td><td>5</td><td>patch to a merged feature</td><td>built-in</td></tr>
-          <tr><td><strong>Docs-only flow</strong></td><td>3</td><td>touches only docs/</td><td>custom &middot; orders-api</td></tr>
-        </tbody>
+        <tbody id="s13-flows-list"></tbody>
       </table>
     </section>
 
     <section class="card" aria-label="Flow detail">
-      <p class="section-label">No-UI flow</p>
-      <p style="margin:0 0 var(--space-4)">Used when a change has no interface change recorded. UI review is skipped and shown as Not applicable — never hidden.</p>
-      <ul class="gate-track gate-track--compact">
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Roadmap</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Concept</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Arch.</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Spec</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Plan</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Build</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Review</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true">&ndash;</span><span class="gate-track__label">UI (n/a)</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Verify</span></li>
-        <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Merge</span></li>
-      </ul>
+      <p class="section-label" id="s13-detail-name">No-UI flow</p>
+      <p style="margin:0 0 var(--space-4)" id="s13-detail-description">Used when a change has no interface change recorded. UI review is skipped and shown as Not applicable — never hidden.</p>
+      <ul class="gate-track gate-track--compact" id="s13-detail-gates"></ul>
       <p class="side-note" style="margin-top: var(--space-5)">Built-in flows cannot be edited. To change gate order for a factory, propose a custom flow.</p>
     </section>
   </div>
 </main>
 
 </div>
+
+<script src="data/shared.js"></script>
+<script src="data/s13-flows.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s13-flows"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s13-flows-list").innerHTML = data.flows.map(function (f) {
+    return "<tr><td><strong>" + escapeHtml(f.name) + "</strong></td><td>" + f.gateCount +
+      "</td><td>" + escapeHtml(f.appliesWhen) + "</td><td>" + escapeHtml(f.kind) + "</td></tr>";
+  }).join("");
+
+  function gateDot(state) {
+    if (state === "ok") return '<span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">✓</span>';
+    if (state === "na") return '<span class="gate-track__dot" aria-hidden="true">–</span>';
+    return '<span class="gate-track__dot" aria-hidden="true"></span>';
+  }
+
+  var d = data.detail;
+  document.getElementById("s13-detail-name").textContent = d.name;
+  document.getElementById("s13-detail-description").textContent = d.description;
+  document.getElementById("s13-detail-gates").innerHTML = d.gates.map(function (g) {
+    return '<li class="gate-track__item">' + gateDot(g.state) + '<span class="gate-track__label">' + escapeHtml(g.label) + '</span></li>';
+  }).join("");
+})();
+</script>
 </body>
 </html>
