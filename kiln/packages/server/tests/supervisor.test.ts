@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { StoreOwned } from "#durable/types.ts";
 import { connect } from "#server/supervisor/channel/client.ts";
 import { startSupervisor, type Supervisor } from "#server/supervisor/supervisor.ts";
+import { WorkshopStore } from "#workshop/store.ts";
 
 type FakeCall = { url: string; init?: RequestInit };
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
@@ -63,5 +64,19 @@ test("a second supervisor on the SAME host dir is refused — one supervisor per
       await assert.rejects(() => startSupervisor({ hostDir, repoRoot, budgetBytes: 1_000_000 }), StoreOwned);
     } finally {
       await first?.close();
+    }
+    // r27 (US2, quickstart.md §2): the refusal itself is surfaced as telemetry — a real, critical,
+    // never-snoozable broken-guarantee signal, never a second, independent detection of an already-prevented race.
+    const store = new WorkshopStore(hostDir);
+    try {
+      const open = store.listSignals();
+      assert.equal(open.length, 1);
+      assert.equal(open[0]!.domain, "record");
+      assert.equal(open[0]!.conditionKey, "two-store-owners");
+      assert.equal(open[0]!.severity, "critical");
+      assert.equal(open[0]!.brokenGuarantee, true);
+      assert.throws(() => store.snoozeSignal(open[0]!.id, Date.now() + 60_000, Date.now()));
+    } finally {
+      store.close();
     }
   }));

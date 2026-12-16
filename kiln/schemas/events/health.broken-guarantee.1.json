@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:health.broken-guarantee/1",
+ "additionalProperties": false,
+ "properties": {
+  "condition": {
+   "enum": [
+    "gate-settled-without-move",
+    "judge-off-strongest",
+    "disallowed-egress",
+    "non-identical-rebuild",
+    "two-store-owners",
+    "model-outside-residency"
+   ],
+   "type": "string"
+  },
+  "directorAction": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "evidence": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "condition",
+  "evidence",
+  "directorAction"
+ ],
+ "title": "health.broken-guarantee (version 1)",
+ "type": "object"
+}

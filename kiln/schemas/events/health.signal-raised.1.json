@@ -1,0 +1,97 @@
+{
+ "$id": "kiln:event:health.signal-raised/1",
+ "additionalProperties": false,
+ "properties": {
+  "brokenGuarantee": {
+   "type": "boolean"
+  },
+  "clearsWhen": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "conditionKey": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "directorAction": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "domain": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "evidence": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "headline": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "id": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "likelyCause": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "severity": {
+   "enum": [
+    "critical",
+    "warning",
+    "info"
+   ],
+   "type": "string"
+  },
+  "since": {
+   "type": "integer"
+  },
+  "subject": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "suggestedAction": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "whyItMatters": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "id",
+  "domain",
+  "conditionKey",
+  "headline",
+  "subject",
+  "severity",
+  "since",
+  "whyItMatters",
+  "evidence",
+  "clearsWhen",
+  "brokenGuarantee"
+ ],
+ "title": "health.signal-raised (version 1)",
+ "type": "object"
+}

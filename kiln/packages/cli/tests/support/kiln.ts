@@ -61,9 +61,11 @@ export function startKilnOwner(store: string, env: Record<string, string | undef
   return { proc, pid: proc.pid!, stdout: () => out, stderr: () => err, exited, ready, kill: (s = "SIGKILL") => void proc.kill(s) };
 }
 
-/** `kiln workshop start --host-dir <dir> --repo-root <dir>` as a child — r25's own analogue of `startKilnOwner`. */
-export function startKilnWorkshop(hostDir: string, repoRoot: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000): KilnOwner {
-  const args = [MAIN, "workshop", "start", "--host-dir", hostDir, "--repo-root", repoRoot];
+/** `kiln workshop start --host-dir <dir> --repo-root <dir>` as a child — r25's own analogue of `startKilnOwner`.
+ * `extraArgs` (r27) lets a caller pass e.g. `--config-dir <dir>` so a test's own `health.yaml` can override the
+ * watcher's default 30s tick — never a real wait that long in a test. */
+export function startKilnWorkshop(hostDir: string, repoRoot: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, extraArgs: string[] = []): KilnOwner {
+  const args = [MAIN, "workshop", "start", "--host-dir", hostDir, "--repo-root", repoRoot, ...extraArgs];
   const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";

@@ -69,14 +69,14 @@ path at all.
   subject: string,      // the factory, store, or feature the condition concerns
   data: {
     condition: "gate-settled-without-move" | "judge-off-strongest" | "disallowed-egress"
-             | "non-identical-rebuild" | "two-store-owners",
+             | "non-identical-rebuild" | "two-store-owners" | "model-outside-residency",
     evidence: JSON,
     directorAction: string | null,  // what the director's own fail-closed check did, and by which rule (FR-014)
   },
 }
 ```
 
-The five `condition` values are exactly `spec.md` FR-010's own list, in the same order.
+The six `condition` values are exactly `spec.md` FR-010's own list, in the same order (the 6th, `model-outside-residency`, added during implementation — see FR-010's own note).
 
 ## 5. Diagnostic bundle (local file, produced on request, never stored server-side)
 

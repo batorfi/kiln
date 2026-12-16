@@ -40,6 +40,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r25 (HOST-1/LANE-4/WORK-6): `kiln workshop start|register|retire|list` — the supervisor process and its
   // own channel, same reasoning as owner/gate/feature above.
   if (command === "workshop") return import("./workshop-commands.ts").then((m) => m.workshopCommand(rest[0], rest.slice(1)));
+  // r27 (contracts/kiln-health-cli.md, research.md R7): `kiln health [ack|snooze]` — reads/writes the
+  // workshop's own `WorkshopStore` directly, same reasoning as workshop above.
+  if (command === "health") return import("./health-commands.ts").then((m) => m.healthCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
   if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));

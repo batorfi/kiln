@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:health.watcher-heartbeat/1",
+ "additionalProperties": false,
+ "properties": {
+  "component": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "component"
+ ],
+ "title": "health.watcher-heartbeat (version 1)",
+ "type": "object"
+}

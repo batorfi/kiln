@@ -122,3 +122,40 @@ test("once the mismatch is gone, the following acquire succeeds normally — rec
     await api.acquire(1, { model: "m1", cause: "unit:1" }); // the SAME step retries: fakeResidency's reconcile() only fires once
     assert.deepEqual(calls, [{ op: "load", model: "m1" }]);
   }, BROKEN_ONCE));
+
+// ── r27 OBS-5: the SAME reconcile() mismatch also reports through the health port, before the LaneError throws ──
+
+test("a broken guarantee reports through services.health, by the 6th condition, before the acquire's own throw", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k27lane-health-"));
+  const store = join(dir, "s");
+  const { residency } = fakeResidency(BROKEN_ONCE);
+  const reports: unknown[] = [];
+  const lane = createLane({ residency, budgetBytes: 1_000_000 });
+  const factory = await openFactory({
+    store,
+    lane: lane.api,
+    tasks: lane.kinds,
+    health: { shouldHold: () => null, reportBrokenGuarantee: (d) => reports.push(d) },
+  });
+  try {
+    await factory.ready;
+    await assert.rejects(lane.api.acquire(1, { model: "m1", cause: "unit:1" }));
+    assert.equal(reports.length, 1);
+    assert.deepEqual(reports[0], {
+      condition: "model-outside-residency",
+      subject: "model:bypassed-model",
+      headline: 'Ollama is running "bypassed-model" outside KILN\'s residency path',
+      whyItMatters: 'Ollama reports "bypassed-model" resident, but the residency manager never asked for it',
+      evidence: { model: "bypassed-model", detail: 'Ollama reports "bypassed-model" resident, but the residency manager never asked for it' },
+      directorAction: null,
+    });
+  } finally {
+    await factory.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with no health port, the SAME broken guarantee still refuses the acquire — the report is simply never recorded", () =>
+  withResidentLane(async ({ api }) => {
+    await assert.rejects(api.acquire(1, { model: "m1", cause: "unit:1" }), (e: Error) => e.message.includes("broken guarantee"));
+  }, BROKEN_ONCE));

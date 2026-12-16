@@ -14,6 +14,12 @@
 // configuration in which a provider could reach this far and still require egress. Not implemented as a
 // check that could never trigger (no dead code) — documented here instead, same honest-scoping discipline
 // as T037's own finding (tasks.md).
+//
+// r27 (research.md R5 condition 3, OBS-5): Health's own side of "disallowed-egress" is already generic and
+// ready — `server/src/health/broken-guarantee.ts`'s `raiseBrokenGuarantee` already accepts this condition,
+// tested (`broken-guarantee.test.ts`). WHEN a future row makes a provider's own egress reachable past the
+// `policy` port's check, that call site raises it the SAME way `supervisor.ts` already raises
+// `two-store-owners` — no new Health-side work, only a new caller.
 import { Refuse, runCommand } from "../commands.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";

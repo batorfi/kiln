@@ -57,6 +57,33 @@ export interface ModelEntry {
   file: string;
 }
 
+/** r27 (research.md R8, data-model.md §6): `kiln.config/health.yaml`'s own rule — `action` is checked against a
+ * closed set (`schema.ts`) that never accepts anything but "pause"/"hold" (FR-027). */
+export interface HealthRuleFile {
+  name: unknown;
+  when: unknown;
+  action: unknown;
+}
+
+/** r27 (research.md R8): `kiln.config/health.yaml`, entirely optional — absent means every default applies
+ * (research.md R6) and no pause-only rule is configured. `severity` is deliberately NOT a field here: FR-011
+ * forbids configuring a broken-guarantee signal's severity, so there is no key for `schema.ts` to refuse —
+ * the refusal is "this key does not exist", the same closed-shape discipline every other config file uses. */
+export interface HealthConfigFile {
+  rules: unknown;
+  /** research.md R6's four implementation defaults, each individually overridable (FR-003); absent means the
+   * shipped default applies. Left as `unknown` here — `schema.ts` is the one place that checks each is really a
+   * positive number before anything downstream trusts it. */
+  tickIntervalMs: unknown;
+  stillLearningBelow: unknown;
+  farOutsideDeviations: unknown;
+  unknownSinceMissedTicks: unknown;
+  file: string;
+  /** The parsed YAML mapping, in full — `schema.ts` scans it for a key that would attempt to configure a
+   * broken-guarantee signal's severity (FR-011), which has no field of its own here to accept (Edge Cases). */
+  raw: Record<string, unknown>;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
@@ -64,6 +91,8 @@ export interface ParsedConfig {
   providers: Map<string, ProviderFile>;
   models: Map<string, ModelEntry>;
   modelsFile: string;
+  /** r27: absent when `kiln.config/health.yaml` does not exist (every default applies, research.md R6). */
+  health?: HealthConfigFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -164,6 +193,24 @@ function readTiers(dir: string): { tiers: Record<string, unknown>; file: string 
   return { tiers: parsed as Record<string, unknown>, file: rel };
 }
 
+function readHealth(dir: string): HealthConfigFile | undefined {
+  const rel = "health.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  return {
+    rules: p.rules ?? [],
+    tickIntervalMs: p.tick_interval_ms,
+    stillLearningBelow: p.still_learning_below,
+    farOutsideDeviations: p.far_outside_deviations,
+    unknownSinceMissedTicks: p.unknown_since_missed_ticks,
+    file: rel,
+    raw: p,
+  };
+}
+
 /** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
@@ -171,5 +218,6 @@ export function readConfig(dir: string): ParsedConfig {
   const { tiers, file: tiersFile } = readTiers(dir);
   const providers = readProviders(dir);
   const { models, file: modelsFile } = readModels(dir);
-  return { roles, tiers, tiersFile, providers, models, modelsFile };
+  const health = readHealth(dir);
+  return { roles, tiers, tiersFile, providers, models, modelsFile, health };
 }
