@@ -204,6 +204,9 @@ code, .mono { font-family: var(--font-mono); }
 .timeline li:last-child { border-bottom: none; }
 .timeline strong { display: block; font-size: 0.95rem; margin-bottom: 2px; }
 .timeline span { font-size: 0.85rem; color: var(--color-text-muted); }
+.timeline--inline li { display: flex; gap: var(--space-4); align-items: baseline; padding: var(--space-2) 0; }
+.timeline--inline strong { font-family: var(--font-mono); font-weight: 400; font-size: 0.85rem; color: var(--color-text-muted); min-width: 7em; margin: 0; flex: none; }
+.timeline--inline span { font-size: 0.9rem; color: var(--color-text-primary); }
 
 /* factory-card + progress dots */
 .factory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
@@ -255,6 +258,33 @@ code, .mono { font-family: var(--font-mono); }
 /* breadcrumb (page-header eyebrow with levels) */
 .breadcrumb { font-size: 0.82rem; color: var(--color-text-muted); margin: 0 0 var(--space-2); }
 .breadcrumb a { color: var(--color-text-muted); text-decoration: none; }
+
+/* inline-message status variants beyond --info */
+.inline-message--ok { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); }
+
+/* recovery stat row (3-up), used by S3's Recovery region */
+.recovery-panel__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-1); }
+.stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-3); }
+.stat-card { background: var(--color-surface-sunken); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: var(--space-4); }
+.stat-card__label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); margin: 0 0 var(--space-2); font-weight: 600; }
+.stat-card__value { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; margin: 0 0 var(--space-2); }
+.stat-card__detail { font-size: 0.85rem; color: var(--color-text-secondary); margin: 0; }
+
+/* divided list (By factory rows, each with a headline + meta lines) */
+.divided-list { display: flex; flex-direction: column; }
+.divided-list > div { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); }
+.divided-list > div:last-child { border-bottom: none; }
+.divided-list h3 { margin: 0 0 2px; font-family: var(--font-sans); font-size: 1rem; }
+.divided-list p { margin: 0; font-size: 0.88rem; color: var(--color-text-secondary); }
+.divided-list p.muted { color: var(--color-text-muted); }
+
+/* numbered list (What needs you now, ranked by what it blocks then wait time) */
+.numbered-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.numbered-item { display: flex; gap: var(--space-3); align-items: flex-start; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.numbered-item__index { font-family: var(--font-display); font-weight: 700; color: var(--color-text-muted); min-width: 1em; }
+.numbered-item__body strong { display: block; font-size: 0.95rem; }
+.numbered-item__body span { font-size: 0.82rem; color: var(--color-text-muted); }
+.list-note { font-size: 0.82rem; color: var(--color-text-muted); margin: var(--space-2) 0 0; }
 
 /* table, used by list+detail pattern P1 screens (S12-S18) */
 table.list-table { border-collapse: collapse; width: 100%; }

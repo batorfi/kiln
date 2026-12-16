@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Coming back</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S3 Coming back — R1 Page header · R2 Recovery · R3 Nothing was approved · R4 By factory · R5 What needs you now · R6 Timeline -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb"><a href="s1-workshop-overview.html">Workshop</a> &rsaquo; Coming back</p>
+      <h1>Welcome back — here is what happened while you were away</h1>
+      <p class="page-header__subtext">You left Friday 17:40 and are back Monday 08:12.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <section class="card" aria-label="Recovery">
+    <div class="recovery-panel__top">
+      <p class="section-label" style="margin:0">Recovery</p>
+      <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Recovered after a crash</span>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card">
+        <p class="stat-card__label">In flight</p>
+        <p class="stat-card__value">3 steps</p>
+        <p class="stat-card__detail">were running when the machine stopped, Saturday 02:14</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Resumed</p>
+        <p class="stat-card__value">3 steps</p>
+        <p class="stat-card__detail">restarted from their last committed point at 02:16</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Kept waiting</p>
+        <p class="stat-card__value">2 gates</p>
+        <p class="stat-card__detail">stayed exactly where they were — unchanged</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="inline-message inline-message--ok" style="margin-top: var(--space-4)">
+    <strong><span aria-hidden="true">✓</span> Nothing was approved</strong>
+    <span>by the restart. Every gate that was waiting is still waiting for you.</span>
+  </div>
+
+  <div class="columns" style="margin-top: var(--space-6)">
+    <section class="card" aria-label="By factory">
+      <p class="section-label">By factory</p>
+      <div class="divided-list">
+        <div>
+          <h3>orders-api</h3>
+          <p>worked 9 h 20 min</p>
+          <p class="muted">delegated passes: 0 · 4 steps done · $0.00</p>
+        </div>
+        <div>
+          <h3>billing</h3>
+          <p>worked 6 h 05 min</p>
+          <p class="muted">recovered once · 1 step redone · $1.84 cloud</p>
+        </div>
+        <div>
+          <h3>mobile</h3>
+          <p>idle</p>
+          <p class="muted">nothing started</p>
+        </div>
+        <div>
+          <h3>Blocked requests</h3>
+          <p>billing tried a cloud model on invoices/ — refused by the local-only rule. Named, not smoothed over.</p>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" aria-label="What needs you now">
+        <p class="section-label">What needs you now</p>
+        <div class="numbered-list">
+          <div class="numbered-item">
+            <span class="numbered-item__index">1</span>
+            <span class="numbered-item__body"><strong>Code review &middot; billing</strong><span>judged, waited longest</span></span>
+          </div>
+          <div class="numbered-item">
+            <span class="numbered-item__index">2</span>
+            <span class="numbered-item__body"><strong>Roadmap gate &middot; orders-api</strong><span>waiting 40 min</span></span>
+          </div>
+          <div class="numbered-item">
+            <span class="numbered-item__index">3</span>
+            <span class="numbered-item__body"><strong>Policy stop &middot; billing</strong><span>one step held</span></span>
+          </div>
+        </div>
+        <p class="list-note">Suggested order. Your choice; waiting decides nothing.</p>
+      </section>
+
+      <section class="card" aria-label="Timeline" style="margin-top: var(--space-4)">
+        <p class="section-label">Timeline</p>
+        <ul class="timeline timeline--inline">
+          <li><strong>Sat 02:14</strong><span>Machine stopped; 3 steps in flight</span></li>
+          <li><strong>Sat 02:16</strong><span>Resumed from last committed step</span></li>
+          <li><strong>Sun 11:05</strong><span>Delegation ended in orders-api (objection)</span></li>
+          <li><strong>Mon 08:12</strong><span>You returned</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+</body>
+</html>
