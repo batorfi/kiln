@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Models &amp; policy</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html" aria-current="page">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S9 Models & policy — R1 Page header · R2 Where things run · R3 Roles and models · R4 Budgets and spend · R5 Model catalog and checks · R6 Changes -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Models &amp; policy</p>
+      <h1>Where your models run, and what may leave</h1>
+      <p class="page-header__subtext">Set per factory. Enforced — not advice.</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="columns" style="grid-template-columns: 1fr 1fr">
+    <section class="card" aria-label="Where things run">
+      <p class="section-label">Where things run</p>
+      <div class="run-item"><h3>orders-api</h3><p>local-only &middot; nothing leaves</p></div>
+      <div class="run-item"><h3>billing</h3><p>hybrid &middot; writer may use a cloud model, not for invoices/</p></div>
+      <div class="run-item"><h3>mobile</h3><p>local-only &middot; nothing leaves</p></div>
+      <p class="danger-text">Requests blocked so far: 3</p>
+    </section>
+
+    <section class="card" aria-label="Roles and models">
+      <p class="section-label">Roles and models</p>
+      <div class="role-row"><h3>Planner</h3><span class="role-row__meta">gemma-3 &middot; local</span></div>
+      <div class="role-row"><h3>Writer</h3><span class="role-row__meta">claude &middot; cloud (billing) / qwen3 &middot; local</span></div>
+      <div class="role-row"><h3>Code reviewer &middot; judge</h3><span class="role-row__meta">qwen3-coder &middot; local &middot; strongest</span></div>
+      <div class="role-row"><h3>Verifier &middot; judge</h3><span class="role-row__meta">qwen3-coder &middot; local &middot; strongest</span></div>
+      <div class="policy-note">
+        <span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> Refused: a weaker judge</span>
+        <p>Judges are pinned to the strongest model.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="columns" style="grid-template-columns: 1fr 1fr; margin-top: var(--space-6)">
+    <section class="card" aria-label="Budgets and spend">
+      <p class="section-label">Budgets and spend</p>
+      <div class="budget-row">
+        <div class="budget-row__top"><h3>orders-api</h3><span>$0.00 of $5.00</span></div>
+        <div class="budget-bar"><div class="budget-bar__fill" style="width:1%"></div></div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-row__top"><h3>billing</h3><span>$3.20 of $10.00</span></div>
+        <div class="budget-bar"><div class="budget-bar__fill" style="width:32%"></div></div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-row__top"><h3>mobile</h3><span>$0.00 of $5.00</span></div>
+        <div class="budget-bar"><div class="budget-bar__fill" style="width:1%"></div></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Model catalog and checks">
+      <p class="section-label">Model catalog and checks</p>
+      <div class="catalog-row">
+        <div><h3>gemma-3 12B</h3><p>fits &middot; 9 GB &middot; reads images</p></div>
+        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> checked</span>
+      </div>
+      <div class="catalog-row">
+        <div><h3>qwen3-coder 32B</h3><p>fits &middot; 21 GB &middot; text only</p></div>
+        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> checked</span>
+      </div>
+      <div class="catalog-row">
+        <div><h3>claude (cloud)</h3><p>policy: hybrid only</p></div>
+        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> by policy</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="Changes" style="margin-top: var(--space-6)">
+    <p class="section-label">Changes</p>
+    <div class="change-row">
+      <span class="change-row__time">Oct 24 16:40</span>
+      <div><h3>billing egress rule</h3><p>invoices/ blocked &rarr; blocked (unchanged), writer allowed cloud &middot; by Zsolt</p></div>
+    </div>
+    <div class="change-row">
+      <span class="change-row__time">Oct 23 09:10</span>
+      <div><h3>billing budget</h3><p>$5.00 &rarr; $10.00 &middot; by Zsolt</p></div>
+    </div>
+    <div class="change-row">
+      <span class="change-row__time">Oct 20 11:02</span>
+      <div><h3>judge model</h3><p>qwen3-coder pinned for both judges &middot; by Zsolt</p></div>
+    </div>
+  </section>
+</main>
+
+</div>
+</body>
+</html>

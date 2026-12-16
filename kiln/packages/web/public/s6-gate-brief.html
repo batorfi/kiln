@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — billing — Is the retry change ready to merge? — Gate brief</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html" aria-current="page">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S6 Gate brief — R1 Orientation · R2 The decision · R3 The work · R4 The yardstick · R5 The evidence · R6 Risks and open issues · R7 Provenance · R8 History · R9 The options · R10 Other actions -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">billing &rsaquo; Invoice retries</p>
+      <h1>Is the retry change ready to merge?</h1>
+      <p class="page-header__subtext">Code review &middot; judged &middot; round 1 &middot; waited 2 h &middot; decided so far by Zsolt</p>
+    </div>
+    <div style="display:flex; gap: var(--space-2); align-items:center">
+      <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Waiting for you</span>
+      <span class="chip">hybrid</span>
+    </div>
+  </div>
+
+  <section class="card" aria-label="Gates for this feature">
+    <ul class="gate-track">
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Roadmap</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Concept</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Arch.</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Exp.</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Spec</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Plan</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot gate-track__dot--ok" aria-hidden="true">&#10003;</span><span class="gate-track__label">Build</span></li>
+      <li class="gate-track__item gate-track__item--current"><span class="gate-track__dot gate-track__dot--wait" aria-hidden="true">&#9679;</span><span class="gate-track__label">Review</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">UI</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Verify</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Docs</span></li>
+      <li class="gate-track__item"><span class="gate-track__dot" aria-hidden="true"></span><span class="gate-track__label">Merge</span></li>
+    </ul>
+  </section>
+
+  <div class="columns" style="margin-top: var(--space-6)">
+    <div>
+      <section class="card brief-region" aria-label="The decision">
+        <p class="section-label">The decision</p>
+        <p>Approving commits the change to the Documentation gate. It does not commit to merging. At stake if wrong: a retry limit that cannot be configured.</p>
+      </section>
+
+      <section class="card brief-region" aria-label="The work">
+        <p class="section-label">The work</p>
+        <p>Retry limits are now read from settings instead of a constant. 14 files changed; the default stays 3.</p>
+        <div class="terminal">
+          <div class="terminal__del">- const RETRY_LIMIT = 3;</div>
+          <div class="terminal__add">+ const limit = settings.get('retries.limit', 3);</div>
+          <div class="terminal__file">src/retry.ts:41</div>
+        </div>
+      </section>
+
+      <section class="card brief-region" aria-label="The yardstick">
+        <p class="section-label">The yardstick</p>
+        <p>Specification v2 (approved 9 Oct) &middot; Constitution 2.1.0, Principle VI &middot; Charter pinned 0.1.0 &middot; Knowledge: retry policy page, cited.</p>
+      </section>
+
+      <section class="card brief-region" aria-label="The evidence">
+        <p class="section-label">The evidence</p>
+        <div class="brief-region__chips">
+          <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> 2 findings &middot; none blocking</span>
+          <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> 128 passed</span>
+        </div>
+        <p>Judge: retry limit validated on save is untested in one path. Staging checkout flow could not run on this machine — shown as missing, not passed.</p>
+      </section>
+
+      <section class="card brief-region" aria-label="Risks and open issues" style="margin-bottom:0">
+        <p class="section-label">Risks and open issues</p>
+        <p>Overlap with Anna's factory on shared/config.ts &middot; no staging evidence</p>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-label="Your options">
+        <p class="section-label">Your options</p>
+        <p class="side-note">No move is selected. You decide as Zsolt.</p>
+        <div class="option-list">
+          <button class="option-card" type="button"><strong>Approve</strong><span>moves to Documentation</span></button>
+          <button class="option-card" type="button"><strong>Revise</strong><span>your note goes back to the same author</span></button>
+          <button class="option-card" type="button"><strong>Reject</strong><span>a fresh author — or an earlier gate you name</span></button>
+          <button class="option-card" type="button"><strong>Restart</strong><span>from the restorable commit</span></button>
+        </div>
+        <label class="option-note-label" for="gate-note">Note (required when sending back)</label>
+        <textarea class="option-note" id="gate-note"></textarea>
+      </section>
+
+      <section class="card" aria-label="Other actions" style="margin-top: var(--space-4)">
+        <p class="section-label">Other actions</p>
+        <p class="side-note">Ask about the work &middot; request more evidence &middot; read deeper &middot; hand over &middot; leave it waiting. None decides the gate.</p>
+      </section>
+
+      <section class="card" aria-label="Provenance" style="margin-top: var(--space-4)">
+        <p class="section-label">Provenance</p>
+        <p class="side-note">writer &middot; cloud &middot; billing host &middot; steered once by you</p>
+      </section>
+
+      <section class="card" aria-label="History" style="margin-top: var(--space-4)">
+        <p class="section-label">History</p>
+        <p class="side-note">round 1 &middot; delegation off &middot; stopped: judged gate</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+</body>
+</html>

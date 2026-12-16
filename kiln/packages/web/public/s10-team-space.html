@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Team space</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html" aria-current="page">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S10 Team space — R1 Page header · R2 Workshops · R3 Team roadmap · R4 Claims · R5 Requests · R6 Published · R7 Team rules -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Team space</p>
+      <h1>The kiln team — three workshops, one codebase</h1>
+      <p class="page-header__subtext">Each person keeps their own workshop and gates.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
+      <button class="button button--primary" type="button">Feed KILN</button>
+      <div style="display:flex; gap: var(--space-2)">
+        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Synced</span>
+        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> All signatures valid</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="workshop-row">
+    <div class="card workshop-card"><h3>Zsolt</h3><p>orders-api, billing</p><p class="muted">host studio-m5</p></div>
+    <div class="card workshop-card"><h3>Anna</h3><p>payments, mobile</p><p class="muted">host annas-mini</p></div>
+    <div class="card workshop-card"><h3>Bence</h3><p>docs-site</p><p class="muted">host gpu-01</p></div>
+  </div>
+
+  <div class="columns">
+    <section class="card" aria-label="Team roadmap">
+      <p class="section-label">Team roadmap</p>
+      <div class="roadmap-item">
+        <div><p class="roadmap-item__title">Invoice payments</p><p class="roadmap-item__tag">Zsolt &middot; in Code review</p></div>
+        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Active</span>
+      </div>
+      <div class="roadmap-item">
+        <div><p class="roadmap-item__title">Offline cart</p><p class="roadmap-item__tag">Anna &middot; claimed</p></div>
+        <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> Claimed</span>
+      </div>
+      <div class="roadmap-item" style="margin-bottom:0">
+        <div><p class="roadmap-item__title">Docs search</p><p class="roadmap-item__tag">Bence &middot; merged</p></div>
+        <span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">&#10003;</span> Merged</span>
+      </div>
+
+      <div class="proposal-box">
+        <p class="proposal-box__title">Proposed change: add &ldquo;Export to CSV&rdquo; — signed by Anna, Bence</p>
+        <p>1 of 2 needed &middot; your signature makes the quorum</p>
+        <div class="proposal-box__actions">
+          <button class="button button--secondary" type="button">Comment</button>
+          <button class="button button--primary" type="button">Sign the change</button>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" aria-label="Requests">
+        <p class="section-label">Requests</p>
+        <p style="margin:0">Anna asks your opinion on the retry settings design. Your answer is her evidence — never a decision for her.</p>
+      </section>
+
+      <section class="card" aria-label="Published" style="margin-top: var(--space-4)">
+        <p class="section-label">Published</p>
+        <p style="margin:0">Bence published a feature story: Docs search.</p>
+        <p style="margin:var(--space-2) 0 0">Anna published her gate record for payments.</p>
+      </section>
+
+      <section class="card" aria-label="Team rules" style="margin-top: var(--space-4)">
+        <p class="section-label">Team rules</p>
+        <p style="margin:0">Merge needs one other approval &middot; policy floor: local-only for secrets &middot; protected paths include the constitution, charter and design system — changes by pull request, approved by their named owners.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" aria-label="Claims" style="margin-top: var(--space-6)">
+    <p class="section-label">Claims</p>
+    <div class="claim-row">
+      <span class="claim-row__path">src/payments/**</span>
+      <span class="claim-row__owner">Anna &middot; advisory</span>
+      <span class="status-pill status-pill--neutral"><span class="status-pill__glyph" aria-hidden="true">&ndash;</span> Advisory</span>
+    </div>
+    <div class="claim-row">
+      <span class="claim-row__path">shared/config.ts</span>
+      <span class="claim-row__owner">Zsolt and Anna &middot; overlap</span>
+      <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> Overlap</span>
+    </div>
+    <div class="claim-row">
+      <span class="claim-row__path">db/migrations/**</span>
+      <span class="claim-row__owner">protected &middot; exclusive to Zsolt</span>
+      <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Protected</span>
+    </div>
+  </section>
+</main>
+
+</div>
+</body>
+</html>

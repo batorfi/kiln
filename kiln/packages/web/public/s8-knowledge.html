@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Knowledge</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s5-feature-record.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html" aria-current="page">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory 41 of 64 GB in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S8 Knowledge — R1 Page header and ask · R2 Pages · R3 Page · R4 Answer · R5 Findings -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Knowledge</p>
+      <h1>Knowledge</h1>
+      <p class="page-header__subtext">Scope: this factory &middot; workshop &middot; team</p>
+    </div>
+    <button class="button button--primary" type="button">Feed KILN</button>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" placeholder="Ask or search &mdash; &ldquo;why does billing retry three times?&rdquo;">
+    <a href="#" class="button button--quiet">Ask</a>
+  </div>
+
+  <div class="columns--three">
+    <section class="card" aria-label="Pages">
+      <p class="section-label">Pages</p>
+      <a class="kb-page-item" href="#"><h3>Retry policy</h3><p>from a person</p></a>
+      <a class="kb-page-item" href="#"><h3>Billing module</h3><p>from KILN</p></a>
+      <a class="kb-page-item" href="#"><h3>Invoice formats</h3><p>from a source</p></a>
+      <a class="kb-page-item" href="#"><h3>Idempotency keys</h3><p>from a person</p></a>
+      <a class="kb-page-item" href="#"><h3>Checkout flow</h3><p>from KILN</p></a>
+      <div class="kb-tags">
+        <span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">&#9679;</span> 2 stale</span>
+        <span class="status-pill status-pill--danger"><span class="status-pill__glyph" aria-hidden="true">&#10007;</span> 1 contradicted</span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Page">
+      <div class="kb-eyebrow">
+        <p class="section-label">Retry policy</p>
+        <span class="chip chip--source">from a person</span>
+      </div>
+      <h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.6rem">Retry policy</h2>
+      <p>Payments retry up to three times with exponential backoff. The limit is read from settings; the default is 3. Invoice payments never retry on a declined card.</p>
+      <p class="link-line"><a href="#">Cited at src/retry.ts:41</a> &middot; <a href="#">commit c322d12</a> &middot; <a href="#">Specification v2</a>.</p>
+
+      <div class="snippet-box">
+        <div class="snippet-box__file">src/retry.ts:41</div>
+        <div>const limit = settings.get('retries.limit', 3)</div>
+      </div>
+
+      <p style="margin:0; color: var(--color-text-muted)">Context for steps — never an authority.</p>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap: var(--space-4)">
+      <section class="card" aria-label="Answer">
+        <p class="section-label">Answer</p>
+        <p>Three, by default: the limit lives in settings (retry policy, citation 1) and defaults to 3 (citation 2).</p>
+        <p class="link-line"><a href="#">[1] Retry policy</a> &middot; <a href="#">[2] src/retry.ts:41</a></p>
+        <span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span> Draft by a step</span>
+        <p class="link-line" style="margin-top: var(--space-4)"><a href="#">File the answer</a> &middot; <a href="#">Dismiss</a></p>
+      </section>
+
+      <section class="card" aria-label="Findings">
+        <p class="section-label">Findings</p>
+        <p style="margin:0">Checkout flow — stale</p>
+        <p class="link-line" style="margin:var(--space-1) 0 var(--space-4)"><a href="#">How to resolve &rarr;</a></p>
+        <p style="margin:0">Idempotency keys — orphaned</p>
+        <p class="link-line" style="margin:var(--space-1) 0 var(--space-4)"><a href="#">How to resolve &rarr;</a></p>
+        <p style="margin:0">Retry policy vs spec — contradicted</p>
+        <p class="link-line" style="margin:var(--space-1) 0 0"><a href="#">How to resolve &rarr;</a></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+</body>
+</html>
