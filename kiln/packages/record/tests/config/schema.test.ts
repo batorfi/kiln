@@ -57,6 +57,85 @@ test("hasTrustedCapabilities: false when checkedVersion doesn't match the entry'
   assert.equal(hasTrustedCapabilities(trusted), true);
 });
 
+// ── r45 (data-model.md §2, research.md R2/R3): remote-pinned model entries ──────────────────────────────────
+
+test("the valid-remote-judge fixture has zero shape faults", () => {
+  assert.deepEqual(validateShape(readConfig(fixture("kiln.config-valid-remote-judge"))), []);
+});
+
+test("model-provider-and-providers: a model entry naming both provider and providers is refused", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+  const withBoth = { ...parsed, models: new Map(parsed.models) };
+  const remote = withBoth.models.get("judge-remote-strongest")!;
+  withBoth.models.set("judge-remote-strongest", { ...remote, provider: "ollama-local" });
+  const faults = validateShape(withBoth);
+  assert.ok(faults.some((f) => f.code === "model-provider-and-providers"));
+});
+
+test("model-provider-unresolved: a providers entry naming an undeclared provider file is refused by name", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+  const withBad = { ...parsed, models: new Map(parsed.models) };
+  const remote = withBad.models.get("judge-remote-strongest")!;
+  withBad.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "no-such-provider", modelId: "claude-opus-5-5" }] });
+  const faults = validateShape(withBad);
+  assert.ok(faults.some((f) => f.code === "model-provider-unresolved" && /no-such-provider/.test(f.detail)));
+});
+
+test("model-providers-invalid: more than 2 providers, or an empty list, is refused (FR-005)", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+  const withTooMany = { ...parsed, models: new Map(parsed.models) };
+  const remote = withTooMany.models.get("judge-remote-strongest")!;
+  withTooMany.models.set("judge-remote-strongest", {
+    ...remote,
+    providers: [
+      { name: "anthropic-direct", modelId: "claude-opus-5-5" },
+      { name: "anthropic-direct", modelId: "claude-opus-5-5" },
+      { name: "anthropic-direct", modelId: "claude-opus-5-5" },
+    ],
+  });
+  assert.ok(validateShape(withTooMany).some((f) => f.code === "model-providers-invalid"));
+
+  const withEmpty = { ...parsed, models: new Map(parsed.models) };
+  withEmpty.models.set("judge-remote-strongest", { ...remote, providers: [] });
+  assert.ok(validateShape(withEmpty).some((f) => f.code === "model-providers-invalid"));
+});
+
+test("provider-pinning-not-deliverable: an OpenRouter-routed anthropic/* model carries no pinning passthrough (research.md R3)", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+  const withOpenRouter = { ...parsed, providers: new Map(parsed.providers), models: new Map(parsed.models) };
+  withOpenRouter.providers.set("openrouter-main", { type: "openrouter", endpoint: undefined, residency: undefined, file: "providers/openrouter-main.yaml" });
+  const remote = withOpenRouter.models.get("judge-remote-strongest")!;
+  withOpenRouter.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "openrouter-main", modelId: "anthropic/claude-opus-5.5" }] });
+  const faults = validateShape(withOpenRouter);
+  assert.ok(faults.some((f) => f.code === "provider-pinning-not-deliverable" && /anthropic-messages/.test(f.detail)));
+});
+
+test("provider-pinning-not-deliverable does not fire for a non-anthropic OpenRouter model", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+  const withOpenRouter = { ...parsed, providers: new Map(parsed.providers), models: new Map(parsed.models) };
+  withOpenRouter.providers.set("openrouter-main", { type: "openrouter", endpoint: undefined, residency: undefined, file: "providers/openrouter-main.yaml" });
+  const remote = withOpenRouter.models.get("judge-remote-strongest")!;
+  withOpenRouter.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "openrouter-main", modelId: "openai/gpt-5" }] });
+  const faults = validateShape(withOpenRouter);
+  assert.ok(!faults.some((f) => f.code === "provider-pinning-not-deliverable"));
+});
+
+for (const [field, badValue, code] of [
+  ["allowFallbacks", true, "model-allow-fallbacks-invalid"],
+  ["dataCollection", "allow", "model-data-collection-invalid"],
+  ["zdr", "yes", "model-zdr-missing"],
+  ["requireParameters", undefined, "model-require-parameters-missing"],
+] as const) {
+  test(`${code}: a model entry's "${field}" of ${JSON.stringify(badValue)} is refused by name`, () => {
+    const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
+    const withBad = { ...parsed, models: new Map(parsed.models) };
+    const remote = withBad.models.get("judge-remote-strongest")!;
+    withBad.models.set("judge-remote-strongest", { ...remote, [field]: badValue });
+    const faults = validateShape(withBad);
+    assert.ok(faults.some((f) => f.code === code), `expected "${code}"; got ${JSON.stringify(faults)}`);
+  });
+}
+
 test("role-version-missing: a role file with no version field fails by name, never defaulted", () => {
   const parsed = readConfig(fixture("kiln.config-valid"));
   const worker = parsed.roles.get("worker")!;

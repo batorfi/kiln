@@ -48,13 +48,23 @@ function checkSecrets(dir: string, faults: Fault[]): number {
 }
 
 /** FR-023: a tiers.yaml binding that resolves to a remote model, under this workshop's local-only policy
- * (constitution VIII's own default — no per-workshop policy toggle exists to build this row). */
+ * (constitution VIII's own default — no per-workshop policy toggle exists to build this row).
+ *
+ * r45 (data-model.md §3, FR-001/003): a model entry's own `providers` list (checked independently by
+ * `checkModel`/`checkRemotePinning` in schema.ts) is now ALSO a remote signal, alongside Ollama's existing
+ * `:cloud`/`-cloud` tag convention — and a role bound to such an entry is exempted from this refusal ONLY when
+ * that role's own `kind` is `"judge"`. Every other role kind (work/planner/keeper/researcher) keeps today's
+ * unconditional refusal, even for a `providers`-bearing entry — this function does not itself re-check pinning
+ * validity; a judge bound to a malformed remote entry is already caught by `checkRemotePinning` separately. */
 function checkLocality(parsed: ParsedConfig, faults: Fault[]): void {
   for (const [role, tier] of Object.entries(parsed.tiers)) {
     const model = [...parsed.models.values()].find((m) => m.tier === tier);
     if (!model || typeof model.id !== "string") continue;
-    if (localityOf(model.id) === "remote") {
-      faults.push({ code: "locality-remote-under-local-only", file: parsed.modelsFile, detail: `${parsed.modelsFile}: role "${role}" resolves to model "${model.id}", which is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy` });
+    const remote = model.providers !== undefined || localityOf(model.id) === "remote";
+    if (!remote) continue;
+    const isJudge = parsed.roles.get(role)?.kind === "judge";
+    if (!isJudge) {
+      faults.push({ code: "locality-remote-under-local-only", file: parsed.modelsFile, detail: `${parsed.modelsFile}: role "${role}" resolves to model "${model.id}", which is remote — refused under local-only policy (judge roles may be bound remote, per FR-001; "${role}" is not a judge)` });
     }
   }
 }
