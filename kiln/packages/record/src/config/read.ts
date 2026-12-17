@@ -25,6 +25,9 @@ export interface RoleFile {
 }
 
 export interface ProviderFile {
+  /** r17: "ollama" only. r45 adds "anthropic"/"openrouter" (data-model.md §1) — neither needs `endpoint`: pi-ai's
+   * own provider factories already hardcode their own base URL, and the credential is read from that vendor's
+   * own fixed environment variable (research.md R4), never a field in this file. */
   type: unknown;
   endpoint: unknown;
   residency: unknown;
@@ -54,6 +57,22 @@ export interface ModelEntry {
    * to") needs one, purely offline, so it has to live here. One model entry per tier, this row. */
   tier: unknown;
   capabilities?: ModelCapabilities;
+  /** r45 (data-model.md §2, research.md R2): an ORDERED, pinned remote-provider list — present only on a
+   * remote-pinned entry, never together with `provider` above (that field stays the local/Ollama shape
+   * unchanged). The first entry is primary; a second is the only allowed fallback (FR-005), and only when it
+   * names the IDENTICAL logical model through a different provider. Each entry carries its own vendor-specific
+   * wire model id, since `id` above stays KILN's own stable, provider-independent tier-resolution key. */
+  providers?: unknown;
+  /** r45 (FR-002): this row accepts only `false` — present to be checked, not to toggle behavior. */
+  allowFallbacks?: unknown;
+  /** r45 (FR-002): this row accepts only `"deny"`. */
+  dataCollection?: unknown;
+  /** r45 (FR-002): zero data retention — for a direct provider this is an administrative assertion this row
+   * records but cannot itself enforce over the wire (research.md R3), never silently treated as equivalent to
+   * OpenRouter's own enforceable flag. */
+  zdr?: unknown;
+  /** r45 (FR-002): required parameters honored rather than silently dropped. */
+  requireParameters?: unknown;
   file: string;
 }
 
@@ -78,6 +97,11 @@ export interface HealthConfigFile {
   stillLearningBelow: unknown;
   farOutsideDeviations: unknown;
   unknownSinceMissedTicks: unknown;
+  /** r45 (FR-020/021, Clarifications: a single, global ceiling, never per-provider or per-judge-role, never
+   * auto-reset): the dollar budget covering all remote-judge spend together. Absent means no ceiling applies
+   * at all — never a silently-assumed default (budgets.md's own Clarification is explicit that this is an
+   * opt-in administrative ceiling, not a built-in ship-time default). */
+  remoteJudgeBudgetUsd: unknown;
   file: string;
   /** The parsed YAML mapping, in full — `schema.ts` scans it for a key that would attempt to configure a
    * broken-guarantee signal's severity (FR-011), which has no field of its own here to accept (Edge Cases). */
@@ -178,6 +202,11 @@ function readModels(dir: string): { models: Map<string, ModelEntry>; file: strin
       version: m.version,
       tier: m.tier,
       capabilities: m.capabilities as ModelCapabilities | undefined,
+      providers: m.providers,
+      allowFallbacks: m.allowFallbacks,
+      dataCollection: m.dataCollection,
+      zdr: m.zdr,
+      requireParameters: m.requireParameters,
       file: rel,
     });
   }
@@ -206,6 +235,7 @@ function readHealth(dir: string): HealthConfigFile | undefined {
     stillLearningBelow: p.still_learning_below,
     farOutsideDeviations: p.far_outside_deviations,
     unknownSinceMissedTicks: p.unknown_since_missed_ticks,
+    remoteJudgeBudgetUsd: p.remote_judge_budget_usd,
     file: rel,
     raw: p,
   };

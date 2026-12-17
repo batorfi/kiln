@@ -11,13 +11,15 @@
 // tool calls. The full conversation history (every round's assistant tool-call message and its results) is rebuilt from `checkpoint.toolCalls` on every call — nothing but the checkpoint is trusted.
 import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
+import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
-import { createOllamaProvider, modelFor } from "./provider.ts";
-import { bindConversationRole, TierPolicyError, toolsFor } from "./config-roster.ts";
-import { TOOLS, type ToolName } from "./tools.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
+import { createOllamaProvider, modelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
+import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
+import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
 export interface ArtifactRef {
@@ -63,6 +65,15 @@ export interface TurnInput {
   steerNext?: () => Promise<string | undefined>;
   /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r45 (data-model.md §4, research.md R7): absolute, in-workspace paths a REMOTE judge's `read-file` calls
+   * are restricted to — the diff's own touched files, the specification, the design document, and their
+   * direct dependents' interfaces (FR-010). Computed by whoever schedules the unit; `workers` never computes
+   * it itself. Consulted ONLY when this step's role resolves to `kind: "judge"` AND a remote-pinned model
+   * (`isRemoteJudge` below) — a LOCAL judge's `read-file` is completely unrestricted, exactly as today, even
+   * if this field happens to be set. When a remote judge's step carries no allowlist at all, egress fails
+   * CLOSED (nothing is allowed) rather than open — a caller that forgets to compute one refuses every read
+   * rather than silently granting unrestricted access. */
+  judgeContextAllowlist?: ReadonlySet<string>;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -71,6 +82,13 @@ export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { ki
 export interface HealthApi {
   shouldHold(feature: string): "pause" | "hold" | null;
   reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+  /** r45 (data-model.md §5/§7, research.md R8/R9): one remote judge request's own recording — requested and
+   * served model, provider, cost, and whether they matched — fire-and-forget, the SAME "absent degrades to
+   * never acting" discipline `reportBrokenGuarantee` already documents for itself. The real implementation
+   * (server-side) both keeps the record and accumulates `cost` toward the single, global remote-judge budget
+   * ceiling (FR-020/021), raising its own health signal once reached — `workers` itself tracks no running
+   * total and reads no budget configuration. */
+  reportRemoteJudgeRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; cost: number; mismatch: boolean }): void;
 }
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
@@ -85,6 +103,22 @@ export class UnknownToolCallError extends Error {
 /** r16 T032, contracts/worker-conversation.md "Readiness refusal", FR-040/041. */
 export class CapabilityRefused extends Error {
   override name = "CapabilityRefused";
+}
+
+/** r45 (research.md R10, FR-022): a pinned remote judge's own provider/network is unreachable for this one
+ * call. Propagates through `unit.ts`'s existing uncaught-error → `unit.failed` path, unchanged — never a
+ * fallback to a different model or provider, never a silent retry loop of this function's own making. */
+export class RemoteJudgeUnreachableError extends Error {
+  override name = "RemoteJudgeUnreachableError";
+}
+
+/** r45 (data-model.md §6, research.md R8, FR-031): a remote judge's response named a `responseModel`
+ * different from the one pinned. The broken guarantee is already reported by the time this is thrown
+ * (`callModel`'s own call site) — this throw is what makes sure that response's verdict is NEVER used to
+ * settle the gate: it propagates through the existing uncaught-error → `unit.failed` path, exactly like
+ * `RemoteJudgeUnreachableError`, rather than reaching `runTurn`'s own tool-call/verdict handling at all. */
+export class RemoteJudgeModelMismatchError extends Error {
+  override name = "RemoteJudgeModelMismatchError";
 }
 
 /** r16 T032: the exact contract signature (contracts/worker-conversation.md) — a pure guard over an ALREADY-PROBED `Readiness`; the probing itself happens fresh in `callModel` (T033), never cached here. */
@@ -107,6 +141,35 @@ const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configur
 /** Deterministic per the spec's own test (WORK-5, FR-005): the same (unit, step) pair always yields the same id — a redone call after a kill reuses it, never mints a new one. */
 export function requestIdFor(unit: TaskId, step: number, attempt = 0): string {
   return `unit:${unit}:step:${step}:attempt:${attempt}`;
+}
+
+interface RemoteBinding {
+  piProviderId: "anthropic" | "openrouter";
+  vendorModelId: string;
+}
+
+/** r45 (data-model.md §2, research.md R1): looks up `modelId` in whatever `kiln.config/` tree
+ * `config-roster.ts`'s `loadConfigRoster` last loaded into this process, for a remote-pinned entry (one
+ * naming `providers`, never `provider`). Returns `undefined` — "local, today's Ollama path" — both when the
+ * entry is genuinely local AND when no config roster has ever been loaded (most unit tests never call
+ * `loadConfigRoster`): absence of a loaded tree is never itself treated as a remote refusal, only as nothing
+ * to resolve here, so an existing caller that never touches config stays completely unaffected. Only the
+ * PRIMARY (first) provider entry is used — a second, fallback-of-the-same-model entry (FR-005) is read and
+ * validated by `checkModel` but not yet dispatched to automatically; a flagged limitation, not a silent gap. */
+function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const entry = config.models.get(modelId);
+  if (!entry || !Array.isArray(entry.providers) || entry.providers.length === 0) return undefined;
+  const primary = entry.providers[0] as { name?: unknown; modelId?: unknown };
+  if (typeof primary.name !== "string" || typeof primary.modelId !== "string") return undefined;
+  const provider = config.providers.get(primary.name);
+  if (!provider || (provider.type !== "anthropic" && provider.type !== "openrouter")) return undefined;
+  return { piProviderId: provider.type, vendorModelId: primary.modelId };
 }
 
 function isToolCall(c: AssistantMessage["content"][number]): c is ToolCall {
@@ -132,6 +195,49 @@ function verdictResult(role: string, priorResults: string[], args: Record<string
   return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note } };
 }
 
+/** r45 (research.md R7, FR-001/003): whether `input`'s step is a judge role resolved to a remote-pinned
+ * model — the ONLY condition under which the judge-context egress check below applies at all. */
+function isRemoteJudge(input: Pick<TurnInput, "role" | "model">): boolean {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return false;
+  }
+  return config.roles.get(input.role)?.kind === "judge" && resolveRemoteBinding(input.model) !== undefined;
+}
+
+/**
+ * r45 (data-model.md §4, research.md R7, FR-010/011/012): a REMOTE judge's `read-file` call, restricted to
+ * `input.judgeContextAllowlist` (absent treated as empty — fail closed, never open) and the existing
+ * secret-scan. A violation refuses the call outright (`isError: true`, naming why) — never trims or
+ * redacts-and-returns-the-rest; the tool's own real content is read only far enough to check it, never
+ * returned when either check fails.
+ */
+async function readFileForRemoteJudge(
+  decl: { run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
+  call: { arguments: Record<string, unknown> },
+  input: Pick<TurnInput, "workspace" | "judgeContextAllowlist">,
+): Promise<{ content: string; isError: boolean }> {
+  let abs: string;
+  try {
+    abs = resolveInWorkspace(input.workspace, call.arguments.path as string);
+  } catch (e) {
+    return { content: (e as Error).message, isError: true };
+  }
+  const allowlist = input.judgeContextAllowlist ?? new Set<string>();
+  if (!allowlist.has(abs)) {
+    return { content: `judge-context egress refused: "${abs}" is outside this judge's allowed context (diff, specification, design, and their direct dependents — FR-010)`, isError: true };
+  }
+  const result = await decl.run(call.arguments, { workspace: input.workspace });
+  if (result.isError) return result;
+  const match = findSecretLike(result.content);
+  if (match) {
+    return { content: `judge-context egress refused: "${abs}" appears to contain secret material (${match.pattern}) — withheld, never partially returned (FR-012)`, isError: true };
+  }
+  return result;
+}
+
 /**
  * r21 (HITL-2, research.md R5): for a `risky: true` tool with no decision yet, pauses instead of executing;
  * `decisionFor` is `unit.ts`'s own durable read (`workers` cannot read `kiln.risky-decision` itself). A
@@ -140,17 +246,23 @@ function verdictResult(role: string, priorResults: string[], args: Record<string
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  workspace: string,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor">,
   round: number,
-  decisionFor: TurnInput["decisionFor"],
 ): Promise<ToolCallLogEntry | "pause"> {
   let allowed = true;
   if (decl.risky) {
-    const decision = await decisionFor?.(call.id);
+    const decision = await input.decisionFor?.(call.id);
     if (!decision) return "pause";
     allowed = decision === "allow";
   }
-  const res = allowed ? await decl.run(call.arguments, { workspace }) : { content: "refused by a person before it ran", isError: true };
+  let res: { content: string; isError: boolean };
+  if (!allowed) {
+    res = { content: "refused by a person before it ran", isError: true };
+  } else if (call.name === "read-file" && isRemoteJudge(input)) {
+    res = await readFileForRemoteJudge(decl, call, input);
+  } else {
+    res = await decl.run(call.arguments, { workspace: input.workspace });
+  }
   return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
 
@@ -213,7 +325,7 @@ export interface WorkersConfig {
    * guards, the real `requestThroughLane` lease logic, and the real tool-execution loop around it. Absent in
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
-  complete?: (model: Model<"openai-completions">, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
+  complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
@@ -223,30 +335,57 @@ export interface WorkersConfig {
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
   const models = createModels();
   models.setProvider(createOllamaProvider({ port: config.port }));
+  // r45 (research.md R1): registered whenever the loaded config roster declares a provider of that type —
+  // harmless/idempotent (`setProvider` upserts by provider.id) when called more than once, and a no-op when
+  // no config roster has been loaded at all (most unit tests), leaving every existing caller unaffected.
+  try {
+    for (const provider of currentConfig().providers.values()) {
+      if (provider.type === "anthropic" || provider.type === "openrouter") models.setProvider(remoteProviderFor(provider.type));
+    }
+  } catch {
+    // no config roster loaded — local-only, today's behavior.
+  }
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
   async function callModel(input: TurnInput, timeoutMs: number, systemPrompt: string, requestId: string, messages: Message[], tools: Tool[]): Promise<AssistantMessage> {
-    // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
-    // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
-    // rounds of one step is caught HERE, at the next round's own request, not assumed still valid from round 1.
-    const readiness = config.probe ? await config.probe(input.model) : undefined;
-    const contextWindow = readiness?.contextWindow || defaultContextWindow;
-    // Found at code review, fixed: `port` was never passed through, so every real call silently targeted Ollama's
-    // default port (11434) even when `config.port`/`KILN_OLLAMA_PORT` named a different one — residency's load/
-    // unload/probe calls (which do take `port`) would agree with each other while the actual generation went
-    // somewhere else entirely. On this host's default configuration this never manifested (both are 11434).
-    const model: Model<"openai-completions"> = modelFor(input.model, { contextWindow, port: config.port });
-    if (readiness) {
-      // FR-040/041: refused before any pi-ai call, not discovered mid-generation. `complete()` always streams
-      // under the hood (`Models.complete` is `stream(...).result()` in the pinned library), so streaming is
-      // required exactly as much as tool-calling is when tools are offered — checked unconditionally, not only
-      // for a tool-using round.
-      requireCapability(model, "streaming", readiness);
-      if (tools.length > 0) requireCapability(model, "toolCalling", readiness);
+    const remote = resolveRemoteBinding(input.model);
+    let model: Model<Api>;
+    if (remote) {
+      // r45 (research.md R1/R5): no readiness probe here at all — a remote model is not a local VRAM
+      // resource that gets loaded/unloaded, and the judge's own tool-calling/streaming capability was
+      // already confirmed, offline, by `checkJudgeTier`'s static gate before this role was ever bindable
+      // (record/src/config/judge-tier.ts) — there is nothing fresh to re-probe per round the way Ollama's
+      // residency needs.
+      const found = models.getModel(remote.piProviderId, remote.vendorModelId);
+      if (!found) {
+        throw new RemoteModelNotCataloguedError(
+          `"${remote.vendorModelId}" is not in the installed pi-ai catalog for provider "${remote.piProviderId}" — a remote judge needs a model this row's installed pi-ai version already knows about`,
+        );
+      }
+      model = found;
+    } else {
+      // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
+      // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
+      // rounds of one step is caught HERE, at the next round's own request, not assumed still valid from round 1.
+      const readiness = config.probe ? await config.probe(input.model) : undefined;
+      const contextWindow = readiness?.contextWindow || defaultContextWindow;
+      // Found at code review, fixed: `port` was never passed through, so every real call silently targeted Ollama's
+      // default port (11434) even when `config.port`/`KILN_OLLAMA_PORT` named a different one — residency's load/
+      // unload/probe calls (which do take `port`) would agree with each other while the actual generation went
+      // somewhere else entirely. On this host's default configuration this never manifested (both are 11434).
+      model = modelFor(input.model, { contextWindow, port: config.port });
+      if (readiness) {
+        // FR-040/041: refused before any pi-ai call, not discovered mid-generation. `complete()` always streams
+        // under the hood (`Models.complete` is `stream(...).result()` in the pinned library), so streaming is
+        // required exactly as much as tool-calling is when tools are offered — checked unconditionally, not only
+        // for a tool-using round.
+        requireCapability(model as Model<"openai-completions">, "streaming", readiness);
+        if (tools.length > 0) requireCapability(model as Model<"openai-completions">, "toolCalling", readiness);
+      }
     }
     const context: Context = { systemPrompt, messages, tools };
-    return config.kilnProvider.requestThroughLane({
+    const reply = await config.kilnProvider.requestThroughLane({
       step: input.unit,
       model: input.model,
       signal: input.signal,
@@ -255,8 +394,47 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
       // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
       // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
-      call: () => withTierTimeout(timeoutMs, input.signal, (signal) => complete(model, context, { signal, metadata: { requestId } })),
+      call: () =>
+        withTierTimeout(timeoutMs, input.signal, async (signal) => {
+          try {
+            return await complete(model, context, { signal, metadata: { requestId } });
+          } catch (e) {
+            // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
+            // step, named why, through the existing uncaught-error path — never a fallback, never a retry
+            // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
+            if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+            throw e;
+          }
+        }),
     });
+    if (remote) {
+      // r45 (data-model.md §5/§6, research.md R8, FR-030/031): every remote judge request is recorded —
+      // requested/served model, provider, cost — and a served-model mismatch is reported as a broken
+      // guarantee and discards this reply by throwing, before it ever reaches `runTurn`'s own tool-call/
+      // verdict handling.
+      const servedModel = reply.responseModel ?? reply.model;
+      const mismatch = servedModel !== remote.vendorModelId;
+      config.health?.reportRemoteJudgeRequest?.({
+        role: input.role,
+        requestedModel: remote.vendorModelId,
+        servedModel,
+        provider: reply.provider,
+        cost: reply.usage.cost.total,
+        mismatch,
+      });
+      if (mismatch) {
+        config.health?.reportBrokenGuarantee({
+          condition: "judge-served-model-mismatch",
+          subject: `role:${input.role}`,
+          headline: `role "${input.role}" was served "${servedModel}", not the pinned "${remote.vendorModelId}"`,
+          whyItMatters: `a remote judge's verdict is only trustworthy against the model actually pinned for it (FR-002/031) — this response cannot settle the gate`,
+          evidence: { role: input.role, requestedModel: remote.vendorModelId, servedModel, provider: reply.provider },
+          directorAction: null,
+        });
+        throw new RemoteJudgeModelMismatchError(`judge "${input.role}" was served "${servedModel}" instead of the pinned "${remote.vendorModelId}" — this response is discarded, never used to settle the gate`);
+      }
+    }
+    return reply;
   }
 
   return {
@@ -286,7 +464,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const call = input.checkpoint.awaitingDecision;
         const decl = toolDecls.find((d) => d.name === call.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
-        const resolved = await executeOrPause(decl, call, input.workspace, input.checkpoint.round ?? 0, input.decisionFor);
+        const resolved = await executeOrPause(decl, call, input, input.checkpoint.round ?? 0);
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: input.checkpoint, call };
         const { awaitingDecision: _drop, ...rest } = input.checkpoint;
         return { kind: "continue", checkpoint: { ...rest, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved] } };
@@ -300,7 +478,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const decl = toolDecls.find((d) => d.name === next.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${next.name}", which is not in "${input.role}"'s declared tools`);
         const round = input.checkpoint.round ?? 0;
-        const resolved = await executeOrPause(decl, next, input.workspace, round, input.decisionFor);
+        const resolved = await executeOrPause(decl, next, input, round);
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
         return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
@@ -329,7 +507,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       if (!decl) throw new UnknownToolCallError(`the model called "${first.name}", which is not in "${input.role}"'s declared tools`);
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
       const call = { id: first.id, name: first.name, arguments: first.arguments };
-      const resolved = await executeOrPause(decl, call, input.workspace, round, input.decisionFor);
+      const resolved = await executeOrPause(decl, call, input, round);
       if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
       return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },

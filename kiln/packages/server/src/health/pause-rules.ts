@@ -8,6 +8,7 @@
 import type { HealthApi } from "#durable/types.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 import type { WorkshopStore } from "#workshop/store.ts";
+import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { raiseBrokenGuarantee } from "./broken-guarantee.ts";
 
 export interface PauseRule {
@@ -48,8 +49,15 @@ export function shouldHoldFor(store: WorkshopStore, rules: readonly PauseRule[])
  * it has nowhere to carry a rule's name through. This logs the matched rule's own name, once, each time the
  * match CHANGES (a fresh hold, or a different rule taking over) — never on every poll of `awaitHold`'s 1s
  * loop, which would otherwise spam identically for as long as one hold lasts. */
-export function createHealthApi(hostDir: string, store: WorkshopStore, rules: readonly PauseRule[], log: (line: string) => void = console.log): HealthApi {
+/** r45 (data-model.md §7, FR-020/021): the single, global signal a reached remote-judge budget raises —
+ * `health.yaml`'s own `rules:` list binds this conditionKey to `action: "pause"` (contracts/remote-judges.md),
+ * the SAME `when`-a-bare-conditionKey-is-open mechanism every other pause rule already uses; nothing new on
+ * the `shouldHold`/`tasks/row.ts` side of this (research.md R9). */
+export const REMOTE_JUDGE_BUDGET_CONDITION_KEY = "remote-judge-budget-reached";
+
+export function createHealthApi(hostDir: string, store: WorkshopStore, rules: readonly PauseRule[], log: (line: string) => void = console.log, remoteJudgeBudgetUsd?: number): HealthApi {
   let lastLogged: string | null = null;
+  let cumulativeCost = 0;
   return {
     shouldHold: () => {
       const rule = matchingRule(store, rules);
@@ -61,5 +69,30 @@ export function createHealthApi(hostDir: string, store: WorkshopStore, rules: re
       return rule?.action ?? null;
     },
     reportBrokenGuarantee: (details) => raiseBrokenGuarantee(hostDir, store, details, Date.now()),
+    // r45 (data-model.md §5/§7, research.md R8/R9, FR-020/021/030): accumulates cost toward the single,
+    // global ceiling (Clarifications: never per-provider/per-judge-role, never auto-reset — this running
+    // total lives only in this process's own memory, for as long as `kiln owner` keeps running); once
+    // reached, raises REMOTE_JUDGE_BUDGET_CONDITION_KEY, idempotently (raiseSignal's own dedup updates the
+    // same row rather than creating a second one), so the next judged phase `tasks/row.ts` dispatches is
+    // held by the SAME `shouldHold` mechanism above, with no new call site of its own. `workers` never sees
+    // the ceiling or the running total — only this host-side implementation does.
+    reportRemoteJudgeRequest: (record) => {
+      cumulativeCost += record.cost;
+      log(`remote judge request: role "${record.role}" served "${record.servedModel}" via "${record.provider}", cost ${record.cost}, cumulative ${cumulativeCost}${record.mismatch ? " (MISMATCH)" : ""}`);
+      if (remoteJudgeBudgetUsd !== undefined && cumulativeCost >= remoteJudgeBudgetUsd) {
+        raiseSignal(hostDir, store, {
+          domain: "remote-judge",
+          conditionKey: REMOTE_JUDGE_BUDGET_CONDITION_KEY,
+          subject: "budget",
+          headline: `the configured remote-judge budget ($${remoteJudgeBudgetUsd}) has been reached ($${cumulativeCost.toFixed(4)} spent)`,
+          severity: "warning",
+          whyItMatters: "a judged step that would spend against this budget pauses rather than skip the judge, downgrade to a cheaper model, or silently retry (FR-020)",
+          evidence: { budgetUsd: remoteJudgeBudgetUsd, cumulativeCost },
+          directorAction: null,
+          clearsWhen: "a person raises the budget or the signal is resolved — it never resets on a schedule (Assumptions)",
+          brokenGuarantee: false,
+        }, Date.now());
+      }
+    },
   };
 }

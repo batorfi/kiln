@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
-import { createHealthApi, parsePauseRules, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
+import { createHealthApi, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 
 function withHost<T>(run: (hostDir: string, store: WorkshopStore) => T): T {
@@ -83,6 +83,37 @@ test("createHealthApi's shouldHold logs the matched rule's own name once per cha
     // the first rule still matches (its own signal is still open) — the match has not changed, so no new log line
     api.shouldHold("f");
     assert.equal(logged.length, 1);
+  }));
+
+// ── r45 (data-model.md §7, FR-020/021): the single, global remote-judge budget ──────────────────────────────
+
+test("reportRemoteJudgeRequest accumulates cost and raises REMOTE_JUDGE_BUDGET_CONDITION_KEY once the configured ceiling is reached", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, [], undefined, 0.05);
+    api.reportRemoteJudgeRequest!({ role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 0.02, mismatch: false });
+    assert.equal(store.listSignals().find((s) => s.conditionKey === REMOTE_JUDGE_BUDGET_CONDITION_KEY), undefined, "not reached yet");
+    api.reportRemoteJudgeRequest!({ role: "design-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 0.04, mismatch: false });
+    const signal = store.listSignals().find((s) => s.conditionKey === REMOTE_JUDGE_BUDGET_CONDITION_KEY);
+    assert.ok(signal, "the ceiling was crossed (0.02 + 0.04 >= 0.05) but no signal was raised");
+    assert.equal(signal!.domain, "remote-judge");
+    assert.equal(signal!.subject, "budget");
+    assert.equal(signal!.brokenGuarantee, false);
+  }));
+
+test("a pause rule bound to REMOTE_JUDGE_BUDGET_CONDITION_KEY holds the next judged phase once the budget is reached — the SAME shouldHold mechanism, no new call site", () =>
+  withHost((hostDir, store) => {
+    const rule: PauseRule = { name: "pause-on-remote-judge-budget", when: REMOTE_JUDGE_BUDGET_CONDITION_KEY, action: "pause" };
+    const api = createHealthApi(hostDir, store, [rule], undefined, 0.01);
+    assert.equal(api.shouldHold("gate"), null);
+    api.reportRemoteJudgeRequest!({ role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 0.02, mismatch: false });
+    assert.equal(api.shouldHold("gate"), "pause");
+  }));
+
+test("with no remoteJudgeBudgetUsd configured at all, reportRemoteJudgeRequest never raises anything, however much cost accrues", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []);
+    for (let i = 0; i < 5; i++) api.reportRemoteJudgeRequest!({ role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 100, mismatch: false });
+    assert.equal(store.listSignals().length, 0);
   }));
 
 test("createHealthApi's shouldHold consults the SAME store live, and its reportBrokenGuarantee raises a real permanent signal", () =>

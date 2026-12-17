@@ -67,6 +67,20 @@ test("agent-version-not-bumped is NOT yet refused — the R6 refusal is built in
   assert.equal(r.ok, true); // intentional for this phase: this fixture is currently an unmodified copy of valid
 });
 
+// ── r45 (data-model.md §3, FR-001/003): a judge role may resolve to a remote model; every other role may not ──
+
+test("the valid-remote-judge fixture passes checkConfig whole: every one of its five judges resolves remote", () => {
+  const r = checkConfig(fixture("kiln.config-valid-remote-judge"), roster);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.failures, []);
+});
+
+test("locality-remote-under-local-only still fires for a non-judge role bound to the same remote-pinned tier", () => {
+  const r = checkConfig(fixture("kiln.config-invalid/worker-bound-remote"), roster);
+  assert.equal(r.ok, false);
+  assert.ok(r.failures.some((f) => f.code === "locality-remote-under-local-only" && /"worker"/.test(f.detail)));
+});
+
 test("a check never stops at the first fault — multiple real problems are all reported", () => {
   // the hand-edited-capabilities fixture, with its provider also broken, should report both.
   const r = checkConfig(fixture("kiln.config-invalid/bad-provider-type"), roster);
