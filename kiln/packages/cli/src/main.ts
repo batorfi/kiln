@@ -43,6 +43,10 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r27 (contracts/kiln-health-cli.md, research.md R7): `kiln health [ack|snooze]` — reads/writes the
   // workshop's own `WorkshopStore` directly, same reasoning as workshop above.
   if (command === "health") return import("./health-commands.ts").then((m) => m.healthCommand(rest[0], rest.slice(1)));
+  // r53: `kiln feed capture|list|item|route|unroute` — reads/writes the workshop's own `WorkshopStore`
+  // directly, same reasoning as health above; `route`'s gate-evidence/knowledge-page destinations only need
+  // the owner channel when `--store` is given.
+  if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
   if (command === "check" && rest[0] === "model") return import("./model-commands.ts").then((m) => m.modelCheckCommand(rest.slice(1)));

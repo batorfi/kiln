@@ -8,6 +8,7 @@ import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, 
 import { pinnedFlowOfGate } from "../gate/flow.ts";
 import type { WikiFindingDocData } from "../types.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
+import { feedEvidenceOf } from "../gate/feed-evidence.ts";
 import { moveOptions } from "../gate/options.ts";
 import { collect, fromReader, interimView, readRecord, readRun } from "../record/read.ts";
 import type { Services } from "../services.ts";
@@ -262,7 +263,12 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   // produced one yet (most gates today) — never fabricated. Read from `kiln.walk`'s own doc, the one durable
   // mirror of `WalkState.lastVerdict` a stateless brief read can see at all (walk/walk.ts's `open()`).
   const judgeVerdict = def.judge ? ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.lastVerdict ?? null) : null;
-  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON };
+  // r53 (data-model.md §6, research.md R3): a person's own explicit "from your feed" attachments — a NEW,
+  // separate `kiln.feed-evidence` document, never merged into `granted` above (that one is judge-re-run
+  // grants; this one is external material a person chose — citable only because they explicitly routed it
+  // here, constitution Principle II).
+  const fromFeed = (await feedEvidenceOf(s, gateId)) as unknown as JSON;
+  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,

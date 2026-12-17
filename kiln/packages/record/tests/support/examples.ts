@@ -101,6 +101,12 @@ export const EXAMPLES: Record<string, unknown> = {
   "health.signal-snoozed": { id: "s1", by: "human@batorfi", until: 2000 },
   "health.watcher-heartbeat": { component: "watcher" },
   "health.broken-guarantee": { condition: "two-store-owners", evidence: "{\"pid\":123}", directorAction: null },
+  "feed.captured": { itemId: "i1", kind: "text", contentHash: "a".repeat(64), source: "cli-text", secretFlagged: false, duplicate: false },
+  "feed.sorted": { itemId: "i1", gist: "a short note about retries", destinations: [{ destination: "not-now", target: null, wording: "nothing fits yet" }] },
+  "feed.sort-failed": { itemId: "i1", reason: "proposed destination outside the closed list" },
+  "feed.routed": { itemId: "i1", destination: "not-now", target: null, actor: "human@batorfi" },
+  "feed.unrouted": { itemId: "i1", destination: "not-now", actor: "human@batorfi" },
+  "feed.evidence-attached": { itemId: "i1" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

@@ -27,6 +27,7 @@ import { decideProposal } from "./record/proposal.ts";
 import { assembleBrief } from "./walk/full-brief.ts";
 import { assembleNeeds } from "./needs/assemble.ts";
 import { evidenceCostOfGateId, requestEvidence, type EvidenceCost, type EvidenceRequestResult } from "./gate/evidence.ts";
+import { attachFeedEvidence, type FeedEvidenceResult } from "./gate/feed-evidence.ts";
 import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
 import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
@@ -87,6 +88,21 @@ export interface WikiApi {
   proposeLearning(f: Factory, factoryVaultPath: string, workshopVaultPath: string, storeDir: string, model: string | null, learningId: string, by: string): Promise<JSON>;
 }
 
+/** r53 (data-model.md §6, research.md R1): the Feed's own ONE factory-needing-AND-workshop-needing
+ * destination — sorting needs BOTH a `kiln.unit` (which `durable` itself can schedule) AND the workshop's
+ * own store (which `durable` cannot import directly, checks/boundaries.json) — built from `packages/
+ * workshop` in `cli`/`server`. Gate evidence needs only `durable`-internal logic (no workshop access to
+ * ATTACH a fact — see `gate/feed-evidence.ts`), so it is a direct `Factory` method, no port. Every OTHER
+ * destination (roadmap input, knowledge page via the existing `WikiApi`, step question, suggestion, not
+ * now) is either workshop-direct (no factory needed, `kiln health`'s own offline precedent) or reuses an
+ * existing port — no new port method for those either. */
+export interface FeedPort {
+  /** Sorts the single oldest item still `sorting-soon`, if any — a no-op (`{sorted: false}`) when the
+   * workshop's own queue is empty. Never a batch: one sort per call keeps a sorting unit's own generous
+   * timeout (research.md R1) from stacking up behind another. */
+  sortPending(f: Factory, model: string | null, workspace: string): Promise<JSON>;
+}
+
 export interface FactoryOptions {
   /** The store directory — one per factory. */
   store: string;
@@ -118,6 +134,9 @@ export interface FactoryOptions {
    * own functions, injected here — `durable` cannot import `knowledge` (checks/boundaries.json). `vaultPath`
    * defaults to `knowledge/src/paths.ts`'s own fixed, conventional path when omitted (tests pass a tmp dir). */
   wiki?: WikiApi;
+  /** r53: the Feed's own factory-needing port, implemented in `packages/cli` — `durable` cannot import
+   * `workshop` (checks/boundaries.json). Absent means `feedSortPending`/`feedGateEvidence` are refused. */
+  feed?: FeedPort;
   vaultPath?: string;
   /** r24 (research.md R2): the workshop wiki's own vault path — defaults to `knowledge/src/paths.ts`'s own
    * `DEFAULT_WORKSHOP_VAULT_PATH` when omitted (tests pass a second tmp dir). */
@@ -195,6 +214,12 @@ export interface Factory {
   wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
+  /** r53: the Feed's own two factory-needing destinations (see `FeedPort`); `null`/a refusal when no feed
+   * port was injected (a factory without one). */
+  feedSortPending(model: string | null, workspace: string): Promise<JSON | Refusal>;
+  /** Always available (pure `durable`-internal logic, `gate/feed-evidence.ts`) — unlike `feedSortPending`,
+   * never refused for lack of a port. */
+  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<CommandOutcome<FeedEvidenceResult>>;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -251,6 +276,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const vaultPath = opts.vaultPath ?? DEFAULT_VAULT_PATH;
   const workshopVaultPath = opts.workshopVaultPath ?? DEFAULT_WORKSHOP_VAULT_PATH;
   const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
+  const feedPort = opts.feed;
+  const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
   // exists) and the in-process methods above can both pass the SAME, fully-constructed `Factory` into the
   // three roadmap-port methods that need to schedule and wait on a real `kiln.unit` (research.md R3) —
@@ -294,6 +321,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiWorkshopQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, workshopVaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "workshop") : Promise.resolve(noWikiPort)),
     wikiWorkshopLint: (by) => (wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort)),
     wikiWorkshopRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop") : Promise.resolve(noWikiPort)),
+    feedSortPending: (model, workspace) => (feedPort ? feedPort.sortPending(factory, model, workspace) : Promise.resolve(noFeedPort)),
+    feedGateEvidence: (gateId, key, itemId, by) => attachFeedEvidence(services, gateId, key, itemId, by),
     commands,
     serve: async () => {
       if (channel) return channel;
@@ -330,6 +359,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiWorkshopQuery: factory.wikiWorkshopQuery,
         wikiWorkshopLint: factory.wikiWorkshopLint,
         wikiWorkshopRevert: factory.wikiWorkshopRevert,
+        feedSortPending: factory.feedSortPending,
+        feedGateEvidence: factory.feedGateEvidence,
       });
       return channel;
     },

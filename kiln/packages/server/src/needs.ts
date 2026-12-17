@@ -7,6 +7,7 @@
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import type { NeedsApi, NeedsYouItem } from "#durable/types.ts";
 import { workshopStatusOf, type ReadModel } from "./read-model.ts";
+import { WorkshopStore } from "./feed-store.ts";
 
 /** BRIEF-4's own named-emphasis gates (Roadmap, Merge) — the spec text supports weighting exactly these two,
  * not a general phase-weighting scheme it never describes (data-model.md §6's own "e.g." is non-exhaustive,
@@ -20,7 +21,35 @@ function gateNameOf(gateKey: string): string {
   return flowOf(CURRENT_FLOW).gates.find((x) => x.key === gateKey)?.name ?? gateKey;
 }
 
-export function makeNeedsApi(model: ReadModel): NeedsApi {
+/** r53 (data-model.md §6, research.md R4): a person's own routing of a fed item to "suggestion" — read
+ * directly from the workshop's own store (`hostDir`, the SAME `kiln health`-style offline precedent), never
+ * a channel round trip. `kiln-v1` has one engineer (no team mode, r39 still queued) — "the named owner" is
+ * simply the one person `worthKnowing()` already serves; no owner-routing is added here. */
+function feedSuggestionsOf(hostDir: string | undefined): NeedsYouItem[] {
+  if (!hostDir) return [];
+  const store = new WorkshopStore(hostDir);
+  try {
+    const items: NeedsYouItem[] = [];
+    for (const destination of store.listActiveRoutings("suggestion")) {
+      const item = store.getItem(destination.itemId);
+      const proposal = store.getProposal(destination.itemId);
+      if (!item) continue;
+      items.push({
+        section: "worth-knowing",
+        headline: proposal ? `From your feed: ${proposal.gist}` : `From your feed: a ${item.kind} item`,
+        blocks: null,
+        stakes: 1,
+        blockingOthers: false,
+        waitingSince: destination.routedAt,
+      });
+    }
+    return items;
+  } finally {
+    store.close();
+  }
+}
+
+export function makeNeedsApi(model: ReadModel, hostDir?: string): NeedsApi {
   return {
     async worthKnowing(): Promise<NeedsYouItem[]> {
       const items: NeedsYouItem[] = [];
@@ -38,6 +67,7 @@ export function makeNeedsApi(model: ReadModel): NeedsApi {
           });
         }
       }
+      items.push(...feedSuggestionsOf(hostDir));
       return items;
     },
     async workshopStatus() {

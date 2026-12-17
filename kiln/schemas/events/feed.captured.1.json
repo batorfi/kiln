@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:feed.captured/1",
+ "additionalProperties": false,
+ "properties": {
+  "contentHash": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "duplicate": {
+   "type": "boolean"
+  },
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "secretFlagged": {
+   "type": "boolean"
+  },
+  "source": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "itemId",
+  "kind",
+  "contentHash",
+  "source",
+  "secretFlagged",
+  "duplicate"
+ ],
+ "title": "feed.captured (version 1)",
+ "type": "object"
+}

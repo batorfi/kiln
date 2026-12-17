@@ -19,6 +19,8 @@ import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { realRoadmapPort } from "./roadmap-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
+import { makeRealFeedPort } from "./feed-port.ts";
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
@@ -26,6 +28,10 @@ import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
+import { feedScreenData } from "./feed-screen.ts";
+import { createHash } from "node:crypto";
+import { findSecretLike } from "#record/config/secrets.ts";
+import { WorkshopStore, captureItem, writeRawContent } from "#server/feed-store.ts";
 
 // `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
@@ -78,7 +84,7 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
   }
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -125,6 +131,44 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         }
         const items = await factory.needs(raw as NeedsOrder | undefined);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
+      },
+    },
+    {
+      // r53 (FR-040, contracts/feed.md): S19 Feed's own real data, read directly from the workshop's own
+      // store (`hostDir` — workshop-level, never any one factory's own durable store, same reasoning as
+      // `kiln health`'s offline precedent) — the SAME shape `data/s19-feed.js`'s own fixture used
+      // (contracts/data-source-module.md FR-006: a fixture is a subset, never a different shape).
+      path: "/feed",
+      handle: async (_req, res) => {
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(feedScreenData(hostDir)));
+      },
+    },
+    {
+      // r53 (FR-001's web surface, text only): `readJsonBody`'s own 1 MiB cap (http.ts) is "not a file upload
+      // surface" by its own doc comment — a screenshot/voice/file capture from the browser needs a new
+      // binary-upload convention this row does not invent (flagged in the implementation report, not silently
+      // dropped). A free-text note is the common case and fits the existing convention untouched.
+      path: "/feed/capture",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { text?: string };
+        if (typeof b.text !== "string" || b.text.length === 0) {
+          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "text is required" }));
+          return;
+        }
+        const content = Buffer.from(b.text, "utf8");
+        const contentHash = createHash("sha256").update(content).digest("hex");
+        const secretFlagged = findSecretLike(b.text) !== null;
+        const store = new WorkshopStore(hostDir);
+        try {
+          const item = captureItem(hostDir, store, { kind: "text", contentHash, source: "web-text", secretFlagged }, Date.now());
+          writeRawContent(hostDir, item.id, content);
+          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(item));
+        } finally {
+          store.close();
+        }
       },
     },
     {
@@ -405,12 +449,13 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort, wiki: realWikiPort });
+    const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));

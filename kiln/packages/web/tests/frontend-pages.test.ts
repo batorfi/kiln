@@ -30,12 +30,17 @@ test("T002a: every href to a screen page resolves to a file that exists under pu
   assert.ok(screenFiles.length === 20, `expected 20 screen files, found ${screenFiles.length}`);
 });
 
+// r53 (FR-014, contracts/data-source-module.md "the swap a later row makes"): S19 Feed is the first screen
+// a later row swaps to real data — named, narrow exclusions here, never a blanket loosening of T002b/c for
+// every screen.
+const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html"]);
+
 test("T002b: no screen or data/*.js file calls a live backend", () => {
   const forbidden = [/fetch\(/, /XMLHttpRequest/, /import\(/, /type="module"/];
-  const files = screenFiles.map((f) => publicDir + f);
+  const files = screenFiles.filter((f) => !SWAPPED_TO_REAL_DATA.has(f)).map((f) => publicDir + f);
   if (existsSync(dataDir)) {
     for (const f of readdirSync(dataDir)) {
-      if (f.endsWith(".js")) files.push(dataDir + f);
+      if (f.endsWith(".js") && f !== "s19-feed.js") files.push(dataDir + f);
     }
   }
   for (const path of files) {
@@ -48,6 +53,7 @@ test("T002b: no screen or data/*.js file calls a live backend", () => {
 
 test("T002c: every screen loads data/shared.js and its own data/<id>.js", () => {
   for (const file of screenFiles) {
+    if (SWAPPED_TO_REAL_DATA.has(file)) continue;
     const html = read(publicDir + file);
     const screenId = file.replace(/\.html$/, "");
     assert.match(html, /<script src="data\/shared\.js"><\/script>/, `${file}: missing data/shared.js`);

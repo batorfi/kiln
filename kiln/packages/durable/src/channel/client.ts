@@ -75,6 +75,10 @@ export interface ChannelClient {
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
+  /** r53: the Feed's own two factory-needing ops — every other destination is workshop-direct or reuses
+   * `wikiIngest` as-is. */
+  feedSortPending(workspace: string, model?: string): Promise<JSON | Refusal>;
+  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -267,6 +271,18 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     wikiProposeLearning: async (learningId, by) => {
       const r = await request({ op: "wiki.propose-learning", learningId, by });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    feedSortPending: async (workspace, model) => {
+      const r = await request({ op: "feed.sort-pending", workspace, ...(model ? { model } : {}) });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    feedGateEvidence: async (gateId, key, itemId, by) => {
+      const r = await request({ op: "feed.gate-evidence", gateId, key, itemId, by });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
