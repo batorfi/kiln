@@ -119,8 +119,11 @@
   .button--secondary { background: var(--button-secondary-bg); color: var(--button-secondary-fg); border-color: var(--button-secondary-border); }
   :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
   .empty { color: var(--color-text-muted); font-style: italic; text-align: center; padding: var(--space-3) 0; }
-  .brief-part { margin: var(--space-3) 0; }
-  .brief-part h3 { font-family: var(--font-sans); font-size: 0.9rem; margin: 0 0 var(--space-1); color: var(--color-text-secondary); }
+  /* r58 (quick patch, "Gate brief more cleanly"): each part now reads as its own distinct panel —
+     the SAME .card framing (background/border/radius) every other screen's cards already use —
+     rather than a continuous unstyled scroll of <h3>/<pre> pairs. */
+  .brief-part { margin: 0 0 var(--space-3); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); }
+  .brief-part h3, .brief-part h4 { font-family: var(--font-sans); font-size: 0.9rem; margin: 0 0 var(--space-2); color: var(--color-text-secondary); }
   .brief-part pre { background: var(--color-surface-sunken); padding: var(--space-2); overflow-x: auto; font-size: 0.8rem; margin: 0; font-family: var(--font-mono); color: var(--color-text-primary); border-radius: var(--radius-sm); }
   .unavailable-list { color: var(--color-text-muted); font-size: 0.85rem; }
   .inline-message { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
@@ -197,12 +200,18 @@
       </select>
     </label>
   </h2>
-  <h3>Waiting on you</h3>
-  <ul class="needs-list" id="needs-waiting"><li class="empty">Nothing is waiting on you.</li></ul>
-  <h3>Suggestions</h3>
-  <ul class="needs-list" id="needs-suggestions"><li class="empty">No suggestions right now.</li></ul>
-  <h3>Worth knowing</h3>
-  <ul class="needs-list" id="needs-worth-knowing"><li class="empty">Nothing new to report.</li></ul>
+  <p class="section-label">Waiting on you</p>
+  <div id="needs-waiting"><p class="empty-state">Nothing is waiting on you.</p></div>
+  <div class="columns--even">
+    <div>
+      <p class="section-label">Suggestions</p>
+      <div id="needs-suggestions"><p class="empty-state">No suggestions right now.</p></div>
+    </div>
+    <div>
+      <p class="section-label">Worth knowing</p>
+      <div id="needs-worth-knowing"><p class="empty-state">Nothing new to report.</p></div>
+    </div>
+  </div>
 </section>
 
 <!-- S6 Gate brief (r20, FR-001…010/028/031): the ten-part brief — complete before any move control appears
@@ -445,8 +454,20 @@
   // S2 Needs you (r20, DIR-6): the three sections, re-fetched from /needs (never re-folded client-side —
   // "worth knowing" is a server-side projection of the read model, FR-005/022 same discipline as the brief
   // above) whenever a real committed event could have changed the open-gate set or the settled history.
-  var needsSectionIds = { "waiting-on-you": "needs-waiting", suggestions: "needs-suggestions", "worth-knowing": "needs-worth-knowing" };
   var needsEmptyText = { "waiting-on-you": "Nothing is waiting on you.", suggestions: "No suggestions right now.", "worth-knowing": "Nothing new to report." };
+
+  // r58 (quick patch): "waited" text from the real waitingSince (ms epoch) — the SAME field /needs already
+  // returns, never a fabricated duration. Matches the approved design's own "waited 40 min"/"waited 2 h"/
+  // "waited 1 day" wording at three granularities; anything under a minute reads "waited <1 min".
+  function waitedText(waitingSinceMs) {
+    var ms = Date.now() - waitingSinceMs;
+    var mins = Math.floor(ms / 60000);
+    if (mins < 1) return "waited <1 min";
+    if (mins < 60) return "waited " + mins + " min";
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) return "waited " + hours + " h";
+    return "waited " + Math.floor(hours / 24) + " day" + (Math.floor(hours / 24) === 1 ? "" : "s");
+  }
 
   function renderNeeds(items) {
     var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
@@ -455,13 +476,32 @@
     // below already shows — never a second, independently-derived number.
     var badge = document.getElementById("frame-needs-badge");
     if (badge) badge.textContent = bySection["waiting-on-you"].length ? String(bySection["waiting-on-you"].length) : "";
-    Object.keys(needsSectionIds).forEach(function (section) {
-      var list = document.getElementById(needsSectionIds[section]);
-      var rows = bySection[section];
-      if (!rows.length) { list.innerHTML = '<li class="empty">' + escapeHtml(needsEmptyText[section]) + "</li>"; return; }
-      list.innerHTML = rows.map(function (i) {
-        return '<li class="card">' + escapeHtml(i.headline) + (i.blocks ? '<div class="blocks">blocks: ' + escapeHtml(i.blocks) + "</div>" : "") + "</li>";
+
+    var liveGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
+    var waiting = document.getElementById("needs-waiting");
+    var waitingRows = bySection["waiting-on-you"];
+    waiting.innerHTML = !waitingRows.length ? '<p class="empty-state">' + escapeHtml(needsEmptyText["waiting-on-you"]) + "</p>" :
+      waitingRows.map(function (i) {
+        // r58: "Open gate brief" only when this item IS the one gate this single-page app can actually
+        // open (the live gate rendered in Gate brief below) — never a link to a brief this page has no
+        // way to show, and never a fabricated "kind" badge (Gate/Policy stop/Question) the real
+        // NeedsYouItem shape (packages/durable/src/types.ts) does not carry.
+        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : "";
+        return '<div class="card gate-card">' +
+          '<div class="gate-card__top">' + statusPill("wait", "●", "Waiting for you") +
+          '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +
+          '<p class="gate-card__question">' + escapeHtml(i.headline) + '</p>' +
+          (i.blocks ? '<p class="gate-card__meta">blocks: ' + escapeHtml(i.blocks) + '</p>' : "") +
+          openLink + "</div>";
       }).join("");
+
+    ["suggestions", "worth-knowing"].forEach(function (section) {
+      var el = document.getElementById(section === "suggestions" ? "needs-suggestions" : "needs-worth-knowing");
+      var rows = bySection[section];
+      el.innerHTML = !rows.length ? '<p class="empty-state">' + escapeHtml(needsEmptyText[section]) + "</p>" :
+        rows.map(function (i) {
+          return '<div class="card note-card"><h3>' + escapeHtml(i.headline) + "</h3>" + (i.blocks ? "<p>blocks: " + escapeHtml(i.blocks) + "</p>" : "") + "</div>";
+        }).join("");
     });
   }
 
