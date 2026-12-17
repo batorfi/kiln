@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:feed.sort-failed/1",
+ "additionalProperties": false,
+ "properties": {
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "reason": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "itemId",
+  "reason"
+ ],
+ "title": "feed.sort-failed (version 1)",
+ "type": "object"
+}

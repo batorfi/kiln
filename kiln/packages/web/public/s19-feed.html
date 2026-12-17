@@ -72,38 +72,61 @@
 </div>
 
 <script src="data/shared.js"></script>
-<script src="data/s19-feed.js"></script>
 <script>
 (function () {
-  var data = window.KILN_FIXTURES["s19-feed"];
   renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
+
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
 
   function pill(kind, glyph, word) {
     return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
       glyph + '</span> ' + escapeHtml(word) + '</span>';
   }
 
-  document.getElementById("s19-headline").textContent = data.headline;
+  function renderFeed(data) {
+    document.getElementById("s19-headline").textContent = data.headline;
 
-  var buttonsHtml = data.filters.map(function (f) {
-    return '<button class="chip--seg" type="button" aria-pressed="' + (f.pressed ? "true" : "false") + '">' +
-      escapeHtml(f.label) + ' ' + f.count + '</button>';
-  }).join("");
-  document.getElementById("s19-filter-order").insertAdjacentHTML("beforebegin", buttonsHtml);
-
-  document.getElementById("s19-items").innerHTML = data.items.map(function (item) {
-    var proposalsHtml = item.proposals.map(function (p) {
-      if (p.muted) return '<span class="feed-item__proposal feed-item__proposal--muted">' + escapeHtml(p.text) + '</span>';
-      return '<a class="feed-item__proposal" href="' + p.href + '">&rarr; ' + escapeHtml(p.text) + '</a>';
+    var buttonsHtml = data.filters.map(function (f) {
+      return '<button class="chip--seg" type="button" aria-pressed="' + (f.pressed ? "true" : "false") + '">' +
+        escapeHtml(f.label) + ' ' + f.count + '</button>';
     }).join("");
-    return '<div class="feed-item">' +
-      '<span class="feed-item__icon" aria-hidden="true">' + escapeHtml(item.icon) + '</span>' +
-      '<div class="feed-item__body"><h3>' + escapeHtml(item.title) + '</h3>' +
-      '<p class="feed-item__meta">' + escapeHtml(item.meta) + '</p>' +
-      '<div class="feed-item__proposals">' + proposalsHtml + '</div></div>' +
-      '<div class="feed-item__side">' + pill(item.statusKind, item.statusGlyph, item.statusWord) +
-      '<a href="' + item.openHref + '">Open</a></div></div>';
-  }).join("");
+    document.getElementById("s19-filter-order").insertAdjacentHTML("beforebegin", buttonsHtml);
+
+    document.getElementById("s19-items").innerHTML = data.items.map(function (item) {
+      var proposalsHtml = item.proposals.map(function (p) {
+        if (p.muted) return '<span class="feed-item__proposal feed-item__proposal--muted">' + escapeHtml(p.text) + '</span>';
+        return '<a class="feed-item__proposal" href="' + p.href + '">&rarr; ' + escapeHtml(p.text) + '</a>';
+      }).join("");
+      return '<div class="feed-item">' +
+        '<span class="feed-item__icon" aria-hidden="true">' + escapeHtml(item.icon) + '</span>' +
+        '<div class="feed-item__body"><h3>' + escapeHtml(item.title) + '</h3>' +
+        '<p class="feed-item__meta">' + escapeHtml(item.meta) + '</p>' +
+        '<div class="feed-item__proposals">' + proposalsHtml + '</div></div>' +
+        '<div class="feed-item__side">' + pill(item.statusKind, item.statusGlyph, item.statusWord) +
+        '<a href="' + item.openHref + '">Open</a></div></div>';
+    }).join("");
+  }
+
+  fetch(withSecret("/feed")).then(function (r) { return r.json(); }).then(renderFeed);
+
+  // R1's own "Feed KILN" button (text only — a file/screenshot/voice drop needs a binary-upload convention
+  // this row does not invent, contracts/feed.md's own flagged limitation).
+  var feedButton = document.querySelector(".page-header .button--primary");
+  if (feedButton) {
+    feedButton.addEventListener("click", function () {
+      var text = window.prompt("Feed KILN a note, link, or ticket reference:");
+      if (!text) return;
+      fetch(withSecret("/feed/capture"), { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify({ text: text }) })
+        .then(function () { location.reload(); });
+    });
+  }
 })();
 </script>
 </body>

@@ -70,6 +70,10 @@ export interface ChannelHandlers {
   wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
+  /** r53: the Feed's own two factory-needing ops — see `durable/src/factory.ts`'s `Factory.feed*` methods
+   * this just forwards to. */
+  feedSortPending(model: string | undefined, workspace: string): Promise<JSON | Refusal>;
+  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -129,6 +133,8 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
           case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
+          case "feed.sort-pending": return send({ id: req.id, ok: true, result: await handlers.feedSortPending(req.model, req.workspace) });
+          case "feed.gate-evidence": return send({ id: req.id, ok: true, result: await handlers.feedGateEvidence(req.gateId, req.key, req.itemId, req.by) });
           case "wiki.propose-learning": return send({ id: req.id, ok: true, result: await handlers.wikiProposeLearning(req.learningId, req.by) });
         }
       } catch (e) {

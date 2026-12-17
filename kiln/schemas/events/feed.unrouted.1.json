@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:feed.unrouted/1",
+ "additionalProperties": false,
+ "properties": {
+  "actor": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "destination": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "itemId",
+  "destination",
+  "actor"
+ ],
+ "title": "feed.unrouted (version 1)",
+ "type": "object"
+}
