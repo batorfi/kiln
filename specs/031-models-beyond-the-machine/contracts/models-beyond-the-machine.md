@@ -77,7 +77,7 @@ own broader `allow: true` for `category: diff` never widens what that judge may 
 
 ## Budgets — durable, independent per factory and per row
 
-Given `billing.yaml`'s `budget: { factoryUsd: 10.00, rows: { r61: 2.00 } }`: every `model.request.settled` event
+Given `billing.yaml`'s `budget: { factoryUsd: 10.00, rows: { r61: 2.00 } }`: every `model.request-settled` event
 (data-model.md §8) naming `factory: billing` counts toward BOTH the `$10.00` factory ceiling and, when it also
 names `row: r61`, the `$2.00` row ceiling — two independent, durable running totals (data-model.md §9), each
 rebuildable from the record alone. Reaching `r61`'s own `$2.00` pauses the next step that would spend against

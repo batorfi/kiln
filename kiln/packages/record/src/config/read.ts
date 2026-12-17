@@ -27,7 +27,8 @@ export interface RoleFile {
 export interface ProviderFile {
   /** r17: "ollama" only. r45 adds "anthropic"/"openrouter" (data-model.md §1) — neither needs `endpoint`: pi-ai's
    * own provider factories already hardcode their own base URL, and the credential is read from that vendor's
-   * own fixed environment variable (research.md R4), never a field in this file. */
+   * own fixed environment variable (research.md R4), never a field in this file. r33 adds "openai-compatible"
+   * for a `private`-locality, self-hosted endpoint (data-model.md §1). */
   type: unknown;
   endpoint: unknown;
   residency: unknown;
@@ -35,7 +36,23 @@ export interface ProviderFile {
    * applies" (data-model.md §3's own precedent for a fact the spec names no file field for yet, e.g. §8's
    * TIER_TIMEOUTS). When present, validated as a positive integer by schema.ts. */
   residencyBudgetBytes: unknown;
+  /** r33 (data-model.md §1, Clarifications): an explicit, declared field — never inferred from `type` — one of
+   * "local" | "private" | "remote". */
+  locality: unknown;
+  /** r33 (data-model.md §1, research.md R9): an env var name, an out-of-repository file path, or a
+   * `keychain:<name>` locator — checked as a well-formed pointer only; the real value never lives here. */
+  credentials: unknown;
+  /** r33 (data-model.md §1): required and must be complete whenever `locality` is "private"/"remote" — never a
+   * silently "unverified" provider (Clarifications). */
+  dataHandling: unknown;
   file: string;
+}
+
+/** r33 (data-model.md §1): `providers/<name>.yaml`'s own `data_handling: {training, retention_days, region}`. */
+export interface DataHandling {
+  training: unknown;
+  retentionDays: unknown;
+  region: unknown;
 }
 
 export interface ModelCapabilities {
@@ -73,6 +90,9 @@ export interface ModelEntry {
   zdr?: unknown;
   /** r45 (FR-002): required parameters honored rather than silently dropped. */
   requireParameters?: unknown;
+  /** r33 (data-model.md §2): `{input, output, cached}`, each a per-token dollar rate — optional, used only to
+   * render spend-context in S9's catalog region; never read by any check or dispatch path. */
+  cost?: unknown;
   file: string;
 }
 
@@ -108,15 +128,41 @@ export interface HealthConfigFile {
   raw: Record<string, unknown>;
 }
 
+/** r33 (data-model.md §3): `factories/<name>.yaml` — a factory's own profile/egress/budget/tierOverrides,
+ * decided at the Roadmap gate or by a later recorded command (research.md R2). Absent for any factory with no
+ * file at all, which defaults to `local-only` with no overrides (unchanged from every row before this one). */
+export interface FactoryFile {
+  profile: unknown;
+  egress: unknown;
+  budget: unknown;
+  tierOverrides: unknown;
+  file: string;
+}
+
+/** r33 (data-model.md §4): `policies/egress.yaml`/`policies/budgets.yaml` — the workshop-wide floor every
+ * factory's own `egress`/`budget` must be at least as strict as (schema.ts). Either or both may be absent. */
+export interface PoliciesFile {
+  egress: unknown;
+  budgets: unknown;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
+  /** r33 (data-model.md §5): `tiers.yaml`'s own reserved `fallbacks` top-level key, split out from the plain
+   * role→tier bindings above so every existing reader of `tiers` is unaffected. Role name → tier name. */
+  fallbacks: Record<string, unknown>;
   tiersFile: string;
   providers: Map<string, ProviderFile>;
   models: Map<string, ModelEntry>;
   modelsFile: string;
   /** r27: absent when `kiln.config/health.yaml` does not exist (every default applies, research.md R6). */
   health?: HealthConfigFile;
+  /** r33 (data-model.md §3): every `factories/<name>.yaml` found, keyed by factory name. Empty when none exist
+   * — every factory is then `local-only` by default (research.md R2). */
+  factories: Map<string, FactoryFile>;
+  /** r33 (data-model.md §4): absent when neither `policies/egress.yaml` nor `policies/budgets.yaml` exists. */
+  policies?: PoliciesFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -178,9 +224,50 @@ function readProviders(dir: string): Map<string, ProviderFile> {
     const parsed = parseYamlNamed(rel, readFileSync(join(dir, rel), "utf8"));
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: not a YAML mapping`);
     const p = parsed as Record<string, unknown>;
-    out.set(basename(name).replace(/\.ya?ml$/, ""), { type: p.type, endpoint: p.endpoint, residency: p.residency, residencyBudgetBytes: p.residency_budget_bytes, file: rel });
+    const dh = p.data_handling;
+    out.set(basename(name).replace(/\.ya?ml$/, ""), {
+      type: p.type,
+      endpoint: p.endpoint,
+      residency: p.residency,
+      residencyBudgetBytes: p.residency_budget_bytes,
+      locality: p.locality,
+      credentials: p.credentials,
+      dataHandling:
+        typeof dh === "object" && dh !== null && !Array.isArray(dh)
+          ? { training: (dh as Record<string, unknown>).training, retentionDays: (dh as Record<string, unknown>).retention_days, region: (dh as Record<string, unknown>).region }
+          : dh,
+      file: rel,
+    });
   }
   return out;
+}
+
+/** r33 (data-model.md §3): `factories/<name>.yaml`, one file per factory that has ever had its profile/egress/
+ * budget/tierOverrides decided — a factory with no file is `local-only` with no overrides, unchanged. */
+function readFactories(dir: string): Map<string, FactoryFile> {
+  const factoriesDir = join(dir, "factories");
+  const out = new Map<string, FactoryFile>();
+  if (!existsSync(factoriesDir)) return out;
+  for (const name of readdirSync(factoriesDir)) {
+    if (!name.endsWith(".yaml") && !name.endsWith(".yml")) continue;
+    const rel = join("factories", name);
+    const parsed = parseYamlNamed(rel, readFileSync(join(dir, rel), "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: not a YAML mapping`);
+    const f = parsed as Record<string, unknown>;
+    out.set(basename(name).replace(/\.ya?ml$/, ""), { profile: f.profile, egress: f.egress, budget: f.budget, tierOverrides: f.tier_overrides, file: rel });
+  }
+  return out;
+}
+
+/** r33 (data-model.md §4): the workshop-wide floor, read once; either file may be absent. */
+function readPolicies(dir: string): PoliciesFile | undefined {
+  const egressPath = join(dir, "policies", "egress.yaml");
+  const budgetsPath = join(dir, "policies", "budgets.yaml");
+  if (!existsSync(egressPath) && !existsSync(budgetsPath)) return undefined;
+  return {
+    egress: existsSync(egressPath) ? parseYamlNamed("policies/egress.yaml", readFileSync(egressPath, "utf8")) : undefined,
+    budgets: existsSync(budgetsPath) ? parseYamlNamed("policies/budgets.yaml", readFileSync(budgetsPath, "utf8")) : undefined,
+  };
 }
 
 function readModels(dir: string): { models: Map<string, ModelEntry>; file: string } {
@@ -207,19 +294,23 @@ function readModels(dir: string): { models: Map<string, ModelEntry>; file: strin
       dataCollection: m.dataCollection,
       zdr: m.zdr,
       requireParameters: m.requireParameters,
+      cost: m.cost,
       file: rel,
     });
   }
   return { models: out, file: rel };
 }
 
-function readTiers(dir: string): { tiers: Record<string, unknown>; file: string } {
+function readTiers(dir: string): { tiers: Record<string, unknown>; fallbacks: Record<string, unknown>; file: string } {
   const rel = "tiers.yaml";
   const path = join(dir, rel);
-  if (!existsSync(path)) return { tiers: {}, file: rel };
+  if (!existsSync(path)) return { tiers: {}, fallbacks: {}, file: rel };
   const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping of role name to tier`);
-  return { tiers: parsed as Record<string, unknown>, file: rel };
+  // r33 (data-model.md §5): "fallbacks" is a reserved top-level key, split out here so every existing reader of
+  // `tiers` keeps seeing only plain role→tier bindings, unchanged.
+  const { fallbacks, ...tiers } = parsed as Record<string, unknown>;
+  return { tiers, fallbacks: (typeof fallbacks === "object" && fallbacks !== null && !Array.isArray(fallbacks) ? (fallbacks as Record<string, unknown>) : {}), file: rel };
 }
 
 function readHealth(dir: string): HealthConfigFile | undefined {
@@ -245,9 +336,11 @@ function readHealth(dir: string): HealthConfigFile | undefined {
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
   const roles = readRoles(dir);
-  const { tiers, file: tiersFile } = readTiers(dir);
+  const { tiers, fallbacks, file: tiersFile } = readTiers(dir);
   const providers = readProviders(dir);
   const { models, file: modelsFile } = readModels(dir);
   const health = readHealth(dir);
-  return { roles, tiers, tiersFile, providers, models, modelsFile, health };
+  const factories = readFactories(dir);
+  const policies = readPolicies(dir);
+  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies };
 }

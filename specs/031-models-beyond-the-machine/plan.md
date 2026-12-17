@@ -16,7 +16,7 @@ map (configuration.md §6.2's own worked example). The genuinely new MECHANICS: 
 around a factory's own profile rather than a role-kind carve-out (research.md R4); cross-family judging is
 checked against the catalog's already-existing `family` field (R3); a general, per-factory egress check runs
 ALONGSIDE (never instead of) a remote judge's own r45-built, narrower default allowance (R5); a NEW committed
-event (`model.request.settled`) replaces r45's log-only, non-durable spend tracking with a real, rebuildable,
+event (`model.request-settled`) replaces r45's log-only, non-durable spend tracking with a real, rebuildable,
 per-factory-and-per-row projection (R6); fallback dispatch for work roles is gated on role kind BEFORE any
 fallback lookup, so a judge is excluded by construction, never by a runtime check that could be bypassed (R7);
 policy stops fold into the existing three-section `NeedsYouItem` model by reading the SAME health-signal store
@@ -54,7 +54,7 @@ no real resolution behind it, named explicitly as still out of scope (R9).
 **Storage**: no new durable store. Three new, additive `kiln.config/` file shapes (`factories/<name>.yaml`,
 `policies/egress.yaml`, `policies/budgets.yaml`, data-model.md §3-§4), three new additive fields on existing
 shapes (`ProviderFile.locality`/`credentials`/`dataHandling` §1, `ModelEntry.cost` §2, `tiers.yaml.fallbacks` §5).
-One new committed event type (`model.request.settled`, §8) and one new event (`model.fallback`, §10), both via
+One new committed event type (`model.request-settled`, §8) and one new event (`model.fallback`, §10), both via
 the EXISTING `appendEvent`/event-catalog mechanism (`packages/contracts/src/events/catalog/`). Durable,
 per-factory-and-per-row spend is a READ-SIDE PROJECTION over the first — never a second, mutable aggregate store
 (§9, research.md R6).
@@ -107,7 +107,7 @@ routes, zero new packages, zero new top-level architectural layers.
 | **IV** — model affinity | **N/A to a non-local call**, unchanged from r45 — affinity is a local-residency cost lever; a `private`/`remote` role holds no local model to swap. |
 | **V** — a missing person never approves | **Reinforced.** A reached budget, an egress refusal, and an unreachable provider with no configured fallback all pause/fail the step and wait — nothing here auto-approves or infers a verdict from a timeout (data-model.md §9/§11). |
 | **VI** — the Roadmap gate is human-only | **Directly implicated — resolved.** A factory's profile is set ONLY at that factory's own Roadmap-gate `approve` move (gate0's own `Admit.factorySettings` extension) or by a later explicit recorded command — never inferred, never defaulted silently, never mid-unit (data-model.md §3, FR-010/012). |
-| **VII** — everything is recorded | **Directly implicated — resolved, and a real gap closed.** Every model request — not only a judge's, not only a remote one — now commits a real, durable `model.request.settled` event (data-model.md §8); r45's own "every request recorded" promise was, confirmed by direct reading, fulfilled only by a log line and an in-memory counter (research.md R6) — this row makes it genuinely true. |
+| **VII** — everything is recorded | **Directly implicated — resolved, and a real gap closed.** Every model request — not only a judge's, not only a remote one — now commits a real, durable `model.request-settled` event (data-model.md §8); r45's own "every request recorded" promise was, confirmed by direct reading, fulfilled only by a log line and an in-memory counter (research.md R6) — this row makes it genuinely true. |
 | **VIII** — local by default | **Directly implicated — reinforced, generalized.** `local-only` (the default, absent any `factories/<name>.yaml`) now refuses EVERY role's own non-local binding unconditionally, including a judge (data-model.md §6) — stronger than r45's own incidental guarantee, which depended on no remote entry existing at all rather than a policy fact. A `hybrid`/`remote-first` factory's own egress check runs before every request, for every role (§7); every egress is still recorded and policy-named (FR-032). A role needing a resource its policy forbids is refused by name, never silently blocking the whole feature. |
 | **IX** — one committed state; surfaces driven by events | **Reinforced.** S9's own every region is a projection over the committed config tree and the event stream (data-model.md §12) — never a surface holding state the record disagrees with; the Needs-You fold (§11) reads the SAME signal store `kiln health` already does, never a second copy. |
 | **X** — knowledge is context, never authority | **N/A.** No knowledge mechanism touched. |
@@ -159,13 +159,13 @@ kiln/packages/record/src/config/
 │                                        #   judge's existing allowlist check still running first, unconditionally
 
 kiln/packages/contracts/src/events/catalog/
-└── config.ts                           # EXTENDED: model.request.settled, model.fallback catalog entries
+└── config.ts                           # EXTENDED: model.request-settled, model.fallback catalog entries
                                          #   added alongside the existing model.checked (data-model.md §8,§10),
                                          #   same file, same builder
                                          #   pattern (research.md R6/R7)
 
 kiln/packages/workers/src/
-└── conversation.ts                     # EXTENDED: callModel commits model.request.settled for EVERY request,
+└── conversation.ts                     # EXTENDED: callModel commits model.request-settled for EVERY request,
                                          #   local or not (data-model.md §8); on a non-judge role's failure with
                                          #   a configured tiers.yaml fallback, retries once against the fallback
                                          #   tier and commits model.fallback (data-model.md §10, research.md R7)
@@ -176,7 +176,7 @@ kiln/packages/server/src/
 ├── needs.ts                            # EXTENDED: worthKnowing() gains a fold over store.listSignals() for
 │                                        #   this row's own conditions (data-model.md §11, research.md R8)
 └── health/pause-rules.ts               # EXTENDED: cumulativeCost's source becomes a query over the new
-                                         #   model.request.settled projection, scoped per factory AND per row
+                                         #   model.request-settled projection, scoped per factory AND per row
                                          #   (data-model.md §9) — the existing shouldHold/raiseSignal call sites
                                          #   are unchanged
 

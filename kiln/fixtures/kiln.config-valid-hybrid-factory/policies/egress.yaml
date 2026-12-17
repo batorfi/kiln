@@ -1,0 +1,2 @@
+rules:
+  - { category: source, locality: remote, allow: false }

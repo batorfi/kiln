@@ -1,0 +1,12 @@
+profile: hybrid
+egress:
+  rules:
+    - { category: diff, locality: private, allow: true }
+    - { category: source, locality: remote, allow: false }
+  cross_family_judging: true
+budget:
+  factory_usd: 10.00
+  rows:
+    r61: 2.00
+tier_overrides:
+  worker: worker-private

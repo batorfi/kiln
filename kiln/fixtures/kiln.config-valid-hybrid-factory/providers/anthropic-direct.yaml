@@ -1,0 +1,5 @@
+type: anthropic
+residency: managed-by-kiln
+locality: remote
+credentials: keychain:anthropic-key
+data_handling: { training: false, retention_days: 30, region: eu }

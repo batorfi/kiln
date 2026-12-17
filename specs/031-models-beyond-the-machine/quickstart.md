@@ -19,7 +19,7 @@
 3. With the test factory's `profile` absent (default `local-only`), confirm `kiln check config` refuses ANY
    role — including a judge — bound to a `private`/`remote` model (User Story 2 Scenario 1, data-model.md §6).
 4. Set `profile: hybrid` and bind a `worker` role to the private model via `tierOverrides`. Run a feature through
-   it and confirm the worker's own step actually ran on that model/provider, recorded in a `model.request.settled`
+   it and confirm the worker's own step actually ran on that model/provider, recorded in a `model.request-settled`
    event (User Story 3 Scenario 1, data-model.md §8).
 5. Bind a judge cross-family via `egress.crossFamilyJudging` + `tierOverrides`; confirm the binding is accepted.
    Rebind it to the SAME family as its author role and confirm `kiln check config` refuses it by name

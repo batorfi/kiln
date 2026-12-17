@@ -3,7 +3,7 @@
 This row's state lives in three new, additive `kiln.config/` file shapes (`factories/<name>.yaml`,
 `policies/egress.yaml`, `policies/budgets.yaml`), three additive fields on existing config shapes
 (`ProviderFile.locality`/`credentials`/`dataHandling`, `ModelEntry.cost`, `tiers.yaml`'s `fallbacks` map), one new
-committed event type (`model.request.settled`), one new event (`model.fallback`), a read-side durable-spend
+committed event type (`model.request-settled`), one new event (`model.fallback`), a read-side durable-spend
 projection over the first, and one new read-side fold into `NeedsYouItem`. No new durable store, no new `kiln.*`
 document type — everything is config `kiln check config` already validates, or a projection over the existing
 event-sourced record (research.md R1-R2, R6-R8).
@@ -74,7 +74,7 @@ never a silently trimmed send (FR-032). A remote-bound JUDGE's own existing, r45
 (`judgeContextAllowlist`, unchanged) runs FIRST and unconditionally, as a floor this new, broader check can only
 narrow further, never widen past (FR-035, research.md R5).
 
-## §8. `model.request.settled` — a NEW committed event, for every model request this row's routing touches
+## §8. `model.request-settled` — a NEW committed event, for every model request this row's routing touches
 
 | Field | Type | Notes |
 |---|---|---|
@@ -91,7 +91,7 @@ Committed via `appendEvent`, the same `model-commands.ts`-style pattern `model.c
 
 ## §9. Durable spend — a read-side projection over §8, not a new mutable counter
 
-A factory's or a roadmap row's own current spend is `sum(costUsd)` over every `model.request.settled` event
+A factory's or a roadmap row's own current spend is `sum(costUsd)` over every `model.request-settled` event
 naming that `factory`/`row` since the budget's own configured start — rebuilt from the record alone (Principle
 VII/IX), the same discipline `config-events.ts` already uses for `config.changed` (research.md R6). `pause-rules.ts`'s
 existing budget-pause RULE (compare a cumulative figure to a configured ceiling, raise a signal) is kept

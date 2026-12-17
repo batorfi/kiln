@@ -10,10 +10,38 @@
 // duplicates `spec.openedBy` into `data` either. R17 found and fixed this for `model.checked`; Phase 7/T039
 // applies the identical fix to `config.changed`/`agent.version-changed` (research R5's own prose already
 // listed `actor` for these two — the same stale pattern, corrected here, not just at `model.checked`).
-import { bool, contentPair, entry, int, intOrNull, nonEmpty, obj, type CatalogEntry } from "./builder.ts";
+import { bool, contentPair, entry, int, intOrNull, nonEmpty, obj, oneOfStr, type CatalogEntry, type JsonSchema } from "./builder.ts";
+
+/** r33: a per-token dollar figure or a token count — never negative. */
+const num: JsonSchema = { type: "number" };
 
 export const configEntries: CatalogEntry[] = [
   entry("model.checked", obj({ modelId: nonEmpty, provider: nonEmpty, version: nonEmpty, capabilities: obj({ toolCalling: bool, streaming: bool, usageAccounting: bool, contextWindow: int }) })),
+  // r33 (data-model.md §8, research.md R6): one event per model request, for every role, local or not —
+  // extends r45's own, narrower, non-durable `model.checked`-adjacent recording discipline to a real committed
+  // event. `costUsd` is 0 for a local request; `factory`/`row` tie it to the durable spend projection (§9).
+  entry(
+    "model.request-settled",
+    obj({
+      role: nonEmpty,
+      requestedModel: nonEmpty,
+      servedModel: nonEmpty,
+      provider: nonEmpty,
+      locality: oneOfStr("local", "private", "remote"),
+      factory: nonEmpty,
+      row: nonEmpty,
+      tokens: obj({ input: num, output: num }),
+      costUsd: num,
+      mismatch: bool,
+    }),
+  ),
+  // r33 (data-model.md §10, research.md R7): fired once per fallback attempt by a NON-judge role only — a
+  // judge role is made unreachable here by construction (schema.ts's own `judge-fallback-forbidden`), never by
+  // a runtime guard at this call site.
+  entry(
+    "model.fallback",
+    obj({ role: nonEmpty, fromTier: nonEmpty, toTier: nonEmpty, fromModel: nonEmpty, toModel: nonEmpty, reason: nonEmpty }),
+  ),
   // T039: `before*` optional (a brand-new file has no "before"); `file` is the kiln.config/-relative path (e.g. "tiers.yaml", "agents/worker.md").
   entry(
     "config.changed",

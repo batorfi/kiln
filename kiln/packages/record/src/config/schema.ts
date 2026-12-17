@@ -2,7 +2,7 @@
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
 import { isKnownTool } from "#contracts/tools.ts";
-import type { HealthConfigFile, ModelEntry, ParsedConfig, ProviderFile, RoleFile } from "./read.ts";
+import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile } from "./read.ts";
 
 export interface Fault {
   code: string;
@@ -11,10 +11,23 @@ export interface Fault {
 }
 
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
-/** r45 (FR-001, data-model.md §1): "anthropic" (the direct-vendor example) and "openrouter" join "ollama" — the
- * only two remote kinds this row builds. */
-const PROVIDER_TYPES = new Set(["ollama", "anthropic", "openrouter"]);
+/** r45 (FR-001, data-model.md §1): "anthropic" (the direct-vendor example) and "openrouter" join "ollama". r33
+ * (data-model.md §1) adds "openai-compatible" for a `private`-locality, self-hosted endpoint. */
+const PROVIDER_TYPES = new Set(["ollama", "anthropic", "openrouter", "openai-compatible"]);
 const REMOTE_PROVIDER_TYPES = new Set(["anthropic", "openrouter"]);
+
+/** r33 (data-model.md §1, Clarifications): the only three accepted `locality` values. */
+const LOCALITIES = new Set(["local", "private", "remote"]);
+/** r33 (data-model.md §1): a provider type whose locality is NOT genuinely ambiguous — "ollama" is forced
+ * loopback (checkProvider, below) so it can only ever be "local"; "anthropic"/"openrouter" are third-party
+ * vendors with no self-hosting story, so they can only ever be "remote". Only "openai-compatible" is left for
+ * the admin to declare ("private" or "remote") — the one case locality genuinely cannot be inferred from type
+ * (Clarifications: never inferred from type) — this map exists only to catch an internally-inconsistent
+ * declaration, not to supply a default. */
+const FIXED_LOCALITY_TYPES: Record<string, string> = { ollama: "local", anthropic: "remote", openrouter: "remote" };
+
+/** r33 (data-model.md §3): a factory's own profile — "local-only" is the default (absent file or absent key). */
+const FACTORY_PROFILES = new Set(["local-only", "hybrid", "remote-first"]);
 
 /** r45 (research.md R3): every OpenRouter model whose own pi-ai catalog entry resolves to the `anthropic-messages`
  * API shape is, confirmed by direct inspection of `providers/data/openrouter.json`, an `anthropic/...`-prefixed
@@ -80,11 +93,36 @@ function checkDuplicateRoleNames(roles: ParsedConfig["roles"], faults: Fault[]):
   }
 }
 
-function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
-  if (typeof p.type !== "string" || !PROVIDER_TYPES.has(p.type)) {
-    faults.push({ code: "provider-type-unsupported", file: p.file, detail: `${p.file}: provider "${name}" has type ${JSON.stringify(p.type)}; only "ollama", "anthropic", or "openrouter" is supported this row` });
+function checkProviderLocality(name: string, p: ProviderFile, faults: Fault[]): void {
+  if (typeof p.locality !== "string" || !LOCALITIES.has(p.locality)) {
+    faults.push({ code: "provider-locality-missing", file: p.file, detail: `${p.file}: provider "${name}" has no "locality" — must be exactly one of "local", "private", "remote", declared explicitly (never inferred from "type")` });
     return;
   }
+  const fixed = typeof p.type === "string" ? FIXED_LOCALITY_TYPES[p.type] : undefined;
+  if (fixed !== undefined && p.locality !== fixed) {
+    faults.push({ code: "provider-locality-inconsistent", file: p.file, detail: `${p.file}: provider "${name}" is type ${JSON.stringify(p.type)}, which can only ever be locality "${fixed}" — got ${JSON.stringify(p.locality)}` });
+  }
+  if (p.locality === "local") return;
+  if (typeof p.credentials !== "string" || p.credentials.trim() === "") {
+    faults.push({ code: "provider-credentials-missing", file: p.file, detail: `${p.file}: provider "${name}" is locality ${JSON.stringify(p.locality)} but has no non-empty "credentials" pointer (an env var name, a file path, or "keychain:<name>")` });
+  }
+  const dh = p.dataHandling;
+  if (typeof dh !== "object" || dh === null) {
+    faults.push({ code: "provider-data-handling-incomplete", file: p.file, detail: `${p.file}: provider "${name}" is locality ${JSON.stringify(p.locality)} but has no "data_handling" — refused by default, never treated as "unverified" (Clarifications)` });
+    return;
+  }
+  const d = dh as Record<string, unknown>;
+  if (typeof d.training !== "boolean" || typeof d.retentionDays !== "number" || typeof d.region !== "string" || d.region.trim() === "") {
+    faults.push({ code: "provider-data-handling-incomplete", file: p.file, detail: `${p.file}: provider "${name}"'s "data_handling" must have a boolean "training", a numeric "retention_days", and a non-empty "region" — all three, or it is treated as missing (Clarifications)` });
+  }
+}
+
+function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
+  if (typeof p.type !== "string" || !PROVIDER_TYPES.has(p.type)) {
+    faults.push({ code: "provider-type-unsupported", file: p.file, detail: `${p.file}: provider "${name}" has type ${JSON.stringify(p.type)}; only "ollama", "anthropic", "openrouter", or "openai-compatible" is supported this row` });
+    return;
+  }
+  checkProviderLocality(name, p, faults);
   // r45 (data-model.md §1): a remote provider needs no `endpoint` at all — pi-ai's own provider factories
   // already hardcode their own base URL, and this row's whole credential story is that vendor's own fixed
   // environment variable (research.md R4), never a field here.
@@ -96,13 +134,15 @@ function checkProvider(name: string, p: ProviderFile, faults: Fault[]): void {
     // endpoint "must be loopback ... under local-only policy — refused otherwise, same shape as the :cloud rule"
     // (constitution VIII) — nothing enforced that until now. Every existing fixture and the real kiln.config/
     // already uses 127.0.0.1, so this closes a real gap rather than reacting to anything it would have broken.
+    // r33: this loopback requirement is specific to "ollama" — an "openai-compatible" provider's whole point is
+    // a genuinely private, non-loopback endpoint (data-model.md §1), so it is exempt from this one check.
     let hostname: string | undefined;
     try {
       hostname = new URL(p.endpoint).hostname;
     } catch {
       faults.push({ code: "provider-endpoint-invalid", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not a parseable URL` });
     }
-    if (hostname !== undefined && !isLoopbackHostname(hostname)) {
+    if (p.type === "ollama" && hostname !== undefined && !isLoopbackHostname(hostname)) {
       faults.push({ code: "provider-endpoint-not-loopback", file: p.file, detail: `${p.file}: provider "${name}"'s endpoint "${p.endpoint}" is not loopback (127.0.0.1/localhost) — refused under local-only policy (constitution VIII)` });
     }
   }
@@ -184,6 +224,12 @@ function checkModel(id: string, m: ModelEntry, providers: Map<string, ProviderFi
   if (typeof m.tier !== "string") {
     faults.push({ code: "model-tier-missing", file: m.file, detail: `${m.file}: model "${id}" has no "tier"` });
   }
+  if (m.cost !== undefined) {
+    const c = m.cost as Record<string, unknown>;
+    if (typeof c !== "object" || c === null || typeof c.input !== "number" || typeof c.output !== "number" || typeof c.cached !== "number") {
+      faults.push({ code: "model-cost-invalid", file: m.file, detail: `${m.file}: model "${id}"'s "cost" must be {input, output, cached}, each a number, got ${JSON.stringify(m.cost)}` });
+    }
+  }
 }
 
 /** An unknown role named in tiers.yaml (Edge Cases): refused by name, never silently ignored. */
@@ -192,6 +238,125 @@ function checkTiersReferToRealRoles(parsed: ParsedConfig, faults: Fault[]): void
     const hasRole = [...parsed.roles.values()].some((r) => r.role === roleName);
     if (!hasRole) {
       faults.push({ code: "unknown-role-in-tiers", file: parsed.tiersFile, detail: `${parsed.tiersFile}: binds "${roleName}", which has no agents/${roleName}.md file` });
+    }
+  }
+}
+
+/** r33 (data-model.md §5, research.md R7): `tiers.yaml`'s own `fallbacks` map — refused unconditionally for a
+ * judge role (K8), before any runtime dispatch could ever see it. */
+function checkFallbacks(parsed: ParsedConfig, faults: Fault[]): void {
+  for (const [roleName, tier] of Object.entries(parsed.fallbacks)) {
+    const role = [...parsed.roles.values()].find((r) => r.role === roleName);
+    if (!role) {
+      faults.push({ code: "unknown-role-in-tiers", file: parsed.tiersFile, detail: `${parsed.tiersFile}: "fallbacks" binds "${roleName}", which has no agents/${roleName}.md file` });
+      continue;
+    }
+    if (role.kind === "judge") {
+      faults.push({ code: "judge-fallback-forbidden", file: parsed.tiersFile, detail: `${parsed.tiersFile}: "fallbacks" names judge role "${roleName}" — a judge never falls back (K8)` });
+    }
+    if (typeof tier !== "string" || tier.trim() === "") {
+      faults.push({ code: "fallback-tier-invalid", file: parsed.tiersFile, detail: `${parsed.tiersFile}: "fallbacks"."${roleName}" must be a non-empty tier name, got ${JSON.stringify(tier)}` });
+    }
+  }
+}
+
+const EGRESS_CATEGORIES = new Set(["diff", "spec", "design", "path-pattern", "source"]);
+const EGRESS_LOCALITIES = new Set(["private", "remote", "any"]);
+
+/** r33 (data-model.md §3): one `factories/<name>.yaml` `egress.rules[i]` entry. */
+function checkEgressRule(file: string, i: number, r: unknown, faults: Fault[]): void {
+  if (typeof r !== "object" || r === null) {
+    faults.push({ code: "factory-egress-rule-invalid", file, detail: `${file}: egress.rules[${i}] is not a mapping` });
+    return;
+  }
+  const rule = r as Record<string, unknown>;
+  if (typeof rule.category !== "string" || !EGRESS_CATEGORIES.has(rule.category)) {
+    faults.push({ code: "factory-egress-rule-invalid", file, detail: `${file}: egress.rules[${i}]'s "category" must be one of ${[...EGRESS_CATEGORIES].join(", ")}, got ${JSON.stringify(rule.category)}` });
+  }
+  if (typeof rule.locality !== "string" || !EGRESS_LOCALITIES.has(rule.locality)) {
+    faults.push({ code: "factory-egress-rule-invalid", file, detail: `${file}: egress.rules[${i}]'s "locality" must be one of ${[...EGRESS_LOCALITIES].join(", ")}, got ${JSON.stringify(rule.locality)}` });
+  }
+  if (typeof rule.allow !== "boolean") {
+    faults.push({ code: "factory-egress-rule-invalid", file, detail: `${file}: egress.rules[${i}] has no boolean "allow"` });
+  }
+}
+
+function isEgressRuleLooserThanFloor(rules: unknown[], floorRule: Record<string, unknown>): boolean {
+  return rules.some((r) => {
+    if (typeof r !== "object" || r === null) return false;
+    const rr = r as Record<string, unknown>;
+    return rr.category === floorRule.category && rr.locality === floorRule.locality && rr.allow === true;
+  });
+}
+
+/** r33 (data-model.md §3, §6, FR-010/012/013): a factory's own profile, egress, budget, and tierOverrides —
+ * checked against `policies/egress.yaml`/`policies/budgets.yaml`'s own workshop-wide floor. */
+function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | undefined, roles: ParsedConfig["roles"], faults: Fault[]): void {
+  const profile = f.profile === undefined ? "local-only" : f.profile;
+  if (typeof profile !== "string" || !FACTORY_PROFILES.has(profile)) {
+    faults.push({ code: "factory-profile-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "profile" must be one of ${[...FACTORY_PROFILES].join(", ")}, got ${JSON.stringify(f.profile)}` });
+    return;
+  }
+  const hasEgress = f.egress !== undefined;
+  const hasOverrides = f.tierOverrides !== undefined;
+  if (profile === "local-only" && (hasEgress || hasOverrides)) {
+    faults.push({ code: "factory-egress-under-local-only", file: f.file, detail: `${f.file}: factory "${name}" is "local-only" but declares "egress"/"tier_overrides" — local-only admits no exception, including for a judge (FR-013)` });
+  }
+  if (hasEgress) {
+    const egress = f.egress as Record<string, unknown>;
+    const rules = egress.rules;
+    if (!Array.isArray(rules)) {
+      faults.push({ code: "factory-egress-rule-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "egress.rules" must be a list, got ${JSON.stringify(rules)}` });
+    } else {
+      rules.forEach((r, i) => checkEgressRule(f.file, i, r, faults));
+      const floor = policies?.egress as Record<string, unknown> | undefined;
+      const floorRules = Array.isArray(floor?.rules) ? (floor!.rules as unknown[]) : [];
+      for (const fr of floorRules) {
+        if (typeof fr !== "object" || fr === null) continue;
+        const floorRule = fr as Record<string, unknown>;
+        if (floorRule.allow === false && isEgressRuleLooserThanFloor(rules, floorRule)) {
+          faults.push({ code: "factory-looser-than-workshop-floor", file: f.file, detail: `${f.file}: factory "${name}" allows ${JSON.stringify(floorRule.category)}/${JSON.stringify(floorRule.locality)}, which policies/egress.yaml's own workshop floor forbids` });
+        }
+      }
+    }
+    if (egress.crossFamilyJudging !== undefined) {
+      const c = egress.crossFamilyJudging;
+      if (typeof c !== "boolean" && !(Array.isArray(c) && c.every((x) => typeof x === "string"))) {
+        faults.push({ code: "factory-egress-rule-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "egress.cross_family_judging" must be a boolean or a list of role names, got ${JSON.stringify(c)}` });
+      }
+    }
+  }
+  if (f.budget !== undefined) {
+    const budget = f.budget as Record<string, unknown>;
+    const factoryUsd = budget.factory_usd;
+    if (factoryUsd !== undefined && (typeof factoryUsd !== "number" || factoryUsd <= 0)) {
+      faults.push({ code: "factory-budget-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "budget.factory_usd" must be a positive number, got ${JSON.stringify(factoryUsd)}` });
+    } else if (typeof factoryUsd === "number") {
+      const floorUsd = (policies?.budgets as Record<string, unknown> | undefined)?.factory_usd;
+      if (typeof floorUsd === "number" && factoryUsd > floorUsd) {
+        faults.push({ code: "factory-looser-than-workshop-floor", file: f.file, detail: `${f.file}: factory "${name}"'s "budget.factory_usd" (${factoryUsd}) exceeds policies/budgets.yaml's own workshop ceiling (${floorUsd})` });
+      }
+    }
+    if (budget.rows !== undefined) {
+      if (typeof budget.rows !== "object" || budget.rows === null) {
+        faults.push({ code: "factory-budget-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "budget.rows" must be a mapping of row id to a positive number, got ${JSON.stringify(budget.rows)}` });
+      } else {
+        for (const [row, v] of Object.entries(budget.rows as Record<string, unknown>)) {
+          if (typeof v !== "number" || v <= 0) faults.push({ code: "factory-budget-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "budget.rows.${row}" must be a positive number, got ${JSON.stringify(v)}` });
+        }
+      }
+    }
+  }
+  if (hasOverrides) {
+    const overrides = f.tierOverrides as Record<string, unknown>;
+    for (const [roleName, tier] of Object.entries(overrides)) {
+      const hasRole = [...roles.values()].some((r) => r.role === roleName);
+      if (!hasRole) {
+        faults.push({ code: "unknown-role-in-tiers", file: f.file, detail: `${f.file}: factory "${name}"'s "tier_overrides" binds "${roleName}", which has no agents/${roleName}.md file` });
+      }
+      if (typeof tier !== "string" || tier.trim() === "") {
+        faults.push({ code: "factory-tier-override-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "tier_overrides"."${roleName}" must be a non-empty tier name, got ${JSON.stringify(tier)}` });
+      }
     }
   }
 }
@@ -242,8 +407,10 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   for (const [stem, r] of parsed.roles) checkRole(stem, r, faults);
   checkDuplicateRoleNames(parsed.roles, faults);
   checkTiersReferToRealRoles(parsed, faults);
+  checkFallbacks(parsed, faults);
   for (const [name, p] of parsed.providers) checkProvider(name, p, faults);
   for (const [id, m] of parsed.models) checkModel(id, m, parsed.providers, faults);
   if (parsed.health) checkHealth(parsed.health, faults);
+  for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, faults);
   return faults;
 }

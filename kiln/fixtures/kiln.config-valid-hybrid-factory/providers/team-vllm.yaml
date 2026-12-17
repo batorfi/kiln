@@ -1,0 +1,6 @@
+type: openai-compatible
+endpoint: http://10.0.4.20:8000/v1
+residency: managed-by-kiln
+locality: private
+credentials: keychain:team-vllm-key
+data_handling: { training: false, retention_days: 7, region: eu }
