@@ -20,7 +20,7 @@ function withStore<T>(run: (hostDir: string, store: WorkshopStore) => T): T {
   }
 }
 
-const CONDITIONS: BrokenGuaranteeCondition[] = ["gate-settled-without-move", "judge-off-strongest", "disallowed-egress", "non-identical-rebuild", "two-store-owners"];
+const CONDITIONS: BrokenGuaranteeCondition[] = ["gate-settled-without-move", "judge-off-strongest", "disallowed-egress", "non-identical-rebuild", "two-store-owners", "judge-served-model-mismatch"];
 
 for (const condition of CONDITIONS) {
   test(`${condition} raises a critical, permanent, unsnoozable signal and a committed health.broken-guarantee event`, () => {

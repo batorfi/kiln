@@ -97,6 +97,11 @@ export interface HealthConfigFile {
   stillLearningBelow: unknown;
   farOutsideDeviations: unknown;
   unknownSinceMissedTicks: unknown;
+  /** r45 (FR-020/021, Clarifications: a single, global ceiling, never per-provider or per-judge-role, never
+   * auto-reset): the dollar budget covering all remote-judge spend together. Absent means no ceiling applies
+   * at all — never a silently-assumed default (budgets.md's own Clarification is explicit that this is an
+   * opt-in administrative ceiling, not a built-in ship-time default). */
+  remoteJudgeBudgetUsd: unknown;
   file: string;
   /** The parsed YAML mapping, in full — `schema.ts` scans it for a key that would attempt to configure a
    * broken-guarantee signal's severity (FR-011), which has no field of its own here to accept (Edge Cases). */
@@ -230,6 +235,7 @@ function readHealth(dir: string): HealthConfigFile | undefined {
     stillLearningBelow: p.still_learning_below,
     farOutsideDeviations: p.far_outside_deviations,
     unknownSinceMissedTicks: p.unknown_since_missed_ticks,
+    remoteJudgeBudgetUsd: p.remote_judge_budget_usd,
     file: rel,
     raw: p,
   };

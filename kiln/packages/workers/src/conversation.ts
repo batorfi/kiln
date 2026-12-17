@@ -82,6 +82,13 @@ export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { ki
 export interface HealthApi {
   shouldHold(feature: string): "pause" | "hold" | null;
   reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+  /** r45 (data-model.md §5/§7, research.md R8/R9): one remote judge request's own recording — requested and
+   * served model, provider, cost, and whether they matched — fire-and-forget, the SAME "absent degrades to
+   * never acting" discipline `reportBrokenGuarantee` already documents for itself. The real implementation
+   * (server-side) both keeps the record and accumulates `cost` toward the single, global remote-judge budget
+   * ceiling (FR-020/021), raising its own health signal once reached — `workers` itself tracks no running
+   * total and reads no budget configuration. */
+  reportRemoteJudgeRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; cost: number; mismatch: boolean }): void;
 }
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
@@ -103,6 +110,15 @@ export class CapabilityRefused extends Error {
  * fallback to a different model or provider, never a silent retry loop of this function's own making. */
 export class RemoteJudgeUnreachableError extends Error {
   override name = "RemoteJudgeUnreachableError";
+}
+
+/** r45 (data-model.md §6, research.md R8, FR-031): a remote judge's response named a `responseModel`
+ * different from the one pinned. The broken guarantee is already reported by the time this is thrown
+ * (`callModel`'s own call site) — this throw is what makes sure that response's verdict is NEVER used to
+ * settle the gate: it propagates through the existing uncaught-error → `unit.failed` path, exactly like
+ * `RemoteJudgeUnreachableError`, rather than reaching `runTurn`'s own tool-call/verdict handling at all. */
+export class RemoteJudgeModelMismatchError extends Error {
+  override name = "RemoteJudgeModelMismatchError";
 }
 
 /** r16 T032: the exact contract signature (contracts/worker-conversation.md) — a pure guard over an ALREADY-PROBED `Readiness`; the probing itself happens fresh in `callModel` (T033), never cached here. */
@@ -369,7 +385,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
     }
     const context: Context = { systemPrompt, messages, tools };
-    return config.kilnProvider.requestThroughLane({
+    const reply = await config.kilnProvider.requestThroughLane({
       step: input.unit,
       model: input.model,
       signal: input.signal,
@@ -391,6 +407,34 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           }
         }),
     });
+    if (remote) {
+      // r45 (data-model.md §5/§6, research.md R8, FR-030/031): every remote judge request is recorded —
+      // requested/served model, provider, cost — and a served-model mismatch is reported as a broken
+      // guarantee and discards this reply by throwing, before it ever reaches `runTurn`'s own tool-call/
+      // verdict handling.
+      const servedModel = reply.responseModel ?? reply.model;
+      const mismatch = servedModel !== remote.vendorModelId;
+      config.health?.reportRemoteJudgeRequest?.({
+        role: input.role,
+        requestedModel: remote.vendorModelId,
+        servedModel,
+        provider: reply.provider,
+        cost: reply.usage.cost.total,
+        mismatch,
+      });
+      if (mismatch) {
+        config.health?.reportBrokenGuarantee({
+          condition: "judge-served-model-mismatch",
+          subject: `role:${input.role}`,
+          headline: `role "${input.role}" was served "${servedModel}", not the pinned "${remote.vendorModelId}"`,
+          whyItMatters: `a remote judge's verdict is only trustworthy against the model actually pinned for it (FR-002/031) — this response cannot settle the gate`,
+          evidence: { role: input.role, requestedModel: remote.vendorModelId, servedModel, provider: reply.provider },
+          directorAction: null,
+        });
+        throw new RemoteJudgeModelMismatchError(`judge "${input.role}" was served "${servedModel}" instead of the pinned "${remote.vendorModelId}" — this response is discarded, never used to settle the gate`);
+      }
+    }
+    return reply;
   }
 
   return {

@@ -11,7 +11,11 @@ import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
 import type { WorkshopStore } from "#workshop/store.ts";
 
-export type BrokenGuaranteeCondition = "gate-settled-without-move" | "judge-off-strongest" | "disallowed-egress" | "non-identical-rebuild" | "two-store-owners" | "model-outside-residency";
+// r45 (data-model.md §6, research.md R8, FR-031): "judge-served-model-mismatch" — a REMOTE judge's response
+// naming a `responseModel` that differs from what was requested, confirmed only after a real remote call,
+// never a static config check (unlike "judge-off-strongest", which judge-tier.ts already owns as a purely
+// offline config check and is never reused for this).
+export type BrokenGuaranteeCondition = "gate-settled-without-move" | "judge-off-strongest" | "disallowed-egress" | "non-identical-rebuild" | "two-store-owners" | "model-outside-residency" | "judge-served-model-mismatch";
 
 export interface BrokenGuaranteeDetails {
   condition: BrokenGuaranteeCondition;

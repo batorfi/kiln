@@ -209,6 +209,7 @@ const OVERRIDABLE_DEFAULTS: { field: keyof HealthConfigFile; key: string }[] = [
   { field: "stillLearningBelow", key: "still_learning_below" },
   { field: "farOutsideDeviations", key: "far_outside_deviations" },
   { field: "unknownSinceMissedTicks", key: "unknown_since_missed_ticks" },
+  { field: "remoteJudgeBudgetUsd", key: "remote_judge_budget_usd" },
 ];
 
 /** Exported so `kiln workshop start` can check `health.yaml` alone, before the watcher ever reads its four

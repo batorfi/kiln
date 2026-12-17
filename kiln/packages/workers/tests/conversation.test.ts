@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { buildInterruptionNotice, createWorkers, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { buildInterruptionNotice, createWorkers, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
@@ -35,12 +35,15 @@ function withWorkspace(fn: (workspace: string) => Promise<void> | void) {
 /** Bypasses the real lane entirely — the step is assumed to already hold whatever lease it needs. */
 const passthroughKilnProvider: KilnProvider = { requestThroughLane: <T>(req: ProviderRequest<T>) => req.call() };
 
-function textReply(text: string): AssistantMessage {
-  return { role: "assistant", content: [{ type: "text", text }], api: "openai-completions", provider: "kiln-ollama", model: "fake-model", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now() };
+// r45: a remote-judge test passes `overrides` naming the SAME model/provider the test itself binds to (e.g.
+// `{ model: "claude-opus-5-5", provider: "anthropic" }`) — otherwise callModel's own served-model-mismatch
+// check (FR-031) would trip on every one of these fakes' default "fake-model"/"kiln-ollama" values.
+function textReply(text: string, overrides: Partial<AssistantMessage> = {}): AssistantMessage {
+  return { role: "assistant", content: [{ type: "text", text }], api: "openai-completions", provider: "kiln-ollama", model: "fake-model", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now(), ...overrides };
 }
 
-function toolCallReply(name: string, args: Record<string, unknown>, id = "call-1"): AssistantMessage {
-  return { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }], api: "openai-completions", provider: "kiln-ollama", model: "fake-model", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "toolUse", timestamp: Date.now() };
+function toolCallReply(name: string, args: Record<string, unknown>, id = "call-1", overrides: Partial<AssistantMessage> = {}): AssistantMessage {
+  return { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }], api: "openai-completions", provider: "kiln-ollama", model: "fake-model", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "toolUse", timestamp: Date.now(), ...overrides };
 }
 
 function multiToolCallReply(calls: Array<{ name: string; args: Record<string, unknown>; id: string }>): AssistantMessage {
@@ -448,7 +451,7 @@ test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai mo
     let seenModel: Model | undefined;
     const workers = createWorkers({
       kilnProvider: passthroughKilnProvider,
-      complete: async (m) => { seenModel = m; return textReply("approved"); },
+      complete: async (m) => { seenModel = m; return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); },
     });
     await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
     assert.equal(seenModel?.id, "claude-opus-5-5");
@@ -473,7 +476,7 @@ test("no readiness probe is consulted at all for a remote judge — the static j
     const workers = createWorkers({
       kilnProvider: passthroughKilnProvider,
       probe: async () => { probeCalls += 1; return READY; },
-      complete: async () => textReply("approved"),
+      complete: async () => textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
     await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
     assert.equal(probeCalls, 0);
@@ -500,7 +503,7 @@ test("a remote judge's read-file OUTSIDE the allowlist is refused, named why, be
     writeFileSync(join(workspace, "out-of-scope.md"), "should never be read by a remote judge");
     const workers = createWorkers({
       kilnProvider: passthroughKilnProvider,
-      complete: async () => toolCallReply("read-file", { path: "out-of-scope.md" }),
+      complete: async () => toolCallReply("read-file", { path: "out-of-scope.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
     const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: new Set() }, workspace));
     assert.equal(result.kind, "continue");
@@ -517,7 +520,7 @@ test("a remote judge's read-file INSIDE the allowlist succeeds, with the real co
     const allowlist = new Set([join(workspace, "in-scope.md")]);
     const workers = createWorkers({
       kilnProvider: passthroughKilnProvider,
-      complete: async () => toolCallReply("read-file", { path: "in-scope.md" }),
+      complete: async () => toolCallReply("read-file", { path: "in-scope.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
     const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
     assert.equal(result.kind, "continue");
@@ -533,7 +536,7 @@ test("a remote judge's read-file inside the allowlist, but secret-shaped content
     const allowlist = new Set([join(workspace, "secret.md")]);
     const workers = createWorkers({
       kilnProvider: passthroughKilnProvider,
-      complete: async () => toolCallReply("read-file", { path: "secret.md" }),
+      complete: async () => toolCallReply("read-file", { path: "secret.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
     const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
     assert.equal(result.kind, "continue");
@@ -572,6 +575,59 @@ test("a LOCAL call's own failure is rethrown unchanged, never wrapped as RemoteJ
       () => workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b" }, workspace)),
       (e: unknown) => !(e instanceof RemoteJudgeUnreachableError) && (e as Error).message === "plain local failure",
     );
+  }));
+
+// ── r45 US4 (data-model.md §5/§6, research.md R8, FR-030/031): recording + served-model mismatch ──────────────
+
+test("a remote judge's matching response records requestedModel/servedModel/provider/cost, mismatch: false, and the verdict is used", () =>
+  withWorkspace(async (workspace) => {
+    const reports: unknown[] = [];
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      health: { shouldHold: () => null, reportBrokenGuarantee: () => {}, reportRemoteJudgeRequest: (r) => reports.push(r) },
+      complete: async () => toolCallReply("submit-verdict", { verdict: "approve" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0.01, output: 0.02, cacheRead: 0, cacheWrite: 0, total: 0.03 } } }),
+    });
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    assert.equal(result.kind, "done");
+    if (result.kind === "done") assert.equal(result.result.verdict, "approve");
+    assert.deepEqual(reports, [{ role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 0.03, mismatch: false }]);
+  }));
+
+test("a remote judge's response naming a DIFFERENT responseModel raises judge-served-model-mismatch and discards the reply, never settling the gate", () =>
+  withWorkspace(async (workspace) => {
+    const reports: unknown[] = [];
+    const broken: unknown[] = [];
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      health: { shouldHold: () => null, reportBrokenGuarantee: (d) => broken.push(d), reportRemoteJudgeRequest: (r) => reports.push(r) },
+      complete: async () => toolCallReply("submit-verdict", { verdict: "approve" }, "call-1", { model: "claude-opus-5-5", responseModel: "claude-haiku-5-5", provider: "anthropic" }),
+    });
+    await assert.rejects(
+      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace)),
+      RemoteJudgeModelMismatchError,
+    );
+    assert.equal(broken.length, 1);
+    assert.deepEqual(broken[0], {
+      condition: "judge-served-model-mismatch",
+      subject: "role:architecture-critic",
+      headline: 'role "architecture-critic" was served "claude-haiku-5-5", not the pinned "claude-opus-5-5"',
+      whyItMatters: "a remote judge's verdict is only trustworthy against the model actually pinned for it (FR-002/031) — this response cannot settle the gate",
+      evidence: { role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-haiku-5-5", provider: "anthropic" },
+      directorAction: null,
+    });
+    assert.equal((reports[0] as { mismatch: boolean }).mismatch, true);
+  }));
+
+test("a LOCAL request never calls reportRemoteJudgeRequest at all", () =>
+  withWorkspace(async (workspace) => {
+    const reports: unknown[] = [];
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      health: { shouldHold: () => null, reportBrokenGuarantee: () => {}, reportRemoteJudgeRequest: (r) => reports.push(r) },
+      complete: async () => textReply("done"),
+    });
+    await workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b" }, workspace));
+    assert.equal(reports.length, 0);
   }));
 
 const liveStatus = await probeLiveModel();
