@@ -306,7 +306,9 @@
    "deps": [
     "r27"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/030-remote-judges/spec.md",
+   "outcome": "@PR#27"
   },
   {
    "id": "r33",
