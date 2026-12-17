@@ -1,7 +1,8 @@
 // `kiln owner` and `kiln gate open|move|state` (FR-046, contracts/owner-channel.md): the thin command line over the owner's private local channel. A completer NEVER opens the store: every gate
 // command is one request to the owner and one JSON line out. Exit codes: 0 any ANSWERED request (a refusal is an answer), 2 usage, 3 the owner cannot be reached, 4 outcome unknown (retry the same key).
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -29,6 +30,35 @@ import { renderBrief } from "./brief-text.ts";
 // `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
 const INDEX_HTML_PATH = fileURLToPath(new URL("../../web/public/index.html", import.meta.url));
+
+// r58 (research.md R1/R2): the 20 screens r57 built, plus their shared stylesheet and data fixtures.
+const PUBLIC_DIR = fileURLToPath(new URL("../../web/public/", import.meta.url));
+const STATIC_CONTENT_TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+
+/** r58 (research.md R1): a fixed route per eligible file, read once — never a request-time path resolved
+ * against the filesystem, so path traversal is closed as a class rather than checked for per request. Only
+ * the top-level entries of `dirPath` are walked (confirmed flat: `public/` and `public/data/` are the only two
+ * directories, research.md R2); `exclude` keeps a file (e.g. `index.html`) at its own existing route only. */
+function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: ReadonlySet<string> = new Set()): Route[] {
+  return readdirSync(dirPath, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && extname(entry.name) in STATIC_CONTENT_TYPES && !exclude.has(entry.name))
+    .map((entry) => {
+      const contents = readFileSync(join(dirPath, entry.name), "utf8");
+      const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
+      return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType }).end(contents); } };
+    });
+}
+
+/** r58 (research.md R3, data-model.md §2): `index.html` and `s1-workshop-overview.html` are two separately-
+ * authored implementations of S1 — this is the one route whose handler is a redirect, never a file read, so
+ * following it (from any of the 20 screens' own nav-rail "Factories" link) always lands on the one, real, live
+ * Workshop overview `/` already serves. The file on disk is untouched; opened any other way it still renders
+ * its own full, real mock content exactly as r57 left it. */
+function staticFileRoutes(): Route[] {
+  const routes = [...staticRoutesForDir(PUBLIC_DIR, "/", new Set(["index.html"])), ...staticRoutesForDir(join(PUBLIC_DIR, "data"), "/data/")].filter((r) => r.path !== "/s1-workshop-overview.html");
+  routes.push({ path: "/s1-workshop-overview.html", handle: (_req, res) => { res.writeHead(302, { location: "/" }).end(); } });
+  return routes;
+}
 
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
@@ -353,7 +383,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes, sseHub };
+  return { routes: [...routes, ...staticFileRoutes()], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own

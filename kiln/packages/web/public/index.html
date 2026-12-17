@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KILN</title>
+<link rel="stylesheet" href="shared.css">
 <style>
   /* r55: KILN design system 0.2.1, hand-transcribed from .specify/memory/design-system/tokens/ —
      specs/021-design-system-web-front-door/contracts/token-mapping.md is the source of truth for
-     every value below; kept in sync by eye, since the token set is frozen (no build step, FR-004). */
+     every value below; kept in sync by eye, since the token set is frozen (no build step, FR-004).
+     r58 (quick patch, at the user's own request): shared.css above now supplies the nav-rail/.app/
+     .content layout every other screen uses; this block keeps only the classes shared.css doesn't
+     define (.empty, .needs-list, .move-form, .brief-part, .up-next, the bare table/input/button
+     element rules) — never re-declaring a rule shared.css already owns. */
   :root {
     color-scheme: light dark;
     --color-surface-page: #F4F1EA;
@@ -91,7 +96,8 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0ms !important; }
   }
-  body { font-family: var(--font-sans); margin: 0; padding: var(--space-6); max-width: 60rem; background: var(--color-surface-page); color: var(--color-text-primary); }
+  /* r58: no body padding/max-width here — shared.css's own body{margin:0;padding:0} plus .content's
+     own padding (the same rule every other screen's content area already uses) replace it. */
   h1 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 var(--space-1); }
   h2 { font-family: var(--font-sans); font-size: 1rem; margin: var(--space-6) 0 var(--space-2); border-bottom: 1px solid var(--color-border-default); padding-bottom: var(--space-1); color: var(--color-text-secondary); }
   .status-line { font-size: 0.9rem; color: var(--color-text-muted); }
@@ -113,8 +119,11 @@
   .button--secondary { background: var(--button-secondary-bg); color: var(--button-secondary-fg); border-color: var(--button-secondary-border); }
   :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
   .empty { color: var(--color-text-muted); font-style: italic; text-align: center; padding: var(--space-3) 0; }
-  .brief-part { margin: var(--space-3) 0; }
-  .brief-part h3 { font-family: var(--font-sans); font-size: 0.9rem; margin: 0 0 var(--space-1); color: var(--color-text-secondary); }
+  /* r58 (quick patch, "Gate brief more cleanly"): each part now reads as its own distinct panel —
+     the SAME .card framing (background/border/radius) every other screen's cards already use —
+     rather than a continuous unstyled scroll of <h3>/<pre> pairs. */
+  .brief-part { margin: 0 0 var(--space-3); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); }
+  .brief-part h3, .brief-part h4 { font-family: var(--font-sans); font-size: 0.9rem; margin: 0 0 var(--space-2); color: var(--color-text-secondary); }
   .brief-part pre { background: var(--color-surface-sunken); padding: var(--space-2); overflow-x: auto; font-size: 0.8rem; margin: 0; font-family: var(--font-mono); color: var(--color-text-primary); border-radius: var(--radius-sm); }
   .unavailable-list { color: var(--color-text-muted); font-size: 0.85rem; }
   .inline-message { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
@@ -129,6 +138,40 @@
 </style>
 </head>
 <body>
+<div class="app">
+
+<!-- r58 (quick patch): the SAME nav rail every other screen uses (s1-workshop-overview.html's own
+     markup, copied verbatim) — "Factories" points at "/" (this page) with aria-current="page", since
+     this IS the one live S1 r58's own redirect already settles on. No fabricated Feed/Factories-list
+     count: this page tracks one generic running factory over SSE, never named multiple factories, so
+     showing a fake per-factory breakdown here would be actively misleading, not a visual nicety. -->
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge"></span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed</a></li>
+    <li><a class="nav-rail__item" href="/" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+</nav>
+
+<main class="content">
 <header>
   <h1>KILN — Workshop overview</h1>
   <p class="status-line" id="workshop-status">connecting…</p>
@@ -157,12 +200,18 @@
       </select>
     </label>
   </h2>
-  <h3>Waiting on you</h3>
-  <ul class="needs-list" id="needs-waiting"><li class="empty">Nothing is waiting on you.</li></ul>
-  <h3>Suggestions</h3>
-  <ul class="needs-list" id="needs-suggestions"><li class="empty">No suggestions right now.</li></ul>
-  <h3>Worth knowing</h3>
-  <ul class="needs-list" id="needs-worth-knowing"><li class="empty">Nothing new to report.</li></ul>
+  <p class="section-label">Waiting on you</p>
+  <div id="needs-waiting"><p class="empty-state">Nothing is waiting on you.</p></div>
+  <div class="columns--even">
+    <div>
+      <p class="section-label">Suggestions</p>
+      <div id="needs-suggestions"><p class="empty-state">No suggestions right now.</p></div>
+    </div>
+    <div>
+      <p class="section-label">Worth knowing</p>
+      <div id="needs-worth-knowing"><p class="empty-state">Nothing new to report.</p></div>
+    </div>
+  </div>
 </section>
 
 <!-- S6 Gate brief (r20, FR-001…010/028/031): the ten-part brief — complete before any move control appears
@@ -260,6 +309,9 @@
     <span role="status" id="notify-message"></span>
   </form>
 </section>
+</main>
+
+</div>
 
 <script>
 (function () {
@@ -402,19 +454,54 @@
   // S2 Needs you (r20, DIR-6): the three sections, re-fetched from /needs (never re-folded client-side —
   // "worth knowing" is a server-side projection of the read model, FR-005/022 same discipline as the brief
   // above) whenever a real committed event could have changed the open-gate set or the settled history.
-  var needsSectionIds = { "waiting-on-you": "needs-waiting", suggestions: "needs-suggestions", "worth-knowing": "needs-worth-knowing" };
   var needsEmptyText = { "waiting-on-you": "Nothing is waiting on you.", suggestions: "No suggestions right now.", "worth-knowing": "Nothing new to report." };
+
+  // r58 (quick patch): "waited" text from the real waitingSince (ms epoch) — the SAME field /needs already
+  // returns, never a fabricated duration. Matches the approved design's own "waited 40 min"/"waited 2 h"/
+  // "waited 1 day" wording at three granularities; anything under a minute reads "waited <1 min".
+  function waitedText(waitingSinceMs) {
+    var ms = Date.now() - waitingSinceMs;
+    var mins = Math.floor(ms / 60000);
+    if (mins < 1) return "waited <1 min";
+    if (mins < 60) return "waited " + mins + " min";
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) return "waited " + hours + " h";
+    return "waited " + Math.floor(hours / 24) + " day" + (Math.floor(hours / 24) === 1 ? "" : "s");
+  }
 
   function renderNeeds(items) {
     var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
     items.forEach(function (i) { (bySection[i.section] || bySection.suggestions).push(i); });
-    Object.keys(needsSectionIds).forEach(function (section) {
-      var list = document.getElementById(needsSectionIds[section]);
-      var rows = bySection[section];
-      if (!rows.length) { list.innerHTML = '<li class="empty">' + escapeHtml(needsEmptyText[section]) + "</li>"; return; }
-      list.innerHTML = rows.map(function (i) {
-        return '<li class="card">' + escapeHtml(i.headline) + (i.blocks ? '<div class="blocks">blocks: ' + escapeHtml(i.blocks) + "</div>" : "") + "</li>";
+    // r58 (quick patch): the nav-rail "Needs you" badge is the SAME waiting-on-you count the section
+    // below already shows — never a second, independently-derived number.
+    var badge = document.getElementById("frame-needs-badge");
+    if (badge) badge.textContent = bySection["waiting-on-you"].length ? String(bySection["waiting-on-you"].length) : "";
+
+    var liveGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
+    var waiting = document.getElementById("needs-waiting");
+    var waitingRows = bySection["waiting-on-you"];
+    waiting.innerHTML = !waitingRows.length ? '<p class="empty-state">' + escapeHtml(needsEmptyText["waiting-on-you"]) + "</p>" :
+      waitingRows.map(function (i) {
+        // r58: "Open gate brief" only when this item IS the one gate this single-page app can actually
+        // open (the live gate rendered in Gate brief below) — never a link to a brief this page has no
+        // way to show, and never a fabricated "kind" badge (Gate/Policy stop/Question) the real
+        // NeedsYouItem shape (packages/durable/src/types.ts) does not carry.
+        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : "";
+        return '<div class="card gate-card">' +
+          '<div class="gate-card__top">' + statusPill("wait", "●", "Waiting for you") +
+          '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +
+          '<p class="gate-card__question">' + escapeHtml(i.headline) + '</p>' +
+          (i.blocks ? '<p class="gate-card__meta">blocks: ' + escapeHtml(i.blocks) + '</p>' : "") +
+          openLink + "</div>";
       }).join("");
+
+    ["suggestions", "worth-knowing"].forEach(function (section) {
+      var el = document.getElementById(section === "suggestions" ? "needs-suggestions" : "needs-worth-knowing");
+      var rows = bySection[section];
+      el.innerHTML = !rows.length ? '<p class="empty-state">' + escapeHtml(needsEmptyText[section]) + "</p>" :
+        rows.map(function (i) {
+          return '<div class="card note-card"><h3>' + escapeHtml(i.headline) + "</h3>" + (i.blocks ? "<p>blocks: " + escapeHtml(i.blocks) + "</p>" : "") + "</div>";
+        }).join("");
     });
   }
 
