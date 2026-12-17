@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { buildInterruptionNotice, createWorkers, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { buildInterruptionNotice, createWorkers, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
@@ -436,6 +436,74 @@ function trivialLane(): LaneApi {
     holds(step) { return held.has(step); },
   };
 }
+
+// ── r45 (US1/US3/US4): a judge bound to a remote-pinned tier — switches the module-level config roster for
+// every test below this point in the file (config-roster.ts's own `current` is process-wide); placed after
+// every test above, including the LIVE one, which must keep resolving against the original local-only fixture.
+
+loadConfigRoster(fileURLToPath(new URL("../../../fixtures/kiln.config-valid-remote-judge", import.meta.url)), v2.roster);
+
+test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai model object, never Ollama's modelFor (FR-001/002)", () =>
+  withWorkspace(async (workspace) => {
+    let seenModel: Model | undefined;
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async (m) => { seenModel = m; return textReply("approved"); },
+    });
+    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    assert.equal(seenModel?.id, "claude-opus-5-5");
+    assert.equal(seenModel?.provider, "anthropic");
+    assert.equal(seenModel?.api, "anthropic-messages");
+  }));
+
+test("a worker role (local, standard tier) is unaffected by the loaded remote-judge roster", () =>
+  withWorkspace(async (workspace) => {
+    let seenModel: Model | undefined;
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async (m) => { seenModel = m; return textReply("done"); },
+    });
+    await workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b" }, workspace));
+    assert.equal(seenModel?.provider, "kiln-ollama");
+  }));
+
+test("no readiness probe is consulted at all for a remote judge — the static judge-tier gate replaces it (research.md R1/R5)", () =>
+  withWorkspace(async (workspace) => {
+    let probeCalls = 0;
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      probe: async () => { probeCalls += 1; return READY; },
+      complete: async () => textReply("approved"),
+    });
+    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    assert.equal(probeCalls, 0);
+  }));
+
+// ── r45 US3 (research.md R10, FR-022): a remote judge's own unreachable provider fails THIS step, named why ──
+
+test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachableError, never a fallback or retry", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => { throw new Error("ECONNREFUSED"); },
+    });
+    await assert.rejects(
+      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace)),
+      (e: unknown) => e instanceof RemoteJudgeUnreachableError && /claude-opus-5-5/.test((e as Error).message) && /ECONNREFUSED/.test((e as Error).message),
+    );
+  }));
+
+test("a LOCAL call's own failure is rethrown unchanged, never wrapped as RemoteJudgeUnreachableError", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => { throw new Error("plain local failure"); },
+    });
+    await assert.rejects(
+      () => workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b" }, workspace)),
+      (e: unknown) => !(e instanceof RemoteJudgeUnreachableError) && (e as Error).message === "plain local failure",
+    );
+  }));
 
 const liveStatus = await probeLiveModel();
 

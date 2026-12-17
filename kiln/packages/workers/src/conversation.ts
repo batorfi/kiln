@@ -11,12 +11,13 @@
 // tool calls. The full conversation history (every round's assistant tool-call message and its results) is rebuilt from `checkpoint.toolCalls` on every call — nothing but the checkpoint is trusted.
 import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
+import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
-import { createOllamaProvider, modelFor } from "./provider.ts";
-import { bindConversationRole, TierPolicyError, toolsFor } from "./config-roster.ts";
+import { createOllamaProvider, modelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
+import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
@@ -87,6 +88,13 @@ export class CapabilityRefused extends Error {
   override name = "CapabilityRefused";
 }
 
+/** r45 (research.md R10, FR-022): a pinned remote judge's own provider/network is unreachable for this one
+ * call. Propagates through `unit.ts`'s existing uncaught-error → `unit.failed` path, unchanged — never a
+ * fallback to a different model or provider, never a silent retry loop of this function's own making. */
+export class RemoteJudgeUnreachableError extends Error {
+  override name = "RemoteJudgeUnreachableError";
+}
+
 /** r16 T032: the exact contract signature (contracts/worker-conversation.md) — a pure guard over an ALREADY-PROBED `Readiness`; the probing itself happens fresh in `callModel` (T033), never cached here. */
 export function requireCapability(model: Model<"openai-completions">, need: "toolCalling" | "streaming", readiness: Readiness): void {
   if (!readiness[need]) throw new CapabilityRefused(`"${model.id}" does not support ${need}, required by this role — refused before any conversation opened`);
@@ -107,6 +115,35 @@ const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configur
 /** Deterministic per the spec's own test (WORK-5, FR-005): the same (unit, step) pair always yields the same id — a redone call after a kill reuses it, never mints a new one. */
 export function requestIdFor(unit: TaskId, step: number, attempt = 0): string {
   return `unit:${unit}:step:${step}:attempt:${attempt}`;
+}
+
+interface RemoteBinding {
+  piProviderId: "anthropic" | "openrouter";
+  vendorModelId: string;
+}
+
+/** r45 (data-model.md §2, research.md R1): looks up `modelId` in whatever `kiln.config/` tree
+ * `config-roster.ts`'s `loadConfigRoster` last loaded into this process, for a remote-pinned entry (one
+ * naming `providers`, never `provider`). Returns `undefined` — "local, today's Ollama path" — both when the
+ * entry is genuinely local AND when no config roster has ever been loaded (most unit tests never call
+ * `loadConfigRoster`): absence of a loaded tree is never itself treated as a remote refusal, only as nothing
+ * to resolve here, so an existing caller that never touches config stays completely unaffected. Only the
+ * PRIMARY (first) provider entry is used — a second, fallback-of-the-same-model entry (FR-005) is read and
+ * validated by `checkModel` but not yet dispatched to automatically; a flagged limitation, not a silent gap. */
+function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const entry = config.models.get(modelId);
+  if (!entry || !Array.isArray(entry.providers) || entry.providers.length === 0) return undefined;
+  const primary = entry.providers[0] as { name?: unknown; modelId?: unknown };
+  if (typeof primary.name !== "string" || typeof primary.modelId !== "string") return undefined;
+  const provider = config.providers.get(primary.name);
+  if (!provider || (provider.type !== "anthropic" && provider.type !== "openrouter")) return undefined;
+  return { piProviderId: provider.type, vendorModelId: primary.modelId };
 }
 
 function isToolCall(c: AssistantMessage["content"][number]): c is ToolCall {
@@ -213,7 +250,7 @@ export interface WorkersConfig {
    * guards, the real `requestThroughLane` lease logic, and the real tool-execution loop around it. Absent in
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
-  complete?: (model: Model<"openai-completions">, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
+  complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
@@ -223,27 +260,54 @@ export interface WorkersConfig {
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
   const models = createModels();
   models.setProvider(createOllamaProvider({ port: config.port }));
+  // r45 (research.md R1): registered whenever the loaded config roster declares a provider of that type —
+  // harmless/idempotent (`setProvider` upserts by provider.id) when called more than once, and a no-op when
+  // no config roster has been loaded at all (most unit tests), leaving every existing caller unaffected.
+  try {
+    for (const provider of currentConfig().providers.values()) {
+      if (provider.type === "anthropic" || provider.type === "openrouter") models.setProvider(remoteProviderFor(provider.type));
+    }
+  } catch {
+    // no config roster loaded — local-only, today's behavior.
+  }
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
   async function callModel(input: TurnInput, timeoutMs: number, systemPrompt: string, requestId: string, messages: Message[], tools: Tool[]): Promise<AssistantMessage> {
-    // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
-    // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
-    // rounds of one step is caught HERE, at the next round's own request, not assumed still valid from round 1.
-    const readiness = config.probe ? await config.probe(input.model) : undefined;
-    const contextWindow = readiness?.contextWindow || defaultContextWindow;
-    // Found at code review, fixed: `port` was never passed through, so every real call silently targeted Ollama's
-    // default port (11434) even when `config.port`/`KILN_OLLAMA_PORT` named a different one — residency's load/
-    // unload/probe calls (which do take `port`) would agree with each other while the actual generation went
-    // somewhere else entirely. On this host's default configuration this never manifested (both are 11434).
-    const model: Model<"openai-completions"> = modelFor(input.model, { contextWindow, port: config.port });
-    if (readiness) {
-      // FR-040/041: refused before any pi-ai call, not discovered mid-generation. `complete()` always streams
-      // under the hood (`Models.complete` is `stream(...).result()` in the pinned library), so streaming is
-      // required exactly as much as tool-calling is when tools are offered — checked unconditionally, not only
-      // for a tool-using round.
-      requireCapability(model, "streaming", readiness);
-      if (tools.length > 0) requireCapability(model, "toolCalling", readiness);
+    const remote = resolveRemoteBinding(input.model);
+    let model: Model<Api>;
+    if (remote) {
+      // r45 (research.md R1/R5): no readiness probe here at all — a remote model is not a local VRAM
+      // resource that gets loaded/unloaded, and the judge's own tool-calling/streaming capability was
+      // already confirmed, offline, by `checkJudgeTier`'s static gate before this role was ever bindable
+      // (record/src/config/judge-tier.ts) — there is nothing fresh to re-probe per round the way Ollama's
+      // residency needs.
+      const found = models.getModel(remote.piProviderId, remote.vendorModelId);
+      if (!found) {
+        throw new RemoteModelNotCataloguedError(
+          `"${remote.vendorModelId}" is not in the installed pi-ai catalog for provider "${remote.piProviderId}" — a remote judge needs a model this row's installed pi-ai version already knows about`,
+        );
+      }
+      model = found;
+    } else {
+      // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
+      // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
+      // rounds of one step is caught HERE, at the next round's own request, not assumed still valid from round 1.
+      const readiness = config.probe ? await config.probe(input.model) : undefined;
+      const contextWindow = readiness?.contextWindow || defaultContextWindow;
+      // Found at code review, fixed: `port` was never passed through, so every real call silently targeted Ollama's
+      // default port (11434) even when `config.port`/`KILN_OLLAMA_PORT` named a different one — residency's load/
+      // unload/probe calls (which do take `port`) would agree with each other while the actual generation went
+      // somewhere else entirely. On this host's default configuration this never manifested (both are 11434).
+      model = modelFor(input.model, { contextWindow, port: config.port });
+      if (readiness) {
+        // FR-040/041: refused before any pi-ai call, not discovered mid-generation. `complete()` always streams
+        // under the hood (`Models.complete` is `stream(...).result()` in the pinned library), so streaming is
+        // required exactly as much as tool-calling is when tools are offered — checked unconditionally, not only
+        // for a tool-using round.
+        requireCapability(model as Model<"openai-completions">, "streaming", readiness);
+        if (tools.length > 0) requireCapability(model as Model<"openai-completions">, "toolCalling", readiness);
+      }
     }
     const context: Context = { systemPrompt, messages, tools };
     return config.kilnProvider.requestThroughLane({
@@ -255,7 +319,18 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
       // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
       // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
-      call: () => withTierTimeout(timeoutMs, input.signal, (signal) => complete(model, context, { signal, metadata: { requestId } })),
+      call: () =>
+        withTierTimeout(timeoutMs, input.signal, async (signal) => {
+          try {
+            return await complete(model, context, { signal, metadata: { requestId } });
+          } catch (e) {
+            // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
+            // step, named why, through the existing uncaught-error path — never a fallback, never a retry
+            // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
+            if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+            throw e;
+          }
+        }),
     });
   }
 

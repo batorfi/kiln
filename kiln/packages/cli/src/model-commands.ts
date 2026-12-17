@@ -9,6 +9,7 @@
 import { readConfig } from "#record/config/read.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { createResidency } from "#lane/residency.ts";
+import { probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { openAdminWriter } from "#durable/admin.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
@@ -45,21 +46,48 @@ export async function modelCheckCommand(args: string[]): Promise<number> {
     const parsed = readConfig(dir);
     const model = parsed.models.get(id);
     if (!model) throw new ModelCheckError("model-unknown", `"${id}" has no entry in ${parsed.modelsFile}`);
-    const providerName = String(model.provider);
-    const provider = parsed.providers.get(providerName);
-    if (!provider) throw new ModelCheckError("model-provider-missing", `model "${id}" names provider "${providerName}", which has no providers/${providerName}.yaml`);
-    if (provider.type !== "ollama") throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}", not "ollama" — kiln check model only probes Ollama providers`);
-    if (localityOf(id) === "remote") throw new ModelCheckError("model-remote-under-local-only", `model "${id}" is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy before any network call (constitution VIII)`);
 
-    const endpoint = new URL(String(provider.endpoint));
-    const port = endpoint.port ? Number(endpoint.port) : 11434;
-    const residency = createResidency({ port, budgetBytes: Number.MAX_SAFE_INTEGER }); // a probe never loads/pins anything (residency.probe makes no use of the budget) — this manager exists only for its probe() call
+    // r45 (research.md R5): a remote-pinned entry (`providers`, never `provider`) takes a different real
+    // round trip — against its own PRIMARY vendor provider, through `workers/src/provider.ts`'s
+    // `probeRemoteModel` — never Ollama's `residency.probe`. `providerName` below is kept for the
+    // `model.checked` event's own `provider` field either way.
+    const remoteEntries = Array.isArray(model.providers) ? (model.providers as Array<{ name?: unknown; modelId?: unknown }>) : undefined;
+    let providerName: string;
+    let capabilities: { toolCalling: boolean; streaming: boolean; usageAccounting: boolean; contextWindow: number };
 
-    let capabilities;
-    try {
-      capabilities = await residency.probe(id);
-    } catch (e) {
-      throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+    if (remoteEntries) {
+      const primary = remoteEntries[0];
+      if (typeof primary?.name !== "string" || typeof primary.modelId !== "string") {
+        throw new ModelCheckError("model-providers-invalid", `model "${id}" has no valid primary entry in "providers" — checked shape should have refused this already`);
+      }
+      providerName = primary.name;
+      const provider = parsed.providers.get(providerName);
+      if (!provider) throw new ModelCheckError("model-provider-missing", `model "${id}" names provider "${providerName}", which has no providers/${providerName}.yaml`);
+      if (provider.type !== "anthropic" && provider.type !== "openrouter") {
+        throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}" — a remote-pinned entry needs "anthropic" or "openrouter"`);
+      }
+      try {
+        capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: primary.modelId });
+      } catch (e) {
+        if (e instanceof RemoteModelNotCataloguedError) throw new ModelCheckError("model-not-catalogued", e.message);
+        throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+      }
+    } else {
+      providerName = String(model.provider);
+      const provider = parsed.providers.get(providerName);
+      if (!provider) throw new ModelCheckError("model-provider-missing", `model "${id}" names provider "${providerName}", which has no providers/${providerName}.yaml`);
+      if (provider.type !== "ollama") throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}", not "ollama" — kiln check model only probes Ollama providers`);
+      if (localityOf(id) === "remote") throw new ModelCheckError("model-remote-under-local-only", `model "${id}" is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy before any network call (constitution VIII)`);
+
+      const endpoint = new URL(String(provider.endpoint));
+      const port = endpoint.port ? Number(endpoint.port) : 11434;
+      const residency = createResidency({ port, budgetBytes: Number.MAX_SAFE_INTEGER }); // a probe never loads/pins anything (residency.probe makes no use of the budget) — this manager exists only for its probe() call
+
+      try {
+        capabilities = await residency.probe(id);
+      } catch (e) {
+        throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+      }
     }
 
     const version = String(model.version);

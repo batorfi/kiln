@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createModels } from "@earendil-works/pi-ai";
-import { createOllamaProvider, modelFor, OLLAMA_PROVIDER_ID, ollamaBaseUrl } from "#workers/provider.ts";
+import { createOllamaProvider, modelFor, OLLAMA_PROVIDER_ID, ollamaBaseUrl, probeRemoteModel, remoteProviderFor, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
 
 test("createOllamaProvider registers id, name, baseUrl and a keyless api-key auth", async () => {
@@ -35,6 +35,23 @@ test("setProvider registers it on a real Models collection without throwing", ()
   const models = createModels();
   models.setProvider(createOllamaProvider());
   assert.ok(models.getProvider(OLLAMA_PROVIDER_ID));
+});
+
+// ── r45 (research.md R1/R5): the two remote providers, and the real-round-trip catalog guard ──────────────
+
+test("remoteProviderFor registers pi-ai's own \"anthropic\"/\"openrouter\" providers, unmodified", () => {
+  const anthropic = remoteProviderFor("anthropic");
+  assert.equal(anthropic.id, "anthropic");
+  assert.ok(anthropic.getModels().some((m) => m.id === "claude-opus-5-5"));
+  const openrouter = remoteProviderFor("openrouter");
+  assert.equal(openrouter.id, "openrouter");
+});
+
+test("probeRemoteModel refuses a vendor model id not in the installed pi-ai catalog, before any network call", async () => {
+  await assert.rejects(
+    () => probeRemoteModel({ providerType: "anthropic", vendorModelId: "claude-does-not-exist" }),
+    RemoteModelNotCataloguedError,
+  );
 });
 
 const liveStatus = await probeLiveModel();

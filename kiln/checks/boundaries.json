@@ -33,7 +33,9 @@
     "pi-ai-workers": {
       "specifiers": [
         "@earendil-works/pi-ai",
-        "@earendil-works/pi-ai/api/openai-completions"
+        "@earendil-works/pi-ai/api/openai-completions",
+        "@earendil-works/pi-ai/providers/anthropic",
+        "@earendil-works/pi-ai/providers/openrouter"
       ],
       "onlyIn": ["workers"]
     },

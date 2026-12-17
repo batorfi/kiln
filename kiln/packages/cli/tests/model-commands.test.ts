@@ -188,6 +188,44 @@ test("re-running the SAME (modelId, version) a second time is a no-op repeat, no
   });
 });
 
+// ── r45 (research.md R5): a remote-pinned entry's real round trip takes the SAME `model.checked` shape ──────
+
+const remoteFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid-remote-judge", import.meta.url));
+
+function scratchRemoteConfigDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "r45-model-check-remote-"));
+  const dest = join(dir, "kiln.config");
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(remoteFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(remoteFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(remoteFixture, "models.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(remoteFixture, "providers", "ollama-local.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "anthropic-direct.yaml"), readFileSync(join(remoteFixture, "providers", "anthropic-direct.yaml"), "utf8"));
+  return dest;
+}
+
+test("a remote-pinned model entry naming a vendor model id outside the installed pi-ai catalog fails model-not-catalogued, before any network call", async () => {
+  const dir = scratchRemoteConfigDir();
+  try {
+    const modelsPath = join(dir, "models.yaml");
+    writeFileSync(modelsPath, readFileSync(modelsPath, "utf8").replace("claude-opus-5-5", "claude-does-not-exist"));
+    const store = mkdtempSync(join(tmpdir(), "r45-model-check-remote-store-"));
+    try {
+      const result = await kiln(["check", "model", "judge-remote-strongest", "--store", store, "--config-dir", dir], {}, 15_000);
+      assert.equal(result.code, 1, `${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /model-not-catalogued/);
+      assert.match(result.stdout, /claude-does-not-exist/);
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(join(dir, ".."), { recursive: true, force: true });
+  }
+});
+
 test("T038 checkpoint: checkJudgeTier agrees on a models.yaml entry whose capabilities field holds a REAL T033 probe result, not T006's hand-seeded fixture values", () => {
   // Captured live against this host's installed gemma4:12b (2026-12-01, this checkpoint's own verification run,
   // via `kiln check model gemma4:12b`) — a real round trip's actual result, not invented: toolCalling: true,
