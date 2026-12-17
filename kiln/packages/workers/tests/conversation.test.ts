@@ -493,6 +493,75 @@ test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachab
     );
   }));
 
+// ── r45 US2 (data-model.md §4, research.md R7, FR-010/011/012): judge-context egress ─────────────────────────
+
+test("a remote judge's read-file OUTSIDE the allowlist is refused, named why, before the file is ever read", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "out-of-scope.md"), "should never be read by a remote judge");
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("read-file", { path: "out-of-scope.md" }),
+    });
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: new Set() }, workspace));
+    assert.equal(result.kind, "continue");
+    if (result.kind !== "continue") return;
+    const entry = result.checkpoint.toolCalls?.[0];
+    assert.equal(entry?.isError, true);
+    assert.match(entry!.result, /judge-context egress refused/);
+    assert.match(entry!.result, /outside this judge's allowed context/);
+  }));
+
+test("a remote judge's read-file INSIDE the allowlist succeeds, with the real content", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "in-scope.md"), "the diff's own touched file");
+    const allowlist = new Set([join(workspace, "in-scope.md")]);
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("read-file", { path: "in-scope.md" }),
+    });
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
+    assert.equal(result.kind, "continue");
+    if (result.kind !== "continue") return;
+    const entry = result.checkpoint.toolCalls?.[0];
+    assert.equal(entry?.isError, false);
+    assert.match(entry!.result, /the diff's own touched file/);
+  }));
+
+test("a remote judge's read-file inside the allowlist, but secret-shaped content, is withheld — never partially returned", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "secret.md"), 'api_key = "sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD"');
+    const allowlist = new Set([join(workspace, "secret.md")]);
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("read-file", { path: "secret.md" }),
+    });
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
+    assert.equal(result.kind, "continue");
+    if (result.kind !== "continue") return;
+    const entry = result.checkpoint.toolCalls?.[0];
+    assert.equal(entry?.isError, true);
+    assert.match(entry!.result, /judge-context egress refused/);
+    assert.match(entry!.result, /secret material/);
+    assert.doesNotMatch(entry!.result, /sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD/);
+  }));
+
+test("a LOCAL judge's read-file is completely unrestricted, even with no allowlist at all — today's behavior, unchanged", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "anything.md"), "a local judge may read anything in its workspace");
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("read-file", { path: "anything.md" }),
+    });
+    // architecture-critic bound to a LOCAL model id (not the remote-pinned tier) — every "strongest" role in
+    // the loaded remote-judge roster resolves remote by default, so this passes a local model id explicitly.
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "gemma4:4b" }, workspace));
+    assert.equal(result.kind, "continue");
+    if (result.kind !== "continue") return;
+    const entry = result.checkpoint.toolCalls?.[0];
+    assert.equal(entry?.isError, false);
+    assert.match(entry!.result, /a local judge may read anything/);
+  }));
+
 test("a LOCAL call's own failure is rethrown unchanged, never wrapped as RemoteJudgeUnreachableError", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({

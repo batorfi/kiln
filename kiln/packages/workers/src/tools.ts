@@ -30,8 +30,10 @@ export class WorkspaceEscapeError extends Error {
   override name = "WorkspaceEscapeError";
 }
 
-/** A path outside `workspace` is refused by name for both tools — never silently followed. */
-function resolveInWorkspace(workspace: string, path: string): string {
+/** A path outside `workspace` is refused by name for both tools — never silently followed. Exported (r45) so
+ * `conversation.ts`'s own judge-context egress check resolves a `read-file` call's path with the EXACT same
+ * rule this file's tools already enforce, rather than a second, possibly-diverging copy. */
+export function resolveInWorkspace(workspace: string, path: string): string {
   const abs = isAbsolute(path) ? path : resolve(workspace, path);
   const root = resolve(workspace);
   if (abs !== root && !abs.startsWith(root + "/")) {

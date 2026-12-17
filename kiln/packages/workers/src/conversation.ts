@@ -16,9 +16,10 @@ import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
 import { createOllamaProvider, modelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
-import { TOOLS, type ToolName } from "./tools.ts";
+import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
 export interface ArtifactRef {
@@ -64,6 +65,15 @@ export interface TurnInput {
   steerNext?: () => Promise<string | undefined>;
   /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r45 (data-model.md §4, research.md R7): absolute, in-workspace paths a REMOTE judge's `read-file` calls
+   * are restricted to — the diff's own touched files, the specification, the design document, and their
+   * direct dependents' interfaces (FR-010). Computed by whoever schedules the unit; `workers` never computes
+   * it itself. Consulted ONLY when this step's role resolves to `kind: "judge"` AND a remote-pinned model
+   * (`isRemoteJudge` below) — a LOCAL judge's `read-file` is completely unrestricted, exactly as today, even
+   * if this field happens to be set. When a remote judge's step carries no allowlist at all, egress fails
+   * CLOSED (nothing is allowed) rather than open — a caller that forgets to compute one refuses every read
+   * rather than silently granting unrestricted access. */
+  judgeContextAllowlist?: ReadonlySet<string>;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -169,6 +179,49 @@ function verdictResult(role: string, priorResults: string[], args: Record<string
   return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note } };
 }
 
+/** r45 (research.md R7, FR-001/003): whether `input`'s step is a judge role resolved to a remote-pinned
+ * model — the ONLY condition under which the judge-context egress check below applies at all. */
+function isRemoteJudge(input: Pick<TurnInput, "role" | "model">): boolean {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return false;
+  }
+  return config.roles.get(input.role)?.kind === "judge" && resolveRemoteBinding(input.model) !== undefined;
+}
+
+/**
+ * r45 (data-model.md §4, research.md R7, FR-010/011/012): a REMOTE judge's `read-file` call, restricted to
+ * `input.judgeContextAllowlist` (absent treated as empty — fail closed, never open) and the existing
+ * secret-scan. A violation refuses the call outright (`isError: true`, naming why) — never trims or
+ * redacts-and-returns-the-rest; the tool's own real content is read only far enough to check it, never
+ * returned when either check fails.
+ */
+async function readFileForRemoteJudge(
+  decl: { run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
+  call: { arguments: Record<string, unknown> },
+  input: Pick<TurnInput, "workspace" | "judgeContextAllowlist">,
+): Promise<{ content: string; isError: boolean }> {
+  let abs: string;
+  try {
+    abs = resolveInWorkspace(input.workspace, call.arguments.path as string);
+  } catch (e) {
+    return { content: (e as Error).message, isError: true };
+  }
+  const allowlist = input.judgeContextAllowlist ?? new Set<string>();
+  if (!allowlist.has(abs)) {
+    return { content: `judge-context egress refused: "${abs}" is outside this judge's allowed context (diff, specification, design, and their direct dependents — FR-010)`, isError: true };
+  }
+  const result = await decl.run(call.arguments, { workspace: input.workspace });
+  if (result.isError) return result;
+  const match = findSecretLike(result.content);
+  if (match) {
+    return { content: `judge-context egress refused: "${abs}" appears to contain secret material (${match.pattern}) — withheld, never partially returned (FR-012)`, isError: true };
+  }
+  return result;
+}
+
 /**
  * r21 (HITL-2, research.md R5): for a `risky: true` tool with no decision yet, pauses instead of executing;
  * `decisionFor` is `unit.ts`'s own durable read (`workers` cannot read `kiln.risky-decision` itself). A
@@ -177,17 +230,23 @@ function verdictResult(role: string, priorResults: string[], args: Record<string
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  workspace: string,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor">,
   round: number,
-  decisionFor: TurnInput["decisionFor"],
 ): Promise<ToolCallLogEntry | "pause"> {
   let allowed = true;
   if (decl.risky) {
-    const decision = await decisionFor?.(call.id);
+    const decision = await input.decisionFor?.(call.id);
     if (!decision) return "pause";
     allowed = decision === "allow";
   }
-  const res = allowed ? await decl.run(call.arguments, { workspace }) : { content: "refused by a person before it ran", isError: true };
+  let res: { content: string; isError: boolean };
+  if (!allowed) {
+    res = { content: "refused by a person before it ran", isError: true };
+  } else if (call.name === "read-file" && isRemoteJudge(input)) {
+    res = await readFileForRemoteJudge(decl, call, input);
+  } else {
+    res = await decl.run(call.arguments, { workspace: input.workspace });
+  }
   return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
 
@@ -361,7 +420,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const call = input.checkpoint.awaitingDecision;
         const decl = toolDecls.find((d) => d.name === call.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
-        const resolved = await executeOrPause(decl, call, input.workspace, input.checkpoint.round ?? 0, input.decisionFor);
+        const resolved = await executeOrPause(decl, call, input, input.checkpoint.round ?? 0);
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: input.checkpoint, call };
         const { awaitingDecision: _drop, ...rest } = input.checkpoint;
         return { kind: "continue", checkpoint: { ...rest, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved] } };
@@ -375,7 +434,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const decl = toolDecls.find((d) => d.name === next.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${next.name}", which is not in "${input.role}"'s declared tools`);
         const round = input.checkpoint.round ?? 0;
-        const resolved = await executeOrPause(decl, next, input.workspace, round, input.decisionFor);
+        const resolved = await executeOrPause(decl, next, input, round);
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
         return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
@@ -404,7 +463,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       if (!decl) throw new UnknownToolCallError(`the model called "${first.name}", which is not in "${input.role}"'s declared tools`);
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
       const call = { id: first.id, name: first.name, arguments: first.arguments };
-      const resolved = await executeOrPause(decl, call, input.workspace, round, input.decisionFor);
+      const resolved = await executeOrPause(decl, call, input, round);
       if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
       return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },
