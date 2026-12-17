@@ -159,8 +159,9 @@ kiln/packages/record/src/config/
 │                                        #   judge's existing allowlist check still running first, unconditionally
 
 kiln/packages/contracts/src/events/catalog/
-└── models.ts                           # NEW: model.request.settled, model.fallback catalog entries
-                                         #   (data-model.md §8,§10), following model.checked's exact builder
+└── config.ts                           # EXTENDED: model.request.settled, model.fallback catalog entries
+                                         #   added alongside the existing model.checked (data-model.md §8,§10),
+                                         #   same file, same builder
                                          #   pattern (research.md R6/R7)
 
 kiln/packages/workers/src/
