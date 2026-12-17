@@ -431,7 +431,9 @@
     "r22",
     "r24"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/029-feed/spec.md",
+   "outcome": "@PR#26"
   },
   {
    "id": "r54",
