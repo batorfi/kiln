@@ -8,6 +8,12 @@ import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import type { NeedsApi, NeedsYouItem } from "#durable/types.ts";
 import { workshopStatusOf, type ReadModel } from "./read-model.ts";
 import { WorkshopStore } from "./feed-store.ts";
+import { EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, type PauseRule } from "./health/pause-rules.ts";
+
+/** r33 (T036, data-model.md §11, research.md R8): this row's own new health-signal conditions, folded into
+ * Needs You — the ONLY four `conditionKey`s this fold recognizes; any other open signal (e.g. r45's own
+ * `remote-judge-budget-reached`, or a future one) is left to `kiln health`/S15, never duplicated here. */
+const MODEL_HEALTH_CONDITION_KEYS = new Set([FACTORY_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, EGRESS_BLOCKED_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY]);
 
 /** BRIEF-4's own named-emphasis gates (Roadmap, Merge) — the spec text supports weighting exactly these two,
  * not a general phase-weighting scheme it never describes (data-model.md §6's own "e.g." is non-exhaustive,
@@ -49,7 +55,39 @@ function feedSuggestionsOf(hostDir: string | undefined): NeedsYouItem[] {
   }
 }
 
-export function makeNeedsApi(model: ReadModel, hostDir?: string): NeedsApi {
+/** r33 (T036, data-model.md §11, research.md R8): this row's own new conditions (a reached factory/row
+ * budget, an egress refusal, a non-judge role unreachable with no fallback) — read from the SAME
+ * `store.listSignals()` r45's own `raiseSignal`/`raiseBrokenGuarantee` already write to, never a second
+ * signal-raising mechanism. `section: "waiting-on-you"` only when `pauseRules` names a rule for this exact
+ * conditionKey whose `action` is `pause`/`hold` (it is ACTUALLY blocking a step right now) — `pauseRules`
+ * absent (the SAME gap `createHealthApi`'s own real, supervised wiring has today, notes.md T030) means every
+ * one of these degrades to "worth-knowing" rather than falsely claiming something is blocking when there is
+ * no way yet to know that for certain. */
+function modelHealthSignalsOf(hostDir: string | undefined, pauseRules: readonly PauseRule[]): NeedsYouItem[] {
+  if (!hostDir) return [];
+  const store = new WorkshopStore(hostDir);
+  try {
+    const items: NeedsYouItem[] = [];
+    for (const signal of store.listSignals()) {
+      if (!MODEL_HEALTH_CONDITION_KEYS.has(signal.conditionKey)) continue;
+      const rule = pauseRules.find((r) => r.when === signal.conditionKey);
+      const blocking = rule?.action === "pause" || rule?.action === "hold";
+      items.push({
+        section: blocking ? "waiting-on-you" : "worth-knowing",
+        headline: signal.headline,
+        blocks: signal.conditionKey === FACTORY_BUDGET_CONDITION_KEY || signal.conditionKey === ROW_BUDGET_CONDITION_KEY ? signal.subject : null,
+        stakes: 2,
+        blockingOthers: false,
+        waitingSince: signal.since,
+      });
+    }
+    return items;
+  } finally {
+    store.close();
+  }
+}
+
+export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: readonly PauseRule[] = []): NeedsApi {
   return {
     async worthKnowing(): Promise<NeedsYouItem[]> {
       const items: NeedsYouItem[] = [];
@@ -68,6 +106,7 @@ export function makeNeedsApi(model: ReadModel, hostDir?: string): NeedsApi {
         }
       }
       items.push(...feedSuggestionsOf(hostDir));
+      items.push(...modelHealthSignalsOf(hostDir, pauseRules));
       return items;
     },
     async workshopStatus() {

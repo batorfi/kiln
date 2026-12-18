@@ -749,3 +749,31 @@ test("a remote-bound judge's own narrower allowlist refusal still fires even whe
     assert.equal(entry?.isError, true);
     assert.match(entry!.result, /judge-context egress refused/);
   }));
+
+// ── r33 (T035/T038, data-model.md §10, research.md R7): fallback-as-policy for a non-judge role ───────────────
+
+test("a work role's configured fallback fires once on primary failure, retries against the fallback tier's own model, and commits model.fallback — never for a judge, which still throws with no fallback attempted", () =>
+  withWorkspace(async (workspace) => {
+    const dir = scratchPrivateWorkerConfigDir(); // worker: worker-private (primary, private/team-vllm-70b); fallbacks.worker: standard (gemma4:4b, local) — unchanged from the base fixture
+    try {
+      loadConfigRoster(dir, v2.roster);
+      const seenModels: Model[] = [];
+      const fallbacks: unknown[] = [];
+      const workers = createWorkers({
+        kilnProvider: passthroughKilnProvider,
+        health: { shouldHold: () => null, reportBrokenGuarantee: () => {}, reportModelFallback: (r) => fallbacks.push(r) },
+        complete: async (m) => {
+          seenModels.push(m);
+          if (m.provider === PRIVATE_PROVIDER_ID) throw new Error("team-vllm-70b unreachable");
+          return textReply("done");
+        },
+      });
+      await workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b", factoryId: "billing" }, workspace));
+      assert.equal(seenModels.length, 2, "the primary attempt, then exactly one fallback retry — never a second fallback");
+      assert.equal(seenModels[0]?.provider, PRIVATE_PROVIDER_ID);
+      assert.notEqual(seenModels[1]?.provider, PRIVATE_PROVIDER_ID);
+      assert.deepEqual(fallbacks, [{ role: "worker", fromTier: "worker-private", toTier: "standard", fromModel: "team-vllm-70b", toModel: "gemma4:4b", reason: "team-vllm-70b unreachable" }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }));

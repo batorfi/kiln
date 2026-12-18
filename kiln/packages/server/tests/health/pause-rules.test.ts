@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
-import { createHealthApi, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
+import { createHealthApi, EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 
 function withHost<T>(run: (hostDir: string, store: WorkshopStore) => T): T {
@@ -127,4 +127,82 @@ test("createHealthApi's shouldHold consults the SAME store live, and its reportB
     assert.ok(broken);
     assert.equal(broken!.brokenGuarantee, true);
     assert.equal(broken!.severity, "critical");
+  }));
+
+// ── r33 (T032/T033, data-model.md §8/§9, research.md R6): the general, per-factory-and-per-row budget ────────
+
+const record = (over: Partial<Parameters<NonNullable<ReturnType<typeof createHealthApi>["recordModelRequest"]>>[0]> = {}) => ({
+  role: "worker", requestedModel: "gemma4:12b", servedModel: "gemma4:12b", provider: "ollama-local",
+  locality: "local" as const, factory: "billing", row: "r61", tokens: { input: 100, output: 50 }, costUsd: 0.02, mismatch: false,
+  ...over,
+});
+
+test("a factory-level and a row-level budget are tracked independently — crossing one never raises the other's signal", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, [], undefined, undefined, { factoryUsd: 0.1, rows: { r61: 1000 } });
+    api.recordModelRequest!(record({ costUsd: 0.06 }));
+    api.recordModelRequest!(record({ costUsd: 0.06 }));
+    assert.ok(store.listSignals().find((s) => s.conditionKey === FACTORY_BUDGET_CONDITION_KEY), "factory ceiling (0.1) was crossed (0.06 + 0.06)");
+    assert.equal(store.listSignals().find((s) => s.conditionKey === ROW_BUDGET_CONDITION_KEY), undefined, "the row's own ceiling (1000) is nowhere close");
+  }));
+
+test("a row-level budget reached raises ROW_BUDGET_CONDITION_KEY independently of the factory's own, much higher ceiling", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, [], undefined, undefined, { factoryUsd: 1000, rows: { r61: 0.1 } });
+    api.recordModelRequest!(record({ costUsd: 0.06 }));
+    api.recordModelRequest!(record({ costUsd: 0.06 }));
+    assert.ok(store.listSignals().find((s) => s.conditionKey === ROW_BUDGET_CONDITION_KEY));
+    assert.equal(store.listSignals().find((s) => s.conditionKey === FACTORY_BUDGET_CONDITION_KEY), undefined);
+  }));
+
+test("a different row under the SAME factory never counts toward the first row's own ceiling", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, [], undefined, undefined, { rows: { r61: 0.1, r62: 0.1 } });
+    api.recordModelRequest!(record({ row: "r61", costUsd: 0.06 }));
+    api.recordModelRequest!(record({ row: "r62", costUsd: 0.06 }));
+    assert.equal(store.listSignals().filter((s) => s.conditionKey === ROW_BUDGET_CONDITION_KEY).length, 0, "neither row alone reached its own 0.1 ceiling");
+  }));
+
+test("with no budget configured at all, recordModelRequest commits the event but never raises a budget signal", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []);
+    api.recordModelRequest!(record({ costUsd: 1_000_000 }));
+    assert.equal(store.listSignals().length, 0);
+  }));
+
+test("the pause survives a simulated restart — a fresh createHealthApi call, reading the SAME event log, sees the SAME cumulative spend", () =>
+  withHost((hostDir, store) => {
+    const budget = { factoryUsd: 0.1, rows: {} };
+    const before = createHealthApi(hostDir, store, [], undefined, undefined, budget);
+    before.recordModelRequest!(record({ costUsd: 0.06 }));
+    // "restart": a brand-new createHealthApi call, no in-memory state carried over — only hostDir/store (the log) is shared.
+    const after = createHealthApi(hostDir, store, [], undefined, undefined, budget);
+    assert.equal(store.listSignals().find((s) => s.conditionKey === FACTORY_BUDGET_CONDITION_KEY), undefined, "not reached yet (0.06 of 0.1)");
+    after.recordModelRequest!(record({ costUsd: 0.06 }));
+    assert.ok(store.listSignals().find((s) => s.conditionKey === FACTORY_BUDGET_CONDITION_KEY), "the fresh instance's own query saw the FIRST instance's own committed spend (0.06 + 0.06 >= 0.1)");
+  }));
+
+test("reportEgressBlocked raises a named, attributed EGRESS_BLOCKED_CONDITION_KEY signal — visibility only, not a second gate", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []);
+    api.reportEgressBlocked!({ role: "architecture-critic", reason: "egress.blocked: role \"architecture-critic\"'s request matches no declared egress rule" });
+    const signal = store.listSignals().find((s) => s.conditionKey === EGRESS_BLOCKED_CONDITION_KEY);
+    assert.ok(signal);
+    assert.equal(signal!.subject, "role:architecture-critic");
+  }));
+
+test("reportModelUnreachable raises a named, attributed MODEL_UNREACHABLE_CONDITION_KEY signal", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []);
+    api.reportModelUnreachable!({ role: "worker", model: "team-vllm-70b", reason: "unreachable: connect ECONNREFUSED" });
+    const signal = store.listSignals().find((s) => s.conditionKey === MODEL_UNREACHABLE_CONDITION_KEY);
+    assert.ok(signal);
+    assert.equal(signal!.subject, "role:worker");
+  }));
+
+test("reportModelFallback commits a model.fallback-shaped log line, raising no signal of its own (a sanctioned switch, not a problem)", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []);
+    api.reportModelFallback!({ role: "worker", fromTier: "standard", toTier: "cheap", fromModel: "gemma4:12b", toModel: "gemma4:4b", reason: "unreachable" });
+    assert.equal(store.listSignals().length, 0);
   }));

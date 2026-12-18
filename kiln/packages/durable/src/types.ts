@@ -253,6 +253,11 @@ export interface TurnInput {
    * its own declared set (an unnecessary read is never made).
    */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r33 (T032, data-model.md §3/§7): mirrors `workers`'s own `TurnInput.factoryId`, structurally — which
+   * `factories/<name>.yaml` this unit runs under, needed for `checkEgress`'s own factory lookup and
+   * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
+   * (already unconditionally populated) here. */
+  factoryId?: string;
 }
 /**
  * `"continue"` is declared now but not yet exercised: nothing before T023 gives a turn's checkpoint anywhere to record

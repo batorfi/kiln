@@ -19,7 +19,7 @@ import { withTierTimeout } from "#lane/timeout.ts";
 import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
 import type { FactoryFile } from "#record/config/read.ts";
 import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
-import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
+import { bindConversationRole, currentConfig, isJudge, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
@@ -82,6 +82,14 @@ export interface TurnInput {
    * reached for one in practice. Computed by whoever schedules the unit (durable's own `services.factoryId`,
    * r33 US2) — `workers` never computes it itself, the SAME discipline `judgeContextAllowlist` documents. */
   factoryId?: string;
+  /** r33 (T032, data-model.md §8): the roadmap row this unit belongs to — needed, alongside `factoryId`, to
+   * scope `model.request-settled`'s own durable spend projection (§9) per factory AND per row independently.
+   * Computed by whoever schedules the unit; absent means "no spend recorded for this request" (the SAME
+   * "absent degrades to never acting" discipline every other optional field here documents for itself) —
+   * `durable/src/tasks/unit.ts`'s own `UnitSpec` carries no row concept today (confirmed: only `walk.ts`'s own
+   * row-level orchestration knows it), so this stays unpopulated in production until that's wired, a SEPARATE,
+   * larger change this row's own task list never names. */
+  row?: string;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -102,6 +110,24 @@ export interface HealthApi {
    * implementation (server-side, `raiseSignal`) is what later makes this visible in Needs You (US6, research.md
    * R8); `workers` itself never reads or writes a signal store directly. */
   reportEgressBlocked?(details: { role: string; reason: string }): void;
+  /** r33 (T032, data-model.md §8, research.md R6): EVERY model request's own recording — local, private, or
+   * remote, judge or not — generalizing `reportRemoteJudgeRequest`'s own narrower, remote-judge-only call
+   * above (kept, unchanged, alongside this one: two independent reporting mechanisms, never merged, so r45's
+   * own existing global remote-judge budget/mismatch behavior is untouched). Fire-and-forget; the real
+   * implementation (server-side) commits a durable `model.request-settled` event and checks it against the
+   * factory's own per-factory/per-row budget ceilings (§9), raising its own health signal once either is
+   * reached. Only called when `factoryId`/`row` are both known (absent means "nothing to scope this to" —
+   * never a malformed, unscoped commit). */
+  recordModelRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; locality: "local" | "private" | "remote"; factory: string; row: string; tokens: { input: number; output: number }; costUsd: number; mismatch: boolean }): void;
+  /** r33 (T035, data-model.md §10, research.md R7): fired exactly once when a non-judge role's primary
+   * request fails and a configured fallback is retried instead — never for a judge (unreachable by
+   * construction, gated before this is ever looked up). Fire-and-forget, the same discipline as every other
+   * optional port here. */
+  reportModelFallback?(record: { role: string; fromTier: string; toTier: string; fromModel: string; toModel: string; reason: string }): void;
+  /** r33 (T036, research.md R8): a non-judge role's request failed with no fallback configured (or the
+   * fallback itself also failed) — visible in Needs You as "worth knowing" (research.md R8's third new
+   * condition), never blocking by itself (the uncaught error already fails this one step, unchanged). */
+  reportModelUnreachable?(details: { role: string; model: string; reason: string }): void;
 }
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
@@ -211,6 +237,24 @@ function resolvePrivateBinding(modelId: string): PrivateBinding | undefined {
   const contextWindow = entry.capabilities?.contextWindow;
   if (typeof contextWindow !== "number") return undefined;
   return { endpoint: provider.endpoint, credentials: provider.credentials, contextWindow };
+}
+
+/** r33 (T035, data-model.md §5/§10, research.md R7): `tiers.yaml`'s own `fallbacks` map (role name → a
+ * DIFFERENT tier name) resolved to an actual model id — `undefined` when the role has no fallback configured
+ * at all, or when `checkConfig` was never run (the SAME fail-safe `resolveRemoteBinding`/`resolvePrivateBinding`
+ * already use). A judge role is never looked up here at all (the call site gates on `!isJudge` first). */
+function resolveFallbackModel(role: string): { tier: string; modelId: string } | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const tier = config.fallbacks[role];
+  if (typeof tier !== "string") return undefined;
+  const model = [...config.models.values()].find((m) => m.tier === tier);
+  if (!model || typeof model.id !== "string") return undefined;
+  return { tier, modelId: model.id };
 }
 
 function isToolCall(c: AssistantMessage["content"][number]): c is ToolCall {
@@ -479,7 +523,16 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
-  async function callModel(input: TurnInput, timeoutMs: number, systemPrompt: string, requestId: string, messages: Message[], tools: Tool[]): Promise<AssistantMessage> {
+  async function callModel(
+    input: TurnInput,
+    timeoutMs: number,
+    systemPrompt: string,
+    requestId: string,
+    messages: Message[],
+    tools: Tool[],
+    tier: string,
+    isFallbackAttempt = false,
+  ): Promise<AssistantMessage> {
     const remote = resolveRemoteBinding(input.model);
     const privateBinding = remote ? undefined : resolvePrivateBinding(input.model);
     let model: Model<Api>;
@@ -538,28 +591,74 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
     }
     const context: Context = { systemPrompt, messages, tools };
-    const reply = await config.kilnProvider.requestThroughLane({
-      step: input.unit,
-      model: input.model,
-      signal: input.signal,
-      cause: `task:${input.unit}`,
-      // R6/FR-006-008: the generation races the role's tier timeout, composed with the caller's own signal (a factory
-      // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
-      // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
-      // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
-      call: () =>
-        withTierTimeout(timeoutMs, input.signal, async (signal) => {
-          try {
-            return await complete(model, context, { signal, metadata: { requestId } });
-          } catch (e) {
-            // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
-            // step, named why, through the existing uncaught-error path — never a fallback, never a retry
-            // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
-            if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
-            throw e;
-          }
-        }),
-    });
+    let reply: AssistantMessage;
+    try {
+      reply = await config.kilnProvider.requestThroughLane({
+        step: input.unit,
+        model: input.model,
+        signal: input.signal,
+        cause: `task:${input.unit}`,
+        // R6/FR-006-008: the generation races the role's tier timeout, composed with the caller's own signal (a factory
+        // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
+        // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
+        // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
+        call: () =>
+          withTierTimeout(timeoutMs, input.signal, async (signal) => {
+            try {
+              return await complete(model, context, { signal, metadata: { requestId } });
+            } catch (e) {
+              // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
+              // step, named why, through the existing uncaught-error path — never a fallback, never a retry
+              // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
+              if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+              throw e;
+            }
+          }),
+      });
+    } catch (e) {
+      // r33 (T035, data-model.md §10, research.md R7): fallback-as-policy for a non-judge role only — gated
+      // on role KIND before any fallback lookup even runs (never a runtime guard inside the lookup itself,
+      // which a future caller could forget to check), so a judge is unreachable here BY CONSTRUCTION,
+      // reaching the SAME RemoteJudgeUnreachableError/throw path above unchanged. "Retry once": a fallback
+      // attempt itself never falls back again (`isFallbackAttempt` below).
+      if (!isFallbackAttempt && !isJudge(input.role, flows.v2.roster)) {
+        const fallback = resolveFallbackModel(input.role);
+        if (fallback) {
+          config.health?.reportModelFallback?.({
+            role: input.role,
+            fromTier: tier,
+            toTier: fallback.tier,
+            fromModel: input.model,
+            toModel: fallback.modelId,
+            reason: e instanceof Error ? e.message : String(e),
+          });
+          return callModel({ ...input, model: fallback.modelId }, timeoutMs, systemPrompt, requestId, messages, tools, tier, true);
+        }
+      }
+      if (!isJudge(input.role, flows.v2.roster)) {
+        config.health?.reportModelUnreachable?.({ role: input.role, model: input.model, reason: e instanceof Error ? e.message : String(e) });
+      }
+      throw e;
+    }
+    // r33 (T032, data-model.md §8, research.md R6): EVERY request is recorded — local, private, or remote,
+    // judge or not — generalizing r45's own narrower, remote-judge-only recording just below, which stays
+    // unchanged alongside this one (two independent mechanisms, never merged).
+    if (input.factoryId !== undefined && input.row !== undefined) {
+      const locality: "local" | "private" | "remote" = remote ? "remote" : privateBinding ? "private" : "local";
+      const servedModelForRecord = reply.responseModel ?? reply.model;
+      config.health?.recordModelRequest?.({
+        role: input.role,
+        requestedModel: input.model,
+        servedModel: servedModelForRecord,
+        provider: reply.provider,
+        locality,
+        factory: input.factoryId,
+        row: input.row,
+        tokens: { input: reply.usage.input, output: reply.usage.output },
+        costUsd: locality === "local" ? 0 : reply.usage.cost.total,
+        mismatch: remote ? servedModelForRecord !== remote.vendorModelId : false,
+      });
+    }
     if (remote) {
       // r45 (data-model.md §5/§6, research.md R8, FR-030/031): every remote judge request is recorded —
       // requested/served model, provider, cost — and a served-model mismatch is reported as a broken
@@ -647,7 +746,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const steer = await input.steerNext?.();
       if (steer) messages.push({ role: "user", content: steer, timestamp: Date.now() });
       const requestId = requestIdFor(input.unit, input.checkpoint.done, round);
-      const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools);
+      const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
       const calls = reply.content.filter(isToolCall);
       if (calls.length === 0) {
         const text = reply.content.filter((c) => "text" in c).map((c) => (c as { text: string }).text).join("");
