@@ -1,0 +1,6 @@
+# r33 (T023, data-model.md §6, research.md R4): this fixture's own five remote-pinned judges need an explicit
+# non-local-only profile now — a workshop's REMOTE provider configuration alone no longer implies permission;
+# "local-only" (the default, including no factories/ dir at all) now refuses ANY role resolving remote,
+# including a judge, unconditionally. Bare "hybrid" is enough here: this fixture tests r45's own remote-judge
+# guarantees, not egress/budget, so neither is declared.
+profile: hybrid

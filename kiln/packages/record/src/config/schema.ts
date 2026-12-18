@@ -319,8 +319,11 @@ function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | und
         }
       }
     }
-    if (egress.crossFamilyJudging !== undefined) {
-      const c = egress.crossFamilyJudging;
+    if (egress.cross_family_judging !== undefined) {
+      // Found while building T024 (cross-family judging): this read "egress.crossFamilyJudging" — no key in any
+      // raw-parsed YAML object is ever camelCased (parseYamlNamed is a bare yaml.parse) — so this check was dead
+      // against every real file, which all write snake_case per the YAML convention every other field here uses.
+      const c = egress.cross_family_judging;
       if (typeof c !== "boolean" && !(Array.isArray(c) && c.every((x) => typeof x === "string"))) {
         faults.push({ code: "factory-egress-rule-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "egress.cross_family_judging" must be a boolean or a list of role names, got ${JSON.stringify(c)}` });
       }

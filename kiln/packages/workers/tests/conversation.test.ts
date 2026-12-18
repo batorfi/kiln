@@ -7,7 +7,7 @@
 // `bindConversationRole`/`toolsFor` guards and the real tool-execution loop run unmocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,7 @@ import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { buildInterruptionNotice, createWorkers, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
+import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
 
@@ -642,4 +643,42 @@ test("LIVE: a real worker turn against the installed Ollama, through the real pr
       8, // a real local model may take a few rounds; still bounded so a runaway fails the test instead of hanging
     );
     assert.ok(result.results.length > 0, "a real run must produce at least the model's own text or a tool's result");
+  }));
+
+// ── r33 (T026, data-model.md §1/§6, research.md R1): a worker role resolved to a `private` model entry — the
+// hybrid-factory fixture's own `worker-private` tier (team-vllm, openai-compatible), bound directly in a
+// scratch copy's own tiers.yaml (config-roster.ts's `entryFor` reads the BASE map, never a factory's own
+// `tierOverrides` — T023/T024's own per-factory resolution lives in `check.ts`, a separate, config-CHECK-time
+// concern from this one's real DISPATCH-time concern). `loadConfigRoster` is called from WITHIN the test body
+// below, not at top level like the two sections above — node:test runs every top-level statement in this file
+// (every earlier `loadConfigRoster` call included) before ANY registered test body runs, so a third top-level
+// call here would retroactively change what the LIVE test (and everything else) resolves against; this test
+// is the last one registered, so mutating the module-level roster from inside its own body affects nothing
+// after it.
+
+function scratchPrivateWorkerConfigDir(): string {
+  const src = fileURLToPath(new URL("../../../fixtures/kiln.config-valid-hybrid-factory", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "r33-private-worker-"));
+  cpSync(src, dir, { recursive: true });
+  const tiersPath = join(dir, "tiers.yaml");
+  writeFileSync(tiersPath, readFileSync(tiersPath, "utf8").replace("worker: standard", "worker: worker-private"));
+  return dir;
+}
+
+test("a worker role resolved to a private model entry dispatches to the real registered openai-compatible provider, never Ollama's modelFor", () =>
+  withWorkspace(async (workspace) => {
+    const dir = scratchPrivateWorkerConfigDir();
+    try {
+      loadConfigRoster(dir, v2.roster);
+      let seenModel: Model | undefined;
+      const workers = createWorkers({
+        kilnProvider: passthroughKilnProvider,
+        complete: async (m) => { seenModel = m; return textReply("done"); },
+      });
+      await workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b" }, workspace));
+      assert.equal(seenModel?.provider, PRIVATE_PROVIDER_ID);
+      assert.equal(seenModel?.baseUrl, "http://10.0.4.20:8000/v1");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }));

@@ -136,7 +136,14 @@ export function toolsFor(role: string): ToolDecl[] {
 export function bindConversationRole(role: string, roster: RoleRoster): { tier: Tier; timeoutMs: number; systemPrompt: string } {
   const { roleFile, tier } = entryFor(role);
   const bound = bindRole(role, tier, roster);
-  return { tier: bound, timeoutMs: TIER_TIMEOUTS[bound], systemPrompt: roleFile.systemPrompt };
+  // r33 (found building T026): a factory's own `tier_overrides` (schema.ts's `checkFactory`) accepts ANY
+  // non-empty custom tier name (e.g. "worker-private"), never restricted to `TIER_TIMEOUTS`'s own closed four
+  // — `bindRole` above passes a custom name through unchanged for a non-judge role, so `TIER_TIMEOUTS[bound]`
+  // would silently be `undefined` for one, breaking `withTierTimeout`'s own required-number contract. A custom
+  // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
+  // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
+  const timeoutMs = TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard;
+  return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 
 export { isJudge, TierPolicyError };

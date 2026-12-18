@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { checkConfig } from "#record/config/check.ts";
 import { readConfig } from "#record/config/read.ts";
 import { validateShape } from "#record/config/schema.ts";
+import { checkCrossFamilyJudging } from "#record/config/judge-tier.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../../../fixtures/${name}`, import.meta.url));
@@ -81,6 +82,16 @@ test("locality-remote-under-local-only still fires for a non-judge role bound to
   const r = checkConfig(fixture("kiln.config-invalid/worker-bound-remote"), roster);
   assert.equal(r.ok, false);
   assert.ok(r.failures.some((f) => f.code === "locality-remote-under-local-only" && /"worker"/.test(f.detail)));
+});
+
+// ── r33 (T025, data-model.md §6, research.md R4): T023's local-only refusal is now unconditional — a judge
+// gets no carve-out any more. worker-bound-remote (no factories/ dir, every role bound "strongest") is the
+// SAME fixture the test above already uses for "worker"; it binds every judge to that same remote tier too. ──
+
+test("locality-remote-under-local-only now ALSO fires for a judge role, unconditionally, under a local-only factory", () => {
+  const r = checkConfig(fixture("kiln.config-invalid/worker-bound-remote"), roster);
+  assert.equal(r.ok, false);
+  assert.ok(r.failures.some((f) => f.code === "locality-remote-under-local-only" && /"code-reviewer"/.test(f.detail)));
 });
 
 test("a check never stops at the first fault — multiple real problems are all reported", () => {
@@ -164,4 +175,25 @@ test("judge-fallback-forbidden: a fallbacks entry naming a judge role is refused
   const base = readConfig(dir);
   const faults = validateShape({ ...base, fallbacks: { ...base.fallbacks, verifier: "standard" } });
   assert.ok(faults.some((f) => f.code === "judge-fallback-forbidden"));
+});
+
+// ── r33 (T024/T025, data-model.md §6, research.md R3): checkCrossFamilyJudging — the hybrid-factory fixture's
+// own worker (family llama, bound private via tier_overrides) and code-reviewer (family claude) already differ,
+// so "the SAME hybrid factory accepts a worker bound private and a judge bound cross-family" is this fixture's
+// own "passes checkConfig whole" test above; these two add the explicit family comparison and the refusal. ──
+
+test("checkCrossFamilyJudging: the hybrid-factory fixture's own cross_family_judging: true passes — code-reviewer (claude) differs from worker (llama)", () => {
+  const parsed = readConfig(fixture("kiln.config-valid-hybrid-factory"));
+  assert.equal(parsed.models.get("judge-remote-strongest")?.family, "claude");
+  assert.equal(parsed.models.get("team-vllm-70b")?.family, "llama");
+  const faults = checkCrossFamilyJudging(parsed, roster);
+  assert.deepEqual(faults, []);
+});
+
+test("judge-same-family-as-author: the SAME hybrid factory refuses a judge bound to the same family as its gate's author role, by name", () => {
+  const base = readConfig(fixture("kiln.config-valid-hybrid-factory"));
+  const models = new Map(base.models);
+  models.set("judge-remote-strongest", { ...models.get("judge-remote-strongest")!, family: "llama" }); // now the SAME family as worker's team-vllm-70b
+  const faults = checkCrossFamilyJudging({ ...base, models }, roster);
+  assert.ok(faults.some((f) => f.code === "judge-same-family-as-author" && /"code-reviewer"/.test(f.detail) && /"worker"/.test(f.detail)));
 });

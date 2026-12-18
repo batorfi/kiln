@@ -2,11 +2,16 @@
 // guarantee — cross-file, offline, reading a model's LAST RECORDED capability, never a live probe. checkConfig
 // itself never makes a network call (R2's whole point: it must stay reachable from the static checks/ path).
 import { hasTrustedCapabilities } from "./schema.ts";
-import type { ParsedConfig } from "./read.ts";
+import type { ParsedConfig, FactoryFile, ModelEntry } from "./read.ts";
 import type { Fault } from "./schema.ts";
 
 export interface FlowRoster {
   judges: readonly string[];
+  /** r33 (T024): judge role name → that judge's own gate's author/producer role name — `checkCrossFamilyJudging`'s
+   * only source for "whose family a cross-family judge must differ from". A real caller passes a flow's own
+   * `roster.judgeAuthors` (contracts/flow/v2.ts) unchanged; absent (or missing an entry for some judge) means
+   * that judge's own gate has no grounded author role yet — never checked, never refused for lack of one. */
+  judgeAuthors?: Readonly<Record<string, string>>;
 }
 
 /** Every judge role in `flowRoster.judges` that has a tiers.yaml entry: fail `judge-tier` if the bound tier
@@ -38,6 +43,55 @@ export function checkJudgeTier(parsed: ParsedConfig, flowRoster: FlowRoster): Fa
           code: "judge-tier-model",
           file: parsed.modelsFile,
           detail: `${parsed.modelsFile}: judge role "${judgeRole}" resolves to model "${String(model.id)}", whose last recorded capability for tool-calling is ${trusted ? "false" : "unconfirmed (no trusted kiln check model result)"}`,
+        });
+      }
+    }
+  }
+  return faults;
+}
+
+/** A role's effective model under `factory` (its own `tierOverrides` win over the base `tiers.yaml` binding —
+ * the SAME effective binding `checkLocality` resolves against, `check.ts`) — `undefined` when the role has no
+ * binding at all under this factory (nothing to compare, never a refusal by absence). */
+function resolveRoleModel(parsed: ParsedConfig, factory: FactoryFile | undefined, role: string): ModelEntry | undefined {
+  const overrides = factory?.tierOverrides;
+  const override = overrides && typeof overrides === "object" && !Array.isArray(overrides) ? (overrides as Record<string, unknown>)[role] : undefined;
+  const tier = override !== undefined ? override : parsed.tiers[role];
+  if (typeof tier !== "string") return undefined;
+  return [...parsed.models.values()].find((m) => m.tier === tier);
+}
+
+/** r33 (T024, data-model.md §6, research.md R3, open-decisions.md row 58): a factory's own
+ * `egress.cross_family_judging` (boolean — every judge; or a list — only those named judges) requires that
+ * judge's own bound model `family` (the existing, since-r17 field — confirmed sufficient: research.md R3)
+ * to differ from its gate's AUTHOR role's own bound model family. Runs once per named factory (the SAME
+ * implicit-single-local-only-factory fallback `checkLocality` uses when `parsed.factories` is empty — though
+ * a local-only factory can never declare `egress` at all, `checkFactory`'s own `factory-egress-under-local-only`
+ * already refuses that, so this loop is a no-op for every such factory in practice). Absent from r45's own
+ * narrower, judges-only scope entirely — that row never built policy-driven family comparison at all, only
+ * validated a `providers` array's shape; this is new, not a generalization of an existing runtime check. */
+export function checkCrossFamilyJudging(parsed: ParsedConfig, flowRoster: FlowRoster): Fault[] {
+  const faults: Fault[] = [];
+  const judgeAuthors = flowRoster.judgeAuthors ?? {};
+  const factoryEntries: [string | undefined, FactoryFile | undefined][] = parsed.factories.size > 0 ? [...parsed.factories.entries()] : [[undefined, undefined]];
+  for (const [factoryName, factory] of factoryEntries) {
+    const egress = factory?.egress as { cross_family_judging?: boolean | readonly string[] } | undefined;
+    const policy = egress?.cross_family_judging;
+    if (policy === undefined || policy === false) continue;
+    for (const judgeRole of flowRoster.judges) {
+      if (Array.isArray(policy) && !policy.includes(judgeRole)) continue;
+      const authorRole = judgeAuthors[judgeRole];
+      if (!authorRole) continue; // this judge's own gate has no grounded author role yet (T024's documented limit) — nothing to compare, never refused for lack of one
+      const judgeModel = resolveRoleModel(parsed, factory, judgeRole);
+      const authorModel = resolveRoleModel(parsed, factory, authorRole);
+      if (!judgeModel || !authorModel) continue; // either role unbound under this factory — nothing to compare
+      if (typeof judgeModel.family !== "string" || typeof authorModel.family !== "string") continue; // schema.ts's own model-family-missing already refuses this separately
+      if (judgeModel.family === authorModel.family) {
+        const where = factoryName ? `factory "${factoryName}"` : "this workshop";
+        faults.push({
+          code: "judge-same-family-as-author",
+          file: parsed.modelsFile,
+          detail: `${parsed.modelsFile}: ${where} requires cross-family judging, but judge role "${judgeRole}" (model "${String(judgeModel.id)}", family "${judgeModel.family}") is the same family as its gate's author role "${authorRole}" (model "${String(authorModel.id)}")`,
         });
       }
     }

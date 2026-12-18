@@ -17,7 +17,7 @@ import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
-import { createOllamaProvider, modelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
+import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
 
@@ -170,6 +170,34 @@ function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
   const provider = config.providers.get(primary.name);
   if (!provider || (provider.type !== "anthropic" && provider.type !== "openrouter")) return undefined;
   return { piProviderId: provider.type, vendorModelId: primary.modelId };
+}
+
+interface PrivateBinding {
+  endpoint: string;
+  credentials: string;
+  contextWindow: number;
+}
+
+/** r33 (T014/T026, data-model.md §1, research.md R1): the `private`-locality counterpart to
+ * `resolveRemoteBinding` above — a model entry bound through the SINGULAR `provider` field (the same shape
+ * Ollama uses, never `providers`) naming a `type: "openai-compatible"` provider. Like that function, absence
+ * (no such entry, no loaded roster, or a `provider` of any other type — including Ollama's own `"ollama"`)
+ * is "nothing to resolve here", never a refusal; the Ollama branch in `callModel` stays the fallback. */
+function resolvePrivateBinding(modelId: string): PrivateBinding | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const entry = config.models.get(modelId);
+  if (!entry || typeof entry.provider !== "string") return undefined;
+  const provider = config.providers.get(entry.provider);
+  if (!provider || provider.type !== "openai-compatible") return undefined;
+  if (typeof provider.endpoint !== "string" || typeof provider.credentials !== "string") return undefined;
+  const contextWindow = entry.capabilities?.contextWindow;
+  if (typeof contextWindow !== "number") return undefined;
+  return { endpoint: provider.endpoint, credentials: provider.credentials, contextWindow };
 }
 
 function isToolCall(c: AssistantMessage["content"][number]): c is ToolCall {
@@ -341,6 +369,14 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   try {
     for (const provider of currentConfig().providers.values()) {
       if (provider.type === "anthropic" || provider.type === "openrouter") models.setProvider(remoteProviderFor(provider.type));
+      // r33 (T014/T026): registered under the one fixed `PRIVATE_PROVIDER_ID` (provider.ts) — a SECOND
+      // `openai-compatible` provider in the same workshop would have its credential-resolution closure
+      // overwritten by whichever is registered last (`setProvider` upserts by id); a narrow, documented
+      // limitation, not a silent one, parallel to `resolveRemoteBinding`'s own "only providers[0] dispatches
+      // automatically" — no fixture or test configures two private providers today.
+      else if (provider.type === "openai-compatible" && typeof provider.endpoint === "string" && typeof provider.credentials === "string") {
+        models.setProvider(createPrivateProvider({ endpoint: provider.endpoint, credentials: provider.credentials }));
+      }
     }
   } catch {
     // no config roster loaded — local-only, today's behavior.
@@ -350,6 +386,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
   async function callModel(input: TurnInput, timeoutMs: number, systemPrompt: string, requestId: string, messages: Message[], tools: Tool[]): Promise<AssistantMessage> {
     const remote = resolveRemoteBinding(input.model);
+    const privateBinding = remote ? undefined : resolvePrivateBinding(input.model);
     let model: Model<Api>;
     if (remote) {
       // r45 (research.md R1/R5): no readiness probe here at all — a remote model is not a local VRAM
@@ -364,6 +401,12 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         );
       }
       model = found;
+    } else if (privateBinding) {
+      // r33 (T014/T026): a self-hosted `openai-compatible` endpoint has no vendor catalog (same reason Ollama's
+      // own branch below constructs a `Model` directly, never through `models.getModel`) and is, like `remote`
+      // above, not a local VRAM resource a residency probe applies to — its last recorded capability (`kiln
+      // check model`, the SAME offline-trusted mechanism `remote` relies on) is all there is to go on.
+      model = privateModelFor(input.model, { endpoint: privateBinding.endpoint, contextWindow: privateBinding.contextWindow });
     } else {
       // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
       // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
