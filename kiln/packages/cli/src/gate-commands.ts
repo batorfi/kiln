@@ -450,7 +450,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
     const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

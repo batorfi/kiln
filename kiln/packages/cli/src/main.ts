@@ -53,6 +53,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r17 T042: `kiln check config --apply` needs durable's admin writer (research R17) — dynamically imported
   // only for this path; the bare `kiln check config` (no --apply) stays on the static checks/index.ts route below, untouched.
   if (command === "check" && rest[0] === "config" && rest.includes("--apply")) return import("./config-commands.ts").then((m) => m.configCommand(rest.slice(1).filter((a) => a !== "--apply")));
+  // r33 (data-model.md §3, research.md R2, T021): `kiln factory set-profile <name> <profile>` — "a recorded
+  // command" outside any gate, the SAME write-then-check-then-apply path gate0 admission uses.
+  if (command === "factory") return import("./config-commands.ts").then((m) => m.factoryCommand(rest[0], rest.slice(1)));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

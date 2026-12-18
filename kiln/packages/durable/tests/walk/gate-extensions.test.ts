@@ -2,14 +2,18 @@
 // against that stored document — by name, writing nothing on a refusal. A gate opened the r13 way behaves exactly as r13's (their tests run unchanged).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { briefRef, canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { checkRoadmap } from "#durable/tasks/validate.ts";
 import type { GateSpec, Move, Refusal } from "#durable/types.ts";
 import { checkInvariants } from "../proof/support/oracle.ts";
+import { withConfiguredFactory } from "./support.ts";
+import { latestConfigEventsByFile } from "#durable/record/config-events.ts";
+import { readConfig } from "#record/config/read.ts";
 
 const BRIEF = { title: "a brief" };
 const REF = briefRef(BRIEF);
@@ -116,6 +120,73 @@ test("mitigate is the factory's: a person's attempt is refused with its own reas
   await open(f, G, { returnsTo: [] });
   refusedWith(await f.gates.submit(G, "k", mv({ kind: "mitigate" })), "invalid-move", /"mitigate" is not a move a person can make/);
   await untouched(f, G);
+}));
+
+// r33 (data-model.md §3, research.md R2, T022): a factory's own profile, decided at admission, is a real,
+// durable, attributed decision — not a theoretical field. An ISOLATED scratch `kiln.config/` (never the
+// repository's own) so this file's own write of `factories/<name>.yaml` touches nothing but a tmp dir.
+const validFixture = fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", import.meta.url));
+function scratchConfigDir(dest: string): void {
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(validFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(validFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(validFixture, "models.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(validFixture, "providers", "ollama-local.yaml"), "utf8"));
+}
+async function withScratchFactory(run: (f: Factory, store: string, configDir: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k33-factory-settings-"));
+  const configDir = join(dir, "cfg");
+  scratchConfigDir(configDir);
+  try {
+    await withConfiguredFactory(configDir, (f, store) => run(f, store, configDir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("T022: a factory with no factories/<name>.yaml at all behaves as local-only (kiln check config passes with no factory file present)", () => withScratchFactory(async (_f, _store, configDir) => {
+  assert.equal(existsSync(join(configDir, "factories")), false, "no factories/ dir at all yet");
+  const parsed = readConfig(configDir);
+  assert.equal(parsed.factories.size, 0, "absent means local-only — nothing to declare");
+}));
+
+test("T022: a gate0 approve move carrying factorySettings writes factories/<name>.yaml and commits config.changed; a later kiln factory set-profile changes it again, recorded identically", () => withScratchFactory(async (f, store, configDir) => {
+  const G = "gate:f:gate0:1";
+  await open(f, G, { gateKey: "gate0", returnsTo: [] });
+  const ok = await f.gates.submit(G, "k", mv0({ admit: { factorySettings: { profile: "hybrid" } } }));
+  assert.equal(ok.status, "committed", JSON.stringify(ok));
+  if (ok.status === "committed") assert.deepEqual(ok.record.move.admit, { factorySettings: { profile: "hybrid" } });
+
+  const written = readFileSync(join(configDir, "factories", "default.yaml"), "utf8");
+  assert.match(written, /profile:\s*hybrid/);
+  const parsedAfter = readConfig(configDir);
+  assert.equal(parsedAfter.factories.get("default")?.profile, "hybrid");
+
+  const events = await latestConfigEventsByFile(store);
+  const committed = events.get(join("factories", "default.yaml"));
+  assert.ok(committed, `expected a config.changed for factories/default.yaml\n${JSON.stringify([...events.keys()])}`);
+  assert.equal(committed!.type, "config.changed");
+  assert.equal(committed!.actor, "human@test");
+
+  // T021: "a recorded command" outside any gate — the exact same write-then-check-then-apply path, called a
+  // second time, directly (never a second seam).
+  const { prepareFactorySettings } = await import("#record/config/factory-settings.ts");
+  const { writeFactoryFile } = await import("#record/config/read.ts");
+  const { applyConfigChange } = await import("#durable/record/config-apply.ts");
+  const prepared = prepareFactorySettings(configDir, "default", { profile: "remote-first" });
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  if (prepared.ok) writeFactoryFile(configDir, "default", prepared.file);
+  const applied = await applyConfigChange(store, configDir, "human@cli");
+  assert.ok("applied" in applied, JSON.stringify(applied));
+
+  const parsedFinal = readConfig(configDir);
+  assert.equal(parsedFinal.factories.get("default")?.profile, "remote-first");
+  const eventsAfter = await latestConfigEventsByFile(store);
+  const committedAfter = eventsAfter.get(join("factories", "default.yaml"));
+  assert.equal(committedAfter!.actor, "human@cli", "the SAME seam, recorded identically — just a different actor this time");
 }));
 
 test("equality covers the new fields: a changed note under the same key is a key-conflict; an equal move with note and target is a repeat", () => withFactory(async (f) => {

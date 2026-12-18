@@ -1,9 +1,9 @@
 // `record/src/config/read.ts` (r17, T010, research R1/R2, contracts/config-check.md, data-model.md §1-5): walks
 // `kiln.config/` and parses it into a `ParsedConfig` — the one place `yaml` is imported (DEPENDENCIES.md's seam).
 // Pure: reads files, parses text, throws a named error on malformed input. No network, no `durable`/`lane`/`workers`.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 export class ConfigParseError extends Error {
   override name = "ConfigParseError";
@@ -257,6 +257,22 @@ function readFactories(dir: string): Map<string, FactoryFile> {
     out.set(basename(name).replace(/\.ya?ml$/, ""), { profile: f.profile, egress: f.egress, budget: f.budget, tierOverrides: f.tier_overrides, file: rel });
   }
   return out;
+}
+
+/** r33 (data-model.md §3, research.md R2): writes `factories/<name>.yaml` for real — the gate0 admission
+ * handler (`durable/src/gate/move.ts`) and `kiln factory set-profile` (T021) both call this, never a second
+ * way to put a factory's own settings on disk. A field left `undefined` is omitted, never written as `null`
+ * (so a later read sees "absent", not an explicit empty override). */
+export function writeFactoryFile(dir: string, name: string, f: { profile?: unknown; egress?: unknown; budget?: unknown; tierOverrides?: unknown }): string {
+  const rel = join("factories", `${name}.yaml`);
+  const body: Record<string, unknown> = {};
+  if (f.profile !== undefined) body.profile = f.profile;
+  if (f.egress !== undefined) body.egress = f.egress;
+  if (f.budget !== undefined) body.budget = f.budget;
+  if (f.tierOverrides !== undefined) body.tier_overrides = f.tierOverrides;
+  mkdirSync(join(dir, "factories"), { recursive: true });
+  writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  return rel;
 }
 
 /** r33 (data-model.md §4): the workshop-wide floor, read once; either file may be absent. */

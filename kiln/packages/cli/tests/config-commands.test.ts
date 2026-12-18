@@ -191,3 +191,29 @@ test("the SAME edit, with version bumped too, is accepted as a normal agent.vers
     }
   });
 });
+
+// r33 (data-model.md §3, research.md R2, T021): "kiln factory set-profile" — a recorded command outside any
+// gate, the SAME write-then-check-then-apply seam `--apply` and gate0 admission both use.
+test("kiln factory set-profile writes factories/<name>.yaml, commits config.changed, and refuses an invalid profile exactly as a direct edit would", async () => {
+  await withScratch(async (configDir) => {
+    const store = mkdtempSync(join(tmpdir(), "k33-factory-cli-"));
+    try {
+      const result = await kiln(["factory", "set-profile", "billing", "hybrid", "--store", store, "--config-dir", configDir, "--by", "human@test"], {}, 15_000);
+      assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /PASS factory/);
+      assert.match(result.stdout, /committed config\.changed for factories\/billing\.yaml/);
+      assert.match(readFileSync(join(configDir, "factories", "billing.yaml"), "utf8"), /profile:\s*hybrid/);
+
+      const events = await configEvents(store);
+      const committed = events.filter((e: any) => e.type === "config.changed" && e.data.file === "factories/billing.yaml");
+      assert.equal(committed.length, 1);
+      assert.equal(committed[0].actor, "human@test");
+
+      const bad = await kiln(["factory", "set-profile", "billing", "not-a-real-profile", "--store", store, "--config-dir", configDir, "--by", "human@test"], {}, 15_000);
+      assert.equal(bad.code, 1);
+      assert.match(bad.stdout, /factory-profile-invalid/);
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  });
+});
