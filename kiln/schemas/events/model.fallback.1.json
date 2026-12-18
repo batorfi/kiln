@@ -1,0 +1,40 @@
+{
+ "$id": "kiln:event:model.fallback/1",
+ "additionalProperties": false,
+ "properties": {
+  "fromModel": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "fromTier": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "reason": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "toModel": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "toTier": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "role",
+  "fromTier",
+  "toTier",
+  "fromModel",
+  "toModel",
+  "reason"
+ ],
+ "title": "model.fallback (version 1)",
+ "type": "object"
+}
