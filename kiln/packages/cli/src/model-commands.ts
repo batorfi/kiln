@@ -9,7 +9,7 @@
 import { readConfig } from "#record/config/read.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { createResidency } from "#lane/residency.ts";
-import { probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
+import { probePrivateModel, probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { openAdminWriter } from "#durable/admin.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
@@ -76,17 +76,35 @@ export async function modelCheckCommand(args: string[]): Promise<number> {
       providerName = String(model.provider);
       const provider = parsed.providers.get(providerName);
       if (!provider) throw new ModelCheckError("model-provider-missing", `model "${id}" names provider "${providerName}", which has no providers/${providerName}.yaml`);
-      if (provider.type !== "ollama") throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}", not "ollama" — kiln check model only probes Ollama providers`);
-      if (localityOf(id) === "remote") throw new ModelCheckError("model-remote-under-local-only", `model "${id}" is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy before any network call (constitution VIII)`);
+      if (provider.type !== "ollama" && provider.type !== "openai-compatible") {
+        throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}" — kiln check model only probes "ollama" or "openai-compatible" providers this way`);
+      }
 
-      const endpoint = new URL(String(provider.endpoint));
-      const port = endpoint.port ? Number(endpoint.port) : 11434;
-      const residency = createResidency({ port, budgetBytes: Number.MAX_SAFE_INTEGER }); // a probe never loads/pins anything (residency.probe makes no use of the budget) — this manager exists only for its probe() call
+      if (provider.type === "openai-compatible") {
+        // r33 (research.md R1): a `private`-locality endpoint — no :cloud/-cloud locality check applies (that
+        // rule is Ollama-specific, r17); this provider's own declared `locality` (checked by `kiln check config`
+        // already) is the source of truth for whether a factory's profile may route here at all (data-model.md §6).
+        const contextWindow = model.capabilities?.contextWindow;
+        if (typeof contextWindow !== "number") {
+          throw new ModelCheckError("model-context-window-missing", `model "${id}" has no declared "capabilities.context_window" — a private endpoint has no vendor catalog to discover it from, so it must be declared before the first check`);
+        }
+        try {
+          capabilities = await probePrivateModel({ endpoint: String(provider.endpoint), credentials: String(provider.credentials), vendorModelId: id, contextWindow });
+        } catch (e) {
+          throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+        }
+      } else {
+        if (localityOf(id) === "remote") throw new ModelCheckError("model-remote-under-local-only", `model "${id}" is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy before any network call (constitution VIII)`);
 
-      try {
-        capabilities = await residency.probe(id);
-      } catch (e) {
-        throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+        const endpoint = new URL(String(provider.endpoint));
+        const port = endpoint.port ? Number(endpoint.port) : 11434;
+        const residency = createResidency({ port, budgetBytes: Number.MAX_SAFE_INTEGER }); // a probe never loads/pins anything (residency.probe makes no use of the budget) — this manager exists only for its probe() call
+
+        try {
+          capabilities = await residency.probe(id);
+        } catch (e) {
+          throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
+        }
       }
     }
 

@@ -46,7 +46,7 @@ function withScratch<T>(overrideProvider: string | null | undefined, fn: (dir: s
 }
 
 test("a providers/ollama-local.yaml naming a non-default port and budget is what createRealWorkers() actually uses", () => {
-  withScratch(`type: ollama\nendpoint: http://127.0.0.1:19999\nresidency: managed-by-kiln\nresidency_budget_bytes: 2000000000\n`, (dir) => {
+  withScratch(`type: ollama\nendpoint: http://127.0.0.1:19999\nresidency: managed-by-kiln\nresidency_budget_bytes: 2000000000\nlocality: local\n`, (dir) => {
     const real = createRealWorkers(dir);
     assert.ok(real.lane);
     assert.ok(real.workers);

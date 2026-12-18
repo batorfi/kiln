@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { probeLiveModel, skipOption, liveModel } from "../../../tests/live-gate.ts";
+import { probeLiveModel, skipOption, liveModel, ollamaBaseUrl } from "../../../tests/live-gate.ts";
 import { checkJudgeTier } from "#record/config/judge-tier.ts";
 import { readConfig } from "#record/config/read.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -239,4 +239,76 @@ test("T038 checkpoint: checkJudgeTier agrees on a models.yaml entry whose capabi
     capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 262144, checkedAt: new Date().toISOString(), checkedVersion: freshlyProbed.models.get("gemma4:12b")!.version },
   });
   assert.deepEqual(checkJudgeTier(freshlyProbed, v2.roster), [], "the real probe's own capabilities must satisfy every judge exactly as the pre-seeded fixture's hand-typed ones already do");
+});
+
+// ── r33 (research.md R1, T018): a "private"-locality, openai-compatible provider's real round trip takes the ───
+// SAME toolCalling/streaming/usageAccounting/contextWindow shape a local/remote probe already does. Ollama's own
+// server already exposes an OpenAI-compatible endpoint (that is the whole reason `createOllamaProvider` uses
+// the `openai-completions` wire shape, provider.ts's own header comment) — so the installed live-model tier
+// doubles as this private provider's own real endpoint, with a throwaway env-var credential Ollama ignores.
+
+const CREDENTIAL_ENV = "KILN_TEST_PRIVATE_KEY";
+
+function scratchPrivateConfigDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "r33-model-check-private-"));
+  const dest = join(dir, "kiln.config");
+  mkdirSync(join(dest, "agents"), { recursive: true });
+  mkdirSync(join(dest, "providers"), { recursive: true });
+  for (const role of ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier", "worker"]) {
+    writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(validFixture, "agents", `${role}.md`), "utf8"));
+  }
+  writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(validFixture, "tiers.yaml"), "utf8"));
+  writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(validFixture, "providers", "ollama-local.yaml"), "utf8"));
+  writeFileSync(
+    join(dest, "providers", "team-vllm.yaml"),
+    `type: openai-compatible\nendpoint: ${JSON.stringify(`${ollamaBaseUrl()}/v1`)}\nresidency: managed-by-kiln\nlocality: private\ncredentials: ${CREDENTIAL_ENV}\ndata_handling: { training: false, retention_days: 7, region: eu }\n`,
+  );
+  writeFileSync(
+    join(dest, "models.yaml"),
+    `- id: ${JSON.stringify(liveModel())}\n  provider: team-vllm\n  family: llama\n  version: "live-probe"\n  tier: standard\n  capabilities:\n    contextWindow: 8192\n`,
+  );
+  return dest;
+}
+
+test("a type: openai-compatible provider's kiln check model records the same toolCalling/streaming/usageAccounting/contextWindow shape a local/remote probe already does", async (t) => {
+  const status = await probeLiveModel();
+  const skip = skipOption(status).skip;
+  if (skip) { t.skip(skip); return; }
+  process.env[CREDENTIAL_ENV] = "throwaway-value-ollama-ignores";
+
+  const dir = scratchPrivateConfigDir();
+  try {
+    const store = mkdtempSync(join(tmpdir(), "r33-model-check-private-store-"));
+    try {
+      const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /toolCalling: true/, result.stdout);
+      assert.match(result.stdout, /streaming: true/, result.stdout);
+      assert.match(result.stdout, /usageAccounting: true/, result.stdout);
+      assert.match(result.stdout, /contextWindow: 8192/, result.stdout);
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  } finally {
+    delete process.env[CREDENTIAL_ENV];
+    rmSync(join(dir, ".."), { recursive: true, force: true });
+  }
+});
+
+test("a type: openai-compatible provider with no declared capabilities.context_window fails model-context-window-missing, before any network call", async () => {
+  const dir = scratchPrivateConfigDir();
+  try {
+    const modelsPath = join(dir, "models.yaml");
+    writeFileSync(modelsPath, readFileSync(modelsPath, "utf8").replace(/  capabilities:\n    contextWindow: 8192\n/, ""));
+    const store = mkdtempSync(join(tmpdir(), "r33-model-check-private-store-"));
+    try {
+      const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 15_000);
+      assert.equal(result.code, 1, `${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /model-context-window-missing/);
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(join(dir, ".."), { recursive: true, force: true });
+  }
 });

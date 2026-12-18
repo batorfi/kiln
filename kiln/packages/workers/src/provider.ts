@@ -11,6 +11,7 @@
 // `pi-ai-workers` external, `onlyIn: ["workers"]`) — this file is where every provider factory and registration
 // helper lives, so `conversation.ts` and `cli/src/model-commands.ts` (via this file's own exports) never need
 // their own pi-ai import.
+import { readFileSync } from "node:fs";
 import { createModels, createProvider, type Context, type Model, type Provider } from "@earendil-works/pi-ai";
 import { stream, streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
@@ -118,4 +119,88 @@ export function modelFor(name: string, opts: { contextWindow: number; maxTokens?
     contextWindow: opts.contextWindow,
     maxTokens: opts.maxTokens ?? opts.contextWindow,
   };
+}
+
+export const PRIVATE_PROVIDER_ID = "kiln-private";
+
+export class CredentialUnresolvedError extends Error {
+  override name = "CredentialUnresolvedError";
+}
+
+/** r33 (data-model.md §13, research.md R9, FR-070/071): resolves a provider's own `credentials` pointer — an
+ * environment-variable name, an out-of-repository file path, or a `keychain:<name>` locator. No real OS-keychain
+ * resolution exists this row (FR-071, "Out of scope") — a `keychain:` locator always surfaces this same, named
+ * failure here, the one real call site that needs the value, exactly like a missing environment variable does. */
+export function resolveCredential(pointer: string): string {
+  if (pointer.startsWith("keychain:")) {
+    throw new CredentialUnresolvedError(`credential pointer "${pointer}" names an OS keychain entry — no keychain resolution is built this row (FR-071); use an environment variable or a file path instead`);
+  }
+  if (/^[A-Z_][A-Z0-9_]*$/.test(pointer)) {
+    const v = process.env[pointer];
+    if (!v) throw new CredentialUnresolvedError(`environment variable "${pointer}" is not set`);
+    return v;
+  }
+  try {
+    return readFileSync(pointer, "utf8").trim();
+  } catch (e) {
+    throw new CredentialUnresolvedError(`credential pointer "${pointer}" is neither a set environment variable nor a readable file: ${(e as Error).message}`);
+  }
+}
+
+/** r33 (data-model.md §1, research.md R1): a `private`-locality, self-hosted `openai-compatible` endpoint — the
+ * SAME wire shape Ollama already uses (`openai-completions`), but pointed at the provider's own configured
+ * endpoint and credential, never Ollama's hardcoded loopback/keyless pair. Like Ollama, its static catalog is
+ * empty by design — no vendor ships a pi-ai catalog entry for a self-hosted endpoint, so `modelFor`-style
+ * on-demand `Model` construction (`privateModelFor`, below) is the only way to dispatch to it. */
+export function createPrivateProvider(opts: { endpoint: string; credentials: string }): Provider<"openai-completions"> {
+  return createProvider<"openai-completions">({
+    id: PRIVATE_PROVIDER_ID,
+    name: "Private (openai-compatible)",
+    baseUrl: opts.endpoint,
+    auth: {
+      apiKey: {
+        name: "Private endpoint credential",
+        async resolve() {
+          return { auth: { apiKey: resolveCredential(opts.credentials) }, source: `pointer: ${opts.credentials}` };
+        },
+      },
+    },
+    models: [],
+    api: { stream, streamSimple },
+  });
+}
+
+/** r33: `contextWindow` has no vendor catalog to come from (unlike anthropic/openrouter) — it is the admin's
+ * own declared `capabilities.contextWindow` in `models.yaml`, carried through unchanged (data-model.md §2). */
+export function privateModelFor(name: string, opts: { endpoint: string; contextWindow: number; maxTokens?: number }): Model<"openai-completions"> {
+  return {
+    id: name,
+    name,
+    api: "openai-completions",
+    provider: PRIVATE_PROVIDER_ID,
+    baseUrl: opts.endpoint,
+    input: ["text"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    reasoning: false,
+    contextWindow: opts.contextWindow,
+    maxTokens: opts.maxTokens ?? opts.contextWindow,
+  };
+}
+
+/** r33 (research.md R1, extending research.md R5's own `probeRemoteModel` to a `private` endpoint): the same
+ * minimal, real round trip — one trivial tool call checked, `usage`'s presence, `streaming: true` once the
+ * single call succeeds — but against a provider with no catalog, so `contextWindow` is a required, admin-
+ * declared input rather than something discovered from a vendor catalog lookup. */
+export async function probePrivateModel(opts: { endpoint: string; credentials: string; vendorModelId: string; contextWindow: number; signal?: AbortSignal }): Promise<RemoteCapabilities> {
+  const models = createModels();
+  models.setProvider(createPrivateProvider({ endpoint: opts.endpoint, credentials: opts.credentials }));
+  const model = privateModelFor(opts.vendorModelId, { endpoint: opts.endpoint, contextWindow: opts.contextWindow });
+  const context: Context = {
+    systemPrompt: "You are a readiness probe. Call the tool you are given exactly once, with any value.",
+    messages: [{ role: "user", content: "Call the probe tool with value 1.", timestamp: Date.now() }],
+    tools: [{ name: "probe_tool", description: "a readiness probe", parameters: { type: "object", properties: { value: { type: "number" } }, required: ["value"] } }],
+  };
+  const reply = await models.complete(model, context, { signal: opts.signal ?? new AbortController().signal });
+  const toolCalling = reply.content.some((c) => (c as { type?: string }).type === "toolCall");
+  return { toolCalling, streaming: true, usageAccounting: reply.usage !== undefined, contextWindow: model.contextWindow };
 }
