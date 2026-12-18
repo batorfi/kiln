@@ -2,6 +2,7 @@ profile: hybrid
 egress:
   rules:
     - { category: diff, locality: private, allow: true }
+    - { category: source, locality: private, allow: true }
     - { category: source, locality: remote, allow: false }
   cross_family_judging: true
 budget:

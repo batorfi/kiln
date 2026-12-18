@@ -16,7 +16,8 @@ import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
+import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
+import type { FactoryFile } from "#record/config/read.ts";
 import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
@@ -74,6 +75,13 @@ export interface TurnInput {
    * CLOSED (nothing is allowed) rather than open — a caller that forgets to compute one refuses every read
    * rather than silently granting unrestricted access. */
   judgeContextAllowlist?: ReadonlySet<string>;
+  /** r33 (T027/T028, data-model.md §3/§7): which `factories/<name>.yaml` this unit runs under — needed only
+   * to look up that factory's own `egress.rules` for `checkEgress` below; absent means "no named factory"
+   * (the SAME implicit-single-local-only-factory convention `check.ts`'s own `checkLocality` uses), under
+   * which a non-local binding is already refused at config-check time, so `checkEgress` is never actually
+   * reached for one in practice. Computed by whoever schedules the unit (durable's own `services.factoryId`,
+   * r33 US2) — `workers` never computes it itself, the SAME discipline `judgeContextAllowlist` documents. */
+  factoryId?: string;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -89,6 +97,11 @@ export interface HealthApi {
    * ceiling (FR-020/021), raising its own health signal once reached — `workers` itself tracks no running
    * total and reads no budget configuration. */
   reportRemoteJudgeRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; cost: number; mismatch: boolean }): void;
+  /** r33 (T029, data-model.md §7, research.md R8): a `checkEgress` block — fire-and-forget, the SAME "absent
+   * degrades to never acting" discipline every other optional port here documents for itself. The real
+   * implementation (server-side, `raiseSignal`) is what later makes this visible in Needs You (US6, research.md
+   * R8); `workers` itself never reads or writes a signal store directly. */
+  reportEgressBlocked?(details: { role: string; reason: string }): void;
 }
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
@@ -266,6 +279,88 @@ async function readFileForRemoteJudge(
   return result;
 }
 
+export class EgressBlockedError extends Error {
+  override name = "EgressBlockedError";
+}
+
+type EgressCategory = "diff" | "spec" | "design" | "path-pattern" | "source";
+interface EgressRuleShape {
+  category?: unknown;
+  pattern?: unknown;
+  locality?: unknown;
+  allow?: unknown;
+  redact?: unknown;
+}
+
+/** r33 (T027, research.md R5): a best-effort structural sniff of the content itself — `callModel`'s own
+ * request content is the WHOLE accumulated message history (`buildMessages`), not a single file, so there is
+ * no PATH to classify by the way the judge's own allowlist does (diff/spec/design/touched-files, all path-
+ * based). "diff" is the one category with a reliably-recognizable shape (unified-diff markers); "spec"/
+ * "design" key off this program's OWN spec-kit document conventions (spec.md's `## Functional Requirements`/
+ * `## User Scenarios`; data-model.md's/research.md's own `## Data Model`/`## Research`); anything else is
+ * "source", the catch-all. "path-pattern" is never auto-detected here — it is the escape hatch for a factory
+ * that needs a more precise match, checked (below) as a regex against this SAME content directly. */
+function categorizeEgressContent(content: string): EgressCategory {
+  if (/^diff --git |^@@ -/m.test(content)) return "diff";
+  if (/^##\s+(Functional Requirements|User Scenarios)/m.test(content)) return "spec";
+  if (/^##\s+(Data Model|Research)/m.test(content)) return "design";
+  return "source";
+}
+
+function egressRuleMatches(rule: EgressRuleShape, category: EgressCategory, content: string, locality: "private" | "remote"): boolean {
+  if (rule.locality !== "any" && rule.locality !== locality) return false;
+  if (rule.category === "path-pattern") return typeof rule.pattern === "string" && new RegExp(rule.pattern).test(content);
+  return rule.category === category;
+}
+
+/** Replaces exactly the ONE line `findSecretLike` matched — never the whole content — with a placeholder;
+ * the rest of the content is unchanged, so a redacted send still carries everything else a role's work needs. */
+function redactLine(content: string, match: SecretMatch): string {
+  const lines = content.split(/\r?\n/);
+  lines[match.line - 1] = `[redacted by factory egress policy: ${match.pattern}]`;
+  return lines.join("\n");
+}
+
+/** Flattens a request's own system prompt + message history into ONE string for `checkEgress`/`findSecretLike`
+ * to scan — every message's own `content`, textual pieces only (a tool call's own arguments/a thinking block
+ * carry nothing a secret scan or a category sniff needs; `findSecretLike`'s own existing judge-context call
+ * site makes the SAME choice, scanning a tool RESULT's text content alone). */
+function flattenRequestContent(systemPrompt: string, messages: Message[]): string {
+  const textOf = (c: string | ReadonlyArray<{ type: string; text?: string }>): string => (typeof c === "string" ? c : c.filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
+  return [systemPrompt, ...messages.map((m) => textOf(m.content as string | ReadonlyArray<{ type: string; text?: string }>))].join("\n");
+}
+
+/** r33 (T027/T028, data-model.md §7, research.md R5): the new, general per-factory egress check, run for
+ * EVERY role's outgoing request whose resolved locality is `private`/`remote` (T028) — in ADDITION to, never
+ * instead of, `readFileForRemoteJudge` above, a remote judge's own existing, narrower default, which still
+ * runs FIRST and unconditionally and stays a FLOOR this broader, factory-wide check can only narrow further,
+ * never widen past (FR-035): even a factory whose `egress.rules` would allow a category a judge's own
+ * allowlist already refused still has that read refused — the two checks are independent, both must pass.
+ *
+ * An unmatched category, or a matched rule with `allow: false`, blocks the request OUTRIGHT (`EgressBlockedError`,
+ * never a silently trimmed send, FR-032). `findSecretLike`'s existing scanner then runs regardless of the
+ * matched rule: a secret-shaped match is withheld unless that SAME rule explicitly names `redact: true`, in
+ * which case only the ONE matched line is replaced (never the whole request) and the (otherwise unchanged)
+ * content is sent — a secret-shaped match is therefore NEVER silently redacted by default; redaction is an
+ * explicit, per-rule, per-category opt-in. */
+export function checkEgress(opts: { role: string; content: string; locality: "private" | "remote"; factory: FactoryFile | undefined }): string {
+  const egress = opts.factory?.egress as { rules?: unknown } | undefined;
+  const rules = Array.isArray(egress?.rules) ? (egress!.rules as EgressRuleShape[]) : [];
+  const category = categorizeEgressContent(opts.content);
+  const rule = rules.find((r) => egressRuleMatches(r, category, opts.content, opts.locality));
+  if (!rule || rule.allow !== true) {
+    throw new EgressBlockedError(
+      `egress.blocked: role "${opts.role}"'s request (category "${category}") to locality "${opts.locality}" ${rule ? "matches a rule that does not allow it" : "matches no declared egress rule"} — nothing leaves the machine except what the factory's own policy allows (FR-032)`,
+    );
+  }
+  const match = findSecretLike(opts.content);
+  if (match) {
+    if (rule.redact === true) return redactLine(opts.content, match);
+    throw new EgressBlockedError(`egress.blocked: role "${opts.role}"'s request to locality "${opts.locality}" contains secret-shaped content (${match.pattern}, line ${match.line}) — withheld, never redacted-and-sent, under this rule (no "redact: true")`);
+  }
+  return opts.content;
+}
+
 /**
  * r21 (HITL-2, research.md R5): for a `risky: true` tool with no decision yet, pauses instead of executing;
  * `decisionFor` is `unit.ts`'s own durable read (`workers` cannot read `kiln.risky-decision` itself). A
@@ -425,6 +520,21 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         // for a tool-using round.
         requireCapability(model as Model<"openai-completions">, "streaming", readiness);
         if (tools.length > 0) requireCapability(model as Model<"openai-completions">, "toolCalling", readiness);
+      }
+    }
+    // r33 (T028, data-model.md §7, research.md R5): checked for EVERY role whose resolved locality for THIS
+    // request is non-local — in ADDITION to, never instead of, `readFileForRemoteJudge`'s own judge-only,
+    // tool-execution-time check above (already applied, by the time this runs, to any `read-file` result a
+    // remote judge's own context carries). A block here throws before `complete()` is ever called — no partial
+    // send, exactly like that narrower check already guarantees for a judge.
+    const locality: "private" | "remote" | undefined = remote ? "remote" : privateBinding ? "private" : undefined;
+    if (locality) {
+      const factory = currentConfig().factories.get(input.factoryId ?? "");
+      try {
+        checkEgress({ role: input.role, content: flattenRequestContent(systemPrompt, messages), locality, factory });
+      } catch (e) {
+        if (e instanceof EgressBlockedError) config.health?.reportEgressBlocked?.({ role: input.role, reason: e.message });
+        throw e;
       }
     }
     const context: Context = { systemPrompt, messages, tools };

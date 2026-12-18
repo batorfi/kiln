@@ -291,7 +291,7 @@ function isEgressRuleLooserThanFloor(rules: unknown[], floorRule: Record<string,
 
 /** r33 (data-model.md §3, §6, FR-010/012/013): a factory's own profile, egress, budget, and tierOverrides —
  * checked against `policies/egress.yaml`/`policies/budgets.yaml`'s own workshop-wide floor. */
-function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | undefined, roles: ParsedConfig["roles"], faults: Fault[]): void {
+function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | undefined, roles: ParsedConfig["roles"], tiers: ParsedConfig["tiers"], models: ParsedConfig["models"], providers: ParsedConfig["providers"], faults: Fault[]): void {
   const profile = f.profile === undefined ? "local-only" : f.profile;
   if (typeof profile !== "string" || !FACTORY_PROFILES.has(profile)) {
     faults.push({ code: "factory-profile-invalid", file: f.file, detail: `${f.file}: factory "${name}"'s "profile" must be one of ${[...FACTORY_PROFILES].join(", ")}, got ${JSON.stringify(f.profile)}` });
@@ -362,6 +362,34 @@ function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | und
       }
     }
   }
+  // r33 (T030, data-model.md §7, FR-034): a role MUST NOT be routed to a provider whose own catalogued
+  // data-handling terms fail to satisfy this factory's egress policy — checked at config-check time, before
+  // any request is ever made. No existing field names which terms an egress policy finds "acceptable"
+  // (data-model.md §3's own `egress` shape has no such sub-field); the reasoned, zero-new-field reading this
+  // row takes: an egress policy's WHOLE point is controlling what leaves the machine, so a provider that
+  // trains on what it receives (`dataHandling.training: true`) can never "satisfy" one — this is refused for
+  // every role effectively bound to such a provider, under every profile but `local-only` (which already
+  // refuses any private/remote binding outright, `checkLocality`, so this never doubles up there).
+  if (profile !== "local-only") {
+    const overrides = hasOverrides ? (f.tierOverrides as Record<string, unknown>) : {};
+    for (const role of Object.keys(tiers)) {
+      const tier = overrides[role] !== undefined ? overrides[role] : tiers[role];
+      if (typeof tier !== "string") continue;
+      const model = [...models.values()].find((m) => m.tier === tier);
+      if (!model) continue;
+      const providerName = typeof model.provider === "string" ? model.provider : Array.isArray(model.providers) && model.providers.length > 0 ? ((model.providers[0] as { name?: unknown }).name as string | undefined) : undefined;
+      if (typeof providerName !== "string") continue;
+      const provider = providers.get(providerName);
+      const trains = (provider?.dataHandling as { training?: unknown } | undefined)?.training;
+      if (trains === true) {
+        faults.push({
+          code: "role-provider-trains-on-data",
+          file: f.file,
+          detail: `${f.file}: factory "${name}" routes role "${role}" to model "${String(model.id)}" via provider "${providerName}", whose dataHandling.training is true — no egress policy can satisfy a provider that trains on what it receives (FR-034)`,
+        });
+      }
+    }
+  }
 }
 
 const PAUSE_ONLY_ACTIONS = new Set(["pause", "hold"]);
@@ -414,6 +442,6 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   for (const [name, p] of parsed.providers) checkProvider(name, p, faults);
   for (const [id, m] of parsed.models) checkModel(id, m, parsed.providers, faults);
   if (parsed.health) checkHealth(parsed.health, faults);
-  for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, faults);
+  for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, parsed.tiers, parsed.models, parsed.providers, faults);
   return faults;
 }

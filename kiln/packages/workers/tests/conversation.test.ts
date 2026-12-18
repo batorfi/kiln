@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { buildInterruptionNotice, createWorkers, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { buildInterruptionNotice, createWorkers, EgressBlockedError, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -454,7 +454,7 @@ test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai mo
       kilnProvider: passthroughKilnProvider,
       complete: async (m) => { seenModel = m; return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); },
     });
-    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace));
     assert.equal(seenModel?.id, "claude-opus-5-5");
     assert.equal(seenModel?.provider, "anthropic");
     assert.equal(seenModel?.api, "anthropic-messages");
@@ -479,7 +479,7 @@ test("no readiness probe is consulted at all for a remote judge — the static j
       probe: async () => { probeCalls += 1; return READY; },
       complete: async () => textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
-    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace));
     assert.equal(probeCalls, 0);
   }));
 
@@ -492,7 +492,7 @@ test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachab
       complete: async () => { throw new Error("ECONNREFUSED"); },
     });
     await assert.rejects(
-      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace)),
+      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)),
       (e: unknown) => e instanceof RemoteJudgeUnreachableError && /claude-opus-5-5/.test((e as Error).message) && /ECONNREFUSED/.test((e as Error).message),
     );
   }));
@@ -506,7 +506,7 @@ test("a remote judge's read-file OUTSIDE the allowlist is refused, named why, be
       kilnProvider: passthroughKilnProvider,
       complete: async () => toolCallReply("read-file", { path: "out-of-scope.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
-    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: new Set() }, workspace));
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", judgeContextAllowlist: new Set() }, workspace));
     assert.equal(result.kind, "continue");
     if (result.kind !== "continue") return;
     const entry = result.checkpoint.toolCalls?.[0];
@@ -523,7 +523,7 @@ test("a remote judge's read-file INSIDE the allowlist succeeds, with the real co
       kilnProvider: passthroughKilnProvider,
       complete: async () => toolCallReply("read-file", { path: "in-scope.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
-    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", judgeContextAllowlist: allowlist }, workspace));
     assert.equal(result.kind, "continue");
     if (result.kind !== "continue") return;
     const entry = result.checkpoint.toolCalls?.[0];
@@ -539,7 +539,7 @@ test("a remote judge's read-file inside the allowlist, but secret-shaped content
       kilnProvider: passthroughKilnProvider,
       complete: async () => toolCallReply("read-file", { path: "secret.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
     });
-    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", judgeContextAllowlist: allowlist }, workspace));
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", judgeContextAllowlist: allowlist }, workspace));
     assert.equal(result.kind, "continue");
     if (result.kind !== "continue") return;
     const entry = result.checkpoint.toolCalls?.[0];
@@ -588,7 +588,7 @@ test("a remote judge's matching response records requestedModel/servedModel/prov
       health: { shouldHold: () => null, reportBrokenGuarantee: () => {}, reportRemoteJudgeRequest: (r) => reports.push(r) },
       complete: async () => toolCallReply("submit-verdict", { verdict: "approve" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0.01, output: 0.02, cacheRead: 0, cacheWrite: 0, total: 0.03 } } }),
     });
-    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace));
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace));
     assert.equal(result.kind, "done");
     if (result.kind === "done") assert.equal(result.result.verdict, "approve");
     assert.deepEqual(reports, [{ role: "architecture-critic", requestedModel: "claude-opus-5-5", servedModel: "claude-opus-5-5", provider: "anthropic", cost: 0.03, mismatch: false }]);
@@ -604,7 +604,7 @@ test("a remote judge's response naming a DIFFERENT responseModel raises judge-se
       complete: async () => toolCallReply("submit-verdict", { verdict: "approve" }, "call-1", { model: "claude-opus-5-5", responseModel: "claude-haiku-5-5", provider: "anthropic" }),
     });
     await assert.rejects(
-      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest" }, workspace)),
+      () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)),
       RemoteJudgeModelMismatchError,
     );
     assert.equal(broken.length, 1);
@@ -675,10 +675,77 @@ test("a worker role resolved to a private model entry dispatches to the real reg
         kilnProvider: passthroughKilnProvider,
         complete: async (m) => { seenModel = m; return textReply("done"); },
       });
-      await workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b" }, workspace));
+      await workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b", factoryId: "billing" }, workspace));
       assert.equal(seenModel?.provider, PRIVATE_PROVIDER_ID);
       assert.equal(seenModel?.baseUrl, "http://10.0.4.20:8000/v1");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }));
+
+// ── r33 (T031, data-model.md §7, research.md R5): checkEgress, wired into callModel's own request path ───────
+
+test("a role's request matching an allow:false rule is blocked, named, with an egress.blocked signal raised", () =>
+  withWorkspace(async (workspace) => {
+    const dir = scratchPrivateWorkerConfigDir();
+    try {
+      loadConfigRoster(dir, v2.roster);
+      const reports: unknown[] = [];
+      const workers = createWorkers({
+        kilnProvider: passthroughKilnProvider,
+        health: { shouldHold: () => null, reportBrokenGuarantee: () => {}, reportEgressBlocked: (d) => reports.push(d) },
+        complete: async () => textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }),
+      });
+      // billing's own egress.rules: {category: source, locality: remote, allow: false} — the architecture-critic
+      // role here resolves to the SAME remote-pinned "strongest" tier the hybrid-factory fixture already uses.
+      await assert.rejects(
+        () => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "billing" }, workspace)),
+        (e: unknown) => e instanceof EgressBlockedError && /category "source"/.test((e as Error).message) && /locality "remote"/.test((e as Error).message),
+      );
+      assert.equal(reports.length, 1);
+      assert.equal((reports[0] as { role: string }).role, "architecture-critic");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }));
+
+test("a secret-shaped match in an otherwise-allowed category is withheld, never redacted-and-sent", () =>
+  withWorkspace(async (workspace) => {
+    const dir = scratchPrivateWorkerConfigDir();
+    try {
+      loadConfigRoster(dir, v2.roster);
+      const workers = createWorkers({
+        kilnProvider: passthroughKilnProvider,
+        complete: async () => textReply("done"),
+      });
+      // billing's own egress.rules: {category: source, locality: private, allow: true} — worker's own request
+      // here would otherwise be allowed outright; a prior tool call's own logged result carries secret-shaped
+      // content, which `checkEgress` must withhold regardless (no "redact: true" on this rule).
+      const checkpoint = { phase: "work" as const, done: 0, results: [], toolCalls: [{ id: "c0", name: "read-file", arguments: {}, replaySafe: true, executed: true as const, result: "api_key: sk-FAKE1234567890abcdef", isError: false, round: 0 }] };
+      await assert.rejects(
+        () => workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b", factoryId: "billing", checkpoint }, workspace)),
+        (e: unknown) => e instanceof EgressBlockedError && /secret-shaped/.test((e as Error).message) && /secret-key/.test((e as Error).message),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }));
+
+test("a remote-bound judge's own narrower allowlist refusal still fires even when the factory's broader egress.rules would otherwise allow that category", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "out-of-scope.md"), "should never be read by a remote judge");
+    // the "judges" fixture's own broad {category: source, locality: any, allow: true} (added for T028's own
+    // dispatch tests above) is deliberately permissive — this confirms it stays that way AND the narrower,
+    // judge-only allowlist still refuses regardless (FR-035): the two checks are independent, both must pass.
+    loadConfigRoster(fileURLToPath(new URL("../../../fixtures/kiln.config-valid-remote-judge", import.meta.url)), v2.roster);
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("read-file", { path: "out-of-scope.md" }, "call-1", { model: "claude-opus-5-5", provider: "anthropic" }),
+    });
+    const result = await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", judgeContextAllowlist: new Set() }, workspace));
+    assert.equal(result.kind, "continue");
+    if (result.kind !== "continue") return;
+    const entry = result.checkpoint.toolCalls?.[0];
+    assert.equal(entry?.isError, true);
+    assert.match(entry!.result, /judge-context egress refused/);
   }));
