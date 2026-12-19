@@ -316,7 +316,9 @@
    "deps": [
     "r45"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/031-models-beyond-the-machine/spec.md",
+   "outcome": "@PR#28"
   },
   {
    "id": "r34",
