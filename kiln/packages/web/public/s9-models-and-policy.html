@@ -96,37 +96,56 @@
 </div>
 
 <script src="data/shared.js"></script>
-<script src="data/s9-models-and-policy.js"></script>
 <script>
 (function () {
-  var data = window.KILN_FIXTURES["s9-models-and-policy"];
   renderFrame(window.KILN_FIXTURES["_frame"]);
 
-  document.getElementById("s9-where-things-run").innerHTML = data.whereThingsRun.map(function (r) {
-    return '<div class="run-item"><h3>' + escapeHtml(r.name) + '</h3><p>' + escapeHtml(r.detail) + '</p></div>';
-  }).join("");
-  document.getElementById("s9-blocked-count").textContent = "Requests blocked so far: " + data.blockedCount;
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
 
-  document.getElementById("s9-roles").innerHTML = data.roles.map(function (r) {
-    return '<div class="role-row"><h3>' + escapeHtml(r.name) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
-  }).join("");
-  document.getElementById("s9-policy-pill").innerHTML = statusPill(data.policyNote.pill.kind, data.policyNote.pill.glyph, data.policyNote.pill.word);
-  document.getElementById("s9-policy-text").textContent = data.policyNote.text;
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
 
-  document.getElementById("s9-budgets").innerHTML = data.budgets.map(function (b) {
-    return '<div class="budget-row"><div class="budget-row__top"><h3>' + escapeHtml(b.name) + '</h3><span>' + escapeHtml(b.spent) + '</span></div>' +
-      '<div class="budget-bar"><div class="budget-bar__fill" style="width:' + b.percent + '%"></div></div></div>';
-  }).join("");
+  function renderModelsAndPolicy(data) {
+    document.getElementById("s9-where-things-run").innerHTML = data.whereThingsRun.map(function (r) {
+      return '<div class="run-item"><h3>' + escapeHtml(r.name) + '</h3><p>' + escapeHtml(r.detail) + '</p></div>';
+    }).join("");
+    document.getElementById("s9-blocked-count").textContent = "Requests blocked so far: " + data.blockedCount;
 
-  document.getElementById("s9-catalog").innerHTML = data.catalog.map(function (c) {
-    return '<div class="catalog-row"><div><h3>' + escapeHtml(c.name) + '</h3><p>' + escapeHtml(c.detail) + '</p></div>' +
-      statusPill(c.kind, c.glyph, c.word) + '</div>';
-  }).join("");
+    document.getElementById("s9-roles").innerHTML = data.roles.map(function (r) {
+      return '<div class="role-row"><h3>' + escapeHtml(r.name) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+    }).join("");
+    // r33: `policyNote` is honestly absent (null) until a real judge-served-model-mismatch has ever been
+    // raised here — never a fabricated standing note, unlike the static mock this replaces.
+    var noteEl = document.querySelector(".policy-note");
+    if (data.policyNote) {
+      if (noteEl) noteEl.style.display = "";
+      document.getElementById("s9-policy-pill").innerHTML = statusPill(data.policyNote.pill.kind, data.policyNote.pill.glyph, data.policyNote.pill.word);
+      document.getElementById("s9-policy-text").textContent = data.policyNote.text;
+    } else if (noteEl) {
+      noteEl.style.display = "none";
+    }
 
-  document.getElementById("s9-changes").innerHTML = data.changes.map(function (c) {
-    return '<div class="change-row"><span class="change-row__time">' + escapeHtml(c.time) + '</span>' +
-      '<div><h3>' + escapeHtml(c.title) + '</h3><p>' + escapeHtml(c.detail) + '</p></div></div>';
-  }).join("");
+    document.getElementById("s9-budgets").innerHTML = data.budgets.map(function (b) {
+      return '<div class="budget-row"><div class="budget-row__top"><h3>' + escapeHtml(b.name) + '</h3><span>' + escapeHtml(b.spent) + '</span></div>' +
+        '<div class="budget-bar"><div class="budget-bar__fill" style="width:' + b.percent + '%"></div></div></div>';
+    }).join("");
+
+    document.getElementById("s9-catalog").innerHTML = data.catalog.map(function (c) {
+      return '<div class="catalog-row"><div><h3>' + escapeHtml(c.name) + '</h3><p>' + escapeHtml(c.detail) + '</p></div>' +
+        statusPill(c.kind, c.glyph, c.word) + '</div>';
+    }).join("");
+
+    document.getElementById("s9-changes").innerHTML = data.changes.map(function (c) {
+      return '<div class="change-row"><span class="change-row__time">' + escapeHtml(c.time) + '</span>' +
+        '<div><h3>' + escapeHtml(c.title) + '</h3><p>' + escapeHtml(c.detail) + '</p></div></div>';
+    }).join("");
+  }
+
+  fetch(withSecret("/models-and-policy")).then(function (r) { return r.json(); }).then(renderModelsAndPolicy);
 })();
 </script>
 </body>

@@ -133,10 +133,10 @@ description: "Task list for Models beyond the machine (r33)"
 
 **Independent Test**: open S9 against a workshop running a hybrid factory, confirm every region shows real state, make one change from the screen, confirm it appears correctly on refresh and in the changes log (spec.md's own Independent Test for US6).
 
-- [ ] T040 [US6] In `kiln/packages/cli/src/gate-commands.ts`, add `GET /models-and-policy` assembling: per-factory profile/locality summary and open `egress.blocked` count (T036) for region R2; the parsed config tree's role→model bindings plus their policy notes (T023/T024/T027) for R3; T033's own durable spend per factory for R4; `model.checked` events' checked/by-policy status for R5; `config.changed` events (unchanged mechanism, T020/T021) rendered via a small per-file-path title lookup for R6 (data-model.md §12).
-- [ ] T041 [US6] In the same file, add `POST /factory/profile`, `POST /factory/egress`, `POST /factory/budget`, `POST /factory/routing` — each writing into `factories/<name>.yaml` and calling the EXACT `checkConfig`-then-apply-then-`config.changed` path T020/T021 already use, refusing by name anything a direct config edit would also refuse (research.md R10, FR-065).
-- [ ] T042 [P] [US6] `web-front-door.test.ts`: `GET /models-and-policy` against the `kiln.config-valid-hybrid-factory` fixture (T001) matches the already-approved `s9-models-and-policy.js` fixture's own field shape, with real values; a `POST /factory/budget` raising a ceiling succeeds, appears on a subsequent `GET`, and is refused when the new value would violate a workshop floor (T009).
-- [ ] T043 [P] [US6] `web-front-door.test.ts`: a `POST /factory/profile` attempting `local-only` → `hybrid` while leaving an existing `egress`/`tierOverrides` that would now need a workshop-floor check is refused exactly as `check.test.ts`'s own T022/T025 already refuse the equivalent direct edit — confirming "one seam, not two."
+- [X] T040 [US6] In `kiln/packages/cli/src/gate-commands.ts`, add `GET /models-and-policy` assembling: per-factory profile/locality summary and open `egress.blocked` count (T036) for region R2; the parsed config tree's role→model bindings plus their policy notes (T023/T024/T027) for R3; T033's own durable spend per factory for R4; `model.checked` events' checked/by-policy status for R5; `config.changed` events (unchanged mechanism, T020/T021) rendered via a small per-file-path title lookup for R6 (data-model.md §12).
+- [X] T041 [US6] In the same file, add `POST /factory/profile`, `POST /factory/egress`, `POST /factory/budget`, `POST /factory/routing` — each writing into `factories/<name>.yaml` and calling the EXACT `checkConfig`-then-apply-then-`config.changed` path T020/T021 already use, refusing by name anything a direct config edit would also refuse (research.md R10, FR-065).
+- [X] T042 [P] [US6] `web-front-door.test.ts`: `GET /models-and-policy` against the `kiln.config-valid-hybrid-factory` fixture (T001) matches the already-approved `s9-models-and-policy.js` fixture's own field shape, with real values; a `POST /factory/budget` raising a ceiling succeeds, appears on a subsequent `GET`, and is refused when the new value would violate a workshop floor (T009).
+- [X] T043 [P] [US6] `web-front-door.test.ts`: a `POST /factory/profile` attempting `local-only` → `hybrid` while leaving an existing `egress`/`tierOverrides` that would now need a workshop-floor check is refused exactly as `check.test.ts`'s own T022/T025 already refuse the equivalent direct edit — confirming "one seam, not two."
 
 **Checkpoint**: T042/T043's assertions pass; S9 is real, not a static fixture.
 
@@ -144,9 +144,9 @@ description: "Task list for Models beyond the machine (r33)"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T044 [P] Run `quickstart.md`'s own manual walkthrough (steps 1-11) against a real `kiln owner --store <test-store>`, confirming every acceptance scenario spec.md names, end to end.
-- [ ] T045 [P] Update `docs/concepts/configuration.md`/`web-front-door.md` only if this row's own implementation diverged from either doc's already-final text (matching r45's own "diverged" discipline) — otherwise no doc change needed, since both were already authoritative going in.
-- [ ] T046 Confirm no judge guarantee regressed: re-run every pre-existing `conversation.test.ts`/`check.test.ts`/`broken-guarantee.test.ts` assertion from r45 unchanged, alongside this row's new ones (FR-090).
+- [X] T044 [P] Run `quickstart.md`'s own manual walkthrough (steps 1-11) against a real `kiln owner --store <test-store>`, confirming every acceptance scenario spec.md names, end to end.
+- [X] T045 [P] Update `docs/concepts/configuration.md`/`web-front-door.md` only if this row's own implementation diverged from either doc's already-final text (matching r45's own "diverged" discipline) — otherwise no doc change needed, since both were already authoritative going in.
+- [X] T046 Confirm no judge guarantee regressed: re-run every pre-existing `conversation.test.ts`/`check.test.ts`/`broken-guarantee.test.ts` assertion from r45 unchanged, alongside this row's new ones (FR-090).
 
 ---
 

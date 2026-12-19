@@ -41,8 +41,8 @@ export interface KilnOwner {
   kill(signal?: NodeJS.Signals): void;
 }
 /** `kiln owner --store <dir>` as a child. */
-export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string): KilnOwner {
-  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : [])];
+export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string, extraArgs: string[] = []): KilnOwner {
+  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...extraArgs];
   const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";

@@ -14,6 +14,7 @@ import { createResidency } from "#lane/residency.ts";
 import { createWorkers } from "#workers/conversation.ts";
 import { currentConfig, loadConfigRoster } from "#workers/config-roster.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
+import { providerLocalityOf } from "#record/config/locality.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import type { PolicyApi, WorkersApi } from "#durable/types.ts";
 
@@ -70,16 +71,21 @@ export class ProviderMissingError extends Error {
 export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers {
   // throws ConfigDirectoryMissingError/ConfigInvalidError by name — never silently falls back to anything hardcoded (T030)
   const parsed = loadConfigRoster(dir, v2.roster);
-  // Resolve whichever provider the tree actually declares, not a hardcoded literal name — data-model.md §3
-  // defines the entity as the generic `providers/<name>.yaml`; "ollama-local" is only the example/fixture
+  // Resolve whichever LOCAL provider the tree actually declares, not a hardcoded literal name — data-model.md
+  // §3 defines the entity as the generic `providers/<name>.yaml`; "ollama-local" is only the example/fixture
   // name, and checkConfig enforces no filename convention on it (found during code review, R23: a
   // self-consistent tree naming its provider file anything else passed checkConfig cleanly but still failed
-  // to start here). This row supports exactly one declared provider; more than one is refused by name rather
-  // than silently guessing which one backs the roster.
-  const providers = [...parsed.providers.values()];
-  if (providers.length === 0) throw new ProviderMissingError(`"${dir}" declares no provider under providers/ — kiln owner has no declared Ollama provider to start real workers against`);
-  if (providers.length > 1) throw new ProviderMissingError(`"${dir}" declares ${providers.length} providers under providers/ — kiln owner (this row) can only resolve a single provider`);
-  const provider = providers[0]!;
+  // to start here). r33 (data-model.md §1): a `private`/`remote`-locality provider (e.g. a remote-pinned judge
+  // or a self-hosted team endpoint) is irrelevant to THIS resolution — the lane/residency mechanism is a
+  // local-only concern (web-front-door.md §13.5: "affinity scheduling is a local-only concern"), and such a
+  // provider structurally lacks the loopback `endpoint` this function needs next (a remote-pinned provider
+  // carries no `endpoint` at all, per `read.ts`'s own `ProviderFile` doc comment). This row supports exactly
+  // one declared LOCAL provider; zero or more than one is refused by name rather than silently guessing which
+  // one backs the roster's own local dispatch.
+  const localProviders = [...parsed.providers.values()].filter((p) => providerLocalityOf(p) === "local");
+  if (localProviders.length === 0) throw new ProviderMissingError(`"${dir}" declares no LOCAL provider under providers/ — kiln owner has no declared Ollama provider to start real workers against`);
+  if (localProviders.length > 1) throw new ProviderMissingError(`"${dir}" declares ${localProviders.length} LOCAL providers under providers/ — kiln owner (this row) can only resolve a single local provider`);
+  const provider = localProviders[0]!;
   // `loadConfigRoster` above already ran checkConfig, whose schema.ts (R16) already refused a non-parseable or
   // non-loopback endpoint — `new URL` below cannot fail for a provider that reached this line.
   const endpoint = new URL(String(provider.endpoint));

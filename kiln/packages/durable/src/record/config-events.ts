@@ -66,6 +66,37 @@ export async function newRelevantEventsSince(storeDir: string, sinceSeq: number)
   }
 }
 
+/** r33 (data-model.md §12, S9 "Models & policy" R5): every `model.checked` event, keyed by `modelId`,
+ * keeping only the LATEST one per model (the SAME "read outside, latest wins" shape as `latestConfigEventsByFile`). */
+export async function latestModelCheckedEvents(storeDir: string): Promise<Map<string, Event>> {
+  const reader = await openReader(storeDir);
+  try {
+    const events = await collect(readRecord(fromReader(reader)));
+    const out = new Map<string, Event>();
+    for (const e of events) {
+      if (e.type !== "model.checked") continue;
+      const modelId = (e.data as { modelId?: unknown }).modelId;
+      if (typeof modelId === "string") out.set(modelId, e);
+    }
+    return out;
+  } finally {
+    await reader.close();
+  }
+}
+
+/** r33 (data-model.md §12, S9 "Models & policy" R6): EVERY `config.changed`/`agent.version-changed` event,
+ * newest first — unlike `latestConfigEventsByFile` (latest per file, for change-detection), the Changes log
+ * shows the real history, not a collapsed snapshot. */
+export async function configChangeLog(storeDir: string): Promise<Event[]> {
+  const reader = await openReader(storeDir);
+  try {
+    const events = await collect(readRecord(fromReader(reader)));
+    return events.filter((e) => CONFIG_EVENT_TYPES.has(e.type)).reverse();
+  } finally {
+    await reader.close();
+  }
+}
+
 export interface FileVersion { event: Event; content: string }
 
 /** T046: every version `file` has ever recorded, oldest first, each resolved to its real byte content via

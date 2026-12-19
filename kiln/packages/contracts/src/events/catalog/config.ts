@@ -20,9 +20,9 @@ export const configEntries: CatalogEntry[] = [
   // r33 (data-model.md §8, research.md R6): one event per model request, for every role, local or not —
   // extends r45's own, narrower, non-durable `model.checked`-adjacent recording discipline to a real committed
   // event. `costUsd` is 0 for a local request; `factory`/`row` tie it to the durable spend projection (§9).
-  // `emitted: false` until Phase 7 (US5, T032) wires the real `appendEvent` call in `conversation.ts`'s
-  // `callModel` — `checks/record.ts`'s own `catalog-dead-type` scanner refuses an `emitted: true` entry with no
-  // real committer, so the shape ships now, the commit site follows, never the reverse.
+  // Committed for real as of Phase 7 (US5, T032): `pause-rules.ts`'s `recordModelRequest` calls
+  // `simple-log.ts`'s `appendEvent` with this exact literal type, reached from `workers/conversation.ts`'s
+  // `callModel` through the `HealthApi` port (`workers` cannot import `durable` directly).
   entry(
     "model.request-settled",
     obj({
@@ -37,12 +37,12 @@ export const configEntries: CatalogEntry[] = [
       costUsd: num,
       mismatch: bool,
     }),
-    false,
   ),
   // r33 (data-model.md §10, research.md R7): fired once per fallback attempt by a NON-judge role only — a
   // judge role is made unreachable here by construction (schema.ts's own `judge-fallback-forbidden`), never by
-  // a runtime guard at this call site. `emitted: false` until Phase 7 (US5, T035) wires the real commit.
-  entry("model.fallback", obj({ role: nonEmpty, fromTier: nonEmpty, toTier: nonEmpty, fromModel: nonEmpty, toModel: nonEmpty, reason: nonEmpty }), false),
+  // a runtime guard at this call site. Committed for real as of Phase 7 (US5, T035) via `pause-rules.ts`'s
+  // `reportModelFallback`, the same port-and-commit pattern as `model.request-settled` above.
+  entry("model.fallback", obj({ role: nonEmpty, fromTier: nonEmpty, toTier: nonEmpty, fromModel: nonEmpty, toModel: nonEmpty, reason: nonEmpty })),
   // T039: `before*` optional (a brand-new file has no "before"); `file` is the kiln.config/-relative path (e.g. "tiers.yaml", "agents/worker.md").
   entry(
     "config.changed",

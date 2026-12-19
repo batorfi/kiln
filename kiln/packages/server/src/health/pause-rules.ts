@@ -91,6 +91,14 @@ export function spendFor(logPath: string, factory: string, row: string): { facto
   return { factoryUsd, rowUsd };
 }
 
+/** `spendFor` above, but taking the host dir rather than the log path directly — `cli` cannot import
+ * `#workshop/registry.ts` for `EVENTS_LOG_NAME` itself (checks/boundaries.json), so S9's own "Budgets and
+ * spend" region (data-model.md §12) goes through this, never a second, boundary-violating resolution of the
+ * SAME file name. */
+export function spendForHost(hostDir: string, factory: string, row: string): { factoryUsd: number; rowUsd: number } {
+  return spendFor(join(hostDir, EVENTS_LOG_NAME), factory, row);
+}
+
 export function createHealthApi(
   hostDir: string,
   store: WorkshopStore,
