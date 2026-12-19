@@ -18,9 +18,9 @@ description: "Task list for Models beyond the machine (r33)"
 **Purpose**: the test harnesses every later task adds assertions to — all are EXTENSIONS of existing suites, never new files (matching r45's own precedent).
 
 - [X] T001 [P] Add a `kiln.config-valid-hybrid-factory` fixture (`kiln/fixtures/`): a `providers/team-vllm.yaml` (`type: openai-compatible`, `locality: private`, complete `credentials`/`data_handling`), a `factories/billing.yaml` (`profile: hybrid`, `egress.rules`, `budget`, `tierOverrides`), and `policies/egress.yaml`/`policies/budgets.yaml` — the on-disk tree every later fixture-based test mutates from (contracts/models-beyond-the-machine.md).
-- [ ] T002 [P] Confirm `kiln/packages/record/tests/config/schema.test.ts` and `check.test.ts` exist and note their current fixture-loading pattern (mirrors r45's own T001/T002) — no new file, every new assertion below is added to these two.
-- [ ] T003 [P] Confirm `kiln/packages/workers/tests/conversation.test.ts`'s existing fake-`complete`/fake-provider pattern (r45's own T003) — reused for per-role routing, egress, and fallback assertions below.
-- [ ] T004 [P] Confirm `kiln/packages/cli/tests/web-front-door.test.ts`'s existing route-testing pattern (a real `kiln owner` HTTP server, real requests) — reused for the new S9 routes and the Needs-You fold assertions below, never `gate-commands.test.ts` (that file tests the `kiln gate` CLI, not web routes).
+- [X] T002 [P] Confirm `kiln/packages/record/tests/config/schema.test.ts` and `check.test.ts` exist and note their current fixture-loading pattern (mirrors r45's own T001/T002) — no new file, every new assertion below is added to these two.
+- [X] T003 [P] Confirm `kiln/packages/workers/tests/conversation.test.ts`'s existing fake-`complete`/fake-provider pattern (r45's own T003) — reused for per-role routing, egress, and fallback assertions below.
+- [X] T004 [P] Confirm `kiln/packages/cli/tests/web-front-door.test.ts`'s existing route-testing pattern (a real `kiln owner` HTTP server, real requests) — reused for the new S9 routes and the Needs-You fold assertions below, never `gate-commands.test.ts` (that file tests the `kiln gate` CLI, not web routes).
 
 **Checkpoint**: every task below can add to one of these four running harnesses plus the new fixture.
 
