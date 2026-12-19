@@ -1,0 +1,227 @@
+---
+
+description: "Task list for First run (r28)"
+---
+
+# Tasks: First run
+
+**Input**: Design documents from `/specs/033-first-run/`
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/first-run.md, quickstart.md
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (US1–US5)
+
+## Phase 1: Setup
+
+**Purpose**: confirm the existing seams this row reuses, before any new source file is written.
+
+- [ ] T001 [P] Create `kiln/packages/server/src/setup/` and `kiln/packages/server/tests/setup/` directories. No package or `checks/boundaries.json` change is needed — the `server` layer already permits `workshop` (research.md R1), confirmed, not edited.
+- [ ] T002 [P] Confirm `kiln/packages/cli/tests/workshop-commands.test.ts`'s real-process CLI-invocation pattern and `kiln/packages/cli/tests/web-front-door.test.ts`'s real-HTTP-server route-testing pattern — both reused below for `init-commands.test.ts`/`doctor-commands.test.ts` and `server/tests/setup/listener.test.ts`; no new test harness invented.
+- [ ] T003 [P] Confirm `kiln/packages/record/src/config/schema.ts`'s existing `provider-credentials-missing` check and its three-pointer-form shape (env var name, file path, `keychain:<name>`) — reused as-is for the remote-capable path's own credential write (research.md R5); no schema change needed.
+- [ ] T004 Run `node kiln/tests/run.ts --new-only` and `kiln check` against the current `main` branch once, recording the clean baseline this row builds from.
+
+**Checkpoint**: every reused seam is confirmed; the baseline this row must not regress is recorded.
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: the shared state file, event catalog, and bare command/listener skeletons every user story depends on (data-model.md §1, research.md R2/R6/R7).
+
+**⚠️ CRITICAL**: no user story task can be implemented until this phase is complete.
+
+- [ ] T005 [P] `kiln/packages/server/src/setup/state.ts`: `readSetupState(kilnHome)` / `writeSetupState(kilnHome, state)` for `kiln.config/setup.yaml` (data-model.md §1) — plain YAML via the existing `yaml` dependency, no new one.
+- [ ] T006 [P] `kiln/packages/contracts/src/events/catalog/setup.ts`: register `setup.step_completed`, `speckit.adopted`, `speckit.initialized`, `constitution.approved` as `emitted: true`, following `team.ts`'s own conventions (research.md R6).
+- [ ] T007 (depends on T006) `kiln/packages/contracts/src/events/catalog/experience.ts`: flip `charter.approved`, `charter.amended`, `design-system.approved`, `design-system.amended` from `emitted: false` to `emitted: true` (research.md R6).
+- [ ] T008 [P] (depends on T006, T007) `kiln/packages/contracts/src/events/factory-log-map.ts`: add an entry for every new/flipped event type above.
+- [ ] T009 [P] (depends on T006, T007) `kiln/packages/record/tests/support/examples.ts`: add a committed example for every new/flipped event type above.
+- [ ] T010 [P] `kiln/packages/cli/src/doctor-commands.ts`: `doctorCommand(args)` skeleton calling a not-yet-implemented `measureMachine()` stub in `kiln/packages/server/src/setup/machine.ts` — wires the command; US1 supplies the real checks.
+- [ ] T011 (depends on T005, T010) `kiln/packages/cli/src/init-commands.ts`: `initCommand(args)` skeleton parsing `--no-browser` / `--step <name>`, reading/writing `SetupState` (T005) to track the current step, dispatching to a not-yet-implemented per-step function for each of the seven steps in order.
+- [ ] T012 (depends on T010, T011) `kiln/packages/cli/src/main.ts`: add the two new dispatch lines for `init` and `doctor` (research.md R7), matching the existing dynamic-import-per-command convention every other command already uses.
+- [ ] T013 (depends on T005) `kiln/packages/server/src/setup/listener.ts`: the separate, short-lived loopback listener — starts `startWebServer` (reused as-is, research.md R2) with a freshly generated one-time secret, routes `/` to whichever step is current per `SetupState`, refuses any request missing the secret/cookie exactly as `kiln owner`'s own listener does.
+- [ ] T014 [P] `kiln/packages/server/tests/setup/listener.test.ts`: a request with no secret gets the same `403` an unknown `kiln owner` route already returns; a request with the secret succeeds and the response sets the session cookie (contracts/first-run.md).
+
+**Checkpoint**: `kiln init --no-browser` and `kiln init` (browser) both start, walk through all seven step names in order as no-op placeholders, and resume correctly after a kill — before any step has real behavior.
+
+---
+
+## Phase 3: User Story 1 - The machine is measured and local models are ready (Priority: P1) 🎯 MVP
+
+**Goal**: `kiln doctor` measures the machine honestly; the models step recommends, checks, and binds at least one work and one judge model, on either the local-only or the remote-capable path, before `tiers.yaml` is written (spec.md FR-010…026).
+
+**Independent Test**: run `kiln doctor` and `kiln init`'s own first two steps against a real (or deliberately under-provisioned) machine; confirm the measured report, the blocking behavior, and a written, checked `tiers.yaml` naming at least one work and one judge binding (spec.md's own Independent Test for US1).
+
+- [ ] T015 [P] [US1] `kiln/packages/server/src/setup/machine.ts`: `measureMachine()` — hardware via `os.totalmem()`/`os.cpus()`; Ollama/git/node/specify/uv/python version probes via `node:child_process` spawn-and-parse (research.md R3); network reachability; the local-only "Ollama cloud features off" check; a measured, never-hardcoded recommendation (FR-010, FR-011, FR-012).
+- [ ] T016 [US1] (depends on T015) `kiln/packages/cli/src/doctor-commands.ts`: wire the real `measureMachine()` in; `--json` emits the exact `MachineReport` shape contracts/first-run.md's CLI contract shows; `kiln doctor` itself never installs anything (FR-013); a failing git/Node check is what later blocks `kiln init` from proceeding past step 1 (FR-014).
+- [ ] T017 [US1] (depends on T015) `kiln/packages/server/src/setup/models.ts`: `recommendModels(report)` (installed models offered first, FR-020); `checkAndBind(modelId, role)` reusing `#workers/provider.ts`'s `probePrivateModel`/`probeRemoteModel` exactly as `kiln check model` already does (FR-022); refuses a judge binding until the strongest checked model has one (FR-023); writes `tiers.yaml` through the existing `openAdminWriter`/`applyConfigChange` path (FR-024) — never a parallel config-write mechanism.
+- [ ] T018 [US1] (depends on T017) In the same file, the remote-capable path: collect a provider credential live, write it as one of `providers/*.yaml`'s own three pointer forms (research.md R5), check the resulting model exactly as a local one before the models step can finish (FR-025, FR-026, Clarification 2026-12-19).
+- [ ] T019 [US1] (depends on T016, T017, T018) `kiln/packages/cli/src/init-commands.ts`: wire the real machine and models steps into the step sequencer, replacing T011's placeholders for steps 1-2; hold their real choices in `SetupState` for the eventual `setup.step_completed` commit once a store exists (research.md R8) — the actual commit lands in US2.
+- [ ] T020 [P] [US1] `kiln/packages/web/public/s11-machine.html` + `kiln/packages/web/public/data/s11-machine.js`: new step view in the same established visual pattern (nav rail, page header, "What KILN found" status list) as `s11-first-run.html`.
+- [ ] T021 [P] [US1] `kiln/packages/web/public/s11-models.html` + `data/s11-models.js`: same pattern for step 2, presenting local-only and remote-capable as two equally-weighted choices (FR-025) — neither visually subordinate.
+- [ ] T022 [US1] (depends on T013, T020, T021) `kiln/packages/server/src/setup/listener.ts`: add the real `/api/machine`, `/api/step/machine`, and `/api/step/models` routes (contracts/first-run.md's own route table).
+- [ ] T023 [P] [US1] `kiln/packages/cli/tests/doctor-commands.test.ts`: missing Ollama reported by name with a fix link; a `local-only` host with Ollama's cloud features on fails that check by name; `--json` matches `MachineReport`'s shape (spec.md US1 Scenarios 1-3).
+- [ ] T024 [P] [US1] `kiln/packages/cli/tests/init-commands.test.ts`: installed models offered before any download recommendation; a capability-failing model refused by name for a role it can't serve; the models step refuses to finish without a judge on the strongest checked model; the remote-capable path collects and checks a credential before finishing, storing it only as a pointer, never a raw value (spec.md US1 Scenarios 4-9).
+
+**Checkpoint**: `kiln doctor` and `kiln init`'s first two steps are fully real and independently testable; `tiers.yaml` is written and checked through either path.
+
+---
+
+## Phase 4: User Story 2 - A first factory exists, with Spec Kit adopted or added and a settled constitution (Priority: P1)
+
+**Goal**: a repository becomes a KILN-managed first factory; Spec Kit is adopted, upgrade-flagged, or added with approval; the constitution is settled before the first roadmap can open (spec.md FR-030…048).
+
+**Independent Test**: point setup at (a) a repository with Spec Kit already initialized, (b) one with none, and (c) a new empty repository; confirm in each case a factory now exists, with Spec Kit in the right state and a constitution committed, before the first-roadmap step is reachable (spec.md's own Independent Test for US2).
+
+- [ ] T025 [P] [US2] `kiln/packages/server/src/setup/registry.ts`: `createFirstFactory(repoSource, profile)` — calls `#workshop/worktree.ts`'s `createFactoryWorktree` and `#workshop/registry.ts`'s `registerFactory` directly, in-process (research.md R1); never checks out a branch or writes a file in the person's own clone (FR-040).
+- [ ] T026 [US2] (depends on T025) In the same file: the moment the workshop's own store exists, commit the HELD `setup.step_completed` events for steps 1-2 from `SetupState` (T019) in their true original order, followed by this step's own `setup.step_completed` and `factory.created` (research.md R8, FR-090).
+- [ ] T027 [P] [US2] `kiln/packages/server/src/setup/speckit.ts`: `inspectSpecKit(repoPath)` — the three cases (adopted / upgrade-pending / added), reading `.specify/init-options.json`/`feature.json`/existing `specs/` on the ADOPT path (FR-043); a working-tree diff around a real `specify init --here --ai pi --script sh` call on the ADD path, committed only once approved (FR-045, research.md R4); never touches another agent's own command files (FR-046).
+- [ ] T028 [US2] (depends on T027) In the same file, the team-codebase branch: when `readTeamConfig` (reused from `#record/config/read.ts`, as `team-commands.ts` already does) finds this workshop already joined to a team space, propose the Spec Kit addition as a pull request instead of a direct commit (FR-045 branch, Edge Cases).
+- [ ] T029 [P] [US2] `kiln/packages/server/src/setup/artifacts.ts`: `settleConstitution(repoPath)` — adopt-as-is with confirmation, or draft from the repository's own docs/conventions via `speckit.constitution`, each principle citing its source, committed only once edited and approved (FR-047); every later gate brief/Spec Kit command measures against it (FR-048).
+- [ ] T030 [US2] (depends on T025) `kiln/packages/server/src/setup/registry.ts`: `createKilnHome(path, budget, backups, retention)` — shows the full directory layout before creating anything (FR-032); disk-budget/backup/retention choices confirmed first (FR-033); never auto-deletes (FR-034); generates the owner's signing key via `#team/keys.ts`'s existing `generateKeyPair`/`writePrivateKey` as-is if one doesn't already exist (spec Assumptions, SC-006).
+- [ ] T031 [US2] (depends on T011, T025, T027, T029, T030) `kiln/packages/cli/src/init-commands.ts`: wire the real workshop-and-storage and first-factory/Spec-Kit/constitution steps into the sequencer.
+- [ ] T032 [P] [US2] `kiln/packages/web/public/s11-workshop-storage.html` + `data/s11-workshop-storage.js`: new step view, same visual pattern, for step 3.
+- [ ] T033 [US2] `kiln/packages/web/public/s11-first-run.html`: wire the EXISTING step-4 markup to real `SetupState`/Spec-Kit/constitution data via a real `data/s11-first-run.js` fetch, replacing the committed fixture (plan.md Project Structure, spec Assumptions).
+- [ ] T034 [US2] (depends on T013, T032, T033) `kiln/packages/server/src/setup/listener.ts`: add the real routes for steps 3-4 (contracts/first-run.md).
+- [ ] T035 [P] [US2] `kiln/packages/cli/tests/init-commands.test.ts`: all three Spec Kit cases (adopted/upgrade-pending/added) behave per FR-043…046; the team-codebase branch proposes a PR instead of committing; a missing constitution drafts one citing sources and commits nothing until approved; the repository itself is never written to outside the managed worktree (spec.md US2 Scenarios 1-7).
+- [ ] T036 [P] [US2] `kiln/packages/server/tests/setup/registry.test.ts`: `createFirstFactory`/`createKilnHome` produce the exact directory shape first-run.md §7 names; the owner's private key never appears in `kiln.config/`, the record, or test logs (SC-006).
+
+**Checkpoint**: a first factory exists with Spec Kit settled and a constitution approved, independently of steps 5-7.
+
+---
+
+## Phase 5: User Story 3 - Knowledge is bootstrapped from what the repository already knows (Priority: P2)
+
+**Goal**: proposed sources are ticked, ingest runs on the lane without blocking later steps, and the resulting wiki is an ordinary vault from its first commit (spec.md FR-060…063).
+
+**Independent Test**: tick a subset of proposed sources, confirm ingest starts on the lane without blocking the rest of setup, and confirm a readable wiki (openable in Obsidian or Zed from its first commit) exists once ingest completes (spec.md's own Independent Test for US3).
+
+- [ ] T037 [P] [US3] `kiln/packages/server/src/setup/knowledge.ts`: `proposeSources(repoPath)` — README/docs/ADRs/CHANGELOG/arch-notes/CONTRIBUTING/constitution/existing `specs/` features, with sizes shown, never source code itself (FR-060).
+- [ ] T038 [US3] (depends on T037) In the same file, `startIngest(ticked)` — writes the starter wiki schema first (FR-061); runs one source at a time on the lane, producing `index.md` + overview/concept pages each citing its source, without blocking later steps; seeds the wiki with the machine/model facts setup already measured; creates the empty private notebook (FR-061, FR-062).
+- [ ] T039 [US3] (depends on T011, T037, T038) `kiln/packages/cli/src/init-commands.ts`: wire the real knowledge step; moving on to the first-roadmap step while ingest is still running is allowed, citing only what's ready (FR-063, US3 Scenario 3).
+- [ ] T040 [P] [US3] `kiln/packages/web/public/s11-knowledge.html` + `data/s11-knowledge.js`: new step view, same visual pattern, sources listed with sizes and independent tick boxes.
+- [ ] T041 [US3] (depends on T013, T040) `kiln/packages/server/src/setup/listener.ts`: add the real route for step 5.
+- [ ] T042 [P] [US3] `kiln/packages/server/tests/setup/knowledge.test.ts`: ticking a subset ingests only those, one at a time; the resulting wiki opens as an ordinary vault with no KILN-specific tool required; `wiki.ingest_completed` names every ticked source (spec.md US3 Scenarios 1-4).
+
+**Checkpoint**: knowledge bootstrap works and can be safely skipped or left running without blocking later steps.
+
+---
+
+## Phase 6: User Story 4 - The first roadmap is shaped together and its gate opens (Priority: P2)
+
+**Goal**: a goal (or an open-issues proposal) becomes a checked, 2-to-4-feature draft; edits stay checked; the first Roadmap gate opens against the accepted draft (spec.md FR-070…074).
+
+**Independent Test**: give setup a one-sentence goal and confirm a checked, two-to-four-feature draft roadmap comes back, that edits to it stay checked, and that the first Roadmap gate opens showing that draft (spec.md's own Independent Test for US4).
+
+- [ ] T043 [P] [US4] `kiln/packages/server/src/setup/roadmap.ts`: `draftFirstRoadmap(input)` — a goal or an open-issues/TODO proposal, two to four features with readiness notes and answered-inputs, produced as a real checked roadmap version through the same mechanism `the-director.md` §4.3 already uses (FR-070, FR-071).
+- [ ] T044 [US4] (depends on T043) In the same file, `reviseDraft(version, edits)` — edit/reorder/write/pin a row or request an alternative, every resulting version re-checked before it becomes current (FR-072); `openFirstRoadmapGate(version)` opens the first Roadmap gate against the accepted draft (FR-073) — requires `Constitution.approvedBy` already set (data-model.md §11 validation).
+- [ ] T045 [P] [US4] `kiln/packages/server/src/setup/roadmap.ts`: `downloadDemoFactory()` — a single recorded, one-off download replaying a committed walk through every gate/brief/record entry, read-only (FR-074).
+- [ ] T046 [US4] (depends on T011, T043, T044) `kiln/packages/cli/src/init-commands.ts`: wire the real first-roadmap step, including the demo-factory offer, available before the engineer's own first real decision.
+- [ ] T047 [P] [US4] `kiln/packages/web/public/s11-first-roadmap.html` + `data/s11-first-roadmap.js`: new step view, same visual pattern, with a short explanation of what a gate brief is.
+- [ ] T048 [US4] (depends on T013, T047) `kiln/packages/server/src/setup/listener.ts`: add the real route for step 6.
+- [ ] T049 [P] [US4] `kiln/packages/server/tests/setup/roadmap.test.ts`: a one-sentence goal and an open-issues-proposed run both produce a 2-4-feature checked draft; an edit re-checks before the gate opens against it; the demo factory changes nothing real (spec.md US4 Scenarios 1-5).
+
+**Checkpoint**: the first Roadmap gate opens against a real, checked draft — this row's own named destination is reachable end-to-end.
+
+---
+
+## Phase 7: User Story 5 - The experience charter and design system are set up, never forced (Priority: P3)
+
+**Goal**: on a repository with an interface, the charter and design system are each offered, drafted or discovered, and approved by the workshop owner as Decider — or cleanly declined without blocking anything (spec.md FR-080…082).
+
+**Independent Test**: run once with each offer accepted and once with each skipped; confirm a skipped offer still lets setup (and later, a brief) proceed honestly, naming the absence rather than failing or inventing one (spec.md's own Independent Test for US5).
+
+- [ ] T050 [P] [US5] `kiln/packages/server/src/setup/artifacts.ts`: `offerExperienceCharter(repoPath)` — only when the repository has an interface, drafted from the product brief or discovered/confirmed from the scan, approved by the workshop owner as Decider (FR-080, Clarification 2026-12-19); commits `charter.approved`/`charter.amended` for real (research.md R6).
+- [ ] T051 [US5] (depends on T050) In the same file, `offerDesignSystem(charter)` — only after the charter step, core components + a specimen page from the charter and a brand input (or discovered/adopted), same approval; commits `design-system.approved`/`design-system.amended` for real (FR-081).
+- [ ] T052 [US5] (depends on T011, T029, T050, T051) `kiln/packages/cli/src/init-commands.ts`: wire both offers into step 4, after Spec Kit/constitution; declining either leaves the factory fully usable, with later briefs saying "no experience charter"/"no design system" plainly (FR-082).
+- [ ] T053 [P] [US5] `kiln/packages/server/tests/setup/artifacts.test.ts`: accepting commits the artifact with the right approval; declining commits nothing and leaves a later brief's own "no charter"/"no design system" wording intact, never a failure (spec.md US5 Scenarios 1-4).
+
+**Checkpoint**: every one of this row's own seven setup steps is real; the experience charter/design system round out step 4 without ever blocking it.
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns
+
+**Purpose**: resumability across the whole sequence, security sweeps, and closing out the row.
+
+- [ ] T054 [P] `kiln/packages/cli/tests/init-commands.test.ts`: closing the browser (or killing the terminal) mid-step and re-running `kiln init` resumes exactly where it left off, at every one of the seven steps in turn (FR-002, SC-005, quickstart.md step 16).
+- [ ] T055 [P] Grep the resulting `kiln.config/`, the workshop's own record, and setup's own process logs across every test fixture above for the owner's private key value — confirm it appears nowhere outside the owner's own machine-local key file (SC-006, quickstart.md step 17).
+- [ ] T056 Run `node kiln/tests/run.ts --new-only` and `kiln check` across the whole repository; confirm no regression against T004's own recorded baseline.
+- [ ] T057 Run `specs/033-first-run/quickstart.md`'s full 18-step walkthrough by hand (or scripted) at least once in `--no-browser` mode and once through the browser; confirm both write the exact same files (FR-001).
+- [ ] T058 Reconcile `docs/concepts/first-run.md` §6/§8's own "collapsed behind an explicit option" wording with the equal-weighting this row actually built — either amend the doc to match, or record in the implementation report that spec.md is the superseding source for this one point (spec.md's own Assumptions entry on this divergence).
+- [ ] T059 Write `specs/033-first-run/implementation-report.md` following the established template (`specs/032-team-space-part-1/implementation-report.md`'s own structure), then update `specs/ROADMAP.md`'s r28 entry to `"status": "done"` with its real PR reference, matching the exact precedent format r38/r33 already used.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies — can start immediately.
+- **Foundational (Phase 2)**: Depends on Setup completion — BLOCKS all user stories.
+- **User Stories (Phase 3-7)**: All depend on Foundational completion.
+  - US1 and US2 are both P1 and have no dependency on each other's own files, but US2's T026 (committing the held machine/models events) depends on US1's T019 having written them into `SetupState` first — run US1 before US2 if working sequentially; they may still be staffed in parallel if US2's own work holds off on T026 until US1's T019 lands.
+  - US3 depends on US2 (a factory must exist before knowledge can be bootstrapped into it).
+  - US4 depends on US2 (a factory and a settled constitution) and benefits from, but does not require, US3.
+  - US5 depends on US2 (its approval step sits inside step 4, alongside Spec Kit/constitution) but not on US3 or US4.
+- **Polish (Phase 8)**: Depends on every user story being complete.
+
+### Within Each User Story
+
+- Server-layer modules (`machine.ts`, `models.ts`, `registry.ts`, `speckit.ts`, `artifacts.ts`, `knowledge.ts`, `roadmap.ts`) before the `init-commands.ts`/`doctor-commands.ts` wiring that calls them.
+- `init-commands.ts` wiring before the matching `listener.ts` route (the browser path calls into the same step functions the terminal path does).
+- Browser step views (`s11-*.html`) can be built in parallel with their own step's server-layer module — they only need the `data/s11-*.js` fixture shape, not the real implementation, to be laid out.
+- Tests follow their own step's implementation within each story, asserting against the real behavior.
+
+### Parallel Opportunities
+
+- All Setup tasks marked `[P]` (T001-T003) run in parallel.
+- Within Foundational, T005/T006/T010 run in parallel; T007/T008/T009 depend on T006.
+- US1's T015 and US2's T025/T027/T029 touch disjoint files and can run in parallel once Foundational is done, provided US2's T026 waits on US1's T019.
+- Every `s11-*.html`/`data/s11-*.js` pair (T020, T021, T032, T040, T047) is parallel with every other — none shares a file.
+- Every `*.test.ts` task marked `[P]` within a story runs in parallel with every other test task in that story.
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+# Launch US1's two independent server-layer modules together:
+Task: "kiln/packages/server/src/setup/machine.ts: measureMachine()"
+Task: "kiln/packages/server/src/setup/models.ts: recommendModels()/checkAndBind() (depends on machine.ts's report shape only, not its implementation)"
+
+# Launch US1's two new browser step views together:
+Task: "kiln/packages/web/public/s11-machine.html + data/s11-machine.js"
+Task: "kiln/packages/web/public/s11-models.html + data/s11-models.js"
+
+# Launch US1's two test files together, once their implementation tasks land:
+Task: "kiln/packages/cli/tests/doctor-commands.test.ts"
+Task: "kiln/packages/cli/tests/init-commands.test.ts (US1 scenarios only)"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Complete Phase 1: Setup.
+2. Complete Phase 2: Foundational (CRITICAL — blocks all stories).
+3. Complete Phase 3: User Story 1.
+4. **STOP and VALIDATE**: `kiln doctor` and `kiln init`'s first two steps work end-to-end, independently, against a real machine.
+5. This is not yet a shippable `kiln init` (no factory can exist past this point) — but it is the floor every later story stands on, exactly as spec.md's own "Why this priority" for US1 states.
+
+### Incremental Delivery
+
+1. Setup + Foundational → the step sequencer exists, no step is real yet.
+2. Add US1 → machine + models are real → validate independently.
+3. Add US2 → a first factory, Spec Kit, and a constitution are real → validate independently → this is the row's own namesake act, and the first point a genuinely new factory exists.
+4. Add US3 → knowledge bootstrap → validate independently (optional in any individual run, per FR-060's own ticking, but the step itself must work).
+5. Add US4 → the first Roadmap gate opens → validate independently → **this is the row's own named destination** ("a first factory waiting at its Roadmap gate").
+6. Add US5 → the experience charter/design system round out step 4 → validate independently (accept once, decline once).
+7. Phase 8 → resumability and security sweeps across the whole sequence, then close out the row.
+
+### Suggested Checkpoint for Review
+
+After US4 (Phase 6), `kiln init` can walk a real repository all the way to an open, real first Roadmap gate — the row's own one-paragraph goal (first-run.md §1) is demonstrably met, even before US3/US5 land. This is the natural point to demo the row, if a mid-implementation checkpoint is wanted.

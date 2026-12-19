@@ -1,0 +1,76 @@
+# Research: First run
+
+Each item below resolves a real technical unknown Phase 0 found by reading the actual code and the constitution — not a restatement of spec.md's own already-settled Assumptions, though several build directly on them.
+
+## R1: `cli` cannot import `workshop` directly — setup logic lives in a new `server/setup/` module
+
+**Decision**: The first-factory-creation logic (`registerFactory`, `createFactoryWorktree`) and every other piece of setup orchestration lives in a new `kiln/packages/server/src/setup/` directory. `init-commands.ts` (in `cli`) calls into it; it does not import `#workshop/*` itself.
+
+**Rationale**: `checks/boundaries.json` lists `cli`'s permitted imports as `["contracts", "record", "server", "checks", "durable", "lane", "workers", "director", "knowledge", "team"]` — `workshop` is absent. `server`'s own permitted imports include `workshop`. Confirmed directly: `packages/server/src/supervisor/supervisor.ts` already imports `registerFactory`/`retireFactory` from `#workshop/registry.ts`, and `packages/cli/src/workshop-commands.ts` reaches that functionality only through `#server/supervisor/...`, never importing `#workshop/*` itself. Spec.md's own Assumption ("creating the first factory... reuses `durable`'s own `openFactory` together with `createFactoryWorktree`/`registerFactory` directly, in-process") is correct about *which functions* to call and *that no supervisor process is required* — it did not name which layer calls them. This research item supplies that: the existing `cli → server → workshop` layering precedent, not a new one.
+
+**Alternatives considered**: Adding `workshop` to `cli`'s own permitted-imports list in `boundaries.json` — rejected; it would be a real, recorded layering change with no payoff, since the exact same call can be made one layer down with zero new capability lost, and it would be the only command group doing so (every other `workshop`-touching command already goes through `server`).
+
+## R2: `kiln init`'s browser listener reuses `#server/http.ts`'s session mechanism, as a separate process from `kiln owner`
+
+**Decision**: `server/setup/listener.ts` starts its own `startWebServer`-style loopback listener (same function, new call site), generating its own one-time secret, independent of any `kiln owner` process — because no factory exists yet when setup begins, so there is nothing yet for `kiln owner` to serve.
+
+**Rationale**: Constitution Principle IX requires every front door to be "a loopback server that is never a source of truth" and "a non-loopback listener without authentication is refused." `packages/server/src/http.ts`'s existing `startWebServer` already implements exactly this (`checkRequest`'s Host/Origin/secret check, the r58-added `Set-Cookie: kiln_secret=...` so a page's own declarative `<link>`/`<script src>` requests authenticate). Reusing it is mechanical — same function, a second call site — rather than a second authentication mechanism to build and audit.
+
+**Alternatives considered**: Waiting until step 3 creates the first factory, then starting a real `kiln owner` process and serving setup's own remaining steps through it — rejected; it would leave steps 1-2 (machine, models) with no browser surface at all, contradicting FR-001's "both must write the exact same files, with no step reachable in one mode and not the other" (the terminal path can run `kiln doctor` and the models step before any factory exists, so the browser path must be able to as well).
+
+## R3: Hardware/tool measurement uses only Node's own built-ins — no new dependency
+
+**Decision**: `server/setup/machine.ts` measures memory via `os.totalmem()`, CPU via `os.cpus()`, and probes `ollama`/`git`/`node`/`specify`/`uv` versions by spawning each binary with `--version` (`node:child_process`) and parsing its stdout — the same technique `#workers/provider.ts`'s `probePrivateModel`/`probeRemoteModel` already use to probe a model's own capabilities, confirmed by reading `model-commands.ts`'s imports.
+
+**Rationale**: The constitution's own Dependencies section requires a new runtime dependency to "carry its weight... through one seam"; a handful of `spawn(bin, ["--version"])` calls and an `os.totalmem()` read does not clear that bar, and no hardware-measurement library (e.g. `systeminformation`) appears anywhere in `package.json`'s four pinned dependencies today.
+
+**Alternatives considered**: A dedicated systeminformation-style npm package — rejected, fails the "carries its weight" test for what is, in total, under a dozen version/memory probes.
+
+## R4: Spec Kit scaffolding is added by shelling out to the real `specify` CLI, never reimplemented
+
+**Decision**: `server/setup/speckit.ts` runs `specify init --here --ai pi --script sh` via `node:child_process` inside the factory's own managed worktree, diffs the resulting working tree against what was there before the call to produce the "show every file it would add" list FR-045 requires, and only commits that diff once the engineer approves.
+
+**Rationale**: First-run.md §8.1 and the constitution's own Dependencies section ("KILN never forks Spec Kit — it runs its commands/templates as installed") both already settle this; the open technical question Phase 0 resolves is *how* the "show every file before committing" requirement is satisfied without forking or reimplementing `specify`'s own template logic — a working-tree diff around a real `specify init` call, not a reimplementation of what it writes.
+
+**Alternatives considered**: Re-implementing Spec Kit's own template-writing logic inside KILN to get a dry-run preview without a real filesystem write — rejected outright; it is exactly the "fork Spec Kit" the constitution forbids, and would drift from whatever `specify`'s own templates actually do on the next version bump.
+
+## R5: Remote provider credentials reuse `providers/*.yaml`'s existing three-form pointer, confirmed by direct schema read
+
+**Decision**: When the engineer picks the remote-capable path (Clarification, 2026-12-19), `server/setup/models.ts` writes the collected credential as one of the three forms `packages/record/src/config/schema.ts` already validates for a provider file's `credentials` field: an environment variable name, a file path, or `keychain:<name>` — never a raw secret value in the YAML itself.
+
+**Rationale**: Confirmed directly by reading `schema.ts`'s own `provider-credentials-missing` check: `"an env var name, a file path, or \"keychain:<name>\""` — a slightly richer shape than spec.md's own shorthand ("a keychain pointer"), but the same non-secret-in-git-tracked-config principle. No new credential-storage mechanism is introduced; setup writes into the exact same `providers/*.yaml` shape `kiln check config` already validates.
+
+**Alternatives considered**: A setup-specific credential file separate from `providers/*.yaml` — rejected; it would be a second, competing provider-configuration mechanism, exactly what FR-024 already forbids for models generally.
+
+## R6: Event catalog — one new file, four existing placeholders finally wired
+
+**Decision**: `contracts/src/events/catalog/setup.ts` (new) registers `setup.step_completed`, `speckit.adopted`, `speckit.initialized`, and `constitution.approved`, following `team.ts`'s own established conventions (hyphenated multi-word verbs, no field colliding with `FORBIDDEN_KEYS`, a committed example in `record/tests/support/examples.ts`, an entry in `contracts/src/events/factory-log-map.ts`). `experience.ts`'s four existing placeholders (`charter.approved`, `charter.amended`, `design-system.approved`, `design-system.amended`) flip from `emitted: false` to `emitted: true`, with this row supplying their first real commit sites.
+
+**Rationale**: Confirmed by grep (this session, before plan phase): no `setup.*`/`speckit.*`/`constitution.*` catalog entries exist at all; the four `experience.ts` entries exist with zero commit sites anywhere. This is completing an already-agreed catalog entry, not inventing one, for the charter/design-system pair — and following an established, not a new, convention for the rest.
+
+**Alternatives considered**: Folding the new setup events into `experience.ts` alongside the charter/design-system ones — rejected; `setup.step_completed`/`speckit.*`/`constitution.approved` are a distinct concern (the setup wizard's own lifecycle, not the experience/design artifacts specifically), and every other catalog file in this codebase is scoped to one coherent concern, not a grab-bag.
+
+## R7: `kiln init`/`kiln doctor` register in `main.ts` exactly like every other command
+
+**Decision**: Two new lines in `packages/cli/src/main.ts`, matching the existing dynamic-import-per-command pattern every other command already uses:
+
+```ts
+if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
+if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
+```
+
+**Rationale**: Every one of the thirteen existing commands in `main.ts` follows this exact shape (`import("./X-commands.ts").then((m) => m.xCommand(...))`), each with an inline comment explaining why it needs a dynamic import (to keep `kiln check`'s own static path free of heavier dependencies). `init`/`doctor` both need `server`/`workshop`-reaching code, so the same reasoning applies unchanged.
+
+**Alternatives considered**: None — this is a direct, unambiguous precedent with no reason to deviate.
+
+## R8: Recording setup's own first two steps before any store exists to hold them
+
+**Decision**: `server/setup/state.ts` holds each step's real choices (what `kiln doctor` measured, what the engineer picked) in a plain `setup.yaml` file as each step completes — written before any workshop store exists for steps 1-2 (machine, models), since step 3 is what creates that store. The moment the workshop's own durable store is created (end of step 3), setup commits `setup.step_completed` events for steps 1, 2, and 3 in their real original order, each carrying the real choices already recorded in `setup.yaml` — not reconstructed or inferred after the fact, just committed to the record as soon as a record exists to commit to. Steps 4 onward commit their own event live, the moment each completes, since the store already exists by then.
+
+**Rationale**: FR-090 requires the record to "begin with the very first step" and explicitly says "not be backfilled after the fact" — read together with first-run.md §13's "so the record begins with how the workshop was created." These are reconcilable, not contradictory, once "backfilled" is read as *fabricating or reconstructing* history after the fact (which this never does — every choice committed for step 1/2 is the real one, captured in `setup.yaml` at the moment it was actually made), as distinct from the purely mechanical fact that no event store can exist before step 3 creates one. `setup.yaml` is a plain file, not a second authority — once the real events are committed, it is a convenience projection of state already in the record, consistent with Principle VII's "projections, rebuildable from it," and with first-run.md's own data model where `kiln.config/` already holds several small per-concern YAML files.
+
+**Alternatives considered**: Delaying workshop-store creation until the very end of step 3 so steps 1-2's events commit "live" into a store that technically exists a few seconds earlier than currently planned — this is already what's planned; the alternative actually considered and rejected was skipping the `setup.yaml` intermediate file entirely and holding steps 1-2's choices purely in the running process's own memory, which would lose that state entirely if the browser were closed or the terminal killed between step 2 and step 3 (contradicting FR-002's resumability), unlike a file, which survives a restart.
+
+## R9: The two still-open first-run.md questions stay resolved as spec.md's own Assumptions already state
+
+**Decision**: No new research needed — spec.md's own Assumptions section already resolves both (Obsidian-vault-import: out of scope, notebook created empty; version migration: moot, since this row is the first to ever create a workshop). Cited here only so Phase 1 design does not re-open them.
