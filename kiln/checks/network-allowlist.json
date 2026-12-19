@@ -45,6 +45,11 @@
       "path": "packages/team/src/git.ts",
       "reason": "r38 (research.md R2): the SAME precedent as vault.ts/worktree.ts/overlap.ts above — shells to the system's own `git` binary (init/clone/pull/push) for the team-space repository; the actual remote is a caller-supplied string handed straight to `git`, never parsed, constructed, or compared as a URL inside this file — no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/setup/machine.ts",
+      "reason": "r28 (`kiln doctor`'s own machine report, FR-010): shells to the system's own `git`/`ollama`/`specify`/`ping` binaries to read each tool's own version (or, for `ping`, one packet to a fixed, non-secret public address, to answer only 'is the network reachable at all' — never a URL this file constructs or compares); no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

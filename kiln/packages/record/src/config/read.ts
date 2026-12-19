@@ -154,6 +154,16 @@ export interface TeamConfigFile {
   file: string;
 }
 
+/** r28 (data-model.md §1): `kiln.config/setup.yaml` — `kiln init`'s own working memory, letting steps 1-2
+ * (machine, models) survive an interruption before any workshop store exists to record them into (research.md
+ * R8); absent means `kiln init` has never run, or every step is still pending. Each step's own `status` is
+ * `"pending" | "done"`, except `team`, fixed at `"reachable"` (this row never progresses it further). */
+export interface SetupStateFile {
+  version: unknown;
+  steps: Record<string, unknown>;
+  file: string;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
@@ -173,6 +183,8 @@ export interface ParsedConfig {
   policies?: PoliciesFile;
   /** r38 (data-model.md §1): absent when `kiln.config/team.yaml` does not exist (no team space joined). */
   team?: TeamConfigFile;
+  /** r28 (data-model.md §1): absent when `kiln.config/setup.yaml` does not exist (`kiln init` never run). */
+  setup?: SetupStateFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -381,6 +393,29 @@ export function writeTeamConfig(dir: string, remote: string, memberId: string): 
   return rel;
 }
 
+/** r28 (data-model.md §1): `kiln.config/setup.yaml`, entirely optional — absent means `kiln init` has never
+ * run. Exported directly (same reasoning as `readTeamConfig` above): `init-commands.ts`/`doctor-commands.ts`
+ * read only this one file, never needing the whole `kiln.config/` tree to be well-formed first. */
+export function readSetupState(dir: string): SetupStateFile | undefined {
+  const rel = "setup.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  const steps = typeof p.steps === "object" && p.steps !== null && !Array.isArray(p.steps) ? (p.steps as Record<string, unknown>) : {};
+  return { version: p.version, steps, file: rel };
+}
+
+/** Writes `kiln.config/setup.yaml` for real — every `server/setup/*.ts` step module calls this, never a
+ * second way to put setup's own working memory on disk (the SAME "one seam" discipline `writeTeamConfig` and
+ * `writeFactoryFile` already document for themselves). */
+export function writeSetupState(dir: string, state: { version: unknown; steps: Record<string, unknown> }): string {
+  const rel = "setup.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ version: state.version, steps: state.steps }), "utf8");
+  return rel;
+}
+
 /** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
@@ -392,5 +427,6 @@ export function readConfig(dir: string): ParsedConfig {
   const factories = readFactories(dir);
   const policies = readPolicies(dir);
   const team = readTeamConfig(dir);
-  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team };
+  const setup = readSetupState(dir);
+  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team, setup };
 }

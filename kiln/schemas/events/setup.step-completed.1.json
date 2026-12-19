@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:setup.step-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "choicesDigest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "choicesRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "step": {
+   "enum": [
+    "machine",
+    "models",
+    "workshop_storage",
+    "first_factory",
+    "knowledge",
+    "first_roadmap",
+    "team"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "step",
+  "choicesRef",
+  "choicesDigest"
+ ],
+ "title": "setup.step-completed (version 1)",
+ "type": "object"
+}

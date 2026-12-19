@@ -90,11 +90,14 @@ kiln/packages/
 │       ├── artifacts.ts            #   constitution/charter/design-system draft+approve
 │       ├── knowledge.ts            #   source proposal + ingest kickoff
 │       ├── roadmap.ts              #   first-roadmap draft + Roadmap gate open
-│       ├── state.ts                #   setup.yaml read/write (data-model.md §1)
 │       └── listener.ts             #   the separate, short-lived loopback server + its routes
 │   └── tests/setup/*.test.ts       # NEW — one per module above
+├── record/src/config/read.ts, schema.ts      # existing — found during implementation (`yaml` is restricted to
+│                                              #   `record` by checks/boundaries.json): setup.yaml's read/write/check
+│                                              #   (data-model.md §1) lives here, following the r38 team.yaml precedent,
+│                                              #   not in a standalone server/setup/state.ts as first drafted above.
 ├── contracts/src/events/catalog/
-│   ├── setup.ts                    # NEW — setup.step_completed, speckit.adopted, speckit.initialized, constitution.approved
+│   ├── setup.ts                    # NEW — setup.step-completed (hyphenated — found during implementation), speckit.adopted, speckit.initialized, constitution.approved
 │   └── experience.ts               # existing — charter.approved/amended, design-system.approved/amended flip to emitted: true
 ├── contracts/src/events/factory-log-map.ts   # existing — gains an entry per new event type
 ├── record/tests/support/examples.ts          # existing — gains an example per new event type

@@ -124,6 +124,10 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.request-sent": { requestId: "r1", to: "mira", kind: "decision" },
   "team.request-received": { requestId: "r1", from: "zsolt" },
   "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
+  "setup.step-completed": { step: "machine", choicesRef: "kiln.config/setup.yaml", choicesDigest: D64 },
+  "speckit.adopted": { specifyVersion: "1.0.6", integration: "pi" },
+  "speckit.initialized": { specifyVersion: "1.0.6", integration: "pi" },
+  "constitution.approved": { by: "zsolt", origin: "drafted", version: "1.0.0" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

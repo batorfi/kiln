@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:speckit.adopted/1",
+ "additionalProperties": false,
+ "properties": {
+  "integration": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "specifyVersion": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "specifyVersion",
+  "integration"
+ ],
+ "title": "speckit.adopted (version 1)",
+ "type": "object"
+}
