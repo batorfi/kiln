@@ -25,6 +25,7 @@
     "#workshop/*": "./packages/workshop/src/*",
     "#server/*": "./packages/server/src/*",
     "#cli/*": "./packages/cli/src/*",
+    "#team/*": "./packages/team/src/*",
     "#checks/*": "./checks/*"
   },
   "scripts": {

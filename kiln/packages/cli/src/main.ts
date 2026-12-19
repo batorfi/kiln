@@ -56,6 +56,10 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r33 (data-model.md §3, research.md R2, T021): `kiln factory set-profile <name> <profile>` — "a recorded
   // command" outside any gate, the SAME write-then-check-then-apply path gate0 admission uses.
   if (command === "factory") return import("./config-commands.ts").then((m) => m.factoryCommand(rest[0], rest.slice(1)));
+  // r38 (TEAM-1/2/3/8): `kiln team init|join|subscribe|publish|members|roadmap|rules` — a workshop-level
+  // fact, committed to the host's own event log (`durable/record/simple-log.ts`), never a factory's own
+  // `--store`; no live `kiln owner` channel needed by any of these.
+  if (command === "team") return import("./team-commands.ts").then((m) => m.teamCommand(rest[0], rest.slice(1)));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

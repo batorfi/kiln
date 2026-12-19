@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:team.claim-expired/1",
+ "additionalProperties": false,
+ "properties": {
+  "claimId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "claimId"
+ ],
+ "title": "team.claim-expired (version 1)",
+ "type": "object"
+}

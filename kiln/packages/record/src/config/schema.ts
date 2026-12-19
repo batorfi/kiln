@@ -2,7 +2,7 @@
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
 import { isKnownTool } from "#contracts/tools.ts";
-import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile } from "./read.ts";
+import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile, TeamConfigFile } from "./read.ts";
 
 export interface Fault {
   code: string;
@@ -431,6 +431,14 @@ export function checkHealth(h: HealthConfigFile, faults: Fault[]): void {
   });
 }
 
+/** r38 (data-model.md §1): `kiln.config/team.yaml`'s own, minimal shape — a non-empty `remote` and `memberId`
+ * when the file exists at all; every OTHER check (is this member known, is this signature valid) happens
+ * against the team-space repository's own content, never against `kiln.config/` (research.md R6). */
+export function checkTeamConfig(t: TeamConfigFile, faults: Fault[]): void {
+  if (typeof t.remote !== "string" || t.remote.trim() === "") faults.push({ code: "team-remote-missing", file: t.file, detail: `${t.file}: "remote" must be a non-empty string` });
+  if (typeof t.memberId !== "string" || t.memberId.trim() === "") faults.push({ code: "team-member-id-missing", file: t.file, detail: `${t.file}: "member_id" must be a non-empty string` });
+}
+
 /** Validates the shape of everything readConfig parsed. Pure; makes no network call, imports nothing from
  * durable/lane/workers (R2). Returns every fault found — never stops at the first. */
 export function validateShape(parsed: ParsedConfig): Fault[] {
@@ -443,5 +451,6 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   for (const [id, m] of parsed.models) checkModel(id, m, parsed.providers, faults);
   if (parsed.health) checkHealth(parsed.health, faults);
   for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, parsed.tiers, parsed.models, parsed.providers, faults);
+  if (parsed.team) checkTeamConfig(parsed.team, faults);
   return faults;
 }

@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:team.subscribed/1",
+ "additionalProperties": false,
+ "properties": {
+  "changed": {
+   "additionalProperties": false,
+   "properties": {
+    "members": {
+     "items": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "roadmap": {
+     "type": "boolean"
+    },
+    "rules": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "roadmap",
+    "rules",
+    "members"
+   ],
+   "type": "object"
+  }
+ },
+ "required": [
+  "changed"
+ ],
+ "title": "team.subscribed (version 1)",
+ "type": "object"
+}

@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:team.member-joined/1",
+ "additionalProperties": false,
+ "properties": {
+  "decider": {
+   "type": "boolean"
+  },
+  "memberId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "memberId",
+  "decider"
+ ],
+ "title": "team.member-joined (version 1)",
+ "type": "object"
+}

@@ -1,0 +1,41 @@
+// Team events (r38, data-model.md §8, research.md R7): `web-front-door.md` §6.4 already names all fourteen
+// `team.*` events in prose; no catalog file existed for any of them before this row. The seven this row's own
+// scope (TEAM-1/2/3/8) actually commits are `emitted: true`; the other seven — claim/overlap/request-shaped,
+// TEAM-4/TEAM-5, row r39's own scope — are registered here too, `emitted: false`, so r39 extends ONE already-
+// agreed list rather than inventing a second one, following the exact precedent `model.request-settled`/
+// `model.fallback` (r33) set for a deferred commit site; their own field shapes are this row's own best-
+// reasoned guess at what r39 will need, not a commitment r39 must honor unchanged.
+//
+// Found during implementation: the concept doc's own prose names these with underscores
+// (`team.roadmap_vote`, `team.claim_made`, ...) but `catalog.test.ts`'s own, already-enforced naming rule
+// ("lower-case words: <group>.<verb>, HYPHENS inside a word group") refuses an underscore — every other
+// multi-word verb in the real catalog already uses one (`agent.version-changed`, `model.request-settled`,
+// `roadmap-gate.decided`). The real, committed names below use hyphens; the concept doc's own prose is the
+// one that is stale here, not this file (T036's own "update docs only if diverged" — this is that divergence).
+//
+// Also found during implementation: `events/grammar.ts`'s own `FORBIDDEN_KEYS` refuses a literal `remote`
+// field anywhere in an event's data (R5's own "the first program's forbidden endpoint keys") — the committed
+// record never names a specific remote URL as a first-class fact; `kiln.config/team.yaml` already holds that,
+// and duplicating it into a permanently-replayed event would be the literal thing R5 forbids. `team.subscribed`/
+// `team.published` accordingly name no remote at all — what changed or was pushed is the fact that matters.
+import { arrayOf, bool, entry, nonEmpty, obj, type CatalogEntry } from "./builder.ts";
+
+export const teamEntries: CatalogEntry[] = [
+  // --- this row's own seven (TEAM-1/2/3/8) ---
+  entry("team.subscribed", obj({ changed: obj({ roadmap: bool, rules: bool, members: arrayOf(nonEmpty) }) })),
+  entry("team.published", obj({ published: arrayOf(nonEmpty) })),
+  entry("team.roadmap-vote", obj({ proposalId: nonEmpty, by: nonEmpty })),
+  entry("team.roadmap-changed", obj({ proposalId: nonEmpty, contentDigest: nonEmpty, signedBy: arrayOf(nonEmpty) })),
+  entry("team.rules-changed", obj({ proposalId: nonEmpty, contentDigest: nonEmpty, signedBy: arrayOf(nonEmpty) })),
+  entry("team.member-joined", obj({ memberId: nonEmpty, decider: bool })),
+  entry("team.key-revoked", obj({ memberId: nonEmpty })),
+  // --- r39's own seven (TEAM-4/TEAM-5) — emitted: false until that row's own commit sites land ---
+  entry("team.claim-made", obj({ claimId: nonEmpty, itemId: nonEmpty, by: nonEmpty }), false),
+  entry("team.claim-refined", obj({ claimId: nonEmpty, by: nonEmpty }), false),
+  entry("team.claim-released", obj({ claimId: nonEmpty, by: nonEmpty }), false),
+  entry("team.claim-expired", obj({ claimId: nonEmpty }), false),
+  entry("team.overlap-detected", obj({ itemId: nonEmpty, claimIds: arrayOf(nonEmpty) }), false),
+  entry("team.request-sent", obj({ requestId: nonEmpty, to: nonEmpty, kind: nonEmpty }), false),
+  entry("team.request-received", obj({ requestId: nonEmpty, from: nonEmpty }), false),
+  entry("team.response-signed", obj({ requestId: nonEmpty, by: nonEmpty, decision: nonEmpty }), false),
+];

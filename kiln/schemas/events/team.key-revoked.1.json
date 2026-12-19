@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:team.key-revoked/1",
+ "additionalProperties": false,
+ "properties": {
+  "memberId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "memberId"
+ ],
+ "title": "team.key-revoked (version 1)",
+ "type": "object"
+}

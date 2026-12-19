@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:team.overlap-detected/1",
+ "additionalProperties": false,
+ "properties": {
+  "claimIds": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "itemId",
+  "claimIds"
+ ],
+ "title": "team.overlap-detected (version 1)",
+ "type": "object"
+}

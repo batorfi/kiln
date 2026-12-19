@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:team.claim-released/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "claimId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "claimId",
+  "by"
+ ],
+ "title": "team.claim-released (version 1)",
+ "type": "object"
+}
