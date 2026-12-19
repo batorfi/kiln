@@ -1,0 +1,18 @@
+{
+ "$id": "kiln:event:team.published/1",
+ "additionalProperties": false,
+ "properties": {
+  "published": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "published"
+ ],
+ "title": "team.published (version 1)",
+ "type": "object"
+}

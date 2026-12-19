@@ -20,7 +20,9 @@ import { createRealWorkers } from "./real-workers.ts";
 import { realRoadmapPort } from "./roadmap-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
+import { makeRealTeamPort } from "./team-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
@@ -530,7 +532,12 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
     const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
+    // r38 (data-model.md §9): a team port is wired only when this workshop has actually joined a team space
+    // (`kiln.config/team.yaml` present) — absent otherwise, the SAME "absent degrades to never acting"
+    // discipline every other optional port here documents for itself. The team-space working copy's own path
+    // is the SAME fixed, host-dir-relative convention `team-commands.ts`'s own `teamSpacePath` uses.
+    const team = readTeamConfig(real.configDir) ? makeRealTeamPort(join(hostDir, "team-space")) : undefined;
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

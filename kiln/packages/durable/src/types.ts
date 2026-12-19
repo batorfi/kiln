@@ -309,6 +309,12 @@ export interface RoadmapRowDocData {
   origin?: "person" | "planner" | "candidate";
   pinned?: boolean;
   lastChangedBy?: "person" | "planner";
+  /** r38 (data-model.md §10, FR-036): the team-roadmap item id this row was adopted from, via `kiln team
+   * adopt` — absent for every row not adopted from a team roadmap (the overwhelming majority). `origin` stays
+   * `"person"` for an adopted row regardless of this field (FR-036's own "never a second mechanism" —
+   * adoption is an ordinary person-authored row, this is simply an extra fact about where its content came
+   * from). */
+  teamSourceId?: string;
 }
 /** One entry of a `kiln.roadmap-version`'s own `coverage` field (r22 data-model.md §5). Never its own document. */
 export interface JourneyCoverageEntry {
@@ -530,4 +536,23 @@ export interface HealthApi {
    * optional port here documents for itself.
    */
   reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+}
+
+// ── the team port (r38, data-model.md §9, FR-035; implemented in packages/cli from packages/team's own
+// repository.ts, injected here — durable cannot import team, checks/boundaries.json). Unlike RoadmapApi/
+// WikiApi (factory.ts), this one lives on Services itself, not merely a FactoryOptions/Factory closure:
+// full-brief.ts's own assembleBrief(s: Services, …) is called with only `services` in scope, never the
+// full Factory object those two ports' own methods are reached through — the SAME reason health/policy/
+// needs/lane/workers already live here instead of only in FactoryOptions. ──────────────────────────────
+export interface TeamRoadmapItem {
+  id: string;
+  short: string;
+  deps: string[];
+  owner?: string;
+}
+export interface TeamApi {
+  /** The subscribed team roadmap's own current items, read directly from the already-pulled team-space
+   * working copy — `null` when this workshop has joined no team space at all (absent degrades to "not yet
+   * available" in the gate0 brief, the same discipline every other optional port here documents). */
+  roadmapItems(): Promise<TeamRoadmapItem[] | null>;
 }

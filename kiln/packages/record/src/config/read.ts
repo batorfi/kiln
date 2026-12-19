@@ -146,6 +146,14 @@ export interface PoliciesFile {
   budgets: unknown;
 }
 
+/** r38 (data-model.md §1): `kiln.config/team.yaml` — this workshop's own pointer into a team space; absent
+ * means this workshop has joined none (every team-shaped behavior degrades to absent, unchanged from today). */
+export interface TeamConfigFile {
+  remote: unknown;
+  memberId: unknown;
+  file: string;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
@@ -163,6 +171,8 @@ export interface ParsedConfig {
   factories: Map<string, FactoryFile>;
   /** r33 (data-model.md §4): absent when neither `policies/egress.yaml` nor `policies/budgets.yaml` exists. */
   policies?: PoliciesFile;
+  /** r38 (data-model.md §1): absent when `kiln.config/team.yaml` does not exist (no team space joined). */
+  team?: TeamConfigFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -348,6 +358,29 @@ function readHealth(dir: string): HealthConfigFile | undefined {
   };
 }
 
+/** r38 (data-model.md §1): `kiln.config/team.yaml`, entirely optional — absent means this workshop has
+ * joined no team space (every team-shaped read/write degrades to absent, research.md R6). Exported directly
+ * (unlike `readHealth`/`readFactories` above): `team-commands.ts` reads only this one file for most `kiln team
+ * *` commands, never the whole tree a full `readConfig` walk would also require to be well-formed. */
+export function readTeamConfig(dir: string): TeamConfigFile | undefined {
+  const rel = "team.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  return { remote: p.remote, memberId: p.member_id, file: rel };
+}
+
+/** Writes `kiln.config/team.yaml` for real — `kiln team init`/`join` both call this, never a second way to
+ * put this workshop's own team pointer on disk (the SAME "one seam" discipline `writeFactoryFile` already
+ * documents for itself). */
+export function writeTeamConfig(dir: string, remote: string, memberId: string): string {
+  const rel = "team.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ remote, member_id: memberId }), "utf8");
+  return rel;
+}
+
 /** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
@@ -358,5 +391,6 @@ export function readConfig(dir: string): ParsedConfig {
   const health = readHealth(dir);
   const factories = readFactories(dir);
   const policies = readPolicies(dir);
-  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies };
+  const team = readTeamConfig(dir);
+  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team };
 }

@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:team.roadmap-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "contentDigest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "proposalId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "signedBy": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "proposalId",
+  "contentDigest",
+  "signedBy"
+ ],
+ "title": "team.roadmap-changed (version 1)",
+ "type": "object"
+}

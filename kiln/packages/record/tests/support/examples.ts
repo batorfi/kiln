@@ -109,6 +109,21 @@ export const EXAMPLES: Record<string, unknown> = {
   "feed.routed": { itemId: "i1", destination: "not-now", target: null, actor: "human@batorfi" },
   "feed.unrouted": { itemId: "i1", destination: "not-now", actor: "human@batorfi" },
   "feed.evidence-attached": { itemId: "i1" },
+  "team.subscribed": { changed: { roadmap: true, rules: false, members: ["mira"] } },
+  "team.published": { published: ["roadmap.md", "members/zsolt.json"] },
+  "team.roadmap-vote": { proposalId: "p1", by: "zsolt" },
+  "team.roadmap-changed": { proposalId: "p1", contentDigest: D64, signedBy: ["zsolt", "mira"] },
+  "team.rules-changed": { proposalId: "p2", contentDigest: D64, signedBy: ["zsolt", "mira"] },
+  "team.member-joined": { memberId: "mira", decider: false },
+  "team.key-revoked": { memberId: "mira" },
+  "team.claim-made": { claimId: "c1", itemId: "shared-1", by: "zsolt" },
+  "team.claim-refined": { claimId: "c1", by: "zsolt" },
+  "team.claim-released": { claimId: "c1", by: "zsolt" },
+  "team.claim-expired": { claimId: "c1" },
+  "team.overlap-detected": { itemId: "shared-1", claimIds: ["c1", "c2"] },
+  "team.request-sent": { requestId: "r1", to: "mira", kind: "decision" },
+  "team.request-received": { requestId: "r1", from: "zsolt" },
+  "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

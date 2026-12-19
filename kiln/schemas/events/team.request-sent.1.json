@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:team.request-sent/1",
+ "additionalProperties": false,
+ "properties": {
+  "kind": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "requestId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "requestId",
+  "to",
+  "kind"
+ ],
+ "title": "team.request-sent (version 1)",
+ "type": "object"
+}

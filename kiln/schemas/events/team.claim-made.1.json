@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:team.claim-made/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "claimId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "claimId",
+  "itemId",
+  "by"
+ ],
+ "title": "team.claim-made (version 1)",
+ "type": "object"
+}

@@ -40,6 +40,11 @@
       "path": "packages/record/src/config/diff-facts.ts",
       "reason": "r26 (research.md R4): the SAME precedent as worktree.ts/overlap.ts above — shells to the system's own `git` binary (diff --name-status, diff --numstat), read-only, against the local worktree only; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/team/src/git.ts",
+      "reason": "r38 (research.md R2): the SAME precedent as vault.ts/worktree.ts/overlap.ts above — shells to the system's own `git` binary (init/clone/pull/push) for the team-space repository; the actual remote is a caller-supplied string handed straight to `git`, never parsed, constructed, or compared as a URL inside this file — no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

@@ -13,6 +13,11 @@ export interface EditRoadmapRowInput {
   short?: string;
   deps?: string[];
   pinned?: boolean;
+  /** r38 (data-model.md §10, FR-036): `kiln team adopt`'s own one new field — set once, at the row's own
+   * creation, never overwritten on a later edit (the SAME "set once" discipline `origin` below already
+   * follows), so a later ordinary edit of an adopted row never has to repeat or can never accidentally
+   * change where it came from. */
+  teamSourceId?: string;
 }
 
 export interface EditRoadmapRowResult {
@@ -31,6 +36,7 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
   return runRetrying(commands, key, "roadmap.row.edit", { rowId, patch }, async (tx: Tx) => {
     const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", rowId, { id: rowId, short: "", deps: [], origin: "person", pinned: false, lastChangedBy: "person" });
     if (!row.origin) row.origin = "person"; // set once, at creation (data-model.md §1) — never overwritten on a later edit of the SAME row
+    if (!row.teamSourceId && patch.teamSourceId !== undefined) row.teamSourceId = patch.teamSourceId; // r38: set once, at creation, same discipline as origin above
     if (patch.short !== undefined) row.short = patch.short;
     if (patch.deps !== undefined) row.deps = patch.deps;
     if (patch.pinned !== undefined) row.pinned = patch.pinned;
