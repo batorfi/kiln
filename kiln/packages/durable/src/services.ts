@@ -32,6 +32,14 @@ export interface Services {
    * (boundaries.json), unlike `lane`/`workers`/`server`, so this is a plain path, not a port. Defaults to the
    * SAME repo-relative resolution `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already uses. */
   configDir: string;
+  /** r33 (data-model.md §3): this running process's own factory name — `kiln.config/factories/<name>.yaml`'s
+   * `<name>`. Defaults to `"default"` when the caller names none (`factory.ts`'s own `DEFAULT_FACTORY_ID`). */
+  factoryId: string;
+  /** r33 (research.md R2): the raw store directory `opts.store` opened against — `move.ts`'s own gate0
+   * admission handler needs this (not just the already-open `store: Store`) to open a SEPARATE admin-writer
+   * connection via `record/config-apply.ts`'s `applyConfigChange`, the SAME way `config-commands.ts`'s
+   * `--apply` already does, tolerating a race against this SAME live owner (research R19). */
+  storeDir: string;
   /** r15: delivers committed events to consumers (research R8). Set by the factory. */
   backbone?: import("./record/backbone.ts").Backbone;
   /** Settles when waiting gates can take moves again (the factory's `ready`). A walk's row asks it before it uses the gate API: a step that resumes during start-up must WAIT for readiness, not fail on `not-ready`. */

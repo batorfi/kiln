@@ -95,6 +95,13 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 checkpoint, signal: run.signal,
                 steerNext: () => popSteer(s, task.id),
                 decisionFor: (callId) => decisionForCall(s, task.id, callId),
+                // r33 (T032, data-model.md §7/§8): `s.factoryId` is already populated unconditionally
+                // (services.ts) — forwarded here so `checkEgress`'s own factory lookup and
+                // `model.request-settled`'s own durable-spend scoping are both reachable from a real running
+                // factory, not only from a test harness that sets it by hand. Found missing while building
+                // this row's own US5: `factoryId` was added to `workers`'s own `TurnInput` in US4 but never
+                // actually forwarded from here.
+                factoryId: s.factoryId,
               });
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
               if (turn.kind !== "awaiting-approval") break;

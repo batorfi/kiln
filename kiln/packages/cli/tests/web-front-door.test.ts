@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,15 @@ import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 
 const validConfigFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
+const hybridFactoryFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid-hybrid-factory", import.meta.url));
+
+/** A scratch copy of the whole `kiln.config-valid-hybrid-factory` tree (r33, T042/T043) — `POST
+ * /factory/*` writes `factories/billing.yaml` for real, so this must never be the repository's own fixture. */
+function scratchHybridFactoryConfigDir(parent: string): string {
+  const dest = join(parent, "config");
+  cpSync(hybridFactoryFixture, dest, { recursive: true });
+  return dest;
+}
 
 /** A scratch copy of the valid config fixture (same precedent as `model-commands.test.ts`'s own
  * `scratchConfigDir`) — `kiln owner` needs a full, valid roster/provider tree to start at all, so an r22
@@ -420,4 +429,81 @@ test("r22: the real roadmap routes work through the live web front door (brief, 
 
   const noSecret = await rawGet(port, "/roadmap");
   assert.equal(noSecret.status, 403);
+});
+
+// ── r33 (US6, T042/T043, data-model.md §12): S9 "Models & policy" backend-wired, end to end ───────────────
+
+test("r33 US6 T042: GET /models-and-policy matches the S9 fixture's own field shape, with real values, and a budget raised through POST /factory/budget shows up on the next GET", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k33web-"));
+  const store = join(dir, "s");
+  const hostDir = join(dir, "host");
+  const config = scratchHybridFactoryConfigDir(dir);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const res = await rawGet(port, `/models-and-policy?secret=${secret}`);
+  assert.equal(res.status, 200);
+  const body = JSON.parse(res.body) as {
+    whereThingsRun: { name: string; detail: string }[]; blockedCount: number;
+    roles: { name: string; meta: string }[]; policyNote: unknown;
+    budgets: { name: string; spent: string; percent: number }[]; catalog: unknown[]; changes: unknown[];
+  };
+  for (const key of ["whereThingsRun", "blockedCount", "roles", "policyNote", "budgets", "catalog", "changes"]) {
+    assert.ok(key in body, `missing field "${key}"`);
+  }
+  assert.equal(body.whereThingsRun.length, 1);
+  assert.equal(body.whereThingsRun[0].name, "billing");
+  assert.match(body.whereThingsRun[0].detail, /^hybrid/);
+  assert.equal(typeof body.blockedCount, "number");
+  const workerRole = body.roles.find((r) => r.name === "worker");
+  assert.ok(workerRole, "the fixture's own worker role, tier-overridden private");
+  assert.match(workerRole!.meta, /team-vllm-70b/);
+  assert.match(workerRole!.meta, /private/);
+  const judgeRole = body.roles.find((r) => r.name === "code-reviewer · judge");
+  assert.ok(judgeRole, "a judge role is named with its own kind suffix");
+  assert.match(judgeRole!.meta, /strongest/);
+  assert.equal(body.policyNote, null, "no judge-served-model-mismatch has ever been raised here");
+  assert.ok(body.budgets.some((b) => b.name === "billing" && /of \$10\.00/.test(b.spent)), JSON.stringify(body.budgets));
+
+  const raised = await rawPost(port, "/factory/budget", { budget: { factory_usd: 20 } }, { "x-kiln-secret": secret });
+  assert.equal(raised.status, 200, raised.body);
+  // `config-watch.ts`'s own 250ms poller refreshes `currentConfig()`'s cache asynchronously — the SAME
+  // eventual-consistency window a real browser's own next load would also see, so this polls rather than
+  // asserting on the very next tick.
+  let body2: { budgets: { name: string; spent: string }[] } | undefined;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const res2 = await rawGet(port, `/models-and-policy?secret=${secret}`);
+    body2 = JSON.parse(res2.body) as { budgets: { name: string; spent: string }[] };
+    if (body2.budgets.some((b) => b.name === "billing" && /of \$20\.00/.test(b.spent))) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(body2!.budgets.some((b) => b.name === "billing" && /of \$20\.00/.test(b.spent)), JSON.stringify(body2!.budgets));
+
+  const refused = await rawPost(port, "/factory/budget", { budget: { factory_usd: 999 } }, { "x-kiln-secret": secret });
+  assert.equal(refused.status, 400, "999 exceeds policies/budgets.yaml's own 25.00 workshop ceiling");
+  assert.equal(JSON.parse(refused.body).error, "refused");
+});
+
+test("r33 US6 T043: POST /factory/profile refuses local-only while egress/tierOverrides are still declared — exactly as check.test.ts's own factory-egress-under-local-only check already refuses the equivalent direct edit (one seam, not two)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k33web-"));
+  const store = join(dir, "s");
+  const hostDir = join(dir, "host");
+  const config = scratchHybridFactoryConfigDir(dir);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
+  t.after(() => owner.kill("SIGKILL"));
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner);
+
+  const refused = await rawPost(port, "/factory/profile", { profile: "local-only" }, { "x-kiln-secret": secret });
+  assert.equal(refused.status, 400);
+  const detail = JSON.stringify(JSON.parse(refused.body).detail);
+  assert.match(detail, /factory-egress-under-local-only/);
+
+  const stillHybrid = await rawGet(port, `/models-and-policy?secret=${secret}`);
+  const body = JSON.parse(stillHybrid.body) as { whereThingsRun: { detail: string }[] };
+  assert.match(body.whereThingsRun[0].detail, /^hybrid/, "the refused POST never mutated the on-disk file");
 });

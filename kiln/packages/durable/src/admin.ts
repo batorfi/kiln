@@ -39,7 +39,9 @@ export interface AdminWriter {
  * a live `kiln owner` process on the same store (a second SQLite connection, not a second scheduler). */
 export async function openAdminWriter(dir: string): Promise<AdminWriter> {
   const store = await openStore({ dir, kinds: [], now: Date.now });
-  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), riskySlots: new RiskySlots(), watch: new Watch(), configDir: DEFAULT_CONFIG_DIR };
+  // r33: an admin writer never does gate0 admission (it only ever runs `model.check`/`config.apply`-style
+  // ownerless commands), so its own factory name is never read — "default" purely for Services' own shape.
+  const services: Services = { store, hooks: NO_HOOKS, now: Date.now, ready: true, slots: new Slots(), riskySlots: new RiskySlots(), watch: new Watch(), configDir: DEFAULT_CONFIG_DIR, factoryId: "default", storeDir: dir };
   return {
     run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor),
     close: () => store.close(),

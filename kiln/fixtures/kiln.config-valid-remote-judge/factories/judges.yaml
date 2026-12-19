@@ -1,0 +1,11 @@
+# r33 (T023, data-model.md §6, research.md R4): this fixture's own five remote-pinned judges need an explicit
+# non-local-only profile now — a workshop's REMOTE provider configuration alone no longer implies permission;
+# "local-only" (the default, including no factories/ dir at all) now refuses ANY role resolving remote,
+# including a judge, unconditionally.
+profile: hybrid
+# r33 (T028, data-model.md §7): a broad, permissive default — `conversation.test.ts`'s remote-judge section
+# exercises DISPATCH (r45's own guarantees), not egress specifically; T031's own narrower egress tests use a
+# factory config that does NOT grant this.
+egress:
+  rules:
+    - { category: source, locality: any, allow: true }

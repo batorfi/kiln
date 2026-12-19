@@ -32,6 +32,10 @@ import { feedScreenData } from "./feed-screen.ts";
 import { createHash } from "node:crypto";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { WorkshopStore, captureItem, writeRawContent } from "#server/feed-store.ts";
+import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
+import { writeFactoryFile } from "#record/config/read.ts";
+import { applyConfigChange } from "#durable/record/config-apply.ts";
+import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
 
 // `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
@@ -82,6 +86,22 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
     res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request" }));
     return undefined;
   }
+}
+
+/** r33 (data-model.md §12, research.md R10): `POST /factory/profile|egress|budget|routing`'s own ONE write
+ * path — the EXACT `prepareFactorySettings` → `writeFactoryFile` → `applyConfigChange` seam
+ * `durable/src/gate/move.ts`'s gate0 admission handler and `kiln factory set-profile` (config-commands.ts)
+ * already use, never a second, looser way to change a factory's own settings from the browser (FR-065,
+ * "one seam, not two"). `factoryId` is always THIS running process's own factory (`factory.factoryId`), never
+ * a client-supplied value — `kiln owner` is single-factory per process, so there is no other factory a web
+ * request against THIS front door could legitimately name. */
+async function applyFactoryPatch(configDir: string, storeDir: string, factoryId: string, patch: FactorySettingsPatch): Promise<{ status: number; body: unknown }> {
+  const prepared = prepareFactorySettings(configDir, factoryId, patch);
+  if (!prepared.ok) return { status: 400, body: { error: "refused", detail: prepared.detail } };
+  writeFactoryFile(configDir, factoryId, prepared.file);
+  const result = await applyConfigChange(storeDir, configDir, WEB_OPERATOR);
+  if ("refused" in result) return { status: 400, body: { error: "refused", detail: result.refused } };
+  return { status: 200, body: { applied: result.applied } };
 }
 
 function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
@@ -426,6 +446,66 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
+    {
+      // r33 (US6, T040, data-model.md §12): the already-approved S9 "Models & policy" screen's own real data —
+      // every region `data/s9-models-and-policy.js`'s fixture shows, assembled from `kiln.config/` plus this
+      // row's own new events, never a second fixture-shaped mock left in place alongside the real one.
+      path: "/models-and-policy",
+      handle: async (_req, res) => {
+        const data = await modelsAndPolicyScreenData(storeDir, hostDir, factory.factoryId);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
+      },
+    },
+    {
+      // r33 (US6, T041, research.md R10): each of these four writes `factories/<factory.factoryId>.yaml`,
+      // runs `checkConfig`, and applies-and-commits `config.changed` on success — refusing, by name, anything
+      // a direct config edit or `kiln factory set-profile` would also refuse (FR-065's "one seam, not two").
+      path: "/factory/profile",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { profile?: unknown };
+        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { profile: b.profile });
+        res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
+      },
+    },
+    {
+      path: "/factory/egress",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { egress?: unknown };
+        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { egress: b.egress });
+        res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
+      },
+    },
+    {
+      path: "/factory/budget",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { budget?: unknown };
+        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { budget: b.budget });
+        res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
+      },
+    },
+    {
+      // r33: "routing" is this screen's own name for `tierOverrides` (a factory's own per-role tier override,
+      // data-model.md §3) — the SAME field `FACTORY_SETTINGS_KEYS`/`FactorySettingsPatch` already name, never
+      // a second, differently-spelled concept.
+      path: "/factory/routing",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { tierOverrides?: unknown };
+        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { tierOverrides: b.tierOverrides });
+        res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
+      },
+    },
   ];
   return { routes: [...routes, ...staticFileRoutes()], sseHub };
 }
@@ -450,7 +530,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // catches up; that happens before the web server starts accepting connections.
     const model = newReadModel();
     const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir) });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

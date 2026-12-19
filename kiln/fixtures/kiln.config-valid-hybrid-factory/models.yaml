@@ -1,0 +1,47 @@
+# r45: "strongest" now resolves to a remote-pinned model entry — every judge role in tiers.yaml binds
+# "strongest" (architecture-critic/design-critic/code-reviewer/ui-reviewer/verifier), so all five resolve
+# remote here; "worker" still binds "standard", which stays local.
+# r33: factories/billing.yaml overrides "worker" to "worker-private" (team-vllm, a `private`-locality,
+# openai-compatible provider) and tiers.yaml's own "fallbacks" names "standard" as worker's fallback tier.
+- id: judge-remote-strongest
+  providers:
+    - { name: anthropic-direct, modelId: claude-opus-5-5 }
+  family: claude
+  version: "5.5"
+  tier: strongest
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: true
+  requireParameters: true
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 200000
+    checkedAt: "2026-12-01T10:00:00.000Z"
+    checkedVersion: "5.5"
+- id: gemma4:4b
+  provider: ollama-local
+  family: gemma
+  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+  tier: standard
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 8192
+    checkedAt: "2026-11-30T10:00:00.000Z"
+    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+- id: team-vllm-70b
+  provider: team-vllm
+  family: llama
+  version: "70b-instruct-v2"
+  tier: worker-private
+  cost: { input: 0.0000005, output: 0.0000015, cached: 0.0 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 32768
+    checkedAt: "2026-12-01T10:00:00.000Z"
+    checkedVersion: "70b-instruct-v2"

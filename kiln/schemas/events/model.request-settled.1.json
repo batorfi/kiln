@@ -1,0 +1,74 @@
+{
+ "$id": "kiln:event:model.request-settled/1",
+ "additionalProperties": false,
+ "properties": {
+  "costUsd": {
+   "type": "number"
+  },
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "locality": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  },
+  "mismatch": {
+   "type": "boolean"
+  },
+  "provider": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "requestedModel": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "row": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "servedModel": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "tokens": {
+   "additionalProperties": false,
+   "properties": {
+    "input": {
+     "type": "number"
+    },
+    "output": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "input",
+    "output"
+   ],
+   "type": "object"
+  }
+ },
+ "required": [
+  "role",
+  "requestedModel",
+  "servedModel",
+  "provider",
+  "locality",
+  "factory",
+  "row",
+  "tokens",
+  "costUsd",
+  "mismatch"
+ ],
+ "title": "model.request-settled (version 1)",
+ "type": "object"
+}

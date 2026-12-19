@@ -5,10 +5,13 @@
 // filters across hosts because there is nothing here to cross). `rules` is read AFTER `checkHealth` has
 // already validated its shape (`record/src/config/schema.ts`) — `parsePauseRules` trusts that, the same way
 // every other post-`checkConfig` consumer in this codebase trusts its own already-checked config.
+import { join } from "node:path";
 import type { HealthApi } from "#durable/types.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 import type { WorkshopStore } from "#workshop/store.ts";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
+import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
+import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
 import { raiseBrokenGuarantee } from "./broken-guarantee.ts";
 
 export interface PauseRule {
@@ -55,7 +58,58 @@ export function shouldHoldFor(store: WorkshopStore, rules: readonly PauseRule[])
  * the `shouldHold`/`tasks/row.ts` side of this (research.md R9). */
 export const REMOTE_JUDGE_BUDGET_CONDITION_KEY = "remote-judge-budget-reached";
 
-export function createHealthApi(hostDir: string, store: WorkshopStore, rules: readonly PauseRule[], log: (line: string) => void = console.log, remoteJudgeBudgetUsd?: number): HealthApi {
+// r33 (T033, data-model.md §9, research.md R6/R8): the generalized, per-factory-and-per-row budget this row
+// adds, tracked INDEPENDENTLY of r45's own single, global, judge-only ceiling above (kept, unchanged). Each is
+// a FIXED, global conditionKey (mirroring REMOTE_JUDGE_BUDGET_CONDITION_KEY's own precedent) — not one
+// parameterized per factory/row name, since `health.yaml`'s own `rules:` list is authored once, ahead of
+// time, and cannot enumerate every future factory/row. A reached ceiling's own factory/row identity is still
+// carried on the signal's `subject`/`evidence`, so crossing one is still correctly ATTRIBUTED (visible in
+// Needs You, T036) even though — a DELIBERATE, DOCUMENTED SIMPLIFICATION, open to revision — `shouldHold`'s
+// own existing match-by-conditionKey mechanism (unchanged) pauses host-wide once either fires, not scoped to
+// only the one factory/row that actually crossed it.
+export const FACTORY_BUDGET_CONDITION_KEY = "factory-budget-reached";
+export const ROW_BUDGET_CONDITION_KEY = "row-budget-reached";
+// r33 (T036, research.md R8): the egress-blocked and unreachable-with-no-fallback conditions the Needs You
+// fold reads for — raised here, read there, never a second signal-raising mechanism.
+export const EGRESS_BLOCKED_CONDITION_KEY = "egress-blocked";
+export const MODEL_UNREACHABLE_CONDITION_KEY = "model-unreachable-no-fallback";
+
+/** Every `model.request-settled` event in `logPath`, summed by `costUsd`, scoped to `factory` and `row`
+ * independently — a pure read-side projection (Principle VII/IX), never a mutable counter. Rebuilding this
+ * from scratch on every call is exactly what "survives a restart" means: nothing is held in memory between
+ * calls, so a fresh `createHealthApi` reading the SAME log sees the SAME cumulative figures immediately. */
+export function spendFor(logPath: string, factory: string, row: string): { factoryUsd: number; rowUsd: number } {
+  let factoryUsd = 0;
+  let rowUsd = 0;
+  for (const e of readEvents(logPath)) {
+    if (e.type !== "model.request-settled") continue;
+    const d = e.data as { factory?: unknown; row?: unknown; costUsd?: unknown };
+    const cost = typeof d.costUsd === "number" ? d.costUsd : 0;
+    if (d.factory === factory) factoryUsd += cost;
+    if (d.row === row) rowUsd += cost;
+  }
+  return { factoryUsd, rowUsd };
+}
+
+/** `spendFor` above, but taking the host dir rather than the log path directly — `cli` cannot import
+ * `#workshop/registry.ts` for `EVENTS_LOG_NAME` itself (checks/boundaries.json), so S9's own "Budgets and
+ * spend" region (data-model.md §12) goes through this, never a second, boundary-violating resolution of the
+ * SAME file name. */
+export function spendForHost(hostDir: string, factory: string, row: string): { factoryUsd: number; rowUsd: number } {
+  return spendFor(join(hostDir, EVENTS_LOG_NAME), factory, row);
+}
+
+export function createHealthApi(
+  hostDir: string,
+  store: WorkshopStore,
+  rules: readonly PauseRule[],
+  log: (line: string) => void = console.log,
+  remoteJudgeBudgetUsd?: number,
+  // r33 (T033): a factory's own `budget.factoryUsd`/`budget.rows` (already parsed/validated, T034) — absent
+  // means no ceiling applies at all, the SAME "never a silently-assumed default" discipline every other
+  // optional budget config here already follows.
+  budget?: { factoryUsd?: number; rows?: Record<string, number> },
+): HealthApi {
   let lastLogged: string | null = null;
   let cumulativeCost = 0;
   return {
@@ -93,6 +147,88 @@ export function createHealthApi(hostDir: string, store: WorkshopStore, rules: re
           brokenGuarantee: false,
         }, Date.now());
       }
+    },
+    // r33 (T032/T033, data-model.md §8/§9, research.md R6): every request, every role, local or not —
+    // commits the durable event, then re-queries this SAME log for the factory's and the row's own
+    // cumulative spend, raising a signal (idempotently, the same dedup REMOTE_JUDGE_BUDGET_CONDITION_KEY
+    // already relies on) for WHICHEVER ceiling the request just crossed — independently, since a factory's
+    // own ceiling and a row's own ceiling are two separate things (Clarifications).
+    recordModelRequest: (record) => {
+      const logPath = join(hostDir, EVENTS_LOG_NAME);
+      appendEvent(logPath, { type: "model.request-settled", subject: `factory:${record.factory}`, actor: "system", data: record }, Date.now);
+      log(`model request: role "${record.role}" served "${record.servedModel}" via "${record.provider}" (${record.locality}), cost ${record.costUsd}${record.mismatch ? " (MISMATCH)" : ""}`);
+      if (!budget) return;
+      const spend = spendFor(logPath, record.factory, record.row);
+      if (budget.factoryUsd !== undefined && spend.factoryUsd >= budget.factoryUsd) {
+        raiseSignal(hostDir, store, {
+          domain: "models",
+          conditionKey: FACTORY_BUDGET_CONDITION_KEY,
+          subject: `factory:${record.factory}`,
+          headline: `factory "${record.factory}"'s own configured budget ($${budget.factoryUsd}) has been reached ($${spend.factoryUsd.toFixed(4)} spent)`,
+          severity: "warning",
+          whyItMatters: "a step that would spend against this factory's own budget pauses rather than skip, downgrade, or silently retry (FR-040/041)",
+          evidence: { factory: record.factory, factoryBudgetUsd: budget.factoryUsd, spentUsd: spend.factoryUsd },
+          directorAction: null,
+          clearsWhen: "a person raises the budget or the signal is resolved — it never resets on a schedule",
+          brokenGuarantee: false,
+        }, Date.now());
+      }
+      const rowBudgetUsd = budget.rows?.[record.row];
+      if (rowBudgetUsd !== undefined && spend.rowUsd >= rowBudgetUsd) {
+        raiseSignal(hostDir, store, {
+          domain: "models",
+          conditionKey: ROW_BUDGET_CONDITION_KEY,
+          subject: `row:${record.row}`,
+          headline: `row "${record.row}"'s own configured budget ($${rowBudgetUsd}) has been reached ($${spend.rowUsd.toFixed(4)} spent)`,
+          severity: "warning",
+          whyItMatters: "a step that would spend against this row's own budget pauses rather than skip, downgrade, or silently retry (FR-040/041)",
+          evidence: { row: record.row, rowBudgetUsd, spentUsd: spend.rowUsd },
+          directorAction: null,
+          clearsWhen: "a person raises the budget or the signal is resolved — it never resets on a schedule",
+          brokenGuarantee: false,
+        }, Date.now());
+      }
+    },
+    // r33 (T029/T036, data-model.md §7, research.md R8): visibility only — the block itself already happened
+    // (workers' own checkEgress, synchronously, before any request left the machine); this signal is what
+    // later makes it findable in Needs You, never a second gate.
+    reportEgressBlocked: (details) => {
+      raiseSignal(hostDir, store, {
+        domain: "egress",
+        conditionKey: EGRESS_BLOCKED_CONDITION_KEY,
+        subject: `role:${details.role}`,
+        headline: `role "${details.role}"'s own request was blocked by the factory's egress policy`,
+        severity: "warning",
+        whyItMatters: details.reason,
+        evidence: { role: details.role, reason: details.reason },
+        directorAction: null,
+        clearsWhen: "the signal is resolved — the block itself was immediate; this signal exists only for visibility (FR-032)",
+        brokenGuarantee: false,
+      }, Date.now());
+    },
+    // r33 (T035/T036, research.md R7/R8): a non-judge role's own request failed with no fallback configured
+    // (or its fallback also failed) — the step itself already failed (the uncaught error, unchanged); this
+    // signal is visibility only, never a second hold.
+    reportModelUnreachable: (details) => {
+      raiseSignal(hostDir, store, {
+        domain: "models",
+        conditionKey: MODEL_UNREACHABLE_CONDITION_KEY,
+        subject: `role:${details.role}`,
+        headline: `role "${details.role}" bound to model "${details.model}" is unreachable, with no fallback configured (or its own fallback also failed)`,
+        severity: "warning",
+        whyItMatters: details.reason,
+        evidence: { role: details.role, model: details.model, reason: details.reason },
+        directorAction: null,
+        clearsWhen: "the signal is resolved — the step itself already failed; this is visibility, not a hold",
+        brokenGuarantee: false,
+      }, Date.now());
+    },
+    // r33 (T035, data-model.md §10, research.md R7): the committed `model.fallback` event — a NORMAL,
+    // policy-sanctioned switch, never itself a signal (a disallowed fallback target is refused at
+    // `kiln check config` time, data-model.md §10 — never discovered at request time).
+    reportModelFallback: (record) => {
+      appendEvent(join(hostDir, EVENTS_LOG_NAME), { type: "model.fallback", subject: `role:${record.role}`, actor: "system", data: record }, Date.now);
+      log(`model fallback: role "${record.role}" fell back from tier "${record.fromTier}" ("${record.fromModel}") to "${record.toTier}" ("${record.toModel}") — ${record.reason}`);
     },
   };
 }

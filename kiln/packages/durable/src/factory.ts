@@ -38,6 +38,10 @@ import type { Channel, CommandApi, CommandOutcome, GateApi, HealthApi, Inspectio
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
+/** r33: every caller before this row ran exactly one, unnamed factory — this name is never written anywhere
+ * unless a factory-settings write actually happens (gate0 admission or a later recorded command), so an
+ * unchanged caller sees no behavior difference at all. */
+const DEFAULT_FACTORY_ID = "default";
 /** r23 (research.md R6): the SAME conventional path `knowledge/src/paths.ts`'s own `DEFAULT_FACTORY_VAULT_PATH`
  * resolves — duplicated here rather than imported, the identical precedent `DEFAULT_CONFIG_DIR` above already
  * sets against `cli/src/real-workers.ts` (`durable` cannot import `knowledge`, checks/boundaries.json). */
@@ -124,6 +128,14 @@ export interface FactoryOptions {
   policy?: PolicyApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
   configDir?: string;
+  /** r33 (data-model.md §3, research.md R2): the name this running `kiln owner` process's own factory is
+   * registered under — `kiln.config/factories/<name>.yaml`'s own `<name>`, and the `factory` field on every
+   * `model.request-settled` event. One owner process is one factory (never multi-factory, unchanged); the
+   * workshop-level registry (`packages/workshop/src/registry.ts`) is a DIFFERENT, host-level concept this
+   * field does not reach into — a caller passes the SAME name it registered there, by convention, not by
+   * import (durable cannot import workshop). Defaults to `"default"` for every existing single-factory caller
+   * that passes nothing (every test and fixture before this row). */
+  factoryId?: string;
   /** r22 (US2-US6, research.md R3): the roadmap port, implemented in `packages/cli` from `director`'s own
    * roadmap functions, injected here — `durable` cannot import `director` (checks/boundaries.json; it needs
    * `checkDraft`). Each method is handed exactly what `factory.ts` already has (`commands`, `opts.store`,
@@ -150,6 +162,10 @@ export interface FactoryOptions {
 }
 
 export interface Factory {
+  /** r33 (data-model.md §3): this running process's own factory name (`services.factoryId`, unchanged once open). */
+  readonly factoryId: string;
+  /** r22 US1: `kiln.config/`'s own directory this factory was opened against (`services.configDir`). */
+  readonly configDir: string;
   /** Resolves when waiting gates can accept moves again (FR-043). */
   readonly ready: Promise<void>;
   /** Every task parked or faulted that the library reported — must stay empty. */
@@ -231,7 +247,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -283,6 +299,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   // three roadmap-port methods that need to schedule and wait on a real `kiln.unit` (research.md R3) —
   // never a second, partially-built stand-in.
   const factory: Factory = {
+    factoryId: services.factoryId,
+    configDir: services.configDir,
     ready: readyPromise,
     backbone,
     reports: store.reports,

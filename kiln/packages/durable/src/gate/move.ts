@@ -9,6 +9,9 @@ import type { Services } from "../services.ts";
 import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
 import { flowOfGate } from "./flow.ts";
 import { stateVersion } from "../walk/full-brief.ts";
+import { writeFactoryFile } from "#record/config/read.ts";
+import { prepareFactorySettings } from "#record/config/factory-settings.ts";
+import { applyConfigChange } from "../record/config-apply.ts";
 
 // Equal means equal in EVERY field the record holds (r14: the note, the target and the admission decisions too) — compared as canonical JSON, so key order never matters.
 /** A move's identity for `repeat` / `key-conflict`: every field the record holds, with a note taken as its DIGEST — so a move whose feature was archived (its note text gone, its digest kept) still repeats. */
@@ -19,11 +22,12 @@ const identity = (m: Move): unknown => {
 const sameMove = (a: Move, b: Move): boolean => canonicalJson(identity(a)) === canonicalJson(identity(b));
 
 const FIX_ROUNDS = [0, 1, 2, 3];
-const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds"];
+const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds", "factorySettings"];
+const FACTORY_SETTINGS_KEYS = ["profile", "egress", "budget", "tierOverrides"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The r14 fields of a move, judged against the gate's STORED document (never against the walk's memory). Returns the refusal detail, or `null` when they are fine. */
-function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined): string | null {
+function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined, factoryId: string): string | null {
   if (move.note !== undefined && typeof move.note !== "string") return "the note is a string";
   if (move.target !== undefined && typeof move.target !== "string") return "the target is a gate key, @build or roadmap";
   const needsNote = g.noteRequired ?? [];
@@ -47,6 +51,14 @@ function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined):
       const conditional = (flow?.gates ?? []).filter((x) => x.appliesWhen).map((x) => x.key as string);
       const bad = (a.require as string[]).find((k) => !conditional.includes(k));
       if (bad !== undefined) return `"${bad}" is not a gate a person can require (only the conditional gates: ${conditional.join(", ")})`;
+    }
+    if (a.factorySettings !== undefined) {
+      if (!isObj(a.factorySettings)) return "factorySettings is an object";
+      const extraFs = Object.keys(a.factorySettings).filter((k) => !FACTORY_SETTINGS_KEYS.includes(k));
+      if (extraFs.length) return `factorySettings has no field ${extraFs.join(", ")} (allowed: ${FACTORY_SETTINGS_KEYS.join(", ")})`;
+      if (configDir === undefined) return "factorySettings cannot be checked: no kiln.config/ directory is configured";
+      const prepared = prepareFactorySettings(configDir, factoryId, a.factorySettings);
+      if (!prepared.ok) return `factorySettings would fail "kiln check config": ${prepared.detail}`;
     }
   }
   return null;
@@ -83,7 +95,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // through moveOptions()'s own enumeration, which only ever lists the closed MOVE_KINDS set) so an arbitrary string that is not even a move kind at all is refused exactly as it always was.
     if (!g.vocabulary.includes(move.kind)) return refused("invalid-move", { detail: `"${move.kind}" is not a move of this gate (allowed: ${g.vocabulary.join(", ")})` });
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
-    const extras = judgeExtras(g, move, s.configDir);
+    const extras = judgeExtras(g, move, s.configDir, s.factoryId);
     if (extras) return refused("invalid-move", { detail: extras });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
@@ -121,6 +133,20 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
       if (typeof result === "object") return refused("store-error", { detail: result.error });
       if (result === "committed") {
         const stored = (await s.store.snapshot<MoveDocData>("kiln.move", gateId))?.record;
+        // r33 (data-model.md §3, research.md R2): the move record now exists — `admit.factorySettings`'s own
+        // write and `config.changed` commit happen AFTER, never before, so a refusal never leaves an orphaned
+        // file change with no move to justify it. `judgeExtras` already ran this SAME check moments ago
+        // (ahead of the retry loop above) and it passed; re-running it fresh here, rather than reusing that
+        // result, catches the vanishingly rare case where `factories/<factoryId>.yaml` itself changed in
+        // between — if THAT still fails, the move has already committed (a true fact) and cannot be undone,
+        // so this throws, caught by `decide()`'s own wrapper below as a `store-error` naming the real cause.
+        if (move.admit?.factorySettings) {
+          const prepared = prepareFactorySettings(s.configDir, s.factoryId, move.admit.factorySettings);
+          if (!prepared.ok) throw new Error(`factorySettings committed on the move but failed to apply: ${prepared.detail}`);
+          writeFactoryFile(s.configDir, s.factoryId, prepared.file);
+          const applied = await applyConfigChange(s.storeDir, s.configDir, move.decidedBy);
+          if ("refused" in applied) throw new Error(`factorySettings committed on the move but "kiln check config --apply" refused it: ${applied.refused.map((r) => `${r.code}: ${r.detail}`).join("; ")}`);
+        }
         return { status: "committed", record: plain(stored as MoveRecord) };
       }
       how = "raced"; // "lost": a record appeared; judge against it

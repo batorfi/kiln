@@ -26,9 +26,7 @@ const INTERFACE_WORK = {
   labels: ["ui"],
 } as const satisfies AppliesWhen;
 
-export const v2: FlowDefinition = {
-  version: "v2",
-  gates: [
+const gates: GateDefinition[] = [
     g({
       key: "gate0", name: "Roadmap gate", phase: "program",
       question: "Which feature next, in what order — and how does this factory run?",
@@ -43,13 +41,13 @@ export const v2: FlowDefinition = {
     }),
     g({
       key: "2-architecture", name: "Architecture", phase: "contract", question: "Is this the right structure?",
-      moves: ["approve", "revise", "reject"], judge: "architecture-critic",
+      moves: ["approve", "revise", "reject"], judge: "architecture-critic", author: "architecture-designer",
       rules: { approve: APPROVE, revise: REVISE, reject: reject() }, triage: "skippable", delegable: "never",
     }),
     g({
       key: "2a-experience", name: "Experience design", phase: "contract",
       question: "Is this the right experience for these users and journeys, within the charter?",
-      moves: ["approve", "revise", "reject"], judge: "design-critic",
+      moves: ["approve", "revise", "reject"], judge: "design-critic", author: "ux-designer",
       appliesWhen: { ...INTERFACE_WORK, journeys: "any" },
       rules: { approve: APPROVE, revise: REVISE, reject: reject() }, delegable: "never",
     }),
@@ -70,20 +68,20 @@ export const v2: FlowDefinition = {
     // The reviewer judges, never authors: revise sends the findings to the workers; restart rebuilds from the restorable commit.
     g({
       key: "6-review", name: "Code review", phase: "build-and-prove",
-      question: "Is the code right, measured against the specification?", moves: ["approve", "revise", "restart"], judge: "code-reviewer",
+      question: "Is the code right, measured against the specification?", moves: ["approve", "revise", "restart"], judge: "code-reviewer", author: "worker",
       rules: { approve: APPROVE, revise: REVISE_TO_WORKERS, restart: RESTART }, delegable: "default",
     }),
     g({
       key: "6a-ui-review", name: "UI review", phase: "build-and-prove",
       question: "Does the built interface match the approved experience, and is it accessible and consistent?",
-      moves: ["approve", "revise", "restart"], judge: "ui-reviewer", check: "ui-checker",
+      moves: ["approve", "revise", "restart"], judge: "ui-reviewer", author: "worker", check: "ui-checker",
       appliesWhen: { ...INTERFACE_WORK, diff: ["ui_files_changed", "tokens_changed", "routes_changed"] },
       rules: { approve: APPROVE, revise: REVISE_TO_WORKERS, restart: RESTART }, delegable: "never",
     }),
     // A reject auto-mitigates up to the cap (default 2, set 0–3 at the Roadmap gate), then a person waits.
     g({
       key: "7-verification", name: "Verification", phase: "build-and-prove", question: "Does it actually work as specified?",
-      moves: ["approve", "reject"], automatic: ["mitigate"], judge: "verifier", mitigationCap: { default: 2, min: 0, max: 3 },
+      moves: ["approve", "reject"], automatic: ["mitigate"], judge: "verifier", author: "worker", mitigationCap: { default: 2, min: 0, max: 3 },
       // A person's reject with no target sends the work back to the code itself (the-flow.md §6, §11 P1); the automatic `mitigate` is the factory's, never a person's.
       rules: { approve: APPROVE, reject: reject({ default: "@build" }), mitigate: { note: "optional", leads: "same-gate" } }, delegable: "default",
     }),
@@ -96,7 +94,15 @@ export const v2: FlowDefinition = {
       key: "9-pr", name: "Merge", phase: "release", question: "Do we ship it?", moves: ["approve", "reject"],
       rules: { approve: APPROVE, reject: reject({ roadmap: true }) }, delegable: "explicit",
     }),
-  ],
+];
+
+// r33 (T024): derived from `gates` above, never hand-duplicated — each judged gate's own `author` field, by
+// its `judge`'s name.
+const judgeAuthors: Record<string, string> = Object.fromEntries(gates.filter((g) => g.judge && g.author).map((g) => [g.judge as string, g.author as string]));
+
+export const v2: FlowDefinition = {
+  version: "v2",
+  gates,
   roster: {
     version: "v2",
     judges: ["architecture-critic", "design-critic", "code-reviewer", "ui-reviewer", "verifier"],
@@ -104,5 +110,6 @@ export const v2: FlowDefinition = {
       "researcher", "concept-writer", "architecture-designer", "adr-maker", "ux-designer", "worker", "techwriter",
       "docs-synthesizer", "pr-writer", "feature-size-triage",
     ],
+    judgeAuthors,
   },
 };

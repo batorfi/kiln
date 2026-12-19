@@ -16,9 +16,10 @@ import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { withTierTimeout } from "#lane/timeout.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { createOllamaProvider, modelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
-import { bindConversationRole, currentConfig, TierPolicyError, toolsFor } from "./config-roster.ts";
+import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
+import type { FactoryFile } from "#record/config/read.ts";
+import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
+import { bindConversationRole, currentConfig, isJudge, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
@@ -74,6 +75,21 @@ export interface TurnInput {
    * CLOSED (nothing is allowed) rather than open — a caller that forgets to compute one refuses every read
    * rather than silently granting unrestricted access. */
   judgeContextAllowlist?: ReadonlySet<string>;
+  /** r33 (T027/T028, data-model.md §3/§7): which `factories/<name>.yaml` this unit runs under — needed only
+   * to look up that factory's own `egress.rules` for `checkEgress` below; absent means "no named factory"
+   * (the SAME implicit-single-local-only-factory convention `check.ts`'s own `checkLocality` uses), under
+   * which a non-local binding is already refused at config-check time, so `checkEgress` is never actually
+   * reached for one in practice. Computed by whoever schedules the unit (durable's own `services.factoryId`,
+   * r33 US2) — `workers` never computes it itself, the SAME discipline `judgeContextAllowlist` documents. */
+  factoryId?: string;
+  /** r33 (T032, data-model.md §8): the roadmap row this unit belongs to — needed, alongside `factoryId`, to
+   * scope `model.request-settled`'s own durable spend projection (§9) per factory AND per row independently.
+   * Computed by whoever schedules the unit; absent means "no spend recorded for this request" (the SAME
+   * "absent degrades to never acting" discipline every other optional field here documents for itself) —
+   * `durable/src/tasks/unit.ts`'s own `UnitSpec` carries no row concept today (confirmed: only `walk.ts`'s own
+   * row-level orchestration knows it), so this stays unpopulated in production until that's wired, a SEPARATE,
+   * larger change this row's own task list never names. */
+  row?: string;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -89,6 +105,29 @@ export interface HealthApi {
    * ceiling (FR-020/021), raising its own health signal once reached — `workers` itself tracks no running
    * total and reads no budget configuration. */
   reportRemoteJudgeRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; cost: number; mismatch: boolean }): void;
+  /** r33 (T029, data-model.md §7, research.md R8): a `checkEgress` block — fire-and-forget, the SAME "absent
+   * degrades to never acting" discipline every other optional port here documents for itself. The real
+   * implementation (server-side, `raiseSignal`) is what later makes this visible in Needs You (US6, research.md
+   * R8); `workers` itself never reads or writes a signal store directly. */
+  reportEgressBlocked?(details: { role: string; reason: string }): void;
+  /** r33 (T032, data-model.md §8, research.md R6): EVERY model request's own recording — local, private, or
+   * remote, judge or not — generalizing `reportRemoteJudgeRequest`'s own narrower, remote-judge-only call
+   * above (kept, unchanged, alongside this one: two independent reporting mechanisms, never merged, so r45's
+   * own existing global remote-judge budget/mismatch behavior is untouched). Fire-and-forget; the real
+   * implementation (server-side) commits a durable `model.request-settled` event and checks it against the
+   * factory's own per-factory/per-row budget ceilings (§9), raising its own health signal once either is
+   * reached. Only called when `factoryId`/`row` are both known (absent means "nothing to scope this to" —
+   * never a malformed, unscoped commit). */
+  recordModelRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; locality: "local" | "private" | "remote"; factory: string; row: string; tokens: { input: number; output: number }; costUsd: number; mismatch: boolean }): void;
+  /** r33 (T035, data-model.md §10, research.md R7): fired exactly once when a non-judge role's primary
+   * request fails and a configured fallback is retried instead — never for a judge (unreachable by
+   * construction, gated before this is ever looked up). Fire-and-forget, the same discipline as every other
+   * optional port here. */
+  reportModelFallback?(record: { role: string; fromTier: string; toTier: string; fromModel: string; toModel: string; reason: string }): void;
+  /** r33 (T036, research.md R8): a non-judge role's request failed with no fallback configured (or the
+   * fallback itself also failed) — visible in Needs You as "worth knowing" (research.md R8's third new
+   * condition), never blocking by itself (the uncaught error already fails this one step, unchanged). */
+  reportModelUnreachable?(details: { role: string; model: string; reason: string }): void;
 }
 
 /** r16 T024, research R5: the structured, pure-data form of what a resumed conversation is told. `null` exactly when there is nothing to report (spec Edge Cases: "no interruption notice is needed or given"). */
@@ -172,6 +211,52 @@ function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
   return { piProviderId: provider.type, vendorModelId: primary.modelId };
 }
 
+interface PrivateBinding {
+  endpoint: string;
+  credentials: string;
+  contextWindow: number;
+}
+
+/** r33 (T014/T026, data-model.md §1, research.md R1): the `private`-locality counterpart to
+ * `resolveRemoteBinding` above — a model entry bound through the SINGULAR `provider` field (the same shape
+ * Ollama uses, never `providers`) naming a `type: "openai-compatible"` provider. Like that function, absence
+ * (no such entry, no loaded roster, or a `provider` of any other type — including Ollama's own `"ollama"`)
+ * is "nothing to resolve here", never a refusal; the Ollama branch in `callModel` stays the fallback. */
+function resolvePrivateBinding(modelId: string): PrivateBinding | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const entry = config.models.get(modelId);
+  if (!entry || typeof entry.provider !== "string") return undefined;
+  const provider = config.providers.get(entry.provider);
+  if (!provider || provider.type !== "openai-compatible") return undefined;
+  if (typeof provider.endpoint !== "string" || typeof provider.credentials !== "string") return undefined;
+  const contextWindow = entry.capabilities?.contextWindow;
+  if (typeof contextWindow !== "number") return undefined;
+  return { endpoint: provider.endpoint, credentials: provider.credentials, contextWindow };
+}
+
+/** r33 (T035, data-model.md §5/§10, research.md R7): `tiers.yaml`'s own `fallbacks` map (role name → a
+ * DIFFERENT tier name) resolved to an actual model id — `undefined` when the role has no fallback configured
+ * at all, or when `checkConfig` was never run (the SAME fail-safe `resolveRemoteBinding`/`resolvePrivateBinding`
+ * already use). A judge role is never looked up here at all (the call site gates on `!isJudge` first). */
+function resolveFallbackModel(role: string): { tier: string; modelId: string } | undefined {
+  let config: ReturnType<typeof currentConfig>;
+  try {
+    config = currentConfig();
+  } catch {
+    return undefined;
+  }
+  const tier = config.fallbacks[role];
+  if (typeof tier !== "string") return undefined;
+  const model = [...config.models.values()].find((m) => m.tier === tier);
+  if (!model || typeof model.id !== "string") return undefined;
+  return { tier, modelId: model.id };
+}
+
 function isToolCall(c: AssistantMessage["content"][number]): c is ToolCall {
   return (c as ToolCall).type === "toolCall";
 }
@@ -236,6 +321,88 @@ async function readFileForRemoteJudge(
     return { content: `judge-context egress refused: "${abs}" appears to contain secret material (${match.pattern}) — withheld, never partially returned (FR-012)`, isError: true };
   }
   return result;
+}
+
+export class EgressBlockedError extends Error {
+  override name = "EgressBlockedError";
+}
+
+type EgressCategory = "diff" | "spec" | "design" | "path-pattern" | "source";
+interface EgressRuleShape {
+  category?: unknown;
+  pattern?: unknown;
+  locality?: unknown;
+  allow?: unknown;
+  redact?: unknown;
+}
+
+/** r33 (T027, research.md R5): a best-effort structural sniff of the content itself — `callModel`'s own
+ * request content is the WHOLE accumulated message history (`buildMessages`), not a single file, so there is
+ * no PATH to classify by the way the judge's own allowlist does (diff/spec/design/touched-files, all path-
+ * based). "diff" is the one category with a reliably-recognizable shape (unified-diff markers); "spec"/
+ * "design" key off this program's OWN spec-kit document conventions (spec.md's `## Functional Requirements`/
+ * `## User Scenarios`; data-model.md's/research.md's own `## Data Model`/`## Research`); anything else is
+ * "source", the catch-all. "path-pattern" is never auto-detected here — it is the escape hatch for a factory
+ * that needs a more precise match, checked (below) as a regex against this SAME content directly. */
+function categorizeEgressContent(content: string): EgressCategory {
+  if (/^diff --git |^@@ -/m.test(content)) return "diff";
+  if (/^##\s+(Functional Requirements|User Scenarios)/m.test(content)) return "spec";
+  if (/^##\s+(Data Model|Research)/m.test(content)) return "design";
+  return "source";
+}
+
+function egressRuleMatches(rule: EgressRuleShape, category: EgressCategory, content: string, locality: "private" | "remote"): boolean {
+  if (rule.locality !== "any" && rule.locality !== locality) return false;
+  if (rule.category === "path-pattern") return typeof rule.pattern === "string" && new RegExp(rule.pattern).test(content);
+  return rule.category === category;
+}
+
+/** Replaces exactly the ONE line `findSecretLike` matched — never the whole content — with a placeholder;
+ * the rest of the content is unchanged, so a redacted send still carries everything else a role's work needs. */
+function redactLine(content: string, match: SecretMatch): string {
+  const lines = content.split(/\r?\n/);
+  lines[match.line - 1] = `[redacted by factory egress policy: ${match.pattern}]`;
+  return lines.join("\n");
+}
+
+/** Flattens a request's own system prompt + message history into ONE string for `checkEgress`/`findSecretLike`
+ * to scan — every message's own `content`, textual pieces only (a tool call's own arguments/a thinking block
+ * carry nothing a secret scan or a category sniff needs; `findSecretLike`'s own existing judge-context call
+ * site makes the SAME choice, scanning a tool RESULT's text content alone). */
+function flattenRequestContent(systemPrompt: string, messages: Message[]): string {
+  const textOf = (c: string | ReadonlyArray<{ type: string; text?: string }>): string => (typeof c === "string" ? c : c.filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
+  return [systemPrompt, ...messages.map((m) => textOf(m.content as string | ReadonlyArray<{ type: string; text?: string }>))].join("\n");
+}
+
+/** r33 (T027/T028, data-model.md §7, research.md R5): the new, general per-factory egress check, run for
+ * EVERY role's outgoing request whose resolved locality is `private`/`remote` (T028) — in ADDITION to, never
+ * instead of, `readFileForRemoteJudge` above, a remote judge's own existing, narrower default, which still
+ * runs FIRST and unconditionally and stays a FLOOR this broader, factory-wide check can only narrow further,
+ * never widen past (FR-035): even a factory whose `egress.rules` would allow a category a judge's own
+ * allowlist already refused still has that read refused — the two checks are independent, both must pass.
+ *
+ * An unmatched category, or a matched rule with `allow: false`, blocks the request OUTRIGHT (`EgressBlockedError`,
+ * never a silently trimmed send, FR-032). `findSecretLike`'s existing scanner then runs regardless of the
+ * matched rule: a secret-shaped match is withheld unless that SAME rule explicitly names `redact: true`, in
+ * which case only the ONE matched line is replaced (never the whole request) and the (otherwise unchanged)
+ * content is sent — a secret-shaped match is therefore NEVER silently redacted by default; redaction is an
+ * explicit, per-rule, per-category opt-in. */
+export function checkEgress(opts: { role: string; content: string; locality: "private" | "remote"; factory: FactoryFile | undefined }): string {
+  const egress = opts.factory?.egress as { rules?: unknown } | undefined;
+  const rules = Array.isArray(egress?.rules) ? (egress!.rules as EgressRuleShape[]) : [];
+  const category = categorizeEgressContent(opts.content);
+  const rule = rules.find((r) => egressRuleMatches(r, category, opts.content, opts.locality));
+  if (!rule || rule.allow !== true) {
+    throw new EgressBlockedError(
+      `egress.blocked: role "${opts.role}"'s request (category "${category}") to locality "${opts.locality}" ${rule ? "matches a rule that does not allow it" : "matches no declared egress rule"} — nothing leaves the machine except what the factory's own policy allows (FR-032)`,
+    );
+  }
+  const match = findSecretLike(opts.content);
+  if (match) {
+    if (rule.redact === true) return redactLine(opts.content, match);
+    throw new EgressBlockedError(`egress.blocked: role "${opts.role}"'s request to locality "${opts.locality}" contains secret-shaped content (${match.pattern}, line ${match.line}) — withheld, never redacted-and-sent, under this rule (no "redact: true")`);
+  }
+  return opts.content;
 }
 
 /**
@@ -341,6 +508,14 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   try {
     for (const provider of currentConfig().providers.values()) {
       if (provider.type === "anthropic" || provider.type === "openrouter") models.setProvider(remoteProviderFor(provider.type));
+      // r33 (T014/T026): registered under the one fixed `PRIVATE_PROVIDER_ID` (provider.ts) — a SECOND
+      // `openai-compatible` provider in the same workshop would have its credential-resolution closure
+      // overwritten by whichever is registered last (`setProvider` upserts by id); a narrow, documented
+      // limitation, not a silent one, parallel to `resolveRemoteBinding`'s own "only providers[0] dispatches
+      // automatically" — no fixture or test configures two private providers today.
+      else if (provider.type === "openai-compatible" && typeof provider.endpoint === "string" && typeof provider.credentials === "string") {
+        models.setProvider(createPrivateProvider({ endpoint: provider.endpoint, credentials: provider.credentials }));
+      }
     }
   } catch {
     // no config roster loaded — local-only, today's behavior.
@@ -348,8 +523,18 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
-  async function callModel(input: TurnInput, timeoutMs: number, systemPrompt: string, requestId: string, messages: Message[], tools: Tool[]): Promise<AssistantMessage> {
+  async function callModel(
+    input: TurnInput,
+    timeoutMs: number,
+    systemPrompt: string,
+    requestId: string,
+    messages: Message[],
+    tools: Tool[],
+    tier: string,
+    isFallbackAttempt = false,
+  ): Promise<AssistantMessage> {
     const remote = resolveRemoteBinding(input.model);
+    const privateBinding = remote ? undefined : resolvePrivateBinding(input.model);
     let model: Model<Api>;
     if (remote) {
       // r45 (research.md R1/R5): no readiness probe here at all — a remote model is not a local VRAM
@@ -364,6 +549,12 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         );
       }
       model = found;
+    } else if (privateBinding) {
+      // r33 (T014/T026): a self-hosted `openai-compatible` endpoint has no vendor catalog (same reason Ollama's
+      // own branch below constructs a `Model` directly, never through `models.getModel`) and is, like `remote`
+      // above, not a local VRAM resource a residency probe applies to — its last recorded capability (`kiln
+      // check model`, the SAME offline-trusted mechanism `remote` relies on) is all there is to go on.
+      model = privateModelFor(input.model, { endpoint: privateBinding.endpoint, contextWindow: privateBinding.contextWindow });
     } else {
       // T033: probed fresh, this call, from whatever is ACTUALLY installed right now — never a value kept from an
       // earlier probe or an earlier round of this same conversation. A model removed or downgraded between two
@@ -384,29 +575,90 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         if (tools.length > 0) requireCapability(model as Model<"openai-completions">, "toolCalling", readiness);
       }
     }
+    // r33 (T028, data-model.md §7, research.md R5): checked for EVERY role whose resolved locality for THIS
+    // request is non-local — in ADDITION to, never instead of, `readFileForRemoteJudge`'s own judge-only,
+    // tool-execution-time check above (already applied, by the time this runs, to any `read-file` result a
+    // remote judge's own context carries). A block here throws before `complete()` is ever called — no partial
+    // send, exactly like that narrower check already guarantees for a judge.
+    const locality: "private" | "remote" | undefined = remote ? "remote" : privateBinding ? "private" : undefined;
+    if (locality) {
+      const factory = currentConfig().factories.get(input.factoryId ?? "");
+      try {
+        checkEgress({ role: input.role, content: flattenRequestContent(systemPrompt, messages), locality, factory });
+      } catch (e) {
+        if (e instanceof EgressBlockedError) config.health?.reportEgressBlocked?.({ role: input.role, reason: e.message });
+        throw e;
+      }
+    }
     const context: Context = { systemPrompt, messages, tools };
-    const reply = await config.kilnProvider.requestThroughLane({
-      step: input.unit,
-      model: input.model,
-      signal: input.signal,
-      cause: `task:${input.unit}`,
-      // R6/FR-006-008: the generation races the role's tier timeout, composed with the caller's own signal (a factory
-      // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
-      // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
-      // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
-      call: () =>
-        withTierTimeout(timeoutMs, input.signal, async (signal) => {
-          try {
-            return await complete(model, context, { signal, metadata: { requestId } });
-          } catch (e) {
-            // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
-            // step, named why, through the existing uncaught-error path — never a fallback, never a retry
-            // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
-            if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
-            throw e;
-          }
-        }),
-    });
+    let reply: AssistantMessage;
+    try {
+      reply = await config.kilnProvider.requestThroughLane({
+        step: input.unit,
+        model: input.model,
+        signal: input.signal,
+        cause: `task:${input.unit}`,
+        // R6/FR-006-008: the generation races the role's tier timeout, composed with the caller's own signal (a factory
+        // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
+        // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
+        // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
+        call: () =>
+          withTierTimeout(timeoutMs, input.signal, async (signal) => {
+            try {
+              return await complete(model, context, { signal, metadata: { requestId } });
+            } catch (e) {
+              // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
+              // step, named why, through the existing uncaught-error path — never a fallback, never a retry
+              // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
+              if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+              throw e;
+            }
+          }),
+      });
+    } catch (e) {
+      // r33 (T035, data-model.md §10, research.md R7): fallback-as-policy for a non-judge role only — gated
+      // on role KIND before any fallback lookup even runs (never a runtime guard inside the lookup itself,
+      // which a future caller could forget to check), so a judge is unreachable here BY CONSTRUCTION,
+      // reaching the SAME RemoteJudgeUnreachableError/throw path above unchanged. "Retry once": a fallback
+      // attempt itself never falls back again (`isFallbackAttempt` below).
+      if (!isFallbackAttempt && !isJudge(input.role, flows.v2.roster)) {
+        const fallback = resolveFallbackModel(input.role);
+        if (fallback) {
+          config.health?.reportModelFallback?.({
+            role: input.role,
+            fromTier: tier,
+            toTier: fallback.tier,
+            fromModel: input.model,
+            toModel: fallback.modelId,
+            reason: e instanceof Error ? e.message : String(e),
+          });
+          return callModel({ ...input, model: fallback.modelId }, timeoutMs, systemPrompt, requestId, messages, tools, tier, true);
+        }
+      }
+      if (!isJudge(input.role, flows.v2.roster)) {
+        config.health?.reportModelUnreachable?.({ role: input.role, model: input.model, reason: e instanceof Error ? e.message : String(e) });
+      }
+      throw e;
+    }
+    // r33 (T032, data-model.md §8, research.md R6): EVERY request is recorded — local, private, or remote,
+    // judge or not — generalizing r45's own narrower, remote-judge-only recording just below, which stays
+    // unchanged alongside this one (two independent mechanisms, never merged).
+    if (input.factoryId !== undefined && input.row !== undefined) {
+      const locality: "local" | "private" | "remote" = remote ? "remote" : privateBinding ? "private" : "local";
+      const servedModelForRecord = reply.responseModel ?? reply.model;
+      config.health?.recordModelRequest?.({
+        role: input.role,
+        requestedModel: input.model,
+        servedModel: servedModelForRecord,
+        provider: reply.provider,
+        locality,
+        factory: input.factoryId,
+        row: input.row,
+        tokens: { input: reply.usage.input, output: reply.usage.output },
+        costUsd: locality === "local" ? 0 : reply.usage.cost.total,
+        mismatch: remote ? servedModelForRecord !== remote.vendorModelId : false,
+      });
+    }
     if (remote) {
       // r45 (data-model.md §5/§6, research.md R8, FR-030/031): every remote judge request is recorded —
       // requested/served model, provider, cost — and a served-model mismatch is reported as a broken
@@ -494,7 +746,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const steer = await input.steerNext?.();
       if (steer) messages.push({ role: "user", content: steer, timestamp: Date.now() });
       const requestId = requestIdFor(input.unit, input.checkpoint.done, round);
-      const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools);
+      const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
       const calls = reply.content.filter(isToolCall);
       if (calls.length === 0) {
         const text = reply.content.filter((c) => "text" in c).map((c) => (c as { text: string }).text).join("");

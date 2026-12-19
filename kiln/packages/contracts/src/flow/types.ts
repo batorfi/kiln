@@ -47,6 +47,17 @@ export interface GateDefinition {
   automatic?: readonly MoveKind[];
   /** The judge role for this gate, if any. */
   judge?: string;
+  /** r33 (T024, data-model.md §6/§7, research.md R3): the producer role this gate's `judge` reviews — the fact
+   * cross-family judging needs ("a judge's own model family must differ from its gate's author's"). Present
+   * only alongside `judge`. For 6-review/6a-ui-review/7-verification this is a grounded, already-observable
+   * fact (their own REVISE rule is literally named `REVISE_TO_WORKERS`, and `walk/input.ts`'s `script.real`
+   * test wiring always binds "author" to role "worker" at every gate it reaches) — "worker" for all three.
+   * For 2-architecture/2a-experience this names `producers`' own listed candidate (architecture-designer,
+   * ux-designer) by the same contract-phase reasoning, though neither role is wired into any real fixture yet
+   * (roster.producers' own comment: "informational until roles become files") — a judge at one of these two
+   * gates is checked only once some future config actually binds that role; until then there is nothing to
+   * compare against, so the check has nothing to refuse (never silently treated as a pass either). */
+  author?: string;
   /** Verification only: automatic fix rounds before the gate opens for a person. */
   mitigationCap?: { default: number; min: number; max: number };
   /** Absent = built-in. `added` is r26's: the check refuses arming on it and follows `after` for cycles. */
@@ -72,6 +83,10 @@ export interface RoleRoster {
   judges: readonly string[];
   /** Known producer roles (informational until roles become files). */
   producers: readonly string[];
+  /** r33 (T024): judge role name → that judge's own gate's `author` role name, for every gate that declares
+   * both — derived from `gates` by whoever builds this `RoleRoster` (v2.ts's own `flowOf`), never hand-kept
+   * separately twice. Absent (or missing an entry) on a flow with no such gates (v1) or no author named yet. */
+  judgeAuthors?: Readonly<Record<string, string>>;
 }
 
 export interface FlowDefinition {

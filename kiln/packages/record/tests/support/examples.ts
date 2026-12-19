@@ -50,6 +50,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap-gate.decided": { decision: "approve", by: "human@batorfi", rowsDigest: D64 },
   "record.unknown": { originalType: "something.else", digest: D64 },
   "model.checked": { modelId: "gemma4:12b", provider: "ollama-local", version: `sha256:${D64}`, capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 } },
+  "model.request-settled": { role: "worker", requestedModel: "gemma4:12b", servedModel: "gemma4:12b", provider: "ollama-local", locality: "local", factory: "billing", row: "r61", tokens: { input: 1200, output: 340 }, costUsd: 0, mismatch: false },
+  "model.fallback": { role: "worker", fromTier: "standard", toTier: "cheap", fromModel: "gemma4:12b", toModel: "gemma4:4b", reason: "budget-reached" },
   "config.changed": { file: "tiers.yaml", afterRef: `config-blob:${D64}`, afterDigest: D64 },
   "agent.version-changed": { role: "worker", fromVersion: 1, toVersion: 2, afterRef: `config-blob:${D64}`, afterDigest: D64 },
   "agent.try-run": { gate: "threat-model", roleVersions: { "security-critic": 2 }, factoryId: "f1", feature: "r26-x", briefRef: `config-blob:${D64}`, briefDigest: D64 },

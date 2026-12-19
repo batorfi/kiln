@@ -1,3 +1,4 @@
 type: ollama
 endpoint: http://example.com:11434
 residency: managed-by-kiln
+locality: local

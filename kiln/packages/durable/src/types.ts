@@ -65,6 +65,11 @@ export interface Admit {
   overrideTriage?: boolean;
   /** Verification's automatic fix rounds, 0–3 (GATE-6). Absent = the flow's default. */
   fixRounds?: 0 | 1 | 2 | 3;
+  /** r33 (data-model.md §3, research.md R2): the factory's own profile/egress/budget/tierOverrides, fixed at
+   * admission — written into `kiln.config/factories/<name>.yaml` and checked before the move itself commits
+   * (move.ts's own `applyFactorySettings`), never after. Each field's own shape is `record`'s to validate
+   * (`durable` only carries it through); `unknown` here, same discipline `require`'s own `GateKey[]` aside. */
+  factorySettings?: { profile?: unknown; egress?: unknown; budget?: unknown; tierOverrides?: unknown };
 }
 export interface Move {
   kind: MoveKind;
@@ -248,6 +253,11 @@ export interface TurnInput {
    * its own declared set (an unnecessary read is never made).
    */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r33 (T032, data-model.md §3/§7): mirrors `workers`'s own `TurnInput.factoryId`, structurally — which
+   * `factories/<name>.yaml` this unit runs under, needed for `checkEgress`'s own factory lookup and
+   * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
+   * (already unconditionally populated) here. */
+  factoryId?: string;
 }
 /**
  * `"continue"` is declared now but not yet exercised: nothing before T023 gives a turn's checkpoint anywhere to record

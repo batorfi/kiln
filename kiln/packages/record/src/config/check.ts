@@ -4,10 +4,10 @@
 // command, Phase 7) only runs when this returns ok: true.
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { readConfig, ConfigParseError, type ParsedConfig } from "./read.ts";
+import { readConfig, ConfigParseError, type ParsedConfig, type FactoryFile } from "./read.ts";
 import { validateShape, type Fault } from "./schema.ts";
-import { checkJudgeTier, type FlowRoster } from "./judge-tier.ts";
-import { localityOf } from "./locality.ts";
+import { checkJudgeTier, checkCrossFamilyJudging, type FlowRoster } from "./judge-tier.ts";
+import { modelLocalityOf } from "./locality.ts";
 import { findSecretLike } from "./secrets.ts";
 
 export interface CheckResult {
@@ -47,24 +47,33 @@ function checkSecrets(dir: string, faults: Fault[]): number {
   return files.length;
 }
 
-/** FR-023: a tiers.yaml binding that resolves to a remote model, under this workshop's local-only policy
- * (constitution VIII's own default — no per-workshop policy toggle exists to build this row).
- *
- * r45 (data-model.md §3, FR-001/003): a model entry's own `providers` list (checked independently by
- * `checkModel`/`checkRemotePinning` in schema.ts) is now ALSO a remote signal, alongside Ollama's existing
- * `:cloud`/`-cloud` tag convention — and a role bound to such an entry is exempted from this refusal ONLY when
- * that role's own `kind` is `"judge"`. Every other role kind (work/planner/keeper/researcher) keeps today's
- * unconditional refusal, even for a `providers`-bearing entry — this function does not itself re-check pinning
- * validity; a judge bound to a malformed remote entry is already caught by `checkRemotePinning` separately. */
+/** r33 (T023, data-model.md §6, research.md R4): REWRITTEN around a factory's own PROFILE, not a role-kind
+ * carve-out — r45's own judge-only exception is gone (a judge gets no special treatment here at all now).
+ * Runs once per NAMED factory in `parsed.factories`; a tree with none at all is checked as ONE implicit
+ * `local-only` factory (today's every existing fixture, unchanged). For `local-only` (absent, or explicit),
+ * ANY role resolving `private`/`remote` is refused UNCONDITIONALLY, including a judge (FR-013) — strictly
+ * stronger than r45's own incidental guarantee, since that one only ever worked by ABSENCE of a profile
+ * concept, never by a real policy fact. For `hybrid`/`remote-first`, nothing is refused HERE at all — whether
+ * a given role's own request may actually go there is US4's own request-content-level egress check (§7), run
+ * at dispatch time, never duplicated statically in this config-time pass (T023's own words). A factory's own
+ * `tierOverrides` (schema.ts's `checkFactory` already validates their shape) are applied before resolving —
+ * the SAME effective binding routing/dispatch will actually use. */
 function checkLocality(parsed: ParsedConfig, faults: Fault[]): void {
-  for (const [role, tier] of Object.entries(parsed.tiers)) {
-    const model = [...parsed.models.values()].find((m) => m.tier === tier);
-    if (!model || typeof model.id !== "string") continue;
-    const remote = model.providers !== undefined || localityOf(model.id) === "remote";
-    if (!remote) continue;
-    const isJudge = parsed.roles.get(role)?.kind === "judge";
-    if (!isJudge) {
-      faults.push({ code: "locality-remote-under-local-only", file: parsed.modelsFile, detail: `${parsed.modelsFile}: role "${role}" resolves to model "${model.id}", which is remote — refused under local-only policy (judge roles may be bound remote, per FR-001; "${role}" is not a judge)` });
+  const factoryEntries: [string | undefined, FactoryFile | undefined][] = parsed.factories.size > 0 ? [...parsed.factories.entries()] : [[undefined, undefined]];
+  for (const [factoryName, factory] of factoryEntries) {
+    const profile = factory?.profile === undefined ? "local-only" : factory.profile;
+    if (profile !== "local-only") continue;
+    const overrides = factory?.tierOverrides;
+    const overrideOf = (role: string): unknown => (overrides && typeof overrides === "object" && !Array.isArray(overrides) ? (overrides as Record<string, unknown>)[role] : undefined);
+    for (const role of Object.keys(parsed.tiers)) {
+      const tier = overrideOf(role) ?? parsed.tiers[role];
+      if (typeof tier !== "string") continue;
+      const model = [...parsed.models.values()].find((m) => m.tier === tier);
+      if (!model || typeof model.id !== "string") continue;
+      const locality = modelLocalityOf(parsed, model);
+      if (locality === undefined || locality === "local") continue;
+      const where = factoryName ? `factory "${factoryName}"` : "this workshop (no factories/ directory at all — local-only, the default)";
+      faults.push({ code: "locality-remote-under-local-only", file: parsed.modelsFile, detail: `${parsed.modelsFile}: role "${role}" resolves to model "${model.id}", which is ${locality} — refused under ${where}'s local-only policy, unconditionally (FR-013; a profile of "hybrid" or "remote-first" would allow it, subject to the egress check)` });
     }
   }
 }
@@ -87,6 +96,7 @@ export function checkConfig(dir: string, flowRoster: FlowRoster): CheckConfigRes
 
   failures.push(...validateShape(parsed));
   failures.push(...checkJudgeTier(parsed, flowRoster));
+  failures.push(...checkCrossFamilyJudging(parsed, flowRoster));
   checkLocality(parsed, failures);
   const scanned = checkSecrets(dir, failures);
 
