@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { kiln } from "./support/kiln.ts";
+import { kiln, startKilnOwner } from "./support/kiln.ts";
 
 interface Workshop {
   home: string;
@@ -115,6 +115,33 @@ test("init founds a team space; join registers a pending member; admit (self-quo
     assert.ok(events(b.hostDir).some((e) => e.type === "team.key-revoked" && e.data.memberId === "mira"));
     const roadmapAfterRevoke = JSON.parse(readFileSync(join(b.hostDir, "team-space", "roadmap.md"), "utf8").match(/```json\n([\s\S]*?)\n```/)![1]);
     assert.deepEqual(roadmapAfterRevoke.revoked, ["mira"]);
+
+    // `kiln team adopt` — the team roadmap's own `shared-1` item (proposed by mira, applied locally on A by
+    // zsolt's own earlier vote) becomes an ordinary, person-authored row on a REAL factory, over the live
+    // owner channel, naming its team-roadmap source (FR-036). `kiln owner` needs a full, valid kiln.config/
+    // (roles/tiers/models) to start at all — copied into `a.configDir` ALONGSIDE the `team.yaml` already
+    // written there by `kiln team init`, so one config dir serves both.
+    const { cpSync } = await import("node:fs");
+    const validFixture = new URL("../../../fixtures/kiln.config-valid", import.meta.url).pathname;
+    for (const entry of ["agents", "providers", "tiers.yaml", "models.yaml"]) cpSync(join(validFixture, entry), join(a.configDir, entry), { recursive: true });
+
+    const factoryStore = join(dir, "factory-store");
+    const owner = startKilnOwner(factoryStore, a.env, 20_000, a.configDir, ["--host-dir", a.hostDir]);
+    try {
+      await owner.ready;
+      const adopt = await kiln(["team", "adopt", "shared-1", "--store", factoryStore, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+      assert.equal(adopt.code, 0, adopt.stdout + adopt.stderr);
+      const adopted = JSON.parse(adopt.stdout);
+      assert.equal(adopted.result.rowId, "shared-1");
+
+      const shown = await kiln(["record", "show", "--store", factoryStore]);
+      const events = shown.stdout.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      const rowDoc = events.find((e: any) => String(e.type).startsWith("roadmap.row"));
+      assert.ok(rowDoc, `no roadmap row event committed\n${JSON.stringify(events, null, 2)}`);
+    } finally {
+      owner.kill();
+      await owner.exited;
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

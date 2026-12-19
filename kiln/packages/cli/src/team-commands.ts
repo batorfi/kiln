@@ -6,6 +6,8 @@
 // needs a live `kiln owner` channel (only `kiln team adopt`, a later task, does — it edits ONE factory's own
 // roadmap row).
 import { join } from "node:path";
+import { channelSocketPath } from "#durable/channel/path.ts";
+import { connect } from "#durable/channel/client.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { appendEvent } from "#durable/record/simple-log.ts";
 import { readTeamConfig, writeTeamConfig } from "#record/config/read.ts";
@@ -33,7 +35,8 @@ const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [
        kiln team roadmap propose --file <path> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team roadmap vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team rules propose --file <path> --by <actor> [--path <dir>] [--config-dir <dir>]
-       kiln team rules vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]`;
+       kiln team rules vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
+       kiln team adopt <team-roadmap-item-id> --store <factory-store> --by <actor> [--path <dir>] [--config-dir <dir>]`;
 
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);
@@ -72,7 +75,7 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
   let positional1: string | undefined;
   let positional2: string | undefined;
   let flagArgs = args;
-  if (sub === "join" || sub === "roadmap" || sub === "rules") [positional1, ...flagArgs] = args;
+  if (sub === "join" || sub === "roadmap" || sub === "rules" || sub === "adopt") [positional1, ...flagArgs] = args;
   if ((sub === "roadmap" || sub === "rules") && positional1 === "vote") [positional2, ...flagArgs] = flagArgs;
   if (sub === "members") [positional1, positional2, ...flagArgs] = args;
 
@@ -264,6 +267,35 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
         return 0;
       }
       return usage(`kiln team ${target} propose|vote …\n${USAGE}`);
+    }
+
+    if (sub === "adopt") {
+      const itemId = positional1;
+      const badAdopt = need(f, ["store"]);
+      if (!itemId) return usage(`kiln team adopt <team-roadmap-item-id> --store <factory-store> --by <actor>\n${USAGE}`);
+      if (badAdopt) return usage(badAdopt);
+      const item = readRoadmapHead(repoPath).items.find((i) => i.id === itemId);
+      if (!item) {
+        console.error(`no team-roadmap item "${itemId}" in ${repoPath}`);
+        return 1;
+      }
+      // FR-036: the EXISTING `editRoadmapRow` command, unmodified, over the live owner channel — an ordinary
+      // person-authored roadmap-row edit that happens to also name its team-roadmap source; never a second,
+      // parallel adoption mechanism.
+      let client;
+      try {
+        client = await connect(channelSocketPath(f.store));
+      } catch (e) {
+        console.error(`unreachable: ${(e as Error).message}`);
+        return 3;
+      }
+      try {
+        const result = await client.editRoadmapRow(item.id, { short: item.short, deps: item.deps, teamSourceId: item.id }, f.by);
+        console.log(JSON.stringify(result));
+        return typeof result === "object" && result !== null && "status" in result && result.status === "refused" ? 1 : 0;
+      } finally {
+        client.close();
+      }
     }
 
     return usage(`unknown "kiln team ${sub ?? ""}"\n${USAGE}`);

@@ -290,6 +290,10 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.policy = "not yet available";
     evidence.budget = "not yet available";
     evidence.host = "not yet available";
+    // r38 (data-model.md §9, FR-035): the subscribed team roadmap, beside the factory's own — absent
+    // entirely in shape (just the SAME "not yet available" placeholder) when no team port is wired, the
+    // identical discipline `profile`/`policy`/`budget`/`host` above already follow.
+    evidence.teamRoadmap = (s.team ? ((await s.team.roadmapItems()) ?? "not yet available") : "not yet available") as unknown as JSON;
   }
   // r24 T050 (research.md R11): lifted from "Merge gate only" — a feature's growing knowledge story is
   // visible at ANY of its open gates now, not only its last one.
