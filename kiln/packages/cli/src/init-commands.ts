@@ -20,6 +20,18 @@ import {
   type CheckedModel,
 } from "#server/setup/models.ts";
 import { startSetupListener } from "#server/setup/listener.ts";
+import {
+  commitConstitutionApproved,
+  commitSpecKitOutcome,
+  createFirstFactory,
+  createKilnHome,
+  type KilnHome,
+  type RepoSource,
+} from "#server/setup/registry.ts";
+import { addSpecKit, commitSpecKitAddition, inspectSpecKit } from "#server/setup/speckit.ts";
+import { draftConstitution, readExistingConstitution, settleConstitution } from "#server/setup/artifacts.ts";
+import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
+import { existsSync, mkdirSync } from "node:fs";
 import { flags } from "./cli-flags.ts";
 
 export const SETUP_STEPS = ["machine", "models", "workshop_storage", "first_factory", "knowledge", "first_roadmap"] as const;
@@ -126,16 +138,102 @@ async function runModelsStep(ctx: StepContext): Promise<Record<string, unknown>>
 
   requireJudgeOnStrongest(checked, bindings);
   writeModelBindings(ctx.configDir, checked, bindings);
-  return { recommendation, bindings, refused };
+  // `checked` (each model's own measured capabilities) is held here too, not just `bindings` — US2's
+  // registry.ts commits one `model.checked` per entry once the first factory's store exists (research.md
+  // R10: "from the capabilities already measured and held in SetupState — never re-probed").
+  return { recommendation, bindings, refused, checked };
 }
 
-// Placeholder for every step not yet wired to real behavior. US2 replaces "workshop_storage"/"first_factory",
-// US3 "knowledge", US4 "first_roadmap".
+/** US2 (FR-030…034, SETUP-4): names the workshop, confirms its owner, generates (or reuses) the owner's own
+ * signing key via `#team/keys.ts` as-is — `server` cannot import `team` itself (research.md R1's own
+ * asymmetry, mirrored here), so this step generates it and hands `registry.ts` only the already-computed
+ * pointer, never a raw private key path `server` would need `team` to produce. Disk budget/backups/retention
+ * are confirmed by the engineer's own flags, never defaulted silently past FR-033. */
+async function runWorkshopStorageStep(ctx: StepContext): Promise<Record<string, unknown>> {
+  const name = ctx.flags["workshop-name"] ?? "workshop";
+  const owner = ctx.flags["owner"] ?? "owner";
+  const keyPath = defaultPrivateKeyPath(owner);
+  let keyId: string;
+  let publicKey: string;
+  if (existsSync(keyPath)) {
+    keyId = owner;
+    publicKey = ctx.flags["owner-public-key"] ?? ""; // an existing key's own public half is read back by a later step that actually needs to verify with it; this step never re-derives it from the private key file
+  } else {
+    const pair = generateKeyPair();
+    writePrivateKey(keyPath, pair.privateKeyPem);
+    keyId = owner;
+    publicKey = pair.publicKeyPem;
+  }
+
+  const heldSteps = (["machine", "models", "workshop_storage"] as const)
+    .map((step) => ({ step, choices: (ctx.state.steps[step] as { choices?: unknown } | undefined)?.choices }))
+    .filter((s): s is { step: string; choices: unknown } => s.choices !== undefined);
+
+  const home = createKilnHome({
+    configDir: ctx.configDir,
+    diskBudgetGB: Number(ctx.flags["disk-budget-gb"] ?? "100"),
+    backupsEnabled: ctx.flags["backups-enabled"] === "true",
+    backupLocation: ctx.flags["backup-location"],
+    name,
+    owner,
+    ownerKey: { keyId, publicKey, privateKeyPath: keyPath },
+    heldSteps,
+    actor: owner,
+  });
+  return { kilnHome: home };
+}
+
+/** US2 (FR-040…048, SETUP-5/10/11): the first factory, created from a local clone, a remote to clone, or a
+ * new empty repository (FR-040); Spec Kit adopted (committed at once, FR-043 names no approval gate for an
+ * unchanged adopt) or added (written for real, committed only once `--speckit-add-approve true`, FR-045);
+ * the constitution adopted or drafted, committed only once `--constitution-approve true` (FR-047) — a
+ * factory still exists either way (FR-044's own "MAY still be created read-only in the meantime"). */
+async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unknown>> {
+  const home = (ctx.state.steps.workshop_storage as { choices?: { kilnHome?: KilnHome } } | undefined)?.choices?.kilnHome;
+  if (!home) throw new Error("the workshop-and-storage step must complete before the first factory can be created");
+  const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
+
+  const repoSource: RepoSource = { kind: (ctx.flags["repo-source-kind"] as RepoSource["kind"]) ?? "new-empty", pathOrUrl: ctx.flags["repo-source-path"] ?? "" };
+  const profile = (ctx.flags["profile"] as "local-only" | "remote-capable") ?? "local-only";
+  const owner = ctx.flags["owner"] ?? "owner";
+  const name = ctx.flags["factory-name"] ?? "factory";
+
+  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: owner, checkedModels: checked });
+
+  const speckit = inspectSpecKit(factory.worktreePath);
+  let speckitOutcome: string = speckit.outcome;
+  if (speckit.outcome === "adopted") {
+    await commitSpecKitOutcome(factory.storePath, "adopted", { specifyVersion: speckit.specifyVersion, integration: "pi" }, owner);
+  } else if (speckit.outcome === "none") {
+    const added = await addSpecKit(factory.worktreePath);
+    if (ctx.flags["speckit-add-approve"] === "true") {
+      await commitSpecKitAddition(factory.worktreePath, ctx.configDir, owner);
+      await commitSpecKitOutcome(factory.storePath, "initialized", { specifyVersion: added.specifyVersion, integration: "pi" }, owner);
+      speckitOutcome = "initialized";
+    } else {
+      speckitOutcome = "prepared-not-approved";
+    }
+  } // "upgrade-pending": the gap is reported via `speckit` itself; nothing written, nothing approved here
+
+  const existing = readExistingConstitution(factory.worktreePath);
+  const origin: "adopted" | "drafted" = existing !== undefined ? "adopted" : "drafted";
+  const principles = existing !== undefined ? [{ text: existing }] : draftConstitution(factory.worktreePath);
+  settleConstitution(factory.worktreePath, origin, principles, existing);
+  let constitutionApproved = false;
+  if (ctx.flags["constitution-approve"] === "true") {
+    await commitConstitutionApproved(factory.storePath, { by: owner, origin, version: "1.0.0" }, Date.now);
+    constitutionApproved = true;
+  }
+
+  return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved } };
+}
+
+// Placeholder for every step not yet wired to real behavior. US3 replaces "knowledge", US4 "first_roadmap".
 const STEP_FNS: Record<SetupStep, StepFn> = {
   machine: runMachineStep,
   models: runModelsStep,
-  workshop_storage: async () => ({}),
-  first_factory: async () => ({}),
+  workshop_storage: runWorkshopStorageStep,
+  first_factory: runFirstFactoryStep,
   knowledge: async () => ({}),
   first_roadmap: async () => ({}),
 };
@@ -159,6 +257,11 @@ export async function initCommand(args: string[]): Promise<number> {
   const f = flags(rest);
   if ("error" in f) return usage(f.error);
   const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
+  // found during implementation: `writeSetupState` (like every other `kiln.config/*.yaml` writer) assumes
+  // `configDir` already exists — true for every other command (setup already ran), never true the very
+  // first time `kiln init` itself runs against a fresh `--config-dir`/default home. This is the one place
+  // responsible for that first creation (FR-004's own "one KILN home shown before creation").
+  mkdirSync(configDir, { recursive: true });
 
   if (f.step !== undefined) {
     if (!(SETUP_STEPS as readonly string[]).includes(f.step)) return usage(`"${f.step}" is not one of this row's own seven setup steps`);

@@ -10,7 +10,7 @@
 // digest of what `kiln.config/setup.yaml` already holds for that step (the same `contentPair` discipline
 // every other event already uses for text, R5/FR-006) — so a step's own real choices live in exactly one
 // place, not two.
-import { contentPair, entry, nonEmpty, obj, oneOfStr, type CatalogEntry } from "./builder.ts";
+import { contentPair, entry, nonEmpty, obj, oneOfStr, strOrNull, type CatalogEntry } from "./builder.ts";
 
 const SETUP_STEP_NAMES = ["machine", "models", "workshop_storage", "first_factory", "knowledge", "first_roadmap", "team"];
 
@@ -18,8 +18,16 @@ const SETUP_STEP_NAMES = ["machine", "models", "workshop_storage", "first_factor
 // `kiln check record`'s own catalog-dead-type scanner refuses an `emitted: true` type with no commit site in
 // the tree, so flipping ahead of the implementation would fail that check, not pass it early.
 export const setupEntries: CatalogEntry[] = [
-  entry("setup.step-completed", obj({ step: oneOfStr(...SETUP_STEP_NAMES), ...contentPair("choices") }), false),
-  entry("speckit.adopted", obj({ specifyVersion: nonEmpty, integration: nonEmpty }), false),
-  entry("speckit.initialized", obj({ specifyVersion: nonEmpty, integration: nonEmpty }), false),
-  entry("constitution.approved", obj({ by: nonEmpty, origin: oneOfStr("adopted", "drafted"), version: nonEmpty }), false),
+  // US2, `server/setup/registry.ts`'s `createKilnHome`/`createFirstFactory`: real commit site landed.
+  entry("setup.step-completed", obj({ step: oneOfStr(...SETUP_STEP_NAMES), ...contentPair("choices") })),
+  // US2, `server/setup/registry.ts`'s `createFirstFactory`: not named in first-run.md §13's own verbatim
+  // list alongside `setup.step_completed`/`model.checked`/etc, but spec.md's own data-model.md §5 and FR-048
+  // both require the factory's own existence, profile, and (when remote-capable) provider to be a real,
+  // committed fact — `factory.created` is the obvious, minimal name, following the same `obj`/`entry`
+  // convention as every other type in this file.
+  entry("factory.created", obj({ factoryId: nonEmpty, name: nonEmpty, profile: oneOfStr("local-only", "remote-capable"), providerRef: strOrNull }, ["factoryId", "name", "profile", "providerRef"])),
+  // US2, `server/setup/registry.ts`'s `commitSpecKitOutcome`/`commitConstitutionApproved`: real commit sites landed.
+  entry("speckit.adopted", obj({ specifyVersion: nonEmpty, integration: nonEmpty })),
+  entry("speckit.initialized", obj({ specifyVersion: nonEmpty, integration: nonEmpty })),
+  entry("constitution.approved", obj({ by: nonEmpty, origin: oneOfStr("adopted", "drafted"), version: nonEmpty })),
 ];

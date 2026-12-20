@@ -125,6 +125,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.request-received": { requestId: "r1", from: "zsolt" },
   "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
   "setup.step-completed": { step: "machine", choicesRef: "kiln.config/setup.yaml", choicesDigest: D64 },
+  "factory.created": { factoryId: "demo", name: "Demo", profile: "local-only", providerRef: null },
   "speckit.adopted": { specifyVersion: "1.0.6", integration: "pi" },
   "speckit.initialized": { specifyVersion: "1.0.6", integration: "pi" },
   "constitution.approved": { by: "zsolt", origin: "drafted", version: "1.0.0" },

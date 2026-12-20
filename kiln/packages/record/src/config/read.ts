@@ -164,6 +164,21 @@ export interface SetupStateFile {
   file: string;
 }
 
+/** r28 (FR-030/031, found during implementation): `kiln.config/workshop.yaml` — this workshop's own name,
+ * owner, and the owner's signing-key pointer. No data-model.md entity named a concrete file for this; the
+ * other small per-concern files (`team.yaml`, `setup.yaml`) are the precedent followed here, rather than
+ * folding it into `KilnHome`'s own fields or a new SQLite column. `roles` is fixed at every role the owner
+ * holds until a team adds more people (FR-031) — never read as a real multi-member roster here. */
+export interface WorkshopConfigFile {
+  name: unknown;
+  owner: unknown;
+  roles: unknown;
+  keyId: unknown;
+  publicKey: unknown;
+  privateKeyPath: unknown;
+  file: string;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
@@ -185,6 +200,8 @@ export interface ParsedConfig {
   team?: TeamConfigFile;
   /** r28 (data-model.md §1): absent when `kiln.config/setup.yaml` does not exist (`kiln init` never run). */
   setup?: SetupStateFile;
+  /** r28 (FR-030, found during implementation): absent when `kiln.config/workshop.yaml` does not exist. */
+  workshop?: WorkshopConfigFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -465,6 +482,27 @@ export function writeSetupState(dir: string, state: { version: unknown; steps: R
   return rel;
 }
 
+/** r28 (FR-030): `kiln.config/workshop.yaml`, entirely optional — absent means `kiln init` has not yet
+ * reached the workshop-and-storage step. Exported directly, same reasoning as `readTeamConfig`/`readSetupState`. */
+export function readWorkshopConfig(dir: string): WorkshopConfigFile | undefined {
+  const rel = "workshop.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  const key = typeof p.key === "object" && p.key !== null ? (p.key as Record<string, unknown>) : {};
+  return { name: p.name, owner: p.owner, roles: p.roles, keyId: key.id, publicKey: key.public_key, privateKeyPath: key.private_key_path, file: rel };
+}
+
+/** Writes `kiln.config/workshop.yaml` for real — `server/setup/registry.ts`'s `createKilnHome` is its one
+ * commit site (the same "one seam" discipline every other writer here documents for itself). */
+export function writeWorkshopConfig(dir: string, opts: { name: string; owner: string; roles: string[]; keyId: string; publicKey: string; privateKeyPath: string }): string {
+  const rel = "workshop.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ name: opts.name, owner: opts.owner, roles: opts.roles, key: { id: opts.keyId, public_key: opts.publicKey, private_key_path: opts.privateKeyPath } }), "utf8");
+  return rel;
+}
+
 /** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
@@ -477,5 +515,6 @@ export function readConfig(dir: string): ParsedConfig {
   const policies = readPolicies(dir);
   const team = readTeamConfig(dir);
   const setup = readSetupState(dir);
-  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team, setup };
+  const workshop = readWorkshopConfig(dir);
+  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team, setup, workshop };
 }
