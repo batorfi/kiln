@@ -40,6 +40,10 @@ export interface KilnHome {
   workshopDir: string;
   notebookDir: string;
   archiveDir: string;
+  /** US3 (FR-062, first-run.md §7's own "workshop/{store.sqlite, wiki/}"): the workshop's OWN wiki — a
+   * second, separate vault from any factory's own, seeded with what setup itself measured (the machine, the
+   * checked models), never a factory's ingested sources. */
+  workshopWikiPath: string;
   diskBudgetGB: number;
   backupsEnabled: boolean;
   backupLocation?: string;
@@ -62,8 +66,9 @@ export interface KilnHome {
 // the rest of the layout inside it, rather than beside it, keeps that same guarantee without asking every
 // caller to adopt a new "configDir's parent is the real root" convention this row's own first two steps
 // never established.
-function layoutFor(configDir: string): Pick<KilnHome, "rootPath" | "configDir" | "factoriesDir" | "workshopDir" | "notebookDir" | "archiveDir"> {
-  return { rootPath: configDir, configDir, factoriesDir: join(configDir, "factories"), workshopDir: join(configDir, "workshop"), notebookDir: join(configDir, "notebook"), archiveDir: join(configDir, "archive") };
+function layoutFor(configDir: string): Pick<KilnHome, "rootPath" | "configDir" | "factoriesDir" | "workshopDir" | "notebookDir" | "archiveDir" | "workshopWikiPath"> {
+  const workshopDir = join(configDir, "workshop");
+  return { rootPath: configDir, configDir, factoriesDir: join(configDir, "factories"), workshopDir, notebookDir: join(configDir, "notebook"), archiveDir: join(configDir, "archive"), workshopWikiPath: join(workshopDir, "wiki") };
 }
 
 export interface SetupStepChoice {
@@ -144,6 +149,10 @@ export interface FirstFactory {
   providerRef?: string;
   flow: "standard";
   storePath: string;
+  /** US3 (FR-060…063, first-run.md §7's own "factories/<name>/{store.sqlite, factory-log.jsonl, wiki/}"):
+   * this factory's OWN wiki — never created here (US2's own scope was the worktree/store only); the
+   * knowledge step (US3) calls `ensureVault` against this path the first time it runs. */
+  wikiPath: string;
 }
 
 /** FR-040…042, SETUP-5 (step 4): the first factory, created entirely in-process (research.md R1 — `server`
@@ -165,6 +174,7 @@ export async function createFirstFactory(opts: {
   const factoryId = opts.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "factory";
   const worktreePath = join(opts.home.factoriesDir, factoryId, "worktree");
   const storePath = join(opts.home.factoriesDir, factoryId, "store");
+  const wikiPath = join(opts.home.factoriesDir, factoryId, "wiki");
   const store = new WorkshopStore(opts.home.workshopDir);
   try {
     const repoRoot = await resolveRepoRoot(opts.repoSource, opts.home.factoriesDir, factoryId);
@@ -195,7 +205,7 @@ export async function createFirstFactory(opts: {
   // this step's own `setup.step-completed` commits live from here on (research.md R8: the store already exists)
   flushSetupSteps(opts.home.workshopDir, [{ step: "first_factory", choices: { factoryId, worktreePath, profile: opts.profile } }], opts.actor, now);
 
-  return { factoryId, repoSource: opts.repoSource, worktreePath, profile: opts.profile, providerRef: opts.providerRef, flow: "standard", storePath };
+  return { factoryId, repoSource: opts.repoSource, worktreePath, profile: opts.profile, providerRef: opts.providerRef, flow: "standard", storePath, wikiPath };
 }
 
 /** FR-043/045, SETUP-10: `speckit.adopted` (the repository already had a supported `.specify/`) or

@@ -64,6 +64,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // own browser/`--no-browser` path does, loaded dynamically for the same reason owner/gate/feature are above.
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
   if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
+  // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
+  // spawned only by `init-commands.ts`'s own `startKnowledgeIngest` (see `knowledge-ingest.ts`'s header).
+  if (command === "_knowledge-ingest-worker") return import("./knowledge-ingest.ts").then((m) => m.knowledgeIngestWorkerCommand(rest));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

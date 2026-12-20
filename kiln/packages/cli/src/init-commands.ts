@@ -25,16 +25,32 @@ import {
   commitSpecKitOutcome,
   createFirstFactory,
   createKilnHome,
+  type FirstFactory,
   type KilnHome,
   type RepoSource,
 } from "#server/setup/registry.ts";
 import { addSpecKit, commitSpecKitAddition, inspectSpecKit } from "#server/setup/speckit.ts";
 import { draftConstitution, readExistingConstitution, settleConstitution } from "#server/setup/artifacts.ts";
+import { ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { flags } from "./cli-flags.ts";
+import { seedWorkshopKnowledge, startKnowledgeIngest } from "./knowledge-ingest.ts";
 
 export const SETUP_STEPS = ["machine", "models", "workshop_storage", "first_factory", "knowledge", "first_roadmap"] as const;
+
+/** Found during implementation (r28, US3): `contracts/events/grammar.ts`'s own `ACTOR_PATTERN` needs
+ * `<token>@<token>` (or one of a fixed keyword list) — a bare `--owner` name (this row's own convention
+ * throughout, e.g. the default `"owner"`) never matches, so every real event this file commits with it as
+ * `actor`/`by` was being silently refused by `appendEvent`'s own validation (`model.checked`,
+ * `factory.created`, `speckit.adopted`, `constitution.approved`, `wiki.ingest-started`/`-completed` — none of
+ * these outcomes are checked at the call site, so the refusal was never surfaced until `kiln record verify`
+ * was run against a real `kiln init` tree and found the factory record empty). `setup.step-completed`
+ * (simple-log, never actor-validated) and display-only uses of `owner` (a key's own id, the workshop's own
+ * `owner:` field) are untouched — only the value actually handed to a real record commit needs this shape. */
+function actorOf(owner: string): string {
+  return owner.includes("@") || owner.includes(":") ? owner : `human@${owner}`;
+}
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 const USAGE = `usage: kiln init [--no-browser] [--step <name>] [--config-dir <path>]
@@ -198,17 +214,17 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const owner = ctx.flags["owner"] ?? "owner";
   const name = ctx.flags["factory-name"] ?? "factory";
 
-  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: owner, checkedModels: checked });
+  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked });
 
   const speckit = inspectSpecKit(factory.worktreePath);
   let speckitOutcome: string = speckit.outcome;
   if (speckit.outcome === "adopted") {
-    await commitSpecKitOutcome(factory.storePath, "adopted", { specifyVersion: speckit.specifyVersion, integration: "pi" }, owner);
+    await commitSpecKitOutcome(factory.storePath, "adopted", { specifyVersion: speckit.specifyVersion, integration: "pi" }, actorOf(owner));
   } else if (speckit.outcome === "none") {
     const added = await addSpecKit(factory.worktreePath);
     if (ctx.flags["speckit-add-approve"] === "true") {
-      await commitSpecKitAddition(factory.worktreePath, ctx.configDir, owner);
-      await commitSpecKitOutcome(factory.storePath, "initialized", { specifyVersion: added.specifyVersion, integration: "pi" }, owner);
+      await commitSpecKitAddition(factory.worktreePath, ctx.configDir, actorOf(owner));
+      await commitSpecKitOutcome(factory.storePath, "initialized", { specifyVersion: added.specifyVersion, integration: "pi" }, actorOf(owner));
       speckitOutcome = "initialized";
     } else {
       speckitOutcome = "prepared-not-approved";
@@ -221,20 +237,50 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   settleConstitution(factory.worktreePath, origin, principles, existing);
   let constitutionApproved = false;
   if (ctx.flags["constitution-approve"] === "true") {
-    await commitConstitutionApproved(factory.storePath, { by: owner, origin, version: "1.0.0" }, Date.now);
+    await commitConstitutionApproved(factory.storePath, { by: actorOf(owner), origin, version: "1.0.0" }, Date.now);
     constitutionApproved = true;
   }
 
   return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved } };
 }
 
-// Placeholder for every step not yet wired to real behavior. US3 replaces "knowledge", US4 "first_roadmap".
+/** US3 (FR-060…063, SETUP-6): proposes real documentation already in the repository, ticks every proposed
+ * source by default (`--knowledge-sources` names a comma-separated subset instead — US3 Scenario 1's own
+ * "the engineer can tick or skip each independently," a sensible `--no-browser` default never built for the
+ * browser path since T040/041 are deferred, same precedent as T020-022/T032-034), seeds the workshop's own
+ * wiki with the measured machine/models (deterministic, no model involved), then fires the ticked sources'
+ * own real ingest on the lane without waiting for it to finish (FR-061) — the step itself returns as soon as
+ * ingest is SCHEDULED, letting `first_roadmap` run next while it is still working in the background. */
+async function runKnowledgeStep(ctx: StepContext): Promise<Record<string, unknown>> {
+  const factory = (ctx.state.steps.first_factory as { choices?: { factory?: FirstFactory } } | undefined)?.choices?.factory;
+  if (!factory) throw new Error("the first-factory step must complete before knowledge can be bootstrapped");
+  const home = (ctx.state.steps.workshop_storage as { choices?: { kilnHome?: KilnHome } } | undefined)?.choices?.kilnHome;
+  if (!home) throw new Error("the workshop-and-storage step must complete before knowledge can be bootstrapped");
+  const report = (ctx.state.steps.machine as { choices?: { report?: MachineReport } } | undefined)?.choices?.report;
+  const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
+  const owner = ctx.flags["owner"] ?? "owner";
+
+  ensureKeeperRole(ctx.configDir);
+  const proposed = proposeSources(factory.worktreePath);
+  const tickedPaths = ctx.flags["knowledge-sources"] !== undefined
+    ? new Set(ctx.flags["knowledge-sources"].split(",").map((s) => s.trim()).filter((s) => s.length > 0))
+    : undefined;
+  const ticked = tickedPaths ? proposed.filter((s) => tickedPaths.has(s.path)) : proposed;
+
+  const workshopSeed = report ? await seedWorkshopKnowledge(home.workshopWikiPath, report, checked) : { commit: null, pages: [] };
+
+  const kickoff = await startKnowledgeIngest({ wikiPath: factory.wikiPath, storePath: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, repoPath: factory.worktreePath, ticked, by: actorOf(owner) });
+
+  return { proposed, ticked: ticked.map((s) => s.path), workshopSeed, ingestWorkerPid: kickoff.pid };
+}
+
+// Placeholder for every step not yet wired to real behavior. US4 replaces "first_roadmap".
 const STEP_FNS: Record<SetupStep, StepFn> = {
   machine: runMachineStep,
   models: runModelsStep,
   workshop_storage: runWorkshopStorageStep,
   first_factory: runFirstFactoryStep,
-  knowledge: async () => ({}),
+  knowledge: runKnowledgeStep,
   first_roadmap: async () => ({}),
 };
 

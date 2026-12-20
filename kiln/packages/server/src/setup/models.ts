@@ -6,6 +6,8 @@
 // are written to `tiers.yaml`/`models.yaml` as plain files and held in `SetupState` for `registry.ts` (US2)
 // to commit as the first factory's own opening `model.checked`/`config.changed` events once a store exists.
 import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createResidency } from "#lane/residency.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { writeModelsFile, writeProviderFile, writeTiersFile, type ModelCapabilities, type ModelEntry } from "#record/config/read.ts";
@@ -123,6 +125,15 @@ export async function checkModel(opts: { id: string; provider: ModelProviderRef 
     } catch (e) {
       throw new ModelStepError("model-unreachable", `model "${id}" (provider "${provider.name}") is unreachable: ${(e as Error).message}`);
     }
+    // Found during implementation (r28, US3): `probe()` talks to Ollama directly, outside this `residency`
+    // instance's own bookkeeping, leaving the model resident at Ollama's own default keep-alive. Left alone,
+    // this is exactly the condition `lane/residency.ts`'s own `reconcile()` (r16 T029/OBS-5) refuses as a
+    // "broken guarantee" the moment any later real lane work (an owner, this row's own knowledge-ingest
+    // worker) starts and finds a model running that nothing asked for. `load()` then `unload()` through the
+    // SAME instance is the only way to force this back to unloaded using residency.ts's own public surface
+    // (`probe()` registers nothing in `own` for `unload()` to find).
+    await residency.load(id);
+    await residency.unload(id);
   } else if (provider.type === "openai-compatible") {
     // r28: setup never has a pre-declared models.yaml entry to read a context window from yet (unlike
     // `kiln check model`'s own re-check path) — a private endpoint's own real context window is confirmed
@@ -170,6 +181,32 @@ export function requireJudgeOnStrongest(checked: CheckedModel[], bindings: Bindi
   if (!model) throw new ModelStepError("strongest-not-checked", `the model bound to "strongest" ("${strongestBinding.modelId}") has not been checked`);
 }
 
+const DEFAULT_ROLE_TEMPLATES: Record<string, { kind: string; prompt: string }> = {
+  judge: { kind: "judge", prompt: "You are a KILN judge. Review the work you are given against the gate's own rail and the constitution; report findings, never fix anything yourself." },
+  worker: { kind: "work", prompt: "You are a KILN worker. Use your tools to complete the step you are given, then report what you did." },
+};
+
+/** Found during implementation: `writeModelBindings` below writes `tiers.yaml` entries keyed by role NAME
+ * ("judge"/"worker", `tryBind`'s own two calls in `init-commands.ts`) — but nothing before this row ever
+ * writes the matching `agents/judge.md`/`agents/worker.md` role files those bindings name. Every role-
+ * checking call that only probes a model's own capabilities (`checkModel`, used by this whole step) never
+ * needed those files to exist; `loadConfigRoster`'s own stricter check (`cli/src/real-workers.ts`,
+ * `checkConfig`) does, and a factory `kiln init` just created would refuse to open for ANY real work until
+ * this is fixed — not only US3's own knowledge step, but every later row that opens a real owning factory
+ * against a freshly-created `kiln init` tree. Idempotent (`existsSync` guard, the same convention
+ * `ensureKeeperRole` in `server/setup/knowledge.ts` already follows) — a role file, once written, is ordinary
+ * configuration (F3), never silently regenerated. */
+function ensureDefaultRoleFiles(configDir: string, bindings: Binding[]): void {
+  for (const role of new Set(bindings.map((b) => b.role))) {
+    const template = DEFAULT_ROLE_TEMPLATES[role];
+    if (!template) continue; // an unrecognized role name writes no template — the caller named it, not this function
+    const path = join(configDir, "agents", `${role}.md`);
+    if (existsSync(path)) continue;
+    mkdirSync(join(configDir, "agents"), { recursive: true });
+    writeFileSync(path, `---\nrole: ${role}\nkind: ${template.kind}\ntools: [read-file, write-file]\njudges_gate: null\nversion: 1\n---\n${template.prompt}\n`, "utf8");
+  }
+}
+
 /** FR-024: writes the resulting bindings through the SAME `models.yaml`/`tiers.yaml` shape `kiln check
  * config` already validates — never a parallel config-write mechanism. */
 export function writeModelBindings(configDir: string, checked: CheckedModel[], bindings: Binding[]): void {
@@ -178,6 +215,7 @@ export function writeModelBindings(configDir: string, checked: CheckedModel[], b
   const tiers: Record<string, string> = {};
   for (const b of bindings) tiers[b.role] = b.tier;
   writeTiersFile(configDir, tiers);
+  ensureDefaultRoleFiles(configDir, bindings);
 }
 
 /** Ensures `providers/ollama-local.yaml` exists — first-run.md §4/§6's own default local provider, created

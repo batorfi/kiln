@@ -65,6 +65,11 @@
       "path": "packages/server/src/setup/speckit.ts",
       "reason": "r28 (`kiln init`'s own Spec Kit step, FR-043/045): shells to the system's own `specify`/`git` binaries (specify init --here, git status/add/commit) against the factory's own managed worktree only; no npm dependency, no URL literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/knowledge-ingest.ts",
+      "reason": "r28 (`kiln init`'s own knowledge step, FR-061): spawns a detached child process running `node`/this SAME `kiln` binary itself (process.execPath, a fixed local path) as the knowledge-ingest worker — the SAME precedent as `models.ts`'s own `pullModel` above, not a new kind of exposure; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

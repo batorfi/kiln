@@ -15,6 +15,14 @@ const ALLOWED_REFERENCE = /^(keychain:\S+|\$\{[A-Za-z_][A-Za-z0-9_]*\})$/;
 const VENDOR_PREFIX = /\b(sk-[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{12,}|xox[bp]-[A-Za-z0-9-]{10,})\b/;
 /** A long, contiguous base64/hex-looking token assigned to any key — `key: <token>` or `key: "<token>"`. */
 const LONG_TOKEN_VALUE = /^\s*[\w-]+\s*:\s*["']?([A-Za-z0-9+/_-]{32,}={0,2})["']?\s*$/;
+/** Found during implementation (r28): base64's own alphabet includes `/`, so a long filesystem path (a
+ * worktree/store/wiki path, routinely over 32 characters once it's a few directories deep) satisfies
+ * `LONG_TOKEN_VALUE` purely by looking like one — confirmed against a real `kiln init`-written `setup.yaml`,
+ * whose `worktreePath`/`storePath`/`wikiPath` fields tripped this as a false "secret." A real secret is never
+ * written as an absolute/relative filesystem path; excluding that shape costs this scan nothing it was
+ * actually built to catch (VENDOR_PREFIX/SECRET_KEY still catch anything path-shaped that is also credential-
+ * named). */
+const LOOKS_LIKE_PATH = /^(\/|\.\.?\/|~\/)/;
 
 function stripQuotes(s: string): string {
   const m = /^["'](.*)["']$/.exec(s.trim());
@@ -36,7 +44,8 @@ export function findSecretLike(text: string): SecretMatch | null {
       continue; // a legitimate reference on this line; don't also test it against the other patterns below
     }
     if (VENDOR_PREFIX.test(line)) return { pattern: "vendor-key-prefix", line: i + 1 };
-    if (LONG_TOKEN_VALUE.test(line)) return { pattern: "long-token-value", line: i + 1 };
+    const longToken = LONG_TOKEN_VALUE.exec(line);
+    if (longToken && !LOOKS_LIKE_PATH.test(longToken[1])) return { pattern: "long-token-value", line: i + 1 };
   }
   return null;
 }
