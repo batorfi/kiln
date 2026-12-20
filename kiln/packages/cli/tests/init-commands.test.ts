@@ -1,13 +1,16 @@
-// r28 (Foundational checkpoint, tasks.md Phase 2): `kiln init --no-browser` and `kiln init` (browser) both
-// walk all seven step names in order as no-op placeholders, resuming correctly after a kill; `--step` reruns
-// one alone. Real per-step behavior lands in US1-US5; this suite only proves the walk, resumability, and
-// browser/terminal dispatch this Foundational phase owns.
+// r28 (Foundational checkpoint, tasks.md Phase 2, extended by US1): `kiln init --no-browser` and `kiln init`
+// (browser) both walk all seven step names in order, resuming correctly after a kill; `--step` reruns one
+// alone. "machine"/"models" (US1) are real; "workshop_storage"/"first_factory"/"knowledge"/"first_roadmap"
+// stay placeholders until US2-US5. The full-walk tests below are gated on the SAME live-model tier
+// (`tests/live-gate.ts`) `models.test.ts` already uses — "models" now does a real capability check, so a host
+// with no Ollama/no capable model installed correctly skips rather than failing on missing infrastructure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
+import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
 import { kiln, MAIN } from "./support/kiln.ts";
 
 function world() {
@@ -15,11 +18,16 @@ function world() {
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test("kiln init --no-browser walks all seven step names in order, then marks team reachable (FR-001)", async () => {
+test("kiln init --no-browser walks all seven step names in order, then marks team reachable (FR-001)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
   const w = world();
   try {
-    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir]);
-    assert.equal(r.code, 0);
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
     const lines = r.stdout.trim().split("\n");
     assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
@@ -29,12 +37,17 @@ test("kiln init --no-browser walks all seven step names in order, then marks tea
   }
 });
 
-test("a second kiln init --no-browser resumes: every step is already done, so every step is skipped (FR-001)", async () => {
+test("a second kiln init --no-browser resumes: every step is already done, so every step is skipped (FR-001)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
   const w = world();
   try {
-    await kiln(["init", "--no-browser", "--config-dir", w.dir]);
-    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir]);
-    assert.equal(r2.code, 0);
+    await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
+    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
+    assert.equal(r2.code, 0, `${r2.stdout}${r2.stderr}`);
     const lines = r2.stdout.trim().split("\n");
     assert.ok(lines.slice(0, 6).every((l) => l.includes("already done")));
   } finally {
@@ -45,10 +58,10 @@ test("a second kiln init --no-browser resumes: every step is already done, so ev
 test("kiln init --step <name> reruns exactly that one step, regardless of its recorded status (FR-003)", async () => {
   const w = world();
   try {
-    await kiln(["init", "--no-browser", "--config-dir", w.dir]);
-    const r = await kiln(["init", "--step", "models", "--config-dir", w.dir]);
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir]);
+    const r = await kiln(["init", "--step", "machine", "--config-dir", w.dir]);
     assert.equal(r.code, 0);
-    assert.equal(r.stdout.trim(), "done: models");
+    assert.equal(r.stdout.trim(), "done: machine");
   } finally {
     w.cleanup();
   }
@@ -60,6 +73,40 @@ test("kiln init --step <unknown> is refused by name, never silently ignored", as
     const r = await kiln(["init", "--step", "not-a-real-step", "--config-dir", w.dir]);
     assert.equal(r.code, 2);
     assert.match(r.stderr, /not one of this row's own seven setup steps/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step models checks and binds a judge on the strongest tier, from real capabilities (FR-022/FR-023/FR-024)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  try {
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir], {}, 30_000);
+    const r = await kiln(["init", "--step", "models", "--config-dir", w.dir], {}, 60_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    assert.equal(r.stdout.trim(), "done: models");
+    const tiers = readFileSync(join(w.dir, "tiers.yaml"), "utf8");
+    assert.match(tiers, /judge: strongest/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step models refuses by name when no installed model passes the needed capabilities, and writes nothing (FR-022/FR-023)", async () => {
+  const w = world();
+  try {
+    // no Ollama reachable at all under this made-up port — every candidate (there are none, `listInstalledModels`
+    // shells to the real `ollama` binary regardless) fails to check out, so the strongest tier never gets a
+    // binding; a host with Ollama installed but zero capable models behaves identically (models.test.ts's own
+    // `checkCapabilityForRole` unit test already proves the per-model refusal half of this).
+    const r = await kiln(["init", "--step", "models", "--config-dir", w.dir], { PATH: "/nonexistent" });
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no role is bound to the "strongest" tier/);
   } finally {
     w.cleanup();
   }
