@@ -32,10 +32,13 @@ import {
 import { addSpecKit, commitSpecKitAddition, inspectSpecKit } from "#server/setup/speckit.ts";
 import { draftConstitution, readExistingConstitution, settleConstitution } from "#server/setup/artifacts.ts";
 import { ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
+import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
+import type { FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { flags } from "./cli-flags.ts";
 import { seedWorkshopKnowledge, startKnowledgeIngest } from "./knowledge-ingest.ts";
+import { openFirstRoadmapGate, proposeAndAcceptFirstRoadmap } from "./roadmap-draft.ts";
 
 export const SETUP_STEPS = ["machine", "models", "workshop_storage", "first_factory", "knowledge", "first_roadmap"] as const;
 
@@ -274,14 +277,44 @@ async function runKnowledgeStep(ctx: StepContext): Promise<Record<string, unknow
   return { proposed, ticked: ticked.map((s) => s.path), workshopSeed, ingestWorkerPid: kickoff.pid };
 }
 
-// Placeholder for every step not yet wired to real behavior. US4 replaces "first_roadmap".
+/** US4 (FR-070…073, SETUP-7): a goal (`--goal`, with optional `--must-haves`/`--constraints`/`--order-
+ * preferences`, each comma-separated) or, with no `--goal` at all, "propose from this repository's own open
+ * issues and TODOs" (the `--no-browser` default — no person input required, SC's own "under an hour, hands-
+ * off" promise). FR-047's own "Constitution.approvedBy must be set" is checked here explicitly (the
+ * constitution step itself completes either way, approved or not — `first_roadmap` is the one that actually
+ * refuses to run ahead of it, resumable via `--step first_roadmap` once approval lands). A malformed planner
+ * reply (research.md R10/R12's own acknowledged, inherited risk) throws — same "stop the walk here, retry via
+ * --step" precedent `requireJudgeOnStrongest` already set for the models step. */
+async function runFirstRoadmapStep(ctx: StepContext): Promise<Record<string, unknown>> {
+  const firstFactory = (ctx.state.steps.first_factory as { choices?: { factory?: FirstFactory; constitution?: { approved?: boolean } } } | undefined)?.choices;
+  if (!firstFactory?.factory) throw new Error("the first-factory step must complete before the first roadmap can be drafted");
+  if (!firstFactory.constitution?.approved) throw new Error("the constitution must be approved before the first roadmap can be drafted (FR-047)");
+  const bindings = ((ctx.state.steps.models as { choices?: { bindings?: Binding[] } } | undefined)?.choices?.bindings) ?? [];
+  const judgeModel = bindings.find((b) => b.role === "judge")?.modelId;
+  if (!judgeModel) throw new Error("a checked judge model must be bound before the first roadmap can be drafted");
+  const owner = ctx.flags["owner"] ?? "owner";
+  const factory = firstFactory.factory;
+
+  ensurePlannerRole(ctx.configDir);
+  const split = (s: string | undefined): string[] | undefined => s?.split(",").map((x) => x.trim()).filter((x) => x.length > 0);
+  const input: FirstRoadmapInput = ctx.flags["goal"] !== undefined
+    ? { goal: ctx.flags["goal"], mustHaves: split(ctx.flags["must-haves"]), constraints: split(ctx.flags["constraints"]), orderPreferences: split(ctx.flags["order-preferences"]) }
+    : { fromOpenIssues: true };
+
+  const result = await proposeAndAcceptFirstRoadmap({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, workspace: factory.worktreePath, model: judgeModel, by: actorOf(owner), input });
+  if (result.refused) throw new Error(`the first roadmap could not be drafted: ${result.detail}`);
+
+  const gate = await openFirstRoadmapGate({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId });
+  return { input, draft: result.draft, versionId: result.versionId, rowIds: result.rowIds, gateOpened: gate.opened };
+}
+
 const STEP_FNS: Record<SetupStep, StepFn> = {
   machine: runMachineStep,
   models: runModelsStep,
   workshop_storage: runWorkshopStorageStep,
   first_factory: runFirstFactoryStep,
   knowledge: runKnowledgeStep,
-  first_roadmap: async () => ({}),
+  first_roadmap: runFirstRoadmapStep,
 };
 
 function loadState(configDir: string): { version: number; steps: Record<string, unknown> } {
@@ -309,6 +342,15 @@ export async function initCommand(args: string[]): Promise<number> {
   // responsible for that first creation (FR-004's own "one KILN home shown before creation").
   mkdirSync(configDir, { recursive: true });
 
+  // FR-074: a read-only demo factory, downloaded only on explicit request, available before — and
+  // independent of — the engineer's own first real decision; never part of the ordinary step walk (`kiln
+  // init --download-demo <dest>` alone, any time, including before "first_roadmap" has ever run).
+  if (f["download-demo"] !== undefined) {
+    const result = downloadDemoFactory(f["download-demo"]);
+    console.log(JSON.stringify(result));
+    return 0;
+  }
+
   if (f.step !== undefined) {
     if (!(SETUP_STEPS as readonly string[]).includes(f.step)) return usage(`"${f.step}" is not one of this row's own seven setup steps`);
     const state = loadState(configDir);
@@ -330,7 +372,13 @@ export async function initCommand(args: string[]): Promise<number> {
         continue;
       }
       try {
-        await runStep(configDir, name, state);
+        // found during implementation (r28, US4): a plain `--no-browser` walk used to call `runStep` with no
+        // flags at all, so every per-step flag (`--constitution-approve`, `--goal`, `--knowledge-sources`,
+        // `--remote-provider-*`, ...) silently never reached its own step outside a single `--step` rerun —
+        // FR-047's own new check below would have refused forever, on every ordinary walk, with no way to
+        // ever satisfy it inline. `f` (this invocation's own top-level flags, already parsed above) is the
+        // SAME object `--step` mode already threads through; a plain walk must thread it too.
+        await runStep(configDir, name, state, f);
       } catch (e) {
         // a step's own refusal (e.g. FR-023: no checked judge yet) stops the whole walk here — later steps
         // never run ahead of an earlier one that did not actually finish (FR-001's own resumability means

@@ -26,7 +26,12 @@ test("kiln init --no-browser walks all seven step names in order, then marks tea
   }
   const w = world();
   try {
-    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
+    // r28 US4: first_roadmap now schedules a real, synchronous planner unit (research.md R13 — unlike
+    // knowledge's own detached ingest) — the SAME 600s ceiling `knowledge-ingest.test.ts`'s own live test
+    // already budgets for a real local model's conversation. `--constitution-approve true` satisfies FR-047's
+    // own new check (first_roadmap refuses without it) — now actually reaching the step, since this test's
+    // own fix threads a plain walk's top-level flags into every step (found during implementation, US4).
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], {}, 600_000);
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
     const lines = r.stdout.trim().split("\n");
     assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
@@ -45,8 +50,8 @@ test("a second kiln init --no-browser resumes: every step is already done, so ev
   }
   const w = world();
   try {
-    await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
-    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 60_000);
+    await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], {}, 600_000);
+    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], {}, 60_000);
     assert.equal(r2.code, 0, `${r2.stdout}${r2.stderr}`);
     const lines = r2.stdout.trim().split("\n");
     assert.ok(lines.slice(0, 6).every((l) => l.includes("already done")));

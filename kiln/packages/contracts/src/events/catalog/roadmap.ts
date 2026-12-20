@@ -18,4 +18,12 @@ export const roadmapEntries: CatalogEntry[] = [
   // proposal against the row already digest-checks (`targetRef: "roadmap-row:<id>"`), never a second ref.
   entry("roadmap.row-edited", obj({ rowId: nonEmpty, by: nonEmpty, pinned: { type: "boolean" }, contentRef: nonEmpty, contentDigest: hexDigest }, ["rowId", "by", "contentRef", "contentDigest"])),
   entry("roadmap.version-produced", obj({ versionId: nonEmpty, result: oneOfStr("pass", "fail"), producedByKind: oneOfStr("direct-edit", "draft", "proposal-decision"), rowsDigest: hexDigest }, ["versionId", "result", "producedByKind", "rowsDigest"])),
+  // r28 (US4, FR-070/071, data-model.md §11): the first roadmap a workshop ever drafts — a goal or "propose
+  // from open issues/TODOs" becomes a real planner unit, its settled reply parsed defensively (never
+  // inlined: `featuresDigest` names the SAME canonical-JSON content the `kiln.first-roadmap-draft` document
+  // holds in full, research.md R10's own "rows are named by a digest" precedent).
+  entry("roadmap.first-draft-proposed", obj({ draftId: nonEmpty, inputKind: oneOfStr("goal", "open-issues"), featureCount: int, featuresDigest: hexDigest }, ["draftId", "inputKind", "featureCount", "featuresDigest"])),
+  // FR-073: each feature becomes a real `kiln.roadmap-row` (`origin: "planner"`) in the SAME transaction a
+  // `roadmap.version-produced` event already names — this event is the first-roadmap-specific fact on top.
+  entry("roadmap.first-draft-accepted", obj({ draftId: nonEmpty, versionId: nonEmpty, rowIds: { type: "array", items: str }, by: nonEmpty }, ["draftId", "versionId", "rowIds", "by"])),
 ];

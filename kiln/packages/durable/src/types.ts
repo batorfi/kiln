@@ -315,6 +315,12 @@ export interface RoadmapRowDocData {
    * adoption is an ordinary person-authored row, this is simply an extra fact about where its content came
    * from). */
   teamSourceId?: string;
+  /** r28 (US4, data-model.md §11): set once, at a `origin: "planner"` row's own first-roadmap acceptance —
+   * the SAME "readiness per feature and which inputs it answers" the-director.md §4.3 and FR-071 both name.
+   * Absent for every row not created by `acceptFirstRoadmap` (the overwhelming majority, same precedent as
+   * `teamSourceId` above); never overwritten by a later ordinary edit of the SAME row. */
+  readinessNote?: string;
+  answeredInputs?: string[];
 }
 /** One entry of a `kiln.roadmap-version`'s own `coverage` field (r22 data-model.md §5). Never its own document. */
 export interface JourneyCoverageEntry {
