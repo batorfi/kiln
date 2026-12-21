@@ -36,10 +36,20 @@ export function walkAllFiles(dir: string, base = dir, out: string[] = []): strin
   return out;
 }
 
+/** `kiln.config/setup.yaml` (r28, data-model.md §1): `kiln init`'s own machine-written resume state, never
+ * hand-edited — unlike every other file this scan covers, its own schema (schema.ts's `checkSetupFile`)
+ * guarantees it is FULL of long, legitimate non-secret identifiers (commit hashes, worktree/store/wiki paths,
+ * pids) a heuristic built to catch a PASTED credential in a hand-authored file (a role prompt, a provider
+ * file) cannot tell apart from one. Found during implementation (r28, US3): a real `kiln init` run's own
+ * `setup.yaml` false-positived here, refusing `createRealWorkers` for every later real worker/owner — this is
+ * the one file this scan excludes by name, not by loosening what counts as secret-shaped elsewhere. */
+const EXEMPT_FROM_SECRET_SCAN = new Set(["setup.yaml"]);
+
 /** FR-005: every file under kiln.config/, scanned line by line — not only the YAML files. */
 function checkSecrets(dir: string, faults: Fault[]): number {
   const files = walkAllFiles(dir);
   for (const rel of files) {
+    if (EXEMPT_FROM_SECRET_SCAN.has(rel)) continue;
     const text = readFileSync(join(dir, rel), "utf8");
     const match = findSecretLike(text);
     if (match) faults.push({ code: "secret-material", file: rel, detail: `${rel}:${match.line}: appears to contain secret material (${match.pattern}) — name where it lives instead (e.g. keychain:<name>)` });

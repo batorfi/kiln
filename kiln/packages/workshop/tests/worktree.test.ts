@@ -41,6 +41,15 @@ test("creating a factory's worktree makes a real directory on a fresh branch, an
     assert.equal(branch.stdout.trim(), "kiln/alpha");
   }));
 
+test("r28 T054 (FR-002/SC-005, research.md R15): creating the SAME factory's worktree twice is a no-op the second time — never git's own \"already exists\" failure, never a second commit of the event", () =>
+  withRepoAndHost(async (repoRoot, hostDir, store) => {
+    registerFactory(hostDir, store, "alpha", "/tmp/factory-a", "alpha");
+    const worktreePath = join(repoRoot, "..", "alpha-worktree");
+    const first = await createFactoryWorktree(repoRoot, hostDir, store, "alpha", worktreePath);
+    const second = await createFactoryWorktree(repoRoot, hostDir, store, "alpha", worktreePath);
+    assert.deepEqual(first, second);
+  }));
+
 test("removing a factory's worktree deletes the real directory, and commits workshop.worktree-removed", () =>
   withRepoAndHost(async (repoRoot, hostDir, store) => {
     registerFactory(hostDir, store, "alpha", "/tmp/factory-a", "alpha");

@@ -154,6 +154,31 @@ export interface TeamConfigFile {
   file: string;
 }
 
+/** r28 (data-model.md §1): `kiln.config/setup.yaml` — `kiln init`'s own working memory, letting steps 1-2
+ * (machine, models) survive an interruption before any workshop store exists to record them into (research.md
+ * R8); absent means `kiln init` has never run, or every step is still pending. Each step's own `status` is
+ * `"pending" | "done"`, except `team`, fixed at `"reachable"` (this row never progresses it further). */
+export interface SetupStateFile {
+  version: unknown;
+  steps: Record<string, unknown>;
+  file: string;
+}
+
+/** r28 (FR-030/031, found during implementation): `kiln.config/workshop.yaml` — this workshop's own name,
+ * owner, and the owner's signing-key pointer. No data-model.md entity named a concrete file for this; the
+ * other small per-concern files (`team.yaml`, `setup.yaml`) are the precedent followed here, rather than
+ * folding it into `KilnHome`'s own fields or a new SQLite column. `roles` is fixed at every role the owner
+ * holds until a team adds more people (FR-031) — never read as a real multi-member roster here. */
+export interface WorkshopConfigFile {
+  name: unknown;
+  owner: unknown;
+  roles: unknown;
+  keyId: unknown;
+  publicKey: unknown;
+  privateKeyPath: unknown;
+  file: string;
+}
+
 export interface ParsedConfig {
   roles: Map<string, RoleFile>;
   tiers: Record<string, unknown>;
@@ -173,6 +198,10 @@ export interface ParsedConfig {
   policies?: PoliciesFile;
   /** r38 (data-model.md §1): absent when `kiln.config/team.yaml` does not exist (no team space joined). */
   team?: TeamConfigFile;
+  /** r28 (data-model.md §1): absent when `kiln.config/setup.yaml` does not exist (`kiln init` never run). */
+  setup?: SetupStateFile;
+  /** r28 (FR-030, found during implementation): absent when `kiln.config/workshop.yaml` does not exist. */
+  workshop?: WorkshopConfigFile;
 }
 
 function parseYamlNamed(file: string, text: string): unknown {
@@ -339,6 +368,55 @@ function readTiers(dir: string): { tiers: Record<string, unknown>; fallbacks: Re
   return { tiers, fallbacks: (typeof fallbacks === "object" && fallbacks !== null && !Array.isArray(fallbacks) ? (fallbacks as Record<string, unknown>) : {}), file: rel };
 }
 
+/** r28 (data-model.md §2, research.md R10): writes `models.yaml` for real — `server/setup/models.ts`'s own
+ * models step is the first command to do so (every earlier row's `models.yaml` was hand-authored). Writes the
+ * WHOLE list as given (the caller's own job to merge with what `readModels` already returned, exactly as
+ * `kiln.config/models.yaml`'s real examples already use camelCase field names directly, no snake_case
+ * translation needed here unlike `tiers.yaml`/`providers/*.yaml`). */
+export function writeModelsFile(dir: string, entries: ModelEntry[]): string {
+  const rel = "models.yaml";
+  const body = entries.map((m) => {
+    const out: Record<string, unknown> = { id: m.id, provider: m.provider, family: m.family, version: m.version, tier: m.tier };
+    if (m.capabilities !== undefined) out.capabilities = m.capabilities;
+    if (m.providers !== undefined) out.providers = m.providers;
+    if (m.allowFallbacks !== undefined) out.allowFallbacks = m.allowFallbacks;
+    if (m.dataCollection !== undefined) out.dataCollection = m.dataCollection;
+    if (m.zdr !== undefined) out.zdr = m.zdr;
+    if (m.requireParameters !== undefined) out.requireParameters = m.requireParameters;
+    if (m.cost !== undefined) out.cost = m.cost;
+    return out;
+  });
+  writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  return rel;
+}
+
+/** r28 (data-model.md §2, research.md R10): writes `tiers.yaml` for real — a flat role→tier mapping plus the
+ * reserved `fallbacks` key (omitted when empty, so a tree with none keeps reading exactly as before). */
+export function writeTiersFile(dir: string, tiers: Record<string, unknown>, fallbacks: Record<string, unknown> = {}): string {
+  const rel = "tiers.yaml";
+  const body: Record<string, unknown> = { ...tiers };
+  if (Object.keys(fallbacks).length > 0) body.fallbacks = fallbacks;
+  writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  return rel;
+}
+
+/** r28 (data-model.md §2, research.md R10): writes `providers/<name>.yaml` for real — the remote-capable
+ * path's own credential write (Clarification 2026-12-19) and the local-only path's own `ollama-local.yaml`,
+ * when setup needs to create one that doesn't already exist. Field names match `readProviders`'s own
+ * snake_case-on-disk convention (`residency_budget_bytes`, `data_handling`), unlike `models.yaml` above. */
+export function writeProviderFile(dir: string, name: string, p: { type: unknown; endpoint?: unknown; residency?: unknown; residencyBudgetBytes?: unknown; locality: unknown; credentials?: unknown; dataHandling?: DataHandling }): string {
+  const rel = join("providers", `${name}.yaml`);
+  const body: Record<string, unknown> = { type: p.type, locality: p.locality };
+  if (p.endpoint !== undefined) body.endpoint = p.endpoint;
+  if (p.residency !== undefined) body.residency = p.residency;
+  if (p.residencyBudgetBytes !== undefined) body.residency_budget_bytes = p.residencyBudgetBytes;
+  if (p.credentials !== undefined) body.credentials = p.credentials;
+  if (p.dataHandling !== undefined) body.data_handling = { training: p.dataHandling.training, retention_days: p.dataHandling.retentionDays, region: p.dataHandling.region };
+  mkdirSync(join(dir, "providers"), { recursive: true });
+  writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  return rel;
+}
+
 function readHealth(dir: string): HealthConfigFile | undefined {
   const rel = "health.yaml";
   const path = join(dir, rel);
@@ -381,6 +459,50 @@ export function writeTeamConfig(dir: string, remote: string, memberId: string): 
   return rel;
 }
 
+/** r28 (data-model.md §1): `kiln.config/setup.yaml`, entirely optional — absent means `kiln init` has never
+ * run. Exported directly (same reasoning as `readTeamConfig` above): `init-commands.ts`/`doctor-commands.ts`
+ * read only this one file, never needing the whole `kiln.config/` tree to be well-formed first. */
+export function readSetupState(dir: string): SetupStateFile | undefined {
+  const rel = "setup.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  const steps = typeof p.steps === "object" && p.steps !== null && !Array.isArray(p.steps) ? (p.steps as Record<string, unknown>) : {};
+  return { version: p.version, steps, file: rel };
+}
+
+/** Writes `kiln.config/setup.yaml` for real — every `server/setup/*.ts` step module calls this, never a
+ * second way to put setup's own working memory on disk (the SAME "one seam" discipline `writeTeamConfig` and
+ * `writeFactoryFile` already document for themselves). */
+export function writeSetupState(dir: string, state: { version: unknown; steps: Record<string, unknown> }): string {
+  const rel = "setup.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ version: state.version, steps: state.steps }), "utf8");
+  return rel;
+}
+
+/** r28 (FR-030): `kiln.config/workshop.yaml`, entirely optional — absent means `kiln init` has not yet
+ * reached the workshop-and-storage step. Exported directly, same reasoning as `readTeamConfig`/`readSetupState`. */
+export function readWorkshopConfig(dir: string): WorkshopConfigFile | undefined {
+  const rel = "workshop.yaml";
+  const path = join(dir, rel);
+  if (!existsSync(path)) return undefined;
+  const parsed = parseYamlNamed(rel, readFileSync(path, "utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
+  const p = parsed as Record<string, unknown>;
+  const key = typeof p.key === "object" && p.key !== null ? (p.key as Record<string, unknown>) : {};
+  return { name: p.name, owner: p.owner, roles: p.roles, keyId: key.id, publicKey: key.public_key, privateKeyPath: key.private_key_path, file: rel };
+}
+
+/** Writes `kiln.config/workshop.yaml` for real — `server/setup/registry.ts`'s `createKilnHome` is its one
+ * commit site (the same "one seam" discipline every other writer here documents for itself). */
+export function writeWorkshopConfig(dir: string, opts: { name: string; owner: string; roles: string[]; keyId: string; publicKey: string; privateKeyPath: string }): string {
+  const rel = "workshop.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ name: opts.name, owner: opts.owner, roles: opts.roles, key: { id: opts.keyId, public_key: opts.publicKey, private_key_path: opts.privateKeyPath } }), "utf8");
+  return rel;
+}
+
 /** Walks `dir` (a `kiln.config/` tree) and parses every file into a `ParsedConfig`. Throws `ConfigParseError`
  * (never a bare SyntaxError) on malformed YAML or frontmatter. Does not validate shape — that's schema.ts. */
 export function readConfig(dir: string): ParsedConfig {
@@ -392,5 +514,7 @@ export function readConfig(dir: string): ParsedConfig {
   const factories = readFactories(dir);
   const policies = readPolicies(dir);
   const team = readTeamConfig(dir);
-  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team };
+  const setup = readSetupState(dir);
+  const workshop = readWorkshopConfig(dir);
+  return { roles, tiers, fallbacks, tiersFile, providers, models, modelsFile, health, factories, policies, team, setup, workshop };
 }

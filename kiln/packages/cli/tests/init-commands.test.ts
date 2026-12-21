@@ -1,0 +1,225 @@
+// r28 (Foundational checkpoint, tasks.md Phase 2, extended by US1): `kiln init --no-browser` and `kiln init`
+// (browser) both walk all seven step names in order, resuming correctly after a kill; `--step` reruns one
+// alone. "machine"/"models" (US1) are real; "workshop_storage"/"first_factory"/"knowledge"/"first_roadmap"
+// stay placeholders until US2-US5. The full-walk tests below are gated on the SAME live-model tier
+// (`tests/live-gate.ts`) `models.test.ts` already uses — "models" now does a real capability check, so a host
+// with no Ollama/no capable model installed correctly skips rather than failing on missing infrastructure.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+import { kiln, MAIN } from "./support/kiln.ts";
+
+// Found during implementation (r28, US "Polish," T055, SC-006): `#team/keys.ts`'s own `defaultPrivateKeyPath`
+// resolves via `os.homedir()` — NEVER `--config-dir` — so a test that spawns `kiln init` without overriding
+// `HOME` writes a REAL private key to the actual machine's own `~/.config/kiln/team-keys/<owner>.pem`, never
+// cleaned up by `w.cleanup()`. `home` below is a throwaway `HOME` every call in this file must pass through
+// `env`, so `os.homedir()` resolves inside the test's own sandbox instead.
+function world() {
+  const dir = mkdtempSync(join(tmpdir(), "k28init-"));
+  const home = mkdtempSync(join(tmpdir(), "k28init-home-"));
+  // A fake HOME hides the real machine's own global git config too — `seedWorkshopKnowledge`'s own wiki
+  // commits (and anything else that commits without a per-repo author override) need SOME identity to read.
+  writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@example.com\n");
+  return { dir, home, cleanup: () => (rmSync(dir, { recursive: true, force: true }), rmSync(home, { recursive: true, force: true })) };
+}
+
+test("kiln init --no-browser walks all seven step names in order, then marks team reachable (FR-001)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  try {
+    // r28 US4: first_roadmap now schedules a real, synchronous planner unit (research.md R13 — unlike
+    // knowledge's own detached ingest) — the SAME 600s ceiling `knowledge-ingest.test.ts`'s own live test
+    // already budgets for a real local model's conversation. `--constitution-approve true` satisfies FR-047's
+    // own new check (first_roadmap refuses without it) — now actually reaching the step, since this test's
+    // own fix threads a plain walk's top-level flags into every step (found during implementation, US4).
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    const lines = r.stdout.trim().split("\n");
+    assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+    const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
+    assert.match(state, /team:\s*\n\s*status: reachable/);
+    // US5 (FR-082): a new-empty repository has no interface — `hasInterface` finds none, so neither offer
+    // fires at all. This is the SAME run proving the "never offered" half of FR-082: setup still completes.
+    assert.match(state, /charter:\s*\n\s*offered: false/);
+    assert.match(state, /designSystem:\s*\n\s*offered: false/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("US5 (FR-080/081/082): a repository WITH an interface gets both the experience charter and design system offered, discovered-confirmed, and approved for real", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  const repo = mkdtempSync(join(tmpdir(), "k28repo-"));
+  try {
+    mkdirSync(join(repo, "src", "components"), { recursive: true });
+    writeFileSync(join(repo, "src", "components", "App.tsx"), "export default function App() { return null; }\n");
+    execFileSync("git", ["init"], { cwd: repo });
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: repo });
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: repo });
+    execFileSync("git", ["add", "-A"], { cwd: repo });
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: repo });
+
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--repo-source-kind", "local-clone", "--repo-source-path", repo, "--constitution-approve", "true", "--charter-approve", "true", "--design-system-approve", "true"], { HOME: w.home }, 600_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
+    assert.match(state, /charter:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+    assert.match(state, /designSystem:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+  } finally {
+    w.cleanup();
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("T054 (FR-002, SC-005): killing kiln init --no-browser mid-step, then rerunning with the same flags, resumes cleanly — no duplicate worktree/factory, no thrown error", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  try {
+    const proc = spawn(process.execPath, [MAIN, "init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: w.home } });
+    let out = "";
+    proc.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+    // Kills as soon as "workshop_storage" is done — landing the kill squarely inside "first_factory," the
+    // exact step `createFactoryWorktree`/`resolveRepoRoot` were found NOT to survive a resume from (research.md
+    // R15): a REAL git worktree/branch is created, then the process dies before the step marks itself done.
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`workshop_storage never completed before the timeout\n${out}`)), 120_000);
+      proc.stdout.on("data", () => {
+        if (/^done: workshop_storage$/m.test(out)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    const exited = new Promise<number | null>((resolve) => proc.once("exit", (code) => resolve(code)));
+    proc.kill("SIGKILL");
+    await exited;
+    assert.ok(!/^done: first_factory$/m.test(out), "the kill landed too late to exercise a mid-first_factory resume");
+
+    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
+    assert.equal(r2.code, 0, `resuming after the kill failed:\n${r2.stdout}${r2.stderr}`);
+    const lines = r2.stdout.trim().split("\n");
+    // machine/models/workshop_storage already completed before the kill, so the resumed run correctly SKIPS
+    // them (the SAME "already done" wording the other resume test below already asserts) — only first_factory
+    // onward, interrupted by the kill, actually reruns and prints "done:".
+    assert.deepEqual(lines, ["skip: machine (already done)", "skip: models (already done)", "skip: workshop_storage (already done)", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a second kiln init --no-browser resumes: every step is already done, so every step is skipped (FR-001)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  try {
+    await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
+    const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 60_000);
+    assert.equal(r2.code, 0, `${r2.stdout}${r2.stderr}`);
+    const lines = r2.stdout.trim().split("\n");
+    assert.ok(lines.slice(0, 6).every((l) => l.includes("already done")));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step <name> reruns exactly that one step, regardless of its recorded status (FR-003)", async () => {
+  const w = world();
+  try {
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir], { HOME: w.home });
+    const r = await kiln(["init", "--step", "machine", "--config-dir", w.dir], { HOME: w.home });
+    assert.equal(r.code, 0);
+    assert.equal(r.stdout.trim(), "done: machine");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step <unknown> is refused by name, never silently ignored", async () => {
+  const w = world();
+  try {
+    const r = await kiln(["init", "--step", "not-a-real-step", "--config-dir", w.dir], { HOME: w.home });
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /not one of this row's own seven setup steps/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step models checks and binds a judge on the strongest tier, from real capabilities (FR-022/FR-023/FR-024)", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  try {
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir], { HOME: w.home }, 30_000);
+    const r = await kiln(["init", "--step", "models", "--config-dir", w.dir], { HOME: w.home }, 60_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    assert.equal(r.stdout.trim(), "done: models");
+    const tiers = readFileSync(join(w.dir, "tiers.yaml"), "utf8");
+    assert.match(tiers, /judge: strongest/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init --step models refuses by name when no installed model passes the needed capabilities, and writes nothing (FR-022/FR-023)", async () => {
+  const w = world();
+  try {
+    // no Ollama reachable at all under this made-up port — every candidate (there are none, `listInstalledModels`
+    // shells to the real `ollama` binary regardless) fails to check out, so the strongest tier never gets a
+    // binding; a host with Ollama installed but zero capable models behaves identically (models.test.ts's own
+    // `checkCapabilityForRole` unit test already proves the per-model refusal half of this).
+    const r = await kiln(["init", "--step", "models", "--config-dir", w.dir], { HOME: w.home, PATH: "/nonexistent" });
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no role is bound to the "strongest" tier/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("kiln init (browser mode) prints a one-time URL, then ready, and stops cleanly on SIGTERM", async () => {
+  const w = world();
+  const proc = spawn(process.execPath, [MAIN, "init", "--config-dir", w.dir], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: w.home } });
+  let out = "";
+  proc.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`init was not ready in time\n${out}`)), 10_000);
+      proc.stdout.on("data", () => {
+        if (/^ready$/m.test(out)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    assert.match(out, /open http:\/\/127\.0\.0\.1:\d+\/\?secret=[0-9a-f]+ in your browser/);
+    const exited = new Promise<number | null>((resolve) => proc.once("exit", (code) => resolve(code)));
+    proc.kill("SIGTERM");
+    assert.equal(await exited, 0);
+  } finally {
+    proc.kill("SIGKILL");
+    w.cleanup();
+  }
+});

@@ -45,6 +45,31 @@
       "path": "packages/team/src/git.ts",
       "reason": "r38 (research.md R2): the SAME precedent as vault.ts/worktree.ts/overlap.ts above — shells to the system's own `git` binary (init/clone/pull/push) for the team-space repository; the actual remote is a caller-supplied string handed straight to `git`, never parsed, constructed, or compared as a URL inside this file — no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/setup/machine.ts",
+      "reason": "r28 (`kiln doctor`'s own machine report, FR-010): shells to the system's own `git`/`ollama`/`specify`/`ping` binaries to read each tool's own version (or, for `ping`, one packet to a fixed, non-secret public address, to answer only 'is the network reachable at all' — never a URL this file constructs or compares); no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/setup/models.ts",
+      "reason": "r28 (`kiln init`'s own models step, FR-020/021): shells to the system's own `ollama` binary to list installed models and to background-pull a recommended one — the SAME local-binary precedent as `machine.ts` above; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/setup/registry.ts",
+      "reason": "r28 (`kiln init`'s own first-factory step, FR-040): shells to the system's own `git` binary (clone/init) to prepare a remote-clone or new-empty repository source — the SAME precedent as `team/src/git.ts` above; the remote is a caller-supplied string handed straight to `git`, never parsed, constructed, or compared as a URL inside this file; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/setup/speckit.ts",
+      "reason": "r28 (`kiln init`'s own Spec Kit step, FR-043/045): shells to the system's own `specify`/`git` binaries (specify init --here, git status/add/commit) against the factory's own managed worktree only; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/knowledge-ingest.ts",
+      "reason": "r28 (`kiln init`'s own knowledge step, FR-061): spawns a detached child process running `node`/this SAME `kiln` binary itself (process.execPath, a fixed local path) as the knowledge-ingest worker — the SAME precedent as `models.ts`'s own `pullModel` above, not a new kind of exposure; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

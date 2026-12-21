@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:constitution.approved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "origin": {
+   "enum": [
+    "adopted",
+    "drafted"
+   ],
+   "type": "string"
+  },
+  "version": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "by",
+  "origin",
+  "version"
+ ],
+ "title": "constitution.approved (version 1)",
+ "type": "object"
+}

@@ -1,0 +1,32 @@
+{
+ "$id": "kiln:event:roadmap.first-draft-accepted/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "draftId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "rowIds": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "versionId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "draftId",
+  "versionId",
+  "rowIds",
+  "by"
+ ],
+ "title": "roadmap.first-draft-accepted (version 1)",
+ "type": "object"
+}

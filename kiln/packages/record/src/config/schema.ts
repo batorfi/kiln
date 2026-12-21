@@ -2,7 +2,7 @@
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
 import { isKnownTool } from "#contracts/tools.ts";
-import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile, TeamConfigFile } from "./read.ts";
+import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile, SetupStateFile, TeamConfigFile } from "./read.ts";
 
 export interface Fault {
   code: string;
@@ -439,6 +439,20 @@ export function checkTeamConfig(t: TeamConfigFile, faults: Fault[]): void {
   if (typeof t.memberId !== "string" || t.memberId.trim() === "") faults.push({ code: "team-member-id-missing", file: t.file, detail: `${t.file}: "member_id" must be a non-empty string` });
 }
 
+const SETUP_STEP_NAMES = new Set(["machine", "models", "workshop_storage", "first_factory", "knowledge", "first_roadmap", "team"]);
+
+/** r28 (data-model.md §1): `kiln.config/setup.yaml`'s own minimal shape — every step name is one of the seven
+ * `kiln init` knows, each with a `status` of `"pending"` or `"done"` (`"reachable"` for `team` only, FR-099). */
+export function checkSetupState(s: SetupStateFile, faults: Fault[]): void {
+  for (const [name, step] of Object.entries(s.steps)) {
+    if (!SETUP_STEP_NAMES.has(name)) { faults.push({ code: "setup-step-unknown", file: s.file, detail: `${s.file}: "${name}" is not one of this row's own seven setup steps` }); continue; }
+    if (typeof step !== "object" || step === null) { faults.push({ code: "setup-step-invalid", file: s.file, detail: `${s.file}: step "${name}" is not a mapping` }); continue; }
+    const status = (step as Record<string, unknown>).status;
+    const allowed = name === "team" ? status === "reachable" : status === "pending" || status === "done";
+    if (!allowed) faults.push({ code: "setup-step-status-invalid", file: s.file, detail: `${s.file}: step "${name}" has an invalid "status" ${JSON.stringify(status)}` });
+  }
+}
+
 /** Validates the shape of everything readConfig parsed. Pure; makes no network call, imports nothing from
  * durable/lane/workers (R2). Returns every fault found — never stops at the first. */
 export function validateShape(parsed: ParsedConfig): Fault[] {
@@ -452,5 +466,6 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   if (parsed.health) checkHealth(parsed.health, faults);
   for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, parsed.tiers, parsed.models, parsed.providers, faults);
   if (parsed.team) checkTeamConfig(parsed.team, faults);
+  if (parsed.setup) checkSetupState(parsed.setup, faults);
   return faults;
 }

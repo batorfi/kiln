@@ -67,6 +67,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap.alternative-requested": { sessionId: "s1", requestedBy: "human@batorfi", estimatedUnits: 1, turnRef: "roadmap-session:s1#2", turnDigest: D64 },
   "roadmap.row-edited": { rowId: "candidate-1", by: "human@batorfi", pinned: false, contentRef: "roadmap-row:candidate-1", contentDigest: D64 },
   "roadmap.version-produced": { versionId: "v1", result: "pass", producedByKind: "direct-edit", rowsDigest: D64 },
+  "roadmap.first-draft-proposed": { draftId: "draft-1", inputKind: "goal", featureCount: 2, featuresDigest: D64 },
+  "roadmap.first-draft-accepted": { draftId: "draft-1", versionId: "v1", rowIds: ["row-1", "row-2"], by: "human@batorfi" },
   "wiki.ingest-started": { unit: "9", source: "factory-wiki" },
   "wiki.ingest-completed": { unit: "9", pagesWritten: ["index.md"], commit: D64 },
   "wiki.page-edited": { page: "factory-wiki", by: "human@batorfi", commit: D64 },
@@ -124,6 +126,11 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.request-sent": { requestId: "r1", to: "mira", kind: "decision" },
   "team.request-received": { requestId: "r1", from: "zsolt" },
   "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
+  "setup.step-completed": { step: "machine", choicesRef: "kiln.config/setup.yaml", choicesDigest: D64 },
+  "factory.created": { factoryId: "demo", name: "Demo", profile: "local-only", providerRef: null },
+  "speckit.adopted": { specifyVersion: "1.0.6", integration: "pi" },
+  "speckit.initialized": { specifyVersion: "1.0.6", integration: "pi" },
+  "constitution.approved": { by: "zsolt", origin: "drafted", version: "1.0.0" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

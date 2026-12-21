@@ -1,0 +1,39 @@
+{
+ "$id": "kiln:event:factory.created/1",
+ "additionalProperties": false,
+ "properties": {
+  "factoryId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "profile": {
+   "enum": [
+    "local-only",
+    "remote-capable"
+   ],
+   "type": "string"
+  },
+  "providerRef": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  }
+ },
+ "required": [
+  "factoryId",
+  "name",
+  "profile",
+  "providerRef"
+ ],
+ "title": "factory.created (version 1)",
+ "type": "object"
+}
