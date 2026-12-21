@@ -3,7 +3,7 @@
 // `init-commands.test.ts` already uses — real `kiln`, real git, real Ollama, no mocks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
@@ -14,9 +14,16 @@ import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
 import { kiln } from "./support/kiln.ts";
 import { seedWorkshopKnowledge } from "../src/knowledge-ingest.ts";
 
+// Found during implementation (r28, US "Polish," T055, SC-006): a real `kiln init` writes the owner's
+// private key via `os.homedir()`, never `--config-dir` — `home` below is a throwaway `HOME` so that write
+// lands inside this test's own sandbox instead of the real machine's `~/.config/kiln/team-keys/`
+// (`init-commands.test.ts`'s own `world()` found and fixed the same leak first).
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "k28knowledge-ingest-"));
-  return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  const home = mkdtempSync(join(tmpdir(), "k28knowledge-ingest-home-"));
+  // A fake HOME hides the real machine's own global git config too — wiki/vault commits need SOME identity.
+  writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@example.com\n");
+  return { dir, home, cleanup: () => (rmSync(dir, { recursive: true, force: true }), rmSync(home, { recursive: true, force: true })) };
 }
 
 test("seedWorkshopKnowledge writes the machine/model pages citing their own raw measurement, and is idempotent across a repeated call (FR-062)", async () => {
@@ -47,7 +54,12 @@ test("a real kiln init --no-browser's own knowledge step ingests a ticked source
   }
   const w = world();
   try {
-    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir], {}, 90_000);
+    // Found during implementation (r28, US "Polish," T056, re-verifying the full suite): US4 (research.md R13)
+    // made first_roadmap a real, synchronous planner unit that also now refuses without a constitution approval
+    // (FR-047) — this walk needs both `--constitution-approve true` and the SAME 600s ceiling
+    // `init-commands.test.ts`'s own full-walk tests already budget, not the 90s this test needed back when
+    // first_roadmap was still a placeholder.
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
 
     const state = readSetupState(w.dir);

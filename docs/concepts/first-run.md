@@ -94,8 +94,10 @@ KILN needs at least one **work model** and one **judge model** — judges must r
   a capability cannot be bound to a role that needs it.
 - **Bind roles** — setup writes `tiers.yaml`: work roles to the work model, judges to the strongest, and shows the binding
   rules it enforces.
-- **Remote models: off by default.** A *Add a private or cloud provider* option exists but is collapsed; using it explains
-  what would leave the machine and sets the factory profile accordingly (`web-front-door.md` §13).
+- **Local-only and remote-capable: two equally-weighted paths, neither collapsed nor the default** (decided 2026-12-20,
+  specs/033-first-run/spec.md FR-025, superseding this section's own earlier "collapsed behind an option" wording). Each
+  is stated plainly — local-only: nothing leaves the machine; remote-capable: which provider, what leaves the machine,
+  any cost — before the engineer picks either; the choice sets the factory profile accordingly (`web-front-door.md` §13).
 
 ## 7. Step 3 — the workshop and its storage
 
@@ -142,7 +144,9 @@ Setup shows and lets the person choose:
 - **Point at a repository** — an existing local clone (most common), a remote to clone, or a new empty one.
 - **Workspace** — KILN creates its own worktree of this repository and works only there, one branch per feature; it
   never checks out branches or writes files in your clone (decided 2026-10-21, `web-front-door.md` §12.7).
-- **Profile** — `local-only` (default), with a one-line explanation of what that guarantees.
+- **Profile** — `local-only` and a remote-capable profile presented as two equally-weighted choices, consistent with
+  whichever path the engineer already chose at the models step (decided 2026-12-20, specs/033-first-run/spec.md
+  FR-041), each with a one-line explanation of what it guarantees.
 - **Flow** — the standard flow; Experience design and UI review are part of it and apply when a feature touches the interface; added gates come later (`extensible-flow.md`).
 - **Name** — suggested from the repository.
 

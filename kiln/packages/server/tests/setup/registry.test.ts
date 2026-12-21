@@ -82,6 +82,23 @@ test("createFirstFactory against a new-empty repository: a real worktree, a regi
   }
 });
 
+test("T054 (FR-002, SC-005, research.md R15): createFirstFactory survives being called again for the SAME factory — the resume path a kill mid-step actually takes, never git's own \"already exists\" failure", async () => {
+  const w = world();
+  try {
+    const home = createKilnHome({ configDir: w.dir, diskBudgetGB: 50, name: "demo", owner: "zsolt", ownerKey: { keyId: "zsolt", publicKey: "p", privateKeyPath: "/k.pem" }, heldSteps: [], actor: "zsolt" });
+    const opts = { home, repoSource: { kind: "new-empty" as const, pathOrUrl: "" }, profile: "local-only" as const, name: "Demo", actor: "zsolt", checkedModels: [] };
+    const f1 = await createFirstFactory(opts);
+    const f2 = await createFirstFactory(opts); // simulates a rerun after a kill between the worktree's creation and the step marking itself done
+    assert.equal(f1.factoryId, f2.factoryId);
+    assert.equal(f1.worktreePath, f2.worktreePath);
+
+    const events = readFileSync(join(home.workshopDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(events.filter((e) => e.type === "workshop.worktree-created").length, 1, "the second call must never re-run git worktree add, nor re-emit its own event");
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("inspectSpecKit reports \"none\" for a fresh repository, addSpecKit writes a real .specify/ for real, and the repository's own existing agent integrations are never named (FR-045/046)", async () => {
   const w = world();
   try {

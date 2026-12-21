@@ -6,6 +6,7 @@
 // into the existing feature-admission path (`durable`'s own walk/admission code), a separate, deeper
 // integration than this row's own worktree-per-factory piece; left for a later pass rather than built partway.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { appendEvent } from "#durable/record/simple-log.ts";
 import { join } from "node:path";
@@ -28,8 +29,19 @@ async function git(repoRoot: string, args: string[]): Promise<string> {
 
 /** Adds a new worktree at `path` for `factoryId` (a fresh branch, named after the factory itself — the
  * per-FEATURE branch WORK-6 also names is this row's own deferred half, see this file's header) and records
- * it, committing `workshop.worktree-created`. */
+ * it, committing `workshop.worktree-created`.
+ *
+ * Found during implementation (r28, US "Polish," FR-002/SC-005): idempotent for a RESUMED call at the same
+ * `factoryId`/`path` — a `kiln init` killed partway through its own first-factory step, then rerun, would
+ * otherwise hit `git worktree add`'s own "already exists" failure outright, with no way to ever complete
+ * that step again. When the store already records this exact worktree AND the directory is still really
+ * there, this returns the existing record without touching git or re-emitting the event a second time
+ * (`workshop.worktree-created` is a plain JSONL append, never deduplicated the way the SQLite-backed store's
+ * own `INSERT OR REPLACE` already is) — a genuinely different path/factoryId still goes through `git
+ * worktree add` exactly as before; this never papers over a REAL conflict. */
 export async function createFactoryWorktree(repoRoot: string, hostDir: string, store: WorkshopStore, factoryId: string, path: string, now: () => number = Date.now): Promise<WorktreeRecord> {
+  const existing = store.getWorktree(factoryId);
+  if (existing && existing.path === path && existing.removedAt === null && existsSync(path)) return existing;
   await git(repoRoot, ["worktree", "add", "-b", `kiln/${factoryId}`, path]);
   const record = store.createWorktree(factoryId, path, now());
   appendEvent(join(hostDir, "events.jsonl"), { type: "workshop.worktree-created", subject: `factory:${factoryId}`, actor: "system", data: { factoryId, path } }, now);

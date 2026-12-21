@@ -132,6 +132,12 @@ async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factory
     return source.pathOrUrl;
   }
   const localPath = join(factoriesDir, `${factoryId}-origin`);
+  // Found during implementation (r28, US "Polish," FR-002/SC-005): a `remote-clone`/`new-empty` source
+  // already prepared by an EARLIER, killed-partway-through run leaves `localPath` with a real `.git` —
+  // `git clone`/`git init` would otherwise fail outright on a resumed run ("destination path already
+  // exists"); skipping when one is already there makes this step safely rerunnable, the same reasoning
+  // `createFactoryWorktree`'s own idempotency fix just applied one step later in this same chain.
+  if (existsSync(join(localPath, ".git"))) return localPath;
   try {
     if (source.kind === "remote-clone") await run("git", ["clone", source.pathOrUrl, localPath]);
     else await run("git", ["init", localPath]); // new-empty
