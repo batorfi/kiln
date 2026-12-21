@@ -9,7 +9,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readConfig } from "#record/config/read.ts";
-import { createFirstFactory, createKilnHome } from "#server/setup/registry.ts";
+import { showRecord } from "#durable/record/tools.ts";
+import { commitCharterApproved, commitDesignSystemApproved, createFirstFactory, createKilnHome } from "#server/setup/registry.ts";
 import { addSpecKit, inspectSpecKit } from "#server/setup/speckit.ts";
 import { draftConstitution, readExistingConstitution } from "#server/setup/artifacts.ts";
 
@@ -111,6 +112,29 @@ test("draftConstitution cites exactly the repository documents it actually found
     const principles = draftConstitution(factory.worktreePath);
     assert.ok(principles.length >= 1);
     assert.ok(principles.every((p) => p.citedFrom === undefined || typeof p.citedFrom === "string"));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("US5: commitCharterApproved/commitDesignSystemApproved each commit their own already-registered event, with a real content digest never inlined (FR-080/081, research.md R6)", async () => {
+  const w = world();
+  try {
+    const home = createKilnHome({ configDir: w.dir, diskBudgetGB: 50, name: "demo", owner: "zsolt", ownerKey: { keyId: "zsolt", publicKey: "p", privateKeyPath: "/k.pem" }, heldSteps: [], actor: "zsolt" });
+    const factory = await createFirstFactory({ home, repoSource: { kind: "new-empty", pathOrUrl: "" }, profile: "local-only", name: "Demo", actor: "zsolt", checkedModels: [] });
+
+    await commitCharterApproved(factory.storePath, { by: "human@zsolt", version: "1.0.0", content: "# Experience Charter\n" });
+    await commitDesignSystemApproved(factory.storePath, { by: "human@zsolt", version: "1.0.0", content: "# Design System\n" });
+
+    const events = await showRecord(factory.storePath);
+    const charter = events.find((e) => e.type === "charter.approved");
+    const designSystem = events.find((e) => e.type === "design-system.approved");
+    assert.ok(charter, "charter.approved was not committed");
+    assert.ok(designSystem, "design-system.approved was not committed");
+    assert.equal((charter!.data as { by?: string }).by, "human@zsolt");
+    assert.match((charter!.data as { digest?: string }).digest ?? "", /^[0-9a-f]{64}$/);
+    assert.equal((designSystem!.data as { by?: string }).by, "human@zsolt");
+    assert.match((designSystem!.data as { digest?: string }).digest ?? "", /^[0-9a-f]{64}$/);
   } finally {
     w.cleanup();
   }

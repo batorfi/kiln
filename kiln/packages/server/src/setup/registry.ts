@@ -226,6 +226,36 @@ export async function commitSpecKitOutcome(storePath: string, outcome: "adopted"
   }
 }
 
+/** US5 (FR-080/081): `charter.approved`/`design-system.approved` — the two already-registered `experience.ts`
+ * catalog entries this row finally wires for real (research.md R6). Shape is `{version, digest, by}`, not
+ * `{by, origin, version}` like `constitution.approved` — `experience.ts`'s own catalog entry was already
+ * locked before this row (an earlier row's own placeholder), so `origin` stays out of the committed event;
+ * `digest` is computed over the file's own real content, never inlined, same convention as every other
+ * digest-not-inlined event in this catalog. */
+export async function commitCharterApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
+  const writer = await openAdminWriter(storePath);
+  try {
+    await writer.run(`charter-approved:${record.version}`, "charter.approve", { version: record.version }, async (tx) => {
+      await appendEvent(tx, { type: "charter.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+      return { version: record.version };
+    });
+  } finally {
+    await writer.close();
+  }
+}
+
+export async function commitDesignSystemApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
+  const writer = await openAdminWriter(storePath);
+  try {
+    await writer.run(`design-system-approved:${record.version}`, "design-system.approve", { version: record.version }, async (tx) => {
+      await appendEvent(tx, { type: "design-system.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+      return { version: record.version };
+    });
+  } finally {
+    await writer.close();
+  }
+}
+
 /** FR-047, SETUP-11: `constitution.approved` — committed once the engineer has edited and approved it
  * (`artifacts.ts`'s `settleConstitution` never commits this itself; `server` cannot assume every caller of
  * that function also holds a factory store, so the commit stays here beside every other opening fact). */

@@ -6,7 +6,8 @@
 // with no Ollama/no capable model installed correctly skips rather than failing on missing infrastructure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -37,8 +38,40 @@ test("kiln init --no-browser walks all seven step names in order, then marks tea
     assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
     assert.match(state, /team:\s*\n\s*status: reachable/);
+    // US5 (FR-082): a new-empty repository has no interface — `hasInterface` finds none, so neither offer
+    // fires at all. This is the SAME run proving the "never offered" half of FR-082: setup still completes.
+    assert.match(state, /charter:\s*\n\s*offered: false/);
+    assert.match(state, /designSystem:\s*\n\s*offered: false/);
   } finally {
     w.cleanup();
+  }
+});
+
+test("US5 (FR-080/081/082): a repository WITH an interface gets both the experience charter and design system offered, discovered-confirmed, and approved for real", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  const repo = mkdtempSync(join(tmpdir(), "k28repo-"));
+  try {
+    mkdirSync(join(repo, "src", "components"), { recursive: true });
+    writeFileSync(join(repo, "src", "components", "App.tsx"), "export default function App() { return null; }\n");
+    execFileSync("git", ["init"], { cwd: repo });
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: repo });
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: repo });
+    execFileSync("git", ["add", "-A"], { cwd: repo });
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: repo });
+
+    const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--repo-source-kind", "local-clone", "--repo-source-path", repo, "--constitution-approve", "true", "--charter-approve", "true", "--design-system-approve", "true"], {}, 600_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
+    assert.match(state, /charter:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+    assert.match(state, /designSystem:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+  } finally {
+    w.cleanup();
+    rmSync(repo, { recursive: true, force: true });
   }
 });
 

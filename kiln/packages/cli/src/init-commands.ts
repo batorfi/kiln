@@ -21,7 +21,9 @@ import {
 } from "#server/setup/models.ts";
 import { startSetupListener } from "#server/setup/listener.ts";
 import {
+  commitCharterApproved,
   commitConstitutionApproved,
+  commitDesignSystemApproved,
   commitSpecKitOutcome,
   createFirstFactory,
   createKilnHome,
@@ -30,7 +32,18 @@ import {
   type RepoSource,
 } from "#server/setup/registry.ts";
 import { addSpecKit, commitSpecKitAddition, inspectSpecKit } from "#server/setup/speckit.ts";
-import { draftConstitution, readExistingConstitution, settleConstitution } from "#server/setup/artifacts.ts";
+import {
+  discoverCharterSignals,
+  draftConstitution,
+  hasInterface,
+  readExistingCharter,
+  readExistingConstitution,
+  readExistingDesignSystem,
+  settleCharter,
+  settleConstitution,
+  settleDesignSystem,
+  type ArtifactOrigin,
+} from "#server/setup/artifacts.ts";
 import { ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
 import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
@@ -206,7 +219,11 @@ async function runWorkshopStorageStep(ctx: StepContext): Promise<Record<string, 
  * new empty repository (FR-040); Spec Kit adopted (committed at once, FR-043 names no approval gate for an
  * unchanged adopt) or added (written for real, committed only once `--speckit-add-approve true`, FR-045);
  * the constitution adopted or drafted, committed only once `--constitution-approve true` (FR-047) — a
- * factory still exists either way (FR-044's own "MAY still be created read-only in the meantime"). */
+ * factory still exists either way (FR-044's own "MAY still be created read-only in the meantime").
+ *
+ * US5 (FR-080…082, SETUP-11) rounds this step out: the experience charter and design system, offered only
+ * when `hasInterface` finds one, each committed only once `--charter-approve true`/`--design-system-approve
+ * true` — declining either (or never being offered one at all) leaves the factory fully usable (FR-082). */
 async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unknown>> {
   const home = (ctx.state.steps.workshop_storage as { choices?: { kilnHome?: KilnHome } } | undefined)?.choices?.kilnHome;
   if (!home) throw new Error("the workshop-and-storage step must complete before the first factory can be created");
@@ -244,7 +261,37 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
     constitutionApproved = true;
   }
 
-  return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved } };
+  // US5 (FR-080/081, SETUP-11): offered only when the repository has an interface (FR-082's own "never
+  // forced" — `hasInterface` false simply skips both, leaving the factory fully usable either way).
+  let charter: { offered: boolean; origin?: ArtifactOrigin; approved: boolean } = { offered: false, approved: false };
+  let designSystem: { offered: boolean; origin?: ArtifactOrigin; approved: boolean } = { offered: false, approved: false };
+  if (hasInterface(factory.worktreePath)) {
+    const existingCharter = readExistingCharter(factory.worktreePath);
+    const charterOrigin: ArtifactOrigin = existingCharter !== undefined ? "adopted" : "discovered-confirmed";
+    const charterSignals = discoverCharterSignals(factory.worktreePath);
+    const settledCharter = settleCharter(factory.worktreePath, charterOrigin, charterSignals, existingCharter);
+    let charterApproved = false;
+    if (ctx.flags["charter-approve"] === "true") {
+      const content = readExistingCharter(factory.worktreePath) ?? "";
+      await commitCharterApproved(factory.storePath, { by: actorOf(owner), version: "1.0.0", content }, Date.now);
+      charterApproved = true;
+    }
+    charter = { offered: true, origin: settledCharter.origin, approved: charterApproved };
+
+    // FR-081: the design system is offered only after the charter step (this `if` block is that ordering).
+    const existingDesignSystem = readExistingDesignSystem(factory.worktreePath);
+    const designSystemOrigin: ArtifactOrigin = existingDesignSystem !== undefined ? "adopted" : "discovered-confirmed";
+    const settledDesignSystem = settleDesignSystem(factory.worktreePath, designSystemOrigin, charterSignals, existingDesignSystem);
+    let designSystemApproved = false;
+    if (ctx.flags["design-system-approve"] === "true") {
+      const content = readExistingDesignSystem(factory.worktreePath) ?? "";
+      await commitDesignSystemApproved(factory.storePath, { by: actorOf(owner), version: "1.0.0", content }, Date.now);
+      designSystemApproved = true;
+    }
+    designSystem = { offered: true, origin: settledDesignSystem.origin, approved: designSystemApproved };
+  }
+
+  return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved }, charter, designSystem };
 }
 
 /** US3 (FR-060…063, SETUP-6): proposes real documentation already in the repository, ticks every proposed
