@@ -209,7 +209,9 @@
     "r22",
     "r23"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/033-first-run/spec.md",
+   "outcome": "@PR#30"
   },
   {
    "id": "r29",
