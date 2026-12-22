@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:bench.research-stopped/1",
+ "additionalProperties": false,
+ "properties": {
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "stopCode": {
+   "enum": [
+    "cap-time",
+    "cap-spend",
+    "model-unavailable",
+    "egress-blocked",
+    "round-limit",
+    "timeout",
+    "cancelled",
+    "internal"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "sessionId",
+  "stopCode"
+ ],
+ "title": "bench.research-stopped (version 1)",
+ "type": "object"
+}

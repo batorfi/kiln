@@ -1,5 +1,6 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { BenchAbout, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
 import net from "node:net";
 import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
@@ -70,7 +71,7 @@ export interface ChannelClient {
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   /** r23: the factory wiki. r24 (research.md R13): `vault` selects the workshop wiki instead of the factory
    * vault (default) — the SAME op, never a second, parallel client method. */
-  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault?: "factory" | "workshop", promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiLint(by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
@@ -81,6 +82,8 @@ export interface ChannelClient {
    * `wikiIngest` as-is. */
   feedSortPending(workspace: string, model?: string): Promise<JSON | Refusal>;
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
+  /** r34: private sessions, by identifier only. */
+  bench: BenchPort;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -139,6 +142,18 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     });
   const answered = <T>(r: ChannelReply | { lost: string }, onLost: (why: string) => T): T | unknown => ("lost" in r ? onLost(r.lost) : r.ok ? r.result : refused("store-error", { detail: r.error }));
 
+  const bench = async (op: "bench.start" | "bench.cancel" | "bench.status", sessionId: string): Promise<BenchReply | BenchRefusal> => {
+    const r = await request({ op, sessionId });
+    if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+    if (!r.ok) throw new ChannelError("bad-request", r.error);
+    return r.result as BenchReply | BenchRefusal;
+  };
+  const benchAbout = async (): Promise<BenchAbout | BenchRefusal> => {
+    const r = await request({ op: "bench.about" });
+    if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+    if (!r.ok) throw new ChannelError("bad-request", r.error);
+    return r.result as BenchAbout | BenchRefusal;
+  };
   return {
     open: async (key, spec) => answered(await request({ op: "gate.open", key, spec }), (why) => refused("store-error", { detail: why })) as OpenOutcome,
     submit: async (gateId, key, move) => answered(await request({ op: "gate.move", gateId, key, move }), (why) => refused("store-error", { detail: why })) as Outcome,
@@ -236,8 +251,8 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
     },
-    wikiIngest: async (sourceSlug, sourceContent, focus, by, vault) => {
-      const r = await request({ op: "wiki.ingest", source: sourceSlug, sourceContent, ...(focus ? { focus } : {}), by, ...(vault ? { vault } : {}) }, 0);
+    wikiIngest: async (sourceSlug, sourceContent, focus, by, vault, promotion) => {
+      const r = await request({ op: "wiki.ingest", source: sourceSlug, sourceContent, ...(focus ? { focus } : {}), by, ...(vault ? { vault } : {}), ...(promotion ? { promotion } : {}) }, 0);
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
@@ -290,6 +305,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
     },
+    bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

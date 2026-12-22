@@ -144,6 +144,8 @@ export interface FactoryFile {
 export interface PoliciesFile {
   egress: unknown;
   budgets: unknown;
+  /** r34 (data-model.md §6): `policies/research.yaml` — caps, limits, the search source, review ages (`research-policy.ts`). */
+  research?: unknown;
 }
 
 /** r38 (data-model.md §1): `kiln.config/team.yaml` — this workshop's own pointer into a team space; absent
@@ -325,10 +327,12 @@ export function writeFactoryFile(dir: string, name: string, f: { profile?: unkno
 function readPolicies(dir: string): PoliciesFile | undefined {
   const egressPath = join(dir, "policies", "egress.yaml");
   const budgetsPath = join(dir, "policies", "budgets.yaml");
-  if (!existsSync(egressPath) && !existsSync(budgetsPath)) return undefined;
+  const researchPath = join(dir, "policies", "research.yaml");
+  if (!existsSync(egressPath) && !existsSync(budgetsPath) && !existsSync(researchPath)) return undefined;
   return {
     egress: existsSync(egressPath) ? parseYamlNamed("policies/egress.yaml", readFileSync(egressPath, "utf8")) : undefined,
     budgets: existsSync(budgetsPath) ? parseYamlNamed("policies/budgets.yaml", readFileSync(budgetsPath, "utf8")) : undefined,
+    ...(existsSync(researchPath) ? { research: parseYamlNamed("policies/research.yaml", readFileSync(researchPath, "utf8")) } : {}),
   };
 }
 

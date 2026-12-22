@@ -6,7 +6,7 @@ All take `--by <person>` (default: the workshop owner) and `--json`. Exit codes:
 
 ```text
 kiln note "text"                                        # the one-command capture (SC-008)
-kiln note add (--file <path> | --code <file>:<a>-<b> | --web <address> [--factory <name>] | --voice <path> | --item <kind>:<id>)
+kiln note add (--text <text> | --file <path> | --code <file>:<a>-<b> | --web <address> [--factory <name>] | --voice <path> | --item <kind>:<id>)
 kiln note add                                           # reads piped input
 kiln note list | show <id> | clear <id>                 # clear: accept a flagged secret
 kiln note promote <id>... --to workshop|factory|team    # drafts takeaways to a file
@@ -15,15 +15,16 @@ kiln note suggestions [--accept <id> | --dismiss <id>]
 kiln note ask "question" --store <dir>
 kiln note settings [--folder <path>] [--suggestions on|off] [--remote-keeper on|off] [--transcriber <command>]
 
-kiln research "question" --store <dir> [--note <id>]... [--web <address>]... [--path <glob>]...
-kiln research plan <id> [--no-web] [--path <glob>] ...  # edit; prints the new plan
-kiln research confirm <id> | cancel <id> | status [<id>] | show <id>
-kiln research follow-up <id> "question"
+kiln research "question" --store <dir> [--note <id>]... [--web <address>]... [--path <file, folder or pattern>]... [--no-web]
+kiln research plan <id> --store <dir> [--no-web] [--path <pattern>] ...  # shows it; with options, changes it. What is not named again stays
+kiln research confirm <id> --digest <digest> --store <dir> [--wait]
+kiln research cancel <id> --store <dir> | status [<id>] [--store <dir>] | show <id>
+kiln research follow-up <id> "question" --store <dir> [--note <id>]... [--path <pattern>]... [--wait]
 
 kiln wiki maturity <page> --to validated --checked-against <code:|measurement:|source:>...
 ```
 
-`confirm` takes the digest of the plan last shown. If the plan changed since, it is refused and shown again.
+`confirm` takes the digest (at least its first 8 characters) of the plan last shown. Without one, or if the plan or the model changed since, it starts nothing, shows the plan as it is now and exits 1. A follow-up that reads nothing more and sends nothing new starts at once; any other shows its plan. `--store` names the running factory. `status` with `--store` also says why a session waits.
 
 ### The plan, as shown
 
@@ -51,9 +52,10 @@ contended?(step: TaskId): boolean   // true when ordinary work is waiting
 ## Turn input
 
 ```ts
-sources?: SourceAccess      // the only route to data for the bench tools
+brief?: string              // the task itself, when it may not be stored as an input reference
+sources?: SourceReader      // { call(tool, args, signal) }: the only route to data for the bench tools
 noFallback?: boolean        // never retry on another model
-onUsage?: (u: { ms: number; usd: number; tokens: {…} }) => void
+onUsage?: (u: TurnUsage) => void   // { requestedModel, servedModel, provider, locality, tokens, costUsd, ms }
 ```
 
 ## Tools
@@ -71,7 +73,8 @@ A refusal is returned to the model as an error and listed in the draft under *Co
 
 | Port | From | Used for |
 |---|---|---|
-| `bench` | `bench` | start, cancel and status over the channel, by session identifier |
+| `bench` | `bench` | start, cancel, status (with `waitingFor`) and about over the channel. `about` says which bench, configuration, repository and vaults the factory uses, so the command line and the factory cannot disagree |
+| `promotion` on `wiki.ingest` | `bench` | the labels and identifier a confirmed promotion gives its page |
 | `labels` | `knowledge` | labels of cited pages in briefs |
 | `isExcluded` | `scan` | `.gitignore` and `.kilnignore` |
 | `publishTeamPage` | `team` | promotion to team knowledge |

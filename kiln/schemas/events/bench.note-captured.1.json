@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:bench.note-captured/1",
+ "additionalProperties": false,
+ "properties": {
+  "noteId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "source": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "noteId",
+  "source"
+ ],
+ "title": "bench.note-captured (version 1)",
+ "type": "object"
+}

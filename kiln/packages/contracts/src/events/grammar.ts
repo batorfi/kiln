@@ -2,6 +2,12 @@
 // A person is `<token>@<token>` (`human@batorfi`, `person@example`): r13 accepted any non-blank decider, and identity (who a token is) is a later row's. The log validator's own `^human@` stays the test of a HUMAN.
 export const ACTOR_PATTERN = /^([A-Za-z0-9._-]+@[A-Za-z0-9._-]+|director|system|factory|task:[0-9]+|role:[a-z-]+@\S+|delegation:\S+|script:[A-Za-z0-9._-]+)$/;
 export const isActor = (s: unknown): s is string => typeof s === "string" && ACTOR_PATTERN.test(s);
+/** r34: a person's name as an actor. A bare name ("zsolt", "Ünal B.") is no actor, and an event with one is refused; letters lose their accents, anything else becomes "-". */
+export function actorFor(name: string): string {
+  if (isActor(name)) return name;
+  const token = name.replace(/^human@/, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  return `human@${token || "owner"}`;
+}
 
 export const CAUSATION_PATTERN = /^(cmd:.+|evt:[1-9][0-9]*)$/;
 export const isCausation = (s: unknown): s is string => typeof s === "string" && CAUSATION_PATTERN.test(s);

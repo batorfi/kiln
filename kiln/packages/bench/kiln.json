@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/bench",
+  "responsibility": "The bench, part 1 (r34, BENCH-1/2/3/4/7): a person's private notebook and research sessions. Private content lives only in `<KILN home>/bench/bench.db` and the notebook folder; the factory store carries identifiers, states and stop codes, never a question, a note or a draft. Research runs as background work on the factory's one lane, with read-only tools bound to a plan the person confirmed. Imports exactly `contracts`, `record`, `durable`, `workers`, `knowledge` (checks/boundaries.json); the lane, exclusions, team publishing and the workshop log reach it as injected functions from `cli`."
+}

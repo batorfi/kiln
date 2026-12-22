@@ -5,14 +5,23 @@
 // `roadmap-port.ts`'s own `realRoadmapPort`.
 import type { WikiApi } from "#durable/factory.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runQuery, runRevert } from "#knowledge/operations.ts";
+import { actorFor } from "#contracts/events/grammar.ts";
+import { ORIGINS, type Origin } from "#record/config/page-labels.ts";
+import { notePromoted } from "#bench/events.ts";
 import { commitWorkshopUpdated } from "#knowledge/store.ts";
 
 export const realWikiPort: WikiApi = {
-  ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault) => {
-    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by);
+  ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault, promotion) => {
+    // r34 (research.md R10): material a person confirmed at their bench — labelled with where it came from, and always at least one page.
+    if (promotion && !(/^p-[0-9a-f]{10}$/.test(promotion.id) && sourceSlug === `bench/${promotion.id}` && promotion.origins.length > 0 && promotion.origins.every((o) => (ORIGINS as readonly string[]).includes(o)))) return { refused: "invalid-move", detail: "this promotion is not well formed" };
+    const stamp = promotion && {
+      labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/takeaways-${promotion.id}.md`,
+    };
+    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp); // the role was checked by name; the record needs an actor
+    if (promotion && !("refused" in result)) await notePromoted(f.commands, promotion, vault, result.pagesWritten, by);
     // r24 (data-model.md §7): a workshop-vault ingest ALSO commits `wiki.workshop-updated` — the SAME single
     // event every workshop-vault op reports itself by, never a second, parallel "ingest completed" shape.
-    if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, by);
+    if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, promotion ? actorFor(by) : by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },
   query: (f, vaultPath, model, question, featureId, fileAs, by) => runQuery(f, vaultPath, model, question, featureId, fileAs, by) as unknown as Promise<import("#durable/types.ts").JSON>,

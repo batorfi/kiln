@@ -5,7 +5,9 @@
 // imports, so both `workers` (which adds the real `run()` behind each name) and `record` (which only needs to know a name
 // is real, and whether it is replay-safe) can reach this one declaration without cycling. Mirrors `contracts/src/roles.ts`'s
 // own existing role as the one place a cross-layer fact lives (`isJudge`/`bindRole`/`TierPolicyError`).
-export type ToolName = "read-file" | "write-file" | "submit-verdict";
+export type ToolName = "read-file" | "write-file" | "submit-verdict" | ReadToolName;
+/** r34 (research.md R5): the bench's tools. They only read, and only what the person's confirmed plan names. */
+export type ReadToolName = "list-sources" | "read-source" | "search-sources" | "read-web";
 
 export interface ToolMetaDecl {
   name: ToolName;
@@ -20,6 +22,9 @@ export interface ToolMetaDecl {
   /** JSON Schema for the tool's arguments, passed to `pi-ai`'s `Tool` declaration. */
   schema: Record<string, unknown>;
 }
+
+const readTool = (name: ReadToolName, properties: Record<string, unknown>, required: string[]): ToolMetaDecl => ({ name, replaySafe: true, risky: false, schema: { type: "object", properties, required, additionalProperties: false } });
+const scope = { type: "string", enum: ["code", "factory", "workshop", "notes"] };
 
 export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freeze({
   "read-file": {
@@ -53,7 +58,12 @@ export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freez
       additionalProperties: false,
     },
   },
+  "list-sources": readTool("list-sources", { scope, prefix: { type: "string", description: "only names that begin with this" } }, ["scope"]),
+  "read-source": readTool("read-source", { ref: { type: "string", description: "a name exactly as list-sources or search-sources gave it, such as code:src/lease.ts" }, page: { type: "integer", minimum: 1 } }, ["ref"]),
+  "search-sources": readTool("search-sources", { query: { type: "string", description: "words that appear in the text" }, scope }, ["query", "scope"]),
+  "read-web": readTool("read-web", { url: { type: "string" }, query: { type: "string" } }, []),
 });
+export const READ_TOOLS: readonly ReadToolName[] = ["list-sources", "read-source", "search-sources", "read-web"];
 
 /** Every declared tool name, for a schema validator to check an unknown name against (r17, FR-002). */
 export const TOOL_NAMES: readonly ToolName[] = Object.keys(TOOL_DECLS) as ToolName[];

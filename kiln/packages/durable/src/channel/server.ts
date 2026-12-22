@@ -1,5 +1,6 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
+import type { BenchPort, PromotionInfo } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
@@ -60,7 +61,7 @@ export interface ChannelHandlers {
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   /** r23: the factory wiki — see `durable/src/factory.ts`'s `Factory.wiki*` methods this just forwards to. */
-  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
@@ -69,7 +70,7 @@ export interface ChannelHandlers {
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   /** r24: the SAME factory-wiki methods, bound to `knowledge/workshop/` instead — see `durable/src/
    * factory.ts`'s `Factory.wikiWorkshop*` methods this just forwards to. */
-  wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
@@ -77,6 +78,7 @@ export interface ChannelHandlers {
    * this just forwards to. */
   feedSortPending(model: string | undefined, workspace: string): Promise<JSON | Refusal>;
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
+  bench: BenchPort;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -131,7 +133,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
           case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });
-          case "wiki.ingest": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopIngest(req.source, req.sourceContent, req.focus, req.by) : await handlers.wikiIngest(req.source, req.sourceContent, req.focus, req.by) });
+          case "wiki.ingest": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopIngest(req.source, req.sourceContent, req.focus, req.by, req.promotion) : await handlers.wikiIngest(req.source, req.sourceContent, req.focus, req.by, req.promotion) });
           case "wiki.query": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopQuery(req.question, req.feature, req.fileAs, req.by) : await handlers.wikiQuery(req.question, req.feature, req.fileAs, req.by) });
           case "wiki.lint": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopLint(req.by) : await handlers.wikiLint(req.by) });
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
@@ -139,6 +141,10 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.sort-pending": return send({ id: req.id, ok: true, result: await handlers.feedSortPending(req.model, req.workspace) });
           case "feed.gate-evidence": return send({ id: req.id, ok: true, result: await handlers.feedGateEvidence(req.gateId, req.key, req.itemId, req.by) });
+          case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
+          case "bench.start": return send({ id: req.id, ok: true, result: await handlers.bench.start(req.sessionId) });
+          case "bench.cancel": return send({ id: req.id, ok: true, result: await handlers.bench.cancel(req.sessionId) });
+          case "bench.status": return send({ id: req.id, ok: true, result: await handlers.bench.status(req.sessionId) });
           case "wiki.propose-learning": return send({ id: req.id, ok: true, result: await handlers.wikiProposeLearning(req.learningId, req.by) });
         }
       } catch (e) {

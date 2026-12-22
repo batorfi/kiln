@@ -1,0 +1,135 @@
+// r34 T019 (FR-003…FR-008): capture — one deliberate act, one note, exactly as given. No questions, no model, no running factory. A web page is captured by web.ts (it needs policy).
+//
+// The source of a note is an open text value: a later row adds its own (the Feed's "keep as a note", a browser) by calling `Notebook.add` with another name.
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, extname, relative } from "node:path";
+import { withReader } from "#durable/record/tools.ts";
+import type { BriefDocData, UnitResult, WikiFindingDocData } from "#durable/types.ts";
+import { pageIsRestricted } from "#knowledge/lint.ts";
+import { readVaultFile } from "#knowledge/vault.ts";
+import { gitOrNull, runLocal, splitCommand } from "./local-commands.ts";
+import type { Notebook } from "./notebook.ts";
+import type { BenchStore, Note } from "./store.ts";
+
+export class CaptureError extends Error { override name = "CaptureError"; }
+
+const MAX_BYTES = 25 * 1024 * 1024; // the Feed's own limit
+const MAX_RECORDING = 500 * 1024 * 1024;
+const MAX_NOTE_TEXT = 1024 * 1024; // longer text is kept beside the note, whole
+const TRANSCRIBE_MS = 30 * 60_000;
+
+/** The text of `bytes`, or null when they are not text: then the bytes themselves are what is kept. */
+function textOf(bytes: Uint8Array): string | null {
+  if (bytes.includes(0)) return null;
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return null; }
+}
+function sized(path: string, max: number): void {
+  if (!existsSync(path) || !statSync(path).isFile()) throw new CaptureError(`${path} is not a file`);
+  const { size } = statSync(path);
+  if (size > max) throw new CaptureError(`${path} is ${Math.ceil(size / 1024 / 1024)} MB; the limit is ${max / 1024 / 1024} MB`);
+}
+
+export function captureText(notebook: Notebook, text: string): Note {
+  if (text.trim() === "") throw new CaptureError("there is nothing to keep");
+  return notebook.add({ source: "cli-text", text });
+}
+
+/** Piped input and files share one rule: text is the note; anything else, or very long text, is kept beside it. */
+function captureBytes(notebook: Notebook, source: string, bytes: Uint8Array, name: string, fields: Record<string, string>): Note {
+  if (bytes.length === 0) throw new CaptureError("there is nothing to keep");
+  const text = textOf(bytes);
+  if (text !== null && bytes.length <= MAX_NOTE_TEXT) return notebook.add({ source, text, fields });
+  return notebook.add({ source, text: "", fields, attachment: { name, bytes }, ...(text !== null ? { alsoCheck: text } : {}) });
+}
+export function capturePiped(notebook: Notebook, bytes: Uint8Array): Note {
+  if (bytes.length > MAX_BYTES) throw new CaptureError(`the input is over the limit of ${MAX_BYTES / 1024 / 1024} MB`);
+  return captureBytes(notebook, "cli-stdin", bytes, "input.txt", {});
+}
+export function captureFile(notebook: Notebook, path: string): Note {
+  sized(path, MAX_BYTES);
+  return captureBytes(notebook, "cli-file", readFileSync(path), basename(path), { file: basename(path) });
+}
+
+/** `<file>:<first>-<last>` or `<file>:<line>`: those lines as they are in the file now, with the commit they belong to. */
+export function captureCode(notebook: Notebook, where: string): Note {
+  const m = /^(.+):(\d+)(?:-(\d+))?$/.exec(where);
+  if (!m) throw new CaptureError(`"${where}" is not <file>:<first line>-<last line>`);
+  const [path, first, last] = [m[1], Number(m[2]), Number(m[3] ?? m[2])];
+  sized(path, MAX_BYTES);
+  const text = textOf(readFileSync(path));
+  if (text === null) throw new CaptureError(`${path} is not text`);
+  const pick = (all: string): string => (all.match(/[^\n]*(?:\n|$)/g) ?? []).slice(first - 1, last).join("");
+  const count = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+  if (first < 1 || last < first || last > count) throw new CaptureError(`${path} has ${count} lines; ${m[2]}-${last} is not a part of it`);
+  const real = realpathSync.native(path);
+  const root = gitOrNull(dirname(real), "rev-parse", "--show-toplevel")?.trim();
+  const commit = root ? gitOrNull(root, "rev-parse", "--verify", "-q", "HEAD")?.trim() : undefined;
+  const file = root ? relative(realpathSync.native(root), real) : real;
+  const committed = commit ? gitOrNull(root!, "show", `${commit}:${file}`) : null;
+  return notebook.add({
+    source: "code", text: pick(text),
+    fields: { file, lines: `${first}-${last}`, ...(commit ? { commit } : {}), ...(commit && committed !== null && pick(committed) === pick(text) ? {} : { uncommitted: "true" }) },
+  });
+}
+
+export interface VoiceResult { note: Note; notTranscribed?: string }
+/** The recording is always kept. It is turned into text only by the program its owner named, on this machine. */
+export function captureVoice(notebook: Notebook, store: BenchStore, path: string): VoiceResult {
+  sized(path, MAX_RECORDING);
+  const command = store.setting("transcriber");
+  let text = "";
+  let why = command ? undefined : "no transcriber is set (kiln note settings --transcriber <command>)";
+  if (command) {
+    try {
+      const [program, ...args] = splitCommand(command);
+      const file = realpathSync.native(path);
+      text = runLocal(program, args.includes("{file}") ? args.map((a) => (a === "{file}" ? file : a)) : [...args, file], { timeoutMs: TRANSCRIBE_MS });
+      if (text.trim() === "") why = "the transcriber returned no text";
+    } catch (e) {
+      why = (e as Error).message;
+    }
+  }
+  const note = notebook.add({ source: "voice", text, fields: { file: basename(path) }, attachment: { name: `recording${extname(path)}`, from: path } });
+  return { note, ...(why ? { notTranscribed: why } : {}) };
+}
+
+export interface ItemPlaces {
+  /** The knowledge vaults an item may name. */
+  vaults: Partial<Record<"factory" | "workshop" | "team", string>>;
+  /** The factory's store, for what the factory recorded. Read without its owner. */
+  storeDir?: string;
+}
+/** `page:<vault>/<name>`, `brief:<gate>`, `finding:<id>` or `verdict:<step>`: a copy of it as it is now. */
+export async function captureItem(notebook: Notebook, item: string, places: ItemPlaces): Promise<Note> {
+  const at = item.indexOf(":");
+  const [kind, id] = [item.slice(0, at), item.slice(at + 1)];
+  if (at < 1 || id === "") throw new CaptureError(`"${item}" is not <kind>:<id>`);
+  if (kind === "page") {
+    const m = /^(factory|workshop|team)\/(?:pages\/)?([^/\\]+?)(?:\.md)?$/.exec(id);
+    if (!m || m[2].startsWith(".")) throw new CaptureError(`"${id}" is not <factory|workshop|team>/<page>`);
+    const [vault, page] = [m[1] as "factory" | "workshop" | "team", m[2]];
+    const dir = places.vaults[vault];
+    const path = vault === "team" ? `${page}.md` : `pages/${page}.md`;
+    const text = dir ? await readVaultFile(dir, path) : undefined;
+    if (dir === undefined || text === undefined) throw new CaptureError(`there is no page "${page}" in the ${vault} knowledge`);
+    return notebook.add({ source: "kiln-item", text, fields: { item: `page:${vault}/${page}` }, sourceVault: vault, restricted: await pageIsRestricted(dir, path) });
+  }
+  if (!["brief", "finding", "verdict"].includes(kind)) throw new CaptureError(`"${kind}" is not one of: page, brief, finding, verdict`);
+  if (!places.storeDir) throw new CaptureError(`a ${kind} is kept by a factory: name it with --store`);
+  const text = await withReader(places.storeDir, async (r): Promise<string | null> => {
+    if (kind === "brief") {
+      const brief = await r.snapshot<BriefDocData>("kiln.brief", id);
+      return brief && Object.keys(brief).length > 0 ? `\`\`\`json\n${JSON.stringify(brief, null, 2)}\n\`\`\`\n` : null;
+    }
+    if (kind === "finding") {
+      const f = (await r.docs<WikiFindingDocData>("kiln.wiki-finding")).find((d) => d.key === id || d.value.id === id)?.value;
+      return f ? `${f.page ? `On ${f.page}: ` : ""}${f.text ?? ""}\n` : null;
+    }
+    const step = (await r.tasks({ kind: "kiln.unit" })).find((t) => String(t.id) === id);
+    const result = step?.outcome?.status === "completed" ? (step.outcome.result as unknown as UnitResult) : null;
+    return result?.verdict ? `Verdict: ${result.verdict}\n${result.note ?? ""}\n` : null;
+  });
+  if (text === null) throw new CaptureError(`the factory has no ${kind} "${id}"`);
+  // what a factory recorded belongs to that factory; it is not marked restricted, but it is known where it came from
+  return notebook.add({ source: "kiln-item", text, fields: { item: `${kind}:${id}` }, sourceVault: "factory" });
+}

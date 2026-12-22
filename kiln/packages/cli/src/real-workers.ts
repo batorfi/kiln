@@ -52,7 +52,7 @@ function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
   // silently defaults to "strongest" — the SAME default `workers/src/config-roster.ts`'s own `entryFor`
   // already applies for the conversation itself; found here too (a planner's model was always typed
   // explicitly via `--model` until this row's keeper needed this port to resolve one on its own).
-  const tier = parsed.tiers[role] ?? (["planner", "keeper"].includes(parsed.roles.get(role)?.kind ?? "") ? "strongest" : undefined);
+  const tier = parsed.tiers[role] ?? (["planner", "keeper", "researcher"].includes(parsed.roles.get(role)?.kind ?? "") ? "strongest" : undefined);
   if (tier !== "strongest") return null;
   const model = [...parsed.models.values()].find((m) => m.tier === "strongest");
   return model ? String(model.id) : null;

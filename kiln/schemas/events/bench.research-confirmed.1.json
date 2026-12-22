@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:bench.research-confirmed/1",
+ "additionalProperties": false,
+ "properties": {
+  "locality": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "web": {
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "sessionId",
+  "role",
+  "model",
+  "locality",
+  "web"
+ ],
+ "title": "bench.research-confirmed (version 1)",
+ "type": "object"
+}

@@ -2,7 +2,7 @@
 // plain-fs helpers for the vault's own files. No new npm dependency (research.md R7) — `git` is already a hard
 // prerequisite of working in this repository at all.
 import { execFile } from "node:child_process";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { dirname, join, relative, sep } from "node:path";
 
@@ -69,6 +69,11 @@ export async function addRawSource(vaultPath: string, slug: string, content: str
   return path;
 }
 
+/** r34: takes back a source that no commit has yet. One that is committed stays (FR-011). */
+export async function removeUncommittedSource(vaultPath: string, slug: string): Promise<void> {
+  if ((await committedVaultFile(vaultPath, `raw/${slug}.md`)) === null) await rm(join(vaultPath, "raw", `${slug}.md`), { force: true });
+}
+
 export async function readVaultFile(vaultPath: string, relativePath: string): Promise<string | undefined> {
   return readFile(join(vaultPath, relativePath), "utf8").catch(() => undefined);
 }
@@ -123,6 +128,15 @@ export async function revertCommit(vaultPath: string, commit: string): Promise<s
   await git(vaultPath, ["revert", "--no-edit", commit]);
   const out = await git(vaultPath, ["rev-parse", "HEAD"]);
   return out.trim();
+}
+
+/** r34: the files one commit changed. */
+export async function filesInCommit(vaultPath: string, commit: string): Promise<string[]> {
+  return (await git(vaultPath, ["show", "--format=", "--name-only", commit])).split("\n").filter((l) => l !== "");
+}
+/** r34: a file as the last commit has it — `null` when that commit has no such file. */
+export async function committedVaultFile(vaultPath: string, relativePath: string): Promise<string | null> {
+  return git(vaultPath, ["show", `HEAD:${relativePath}`]).catch(() => null);
 }
 
 /** Every commit (oldest first) that ever touched `relativePath` — used by `lint.ts`'s own immutability check

@@ -1,0 +1,40 @@
+{
+ "$id": "kiln:event:bench.note-promoted/1",
+ "additionalProperties": false,
+ "properties": {
+  "origins": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "pages": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "promotionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "tier": {
+   "enum": [
+    "factory",
+    "workshop",
+    "team"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "promotionId",
+  "tier",
+  "pages",
+  "origins"
+ ],
+ "title": "bench.note-promoted (version 1)",
+ "type": "object"
+}

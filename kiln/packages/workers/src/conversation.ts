@@ -15,12 +15,12 @@ import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
-import { withTierTimeout } from "#lane/timeout.ts";
+import { GenerationTimeoutError, withTierTimeout } from "#lane/timeout.ts";
 import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
 import type { FactoryFile } from "#record/config/read.ts";
 import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, isJudge, TierPolicyError, toolsFor } from "./config-roster.ts";
-import { resolveInWorkspace, TOOLS, type ToolName } from "./tools.ts";
+import { resolveInWorkspace, TOOLS, type SourceReader, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
 export interface ArtifactRef {
@@ -100,6 +100,24 @@ export interface TurnInput {
    * row-level orchestration knows it), so this stays unpopulated in production until that's wired, a SEPARATE,
    * larger change this row's own task list never names. */
   row?: string;
+  /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
+  brief?: string;
+  /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
+  sources?: SourceReader;
+  /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
+  noFallback?: boolean;
+  /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
+  onUsage?: (usage: TurnUsage) => void;
+}
+/** r34 — mirrors #durable/types.ts's own `TurnUsage`, structurally. */
+export interface TurnUsage {
+  requestedModel: string;
+  servedModel: string;
+  provider: string;
+  locality: "local" | "private" | "remote";
+  tokens: { input: number; output: number };
+  costUsd: number;
+  ms: number;
 }
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 
@@ -145,6 +163,11 @@ export interface InterruptionNotice {
   lines: Array<{ name: string; arguments: Record<string, unknown>; alreadyExecuted: boolean }>;
 }
 
+/** r34: a `noFallback` turn's model could not be reached or failed. Carries no provider text, which may repeat the request. */
+export class ModelUnavailableError extends Error {
+  override name = "ModelUnavailableError";
+}
+
 export class UnknownToolCallError extends Error {
   override name = "UnknownToolCallError";
 }
@@ -183,6 +206,8 @@ export function requireCapability(model: Model<"openai-completions">, need: "too
 // surfacing this exact message instead of swallowing it as an opaque parse failure. Bumped generously; still
 // a real ceiling against a genuinely runaway conversation, never removed.
 const MAX_TOOL_ROUNDS = 20;
+/** r34: the last result of a conversation that used up its rounds without an answer. */
+export const ROUND_LIMIT_RESULT = "[tool-round budget exhausted]";
 /** r21 (GATE-4, research.md R1): never run through the ordinary tool-result path — its call becomes the unit's own terminal result. */
 const VERDICT_TOOL = "submit-verdict";
 const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configured (most unit tests); T033 wires the real probed value in whenever one is
@@ -375,13 +400,43 @@ function redactLine(content: string, match: SecretMatch): string {
   return lines.join("\n");
 }
 
-/** Flattens a request's own system prompt + message history into ONE string for `checkEgress`/`findSecretLike`
- * to scan — every message's own `content`, textual pieces only (a tool call's own arguments/a thinking block
- * carry nothing a secret scan or a category sniff needs; `findSecretLike`'s own existing judge-context call
- * site makes the SAME choice, scanning a tool RESULT's text content alone). */
+/** r34 (research.md R8.1): redacts EVERY secret-shaped line of one piece of text, not only the first. */
+function redactAll(content: string): string {
+  let out = content;
+  for (let match = findSecretLike(out); match; match = findSecretLike(out)) {
+    const next = redactLine(out, match);
+    if (next === out) throw new EgressBlockedError(`egress.blocked: a secret-shaped line (${match.pattern}) could not be redacted — withheld`);
+    out = next;
+  }
+  return out;
+}
+
+/** Applies `change` to every string anywhere inside a JSON-shaped value (a tool call's own arguments). */
+function mapStrings(value: unknown, change: (s: string) => string): unknown {
+  if (typeof value === "string") return change(value);
+  if (Array.isArray(value)) return value.map((v) => mapStrings(v, change));
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapStrings(v, change)]));
+  return value;
+}
+
+/** Every piece of text in a message that a provider is sent: plain content, text parts, and (r34) a tool call's
+ * own arguments — a `write-file` call carries whole file contents there. Returns a new message; never edits the
+ * one it was given, so the local checkpoint keeps its original text. */
+function mapMessageText(message: Message, change: (s: string) => string): Message {
+  if (typeof message.content === "string") return { ...message, content: change(message.content) } as Message;
+  const parts = (message.content as ReadonlyArray<{ type: string; text?: string; arguments?: unknown }>).map((p) => {
+    if (p.type === "text") return { ...p, text: change(p.text ?? "") };
+    if (p.type === "toolCall") return { ...p, arguments: mapStrings(p.arguments, change) };
+    return p;
+  });
+  return { ...message, content: parts } as Message;
+}
+
+/** Flattens a request's own system prompt + message history into ONE string for `checkEgress`/`findSecretLike`. */
 function flattenRequestContent(systemPrompt: string, messages: Message[]): string {
-  const textOf = (c: string | ReadonlyArray<{ type: string; text?: string }>): string => (typeof c === "string" ? c : c.filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
-  return [systemPrompt, ...messages.map((m) => textOf(m.content as string | ReadonlyArray<{ type: string; text?: string }>))].join("\n");
+  const pieces = [systemPrompt];
+  for (const m of messages) mapMessageText(m, (t) => { pieces.push(t); return t; });
+  return pieces.join("\n");
 }
 
 /** r33 (T027/T028, data-model.md §7, research.md R5): the new, general per-factory egress check, run for
@@ -394,7 +449,7 @@ function flattenRequestContent(systemPrompt: string, messages: Message[]): strin
  * An unmatched category, or a matched rule with `allow: false`, blocks the request OUTRIGHT (`EgressBlockedError`,
  * never a silently trimmed send, FR-032). `findSecretLike`'s existing scanner then runs regardless of the
  * matched rule: a secret-shaped match is withheld unless that SAME rule explicitly names `redact: true`, in
- * which case only the ONE matched line is replaced (never the whole request) and the (otherwise unchanged)
+ * which case only the matched lines are replaced (never the whole request) and the (otherwise unchanged)
  * content is sent — a secret-shaped match is therefore NEVER silently redacted by default; redaction is an
  * explicit, per-rule, per-category opt-in. */
 export function checkEgress(opts: { role: string; content: string; locality: "private" | "remote"; factory: FactoryFile | undefined }): string {
@@ -409,7 +464,7 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
   }
   const match = findSecretLike(opts.content);
   if (match) {
-    if (rule.redact === true) return redactLine(opts.content, match);
+    if (rule.redact === true) return redactAll(opts.content);
     throw new EgressBlockedError(`egress.blocked: role "${opts.role}"'s request to locality "${opts.locality}" contains secret-shaped content (${match.pattern}, line ${match.line}) — withheld, never redacted-and-sent, under this rule (no "redact: true")`);
   }
   return opts.content;
@@ -421,9 +476,9 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
  * refused call never executes — the model is told plainly, never told it ran.
  */
 async function executeOrPause(
-  decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
+  decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "isBlockedByClaim">,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "isBlockedByClaim" | "sources" | "signal">,
   round: number,
 ): Promise<ToolCallLogEntry | "pause"> {
   let allowed = true;
@@ -442,7 +497,7 @@ async function executeOrPause(
   } else if (call.name === "read-file" && isRemoteJudge(input)) {
     res = await readFileForRemoteJudge(decl, call, input);
   } else {
-    res = await decl.run(call.arguments, { workspace: input.workspace });
+    res = await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
   }
   return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
@@ -458,7 +513,7 @@ function renderInterruptionNotice(notice: InterruptionNotice): Message {
 /** Rebuilds the WHOLE message history from the checkpoint alone — nothing else is trusted (research R4). Grouped by `round` so a round's assistant message carries exactly the tool calls the model made in that one reply, in order. */
 function buildMessages(input: TurnInput): Message[] {
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
-  const messages: Message[] = [{ role: "user", content: `Complete this step.${inputLines}`, timestamp: Date.now() }];
+  const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
   const notice = buildInterruptionNotice(log);
   if (notice) messages.push(renderInterruptionNotice(notice));
@@ -598,7 +653,18 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     if (locality) {
       const factory = currentConfig().factories.get(input.factoryId ?? "");
       try {
-        checkEgress({ role: input.role, content: flattenRequestContent(systemPrompt, messages), locality, factory });
+        const content = flattenRequestContent(systemPrompt, messages);
+        // r34 (research.md R8.1): the check's RESULT decides what is sent. It used to be discarded, so a rule
+        // with `redact: true` let the original, unredacted request through.
+        if (checkEgress({ role: input.role, content, locality, factory }) !== content) {
+          systemPrompt = redactAll(systemPrompt);
+          // Rebuilt from a cleaned history, not only cleaned afterwards: the interruption notice repeats a call's
+          // arguments as one line of JSON, where a line-based scan cannot see the secret any more.
+          const clean = { ...input, checkpoint: { ...input.checkpoint, toolCalls: input.checkpoint.toolCalls?.map((e) => ({ ...e, result: redactAll(e.result), arguments: mapStrings(e.arguments, redactAll) as Record<string, unknown> })) } };
+          messages = [...buildMessages(clean), ...messages.slice(buildMessages(input).length)].map((m) => mapMessageText(m, redactAll));
+          const left = findSecretLike(flattenRequestContent(systemPrompt, messages));
+          if (left) throw new EgressBlockedError(`egress.blocked: role "${input.role}"'s request still contains secret-shaped content after redaction (${left.pattern}) — withheld`);
+        }
       } catch (e) {
         if (e instanceof EgressBlockedError) config.health?.reportEgressBlocked?.({ role: input.role, reason: e.message });
         throw e;
@@ -606,6 +672,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     }
     const context: Context = { systemPrompt, messages, tools };
     let reply: AssistantMessage;
+    let generationStarted = Date.now();
     try {
       reply = await config.kilnProvider.requestThroughLane({
         step: input.unit,
@@ -616,7 +683,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         // close still wins). On expiry this throws GenerationTimeoutError — unit.ts's existing failure path (release the
         // lane, let the uncaught error become the task's own `unit.failed` outcome) handles it with no special case; the
         // timeout only ever ends this ONE step, never the gate it belongs to (constitution V).
-        call: () =>
+        call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
               return await complete(model, context, { signal, metadata: { requestId } });
@@ -627,9 +694,13 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
               if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
               throw e;
             }
-          }),
+          })),
       });
     } catch (e) {
+      if (input.noFallback) {
+        if (input.signal.aborted || e instanceof GenerationTimeoutError) throw e;
+        throw new ModelUnavailableError(`"${input.model}" could not be used (${e instanceof Error ? e.name : "error"})`);
+      }
       // r33 (T035, data-model.md §10, research.md R7): fallback-as-policy for a non-judge role only — gated
       // on role KIND before any fallback lookup even runs (never a runtime guard inside the lookup itself,
       // which a future caller could forget to check), so a judge is unreachable here BY CONSTRUCTION,
@@ -654,6 +725,18 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
       throw e;
     }
+    input.onUsage?.({
+      requestedModel: input.model,
+      servedModel: reply.responseModel ?? reply.model,
+      provider: reply.provider,
+      locality: locality ?? "local",
+      tokens: { input: reply.usage.input, output: reply.usage.output },
+      costUsd: locality ? reply.usage.cost.total : 0,
+      ms: Date.now() - generationStarted,
+    });
+    // r34: the provider library reports a failed request as a REPLY with this stop reason, not as an exception (measured against a closed port). Other callers still read it as an
+    // empty answer — see specs/038-the-bench-part-1/notes.md.
+    if (input.noFallback && (reply.stopReason === "error" || reply.stopReason === "aborted")) throw new ModelUnavailableError(`"${input.model}" failed before it finished its reply`);
     // r33 (T032, data-model.md §8, research.md R6): EVERY request is recorded — local, private, or remote,
     // judge or not — generalizing r45's own narrower, remote-judge-only recording just below, which stays
     // unchanged alongside this one (two independent mechanisms, never merged).
@@ -703,6 +786,16 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     return reply;
   }
 
+  /** Runs a call to a declared tool. An undeclared one ends the step — except in a private session (r34), which can only read: there "read_source" is taken as `read-source`, and any other
+   * name goes back to the model as an error, because small models misspell names and nothing it calls can do harm. The round limit still ends a model that never gets it right. */
+  async function resolveCall(decls: ReturnType<typeof toolsFor>, call: { id: string; name: string; arguments: Record<string, unknown> }, input: TurnInput, round: number) {
+    const spelled = input.sources ? call.name.toLowerCase().replaceAll("_", "-") : call.name;
+    const decl = decls.find((d) => d.name === call.name) ?? decls.find((d) => d.name === spelled);
+    if (decl) return executeOrPause(decl, { ...call, name: decl.name }, input, round);
+    if (!input.sources) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
+    return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: true, executed: true as const, result: `there is no tool "${call.name}". Your tools are: ${decls.map((d) => d.name).join(", ")}`, isError: true, round };
+  }
+
   return {
     async runTurn(input: TurnInput): Promise<TurnResult> {
       let bound: ReturnType<typeof bindConversationRole>;
@@ -741,17 +834,15 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       if (pending.length > 0) {
         const [next, ...rest] = pending;
         if (next.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, next.arguments);
-        const decl = toolDecls.find((d) => d.name === next.name);
-        if (!decl) throw new UnknownToolCallError(`the model called "${next.name}", which is not in "${input.role}"'s declared tools`);
         const round = input.checkpoint.round ?? 0;
-        const resolved = await executeOrPause(decl, next, input, round);
+        const resolved = await resolveCall(toolDecls, next, input, round);
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
         return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
 
       // 2) nothing pending: ask the model for a fresh round, bounded so a model that never stops calling tools cannot loop forever.
       const round = (input.checkpoint.round ?? -1) + 1;
-      if (round >= MAX_TOOL_ROUNDS) return { kind: "done", result: { label: input.role, results: [...priorResults, "[tool-round budget exhausted]"] } };
+      if (round >= MAX_TOOL_ROUNDS) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT] } };
 
       const piTools = toolDecls.map(toPiTool);
       const messages = buildMessages(input);
@@ -769,11 +860,9 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
       const [first, ...rest] = calls;
       if (first.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, first.arguments);
-      const decl = toolDecls.find((d) => d.name === first.name);
-      if (!decl) throw new UnknownToolCallError(`the model called "${first.name}", which is not in "${input.role}"'s declared tools`);
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
       const call = { id: first.id, name: first.name, arguments: first.arguments };
-      const resolved = await executeOrPause(decl, call, input, round);
+      const resolved = await resolveCall(toolDecls, call, input, round);
       if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
       return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },

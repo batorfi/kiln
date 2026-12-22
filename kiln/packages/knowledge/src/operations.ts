@@ -7,6 +7,7 @@ import type { Factory } from "#durable/factory.ts";
 import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
+import { readPageLabels } from "#record/config/page-labels.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput, type QueryOutput } from "./keeper.ts";
 import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
@@ -27,7 +28,8 @@ import {
   commitSchemaChanged,
   commitWorkshopUpdated,
 } from "./store.ts";
-import { addRawSource, ensureVault, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, revertCommit, VaultGitError } from "./vault.ts";
+import { pagePaths, stampPages, type Stamp } from "./labels.ts";
+import { addRawSource, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -103,11 +105,25 @@ export async function lookupIngestState(f: Factory, storeDir: string, source: st
   return { kind: "retry" };
 }
 
-export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
+/** r34 (research.md R10): what an ingest of material a person confirmed asks for beyond the ordinary one. */
+export interface IngestExtras {
+  /** Written by KILN, from the source itself, when the keeper names no page it wrote: what a person confirmed always reaches the vault. Asking again for a source that is done then
+   * returns what it led to, instead of refusing — a promotion ended before it heard the answer asks again. */
+  fallbackPage?: string;
+}
+async function earlierIngest(storeDir: string, source: string): Promise<IngestOutput & { commit: string | null; unit: string }> {
+  const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
+  const units = all.filter((e) => e.type === "wiki.ingest-started" && (e.data as { source?: unknown }).source === source).map((e) => String((e.data as { unit?: unknown }).unit));
+  const d = all.find((e) => e.type === "wiki.ingest-completed" && units.includes(String((e.data as { unit?: unknown }).unit)))!.data as { unit: string; pagesWritten: string[]; commit: string | null };
+  return { operation: "ingest", pagesWritten: d.pagesWritten, summary: "", commit: d.commit, unit: d.unit };
+}
+
+export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   const state = await lookupIngestState(f, storeDir, sourceSlug);
+  if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug);
   if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
   let unitId: string;
   let created: TaskCreateOutcome;
@@ -115,15 +131,31 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     unitId = state.unit;
     created = { status: "created", id: Number(state.unit) };
   } else {
-    if (state.kind === "fresh") await addRawSource(vaultPath, sourceSlug, sourceContent);
+    // r34: confirmed material asked for again after a kill between these two steps — the very same text is already there
+    const there = state.kind === "fresh" && stamp?.fallbackPage !== undefined && (await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) === sourceContent;
+    if (state.kind === "fresh" && !there) await addRawSource(vaultPath, sourceSlug, sourceContent);
     const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
     created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
-    if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
+    if (created.status === "refused") {
+      if (stamp?.fallbackPage && state.kind === "fresh") await removeUncommittedSource(vaultPath, sourceSlug); // its owner may now change the text and confirm again
+      return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
+    }
     unitId = String((created as { id: number }).id);
-    await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    if (stamp && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
   const output = await awaitKeeperOutput<IngestOutput>(f, created);
-  const pagesWritten = arr(output?.pagesWritten);
+  let pagesWritten = arr(output?.pagesWritten);
+  if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
+    pagesWritten = await pagePaths(vaultPath, pagesWritten);
+    if (pagesWritten.length === 0 && stamp.fallbackPage) {
+      await writeVaultFile(vaultPath, stamp.fallbackPage, sourceContent);
+      pagesWritten = [stamp.fallbackPage];
+    }
+    await stampPages(vaultPath, pagesWritten, stamp);
+  } else if (stamp) {
+    pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => p.startsWith("pages/"));
+  }
   const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`);
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
@@ -230,7 +262,8 @@ export async function proposeLearning(f: Factory, factoryVaultPath: string, work
   if (content === null) return refuse(`${learning.factoryPage} no longer exists in the factory vault`);
   await commitLearningProposed(f.commands, learningId);
   const focus = "this page was already written for one factory's own wiki and is being proposed to the workshop wiki because it may hold true beyond that one factory — write it (or something very close to it) as a workshop page.";
-  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by);
+  const labels = readPageLabels(content ?? "");
+  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by, labels ? { labels } : undefined); // r34 (FR-023): what it came from goes with it
   if ("refused" in result) return result;
   await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, by);
   await commitLearningAccepted(f.commands, learningId, by);

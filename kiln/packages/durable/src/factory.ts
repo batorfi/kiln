@@ -42,7 +42,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import type { BaselineApi, Channel, CharterApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -88,7 +88,7 @@ export interface WikiApi {
    * against a known constant — the SAME call signature serves a test's own tmp-dir vault just as well as the
    * real `knowledge/factory/`/`knowledge/workshop/` paths. Only `ingest`/`revert` use it today (to also commit
    * `wiki.workshop-updated`, data-model.md §7) — `query`/`lint` carry it for symmetry and future use. */
-  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault: "factory" | "workshop", promotion?: PromotionInfo): Promise<JSON>;
   query(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
@@ -181,6 +181,8 @@ export interface FactoryOptions {
   /** r53: the Feed's own factory-needing port, implemented in `packages/cli` — `durable` cannot import
    * `workshop` (checks/boundaries.json). Absent means `feedSortPending`/`feedGateEvidence` are refused. */
   feed?: FeedPort;
+  /** r34: private sessions (see `BenchPort`), implemented in `packages/bench`. Absent means `bench` is refused. */
+  bench?: BenchPort;
   vaultPath?: string;
   /** r24 (research.md R2): the workshop wiki's own vault path — defaults to `knowledge/src/paths.ts`'s own
    * `DEFAULT_WORKSHOP_VAULT_PATH` when omitted (tests pass a second tmp dir). */
@@ -250,7 +252,7 @@ export interface Factory {
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   /** r23 (research.md R1-R10): the factory wiki, read/written directly in-process; `kiln wiki *` reaches the
    * SAME thing over the channel. `null`/a refusal when no wiki port was injected (a factory without one). */
-  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
@@ -261,7 +263,7 @@ export interface Factory {
    * factory vault — `WikiApi.ingest`/`query`/`lint`/`revert` already take `vaultPath` as their own parameter
    * (r23's own port shape, never changed), so no new port method is needed — only these four new, separately-
    * bound `Factory` methods, mirroring `wikiIngest`/`wikiQuery`/`wikiLint`/`wikiRevert` exactly. */
-  wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
@@ -271,6 +273,8 @@ export interface Factory {
   /** Always available (pure `durable`-internal logic, `gate/feed-evidence.ts`) — unlike `feedSortPending`,
    * never refused for lack of a port. */
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<CommandOutcome<FeedEvidenceResult>>;
+  /** r34: starts, cancels or reports one private session, by identifier only. Refused when no bench port was injected. */
+  readonly bench: BenchPort;
   serve(): Promise<Channel>;
   /** The store as a fresh reader sees it (read through the same file). */
   inspect(gateId?: string): Promise<Inspection>;
@@ -339,6 +343,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   };
   const feedPort = opts.feed;
   const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
+  const noBenchPort = async (): Promise<BenchRefusal> => ({ refused: "invalid-move", detail: "no bench port is configured for this factory" });
+  const bench: BenchPort = opts.bench ?? { start: noBenchPort, cancel: noBenchPort, status: noBenchPort, about: noBenchPort };
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
   // exists) and the in-process methods above can both pass the SAME, fully-constructed `Factory` into the
   // three roadmap-port methods that need to schedule and wait on a real `kiln.unit` (research.md R3) —
@@ -374,10 +380,10 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
-    wikiIngest: (sourceSlug, sourceContent, focus, by) => {
+    wikiIngest: (sourceSlug, sourceContent, focus, by, promotion) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory", promotion) : Promise.resolve(noWikiPort);
     },
     wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "factory") : Promise.resolve(noWikiPort)),
     wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort)),
@@ -389,10 +395,10 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort);
     },
     wikiProposeLearning: (learningId, by) => (wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort)),
-    wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by) => {
+    wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by, promotion) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop", promotion) : Promise.resolve(noWikiPort);
     },
     wikiWorkshopQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, workshopVaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "workshop") : Promise.resolve(noWikiPort)),
     wikiWorkshopLint: (by) => (wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort)),
@@ -403,6 +409,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     },
     feedSortPending: (model, workspace) => (feedPort ? feedPort.sortPending(factory, model, workspace) : Promise.resolve(noFeedPort)),
     feedGateEvidence: (gateId, key, itemId, by) => attachFeedEvidence(services, gateId, key, itemId, by),
+    bench,
     commands,
     serve: async () => {
       if (channel) return channel;
@@ -442,6 +449,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiWorkshopRevert: factory.wikiWorkshopRevert,
         feedSortPending: factory.feedSortPending,
         feedGateEvidence: factory.feedGateEvidence,
+        bench,
       });
       return channel;
     },

@@ -1,7 +1,8 @@
 // `record/src/config/schema.ts` (r17, T011, contracts/config-check.md, FR-002/003/004): shape validation over an
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
-import { isKnownTool } from "#contracts/tools.ts";
+import { checkFactoryWeb, checkResearchPolicy, checkWebFloor } from "./research-policy.ts";
+import { isKnownTool, READ_TOOLS } from "#contracts/tools.ts";
 import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile, SetupStateFile, TeamConfigFile } from "./read.ts";
 
 export interface Fault {
@@ -10,6 +11,8 @@ export interface Fault {
   file?: string;
 }
 
+/** r34 (FR-033): the roles that work with private notes and research. */
+const BENCH_ROLES = new Set(["researcher", "notebook-keeper"]);
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
 /** r45 (FR-001, data-model.md §1): "anthropic" (the direct-vendor example) and "openrouter" join "ollama". r33
  * (data-model.md §1) adds "openai-compatible" for a `private`-locality, self-hosted endpoint. */
@@ -68,6 +71,8 @@ function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
     for (const t of r.tools) {
       if (typeof t !== "string" || !isKnownTool(t)) {
         faults.push({ code: "unknown-tool", file: r.file, detail: `${r.file}: names tool "${String(t)}", which is not declared in contracts/src/tools.ts` });
+      } else if (BENCH_ROLES.has(stem) && !(READ_TOOLS as readonly string[]).includes(t)) {
+        faults.push({ code: "bench-role-may-only-read", file: r.file, detail: `${r.file}: "${stem}" reads a person's private material, so it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
       }
     }
   }
@@ -319,6 +324,7 @@ function checkFactory(name: string, f: FactoryFile, policies: PoliciesFile | und
         }
       }
     }
+    checkFactoryWeb(name, f, policies?.egress, (code, file, detail) => faults.push({ code, file, detail: `${file}: ${detail}` }));
     if (egress.cross_family_judging !== undefined) {
       // Found while building T024 (cross-family judging): this read "egress.crossFamilyJudging" — no key in any
       // raw-parsed YAML object is ever camelCased (parseYamlNamed is a bare yaml.parse) — so this check was dead
@@ -465,6 +471,8 @@ export function validateShape(parsed: ParsedConfig): Fault[] {
   for (const [id, m] of parsed.models) checkModel(id, m, parsed.providers, faults);
   if (parsed.health) checkHealth(parsed.health, faults);
   for (const [name, f] of parsed.factories) checkFactory(name, f, parsed.policies, parsed.roles, parsed.tiers, parsed.models, parsed.providers, faults);
+  checkWebFloor(parsed.policies?.egress, (code, file, detail) => faults.push({ code, file, detail: `${file}: ${detail}` }));
+  checkResearchPolicy(parsed.policies?.research, (code, file, detail) => faults.push({ code, file, detail: `${file}: ${detail}` }));
   if (parsed.team) checkTeamConfig(parsed.team, faults);
   if (parsed.setup) checkSetupState(parsed.setup, faults);
   return faults;

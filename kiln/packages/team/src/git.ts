@@ -71,6 +71,20 @@ export async function commitAndPush(path: string, files: string[], message: stri
   }
 }
 
+/** r34: `commitAndPush`, for a publication that may have been ended half way: what is already committed is only pushed. */
+export async function publishFiles(path: string, files: string[], message: string): Promise<{ status: "pushed" } | { status: "conflict"; detail: string }> {
+  const changed = (await git(path, ["status", "--porcelain", "--", ...files])).trim() !== "";
+  if (changed) return commitAndPush(path, files, message);
+  try {
+    await git(path, ["push", "-q"]);
+    return { status: "pushed" };
+  } catch (e) {
+    const detail = (e as Error).message;
+    if (/rejected|non-fast-forward|fetch first/i.test(detail)) return { status: "conflict", detail };
+    throw e;
+  }
+}
+
 /** The most recent commit's own time that touched `pathspec` (relative to `path`) — `null` when nothing in
  * `path`'s own history ever touched it (r39, TEAM-7, FR-043: `team-port.ts`'s own `knowledgeUpdatedAfter`).
  * Never throws `TeamGitError` for "no such commit" — an empty `git log` is the ordinary, ever-untouched case. */

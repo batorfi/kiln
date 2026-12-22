@@ -8,7 +8,8 @@
 | `session` | `id, kind, factoryId, state, question?, planId?, model, parentId?, createdAt, endedAt?, stopCode?, errorDetail?` | `kind`: `research`, `takeaways`, `tend`, `ask` |
 | `plan` | `id, sessionId, commit, codePaths[], vaults[], noteIds[], web{allowed, addresses[], hosts[], maxPages, linkDepth, searchHost?}, role, model, locality, estimate{minutes?, usd?}, leaves[], confirmedAt?, digest` | not changeable once confirmed; an edit makes a new plan |
 | `round` | `sessionId, n, checkpoint, usage` | unique on `(sessionId, n)`; written before the task commit |
-| `source` | `id, sessionId, type, ref, commit?, url?, readAt, digest, textPath` | one row for each thing actually read |
+| `source` | `id, sessionId, type, ref, commit?, url?, readAt, digest, text, restricted` | one row for each page of a thing actually read |
+| `refusal` | `sessionId, what, why` | what was asked for and not given; listed in the draft |
 | `suggestion` | `id, type, noteIds[], target?, text, key, state` | `state`: `open`, `accepted`, `dismissed`; unique on `key` |
 | `promotion` | `id, noteIds[], tier, factoryId?, takeaways, origins[], state, pages[], commit?` | `state`: `drafting`, `awaiting-confirmation`, `writing`, `done`, `cancelled`, `refused` |
 | `usage` | `day, sessionId, ms, usd` | daily totals for caps; `day` is the machine's local date |
@@ -90,7 +91,7 @@ review_after_days: { exploratory: 30, validated: 180 }
 | `bench.research-confirmed` | `sessionId, role, model, locality, web` | factory |
 | `bench.web-read` | `sessionId, host, policy` | factory |
 | `bench.research-completed` | `sessionId, minutes, usd, sources` (a count) | factory |
-| `bench.research-stopped` | `sessionId, code` | factory |
+| `bench.research-stopped` | `sessionId, stopCode` | factory |
 | `bench.note-promoted` | `promotionId, tier, pages, origins` | factory, or workshop for the team tier |
 | `wiki.maturity-changed` | `page, from, to, checkedAgainst` | factory |
 

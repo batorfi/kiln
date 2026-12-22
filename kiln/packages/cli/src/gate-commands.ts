@@ -26,6 +26,7 @@ import { makeRealTeamPort } from "./team-port.ts";
 import { makeRealBaselinePort } from "./baseline-port.ts";
 import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
+import { makeRealBench, type RealBench } from "./bench-port.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
@@ -558,6 +559,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let owner;
   let real;
   let web: WebServer | undefined;
+  let bench: RealBench | undefined;
   let secret = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
@@ -585,7 +587,11 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r29 (research.md R4/R9): THIS factory's own charter/design system (never KILN's) and the clean-clone runner.
     const charter = makeRealCharterPort(dirname(real.configDir));
     const cleanClone = makeCleanClonePort(hostDir, f["factory-id"] ?? "default");
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone });
+    // r34: the private sessions of whoever owns this workshop's bench.
+    const lane = real.lane;
+    const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: dirname(real.configDir), factoryId: f["factory-id"] ?? "default" });
+    bench = privateBench;
+    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
@@ -622,6 +628,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r19: startOwner can succeed and a LATER step (the secret, the static asset read, the web server itself)
     // can still throw — owner must be stopped too, or its channel socket/lease stays held for nothing.
     await Promise.all([owner?.stop(), web?.stop()]);
+    bench?.close();
     return 1;
   }
   // r17 T043 (research R18): the owner has no in-process way to notice a commit from config-commands.ts's/
@@ -644,10 +651,12 @@ export async function ownerCommand(args: string[]): Promise<number> {
     console.error(`not ready: ${(e as Error).message}`);
     configWatch.stop();
     await Promise.all([owner.stop(), web.stop()]);
+    bench?.close();
     return 1;
   }
   console.log("ready");
   await stopped;
+  bench?.close();
   return stopFailed ? 1 : 0;
 }
 

@@ -1,0 +1,45 @@
+{
+ "$id": "kiln:event:wiki.maturity-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "checkedAgainst": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "from": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "enum": [
+    "exploratory",
+    "validated",
+    "decided"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "page",
+  "from",
+  "to"
+ ],
+ "title": "wiki.maturity-changed (version 1)",
+ "type": "object"
+}

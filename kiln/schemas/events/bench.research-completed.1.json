@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:bench.research-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "minutes": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "sources": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "usd": {
+   "minimum": 0,
+   "type": "number"
+  }
+ },
+ "required": [
+  "sessionId",
+  "minutes",
+  "usd",
+  "sources"
+ ],
+ "title": "bench.research-completed (version 1)",
+ "type": "object"
+}

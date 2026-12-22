@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:bench.web-read/1",
+ "additionalProperties": false,
+ "properties": {
+  "host": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "noteId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "policy": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "sessionId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "host",
+  "policy"
+ ],
+ "title": "bench.web-read (version 1)",
+ "type": "object"
+}

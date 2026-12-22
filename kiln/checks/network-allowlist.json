@@ -105,6 +105,11 @@
       "path": "packages/cli/src/team-space-screen.ts",
       "reason": "r39 (TEAM-6/S10): the SAME precedent as `team/src/git.ts` above — shells to the system's own `git` binary (log --format, read-only) against the team-space working copy's own local checkout only, to list recently published commits for the S10 screen; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/local-commands.ts",
+      "reason": "r34 (BENCH-1/2, research.md R9): the bench's one seam to other programs on this machine, always without a shell — the system's own `git` (init/add/commit in KILN's own notebook folder, read-only rev-parse/show for a code excerpt's commit; no remote is ever named), and the transcriber program the person sets themselves for voice memos, given one local file. No npm dependency, no URL constructed here. KILN cannot prove that a program the person chose stays offline; `kiln note settings` says so.",
+      "loopbackOnly": true
     }
   ]
 }

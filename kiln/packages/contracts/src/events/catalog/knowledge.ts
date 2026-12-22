@@ -29,4 +29,6 @@ export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.conformance-failed", obj({ check: oneOfStr("code-grounded-claims", "workshop-copy-edited"), page: nonEmpty, findingId: nonEmpty }, ["check", "page", "findingId"])),
   entry("wiki.learning-recorded", obj({ id: nonEmpty, factoryPage: nonEmpty, eventRef: nonEmpty }, ["id", "factoryPage", "eventRef"])),
   entry("wiki.workshop-updated", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull, vault: oneOfStr("workshop") }, ["unit", "pagesWritten", "vault"])),
+  // r34 (BENCH-7, data-model.md §7): a person raised or lowered a page's maturity; `checkedAgainst` is a reference (code, measurement or source), required to reach "validated"
+  entry("wiki.maturity-changed", obj({ page: nonEmpty, from: strOrNull, to: oneOfStr("exploratory", "validated", "decided"), checkedAgainst: strOrNull }, ["page", "from", "to"]), false),
 ];
