@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:pull-request.review-posted/1",
+ "additionalProperties": false,
+ "properties": {
+  "failureReason": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "posted": {
+   "type": "boolean"
+  },
+  "rowId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "rowId",
+  "posted"
+ ],
+ "title": "pull-request.review-posted (version 1)",
+ "type": "object"
+}

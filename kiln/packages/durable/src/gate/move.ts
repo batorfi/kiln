@@ -7,10 +7,11 @@ import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { isActor } from "#contracts/events/grammar.ts";
 import type { Services } from "../services.ts";
 import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
-import { flowOfGate } from "./flow.ts";
+import { featureOfGateId, flowOfGate } from "./flow.ts";
 import { stateVersion } from "../walk/full-brief.ts";
-import { writeFactoryFile } from "#record/config/read.ts";
+import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
+import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { applyConfigChange } from "../record/config-apply.ts";
 
 // Equal means equal in EVERY field the record holds (r14: the note, the target and the admission decisions too) — compared as canonical JSON, so key order never matters.
@@ -80,6 +81,20 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     if (!isActor(move.decidedBy)) return refused("invalid-move", { detail: `decidedBy "${move.decidedBy}" is not an actor id (<name>@<token>, e.g. human@batorfi, or script:<name>)` });
     if (typeof move.kind !== "string") return refused("invalid-move", { detail: "the move has no kind" });
     if ("noteDigest" in move) return refused("invalid-move", { detail: "noteDigest is what the archive leaves of a note: a caller sends the note, never its digest" });
+    // r39 (PPL-1, FR-010-015, research.md R4): a no-op when `kiln init` has never reached the workshop step
+    // at all (no `workshop.yaml` — every durable test fixture today, and every factory predating r28/r39) —
+    // the SAME "absent degrades to never acting" discipline every other optional config-derived check here
+    // already follows. Once `workshop.yaml` exists, whoever decides a move must hold the Decider role on its
+    // own roster (or the synthetic single-owner shape `rosterEntries` derives when no real roster is set).
+    const workshop = readWorkshopConfig(s.configDir);
+    if (workshop && !roleFor(rosterEntries(workshop), move.decidedBy, "Decider")) {
+      // r39 (TEAM-5, FR-023/FR-024/FR-026, research.md R4): not on THIS workshop's own roster is not yet a
+      // refusal — an active cross-workshop `delegated-decider`/`hand-over` grant to `move.decidedBy`, covering
+      // this gate or its own feature, is treated as equivalent to a roster entry for the span it covers.
+      const feature = featureOfGateId(gateId);
+      const grant = feature ? await s.team?.activeGrantFor(move.decidedBy, feature, gateId) : null;
+      if (!grant) return refused("not-authorized", { detail: `"${move.decidedBy}" does not hold the Decider role on this workshop's own roster` });
+    }
     if (typeof move.briefRef !== "string" || move.briefRef === "") return refused("invalid-move", { detail: "the move names no brief: a decision is made on a brief that was shown" });
     // r20 (FR-008, data-model.md §3): a decision is made on facts that were shown, not merely a brief that was opened with — checked right alongside briefRef, the other "which version was this
     // judged against" field. The LIVE comparison (facts may have changed since) happens once the gate's own stored document is in hand, below.

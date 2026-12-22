@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:team.request-expired/1",
+ "additionalProperties": false,
+ "properties": {
+  "requestId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "requestId"
+ ],
+ "title": "team.request-expired (version 1)",
+ "type": "object"
+}

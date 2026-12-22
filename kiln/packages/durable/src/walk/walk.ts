@@ -376,7 +376,13 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
       wd.status = out.end.status;
       // r31 (BROWN-5, research.md R3): the Merge gate's own approve, in the SAME commit as the walk's own
       // end — the SAME "a task created alongside the decision that needs it" pattern as `kiln.archive` below.
-      if (gate === "9-pr" && rec?.move.kind === "approve") await tx.createTask("kiln.pull-request-open", { feature } as never, { kind: "factory" });
+      if (gate === "9-pr" && rec?.move.kind === "approve") {
+        await tx.createTask("kiln.pull-request-open", { feature } as never, { kind: "factory" });
+        // r39 (TEAM-6, research.md R7): created unconditionally, the SAME "a task created alongside the
+        // decision that needs it" pattern as `kiln.pull-request-open` right above — the task's own `run`
+        // phase (never this commit) decides whether there is anything real to mirror.
+        await tx.createTask("kiln.pull-request-review", { feature } as never, { kind: "factory" });
+      }
       await tx.createTask("kiln.archive", { feature, endSeq } as never, { kind: "factory" }); // the walk has ended: its archive is created in the same commit (a walk that ends has one, and only one that ends does)
       await s.hooks.at("walk.consume-after-write");
       return done({ outcome: out.end.outcome, approved: Object.keys(out.w.approved) });

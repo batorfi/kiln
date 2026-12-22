@@ -34,8 +34,10 @@ test("gate0's brief carries evidence.teamRoadmap: \"not yet available\" with no 
   });
 });
 
+const NO_TEAM_DATA = { claims: async () => null, overlapFor: async () => [], activeGrantFor: async () => null, requestsFor: async () => [], requiredReviewsFor: async () => [], knowledgeUpdatedAfter: async () => null };
+
 test("gate0's brief shows the subscribed team roadmap's own real, current items once a team port is wired", async () => {
-  const team: TeamApi = { roadmapItems: async () => [{ id: "shared-1", short: "a team-roadmap item", deps: [] }] };
+  const team: TeamApi = { roadmapItems: async () => [{ id: "shared-1", short: "a team-roadmap item", deps: [] }], ...NO_TEAM_DATA };
   await withFactory(team, async (f) => {
     const opened = await f.gates.open("k1", spec("gate:fb:gate0:1", "gate0"));
     assert.equal(opened.status, "opened");
@@ -46,7 +48,7 @@ test("gate0's brief shows the subscribed team roadmap's own real, current items 
 });
 
 test("gate0's brief reads \"not yet available\" when a team port is wired but this workshop has joined no team space (roadmapItems resolves null)", async () => {
-  const team: TeamApi = { roadmapItems: async () => null };
+  const team: TeamApi = { roadmapItems: async () => null, ...NO_TEAM_DATA };
   await withFactory(team, async (f) => {
     const opened = await f.gates.open("k1", spec("gate:fc:gate0:1", "gate0"));
     assert.equal(opened.status, "opened");

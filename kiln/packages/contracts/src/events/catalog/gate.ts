@@ -22,4 +22,8 @@ export const gateEntries: CatalogEntry[] = [
   // ever replaces or hides an earlier grant (FR-017): each is its own event, appended, never rewritten.
   entry("gate.evidence-requested", obj({ requestId: nonEmpty, model: nonEmpty, estimatedUnits: int })),
   entry("gate.evidence-granted", obj({ requestId: nonEmpty, unit: int })),
+  // r39 (PPL-1/HITL-4, data-model.md §3, research.md R5): the IN-workshop hand-over — routing only, never a
+  // grant (PPL-1's own roster already authorizes any listed Decider to decide any gate). `gateId`/`to` name
+  // what the next brief's own "waiting on" shows; `from` is whoever handed it over.
+  entry("gate.hand-over", obj({ gateId: nonEmpty, from: nonEmpty, to: nonEmpty }, ["gateId", "to"])),
 ];

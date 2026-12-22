@@ -216,8 +216,13 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   const admittedAt = all.find((e) => e.type === "gate.settled" && e.subject.startsWith(`gate:${feature}:gate0:`))?.time;
   const admittedAtMs = admittedAt === undefined ? undefined : Date.parse(admittedAt);
   const workshopNewerVersionExists = admittedAtMs !== undefined && all.some((e) => e.type === "wiki.workshop-updated" && Date.parse(e.time) > admittedAtMs);
+  // r39 (TEAM-7, FR-043, research.md R9): the SAME signal, one tier up — read from the team space's own git
+  // history through `TeamApi` (never a factory-local event: publishing to team knowledge is a workshop-wide
+  // fact, not any one factory's) — `false` with no team space joined, the SAME honest-gap discipline every
+  // other optional-port signal here follows.
+  const teamNewerVersionExists = admittedAtMs !== undefined && s.team ? ((await s.team.knowledgeUpdatedAfter(admittedAtMs)) ?? false) : false;
 
-  return { queries, storyPage, pages, learnings, workshopNewerVersionExists } as unknown as JSON;
+  return { queries, storyPage, pages, learnings, workshopNewerVersionExists, teamNewerVersionExists } as unknown as JSON;
 }
 
 /**
@@ -345,17 +350,57 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     const territoryRow = await s.store.snapshot<{ territory?: string[] }>("kiln.roadmap-row", feature);
     evidence.sharedPaths = WELL_KNOWN_SHARED_PATHS.filter((p) => isPathOutsideTerritory(territoryRow?.territory, p)) as unknown as JSON;
   }
+  if (g.gateKey === "gate0" || g.gateKey === "4-plan" || g.gateKey === "6-review" || g.gateKey === "9-pr") {
+    // r39 (TEAM-4, FR-006, research.md R1b/R8): a team's own claims and any overlap against THIS feature's
+    // own territory, shown at the Roadmap, Work plan, Code review (feeding the SAME code-reviewer judge
+    // BROWN-3's own territory-flag finding already reaches, as a sibling fact alongside it) and Merge gate
+    // briefs alike — "not yet available" when no team space is joined, the SAME discipline every other
+    // optional-port evidence field here follows.
+    if (s.team) {
+      const claims = await s.team.claims();
+      evidence.claims = (claims ?? "not yet available") as unknown as JSON;
+      const territoryRow = await s.store.snapshot<{ territory?: string[] }>("kiln.roadmap-row", feature);
+      evidence.overlap = (await s.team.overlapFor(territoryRow?.territory ?? [])) as unknown as JSON;
+      // r39 (TEAM-5, T033): this feature's own opinion/required-review requests, attributed evidence only —
+      // settles nothing by themselves (US4's own `"9-pr"` gate condition reads the SAME data separately).
+      evidence.requests = ((await s.team.requestsFor(feature)) ?? "not yet available") as unknown as JSON;
+    } else {
+      evidence.claims = "not yet available";
+      evidence.overlap = "not yet available";
+      evidence.requests = "not yet available";
+    }
+  }
   if (g.gateKey === "9-pr") {
     // r31 (BROWN-5, FR-023/FR-025): the real pull request this feature's own Merge-gate approve opened, read
     // from the `kiln.pull-request` doc (the real URL, R5: never carried in the event's own data) — the SAME
     // "a doc for the real data, an event for the fact" split `kiln.baseline`/`baseline.refreshed` already use.
-    // `ciResult`/`requiredReviewers` are an honest "not yet available" — nothing in this codebase ingests real
-    // CI/host-review state yet.
     const pr = await s.store.snapshot<PullRequestDocData>("kiln.pull-request", feature);
     evidence.pullRequest = (pr ? { url: pr.url, openedAt: pr.openedAt } : "not yet available") as unknown as JSON;
     evidence.teammateEdits = (pr && s.pullRequest ? await s.pullRequest.teammateEdits(feature, pr.url) : []) as unknown as JSON;
-    evidence.ciResult = "not yet available";
-    evidence.requiredReviewers = "not yet available";
+    // r39 (TEAM-6, FR-030-033, research.md R7/R8): real once a pull request has actually been opened AND the
+    // `PullRequestApi` port is wired — "not yet available" (the honest r31 default) otherwise, the SAME
+    // "absent/not-yet degrades to not yet available" discipline every other optional-port field here follows.
+    // `evidence.requiredReviewers` (r31's own placeholder, host-review-shaped but never filled) is SUPERSEDED
+    // by `evidence.requiredReviews` below — the team's own `required-review` rule + signed request/response is
+    // the real, available "who is required, satisfied or not" mechanism FR-030-033 actually needs; no
+    // `PullRequestApi` method independently names host-side required reviewers, so that placeholder key is
+    // dropped rather than carried forward unfilled.
+    evidence.ciResult = (pr && s.pullRequest ? await s.pullRequest.requiredChecks(feature, pr.url) : "not yet available") as unknown as JSON;
+    evidence.queuePosition = (pr && s.pullRequest ? await s.pullRequest.queuePosition(feature, pr.url) : "not yet available") as unknown as JSON;
+    if (s.team) {
+      const territoryRow = await s.store.snapshot<{ territory?: string[] }>("kiln.roadmap-row", feature);
+      evidence.requiredReviews = ((await s.team.requiredReviewsFor(feature, territoryRow?.territory ?? [])) ?? "not yet available") as unknown as JSON;
+    } else {
+      evidence.requiredReviews = "not yet available";
+    }
+    // r39 (TEAM-7, FR-042, data-model.md §10): the Merge gate's own offer to publish this merging feature's
+    // story/implementation notes to team knowledge — `storyPage`/`pages` are the SAME ones `addsToKnowledge`
+    // just computed above, reused rather than recomputed; `published` names no live-tracked status (nothing
+    // here commits a durable fact when `kiln team knowledge publish` is later run from the command line — a
+    // person's own side-channel act, not a gate-tracked one), so it is always the honest, constant "not yet"
+    // FR-042 itself asks for by default — never automatic, never flipped by this brief.
+    const knowledge = evidence.addsToKnowledge as unknown as { storyPage: string | null; pages: unknown[] };
+    evidence.teamKnowledgeOffer = (s.team ? { storyPage: knowledge.storyPage, pages: knowledge.pages, published: "not yet" } : "not yet available") as unknown as JSON;
   }
 
   const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };

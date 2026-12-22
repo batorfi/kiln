@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:gate.hand-over/1",
+ "additionalProperties": false,
+ "properties": {
+  "from": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gateId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "gateId",
+  "to"
+ ],
+ "title": "gate.hand-over (version 1)",
+ "type": "object"
+}

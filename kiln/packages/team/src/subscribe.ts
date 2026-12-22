@@ -7,9 +7,11 @@
 // commands.ts`) turns this module's own plain findings into real committed events.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { listClaims, verifyClaim, type Claim } from "./claims.ts";
 import { clone, pull } from "./git.ts";
 import { checkQuorum } from "./quorum.ts";
 import { contentDigest, listMembers, listProposals, readProposal, readRoadmapHead, readRulesHead } from "./repository.ts";
+import { listRequests, verifyRequest, type Request } from "./requests.ts";
 
 export interface SubscribeResult {
   firstSubscribe: boolean;
@@ -24,6 +26,12 @@ export interface SubscribeResult {
   /** A human-named fact that failed to verify — content changed with no quorum-`effective` proposal backing
    * its exact digest. Never silently accepted as fact alongside a legitimate change (FR-021). */
   mismatches: string[];
+  /** r39 (TEAM-4, research.md R1): claim files added/updated/removed since the last pull, each verified by
+   * its own `signedBy` member's known public key — never by quorum (a claim is one member's own act). A
+   * claim whose signature fails to verify is reported in `mismatches` instead, never accepted as fact. */
+  claimsChanged: { added: Claim[]; updated: Claim[]; removed: string[] };
+  /** r39 (TEAM-5, research.md R5): request/response files added since the last pull, verified the same way. */
+  requestsChanged: { added: Request[]; removed: string[] };
 }
 
 function fileDigest(path: string): string | undefined {
@@ -51,6 +59,8 @@ export async function subscribe(remote: string, repoPath: string): Promise<Subsc
   const roadmapDigestBefore = firstSubscribe ? undefined : fileDigest(join(repoPath, "roadmap.md"));
   const rulesDigestBefore = firstSubscribe ? undefined : fileDigest(join(repoPath, "rules.md"));
   const revokedBefore = firstSubscribe ? new Set<string>() : new Set(readRoadmapHead(repoPath).revoked);
+  const claimsBefore = firstSubscribe ? new Map<string, Claim>() : new Map(listClaims(repoPath).map((c) => [c.claimId, c]));
+  const requestIdsBefore = firstSubscribe ? new Set<string>() : new Set(listRequests(repoPath).map((r) => r.requestId));
 
   if (firstSubscribe) await clone(remote, repoPath);
   else await pull(repoPath);
@@ -80,5 +90,49 @@ export async function subscribe(remote: string, repoPath: string): Promise<Subsc
     else mismatches.push("rules.md changed with no quorum-effective proposal backing its exact content");
   }
 
-  return { firstSubscribe, roadmapChanged, rulesChanged, newMembers, newlyRevoked, mismatches };
+  // r39 (TEAM-4, research.md R1): claims are verified by SIGNATURE, never by quorum — a claim is one
+  // member's own act, not a team-governance change. `firstSubscribe` trusts every claim already present (the
+  // SAME "recovers the full current state as a coherent set" discipline `roadmapChanged`/`rulesChanged`
+  // already apply above), still verifying each one's own signature rather than skipping verification outright.
+  const addedClaims: Claim[] = [];
+  const updatedClaims: Claim[] = [];
+  for (const claim of listClaims(repoPath)) {
+    const prior = claimsBefore.get(claim.claimId);
+    if (prior && prior.signature === claim.signature) continue; // unchanged
+    const signer = membersAfter.get(claim.signedBy);
+    if (!signer || !verifyClaim(claim, signer.publicKeyPem)) {
+      mismatches.push(`claim "${claim.claimId}" changed with a signature that does not verify against known member "${claim.signedBy}"`);
+      continue;
+    }
+    if (prior) updatedClaims.push(claim);
+    else addedClaims.push(claim);
+  }
+  const claimsAfterIds = new Set(listClaims(repoPath).map((c) => c.claimId));
+  const removedClaims = [...claimsBefore.keys()].filter((id) => !claimsAfterIds.has(id));
+
+  // r39 (TEAM-5, research.md R5): requests are verified by signature too, never by quorum.
+  const addedRequests: Request[] = [];
+  for (const request of listRequests(repoPath)) {
+    if (requestIdsBefore.has(request.requestId)) continue; // a revoke updates an existing file in place —
+    // reported only as a mismatch below if its own signature fails, never as "added" twice.
+    const signer = membersAfter.get(request.signedBy);
+    if (!signer || !verifyRequest(request, signer.publicKeyPem)) {
+      mismatches.push(`request "${request.requestId}" changed with a signature that does not verify against known member "${request.signedBy}"`);
+      continue;
+    }
+    addedRequests.push(request);
+  }
+  const requestsAfterIds = new Set(listRequests(repoPath).map((r) => r.requestId));
+  const removedRequests = [...requestIdsBefore].filter((id) => !requestsAfterIds.has(id));
+
+  return {
+    firstSubscribe,
+    roadmapChanged,
+    rulesChanged,
+    newMembers,
+    newlyRevoked,
+    mismatches,
+    claimsChanged: { added: addedClaims, updated: updatedClaims, removed: removedClaims },
+    requestsChanged: { added: addedRequests, removed: removedRequests },
+  };
 }

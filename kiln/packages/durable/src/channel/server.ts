@@ -12,6 +12,7 @@ import type { GateBriefResult } from "../walk/full-brief.ts";
 import type { EvidenceCost, EvidenceRequestResult } from "../gate/evidence.ts";
 import type { PlannerOpinion } from "../gate/opinion.ts";
 import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
+import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
 import { MAX_LINE, encode, parseRequest, type ChannelReply } from "./protocol.ts";
@@ -40,6 +41,8 @@ export interface ChannelHandlers {
   /** r21 GATE-4: arm/disarm the unattended tail. */
   armDelegation(feature: string, specGateId: string, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome>;
   disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
+  /** r39 (PPL-1/HITL-4): the in-workshop hand-over of a gate's own waiting decision. */
+  handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1: a short message to a running work step. */
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -116,6 +119,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "gate.opinion": return send({ id: req.id, ok: true, result: await handlers.askOpinion(req.gateId, req.key, req.model, req.workspace) });
           case "delegation.arm": return send({ id: req.id, ok: true, result: await handlers.armDelegation(req.feature, req.specGateId, req.key, req.by, req.mergeIncluded) });
           case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
+          case "gate.hand-over": return send({ id: req.id, ok: true, result: await handlers.handOver(req.gateId, req.key, req.from, req.to) });
           case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });
           case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });
           case "notify.set-prefs": return send({ id: req.id, ok: true, result: await handlers.setNotifyPrefs(req.person, req.notifyOn) });

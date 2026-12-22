@@ -31,7 +31,7 @@ export function flowOfGate(services: { configDir: string | undefined }, g: { flo
   return g.flow === "v1" || g.flow === "v2" ? flowOf(g.flow) : customFlowOf(g.flow!, services.configDir);
 }
 
-const featureOfGateId = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
+export const featureOfGateId = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 
 /** r26 (FLOW-6): the SAME resolution as `flowOfGate`, but for a reader OUTSIDE the walk engine itself — a
  * brief (`walk/full-brief.ts`), a judge lookup (`gate/evidence.ts`), a "waiting on you" item (`needs/

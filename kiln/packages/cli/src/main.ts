@@ -60,6 +60,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // fact, committed to the host's own event log (`durable/record/simple-log.ts`), never a factory's own
   // `--store`; no live `kiln owner` channel needed by any of these.
   if (command === "team") return import("./team-commands.ts").then((m) => m.teamCommand(rest[0], rest.slice(1)));
+  // r39 (PPL-1): `kiln roster show|grant|revoke` — a workshop-level fact (`kiln.config/workshop.yaml`'s own
+  // `roster` field), the SAME no-live-`kiln owner`-channel-needed shape `kiln team *` above already has.
+  if (command === "roster") return import("./roster-commands.ts").then((m) => m.rosterCommand(rest[0], rest.slice(1)));
   // r28 (SETUP-1/2): `kiln doctor` and `kiln init` — a machine's own measurement never needs durable; `init`'s
   // own browser/`--no-browser` path does, loaded dynamically for the same reason owner/gate/feature are above.
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));

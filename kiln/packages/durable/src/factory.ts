@@ -24,6 +24,7 @@ import { factoryLogConsumer } from "./record/consumers/factory-log.ts";
 import { archiveKind, ensureArchives } from "./record/archive-task.ts";
 import { baselineRefreshKind } from "./tasks/baseline-task.ts";
 import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
+import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -33,10 +34,13 @@ import { evidenceCostOfGateId, requestEvidence, type EvidenceCost, type Evidence
 import { attachFeedEvidence, type FeedEvidenceResult } from "./gate/feed-evidence.ts";
 import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
 import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
+import { handOver, type HandOverOutcome } from "./gate/hand-over.ts";
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
+import { readWorkshopConfig } from "#record/config/read.ts";
+import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import type { BaselineApi, Channel, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
@@ -215,6 +219,9 @@ export interface Factory {
   /** r21 GATE-4 (contracts/delegation.md): arm/disarm the unattended tail, read/written directly in-process. */
   armDelegation(feature: string, specGateId: string, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome>;
   disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
+  /** r39 (PPL-1/HITL-4, research.md R5): the in-workshop hand-over — `kiln team hand-over` reaches this over
+   * the channel; the cross-workshop case is `#team/requests.ts`'s own `kind: "hand-over"` instead. */
+  handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1 (contracts/steering.md): a short message to a running work step. */
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
@@ -315,6 +322,16 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const vaultPath = opts.vaultPath ?? DEFAULT_VAULT_PATH;
   const workshopVaultPath = opts.workshopVaultPath ?? DEFAULT_WORKSHOP_VAULT_PATH;
   const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
+  // r39 (PPL-1, FR-010-015, research.md R4): the SAME `move.ts`/`delegation.ts`-own check, against the
+  // Curator role, for the wiki's own two real EDIT acts (`ingest` adds content, `revert` undoes it — `query`/
+  // `lint`/`findings`/`resolveFinding` stay read-only, unchecked). A no-op when `workshop.yaml` does not
+  // exist yet, the SAME "absent degrades to never acting" discipline every other check here documents.
+  const wikiEditRefusal = (by: string): { refused: "not-authorized"; detail: string } | null => {
+    const workshop = readWorkshopConfig(services.configDir);
+    if (!workshop) return null;
+    if (roleFor(rosterEntries(workshop), by, "Curator")) return null;
+    return { refused: "not-authorized", detail: `"${by}" does not hold the Curator role on this workshop's own roster` };
+  };
   const feedPort = opts.feed;
   const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
@@ -338,6 +355,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
     armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
     disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
+    handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -351,17 +369,33 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
-    wikiIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiIngest: (sourceSlug, sourceContent, focus, by) => {
+      const refusal = wikiEditRefusal(by);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory") : Promise.resolve(noWikiPort);
+    },
     wikiQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, vaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "factory") : Promise.resolve(noWikiPort)),
     wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort)),
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
     wikiResolveFinding: (findingId, resolvedBy) => (wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort)),
-    wikiRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiRevert: (ingestUnit, by) => {
+      const refusal = wikiEditRefusal(by);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort);
+    },
     wikiProposeLearning: (learningId, by) => (wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort)),
-    wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by) => (wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop") : Promise.resolve(noWikiPort)),
+    wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by) => {
+      const refusal = wikiEditRefusal(by);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop") : Promise.resolve(noWikiPort);
+    },
     wikiWorkshopQuery: (question, featureId, fileAs, by) => (wikiPort ? wikiPort.query(factory, workshopVaultPath, services.policy?.resolveModelFor("keeper") ?? null, question, featureId, fileAs, by, "workshop") : Promise.resolve(noWikiPort)),
     wikiWorkshopLint: (by) => (wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort)),
-    wikiWorkshopRevert: (ingestUnit, by) => (wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop") : Promise.resolve(noWikiPort)),
+    wikiWorkshopRevert: (ingestUnit, by) => {
+      const refusal = wikiEditRefusal(by);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop") : Promise.resolve(noWikiPort);
+    },
     feedSortPending: (model, workspace) => (feedPort ? feedPort.sortPending(factory, model, workspace) : Promise.resolve(noFeedPort)),
     feedGateEvidence: (gateId, key, itemId, by) => attachFeedEvidence(services, gateId, key, itemId, by),
     commands,
@@ -378,6 +412,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         askOpinion: (gateId, key, model, workspace) => askOpinion(services, gateId, key, model, workspace),
         armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
         disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
+        handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -424,7 +459,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), pullRequestOpenKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**

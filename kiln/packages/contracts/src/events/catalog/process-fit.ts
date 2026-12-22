@@ -9,7 +9,7 @@
 // implementation — `kiln check record`'s own catalog-dead-type scanner refuses an `emitted: true` type with no
 // commit site anywhere in the tree, so flipping ahead of the implementation would fail that check, not pass it
 // early (the same discipline `codebase.ts`'s own header comment documents).
-import { arrayOf, entry, int, nonEmpty, obj, oneOfStr, type CatalogEntry } from "./builder.ts";
+import { arrayOf, bool, entry, int, nonEmpty, obj, oneOfStr, type CatalogEntry } from "./builder.ts";
 
 const REBASE_POINTS = ["pre-implementation", "pre-pull-request"];
 const REBASE_OUTCOMES = ["clean", "drifted", "conflict"];
@@ -35,4 +35,9 @@ export const processFitEntries: CatalogEntry[] = [
     obj({ point: oneOfStr(...REBASE_POINTS), outcome: oneOfStr(...REBASE_OUTCOMES), drifted: arrayOf(nonEmpty) }),
     true,
   ),
+  // r39 (TEAM-6, research.md R7/R8): mirroring a KILN-signed required-review approval onto the real pull
+  // request, success or failure named. Real commit site: `server/src/pull-request-port.ts`'s `postReview`,
+  // called from the Merge gate's own approve-move settling once a `required-review` request is signed.
+  // r39 (TEAM-6): real once the Merge gate's own 9-pr approve creates `kiln.pull-request-review`.
+  entry("pull-request.review-posted", obj({ rowId: nonEmpty, posted: bool, failureReason: nonEmpty }, ["rowId", "posted"])),
 ];

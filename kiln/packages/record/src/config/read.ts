@@ -176,6 +176,13 @@ export interface WorkshopConfigFile {
   keyId: unknown;
   publicKey: unknown;
   privateKeyPath: unknown;
+  /** r39 (PPL-1, data-model.md §4, research.md R3): the workshop's own multi-person roster — `undefined`
+   * until the first `kiln roster grant` (`record/src/config/roster.ts`'s own `rosterEntries` derives a
+   * synthetic single-owner entry from `owner`/`roles` above whenever this is absent, never a separate,
+   * divergent "roles" concept — see that file's own header comment on the two senses of "roles" in this
+   * codebase). Left `unknown` here, like every other field on this interface — shape validation lives in
+   * `roster.ts`, never here. */
+  roster: unknown;
   file: string;
 }
 
@@ -492,14 +499,27 @@ export function readWorkshopConfig(dir: string): WorkshopConfigFile | undefined 
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new ConfigParseError(`${rel}: expected a YAML mapping`);
   const p = parsed as Record<string, unknown>;
   const key = typeof p.key === "object" && p.key !== null ? (p.key as Record<string, unknown>) : {};
-  return { name: p.name, owner: p.owner, roles: p.roles, keyId: key.id, publicKey: key.public_key, privateKeyPath: key.private_key_path, file: rel };
+  return { name: p.name, owner: p.owner, roles: p.roles, keyId: key.id, publicKey: key.public_key, privateKeyPath: key.private_key_path, roster: p.roster, file: rel };
 }
 
 /** Writes `kiln.config/workshop.yaml` for real — `server/setup/registry.ts`'s `createKilnHome` is its one
- * commit site (the same "one seam" discipline every other writer here documents for itself). */
+ * commit site (the same "one seam" discipline every other writer here documents for itself). `roster` is
+ * never passed at this, creation, call site — it starts absent (FR-010's own "undefined until the first
+ * edit"), set only later through `writeRoster` below. */
 export function writeWorkshopConfig(dir: string, opts: { name: string; owner: string; roles: string[]; keyId: string; publicKey: string; privateKeyPath: string }): string {
   const rel = "workshop.yaml";
   writeFileSync(join(dir, rel), stringifyYaml({ name: opts.name, owner: opts.owner, roles: opts.roles, key: { id: opts.keyId, public_key: opts.publicKey, private_key_path: opts.privateKeyPath } }), "utf8");
+  return rel;
+}
+
+/** r39 (PPL-1, FR-010/011): rewrites `kiln.config/workshop.yaml` with a new `roster`, preserving every other
+ * field already on it. The one commit site for `kiln roster grant`/`revoke` (`cli/src/roster-commands.ts`).
+ * Throws if `kiln init` has never written `workshop.yaml` at all — there is nothing yet to preserve. */
+export function writeRoster(dir: string, roster: { person: string; roles: string[] }[]): string {
+  const existing = readWorkshopConfig(dir);
+  if (!existing) throw new ConfigParseError("workshop.yaml: cannot set a roster before kiln init has written it");
+  const rel = "workshop.yaml";
+  writeFileSync(join(dir, rel), stringifyYaml({ name: existing.name, owner: existing.owner, roles: existing.roles, roster, key: { id: existing.keyId, public_key: existing.publicKey, private_key_path: existing.privateKeyPath } }), "utf8");
   return rel;
 }
 

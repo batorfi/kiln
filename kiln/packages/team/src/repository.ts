@@ -28,14 +28,12 @@ export interface TeamRoadmapItem {
   owner?: string;
 }
 
-/** A team rule (data-model.md §2, FR-037) — this row's own scope is limited to a protected-path declaration
- * with a named owner; a richer kind (a merge rule, a policy floor) is content the SAME shape carries, built
- * out fully by a later row. */
-export interface TeamRule {
-  kind: "protected-path";
-  path: string;
-  owner: string;
-}
+/** A team rule (data-model.md §2, FR-037) — r38's own scope was limited to a protected-path declaration with
+ * a named owner; r39 (TEAM-6, research.md R6) adds the second kind this file's own comment already
+ * anticipated: a required review, scoped to the paths it names (empty means every feature, the 2026-12-22
+ * clarification). Both kinds are quorum-gated exactly alike — `rules.md`'s own read/write functions below
+ * handle `TeamRule` as an opaque array element either way. */
+export type TeamRule = { kind: "protected-path"; path: string; owner: string } | { kind: "required-review"; paths: string[]; reviewer?: string };
 
 /** `roadmap.md`'s own fenced JSON head (data-model.md §5) — the ONE place every quorum-gated governance fact
  * lives: `deciders`, `revoked`, and `quorum` itself. A rules change is held to the EXACT same quorum as a

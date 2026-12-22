@@ -15,6 +15,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "gate.skipped": { gate: "1-concept", reasoningRef: "row:f#triage.reasoning", reasoningDigest: D64 },
   "gate.evidence-requested": { requestId: "ev1", model: "gemma4:12b", estimatedUnits: 1 },
   "gate.evidence-granted": { requestId: "ev1", unit: 9 },
+  "gate.hand-over": { gateId: "gate:f:9-pr:1", from: "human@zsolt", to: "human@mira" },
   "walk.admitted": { gate: "gate:f:gate0:1", required: [], cap: 2, overrideTriage: false, applicability: { "2a-experience": { applies: false, why: "rule" } }, skipped: [] },
   "walk.returned": { from: "7-verification", round: 1, kind: "reject", target: "@build", recross: ["6-review"], noteRef: "move:gate:f:7-verification:1#note", noteDigest: D64 },
   "walk.split": { from: "5-checkpoint", remainderRef: "move:gate:f:5-checkpoint:1#note", remainderDigest: D64 },
@@ -126,6 +127,9 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.request-sent": { requestId: "r1", to: "mira", kind: "decision" },
   "team.request-received": { requestId: "r1", from: "zsolt" },
   "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
+  "team.request-expired": { requestId: "r1" },
+  "team.request-revoked": { requestId: "r1", by: "zsolt" },
+  "team.knowledge-published": { feature: "f1", page: "feature-story.md" },
   "setup.step-completed": { step: "machine", choicesRef: "kiln.config/setup.yaml", choicesDigest: D64 },
   "factory.created": { factoryId: "demo", name: "Demo", profile: "local-only", providerRef: null },
   "speckit.adopted": { specifyVersion: "1.0.6", integration: "pi" },
@@ -140,7 +144,10 @@ export const EXAMPLES: Record<string, unknown> = {
   "scan.completed": { passesRun: ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"], modulesWritten: 12, durationMs: 1800000 },
   "baseline.refreshed": { commit: "a1b2c3d4", testsPassing: 120, testsFailing: 2, testsFlaky: 1 },
   "pull-request.opened": { rowId: "r31", recordRef: "feature/r31" },
+  "pull-request.review-posted": { rowId: "r39", posted: true },
   "rebase.completed": { point: "pre-pull-request", outcome: "drifted", drifted: ["packages/billing/invoice.ts"] },
+  "roster.edited": { workshop: "zsolt-ws", by: "zsolt", person: "mira", role: "Decider", action: "grant" },
+  "roster.action-refused": { workshop: "zsolt-ws", actor: "unknown-person", role: "Decider", action: "gate-move" },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

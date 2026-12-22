@@ -601,6 +601,17 @@ export interface PullRequestApi {
    * `kiln.pull-request` doc) — recorded with its real author (FR-025). An empty array when there is none, or
    * when the port is absent. */
   teammateEdits(feature: string, prUrl: string): Promise<{ author: string; commitSha: string }[]>;
+  /** r39 (TEAM-6, research.md R7): mirrors a KILN-signed `required-review` approval onto the real pull
+   * request via `gh pr review --approve`. Absent degrades to never attempting the mirror — the brief still
+   * shows the KILN-side signature, just not mirrored onto the host. */
+  postReview(feature: string, prUrl: string, approval: { by: string; decision: "approve" }): Promise<{ status: "posted" } | { status: "failed"; failureReason: string }>;
+  /** r39 (TEAM-6, research.md R7/R8): fills `full-brief.ts`'s own former `evidence.ciResult`/
+   * `evidence.requiredReviewers` placeholders for real, via `gh pr checks`. Absent degrades to "not yet
+   * available," unchanged from before this row. */
+  requiredChecks(feature: string, prUrl: string): Promise<{ name: string; status: "pending" | "passed" | "failed" }[]>;
+  /** r39 (TEAM-6, research.md R7): the code host's own real merge-queue position, mirrored for display only
+   * — `"no-queue"` when the host has none. Absent degrades to "not yet available." */
+  queuePosition(feature: string, prUrl: string): Promise<{ position: number; total: number } | "no-queue">;
 }
 
 // r31 (BROWN-5, FR-021, research.md R4): the raw CODEOWNERS text, injected here (durable cannot import scan,
@@ -636,9 +647,49 @@ export interface TeamRoadmapItem {
   deps: string[];
   owner?: string;
 }
+
+// r39 (TEAM-4, data-model.md §1, research.md R1): a claim, read the SAME way `TeamRoadmapItem` already is —
+// plain data mirrored from the team space's own `claims/*.json` working copy, never a second durable copy.
+export interface TeamClaim {
+  claimId: string;
+  itemId: string;
+  workshop: string;
+  paths: string[];
+  kind: "advisory" | "exclusive";
+  createdAt: string;
+  renewedAt: string;
+  releasedAt?: string;
+}
 export interface TeamApi {
   /** The subscribed team roadmap's own current items, read directly from the already-pulled team-space
    * working copy — `null` when this workshop has joined no team space at all (absent degrades to "not yet
    * available" in the gate0 brief, the same discipline every other optional port here documents). */
   roadmapItems(): Promise<TeamRoadmapItem[] | null>;
+  /** Every claim in the subscribed team space — `null` when no team space is joined (research.md R1b). */
+  claims(): Promise<TeamClaim[] | null>;
+  /** Pure over `claims()`'s own current data: which claims intersect `paths`, and whether each one actually
+   * BLOCKS (an unexpired exclusive claim not owned by the caller's own workshop) — research.md R1b. */
+  overlapFor(paths: string[]): Promise<{ claim: TeamClaim; blocking: boolean }[]>;
+  /** r39 (TEAM-5, research.md R4): an active cross-workshop `delegated-decider`/`hand-over` grant TO `person`
+   * covering `feature` (by `scope: "feature"`) or `gateId` (by `scope: "gate"`) — `null` when no team space is
+   * joined or none applies; `move.ts`'s own roster check treats this as equivalent to a roster entry. */
+  activeGrantFor(person: string, feature: string, gateId: string): Promise<{ from: string } | null>;
+  /** r39 (TEAM-5, T033, research.md R5): THIS feature's own `opinion`/`required-review` requests — shown as
+   * attributed evidence (settling nothing; a required-review gate CONDITION on the same data is US4's own,
+   * separate, `"9-pr"` concern) — `null` when no team space is joined. */
+  /** `late` (FR-020): true only for an `opinion` request answered after its own 7-day expiry — "shown,
+   * attributed, but marked as late rather than timely," never a reason to hide or discount the answer. A
+   * `required-review` entry has no expiry of its own (research.md R5) and is never late. */
+  requestsFor(feature: string): Promise<{ requestId: string; kind: "opinion" | "required-review"; from: string; to: string; decision?: string; revoked: boolean; late: boolean }[] | null>;
+  /** r39 (TEAM-6, research.md R8): every `required-review` `TeamRule` whose own `paths` overlap `paths`
+   * (typically the feature's own territory), each shown outstanding or satisfied — satisfied once ANY
+   * `required-review` request for `feature` has been answered `"approve"` and not revoked (R6's own "satisfied"
+   * concept: one place that knows what a signed approval looks like). `null` when no team space is joined. */
+  requiredReviewsFor(feature: string, paths: string[]): Promise<{ paths: string[]; reviewer?: string; satisfied: boolean }[] | null>;
+  /** r39 (TEAM-7, FR-043, research.md R9): whether the team space's own `knowledge/` directory has a commit
+   * strictly after `sinceMs` — mirrors `workshopNewerVersionExists`'s own "the live version moved on since
+   * this feature's own pin" signal, read from the team-space repo's own git history (never a factory-local
+   * event — publishing to team knowledge is a WORKSHOP-wide fact, not any one factory's). `null` when no team
+   * space is joined. */
+  knowledgeUpdatedAfter(sinceMs: number): Promise<boolean | null>;
 }

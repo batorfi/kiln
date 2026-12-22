@@ -5,6 +5,8 @@
 // never a second settlement path.
 import type { Delegable, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
+import { readWorkshopConfig } from "#record/config/read.ts";
+import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { Refuse, runCommand } from "../commands.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
@@ -12,6 +14,14 @@ import { refused, type GateId, type Key, type Refusal } from "../types.ts";
 import type { GateDocData, MoveDocData } from "./documents.ts";
 import { submitMove } from "./move.ts";
 import { stateVersion } from "../walk/full-brief.ts";
+
+/** r39 (PPL-1, FR-010-015, research.md R4): the SAME `move.ts`-own check, against the Decider role — a no-op
+ * when `workshop.yaml` does not exist (every test fixture today, every factory predating r28/r39). */
+function authorizedDecider(s: Services, by: string): Refusal | null {
+  const workshop = readWorkshopConfig(s.configDir);
+  if (workshop && !roleFor(rosterEntries(workshop), by, "Decider")) return refused("not-authorized", { detail: `"${by}" does not hold the Decider role on this workshop's own roster` });
+  return null;
+}
 
 export interface DelegationDocData {
   armedBy?: string;
@@ -36,6 +46,8 @@ export function coversGate(delegable: Delegable | undefined, mergeIncluded: bool
  * this feature's own Specification gate (`specGateId`), and no delegation already exists for this feature.
  */
 export async function armDelegation(s: Services, feature: string, specGateId: GateId, key: Key, by: string, mergeIncluded: boolean): Promise<ArmOutcome> {
+  const authError = authorizedDecider(s, by);
+  if (authError) return authError;
   const out = await runCommand<{ armedBy: string; armedAt: number }>(s, key, "delegation.arm", { feature, specGateId, mergeIncluded }, async (tx) => {
     const g = await tx.doc<GateDocData>("kiln.gate", specGateId, {});
     if (g.gateKey !== "3-spec") throw new Refuse(refused("invalid-move", { detail: `"${specGateId}" is not a Specification gate — the tail may be armed only there (GATE-4)` }));
@@ -58,6 +70,8 @@ export async function armDelegation(s: Services, feature: string, specGateId: Ga
 
 /** Disarms an active delegation (FR-003, Clarifications): refused unless one is armed and not yet ended. */
 export async function disarmDelegation(s: Services, feature: string, key: Key, by: string): Promise<DisarmOutcome> {
+  const authError = authorizedDecider(s, by);
+  if (authError) return authError;
   const out = await runCommand<Record<string, never>>(s, key, "delegation.disarm", { feature }, async (tx) => {
     const doc = await tx.doc<DelegationDocData>("kiln.delegation", feature, {});
     if (doc.armedAt === undefined) throw new Refuse(refused("invalid-move", { detail: `the feature "${feature}" has no delegation to disarm` }));

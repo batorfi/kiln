@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:team.request-revoked/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "requestId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "requestId",
+  "by"
+ ],
+ "title": "team.request-revoked (version 1)",
+ "type": "object"
+}

@@ -203,6 +203,28 @@ test("r31 (BROWN-3): a second out-of-territory call on the same unit pauses agai
     assert.deepEqual(decided, ["call-1", "call-2"], "each out-of-territory call gets its own decision, never an earlier call's allowance");
   }));
 
+test("r39 (TEAM-4): a claim-blocked write-file call pauses even though write-file's own static risky flag is false", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("write-file", { path: "services/billing/invoice.ts", content: "x" }),
+    });
+    const decided: string[] = [];
+    const turn = await workers.runTurn(baseInput({ isBlockedByClaim: async () => true, decisionFor: async (callId) => { decided.push(callId); return undefined; } }, workspace));
+    assert.equal(turn.kind, "awaiting-approval", "a claim-blocked write-file call pauses, despite write-file's own declared risky: false");
+    assert.deepEqual(decided, ["call-1"]);
+  }));
+
+test("r39 (TEAM-4): a write-file call nobody else's claim blocks never pauses for isBlockedByClaim", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("write-file", { path: "services/payroll/salary.ts", content: "x" }),
+    });
+    const first = await workers.runTurn(baseInput({ isBlockedByClaim: async () => false }, workspace));
+    assert.equal(first.kind, "continue", "an unblocked write executes immediately, never pausing");
+  }));
+
 test("a reply with several tool calls is processed one at a time via `pending`, not all at once", () =>
   withWorkspace(async (workspace) => {
     writeFileSync(join(workspace, "a.txt"), "A");

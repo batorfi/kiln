@@ -41,6 +41,7 @@ export type ChannelRequest =
   // r21 GATE-4 (contracts/delegation.md): arm/disarm the unattended tail.
   | { id: number; op: "delegation.arm"; feature: string; specGateId: string; key: Key; by: string; mergeIncluded: boolean }
   | { id: number; op: "delegation.disarm"; feature: string; key: Key; by: string }
+  | { id: number; op: "gate.hand-over"; gateId: string; key: Key; from: string; to: string }
   // r21 HITL-1 (contracts/steering.md): a short message to a running work step.
   | { id: number; op: "unit.steer"; unit: number; text: string; by: string }
   // r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call.
@@ -80,7 +81,7 @@ export type ChannelReply = { id: number | null; ok: true; result: ChannelResult 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

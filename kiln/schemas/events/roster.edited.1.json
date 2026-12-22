@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:roster.edited/1",
+ "additionalProperties": false,
+ "properties": {
+  "action": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "person": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "workshop": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "workshop",
+  "by",
+  "person",
+  "role",
+  "action"
+ ],
+ "title": "roster.edited (version 1)",
+ "type": "object"
+}
