@@ -95,6 +95,11 @@
       "path": "packages/scan/src/git.ts",
       "reason": "r30 (BROWN-1/BROWN-11): the SAME precedent as `knowledge/src/code.ts`/`vault.ts` above — the one seam to the system's own `git` binary for the whole `scan` package (`profile.ts`'s history-first-read/risk passes, pass 3's own repository history), read-only, against the scanned repository's own local checkout only; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/team-space-screen.ts",
+      "reason": "r39 (TEAM-6/S10): the SAME precedent as `team/src/git.ts` above — shells to the system's own `git` binary (log --format, read-only) against the team-space working copy's own local checkout only, to list recently published commits for the S10 screen; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

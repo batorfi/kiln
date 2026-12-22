@@ -32,8 +32,8 @@ test("T002a: every href to a screen page resolves to a file that exists under pu
 
 // r53 (FR-014, contracts/data-source-module.md "the swap a later row makes"): S19 Feed is the first screen
 // a later row swaps to real data — named, narrow exclusions here, never a blanket loosening of T002b/c for
-// every screen.
-const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html"]);
+// every screen. r33 swapped S9 Models & policy; r39 swaps S10 Team space and S18 People the same way.
+const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html", "s9-models-and-policy.html", "s10-team-space.html", "s18-people.html"]);
 
 test("T002b: no screen or data/*.js file calls a live backend", () => {
   const forbidden = [/fetch\(/, /XMLHttpRequest/, /import\(/, /type="module"/];

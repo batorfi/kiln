@@ -71,25 +71,37 @@
 </div>
 
 <script src="data/shared.js"></script>
-<script src="data/s18-people.js"></script>
 <script>
 (function () {
-  var data = window.KILN_FIXTURES["s18-people"];
   renderFrame(window.KILN_FIXTURES["_frame"]);
 
-  document.getElementById("s18-people-list").innerHTML = data.people.map(function (p) {
-    return '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + escapeHtml(p.factories) +
-      '</td><td>' + escapeHtml(p.host) + '</td><td>' + escapeHtml(p.role) + '</td></tr>';
-  }).join("");
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
 
-  var d = data.detail;
-  document.getElementById("s18-detail").innerHTML =
-    '<p class="section-label">' + escapeHtml(d.name) + '</p>' +
-    '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
-    d.rows.map(function (r, i) {
-      var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
-      return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
+
+  function renderPeople(data) {
+    document.getElementById("s18-people-list").innerHTML = data.people.map(function (p) {
+      return '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + escapeHtml(p.factories) +
+        '</td><td>' + escapeHtml(p.host) + '</td><td>' + escapeHtml(p.role) + '</td></tr>';
     }).join("");
+
+    var d = data.detail;
+    document.getElementById("s18-detail").innerHTML = d ? (
+      '<p class="section-label">' + escapeHtml(d.name) + '</p>' +
+      '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
+      d.rows.map(function (r, i) {
+        var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
+        return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+      }).join("")
+    ) : '';
+  }
+
+  fetch(withSecret("/people")).then(function (r) { return r.json(); }).then(renderPeople);
 })();
 </script>
 </body>
