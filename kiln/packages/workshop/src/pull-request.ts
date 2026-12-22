@@ -69,3 +69,47 @@ export async function teammateEdits(worktreeDir: string, prUrl: string, ownAutho
     return [];
   }
 }
+
+/** r39 (TEAM-6, research.md R7): mirrors a KILN-signed `required-review` approval onto the real pull request
+ * via `gh pr review --approve`. */
+export async function postReview(worktreeDir: string, prUrl: string): Promise<{ status: "posted" } | { status: "failed"; failureReason: string }> {
+  try {
+    await run("gh", ["pr", "review", prUrl, "--approve"], { cwd: worktreeDir });
+    return { status: "posted" };
+  } catch (e) {
+    return { status: "failed", failureReason: (e as Error).message };
+  }
+}
+
+export interface RequiredCheck {
+  name: string;
+  status: "pending" | "passed" | "failed";
+}
+
+const CHECK_STATUS: Record<string, RequiredCheck["status"]> = { pass: "passed", success: "passed", fail: "failed", failure: "failed", pending: "pending", in_progress: "pending", queued: "pending", startup_failure: "failed", skipping: "pending", cancelled: "failed", stale: "pending" };
+
+/** r39 (TEAM-6, research.md R7/R8): the real checks on `prUrl`, via `gh pr checks`. KILN never marks a
+ * required check as passed itself — this only reads the host's own already-computed status. */
+export async function requiredChecks(worktreeDir: string, prUrl: string): Promise<RequiredCheck[]> {
+  try {
+    const { stdout } = await run("gh", ["pr", "checks", prUrl, "--json", "name,state"], { cwd: worktreeDir });
+    const parsed = JSON.parse(stdout) as { name: string; state?: string }[];
+    return parsed.map((c) => ({ name: c.name, status: CHECK_STATUS[(c.state ?? "").toLowerCase()] ?? "pending" }));
+  } catch {
+    return [];
+  }
+}
+
+/** r39 (TEAM-6, research.md R7): the code host's own real merge-queue position for `prUrl`, mirrored for
+ * display only — `"no-queue"` when the host reports none (most repositories, most of the time). */
+export async function queuePosition(worktreeDir: string, prUrl: string): Promise<{ position: number; total: number } | "no-queue"> {
+  try {
+    const { stdout } = await run("gh", ["pr", "view", prUrl, "--json", "mergeQueueEntry"], { cwd: worktreeDir });
+    const parsed = JSON.parse(stdout) as { mergeQueueEntry?: { position?: number } };
+    const position = parsed.mergeQueueEntry?.position;
+    if (typeof position !== "number") return "no-queue";
+    return { position, total: position };
+  } catch {
+    return "no-queue";
+  }
+}

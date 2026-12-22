@@ -26,10 +26,12 @@ import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import { readTeamConfig } from "#record/config/read.ts";
+import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
+import { rosterEntries } from "#record/config/roster.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
+import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
@@ -42,6 +44,8 @@ import { prepareFactorySettings, type FactorySettingsPatch } from "#record/confi
 import { writeFactoryFile } from "#record/config/read.ts";
 import { applyConfigChange } from "#durable/record/config-apply.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
+import { peopleScreenData } from "./people-screen.ts";
+import { teamSpaceScreenData } from "./team-space-screen.ts";
 
 // `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
@@ -465,6 +469,32 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
     {
+      // r39 (US6, T047, research.md R10): the already-approved S10 Team space screen's own real data — a
+      // team space absent (no `kiln.config/team.yaml` yet) degrades to the SAME "not yet joined" header pill
+      // `team-space-screen.ts` itself already reports, never a 404/500.
+      path: "/team-space",
+      handle: (_req, res) => {
+        const teamConfig = readTeamConfig(configDir);
+        if (!teamConfig) {
+          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ headerPills: [{ kind: "warning", glyph: "?", word: "No team space joined" }], workshops: [], teamRoadmap: [], proposal: null, requestsNote: null, published: [], teamRulesNote: "no team space joined yet", claims: [] }));
+          return;
+        }
+        const data = teamSpaceScreenData(join(hostDir, "team-space"), String(teamConfig.memberId), hostDir);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
+      },
+    },
+    {
+      // r39 (US6, T046/T047, research.md R10, FR-013): the already-approved S18 People screen's own real
+      // data — this workshop's own roster alone, independent of whether a team space exists.
+      path: "/people",
+      handle: (_req, res) => {
+        const workshop = readWorkshopConfig(configDir);
+        const entries = rosterEntries(workshop);
+        const data = peopleScreenData(entries, hostDir, WEB_OPERATOR);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
+      },
+    },
+    {
       // r33 (US6, T041, research.md R10): each of these four writes `factories/<factory.factoryId>.yaml`,
       // runs `checkConfig`, and applies-and-commits `config.changed` on success — refusing, by name, anything
       // a direct config edit or `kiln factory set-profile` would also refuse (FR-065's "one seam, not two").
@@ -542,7 +572,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // (`kiln.config/team.yaml` present) — absent otherwise, the SAME "absent degrades to never acting"
     // discipline every other optional port here documents for itself. The team-space working copy's own path
     // is the SAME fixed, host-dir-relative convention `team-commands.ts`'s own `teamSpacePath` uses.
-    const team = readTeamConfig(real.configDir) ? makeRealTeamPort(join(hostDir, "team-space")) : undefined;
+    const teamConfig = readTeamConfig(real.configDir);
+    const team = teamConfig ? makeRealTeamPort(join(hostDir, "team-space"), String(teamConfig.memberId)) : undefined;
     // r31 (BROWN-2): the repository's own root is `configDir`'s own parent (`kiln.config/` lives at the repo
     // root, the SAME convention `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already assumes).
     const baseline = makeRealBaselinePort(dirname(real.configDir));
@@ -569,6 +600,11 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
     // point, no new walk-engine hook.
     owner.factory.backbone.register(makeWorkshopPinConsumer(DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH));
+    // r39 (TEAM-7, T041, FR-041): the SAME pin, one tier up — `knowledge/` into the factory vault's own
+    // `team/` subdirectory — registered ONLY when this workshop has actually joined a team space (`teamConfig`
+    // already read above for the team port itself); guarded so a solo workshop with no team space never gets
+    // a stray `team/` directory scaffolded into its own vault.
+    if (teamConfig) owner.factory.backbone.register(makeTeamPinConsumer(DEFAULT_FACTORY_VAULT_PATH, join(hostDir, "team-space", "knowledge")));
     // r24 T032 (research.md R8): the reference page — NO kiln.unit task, NO model call, generated straight
     // from the code at the Merge gate's own gate.settled.
     owner.factory.backbone.register(makeReferenceConsumer(f.store, DEFAULT_FACTORY_VAULT_PATH));

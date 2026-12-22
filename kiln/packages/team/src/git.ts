@@ -70,3 +70,12 @@ export async function commitAndPush(path: string, files: string[], message: stri
     throw e;
   }
 }
+
+/** The most recent commit's own time that touched `pathspec` (relative to `path`) — `null` when nothing in
+ * `path`'s own history ever touched it (r39, TEAM-7, FR-043: `team-port.ts`'s own `knowledgeUpdatedAfter`).
+ * Never throws `TeamGitError` for "no such commit" — an empty `git log` is the ordinary, ever-untouched case. */
+export async function lastCommitTime(path: string, pathspec: string): Promise<number | null> {
+  const out = (await git(path, ["log", "-1", "--format=%ct", "--", pathspec])).trim();
+  if (!out) return null;
+  return Number(out) * 1000;
+}

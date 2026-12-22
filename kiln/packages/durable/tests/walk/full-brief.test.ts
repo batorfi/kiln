@@ -10,6 +10,31 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import type { GateSpec } from "#durable/types.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
+import type { PullRequestApi, PullRequestDocData, TeamApi } from "#durable/types.ts";
+
+async function withTeamAndPrFactory(team: TeamApi, pullRequest: PullRequestApi, run: (f: Factory) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k39brief-pr-"));
+  const f = await openFactory({ store: join(dir, "s"), team, pullRequest });
+  try {
+    await f.ready;
+    await run(f);
+  } finally {
+    await f.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function withTeamFactory(team: TeamApi, run: (f: Factory) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k39brief-"));
+  const f = await openFactory({ store: join(dir, "s"), team });
+  try {
+    await f.ready;
+    await run(f);
+  } finally {
+    await f.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k20brief-"));
@@ -74,6 +99,77 @@ test("Roadmap gate (gate0): every honest-gap value matches contracts/ten-part-br
     // schedules a planner unit; `director/src/planner.ts`'s `runPlannerUnit`/`schedulePlannerUnit` have zero
     // production callers) — so there is never a real one to show, same honest gap as profile/policy/budget/host.
     assert.equal(evidence.proposal, "not yet available");
+  });
+});
+
+test("r39 (TEAM-5, T033): gate0's own evidence surfaces a feature's opinion/required-review requests, attributed, settling nothing; absent a team space it is honestly \"not yet available\"", async () => {
+  await withFactory(async (f) => {
+    const opened = await f.gates.open("k1", spec("gate:fc:gate0:1", "gate0"));
+    assert.equal(opened.status, "opened");
+    const brief = (await f.brief("gate:fc:gate0:1"))!;
+    assert.equal((brief.evidence as Record<string, unknown>).requests, "not yet available");
+  });
+
+  const team: TeamApi = {
+    roadmapItems: async () => null,
+    claims: async () => null,
+    overlapFor: async () => [],
+    activeGrantFor: async () => null,
+    requestsFor: async (feature) => (feature === "fc" ? [{ requestId: "req1", kind: "opinion", from: "human@zsolt", to: "human@mira", decision: "looks good", revoked: false, late: false }] : []),
+    requiredReviewsFor: async () => [],
+    knowledgeUpdatedAfter: async () => null,
+  };
+  await withTeamFactory(team, async (f) => {
+    const opened = await f.gates.open("k1", spec("gate:fc:gate0:1", "gate0"));
+    assert.equal(opened.status, "opened");
+    const brief = (await f.brief("gate:fc:gate0:1"))!;
+    const requests = (brief.evidence as Record<string, unknown>).requests as unknown[];
+    assert.deepEqual(requests, [{ requestId: "req1", kind: "opinion", from: "human@zsolt", to: "human@mira", decision: "looks good", revoked: false, late: false }]);
+  });
+});
+
+test("r39 (TEAM-6, T037): the Merge gate's own 9-pr brief fills ciResult/queuePosition for real once a pull request is open, and requiredReviews from the team's own required-review rule", async () => {
+  const pullRequest: PullRequestApi = {
+    open: async () => ({ status: "failed", failureReason: "unused" }),
+    teammateEdits: async () => [],
+    postReview: async () => ({ status: "posted" }),
+    requiredChecks: async () => [{ name: "build", status: "passed" }],
+    queuePosition: async () => ({ position: 2, total: 5 }),
+  };
+  const team: TeamApi = {
+    roadmapItems: async () => null,
+    claims: async () => null,
+    overlapFor: async () => [],
+    activeGrantFor: async () => null,
+    requestsFor: async () => [],
+    requiredReviewsFor: async () => [{ paths: ["shared/**"], reviewer: "human@mira", satisfied: false }],
+    knowledgeUpdatedAfter: async () => null,
+  };
+  await withTeamAndPrFactory(team, pullRequest, async (f) => {
+    const opened = await f.gates.open("k1", spec("gate:fd:9-pr:1", "9-pr"));
+    assert.equal(opened.status, "opened");
+    await f.commands.run("u1", "test.pr", {}, async (tx) => {
+      const doc = await tx.doc<PullRequestDocData>("kiln.pull-request", "fd", {});
+      doc.url = "https://example.invalid/pr/9";
+      doc.openedAt = Date.now();
+      return {};
+    });
+    const brief = (await f.brief("gate:fd:9-pr:1"))!;
+    const evidence = brief.evidence as Record<string, unknown>;
+    assert.deepEqual(evidence.ciResult, [{ name: "build", status: "passed" }]);
+    assert.deepEqual(evidence.queuePosition, { position: 2, total: 5 });
+    assert.deepEqual(evidence.requiredReviews, [{ paths: ["shared/**"], reviewer: "human@mira", satisfied: false }]);
+    assert.equal("requiredReviewers" in evidence, false, "the old placeholder key is superseded by requiredReviews, never carried forward unfilled");
+    assert.deepEqual(evidence.teamKnowledgeOffer, { storyPage: null, pages: [], published: "not yet" }, "FR-042: the Merge gate's own brief offers publishing this feature's story to team knowledge, defaulting to not yet");
+  });
+});
+
+test("r39 (TEAM-7, FR-042): with no team port wired at all, the Merge gate's own teamKnowledgeOffer is honestly 'not yet available', never fabricated", async () => {
+  await withFactory(async (f) => {
+    const opened = await f.gates.open("k1", spec("gate:fe:9-pr:1", "9-pr"));
+    assert.equal(opened.status, "opened");
+    const brief = (await f.brief("gate:fe:9-pr:1"))!;
+    assert.equal((brief.evidence as Record<string, unknown>).teamKnowledgeOffer, "not yet available");
   });
 });
 

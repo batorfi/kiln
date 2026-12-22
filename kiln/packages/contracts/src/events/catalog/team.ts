@@ -29,13 +29,19 @@ export const teamEntries: CatalogEntry[] = [
   entry("team.rules-changed", obj({ proposalId: nonEmpty, contentDigest: nonEmpty, signedBy: arrayOf(nonEmpty) })),
   entry("team.member-joined", obj({ memberId: nonEmpty, decider: bool })),
   entry("team.key-revoked", obj({ memberId: nonEmpty })),
-  // --- r39's own seven (TEAM-4/TEAM-5) — emitted: false until that row's own commit sites land ---
-  entry("team.claim-made", obj({ claimId: nonEmpty, itemId: nonEmpty, by: nonEmpty }), false),
-  entry("team.claim-refined", obj({ claimId: nonEmpty, by: nonEmpty }), false),
-  entry("team.claim-released", obj({ claimId: nonEmpty, by: nonEmpty }), false),
-  entry("team.claim-expired", obj({ claimId: nonEmpty }), false),
-  entry("team.overlap-detected", obj({ itemId: nonEmpty, claimIds: arrayOf(nonEmpty) }), false),
-  entry("team.request-sent", obj({ requestId: nonEmpty, to: nonEmpty, kind: nonEmpty }), false),
-  entry("team.request-received", obj({ requestId: nonEmpty, from: nonEmpty }), false),
-  entry("team.response-signed", obj({ requestId: nonEmpty, by: nonEmpty, decision: nonEmpty }), false),
+  // --- r39's own nine (TEAM-4/TEAM-5): the first seven were already named and shaped by r38 above, emitted
+  // for real now that their own commit sites land (research.md R1/R5); the last two are genuinely new, added
+  // by r39's own 2026-12-22 clarifications (opinion-request expiry, revocation) that r38 could not have
+  // anticipated ---
+  entry("team.claim-made", obj({ claimId: nonEmpty, itemId: nonEmpty, by: nonEmpty })),
+  entry("team.claim-refined", obj({ claimId: nonEmpty, by: nonEmpty })),
+  entry("team.claim-released", obj({ claimId: nonEmpty, by: nonEmpty })),
+  entry("team.claim-expired", obj({ claimId: nonEmpty })),
+  entry("team.overlap-detected", obj({ itemId: nonEmpty, claimIds: arrayOf(nonEmpty) })),
+  entry("team.request-sent", obj({ requestId: nonEmpty, to: nonEmpty, kind: nonEmpty })),
+  entry("team.request-received", obj({ requestId: nonEmpty, from: nonEmpty })),
+  entry("team.response-signed", obj({ requestId: nonEmpty, by: nonEmpty, decision: nonEmpty })),
+  entry("team.request-expired", obj({ requestId: nonEmpty })),
+  entry("team.request-revoked", obj({ requestId: nonEmpty, by: nonEmpty })),
+  entry("team.knowledge-published", obj({ feature: nonEmpty, page: nonEmpty })),
 ];

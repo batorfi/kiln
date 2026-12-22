@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:roster.action-refused/1",
+ "additionalProperties": false,
+ "properties": {
+  "action": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "actor": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "workshop": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "workshop",
+  "actor",
+  "role",
+  "action"
+ ],
+ "title": "roster.action-refused (version 1)",
+ "type": "object"
+}

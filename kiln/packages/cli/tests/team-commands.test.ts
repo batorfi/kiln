@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { kiln, startKilnOwner } from "./support/kiln.ts";
+
+const DEMO_BRIEF = fileURLToPath(new URL("../../../fixtures/demo-brief.json", import.meta.url));
 
 interface Workshop {
   home: string;
@@ -138,10 +141,184 @@ test("init founds a team space; join registers a pending member; admit (self-quo
       const events = shown.stdout.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
       const rowDoc = events.find((e: any) => String(e.type).startsWith("roadmap.row"));
       assert.ok(rowDoc, `no roadmap row event committed\n${JSON.stringify(events, null, 2)}`);
+
+      // `kiln team hand-over` (PPL-1/HITL-4, research.md R5) — the in-workshop case, over the SAME live
+      // owner channel: granting mira Decider first (the roster-refusal path itself is already covered, with
+      // a real roster, by `durable/tests/gate/hand-over.test.ts`), applied once the gate is open, and a
+      // repeat of the SAME hand-over is a repeat, never a second event. `kiln roster grant` needs a real
+      // `workshop.yaml` to already exist (normally `kiln init`'s own job) — written here directly, the SAME
+      // `writeWorkshopConfig` real commit site `server/setup/registry.ts` itself uses.
+      const { writeWorkshopConfig } = await import("#record/config/read.ts");
+      writeWorkshopConfig(a.configDir, { name: "a", owner: "human@zsolt", roles: ["Decider", "Operator", "Curator", "Observer", "Auditor"], keyId: "k1", publicKey: "pk", privateKeyPath: "/pk" });
+      const grant = await kiln(["roster", "grant", "human@mira", "--role", "Decider", "--by", "human@zsolt", "--config-dir", a.configDir]);
+      assert.equal(grant.code, 0, grant.stdout + grant.stderr);
+
+      const opened = await kiln(["gate", "open", "--store", factoryStore, "--key", "o1", "--gate", "gate:feat1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", DEMO_BRIEF, "--by", "factory"], a.env);
+      assert.equal(opened.code, 0, opened.stdout + opened.stderr);
+
+      const handOver = await kiln(["team", "hand-over", "gate:feat1:gate0:1", "--to", "human@mira", "--by", "human@zsolt", "--store", factoryStore, "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+      assert.equal(handOver.code, 0, handOver.stdout + handOver.stderr);
+      const handedOver = JSON.parse(handOver.stdout);
+      assert.equal(handedOver.status, "applied");
+      assert.equal(handedOver.to, "human@mira");
+
+      const repeat = await kiln(["team", "hand-over", "gate:feat1:gate0:1", "--to", "human@mira", "--by", "human@zsolt", "--store", factoryStore, "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+      assert.equal(JSON.parse(repeat.stdout).status, "repeat");
     } finally {
       owner.kill();
       await owner.exited;
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("r39 (TEAM-4/TEAM-5): claim make/refine/release/list and request send/respond/revoke/list round-trip across two real workshops; a protected-path rule makes a second workshop's overlapping claim exclusive and refuses a conflicting one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k39-team-cli-"));
+  try {
+    const a = workshop(dir, "a");
+    const b = workshop(dir, "b");
+
+    const initResult = await kiln(["team", "init", "--member", "zsolt", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(initResult.code, 0, initResult.stdout + initResult.stderr);
+
+    const remote = join(a.hostDir, "team-space.git");
+    const joinResult = await kiln(["team", "join", remote, "--member", "mira", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(joinResult.code, 0, joinResult.stdout + joinResult.stderr);
+
+    // a protected-path rule, proposed and self-voted WHILE zsolt is still the sole decider (1-of-1, effective
+    // immediately) — the SAME "admit mira while quorum is still 1" ordering the test above already relies on.
+    const rulesFile = join(dir, "rules-proposal.json");
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(rulesFile, JSON.stringify({ rules: [{ kind: "protected-path", path: "shared/**", owner: "zsolt" }] }));
+    const proposeRules = await kiln(["team", "rules", "propose", "--file", rulesFile, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(proposeRules.code, 0, proposeRules.stdout + proposeRules.stderr);
+    const rulesProposalId = proposeRules.stdout.match(/proposal (\S+) recorded/)![1];
+    // `propose` only proposes+self-votes — reaching quorum and applying needs its own explicit `vote` call,
+    // even for a solo decider (the SAME two-step `roadmap propose`/`vote` contract the test above exercises).
+    const voteRules = await kiln(["team", "rules", "vote", rulesProposalId, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(voteRules.code, 0, voteRules.stdout + voteRules.stderr);
+    assert.match(voteRules.stdout, /took effect/);
+
+    await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    const admit = await kiln(["team", "members", "admit", "mira", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(admit.code, 0, admit.stdout + admit.stderr);
+    assert.match(admit.stdout, /took effect immediately/);
+
+    const publishA = await kiln(["team", "publish", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(publishA.code, 0, publishA.stdout + publishA.stderr);
+
+    const subB = await kiln(["team", "subscribe", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(subB.code, 0, subB.stdout + subB.stderr);
+    assert.match(subB.stdout, /rules changed/);
+
+    // mira claims and refines "shared/stuff.ts" — hitting the protected "shared/**" rule makes it exclusive.
+    const makeB = await kiln(["team", "claim", "make", "item-2", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(makeB.code, 0, makeB.stdout + makeB.stderr);
+    const claimIdB = makeB.stdout.match(/claim "([^"]+)" made/)![1];
+    const refineB = await kiln(["team", "claim", "refine", claimIdB, "--paths", "shared/stuff.ts", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(refineB.code, 0, refineB.stdout + refineB.stderr);
+    assert.match(refineB.stdout, /exclusive/);
+    assert.ok(events(b.hostDir).some((e) => e.type === "team.claim-refined" && e.data.kind === "exclusive"));
+
+    const publishB = await kiln(["team", "publish", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(publishB.code, 0, publishB.stdout + publishB.stderr);
+    const subA = await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(subA.code, 0, subA.stdout + subA.stderr);
+
+    // zsolt now sees mira's exclusive claim on "shared/**" — his own overlapping claim refuses at refine time.
+    const makeA = await kiln(["team", "claim", "make", "item-3", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(makeA.code, 0, makeA.stdout + makeA.stderr);
+    const claimIdA = makeA.stdout.match(/claim "([^"]+)" made/)![1];
+    const refineA = await kiln(["team", "claim", "refine", claimIdA, "--paths", "shared/other.ts", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(refineA.code, 1, refineA.stdout + refineA.stderr);
+    assert.match(refineA.stderr, /already held exclusively by workshop "mira"/);
+
+    // an UNrelated path refines cleanly, stays advisory, and lists.
+    const refineA2 = await kiln(["team", "claim", "refine", claimIdA, "--paths", "src/unrelated.ts", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(refineA2.code, 0, refineA2.stdout + refineA2.stderr);
+    assert.match(refineA2.stdout, /advisory/);
+    const listA = await kiln(["team", "claim", "list", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(listA.code, 0, listA.stdout + listA.stderr);
+    assert.ok(JSON.parse(listA.stdout).some((c: any) => c.claimId === claimIdA));
+
+    const releaseA = await kiln(["team", "claim", "release", claimIdA, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(releaseA.code, 0, releaseA.stdout + releaseA.stderr);
+    assert.ok(events(a.hostDir).some((e) => e.type === "team.claim-released" && e.data.claimId === claimIdA));
+
+    // requests: zsolt asks mira's opinion, over the SAME real publish/subscribe path every other team-space
+    // file uses — mira cannot respond until her own clone has actually pulled the request zsolt sent.
+    const send1 = await kiln(["team", "request", "send", "--kind", "opinion", "--to", "mira", "--feature", "feat-1", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(send1.code, 0, send1.stdout + send1.stderr);
+    const requestId1 = send1.stdout.match(/request "([^"]+)" sent/)![1];
+    assert.ok(events(a.hostDir).some((e) => e.type === "team.request-sent" && e.data.requestId === requestId1));
+    await kiln(["team", "publish", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    const subB2 = await kiln(["team", "subscribe", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(subB2.code, 0, subB2.stdout + subB2.stderr);
+    // `team.request-received` is recorded by the RECEIVING workshop's own subscribe pull, never fabricated
+    // on the sender's own log.
+    assert.ok(events(b.hostDir).some((e) => e.type === "team.request-received" && e.data.requestId === requestId1));
+
+    const respond1 = await kiln(["team", "request", "respond", requestId1, "--decision", "looks good", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(respond1.code, 0, respond1.stdout + respond1.stderr);
+    assert.ok(events(b.hostDir).some((e) => e.type === "team.response-signed" && e.data.requestId === requestId1));
+    await kiln(["team", "publish", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+
+    const listReq = await kiln(["team", "request", "list", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(listReq.code, 0, listReq.stdout + listReq.stderr);
+    assert.ok(JSON.parse(listReq.stdout).some((r: any) => r.requestId === requestId1));
+
+    // a second request zsolt revokes before mira ever sees it — her own clone never pulled it, so a later
+    // response attempt (simulated here on zsolt's own clone, standing in for "no response exists yet") refuses.
+    const send2 = await kiln(["team", "request", "send", "--kind", "opinion", "--to", "mira", "--feature", "feat-2", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(send2.code, 0, send2.stdout + send2.stderr);
+    const requestId2 = send2.stdout.match(/request "([^"]+)" sent/)![1];
+    const revoke2 = await kiln(["team", "request", "revoke", requestId2, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(revoke2.code, 0, revoke2.stdout + revoke2.stderr);
+    assert.ok(events(a.hostDir).some((e) => e.type === "team.request-revoked" && e.data.requestId === requestId2));
+    const respondAfterRevoke = await kiln(["team", "request", "respond", requestId2, "--decision", "too late", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(respondAfterRevoke.code, 1, respondAfterRevoke.stdout + respondAfterRevoke.stderr);
+    assert.match(respondAfterRevoke.stderr, /revoked/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("r39 (TEAM-7, T043): kiln team knowledge publish copies a named vault page into the team space's own knowledge/ directory, commits+pushes it in one act, and is read by a REAL second workshop after subscribe", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k39-knowledge-"));
+  try {
+    const a = workshop(dir, "zsolt");
+    const b = workshop(dir, "mira");
+    const initResult = await kiln(["team", "init", "--member", "zsolt", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(initResult.code, 0, initResult.stdout + initResult.stderr);
+    const remote = join(a.hostDir, "team-space.git");
+    const join1 = await kiln(["team", "join", remote, "--member", "mira", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(join1.code, 0, join1.stdout + join1.stderr);
+    const subA1 = await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(subA1.code, 0, subA1.stdout + subA1.stderr);
+    const admit = await kiln(["team", "members", "admit", "mira", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(admit.code, 0, admit.stdout + admit.stderr);
+    await kiln(["team", "publish", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    await kiln(["team", "subscribe", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+
+    const { writeFileSync } = await import("node:fs");
+    const vaultPath = join(dir, "fake-vault");
+    mkdirSync(vaultPath, { recursive: true });
+    writeFileSync(join(vaultPath, "feature-story.md"), "# feat-1's own story\n\nit shipped.\n");
+
+    const missing = await kiln(["team", "knowledge", "publish", "--feature", "feat-1", "--page", "no-such-page.md", "--vault-path", vaultPath, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(missing.code, 1, missing.stdout + missing.stderr);
+    assert.match(missing.stderr, /no such page/);
+
+    const publishKnowledge = await kiln(["team", "knowledge", "publish", "--feature", "feat-1", "--page", "feature-story.md", "--vault-path", vaultPath, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
+    assert.equal(publishKnowledge.code, 0, publishKnowledge.stdout + publishKnowledge.stderr);
+    assert.ok(events(a.hostDir).some((e) => e.type === "team.knowledge-published" && e.data.feature === "feat-1" && e.data.page === "feature-story.md"));
+    assert.equal(readFileSync(join(a.hostDir, "team-space", "knowledge", "feature-story.md"), "utf8"), "# feat-1's own story\n\nit shipped.\n");
+
+    const subB = await kiln(["team", "subscribe", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
+    assert.equal(subB.code, 0, subB.stdout + subB.stderr);
+    assert.equal(readFileSync(join(b.hostDir, "team-space", "knowledge", "feature-story.md"), "utf8"), "# feat-1's own story\n\nit shipped.\n");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

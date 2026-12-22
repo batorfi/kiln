@@ -3,9 +3,14 @@
 // (`winner` present vs. absent), never by `kind` alone (data-model.md §3).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DECIDER, mkMove, walkTo, withFactory } from "../walk/support.ts";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { writeWorkshopConfig } from "#record/config/read.ts";
+import { DECIDER, mkMove, walkTo, withConfiguredFactory, withFactory } from "../walk/support.ts";
 import { PLAIN } from "../walk/support.ts";
-import type { Refusal } from "#durable/types.ts";
+import { openFactory } from "#durable/factory.ts";
+import type { Refusal, TeamApi } from "#durable/types.ts";
 
 test("a move naming no state version is refused invalid-move, additive to every existing check", () => withFactory(async (f) => {
   await f.walks.admit("k1", "f", PLAIN);
@@ -56,3 +61,68 @@ test("concurrent moves against a gate whose facts never changed still keep their
   assert.ok(["stale", "lost-race"].includes(refused[0].reason));
   assert.ok(refused[0].winner, "the concurrent-settlement case always names its winner");
 }));
+
+test("r39 (PPL-1, T027): a move by an actor not on the workshop's own roster is refused not-authorized; one who holds Decider succeeds unchanged", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k39-roster-move-"));
+  try {
+    const configDir = join(dir, "config");
+    cpSync(new URL("../../../../fixtures/kiln.config-valid", import.meta.url).pathname, configDir, { recursive: true });
+    writeWorkshopConfig(configDir, { name: "w", owner: "human@zsolt", roles: ["Decider"], keyId: "k1", publicKey: "pk", privateKeyPath: "/pk" });
+
+    await withConfiguredFactory(configDir, async (f) => {
+      await f.walks.admit("k1", "f", PLAIN);
+      const v = await walkTo(f, "f", "gate0" as never, 1);
+      const g = v.openGate!;
+      const stranger = await f.gates.submit(g.gateId, "x1", await mkMove(f, g, { admit: {}, decidedBy: "human@stranger" }));
+      assert.equal(stranger.status, "refused");
+      assert.equal((stranger as Refusal).reason, "not-authorized");
+      assert.match((stranger as Refusal).detail ?? "", /does not hold the Decider role/);
+
+      const decider = await f.gates.submit(g.gateId, "x2", await mkMove(f, g, { admit: {}, decidedBy: "human@zsolt" }));
+      assert.equal(decider.status, "committed");
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("r39 (TEAM-5, T032): an active cross-workshop delegated-decider/hand-over grant stands in for the roster's own Decider role, for the span it covers", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k39-grant-move-"));
+  try {
+    const configDir = join(dir, "config");
+    cpSync(new URL("../../../../fixtures/kiln.config-valid", import.meta.url).pathname, configDir, { recursive: true });
+    writeWorkshopConfig(configDir, { name: "w", owner: "human@zsolt", roles: ["Decider"], keyId: "k1", publicKey: "pk", privateKeyPath: "/pk" });
+
+    const grantedFor = { person: "", feature: "", gateId: "" };
+    const stubTeam: TeamApi = {
+      roadmapItems: async () => null,
+      claims: async () => null,
+      overlapFor: async () => [],
+      activeGrantFor: async (person, feature, gateId) => (person === grantedFor.person && feature === grantedFor.feature && gateId === grantedFor.gateId ? { from: "human@mira" } : null),
+      requestsFor: async () => [],
+      requiredReviewsFor: async () => [], knowledgeUpdatedAfter: async () => null,
+    };
+
+    const store = join(dir, "s");
+    const f = await openFactory({ store, configDir, team: stubTeam });
+    try {
+      await f.ready;
+      await f.walks.admit("k1", "f", PLAIN);
+      const v = await walkTo(f, "f", "gate0" as never, 1);
+      const g = v.openGate!;
+
+      const beforeGrant = await f.gates.submit(g.gateId, "x1", await mkMove(f, g, { admit: {}, decidedBy: "human@visitor" }));
+      assert.equal((beforeGrant as Refusal).reason, "not-authorized");
+
+      grantedFor.person = "human@visitor";
+      grantedFor.feature = "f";
+      grantedFor.gateId = g.gateId;
+      const afterGrant = await f.gates.submit(g.gateId, "x2", await mkMove(f, g, { admit: {}, decidedBy: "human@visitor" }));
+      assert.equal(afterGrant.status, "committed");
+    } finally {
+      await f.close().catch(() => {});
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

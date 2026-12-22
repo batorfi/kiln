@@ -280,7 +280,9 @@
     "r38",
     "r31"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/036-team-space-part-2/spec.md",
+   "outcome": "@PR#33"
   },
   {
    "id": "r32",

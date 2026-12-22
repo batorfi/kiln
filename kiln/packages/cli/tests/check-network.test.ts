@@ -31,7 +31,8 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   assert.match(r.stdout, /^PASS network — scanned \d+ files/m);
   // found while exercising r30's own addition: this count was already stale at 8 entries before r30 (the real
   // tree already had 14 at HEAD) — corrected here to the current, real total rather than left broken.
-  assert.match(r.stdout, /note: allowlist: 15 entries/); // r16/r19/r23/r24/r25/r26/r28 (14 entries) + r30: packages/scan/src/profile.ts
+  // r39 adds packages/cli/src/team-space-screen.ts, bringing the real total to 20.
+  assert.match(r.stdout, /note: allowlist: 20 entries/);
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {

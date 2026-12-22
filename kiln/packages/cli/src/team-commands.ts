@@ -5,17 +5,21 @@
 // never `durable/src/admin.ts`'s per-factory writer. Every act here is a person's own signed one; none of it
 // needs a live `kiln owner` channel (only `kiln team adopt`, a later task, does — it edits ONE factory's own
 // roadmap row).
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { connect } from "#durable/channel/client.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { appendEvent } from "#durable/record/simple-log.ts";
+import { DEFAULT_FACTORY_VAULT_PATH } from "#knowledge/paths.ts";
 import { readTeamConfig, writeTeamConfig } from "#record/config/read.ts";
+import { isExpired as isClaimExpired, listClaims, makeClaim, overlapsWith, patternsOverlap, readClaim, refineClaim, releaseClaim } from "#team/claims.ts";
 import { clone, commitAndPush, init, type TeamGitError } from "#team/git.ts";
 import { defaultPrivateKeyPath, generateKeyPair, readPrivateKey, writePrivateKey } from "#team/keys.ts";
 import { publish } from "#team/publish.ts";
 import { apply, checkQuorum, defaultQuorum, propose, vote } from "#team/quorum.ts";
-import { contentDigest, ensureSkeleton, listMembers, readProposal, readRoadmapHead, readRulesHead, writeMember, writeRoadmapHead, writeRulesHead, type RoadmapHead, type RulesHead } from "#team/repository.ts";
+import { contentDigest, ensureSkeleton, listMembers, readProposal, readRoadmapHead, readRulesHead, writeMember, writeRoadmapHead, writeRulesHead, type RoadmapHead, type RulesHead, type TeamRule } from "#team/repository.ts";
+import { isExpired as isRequestExpired, listRequests, readResponse, respond as respondToRequest, revoke as revokeRequest, sendRequest, type RequestKind } from "#team/requests.ts";
 import { subscribe } from "#team/subscribe.ts";
 import { flags, need } from "./cli-flags.ts";
 
@@ -36,7 +40,17 @@ const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [
        kiln team roadmap vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team rules propose --file <path> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team rules vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
-       kiln team adopt <team-roadmap-item-id> --store <factory-store> --by <actor> [--path <dir>] [--config-dir <dir>]`;
+       kiln team adopt <team-roadmap-item-id> --store <factory-store> --by <actor> [--path <dir>] [--config-dir <dir>]
+       kiln team hand-over <gateId> --to <person> --by <actor> --store <factory-store> [--key <key>]
+       kiln team claim make <team-roadmap-item-id> --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
+       kiln team claim refine <claimId> --paths <comma-separated-globs> --by <actor> [--path <dir>] [--host-dir <dir>]
+       kiln team claim release <claimId> --by <actor> [--path <dir>] [--host-dir <dir>]
+       kiln team claim list --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
+       kiln team request send --kind <opinion|required-review|delegated-decider|hand-over> --to <memberId> --feature <id> [--gate <gateId>] [--scope gate|feature] [--expires <ISO>] --by <actor> [--path <dir>] [--host-dir <dir>]
+       kiln team request respond <requestId> --decision <text> --by <actor> [--path <dir>] [--host-dir <dir>]
+       kiln team request revoke <requestId> --by <actor> [--path <dir>] [--host-dir <dir>]
+       kiln team request list --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
+       kiln team knowledge publish --feature <id> --page <pageName> --by <actor> [--vault-path <dir>] [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]`;
 
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);
@@ -51,7 +65,25 @@ function teamSpacePath(f: Record<string, string>, hostDir: string): string {
 // `checks/record.ts`'s own static "is every emitted catalog type actually committed somewhere" scan can see
 // them through `record`'s own indirection (its own comment: "a helper that takes the type as a parameter
 // declares what it may be given").
-type TeamEventType = "team.subscribed" | "team.published" | "team.roadmap-vote" | "team.roadmap-changed" | "team.rules-changed" | "team.member-joined" | "team.key-revoked";
+type TeamEventType =
+  | "team.subscribed"
+  | "team.published"
+  | "team.roadmap-vote"
+  | "team.roadmap-changed"
+  | "team.rules-changed"
+  | "team.member-joined"
+  | "team.key-revoked"
+  | "team.claim-made"
+  | "team.claim-refined"
+  | "team.claim-released"
+  | "team.claim-expired"
+  | "team.overlap-detected"
+  | "team.request-sent"
+  | "team.request-received"
+  | "team.response-signed"
+  | "team.request-expired"
+  | "team.request-revoked"
+  | "team.knowledge-published";
 
 async function record(hostDir: string, type: TeamEventType, subject: string, actor: string, data: unknown): Promise<void> {
   await appendEvent(join(hostDir, EVENTS_LOG_NAME), { type, subject, actor, data });
@@ -75,9 +107,12 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
   let positional1: string | undefined;
   let positional2: string | undefined;
   let flagArgs = args;
-  if (sub === "join" || sub === "roadmap" || sub === "rules" || sub === "adopt") [positional1, ...flagArgs] = args;
+  if (sub === "join" || sub === "roadmap" || sub === "rules" || sub === "adopt" || sub === "hand-over") [positional1, ...flagArgs] = args;
   if ((sub === "roadmap" || sub === "rules") && positional1 === "vote") [positional2, ...flagArgs] = flagArgs;
   if (sub === "members") [positional1, positional2, ...flagArgs] = args;
+  if (sub === "claim" || sub === "request" || sub === "knowledge") [positional1, ...flagArgs] = args;
+  if (sub === "claim" && (positional1 === "make" || positional1 === "refine" || positional1 === "release")) [positional2, ...flagArgs] = flagArgs;
+  if (sub === "request" && (positional1 === "respond" || positional1 === "revoke")) [positional2, ...flagArgs] = flagArgs;
 
   const f = flags(flagArgs);
   if ("error" in f) return usage(f.error);
@@ -159,7 +194,17 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
       }
       if (result.rulesChanged) await record(hostDir, "team.rules-changed", "team", f.by, { contentDigest: contentDigest(readRulesHead(repoPath)), signedBy: readRoadmapHead(repoPath).deciders });
       for (const id of result.newMembers) await record(hostDir, "team.member-joined", `member:${id}`, f.by, { memberId: id, decider: readRoadmapHead(repoPath).deciders.includes(id) });
-      await record(hostDir, "team.subscribed", "team", f.by, { changed: { roadmap: result.roadmapChanged, rules: result.rulesChanged, members: result.newMembers } });
+      // r39 (TEAM-4/TEAM-5): the SAME "every OTHER workshop records what its own subscribe pull surfaced"
+      // discipline `newMembers`/`newlyRevoked` above already follow — a claim/request is a signed FILE, not a
+      // quorum-backed one, but each workshop's own event log is still local, so this is the one place a
+      // workshop other than the original actor ever gets to record having seen it.
+      for (const claim of result.claimsChanged.added) await record(hostDir, "team.claim-made", `claim:${claim.claimId}`, f.by, { claimId: claim.claimId, itemId: claim.itemId, by: claim.workshop });
+      for (const claim of result.claimsChanged.updated) {
+        const type = claim.releasedAt ? "team.claim-released" : "team.claim-refined";
+        await record(hostDir, type, `claim:${claim.claimId}`, f.by, { claimId: claim.claimId, by: claim.workshop, kind: claim.kind, paths: claim.paths });
+      }
+      for (const req of result.requestsChanged.added) await record(hostDir, "team.request-received", `request:${req.requestId}`, f.by, { requestId: req.requestId, kind: req.kind, from: req.from, to: req.to });
+      await record(hostDir, "team.subscribed", "team", f.by, { changed: { roadmap: result.roadmapChanged, rules: result.rulesChanged, members: result.newMembers, claims: result.claimsChanged.added.length + result.claimsChanged.updated.length, requests: result.requestsChanged.added.length } });
       console.log(result.firstSubscribe ? `subscribed (first time) to ${remoteConfigured}` : `subscribed to ${remoteConfigured}: roadmap ${result.roadmapChanged ? "changed" : "unchanged"}, rules ${result.rulesChanged ? "changed" : "unchanged"}, ${result.newMembers.length} new member(s)`);
       if (result.mismatches.length > 0) console.error(result.mismatches.map((m) => `mismatch: ${m}`).join("\n"));
       return 0;
@@ -182,6 +227,38 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
       await record(hostDir, "team.published", "team", f.by, { published: result.files });
       console.log(`published: ${result.files.join(", ")}`);
       return 0;
+    }
+
+    if (sub === "knowledge") {
+      const action = positional1;
+      if (action === "publish") {
+        // r39 (TEAM-7, FR-040/FR-042, research.md R9): "editable by any member" (FR-040) — this is a person's
+        // own explicit choice (never automatic), the SAME `publish()` push `kiln team publish` already uses,
+        // called here directly so one command both writes and pushes the page in one atomic act. `page` names
+        // a file already in the factory wiki's own vault (`knowledge/factory/`) — `storyPage`/`pages` in a
+        // Merge-gate brief's own `addsToKnowledge` evidence name exactly what may be offered here.
+        const bad = need(f, ["feature", "page"]);
+        if (bad) return usage(bad);
+        // `--vault-path` overrides the real `DEFAULT_FACTORY_VAULT_PATH` default — the SAME "testable,
+        // defaults to the real conventional path" shape `--host-dir`/`--config-dir` already follow here.
+        const sourcePath = join(f["vault-path"] ?? DEFAULT_FACTORY_VAULT_PATH, f.page);
+        if (!existsSync(sourcePath)) {
+          console.error(`knowledge publish: no such page "${f.page}" in the factory wiki`);
+          return 1;
+        }
+        const destPath = join(repoPath, "knowledge", f.page);
+        mkdirSync(dirname(destPath), { recursive: true });
+        copyFileSync(sourcePath, destPath);
+        const push = await commitAndPush(repoPath, [join("knowledge", f.page)], `${memberId} publishes "${f.page}" (feature "${f.feature}") to team knowledge`);
+        if (push.status === "conflict") {
+          console.error(`knowledge publish conflict: ${push.detail}`);
+          return 1;
+        }
+        await record(hostDir, "team.knowledge-published", "team", f.by, { feature: f.feature, page: f.page });
+        console.log(`published "${f.page}" to team knowledge`);
+        return 0;
+      }
+      return usage(`kiln team knowledge publish …\n${USAGE}`);
     }
 
     if (sub === "members") {
@@ -296,6 +373,190 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
       } finally {
         client.close();
       }
+    }
+
+    if (sub === "hand-over") {
+      // r39 (PPL-1/HITL-4, research.md R5): the IN-workshop hand-over alone — routing a currently-waiting
+      // gate to a different listed Decider on THIS SAME workshop's own roster, over the live owner channel
+      // (`Factory.handOver`), the SAME "reach a running factory by its own `--store`" convention `adopt`
+      // above already uses. The cross-workshop case is `kiln team request send --kind hand-over` instead.
+      const gateId = positional1;
+      const bad = need(f, ["store", "to", "by"]);
+      if (!gateId) return usage(`kiln team hand-over <gateId> --to <person> --by <actor> --store <factory-store> [--key <key>]\n${USAGE}`);
+      if (bad) return usage(bad);
+      let client;
+      try {
+        client = await connect(channelSocketPath(f.store));
+      } catch (e) {
+        console.error(`unreachable: ${(e as Error).message}`);
+        return 3;
+      }
+      try {
+        const result = await client.handOver(gateId, f.key ?? `hand-over:${gateId}:${f.to}`, f.by, f.to);
+        console.log(JSON.stringify(result));
+        return "refused" in result ? 1 : 0;
+      } finally {
+        client.close();
+      }
+    }
+
+    if (sub === "claim") {
+      // r39 (TEAM-4, FR-004, research.md R1a): the first time THIS workshop's own command notices one of its
+      // own claims has aged past its own expiry, release it (what expiry always does) and commit
+      // `team.claim-expired` rather than `team.claim-released`, distinguishing cause from an explicit release.
+      // Only ever acts on claims this workshop itself owns — releasing needs its own private key to re-sign.
+      const privateKeyPem = readPrivateKey(defaultPrivateKeyPath(memberId));
+      const now = Date.now();
+      for (const claim of listClaims(repoPath)) {
+        if (claim.workshop !== memberId || claim.releasedAt || !isClaimExpired(claim, now)) continue;
+        releaseClaim(repoPath, claim.claimId, privateKeyPem);
+        await record(hostDir, "team.claim-expired", `claim:${claim.claimId}`, f.by, { claimId: claim.claimId });
+      }
+
+      const action = positional1;
+      if (action === "list") {
+        console.log(JSON.stringify(listClaims(repoPath)));
+        return 0;
+      }
+      if (action === "make") {
+        const itemId = positional2;
+        if (!itemId) return usage(`kiln team claim make <team-roadmap-item-id> --by <actor>\n${USAGE}`);
+        const claimId = f["claim-id"] ?? `${itemId}-${memberId}-${now}`;
+        const result = makeClaim(repoPath, claimId, itemId, memberId, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`claim make refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.claim-made", `claim:${result.claimId}`, f.by, { claimId: result.claimId, itemId, by: memberId });
+        console.log(`claim "${result.claimId}" made for "${itemId}"`);
+        return 0;
+      }
+      if (action === "refine") {
+        const claimId = positional2;
+        const badRefine = need(f, ["paths"]);
+        if (!claimId) return usage(`kiln team claim refine <claimId> --paths <comma-separated-globs> --by <actor>\n${USAGE}`);
+        if (badRefine) return usage(badRefine);
+        const paths = f.paths.split(",").map((p) => p.trim()).filter(Boolean);
+        const existing = readClaim(repoPath, claimId);
+        if (!existing) {
+          console.error(`no claim "${claimId}" in ${repoPath}`);
+          return 1;
+        }
+        // FR-005: a path the team's own rules name protected forces THIS claim exclusive; an exclusive claim
+        // another, DIFFERENT workshop already holds on an intersecting path refuses this refine outright.
+        const protectedPaths = readRulesHead(repoPath).rules.filter((r): r is Extract<TeamRule, { kind: "protected-path" }> => r.kind === "protected-path").map((r) => r.path);
+        const protectedHit = paths.some((p) => protectedPaths.some((pp) => patternsOverlap(p, pp)));
+        const kind: "advisory" | "exclusive" = protectedHit ? "exclusive" : "advisory";
+        const others = listClaims(repoPath).filter((c) => c.claimId !== claimId && c.workshop !== memberId);
+        if (protectedHit) {
+          // The collision that matters is "both sides touch the SAME protected pattern," never a direct
+          // concrete-path-vs-concrete-path comparison — two sibling files ("shared/a.ts"/"shared/b.ts") are
+          // each exclusive on their own, but neither is a path-prefix of the other, so `patternsOverlap`
+          // itself would never catch this comparing them directly.
+          const myProtectedPatterns = protectedPaths.filter((pp) => paths.some((p) => patternsOverlap(p, pp)));
+          const blocker = others.find((c) => c.kind === "exclusive" && !c.releasedAt && !isClaimExpired(c, now) && c.paths.some((cp) => myProtectedPatterns.some((pp) => patternsOverlap(cp, pp))));
+          if (blocker) {
+            console.error(`claim refine refused: path already held exclusively by workshop "${blocker.workshop}"'s own claim "${blocker.claimId}"`);
+            return 1;
+          }
+        }
+        const result = refineClaim(repoPath, claimId, paths, kind, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`claim refine refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.claim-refined", `claim:${claimId}`, f.by, { claimId, by: memberId, kind, paths });
+        // FR-006: an ADVISORY overlap (both sides merely advisory, or a non-protected path) is never refused —
+        // only named, so each side can see the other and coordinate themselves.
+        const advisoryOverlap = overlapsWith(others, paths, now);
+        if (advisoryOverlap.length > 0) await record(hostDir, "team.overlap-detected", `item:${existing.itemId}`, f.by, { itemId: existing.itemId, claimIds: [claimId, ...advisoryOverlap.map((c) => c.claimId)] });
+        console.log(`claim "${claimId}" refined: ${kind}, paths ${paths.join(", ")}`);
+        return 0;
+      }
+      if (action === "release") {
+        const claimId = positional2;
+        if (!claimId) return usage(`kiln team claim release <claimId> --by <actor>\n${USAGE}`);
+        const result = releaseClaim(repoPath, claimId, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`claim release refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.claim-released", `claim:${claimId}`, f.by, { claimId, by: memberId });
+        console.log(`claim "${claimId}" released`);
+        return 0;
+      }
+      return usage(`kiln team claim make|refine|release|list …\n${USAGE}`);
+    }
+
+    if (sub === "request") {
+      const privateKeyPem = readPrivateKey(defaultPrivateKeyPath(memberId));
+      // r39 (TEAM-5, FR-020, research.md R1a): the same "the next command to look notices and records it"
+      // discipline `claim` above follows — only for an `opinion` request THIS workshop itself SENT. Unlike a
+      // claim's own expiry (which releases it), an opinion request's expiry has no terminal state of its own
+      // to write — it reuses `revoke`'s own `revokedAt` field purely so a later run never re-detects and
+      // re-commits the SAME expiry (`isExpired`'s own guard already skips a revoked request); the event name
+      // (`team.request-expired`, never `team.request-revoked`) is what tells the two apart.
+      for (const request of listRequests(repoPath)) {
+        if (request.from !== memberId || request.kind !== "opinion") continue;
+        if (isRequestExpired(request, Date.now()) && !readResponse(repoPath, request.requestId)) {
+          revokeRequest(repoPath, request.requestId, memberId, privateKeyPem);
+          await record(hostDir, "team.request-expired", `request:${request.requestId}`, f.by, { requestId: request.requestId });
+        }
+      }
+
+      const action = positional1;
+      if (action === "list") {
+        console.log(JSON.stringify(listRequests(repoPath)));
+        return 0;
+      }
+      if (action === "send") {
+        const badSend = need(f, ["kind", "to", "feature"]);
+        if (badSend) return usage(badSend);
+        const kind = f.kind as RequestKind;
+        const requestId = f["request-id"] ?? `${kind}-${f.feature}-${f.to}-${Date.now()}`;
+        // Optional fields are OMITTED entirely when their flag is absent, never set to a literal `undefined`
+        // — `canonicalJson` (what every signature here is computed over) refuses any value that is not
+        // actually representable as JSON, `undefined` included.
+        const input = { requestId, kind, from: memberId, to: f.to, feature: f.feature, ...(f.gate ? { gateId: f.gate } : {}), ...(f.scope ? { scope: f.scope as "gate" | "feature" } : {}), ...(f.expires ? { expiresAt: f.expires } : {}) };
+        const result = sendRequest(repoPath, input, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`request send refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.request-sent", `request:${result.requestId}`, f.by, { requestId: result.requestId, kind, from: memberId, to: f.to });
+        // `team.request-received` is committed by the RECEIVING workshop's own subscribe pull (the "subscribe"
+        // branch above), never fabricated here on the sender's own log for an actor who has not actually
+        // seen anything yet — the SAME "member-joined" split every other cross-workshop fact already follows.
+        console.log(`request "${result.requestId}" sent to "${f.to}"`);
+        return 0;
+      }
+      if (action === "respond") {
+        const requestId = positional2;
+        const badRespond = need(f, ["decision"]);
+        if (!requestId) return usage(`kiln team request respond <requestId> --decision <text> --by <actor>\n${USAGE}`);
+        if (badRespond) return usage(badRespond);
+        const result = respondToRequest(repoPath, requestId, memberId, f.decision, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`request respond refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.response-signed", `request:${requestId}`, f.by, { requestId, by: memberId, decision: f.decision });
+        console.log(`request "${requestId}" answered: ${f.decision}`);
+        return 0;
+      }
+      if (action === "revoke") {
+        const requestId = positional2;
+        if (!requestId) return usage(`kiln team request revoke <requestId> --by <actor>\n${USAGE}`);
+        const result = revokeRequest(repoPath, requestId, memberId, privateKeyPem);
+        if ("refused" in result) {
+          console.error(`request revoke refused: ${result.refused}`);
+          return 1;
+        }
+        await record(hostDir, "team.request-revoked", `request:${requestId}`, f.by, { requestId, by: memberId });
+        console.log(`request "${requestId}" revoked`);
+        return 0;
+      }
+      return usage(`kiln team request send|respond|revoke|list …\n${USAGE}`);
     }
 
     return usage(`unknown "kiln team ${sub ?? ""}"\n${USAGE}`);

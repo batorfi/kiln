@@ -100,6 +100,17 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
                 // live here.
                 isOutsideTerritory: (toolName, args) => toolName === "write-file" && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
+                // r39 (TEAM-4, research.md R2): a THIRD per-call trigger, this one reaching the live `s.team`
+                // port (never a plain pre-threaded value like `territory` above, since a claim can be made or
+                // released by another workshop at any time) — absent `s.team` (no team space joined) means
+                // never blocked, the SAME "absent degrades to never acting" discipline every other optional
+                // port here documents.
+                isBlockedByClaim: async (toolName, args) => {
+                  if (toolName !== "write-file" || !s.team) return false;
+                  const path = String((args as { path?: unknown }).path ?? "");
+                  const overlap = await s.team.overlapFor([path]);
+                  return overlap.some((o) => o.blocking);
+                },
                 // r33 (T032, data-model.md §7/§8): `s.factoryId` is already populated unconditionally
                 // (services.ts) — forwarded here so `checkEgress`'s own factory lookup and
                 // `model.request-settled`'s own durable-spend scoping are both reachable from a real running
