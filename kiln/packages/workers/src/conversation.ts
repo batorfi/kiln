@@ -66,6 +66,10 @@ export interface TurnInput {
   steerNext?: () => Promise<string | undefined>;
   /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r31 (BROWN-3, research.md R1) — mirrors #durable/types.ts's own `UnitSpec.territory`-derived closure,
+   * structurally: a SECOND, per-call risky trigger alongside the static per-tool `risky` flag below, never
+   * replacing it. */
+  isOutsideTerritory?: (toolName: string, args: Record<string, unknown>) => boolean;
   /** r45 (data-model.md §4, research.md R7): absolute, in-workspace paths a REMOTE judge's `read-file` calls
    * are restricted to — the diff's own touched files, the specification, the design document, and their
    * direct dependents' interfaces (FR-010). Computed by whoever schedules the unit; `workers` never computes
@@ -413,11 +417,14 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor">,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory">,
   round: number,
 ): Promise<ToolCallLogEntry | "pause"> {
   let allowed = true;
-  if (decl.risky) {
+  // r31 (BROWN-3, research.md R1): a SECOND, orthogonal trigger alongside the static per-tool `risky` flag —
+  // never replacing it. An out-of-territory write-file call pauses through the SAME `decisionFor` mechanism,
+  // keyed by THIS call's own id, so a later out-of-territory call (a different id) always pauses again.
+  if (decl.risky || input.isOutsideTerritory?.(call.name, call.arguments)) {
     const decision = await input.decisionFor?.(call.id);
     if (!decision) return "pause";
     allowed = decision === "allow";

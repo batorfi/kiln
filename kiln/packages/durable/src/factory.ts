@@ -22,6 +22,9 @@ import { Backbone } from "./record/backbone.ts";
 import type { Consumer } from "./record/consumer.ts";
 import { factoryLogConsumer } from "./record/consumers/factory-log.ts";
 import { archiveKind, ensureArchives } from "./record/archive-task.ts";
+import { baselineRefreshKind } from "./tasks/baseline-task.ts";
+import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
+import { rebaseKind } from "./tasks/rebase-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
 import { assembleBrief } from "./walk/full-brief.ts";
@@ -34,7 +37,7 @@ import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
-import type { Channel, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BaselineApi, Channel, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -55,7 +58,7 @@ const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", i
  * planner unit needs `tasks.create`/`tasks.list` (r18's own `schedulePlannerUnit`/`draftFromUnitOutput`
  * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
 export interface RoadmapApi {
-  editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
   rows(storeDir: string): Promise<RoadmapRowDocData[]>;
   versions(storeDir: string): Promise<RoadmapVersionDocData[]>;
   diff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
@@ -130,6 +133,22 @@ export interface FactoryOptions {
    * onto `services.team` (see `services.ts`'s own comment), since `full-brief.ts`'s gate0 branch needs it
    * with only `Services` in scope. */
   team?: TeamApi;
+  /** r31 (BROWN-2, research.md R2): the baseline-inventory port, implemented in packages/cli from packages/scan's
+   * own `buildBuildAndTest`, injected here (durable cannot import scan) — threaded onto `services.baseline`
+   * the same way `team` above is, since `walk/walk.ts`'s own gate0 admission branch needs it with only
+   * `Services` in scope. */
+  baseline?: BaselineApi;
+  /** r31 (BROWN-5, research.md R3): the pull-request port, implemented in packages/cli from packages/workshop's
+   * own `pull-request.ts`, injected here (durable cannot import workshop) — threaded onto `services.pullRequest`
+   * the same way `baseline`/`team` above are. */
+  pullRequest?: PullRequestApi;
+  /** r31 (BROWN-8, research.md R4): the rebase port, implemented in packages/server from packages/workshop's
+   * own `rebase.ts`, injected here (durable cannot import workshop) — threaded onto `services.rebase` the
+   * same way `pullRequest` above is. */
+  rebase?: RebaseApi;
+  /** r31 (BROWN-5, FR-021, research.md R4): the raw CODEOWNERS text, injected here (durable cannot import
+   * scan) — threaded onto `services.codeOwners` the same way `rebase` above is. */
+  codeOwners?: CodeOwnersApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
   configDir?: string;
   /** r33 (data-model.md §3, research.md R2): the name this running `kiln owner` process's own factory is
@@ -212,7 +231,7 @@ export interface Factory {
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
@@ -251,7 +270,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -405,7 +424,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), pullRequestOpenKind(services), rebaseKind(services)];
 }
 
 /**

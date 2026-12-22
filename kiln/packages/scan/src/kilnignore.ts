@@ -6,6 +6,7 @@
 // `gitignore(5)` describes both cases).
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { parsePattern } from "#contracts/glob.ts";
 import { git } from "./git.ts";
 
 export interface IgnoreRule {
@@ -13,26 +14,6 @@ export interface IgnoreRule {
   regex: RegExp;
   anchored: boolean;
   dirOnly: boolean;
-}
-
-function globToRegExp(glob: string): RegExp {
-  let out = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*" && glob[i + 1] === "*") {
-      out += ".*";
-      i++;
-    } else if (c === "*") {
-      out += "[^/]*";
-    } else if (c === "?") {
-      out += "[^/]";
-    } else if (".+^${}()|[]\\".includes(c)) {
-      out += `\\${c}`;
-    } else {
-      out += c;
-    }
-  }
-  return new RegExp(`^${out}$`);
 }
 
 /** Parses one ignore file's own text into rules, in file order (later rules may negate earlier ones — the
@@ -53,9 +34,8 @@ export function parseIgnoreFile(text: string): IgnoreRule[] {
       dirOnly = true;
       pattern = pattern.slice(0, -1);
     }
-    const anchored = pattern.includes("/");
-    const stripped = pattern.startsWith("/") ? pattern.slice(1) : pattern;
-    rules.push({ negate, regex: globToRegExp(stripped), anchored, dirOnly });
+    const { regex, anchored } = parsePattern(pattern);
+    rules.push({ negate, regex, anchored, dirOnly });
   }
   return rules;
 }

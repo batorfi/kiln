@@ -155,6 +155,54 @@ test("a model turn that calls a real tool actually runs it, then finishes done â
     }
   }));
 
+test("r31 (BROWN-3): an out-of-territory write-file call pauses even though write-file's own static risky flag is false", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => toolCallReply("write-file", { path: "outside/territory.ts", content: "x" }),
+    });
+    const decided: string[] = [];
+    const turn = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, decisionFor: async (callId) => { decided.push(callId); return undefined; } }, workspace));
+    assert.equal(turn.kind, "awaiting-approval", "a write-file call outside territory pauses, despite write-file's own declared risky: false");
+    assert.deepEqual(decided, ["call-1"]);
+  }));
+
+test("r31 (BROWN-3): an in-territory write-file call never pauses for isOutsideTerritory", () =>
+  withWorkspace(async (workspace) => {
+    let round = 0;
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => {
+        round += 1;
+        return round === 1 ? toolCallReply("write-file", { path: "inside/territory.ts", content: "x" }) : textReply("done");
+      },
+    });
+    const first = await workers.runTurn(baseInput({ isOutsideTerritory: () => false }, workspace));
+    assert.equal(first.kind, "continue", "an in-territory write executes immediately, never pausing");
+  }));
+
+test("r31 (BROWN-3): a second out-of-territory call on the same unit pauses again, never reusing an earlier allowance", () =>
+  withWorkspace(async (workspace) => {
+    let round = 0;
+    const workers = createWorkers({
+      kilnProvider: passthroughKilnProvider,
+      complete: async () => {
+        round += 1;
+        return round === 1
+          ? toolCallReply("write-file", { path: "outside/one.ts", content: "x" }, "call-1")
+          : toolCallReply("write-file", { path: "outside/two.ts", content: "y" }, "call-2");
+      },
+    });
+    const decided: string[] = [];
+    const decisionFor = async (callId: string) => { decided.push(callId); return "allow" as const; };
+    const first = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, decisionFor }, workspace));
+    assert.equal(first.kind, "continue");
+    if (first.kind !== "continue") return;
+    const second = await workers.runTurn({ ...baseInput({ isOutsideTerritory: () => true, decisionFor }, workspace), checkpoint: first.checkpoint });
+    assert.equal(second.kind, "continue");
+    assert.deepEqual(decided, ["call-1", "call-2"], "each out-of-territory call gets its own decision, never an earlier call's allowance");
+  }));
+
 test("a reply with several tool calls is processed one at a time via `pending`, not all at once", () =>
   withWorkspace(async (workspace) => {
     writeFileSync(join(workspace, "a.txt"), "A");

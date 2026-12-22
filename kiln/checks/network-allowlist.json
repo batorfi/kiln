@@ -37,8 +37,28 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/workshop/src/pull-request.ts",
+      "reason": "r31 (BROWN-5, research.md R3): the SAME precedent as team/src/git.ts below — shells to the system's own `git`/`gh` binaries (remote check, pr create/view) against a remote git's own config, never a URL this file parses, constructs, or compares; no npm dependency, no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/workshop/src/rebase.ts",
+      "reason": "r31 (BROWN-8, research.md R4): the SAME precedent as worktree.ts/overlap.ts above — shells to the system's own `git` binary (rebase, diff --name-only) against the local worktree and its already-configured remote only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/server/src/rebase-port.ts",
+      "reason": "r31 (BROWN-8, research.md R4): shells to the system's own `git` binary (symbolic-ref, rev-parse) to find the repository's own base tip — no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/record/src/config/diff-facts.ts",
       "reason": "r26 (research.md R4): the SAME precedent as worktree.ts/overlap.ts above — shells to the system's own `git` binary (diff --name-status, diff --numstat), read-only, against the local worktree only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/durable/src/tasks/baseline.ts",
+      "reason": "r31 (BROWN-2, research.md R2): shells to the system's own `git` binary (rev-parse HEAD, read-only) and to the repository's own test commands via a shell (`node:child_process`'s `exec`) — the command line itself is data, read from the repository's own config files, never a URL or network literal this file constructs.",
       "loopbackOnly": true
     },
     {

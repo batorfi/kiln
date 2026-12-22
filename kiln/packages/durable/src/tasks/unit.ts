@@ -37,6 +37,7 @@ import { appendUnitEvent } from "../record/unit-events.ts";
 import { correlationOfTask } from "../record/runs.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
+import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
 import type { ArtifactRef, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
@@ -49,7 +50,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
@@ -95,6 +96,10 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 checkpoint, signal: run.signal,
                 steerNext: () => popSteer(s, task.id),
                 decisionFor: (callId) => decisionForCall(s, task.id, callId),
+                // r31 (BROWN-3, research.md R1): the SAME per-call closure-injection shape as `decisionFor`
+                // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
+                // live here.
+                isOutsideTerritory: (toolName, args) => toolName === "write-file" && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
                 // r33 (T032, data-model.md §7/§8): `s.factoryId` is already populated unconditionally
                 // (services.ts) — forwarded here so `checkEgress`'s own factory lookup and
                 // `model.request-settled`'s own durable-spend scoping are both reachable from a real running
