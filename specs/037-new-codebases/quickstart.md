@@ -38,7 +38,7 @@ Kit added; `kiln owner` running for the drafting steps.
 3. Let the skeleton be built (layout, build, tests, CI, formatter/linter, a thin path, quickstart, conventions page,
    `kiln.skeleton.yaml`). For an interface product, its screens use the design system's tokens; UI review's yardstick
    cites **this** product's charter/design-system versions, not KILN's (R4).
-4. At Verification, expect `evidence.cleanClone` and `skeleton.verified_from_clean_clone` with `result: pass`.
+4. At Verification, expect `evidence.cleanClone` and `skeleton.verified-from-clean-clone` with `result: pass`.
 5. **Negative check**: before approving, create a file the skeleton's build needs but do not commit it; re-run
    `kiln skeleton verify` → `result: fail` (the clone lacks the file); attempt `approve` at Verification → **refused**.
    Commit the file, re-verify → `pass`; `approve` now succeeds.

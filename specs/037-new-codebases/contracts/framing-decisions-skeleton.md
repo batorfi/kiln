@@ -14,7 +14,7 @@ kiln brief show    [--json]
 
 - `draft` never commits; it writes an editable file. The person edits it.
 - `approve` runs `framing-checks` (all seven headings non-empty), then in one transaction writes the vault page, the
-  `kiln.brief` document and `brief.approved`, then feeds `roadmap-brief.md` (R2/§2). `origin` is `drafted` when the file
+  `kiln.product-brief` document and `brief.approved`, then feeds `roadmap-brief.md` (R2/§2). `origin` is `drafted` when the file
   came from `draft` unmodified-at-start, else `written`.
 - Refused when: a heading is missing/empty; `--interface` absent (the approver must say; there is no default).
 
@@ -34,9 +34,9 @@ kiln design-system  draft|approve|amend [--add | --change]
 - `approve` writes via r28's `settle*` (`origin: "drafted"`) and commits via r28's `commit*Approved`. **`charter` and
   `design-system` `approve`/`amend` first call `requireDecider`; a non-Decider is refused** ("a decider's approval is
   needed"). `constitution approve/amend` is not role-guarded (spec scope).
-- `amend` increments `version` (semver minor by default, `--major` for a breaking change) and is **refused unless gate0 is
+- `amend` increments `version` (semver minor by default, `--major` for a breaking change). For the **charter and design system** it is **refused unless gate0 is
   open** — except `design-system amend --add`, also allowed while that feature's `2a-experience` gate is open
-  (`--feature <name>`). Same event type, higher `version`.
+  (`--feature <name>`); the constitution's amendment is versioned but not time-gated. Same event type, higher `version`.
 - A constitution approved at `kiln init` is amended, not replaced, by a brief-drafted one.
 
 ## Decisions

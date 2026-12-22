@@ -6,7 +6,7 @@ import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
 import { isEntryPoint } from "#record/entry.ts";
 
-const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}`;
+const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
 
 function render(r: CheckResult): string {
   const count = r.scanned === undefined ? "" : ` — scanned ${r.scanned} files`;
@@ -73,6 +73,11 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r30 (SETUP/BROWN-1/BROWN-11): `kiln scan profile|correct|start|status|report` — profile/correct commit
   // through durable's own ownerless admin writer (no live `kiln owner` needed), same reasoning as `check model` above.
   if (command === "scan") return import("./scan-commands.ts").then((m) => m.scanCommand(rest[0], rest.slice(1)));
+  // r29 (GREEN-2/3/4): framing and decisions for a brand-new product.
+  if (command === "skeleton") return import("./skeleton-commands.ts").then((m) => m.skeletonCommand(rest[0], rest.slice(1)));
+  if (command === "decision") return import("./decision-commands.ts").then((m) => m.decisionCommand(rest[0], rest.slice(1)));
+  if (command === "brief") return import("./brief-commands.ts").then((m) => m.briefCommand(rest[0], rest.slice(1)));
+  if (command === "constitution" || command === "charter" || command === "design-system") return import("./framing-commands.ts").then((m) => m.framingCommand(command, rest[0], rest.slice(1)));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

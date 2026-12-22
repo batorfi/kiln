@@ -28,8 +28,8 @@ from `server/setup` — rejected, `artifacts.ts` documents there is deliberately
 `.specify/memory/` written by r28's `settleConstitution`/`settleCharter`/`settleDesignSystem` (their `origin:
 "drafted"` branch, unchanged) and approved by r28's `commitConstitutionApproved`/`commitCharterApproved`/
 `commitDesignSystemApproved`. The **product brief** and each **decision page** are wiki-vault markdown pages
-(`pages/product-brief.md`, `pages/decisions/<id>.md`) written with `writeVaultFile` + `commitUnitWork`, with a
-`kiln.brief` / `kiln.decision` document as the queryable index, committed in the same transaction as the event.
+(`pages/product-brief.md`, `pages/decision-<id>.md`) written with `writeVaultFile` + `commitUnitWork`, with a
+`kiln.product-brief` / `kiln.decision` document as the queryable index, committed in the same transaction as the event.
 
 **Rationale**: The constitution's own "Experience Charter" section is explicit that charter and design system are
 "a committed repository artifact, not a knowledge page", and Principle X forbids a knowledge page from being what a
@@ -139,7 +139,7 @@ precedent). It calls the injected `CleanCloneApi`: `workshop/src/clean-clone.ts`
 (a local path, from the factory worktree's committed history), runs the discovered build/test commands via the same
 `scan` inventory `baseline-port.ts` uses plus the skeleton's declared thin-path command (`quickstart`'s run line, read
 from a `kiln.skeleton.yaml` the skeleton feature writes), records each step, and **always deletes the temp directory**.
-The result is written to `kiln.clean-clone` and `skeleton.verified_from_clean_clone {feature, commit, result}` is
+The result is written to `kiln.clean-clone` and `skeleton.verified-from-clean-clone {feature, commit, result}` is
 committed — on **every** run, pass or fail, so Principle VII holds. `judgeExtras` then refuses `approve` at
 `7-verification` when the pinned flow requires it and the latest `kiln.clean-clone` for that feature is not `pass` or its
 `commit` is not the current head. The brief shows `evidence.cleanClone`.
@@ -160,7 +160,7 @@ arming point; this is deterministic evidence like `ui-checker`. Auto-rejecting o
 **Decision**: Four new catalog entries in `contracts/src/events/catalog/greenfield.ts`, all `emitted: false` until each
 commit site lands, plus `factory-log-map.ts` and `record/tests/support/examples.ts` entries: `brief.approved {by, origin,
 digest, hasInterface}`, `decision.recorded {decisionId, choiceId, by, bindsConstitution}`, `decision.superseded
-{decisionId, supersededBy}`, `skeleton.verified_from_clean_clone {feature, commit, result}`. No `constitution.amended`
+{decisionId, supersededBy}`, `skeleton.verified-from-clean-clone {feature, commit, result}`. No `constitution.amended`
 (spec assumption; `constitution.approved` already carries `version`). `practice.enabled` is r41's.
 
 ## R11: CLI surface

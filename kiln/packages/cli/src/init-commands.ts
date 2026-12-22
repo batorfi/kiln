@@ -5,6 +5,7 @@
 // is a placeholder — US1 through US5 each replace their own entry with real behavior; this file only ever
 // owns the walk, the resumability, and the terminal/browser dispatch, never a step's own logic.
 import { readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
+import { requireDecider } from "#server/setup/approver.ts";
 import { measureMachine, type MachineReport } from "#server/setup/machine.ts";
 import {
   checkCapabilityForRole,
@@ -264,8 +265,12 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
 
   // US5 (FR-080/081, SETUP-11): offered only when the repository has an interface (FR-082's own "never
   // forced" — `hasInterface` false simply skips both, leaving the factory fully usable either way).
-  let charter: { offered: boolean; origin?: ArtifactOrigin; approved: boolean } = { offered: false, approved: false };
-  let designSystem: { offered: boolean; origin?: ArtifactOrigin; approved: boolean } = { offered: false, approved: false };
+  let charter: { offered: boolean; origin?: ArtifactOrigin; approved: boolean; refused?: string } = { offered: false, approved: false };
+  let designSystem: { offered: boolean; origin?: ArtifactOrigin; approved: boolean; refused?: string } = { offered: false, approved: false };
+  // r29 (FR-007/FR-008 as clarified 2026-12-22): charter and design-system approval need a person holding the
+  // workshop's own `decider` role. A solo owner holds it by default (`createKilnHome` writes it), so this never
+  // blocks the common case; a non-Decider's `--charter-approve true` is refused here, not silently committed.
+  const decider = requireDecider(ctx.configDir, actorOf(owner));
   if (hasInterface(factory.worktreePath)) {
     const existingCharter = readExistingCharter(factory.worktreePath);
     const charterOrigin: ArtifactOrigin = existingCharter !== undefined ? "adopted" : "discovered-confirmed";
@@ -277,24 +282,28 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
     const charterSignals = scannedSignals.length > 0 ? scannedSignals : discoverCharterSignals(factory.worktreePath);
     const settledCharter = settleCharter(factory.worktreePath, charterOrigin, charterSignals, existingCharter);
     let charterApproved = false;
-    if (ctx.flags["charter-approve"] === "true") {
+    let charterRefused: string | undefined;
+    if (ctx.flags["charter-approve"] === "true" && !decider.ok) charterRefused = decider.detail;
+    else if (ctx.flags["charter-approve"] === "true") {
       const content = readExistingCharter(factory.worktreePath) ?? "";
       await commitCharterApproved(factory.storePath, { by: actorOf(owner), version: "1.0.0", content }, Date.now);
       charterApproved = true;
     }
-    charter = { offered: true, origin: settledCharter.origin, approved: charterApproved };
+    charter = { offered: true, origin: settledCharter.origin, approved: charterApproved, ...(charterRefused ? { refused: charterRefused } : {}) };
 
     // FR-081: the design system is offered only after the charter step (this `if` block is that ordering).
     const existingDesignSystem = readExistingDesignSystem(factory.worktreePath);
     const designSystemOrigin: ArtifactOrigin = existingDesignSystem !== undefined ? "adopted" : "discovered-confirmed";
     const settledDesignSystem = settleDesignSystem(factory.worktreePath, designSystemOrigin, charterSignals, existingDesignSystem);
     let designSystemApproved = false;
-    if (ctx.flags["design-system-approve"] === "true") {
+    let designSystemRefused: string | undefined;
+    if (ctx.flags["design-system-approve"] === "true" && !decider.ok) designSystemRefused = decider.detail;
+    else if (ctx.flags["design-system-approve"] === "true") {
       const content = readExistingDesignSystem(factory.worktreePath) ?? "";
       await commitDesignSystemApproved(factory.storePath, { by: actorOf(owner), version: "1.0.0", content }, Date.now);
       designSystemApproved = true;
     }
-    designSystem = { offered: true, origin: settledDesignSystem.origin, approved: designSystemApproved };
+    designSystem = { offered: true, origin: settledDesignSystem.origin, approved: designSystemApproved, ...(designSystemRefused ? { refused: designSystemRefused } : {}) };
   }
 
   return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved }, charter, designSystem };

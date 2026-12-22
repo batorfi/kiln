@@ -138,6 +138,7 @@ function readFlowFile(dir: string, name: string, builtin: FlowDefinition, gates:
     gates: outGates,
     roster,
     noTriageSkip: f.no_triage_skip === true ? true : builtin.noTriageSkip,
+    ...(f.verify_from_clean_clone === true ? { verifyFromCleanClone: true } : {}),
   };
   return { flow, file: rel };
 }

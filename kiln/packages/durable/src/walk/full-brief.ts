@@ -6,7 +6,8 @@ import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
-import type { BaselineDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
+import type { BaselineDocData, CleanCloneDocData, ProductBriefDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
+import { choicesState, decisionsForBrief } from "../framing/docs.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { feedEvidenceOf } from "../gate/feed-evidence.ts";
 import { moveOptions } from "../gate/options.ts";
@@ -14,7 +15,7 @@ import { collect, fromReader, interimView, readRecord, readRun } from "../record
 import type { Services } from "../services.ts";
 import type { GateId, JSON } from "../types.ts";
 import { parseCodeowners } from "#contracts/codeowners.ts";
-import { charterVersion, designSystemVersion } from "./charter-version.ts";
+import { charterVersionOf, designSystemVersionOf } from "./charter-version.ts";
 import { isPathOutsideTerritory } from "../tasks/territory.ts";
 import type { WalkDoc } from "./doc.ts";
 import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
@@ -266,8 +267,8 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
 
   const yardstick: Record<string, JSON> = { judge: def.judge ?? null, check: def.check ?? null };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
-    const cv = charterVersion();
-    const dv = designSystemVersion();
+    const cv = await charterVersionOf(s);
+    const dv = await designSystemVersionOf(s);
     yardstick.charter = cv ? ({ id: cv.id, version: cv.version } as unknown as JSON) : "not yet available";
     yardstick.designSystem = dv ? ({ id: dv.id, version: dv.version } as unknown as JSON) : "not yet available";
   }
@@ -309,6 +310,20 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     // entirely in shape (just the SAME "not yet available" placeholder) when no team port is wired, the
     // identical discipline `profile`/`policy`/`budget`/`host` above already follow.
     evidence.teamRoadmap = (s.team ? ((await s.team.roadmapItems()) ?? "not yet available") : "not yet available") as unknown as JSON;
+    // r29 (GREEN-2/GREEN-4, research.md R3): the approved product brief's index, and which technology choices are
+    // decided vs still open. Display only — an open choice never blocks admission (the spec's "no built-in Decisions gate").
+    const productBrief = await s.store.snapshot<ProductBriefDocData>("kiln.product-brief", "brief");
+    evidence.productBrief = (productBrief?.digest ? { digest: productBrief.digest, approvedBy: productBrief.approvedBy ?? null, hasInterface: productBrief.hasInterface ?? false } : "not yet available") as unknown as JSON;
+    evidence.openChoices = (await choicesState(s)) as unknown as JSON;
+  }
+  if (g.gateKey === "7-verification") {
+    // r29 (GREEN-5): the clean-clone result for this feature, if the flow asked for one — evidence the verifier and the person read; the REFUSAL is `gate/clean-clone-guard.ts`'s.
+    const cc = await s.store.snapshot<CleanCloneDocData>("kiln.clean-clone", feature);
+    evidence.cleanClone = (cc?.result ? { commit: cc.commit ?? null, result: cc.result, steps: cc.steps ?? [], verifiedAt: cc.verifiedAt ?? null } : "not yet available") as unknown as JSON;
+  }
+  if (g.gateKey === "2-architecture") {
+    // r29 (GREEN-4/FR-014): every recorded technology decision, current first — what Architecture is measured against.
+    evidence.decisions = (await decisionsForBrief(s)) as unknown as JSON;
   }
   // r24 T050 (research.md R11): lifted from "Merge gate only" — a feature's growing knowledge story is
   // visible at ANY of its open gates now, not only its last one.

@@ -1,0 +1,32 @@
+{
+ "$id": "kiln:event:brief.approved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "hasInterface": {
+   "type": "boolean"
+  },
+  "origin": {
+   "enum": [
+    "written",
+    "drafted"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "by",
+  "origin",
+  "digest",
+  "hasInterface"
+ ],
+ "title": "brief.approved (version 1)",
+ "type": "object"
+}

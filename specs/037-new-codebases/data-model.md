@@ -3,7 +3,7 @@
 Four new durable document kinds, four new events, one new flow-file key, two new injected ports. Constitution,
 charter and design system stay committed repository files (r28) and are not modelled here beyond their versions.
 
-## §1 — `kiln.brief` (one per factory, key `"brief"`)
+## §1 — `kiln.product-brief` (one per factory, key `"brief"`)
 
 | Field | Type | Notes |
 |---|---|---|
@@ -51,7 +51,7 @@ stored). No starter defaults: the planner may propose options, never a pre-selec
 | `bindsConstitution` | boolean | when true the constitution is re-approved at the next version in the same command |
 | `decidedBy` | string | actor id |
 | `decidedAt` | number | |
-| `pagePath` | string | `pages/decisions/<decisionId>.md` |
+| `pagePath` | string | `pages/decision-<decisionId>.md` |
 
 **State transitions**: `(none) → current` on first decision; `current → superseded` when a later decision for the same
 `choiceId` is committed (same transaction as the new decision). A superseded decision is never deleted.
@@ -81,7 +81,7 @@ version: 1
 | `verifiedAt` | number | |
 
 The temporary clone directory is **never** persisted and is removed in a `finally`. **Event**:
-`skeleton.verified_from_clean_clone` on every run (`result` carried).
+`skeleton.verified-from-clean-clone` on every run (`result` carried).
 
 ## §7 — `kiln.skeleton.yaml` (committed in the skeleton's own repository)
 
@@ -98,10 +98,10 @@ recorded `ok: false` with `tail: "no kiln.skeleton.yaml"` — the check fails ho
 
 | Type | Data | Commit site |
 |---|---|---|
-| `brief.approved` | `{ by, origin, digest, hasInterface }` | `cli/src/brief-commands.ts` approve, with the `kiln.brief` write |
+| `brief.approved` | `{ by, origin, digest, hasInterface }` | `cli/src/brief-commands.ts` approve, with the `kiln.product-brief` write |
 | `decision.recorded` | `{ decisionId, choiceId, by, bindsConstitution }` | `cli/src/decision-commands.ts` decide |
 | `decision.superseded` | `{ decisionId, supersededBy }` | same transaction as `decision.recorded` |
-| `skeleton.verified_from_clean_clone` | `{ feature, commit, result }` | `durable/src/tasks/clean-clone-task.ts` |
+| `skeleton.verified-from-clean-clone` | `{ feature, commit, result }` | `durable/src/tasks/clean-clone-task.ts` |
 
 Reused unchanged: `constitution.approved` (`{ by, origin, version }`), `charter.approved`, `design-system.approved`
 (`{ version, digest, by }`) — an amendment is the same event at a higher `version`.

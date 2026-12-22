@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:decision.superseded/1",
+ "additionalProperties": false,
+ "properties": {
+  "decisionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "supersededBy": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "decisionId",
+  "supersededBy"
+ ],
+ "title": "decision.superseded (version 1)",
+ "type": "object"
+}

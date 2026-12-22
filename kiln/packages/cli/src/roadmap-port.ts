@@ -1,20 +1,31 @@
 // `cli/src/roadmap-port.ts` (r22 US2-US6): the REAL `RoadmapApi` (`durable/src/factory.ts`'s own port type),
 // built from `director`'s roadmap functions — `cli` is allowed to import both `durable` and `director`
 // (checks/boundaries.json), unlike `durable` itself, which cannot reach `director` directly (needs
-// `checkDraft`). Injected into `openFactory({ roadmap: realRoadmapPort })` wherever `kiln owner` actually
-// starts, exactly like `real-workers.ts`'s own `PolicyApi`/`WorkersApi` are injected.
+// `checkDraft`). Injected into `openFactory({ roadmap: makeRealRoadmapPort(repoPath) })` wherever `kiln owner`
+// actually starts, exactly like `real-workers.ts`'s own `PolicyApi`/`WorkersApi` are injected.
+//
+// r29 (research.md R4): the port is now built PER REPOSITORY. Journey coverage reads the charter of the
+// factory this port serves (`<repoPath>/.specify/memory/experience-charter.md`), never KILN's own — the file
+// the old port read was this meta-repository's, for every factory KILN ever ran. `repoPath` absent means no
+// charter at all (no journeys to cover), the honest default.
 import type { RoadmapApi } from "#durable/factory.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
-import { allRoadmapRows, allRoadmapVersions, diffVersions, produceVersion } from "#director/roadmap/versions.ts";
+import { allRoadmapRows, allRoadmapVersions, charterTextAt, diffVersions, produceVersion } from "#director/roadmap/versions.ts";
 import { ask, requestAlternative, runRoadmapShapeUnit } from "#director/roadmap/session.ts";
 
-export const realRoadmapPort: RoadmapApi = {
-  editRow: (commands, storeDir, rowId, patch, by) => editRoadmapRow(commands, storeDir, rowId, patch, by),
-  rows: (storeDir) => allRoadmapRows(storeDir),
-  versions: (storeDir) => allRoadmapVersions(storeDir),
-  diff: (a, b) => diffVersions(a, b) as unknown as import("#durable/types.ts").JSON,
-  produceVersionAfterProposal: (commands, storeDir, proposalId) => produceVersion(commands, storeDir, { kind: "proposal-decision", proposalId }),
-  shape: (f, storeDir, configDir, key, model, workspace, tier, sessionId) => runRoadmapShapeUnit(f, storeDir, configDir, key, model, workspace, tier, sessionId) as unknown as Promise<import("#durable/types.ts").JSON>,
-  ask: (f, storeDir, sessionId, question, args, askedBy, model, workspace) => ask(f, storeDir, sessionId, question, args, askedBy, model, workspace) as unknown as Promise<import("#durable/types.ts").JSON>,
-  alternative: (f, storeDir, sessionId, request, requestedBy, model, workspace, tier) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier) as unknown as Promise<import("#durable/types.ts").JSON>,
-};
+export function makeRealRoadmapPort(repoPath?: string): RoadmapApi {
+  const charterText = () => charterTextAt(repoPath);
+  return {
+    editRow: (commands, storeDir, rowId, patch, by) => editRoadmapRow(commands, storeDir, rowId, patch, by, charterText()),
+    rows: (storeDir) => allRoadmapRows(storeDir),
+    versions: (storeDir) => allRoadmapVersions(storeDir),
+    diff: (a, b) => diffVersions(a, b) as unknown as import("#durable/types.ts").JSON,
+    produceVersionAfterProposal: (commands, storeDir, proposalId) => produceVersion(commands, storeDir, { kind: "proposal-decision", proposalId }, "director", charterText()),
+    shape: (f, storeDir, configDir, key, model, workspace, tier, sessionId) => runRoadmapShapeUnit(f, storeDir, configDir, key, model, workspace, tier, sessionId) as unknown as Promise<import("#durable/types.ts").JSON>,
+    ask: (f, storeDir, sessionId, question, args, askedBy, model, workspace) => ask(f, storeDir, sessionId, question, args, askedBy, model, workspace) as unknown as Promise<import("#durable/types.ts").JSON>,
+    alternative: (f, storeDir, sessionId, request, requestedBy, model, workspace, tier) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier, charterText()) as unknown as Promise<import("#durable/types.ts").JSON>,
+  };
+}
+
+/** The port with no repository behind it — journey coverage finds no charter. Kept for callers (and tests) with no repository of their own. */
+export const realRoadmapPort: RoadmapApi = makeRealRoadmapPort();

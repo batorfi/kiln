@@ -347,6 +347,71 @@ export interface BaselineDocData {
   lintFindings?: string[];
   untestedAreas?: string[];
 }
+// ── r29 (New codebases): framing, decision and clean-clone documents (data-model.md §1/§3/§4/§6) ────────────
+/** `kiln.brief` (one per factory, key "brief"): the approved product brief's queryable index. The page itself is a wiki-vault markdown file. `hasInterface` is DECIDED BY THE APPROVER (FR-006), never inferred. */
+export interface ProductBriefDocData {
+  digest?: string;
+  pagePath?: string;
+  approvedBy?: string;
+  origin?: "written" | "drafted";
+  hasInterface?: boolean;
+  approvedAt?: number;
+}
+/** `kiln.open-choice` (one per choice): a technology choice still to decide. Whether it is decided is DERIVED from `kiln.decision`, never stored here (research.md R3). */
+export interface OpenChoiceDocData {
+  choiceId?: string;
+  title?: string;
+  options?: string[];
+  listedBy?: "planner" | "person";
+}
+export interface DecisionEvidence {
+  kind: "note" | "link" | "bench";
+  text: string;
+}
+/** `kiln.decision` (one per decision): exactly one `current` per `choiceId`; a later decision on the same choice supersedes, never deletes. */
+export interface DecisionDocData {
+  decisionId?: string;
+  choiceId?: string;
+  status?: "current" | "superseded";
+  supersededBy?: string;
+  choice?: string;
+  evidence?: DecisionEvidence[];
+  consequences?: string;
+  bindsConstitution?: boolean;
+  decidedBy?: string;
+  decidedAt?: number;
+  pagePath?: string;
+}
+export interface CleanCloneStep {
+  name: "build" | "test" | "thin-path";
+  command: string;
+  ok: boolean;
+  exitCode: number;
+  tail: string;
+}
+/** `kiln.clean-clone` (one per feature, overwritten in place on each run). The temporary clone directory is never recorded. */
+export interface CleanCloneDocData {
+  feature?: string;
+  commit?: string;
+  result?: "pass" | "fail";
+  steps?: CleanCloneStep[];
+  verifiedAt?: number;
+}
+
+// ── the charter port (r29, research.md R4; implemented in packages/cli over the factory's own repository root) ──
+/** Reads THIS factory's own experience charter and design system — never KILN's own. Absent means the Experience-design/UI-review yardstick reads "not yet available" (the honest default), never a fallback to this repository's own files. */
+export interface CharterApi {
+  charter(): Promise<{ id: string; version: string; text: string } | null>;
+  designSystem(): Promise<{ id: string; version: string } | null>;
+}
+// ── the clean-clone port (r29, research.md R9; implemented in packages/server from packages/workshop's own `clean-clone.ts`) ──
+export interface CleanCloneApi {
+  /** Clones the committed history, runs the steps, removes the clone. Never throws on a failing step (a failure is a `steps` entry with `ok: false`). */
+  run(feature: string): Promise<{ commit: string; steps: CleanCloneStep[] }>;
+  /** The committed head right now (`null` when nothing is committed) — what a stored result is compared against before an `approve` at Verification is accepted. */
+  head(): Promise<string | null>;
+}
+
 /** One entry of a `kiln.roadmap-version`'s own `coverage` field (r22 data-model.md §5). Never its own document. */
 export interface JourneyCoverageEntry {
   journeyId: string;

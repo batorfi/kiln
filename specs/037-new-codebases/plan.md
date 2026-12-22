@@ -49,7 +49,7 @@ commands through a shell, the same way `durable/src/tasks/baseline.ts` already d
 is data).
 
 **Storage**: Two new durable document kinds in the existing `pi-durable` store — `kiln.open-choice` and
-`kiln.decision` (data-model.md §3-4) — plus `kiln.brief` (§1) and `kiln.clean-clone` (§6, one per feature). Approved
+`kiln.decision` (data-model.md §3-4) — plus `kiln.product-brief` (§1) and `kiln.clean-clone` (§6, one per feature). Approved
 brief and decision *pages* are markdown files in the factory's existing wiki vault via `knowledge/src/vault.ts`
 (`writeVaultFile` + `commitUnitWork`); the durable documents are the queryable index, the vault pages are the
 person-readable content (the same "document for the data, event for the fact" split `kiln.baseline` already uses).
@@ -88,10 +88,10 @@ clean-clone refusal only ever *refuses* an approve, never makes or implies one.
 | IV. Model affinity | PASS | Drafting reuses the roster's planner tier; no new tier or swap rule. |
 | V. A missing person never approves | PASS | A draft is a file awaiting `… approve`; no clock or restart ever approves. The clean-clone refusal leaves the gate open, never settles it. |
 | VI. Roadmap gate is human-only | PASS | Skeleton admission, flow choice and readiness stay at gate0 and its existing human-only move; readiness is *shown*, never gating (FR-015). |
-| VII. Everything is recorded | PASS | 4 new events (`brief.approved`, `decision.recorded`, `decision.superseded`, `skeleton.verified_from_clean_clone`), each with actor and cause, committed atomically with its document write; constitution/charter/design-system amendments reuse their r28 events at a new `version`. |
+| VII. Everything is recorded | PASS | 4 new events (`brief.approved`, `decision.recorded`, `decision.superseded`, `skeleton.verified-from-clean-clone`), each with actor and cause, committed atomically with its document write; constitution/charter/design-system amendments reuse their r28 events at a new `version`. |
 | VIII. Local by default | PASS | No egress added. Clean clone is a local-path `git clone`. |
 | IX. One committed state | PASS | Briefs read the new documents as projections; no polling surface added. |
-| X. Knowledge is context, never authority | PASS | The brief and decision pages are *wiki pages feeding briefs as context*; the approved-ness that gates read comes from the `kiln.brief`/`kiln.decision` documents and events, never from page text. Charter/design system stay committed repo artifacts that knowledge may cite and never overrides (constitution's own Experience Charter section). |
+| X. Knowledge is context, never authority | PASS | The brief and decision pages are *wiki pages feeding briefs as context*; the approved-ness that gates read comes from the `kiln.product-brief`/`kiln.decision` documents and events, never from page text. Charter/design system stay committed repo artifacts that knowledge may cite and never overrides (constitution's own Experience Charter section). |
 | XI. Portable factory | PASS | All new state is store documents or repo/wiki files that move with the factory; clean clone uses a temp dir and deletes it. |
 | XII. Workshops sovereign | PASS | Approvals name the owning workshop's Decider; nothing from a team space settles a framing artifact (team-mode PR governance of the constitution is r39/r41, out of scope per FR-032/FR-040). |
 | Experience Charter / design system section | PASS | Approval requires the Decider role (clarification 2026-12-22); amendments are guarded to *between features* (gate0 open) for the charter and for design-system renames/removals/meaning changes, and to *gate0 or that feature's open Experience-design gate* for design-system additions; a feature pins versions at admission (existing). |
@@ -125,7 +125,7 @@ kiln/packages/
 ├── contracts/src/
 │   └── events/catalog/
 │       ├── greenfield.ts                    # NEW — brief.approved, decision.recorded, decision.superseded,
-│       │                                    #   skeleton.verified_from_clean_clone (all start emitted:false)
+│       │                                    #   skeleton.verified-from-clean-clone (all start emitted:false)
 │       └── factory-log-map.ts               # existing — an entry per new event
 │   └── flow/types.ts                        # existing — FlowDefinition gains `verifyFromCleanClone?: boolean`
 ├── record/src/config/
@@ -184,3 +184,17 @@ injected port, so it follows the codebase's single existing pattern rather than 
 ## Complexity Tracking
 
 *No violations — table intentionally left empty; the Constitution Check above found nothing to justify.*
+
+## Implementation notes — where the build departed from this plan (recorded 2026-12-22)
+
+Each of these was found by reading the code while implementing; none changes what the spec asks for.
+
+1. **Document name.** `kiln.brief` already exists (the gate brief), so the product brief's index document is **`kiln.product-brief`** (type `ProductBriefDocData`). `kiln.open-choice`, `kiln.decision` and `kiln.clean-clone` are unchanged and registered in `durable/src/store.ts`.
+2. **Event name.** The catalog's name grammar has no underscores, so the fourth event is **`skeleton.verified-from-clean-clone`** (greenfield.md §15 spells it with underscores).
+3. **No `POST /framing/draft` route.** Drafting opens a real factory exactly as `kiln scan start` does (`cli/src/framing-common.ts` `draftWithPlanner`) — no new owner route, no channel change. T021/T029 were revised accordingly.
+4. **Decision pages are flat** (`pages/decision-<id>.md`): the wiki vault's file listing is flat and its names globally unique, so a nested `pages/decisions/` directory would break `listVaultFiles`.
+5. **Listing documents.** The store has no "list every document of a kind", so `kiln.open-choice` and `kiln.decision` each keep one `_index` document (a key no slug can take) — `durable/src/framing/docs.ts`.
+6. **Clean-clone wiring.** `cli` may not import `workshop`, so the real port is `server/src/clean-clone-port.ts` (over `workshop/src/clean-clone.ts`), composed in `cli/src/clean-clone-port.ts` with `scan`'s command discovery. The `thin_path` is read by `record/src/config/skeleton-file.ts` (the `yaml` import is `record`-only). `CleanCloneApi` gained `head()` so a stored pass can be compared with the current commit. `scan` reports commands as `npm run test (node …)` for display; the port strips the parenthesised suffix before running them.
+7. **Amendment timing.** Only the charter and design system are timing-guarded (FR-007/FR-008); a constitution amendment is versioned (FR-005) but not time-gated — it must be possible to supersede a `kiln init` placeholder before any Roadmap gate exists.
+8. **`kiln skeleton init`** adds the roadmap row through the ownerless admin writer (no live owner needed).
+9. **Roadmap port is per repository** (`makeRealRoadmapPort(repoPath)`); `realRoadmapPort` remains as the no-repository default. `produceVersionEffect`, `editRoadmapRow`, `acceptFirstRoadmap`, `produceVersion` and `requestAlternative` take a trailing `charterText` parameter.

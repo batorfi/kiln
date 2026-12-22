@@ -21,9 +21,9 @@ package's `tests/` directory (the existing one-file-per-module convention).
 **Purpose**: record the clean baseline this row must not regress. No new package is created (plan.md Structure
 Decision), so there is no package/import-map setup.
 
-- [ ] T001 [P] Run `node kiln/tests/run.ts --new-only` and `npm run check` on the current branch HEAD, recording the
+- [X] T001 [P] Run `node kiln/tests/run.ts --new-only` and `npm run check` on the current branch HEAD, recording the
   clean baseline (the one known pre-existing `agent.try-run` dead-type failure is expected and not this row's).
-- [ ] T002 [P] Read `kiln/checks/boundaries.json` and confirm no new layer entries are needed: `director`, `server`,
+- [X] T002 [P] Read `kiln/checks/boundaries.json` and confirm no new layer entries are needed: `director`, `server`,
   `durable`, `contracts`, `record`, `workshop`, `cli`, `knowledge` already exist with the import sets plan.md relies on
   (`cli` may import `durable`, `scan`, `workshop`, `director`, `server`; `durable` imports only `contracts`, `record`).
 
@@ -38,26 +38,26 @@ story depends on (data-model.md §5/§8/§9, research.md R5/R8/R10).
 
 **⚠️ CRITICAL**: no user story task can start until this phase is complete.
 
-- [ ] T003 [P] `packages/contracts/src/events/catalog/greenfield.ts`: register the 4 new event types via
+- [X] T003 [P] `packages/contracts/src/events/catalog/greenfield.ts`: register the 4 new event types via
   `entry("type.name", obj({...}, [required]))` from `./builder.ts` — `brief.approved {by, origin, digest, hasInterface}`,
   `decision.recorded {decisionId, choiceId, by, bindsConstitution}`, `decision.superseded {decisionId, supersededBy}`,
-  `skeleton.verified_from_clean_clone {feature, commit, result}` (data-model.md §8). Every type starts `emitted: false`
+  `skeleton.verified-from-clean-clone {feature, commit, result}` (data-model.md §8). Every type starts `emitted: false`
   until its own commit site lands (flipped per-task below; `kiln check record` refuses an `emitted: true` type with no
   commit site). Register the new array in `events/catalog/index.ts`.
-- [ ] T004 [P] (depends on T003) `packages/contracts/src/events/factory-log-map.ts`: an entry per new event type.
-- [ ] T005 [P] (depends on T003) `packages/record/tests/support/examples.ts`: one committed example per new event type.
-- [ ] T006 [P] `packages/durable/src/types.ts`: add `BriefDocData`, `OpenChoiceDocData`, `DecisionDocData`,
+- [X] T004 [P] (depends on T003) `packages/contracts/src/events/factory-log-map.ts`: an entry per new event type.
+- [X] T005 [P] (depends on T003) `packages/record/tests/support/examples.ts`: one committed example per new event type.
+- [X] T006 [P] `packages/durable/src/types.ts`: add `ProductBriefDocData`, `OpenChoiceDocData`, `DecisionDocData`,
   `CleanCloneDocData` / `CleanCloneStep` (data-model.md §1/§3/§4/§6) and the two port types `CharterApi`, `CleanCloneApi`
   (§9).
-- [ ] T007 (depends on T006) `packages/durable/src/services.ts` and `packages/durable/src/factory.ts`: thread the two new
+- [X] T007 (depends on T006) `packages/durable/src/services.ts` and `packages/durable/src/factory.ts`: thread the two new
   optional ports `charter?: CharterApi` and `cleanClone?: CleanCloneApi` onto `Services` and `FactoryOptions`, the same
   way `codeOwners` is threaded (absent ⇒ never acting).
-- [ ] T008 [P] `packages/contracts/src/flow/types.ts`: add optional `verifyFromCleanClone?: boolean` to
+- [X] T008 [P] `packages/contracts/src/flow/types.ts`: add optional `verifyFromCleanClone?: boolean` to
   `FlowDefinition`; `packages/record/src/config/flow-files.ts`: `readFlowFile` reads `verify_from_clean_clone` beside
   `no_triage_skip` (research.md R8). A flow without the key is unchanged.
-- [ ] T009 [P] `packages/server/src/setup/approver.ts`: `requireDecider(configDir, actor)` over `readWorkshopConfig` +
+- [X] T009 [P] `packages/server/src/setup/approver.ts`: `requireDecider(configDir, actor)` over `readWorkshopConfig` +
   `rosterEntries` + `roleFor(..., "Decider")`, a no-op when no `workshop.yaml` exists (research.md R5).
-- [ ] T010 [P] Tests for T008 and T009: `packages/record/tests/flow-files.test.ts` (key read; absent key ⇒ false/absent;
+- [X] T010 [P] Tests for T008 and T009: `packages/record/tests/flow-files.test.ts` (key read; absent key ⇒ false/absent;
   `no_triage_skip` unaffected) and `packages/server/tests/approver.test.ts` (Decider ok; non-Decider refused; no
   `workshop.yaml` ⇒ ok; a solo owner holds `decider`).
 
@@ -77,13 +77,13 @@ repeat with `--interface false` and confirm neither is offered.
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] `packages/director/tests/framing-checks.test.ts`: brief with a missing/empty heading fails; a
+- [X] T011 [P] [US1] `packages/director/tests/framing-checks.test.ts`: brief with a missing/empty heading fails; a
   constitution principle with no `citedFrom` fails; charter/design-system missing a required section fail; hand-written
   and drafted documents pass the same checks.
-- [ ] T012 [P] [US1] `packages/director/tests/brief-feed.test.ts`: Outcomes→`goals`, Non-goals→`mustNots`,
+- [X] T012 [P] [US1] `packages/director/tests/brief-feed.test.ts`: Outcomes→`goals`, Non-goals→`mustNots`,
   Constraints→`constraints`; an exact-duplicate entry is not added twice; an entry a person already wrote is never
   overwritten.
-- [ ] T013 [P] [US1] `packages/cli/tests/brief-commands.test.ts`, `framing-commands.test.ts`: the contract's refusals —
+- [X] T013 [P] [US1] `packages/cli/tests/brief-commands.test.ts`, `framing-commands.test.ts`: the contract's refusals —
   approve with an empty heading; approve without `--interface`; charter/design-system draft refused before a brief
   exists and refused for `hasInterface:false`; non-Decider refused on charter/design-system approve and amend; amend
   refused while a feature's gate is open (gate0 not open); design-system `--add` allowed during that feature's
@@ -91,39 +91,39 @@ repeat with `--interface false` and confirm neither is offered.
 
 ### Implementation for User Story 1
 
-- [ ] T014 [P] [US1] `packages/director/src/framing-checks.ts`: pure checks over a `FramingOutput`/document text per
+- [X] T014 [P] [US1] `packages/director/src/framing-checks.ts`: pure checks over a `FramingOutput`/document text per
   research.md R1 (seven brief headings non-empty; every constitution principle cites a source; charter has users,
   principles, journeys, screen map, voice, accessibility floor; design system has foundations, three token tiers,
   core components, specimen page).
-- [ ] T015 [P] [US1] `packages/director/src/roadmap/brief-feed.ts`: the pure merge of an approved brief into
+- [X] T015 [P] [US1] `packages/director/src/roadmap/brief-feed.ts`: the pure merge of an approved brief into
   `roadmap-brief.md`'s shape (data-model.md §2), reusing `record/config/roadmap-brief.ts`'s read/write.
-- [ ] T016 [US1] (depends on T014) `packages/director/src/framing.ts`: `runFramingUnit(f, key, model, workspace, kind,
+- [X] T016 [US1] (depends on T014) `packages/director/src/framing.ts`: `runFramingUnit(f, key, model, workspace, kind,
   inputs)` — schedules the bare `kiln.unit` with `role:"planner"` exactly as `schedulePlannerUnit` does, waits with the
   same bounded poll, runs T014's checks on the result, and returns a `FramingOutput`; a unit that settles with no result
   fails loudly (research.md R1). Add `framing.test.ts` for the schedule/check path using the existing planner fixture
   pattern in `kiln/fixtures/planner-drafts/`.
-- [ ] T017 [US1] (depends on T006, T014, T015) `packages/cli/src/brief-commands.ts`: `kiln brief draft|approve|show` per
+- [X] T017 [US1] (depends on T006, T014, T015) `packages/cli/src/brief-commands.ts`: `kiln brief draft|approve|show` per
   contracts/framing-decisions-skeleton.md — approve writes the vault page via `knowledge/src/vault.ts`
-  (`writeVaultFile` + `commitUnitWork`), the `kiln.brief` document and `brief.approved` in one transaction, then runs the
+  (`writeVaultFile` + `commitUnitWork`), the `kiln.product-brief` document and `brief.approved` in one transaction, then runs the
   roadmap-brief feed. Flip `brief.approved` to `emitted: true` in T003's file.
-- [ ] T018 [US1] (depends on T009, T014, T016) `packages/cli/src/framing-commands.ts`: `kiln constitution|charter|
+- [X] T018 [US1] (depends on T009, T014, T016) `packages/cli/src/framing-commands.ts`: `kiln constitution|charter|
   design-system draft|approve|amend` — drafts via `runFramingUnit`, writes through r28's `settleConstitution`/
   `settleCharter`/`settleDesignSystem` (`origin:"drafted"`), commits through r28's `commit*Approved` at the right
   `version`; charter/design-system approve and amend call `requireDecider`; amendments call the gate0-open guard
   (T019). Constitution approve/amend is not role-guarded (spec scope).
-- [ ] T019 [P] [US1] `packages/cli/src/amendment-guard.ts`: `amendmentAllowed(store, kind, feature?)` — true when gate0 is
+- [X] T019 [P] [US1] `packages/cli/src/amendment-guard.ts`: `amendmentAllowed(store, kind, feature?)` — true when gate0 is
   open, or (design-system additions only) that feature's `2a-experience` gate is open; reads open gates from the store
   (research.md R6). Test in `packages/cli/tests/amendment-guard.test.ts`.
-- [ ] T020 [US1] (depends on T009) `packages/cli/src/init-commands.ts`: guard the existing `--charter-approve` and
+- [X] T020 [US1] (depends on T009) `packages/cli/src/init-commands.ts`: guard the existing `--charter-approve` and
   `--design-system-approve` branches with `requireDecider` only; no other `kiln init` behaviour changes (plan.md
   revision 3). Extend `init-commands.test.ts` with a non-Decider case and confirm every existing r28 test still passes.
-- [ ] T021 [US1] (depends on T016) `packages/cli/src/gate-commands.ts`: an owner route `POST /framing/draft`
+- [X] T021 [US1] (REVISED during implementation: no owner route — drafting opens a real factory exactly as `kiln scan start` does, via `cli/src/framing-common.ts`'s `draftWithPlanner`; the `POST /framing/draft` route this task named was dropped) (depends on T016) `packages/cli/src/gate-commands.ts`: an owner route `POST /framing/draft`
   (`{kind, inputs}`) beside `/roadmap/shape` that calls `runFramingUnit`; the CLI's drafting subcommands call it over the
   channel, falling back to a clear "start `kiln owner` first" refusal.
-- [ ] T022 [US1] `packages/cli/src/main.ts`: dispatch `brief`, `constitution`, `charter`, `design-system` by dynamic
+- [X] T022 [US1] `packages/cli/src/main.ts`: dispatch `brief`, `constitution`, `charter`, `design-system` by dynamic
   import; extend `cli-usage` text.
-- [ ] T023 [P] [US1] `packages/durable/src/walk/full-brief.ts`: gate0 evidence gains `productBrief` (`{digest,
-  approvedBy, hasInterface}` or "not yet available") read from `kiln.brief`; test in the existing
+- [X] T023 [P] [US1] `packages/durable/src/walk/full-brief.ts`: gate0 evidence gains `productBrief` (`{digest,
+  approvedBy, hasInterface}` or "not yet available") read from `kiln.product-brief`; test in the existing
   `packages/durable/tests/full-brief.test.ts`.
 
 **Checkpoint**: User Story 1 works on its own — a brief, constitution and (where applicable) charter/design system can
@@ -142,25 +142,25 @@ block admission.
 
 ### Tests for User Story 2
 
-- [ ] T024 [P] [US2] `packages/cli/tests/decision-commands.test.ts`: `approve-list` persists one doc per choice; `decide`
+- [X] T024 [P] [US2] `packages/cli/tests/decision-commands.test.ts`: `approve-list` persists one doc per choice; `decide`
   writes page + doc + `decision.recorded` in one transaction; a second `decide` on the same `choiceId` marks the first
   `superseded` and commits `decision.superseded` in the same transaction; `decide` without `--option` is refused (no
   default is ever selected); `--binds-constitution` refuses to report done until the constitution is re-approved at the
   next version; `bench:` evidence is accepted unvalidated.
-- [ ] T025 [P] [US2] Extend `packages/durable/tests/full-brief.test.ts`: gate0 `openChoices` shows decided/open correctly;
+- [X] T025 [P] [US2] Extend `packages/durable/tests/full-brief.test.ts`: gate0 `openChoices` shows decided/open correctly;
   `2-architecture` `decisions` lists current first and superseded marked; neither affects `judgeExtras` (admission is
   never blocked by open choices).
 
 ### Implementation for User Story 2
 
-- [ ] T026 [US2] (depends on T006, T016) `packages/cli/src/decision-commands.ts`: `kiln decision propose|approve-list|
+- [X] T026 [US2] (depends on T006, T016) `packages/cli/src/decision-commands.ts`: `kiln decision propose|approve-list|
   list|decide|show` per the contract; `propose` uses `runFramingUnit` kind `open-choices`; `decide` commits the vault
-  page (`pages/decisions/<id>.md`, frontmatter `origin: person`), `kiln.decision` and the events atomically. Flip
+  page (`pages/decision-<id>.md`, frontmatter `origin: person`), `kiln.decision` and the events atomically. Flip
   `decision.recorded` and `decision.superseded` to `emitted: true`.
-- [ ] T027 [US2] (depends on T006) `packages/durable/src/walk/full-brief.ts`: gate0 `evidence.openChoices`
+- [X] T027 [US2] (depends on T006) `packages/durable/src/walk/full-brief.ts`: gate0 `evidence.openChoices`
   (`{decided, open}`, derived per research.md R3); `2-architecture` `evidence.decisions`.
-- [ ] T028 [US2] `packages/cli/src/main.ts`: dispatch `decision`; usage text.
-- [ ] T029 [P] [US2] `packages/cli/src/gate-commands.ts`: route `POST /framing/draft` already covers `open-choices` and
+- [X] T028 [US2] `packages/cli/src/main.ts`: dispatch `decision`; usage text.
+- [X] T029 [P] [US2] (REVISED: no route; `open-choices` kind is accepted by `runFramingUnit`; planner fixture not needed — the framing tests use a fake WorkersApi) `packages/cli/src/gate-commands.ts`: route `POST /framing/draft` already covers `open-choices` and
   `decision-recommendation` kinds (T021) — extend its `kind` validation and add the fixture
   `kiln/fixtures/planner-drafts/open-choices.json`.
 
@@ -180,55 +180,55 @@ file uncommitted and confirm `skeleton verify` fails and `approve` at Verificati
 
 ### Tests for User Story 3
 
-- [ ] T030 [P] [US3] `packages/workshop/tests/clean-clone.test.ts`: against a real temp git repository — a committed
+- [X] T030 [P] [US3] `packages/workshop/tests/clean-clone.test.ts`: against a real temp git repository — a committed
   project passes build/test/thin-path in the clone; a file present in the worktree but never committed makes the clone
   fail; a repo with no commit fails honestly; the temp directory is removed on both outcomes; no network remote is
   contacted (a repo with no remotes works).
-- [ ] T031 [P] [US3] `packages/durable/tests/clean-clone-task.test.ts` and an addition to
+- [X] T031 [P] [US3] `packages/durable/tests/clean-clone-task.test.ts` and an addition to
   `packages/durable/tests/gate-move.test.ts`: the task runs when a `7-verification` gate opens on a flow with
   `verifyFromCleanClone`, never on the standard flow; `approve` is refused when the latest `kiln.clean-clone` is
   absent/`fail`/for an older commit, allowed when `pass` for the head; `reject`/`revise` unaffected; an absent
   `CleanCloneApi` records `fail` with `"no clean-clone port wired"` and never passes.
-- [ ] T032 [P] [US3] `packages/durable/tests/charter-port.test.ts` and updates to every existing `durable` test that
+- [X] T032 [P] [US3] `packages/durable/tests/charter-port.test.ts` and updates to every existing `durable` test that
   relied on the fixed KILN-own charter path (research.md R4 risk): a wired `CharterApi` is what the yardstick cites; an
   absent port reads "not yet available"; a factory repo's charter, not this repository's, is what a UI-review brief
   cites; `roadmap/versions.ts` journey coverage reads the passed `charterText`.
-- [ ] T033 [P] [US3] `packages/cli/tests/skeleton-commands.test.ts`: `init` refused without an approved brief and
+- [X] T033 [P] [US3] `packages/cli/tests/skeleton-commands.test.ts`: `init` refused without an approved brief and
   constitution; `init` writes `foundation.yaml` with the three keys and a skeleton row; `verify` writes the document and
   event on pass and fail and never settles a gate; a missing `kiln.skeleton.yaml` fails the thin-path step honestly.
 
 ### Implementation for User Story 3
 
-- [ ] T034 [US3] `packages/workshop/src/clean-clone.ts`: `cloneAndRun(repoPath, commands, thinPath)` per the contract —
+- [X] T034 [US3] `packages/workshop/src/clean-clone.ts`: `cloneAndRun(repoPath, commands, thinPath)` per the contract —
   `git clone` of the local path into `os.tmpdir()`, run build then test then thin-path via a shell, stop at first
   failure, always remove the clone in a `finally`, return per-step results with a 2 KB output tail. Add its
   `checks/network-allowlist.json` entry (`loopbackOnly: true`, "shells to the system's own git binary, read-only on the
   local checkout, no npm dependency" — the `team/src/git.ts` phrasing), and bump `kiln/packages/cli/tests/
   check-network.test.ts`'s hardcoded `allowlist: N entries` assertion by one (it was 20).
-- [ ] T035 [US3] (depends on T006, T034) `packages/cli/src/clean-clone-port.ts`: `makeRealCleanClonePort(repoPath)` —
+- [X] T035 [US3] (depends on T006, T034) `packages/cli/src/clean-clone-port.ts`: `makeRealCleanClonePort(repoPath)` —
   reads the build/test command inventory from `scan`'s `buildBuildAndTest` (the `baseline-port.ts` seam), reads
   `thin_path` from the repository's `kiln.skeleton.yaml`, and calls T034; wire it in `gate-commands.ts` beside
   `baseline`/`codeOwners` when `kiln owner` starts.
-- [ ] T036 [US3] (depends on T006, T008) `packages/durable/src/tasks/clean-clone-task.ts`: the
+- [X] T036 [US3] (depends on T006, T008) `packages/durable/src/tasks/clean-clone-task.ts`: the
   `kiln.clean-clone-verify` task kind, created in the same commit that opens a `7-verification` gate whose pinned flow
   has `verifyFromCleanClone` (the `kiln.baseline-refresh` precedent in `walk/walk.ts`); writes `kiln.clean-clone` and
-  commits `skeleton.verified_from_clean_clone` on every run. Register the kind in `tasks/index.ts` (not in
+  commits `skeleton.verified-from-clean-clone` on every run. Register the kind in `tasks/index.ts` (not in
   `CREATABLE`). Flip the event to `emitted: true`.
-- [ ] T037 [US3] (depends on T036) `packages/durable/src/gate/move.ts`: in `judgeExtras`, refuse `approve` at
+- [X] T037 [US3] (depends on T036) `packages/durable/src/gate/move.ts`: in `judgeExtras`, refuse `approve` at
   `7-verification` when the pinned flow has `verifyFromCleanClone` and the latest `kiln.clean-clone` is not `pass` for
   the current head (the exact detail string in the contract).
-- [ ] T038 [US3] `packages/durable/src/walk/full-brief.ts`: `7-verification` `evidence.cleanClone` (document or "not yet
+- [X] T038 [US3] `packages/durable/src/walk/full-brief.ts`: `7-verification` `evidence.cleanClone` (document or "not yet
   available").
-- [ ] T039 [US3] (depends on T006, T007) the charter fix, R4: `packages/durable/src/walk/charter-version.ts` becomes a
+- [X] T039 [US3] (depends on T006, T007) the charter fix, R4: `packages/durable/src/walk/charter-version.ts` becomes a
   thin shim over `s.charter`; `full-brief.ts` yardstick reads `s.charter` (absent ⇒ "not yet available", never KILN's own
   files); `packages/cli/src/charter-port.ts` `makeRealCharterPort(repoPath)` reads `.specify/memory/` at the factory
   repository root and is wired in `gate-commands.ts`; `director/src/roadmap/versions.ts`'s `produceVersionEffect` takes
   `charterText` as a parameter, and `rows.ts`/`first-draft.ts` receive it from `cli/src/roadmap-port.ts`, which becomes
   `makeRealRoadmapPort(repoPath)`.
-- [ ] T040 [US3] `packages/cli/src/skeleton-commands.ts`: `kiln skeleton init|verify` per the contract; `init` writes
+- [X] T040 [US3] `packages/cli/src/skeleton-commands.ts`: `kiln skeleton init|verify` per the contract; `init` writes
   `kiln.config/flows/foundation.yaml` through r26's flow-file route and adds the skeleton roadmap row through
   `editRoadmapRow`; `verify` calls the same `CleanCloneApi` the task does. Dispatch `skeleton` in `main.ts`.
-- [ ] T041 [P] [US3] Confirm `kiln check flow` accepts `foundation.yaml` unchanged and add a fixture
+- [X] T041 [P] [US3] Confirm `kiln check flow` accepts `foundation.yaml` unchanged and add a fixture
   `kiln/fixtures/kiln.config-valid/flows/foundation.yaml` plus an assertion in the existing flow-check test.
 
 **Checkpoint**: all three user stories work; an empty repository can reach a merged skeleton that builds and passes from
@@ -238,12 +238,12 @@ a clean clone.
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T042 [P] Run `quickstart.md` end to end against a scratch directory with an isolated `HOME`; record any divergence
+- [ ] T042 [P] (PARTIAL — see report: CLI smoke of brief/decision via the real binary and automated equivalents of §1–§3 ran; NOT run: a live planner `draft`, and a foundation feature walked under a real `kiln owner`) Run `quickstart.md` end to end against a scratch directory with an isolated `HOME`; record any divergence
   and fix the plan artifacts or the code, whichever is wrong.
-- [ ] T043 Run `npm run check` (types, `kiln check network`, `kiln check record`, boundaries) and
+- [X] T043 Run `npm run check` (types, `kiln check network`, `kiln check record`, boundaries) and
   `node kiln/tests/run.ts --new-only`; the only failure allowed is the one pre-existing `agent.try-run` dead type from
   T001's baseline. Confirm all four new event types are `emitted: true`.
-- [ ] T044 [P] Documentation: add a short "greenfield commands" section to the existing CLI usage text and cross-reference
+- [X] T044 [P] Documentation: add a short "greenfield commands" section to the existing CLI usage text and cross-reference
   `docs/concepts/greenfield.md` §14 from `kiln/README` where first-run commands are already listed.
 - [ ] T045 Close the row: `specs/ROADMAP.md` r29 `status: "done"` with `spec` and `outcome` once the PR number is known
   (separate `ROADMAP.md: close r29 done at PR #N` commit, per the program's precedent) — done after merge-readiness, not

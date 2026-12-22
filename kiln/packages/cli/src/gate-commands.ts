@@ -17,7 +17,9 @@ import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
-import { realRoadmapPort } from "./roadmap-port.ts";
+import { makeRealRoadmapPort } from "./roadmap-port.ts";
+import { makeRealCharterPort } from "./charter-port.ts";
+import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
@@ -580,7 +582,10 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const pullRequest = makeRealPullRequestPort(hostDir, f["factory-id"] ?? "default");
     const rebase = makeRealRebasePort(hostDir, f["factory-id"] ?? "default");
     const codeOwners = makeRealCodeOwnersPort(dirname(real.configDir));
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners });
+    // r29 (research.md R4/R9): THIS factory's own charter/design system (never KILN's) and the clean-clone runner.
+    const charter = makeRealCharterPort(dirname(real.configDir));
+    const cleanClone = makeCleanClonePort(hostDir, f["factory-id"] ?? "default");
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
