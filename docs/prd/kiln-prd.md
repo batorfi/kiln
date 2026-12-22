@@ -1,5 +1,6 @@
 > Status: product requirements — **final** (2026-10-21, human@batorfi; previously a proposal, rev 4, 2026-10-18; **amended
 > 2026-10-25**: the codebase layout (§8.2: `legacy/` at the repository root) and WORK-2 (five judges, constitution v2.1.0), as r12 measured and the twelve-gate flow requires; **amended
+> 2026-12-22**: §6.25 Concept Engineering, M20; **amended
 > 2026-10-22**: goal 7, §6.21 Explore, §6.22 Editor integration, MOD-6, M17–M18, §14.13). Open decisions were
 > settled on 2026-10-21 and are recorded where they apply; what remains open is listed in
 > [`open-decisions.md`](../concepts/open-decisions.md). Building it is admitted only at the Roadmap gate.
@@ -34,6 +35,7 @@
 >   - [Hybrid deployments](../concepts/hybrid-deployments.md) and [routers](../concepts/model-routers.md) — remote judges, local workers
 >   - [The model landscape](../concepts/model-landscape.md) and [dev machines](../concepts/dev-machines.md) — research snapshots (2026-10)
 >   - [Health](../concepts/health.md) — the watcher, signals, broken guarantees, observe-never-act
+>   - [Concept Engineering](../concepts/concept-engineering.md) — the product concept and PRD, made with the engineer, before and during the roadmap
 >   - [The original concept](../concepts/concept.md) and [the gates — why, how, what](../concepts/gates-why-how-what.md)
 >   - the existing codebase under [`kiln/`](../../kiln/) (r1–r9, ~5,900 lines of source, 98 test files)
 
@@ -484,6 +486,29 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | FEED-6 | **Share to the team** is an explicit act on a single item and never changes a team artifact by itself. | Could |
 | FEED-7 | **Watched inbox folder** and capture from other surfaces (editor, phone) are opt-in and listed in *Models & policy → Changes* when turned on. | Could |
 
+### 6.25 Concept Engineering
+
+*Concept: [Concept Engineering](../concepts/concept-engineering.md).*
+
+| ID | Requirement | Priority |
+|---|---|---|
+| CONC-1 | **Concept set** in the knowledge base: vision, brief, PRD, concept docs, system map, vocabulary, open decisions; status, owner, version and origins on every page; the keeper never rewrites one. | Must |
+| CONC-2 | **Concept session**: a recorded, resumable conversation with the `concept-maker`, with a living draft; a person's words are never silently changed. | Must |
+| CONC-3 | **Origins**: key ideas marked *from you*, *from research* or *suggested*; unaccepted suggestions listed at approval. | Must |
+| CONC-4 | **Approval by a person** after deterministic checks; it admits nothing and settles no gate. | Must |
+| CONC-5 | **PRD from concepts**: stable ids, priorities, links to concepts; amended only by a person. | Must |
+| CONC-6 | **Cloud models and public research** for this role through the egress policy, shown before they run; works on local models without them. | Must |
+| CONC-7 | **Required in a new codebase**: vision, brief and PRD approved before the first feature is admitted, sized to the product. | Must |
+| CONC-8 | **Roadmap link**: the planner reads the set; rows cite requirements; computed coverage and readiness at the Roadmap gate, never blocking. | Must |
+| CONC-9 | **Visuals**: system visualisations, flows, concept mockups and infographics from editable sources, labelled illustrative. | Must |
+| CONC-10 | **Continuous**: revise at any time; features pin the version; affected rows and in-progress features are told. | Must |
+| CONC-11 | **Context at gates**: briefs cite concepts with version and labels; judges raise no findings against them. | Must |
+| CONC-12 | **Existing codebases**: an as-is set drafted from the scan, *measured* or *inferred*, corrected by people; to-be kept separate. | Must |
+| CONC-13 | **Drift** between concepts and merged code reported after each merge; resolved by a person. | Should |
+| CONC-14 | **Second opinion** from another model on request, as advice. | Should |
+| CONC-15 | **In a team**: shared set, owners, reviews, quorum for the vision and PRD of a shared product. | Should |
+| CONC-16 | **Concepts screen** and `kiln concept`. | Must |
+
 ## 7. Non-functional requirements
 
 | Area | Requirement |
@@ -646,10 +671,12 @@ Each milestone is a candidate roadmap row with its own gates. Every milestone en
 | **M17** | **Explore first** | the explore space with maps and ask and trace (the Musts, in `kiln-v1`); then as-is specifications, a discovered constitution, tours, archaeology, readiness and legacy languages | M7, M15 (full scan) | EXPL-1…10 |
 | **M18** | **Editor integration (Zed)** | deep links, tasks, vault projects and a read-only MCP server (the Musts, in `kiln-v1`); then the Agent Panel, deciding in Zed, watch and steer, a language server, team review | M5, M7 | EDIT-1…8 |
 | **M19** | **The Feed** | free-form intake, drafted destinations, routing with trail and take-back (the Musts, in `kiln-v1`, offering only the destinations the build has); then the notebook and candidate destinations, share to the team and the watched inbox | M7, M8 | FEED-1…7 |
+| **M20** | **Concept Engineering** | the concept set, sessions with the `concept-maker`, origins, approval, public research, the PRD and its link to the roadmap, the required step for new codebases; then visuals, continuous revision, drift, as-is sets for existing codebases, teams and the Concepts screen | M7, M10, M12, M13 (research steps), M16, M17 (explore space) | CONC-1…16 |
 
 **`kiln-v1`** = M0–M8 and **M12 (the team space, without shared hosts)** plus the *Must* items of M9, M15, M16, **M17,
 M18 and M19** — M12 joined on 2026-10-21, when a small team became the primary user; the Musts of M17 (the explore space) and M18
-(links, tasks, vaults, read-only MCP) joined on 2026-10-22, and the Musts of M19 (the Feed) on 2026-10-25. M10, M11 and M13 (and TEAM-9, shared hosts) can follow
+(links, tasks, vaults, read-only MCP) joined on 2026-10-22, and the Musts of M19 (the Feed) on 2026-10-25. **M20 (Concept
+Engineering) joined on 2026-12-22**, as rows r59 and r60. M10, M11 and M13 (and TEAM-9, shared hosts) can follow
 as `kiln-v1.x` without changing anything built before them, because the single-machine, local-only workshop is their
 degenerate case.
 
