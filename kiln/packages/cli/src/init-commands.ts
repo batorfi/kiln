@@ -45,6 +45,7 @@ import {
   type ArtifactOrigin,
 } from "#server/setup/artifacts.ts";
 import { ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
+import { discoverSignals, findScannedStructure, formatSignal } from "#scan/discovery.ts";
 import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
 import type { FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
@@ -268,7 +269,12 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   if (hasInterface(factory.worktreePath)) {
     const existingCharter = readExistingCharter(factory.worktreePath);
     const charterOrigin: ArtifactOrigin = existingCharter !== undefined ? "adopted" : "discovered-confirmed";
-    const charterSignals = discoverCharterSignals(factory.worktreePath);
+    // FR-050/051 (US4, r30): once a scan has already run for this factory, its own real structure fact
+    // supersedes the placeholder marker-directory list — `discoverCharterSignals` stays as the fallback for
+    // every factory that has not run a scan yet (research.md R4; zero change to `artifacts.ts` itself).
+    const scannedStructure = await findScannedStructure(factory.wikiPath);
+    const scannedSignals = scannedStructure ? discoverSignals(scannedStructure).map(formatSignal) : [];
+    const charterSignals = scannedSignals.length > 0 ? scannedSignals : discoverCharterSignals(factory.worktreePath);
     const settledCharter = settleCharter(factory.worktreePath, charterOrigin, charterSignals, existingCharter);
     let charterApproved = false;
     if (ctx.flags["charter-approve"] === "true") {

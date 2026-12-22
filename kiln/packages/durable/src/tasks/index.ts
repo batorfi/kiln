@@ -9,9 +9,14 @@ import { unitKind } from "./unit.ts";
 import { correlationOfTask } from "../record/runs.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { walkDoc } from "../walk/doc.ts";
-import { checkRoadmap, checkRow, checkUnit } from "./validate.ts";
+import { checkRoadmap, checkRow, checkScan, checkUnit } from "./validate.ts";
 
-export const CREATABLE: readonly TaskKindName[] = ["kiln.roadmap", "kiln.row", "kiln.unit"];
+// r30: "kiln.scan" is creatable from outside (like "kiln.roadmap"/"kiln.row"/"kiln.unit") but its OWN TaskKind
+// definition lives in the `scan` package, not here — `durable` cannot import `scan` (`scan` imports `durable`,
+// never the reverse), the SAME port-inversion `lane`'s own `kiln.lane` kind already follows. Whoever composes a
+// factory that needs to create scans hands `scanKind(services)` in via `FactoryOptions.tasks`, exactly as
+// `createLane()`'s own `kinds(services)` already does for `kiln.lane`.
+export const CREATABLE: readonly TaskKindName[] = ["kiln.roadmap", "kiln.row", "kiln.unit", "kiln.scan"];
 
 export function shellKinds(s: Services): TaskKind<any, any, any>[] {
   return [roadmapKind(s), rowKind(s), unitKind(s)];
@@ -22,8 +27,10 @@ export function makeTaskApi(s: Services): TaskApi {
     create: async (key: Key, kind: TaskKindName, input: JSON, owner: Owner): Promise<TaskCreateOutcome> => {
       if (!validKey(key)) return refused("invalid-move", { detail: "the key is a non-empty string of at most 200 characters" });
       if (!CREATABLE.includes(kind)) return refused("invalid-move", { detail: `"${String(kind)}" is not a task kind that can be created from outside (${CREATABLE.join(", ")})` });
-      const bad = kind === "kiln.roadmap" ? checkRoadmap(input) : kind === "kiln.row" ? checkRow(input) : checkUnit(input);
+      const bad = kind === "kiln.roadmap" ? checkRoadmap(input) : kind === "kiln.row" ? checkRow(input) : kind === "kiln.scan" ? checkScan(input) : checkUnit(input);
       if (bad) return refused("invalid-move", { detail: bad });
+      // r30: a `kiln.scan` task never itself holds the lane — only the per-module `kiln.unit` children its own
+      // `understanding-run` phase creates do, exactly as `kiln.row`'s own SCRIPT form already works.
       const needsLane = kind === "kiln.unit" ? (input as { needsLane?: boolean }).needsLane : kind === "kiln.row" ? ((input as { script?: { needsLane?: boolean }[] }).script ?? []).some((u) => u.needsLane) : false;
       if (needsLane && !s.lane) return refused("invalid-move", { detail: "a unit with needsLane needs the lane port, and none was supplied to this factory" });
       const out = await runCommand<{ id: number }>(s, key, "task.create", { kind, input, owner } as unknown as JSON, async (tx) => {

@@ -67,6 +67,9 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
   // spawned only by `init-commands.ts`'s own `startKnowledgeIngest` (see `knowledge-ingest.ts`'s header).
   if (command === "_knowledge-ingest-worker") return import("./knowledge-ingest.ts").then((m) => m.knowledgeIngestWorkerCommand(rest));
+  // r30 (SETUP/BROWN-1/BROWN-11): `kiln scan profile|correct|start|status|report` — profile/correct commit
+  // through durable's own ownerless admin writer (no live `kiln owner` needed), same reasoning as `check model` above.
+  if (command === "scan") return import("./scan-commands.ts").then((m) => m.scanCommand(rest[0], rest.slice(1)));
   if (command !== "check") {
     console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
     return 2;

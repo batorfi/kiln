@@ -131,6 +131,13 @@ export const EXAMPLES: Record<string, unknown> = {
   "speckit.adopted": { specifyVersion: "1.0.6", integration: "pi" },
   "speckit.initialized": { specifyVersion: "1.0.6", integration: "pi" },
   "constitution.approved": { by: "zsolt", origin: "drafted", version: "1.0.0" },
+  "codebase.profiled": { categories: ["shape", "build-and-test", "conventions", "guidance", "history", "risk"] },
+  "codebase.profile-corrected": { field: "historyFirstRead.staleAreas.0", value: "actually actively maintained", by: "zsolt" },
+  "scan.estimated": { scope: "whole-repository", passes: ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"], estimateMs: 600000 },
+  "scan.started": { scope: "whole-repository" },
+  "scan.pass-completed": { pass: "inventory", pagesWritten: ["pages/codebase/Codebase overview.md"] },
+  "scan.module-written": { module: "packages/scan", label: "measured" },
+  "scan.completed": { passesRun: ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"], modulesWritten: 12, durationMs: 1800000 },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

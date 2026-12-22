@@ -229,7 +229,9 @@
     "r24",
     "r28"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/034-existing-codebases-part-1/spec.md",
+   "outcome": "@PR#31"
   },
   {
    "id": "r43",

@@ -29,8 +29,8 @@ test("kiln check boundaries on the real tree exits 0 and reports the rules and t
   const r = cli(kilnDir, "boundaries");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^PASS boundaries — scanned \d+ files/m);
-  // r12 said "0 external seams" (no dependency); r13 admitted the durable seam; r16 adds workers' own seam to pi-ai's request surface; r17 adds record's own seam to yaml — three external seams, and how many dependencies they hold
-  assert.match(r.stdout, /17 layers declared; 3 external seams;/);
+  // r12 said "0 external seams" (no dependency); r13 admitted the durable seam; r16 adds workers' own seam to pi-ai's request surface; r17 adds record's own seam to yaml — three external seams, and how many dependencies they hold; r30 adds the scan package as its own, 18th layer
+  assert.match(r.stdout, /18 layers declared; 3 external seams;/);
   assert.match(r.stdout, /4 dependencies, exact and locked/);
 });
 

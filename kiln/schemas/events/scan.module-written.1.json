@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:scan.module-written/1",
+ "additionalProperties": false,
+ "properties": {
+  "label": {
+   "enum": [
+    "measured",
+    "inferred"
+   ],
+   "type": "string"
+  },
+  "module": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "module",
+  "label"
+ ],
+ "title": "scan.module-written (version 1)",
+ "type": "object"
+}

@@ -11,11 +11,12 @@
     "host": { "imports": ["contracts", "record", "durable", "lane", "workers", "director"] },
     "server": { "imports": ["contracts", "record", "durable", "lane", "workers", "director", "workshop", "host"] },
     "web": { "imports": ["server"] },
-    "cli": { "imports": ["contracts", "record", "server", "checks", "durable", "lane", "workers", "director", "knowledge", "team"] },
+    "cli": { "imports": ["contracts", "record", "server", "checks", "durable", "lane", "workers", "director", "knowledge", "team", "scan"] },
     "editor": { "imports": ["server"] },
     "team": { "imports": ["contracts", "record", "durable"] },
     "explore": { "imports": ["contracts", "record", "durable", "lane", "workers", "knowledge"] },
     "knowledge": { "imports": ["contracts", "record", "durable", "workers"] },
+    "scan": { "imports": ["contracts", "record", "durable", "workers", "knowledge"] },
     "bench": { "imports": ["contracts", "record", "durable", "workers", "knowledge"] },
     "checks": { "imports": ["contracts", "record"] }
   },

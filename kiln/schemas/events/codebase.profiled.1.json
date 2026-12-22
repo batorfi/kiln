@@ -1,0 +1,18 @@
+{
+ "$id": "kiln:event:codebase.profiled/1",
+ "additionalProperties": false,
+ "properties": {
+  "categories": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "categories"
+ ],
+ "title": "codebase.profiled (version 1)",
+ "type": "object"
+}

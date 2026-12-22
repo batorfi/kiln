@@ -70,6 +70,11 @@
       "path": "packages/cli/src/knowledge-ingest.ts",
       "reason": "r28 (`kiln init`'s own knowledge step, FR-061): spawns a detached child process running `node`/this SAME `kiln` binary itself (process.execPath, a fixed local path) as the knowledge-ingest worker — the SAME precedent as `models.ts`'s own `pullModel` above, not a new kind of exposure; no npm dependency, no URL literal anywhere in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/scan/src/git.ts",
+      "reason": "r30 (BROWN-1/BROWN-11): the SAME precedent as `knowledge/src/code.ts`/`vault.ts` above — the one seam to the system's own `git` binary for the whole `scan` package (`profile.ts`'s history-first-read/risk passes, pass 3's own repository history), read-only, against the scanned repository's own local checkout only; no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

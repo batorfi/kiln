@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:scan.estimated/1",
+ "additionalProperties": false,
+ "properties": {
+  "estimateMs": {
+   "type": "integer"
+  },
+  "passes": {
+   "items": {
+    "enum": [
+     "inventory",
+     "structure",
+     "repository",
+     "build-ci",
+     "understanding",
+     "reconciliation",
+     "synthesis"
+    ],
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "scope": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "scope",
+  "passes",
+  "estimateMs"
+ ],
+ "title": "scan.estimated (version 1)",
+ "type": "object"
+}

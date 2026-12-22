@@ -98,4 +98,21 @@ export function checkRoadmap(v: unknown): string | null {
   if (typeof v.factory !== "string" || v.factory.trim() === "") return "a roadmap needs the factory it belongs to";
   return null;
 }
+/** r30: the full scan's own input — the repository to read, the vault to write into, and the model pass 5's
+ * per-module units bind to (resolved by the `cli`-layer caller against `kiln.config/`'s real tree, the SAME
+ * port-inversion `role`/`model` on `UnitSpec` already requires — `durable` cannot import `workers`). */
+export interface ScanInput {
+  repoPath: string;
+  vaultPath: string;
+  model: string;
+}
+export function checkScan(v: unknown): string | null {
+  if (!isObj(v)) return "a scan's input is an object";
+  const extra = only(v, ["repoPath", "vaultPath", "model"]);
+  if (extra) return extra;
+  if (typeof v.repoPath !== "string" || v.repoPath.trim() === "") return "a scan needs a non-empty repoPath";
+  if (typeof v.vaultPath !== "string" || v.vaultPath.trim() === "") return "a scan needs a non-empty vaultPath";
+  if (typeof v.model !== "string" || v.model.trim() === "") return "a scan needs a non-empty model (for pass 5's per-module units)";
+  return null;
+}
 export const asJson = (v: unknown): JSON => v as JSON;
