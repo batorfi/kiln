@@ -245,7 +245,7 @@ a clean clone.
   T001's baseline. Confirm all four new event types are `emitted: true`.
 - [X] T044 [P] Documentation: add a short "greenfield commands" section to the existing CLI usage text and cross-reference
   `docs/concepts/greenfield.md` §14 from `kiln/README` where first-run commands are already listed.
-- [ ] T045 Close the row: `specs/ROADMAP.md` r29 `status: "done"` with `spec` and `outcome` once the PR number is known
+- [X] T045 Close the row: `specs/ROADMAP.md` r29 `status: "done"` with `spec` and `outcome` once the PR number is known
   (separate `ROADMAP.md: close r29 done at PR #N` commit, per the program's precedent) — done after merge-readiness, not
   during implementation.
 
