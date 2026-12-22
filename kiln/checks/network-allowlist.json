@@ -42,6 +42,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/workshop/src/clean-clone.ts",
+      "reason": "r29 (GREEN-5, research.md R9): the SAME precedent as worktree.ts/rebase.ts above — shells to the system's own `git` binary (rev-parse, clone of a LOCAL path into a temporary directory that is always removed) and to /bin/sh for the product's own build/test commands; no remote is contacted, no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/workshop/src/rebase.ts",
       "reason": "r31 (BROWN-8, research.md R4): the SAME precedent as worktree.ts/overlap.ts above — shells to the system's own `git` binary (rebase, diff --name-only) against the local worktree and its already-configured remote only; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true

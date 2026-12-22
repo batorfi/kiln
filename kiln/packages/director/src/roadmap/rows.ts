@@ -33,7 +33,7 @@ export interface EditRoadmapRowResult {
  * own words) — this row builds no separate command per verb. A brand-new `rowId` (not yet a document) is
  * created with `origin: "person"`; an existing one has its named fields applied directly. Either way,
  * `lastChangedBy` becomes `"person"` and a new, checked version is produced in the SAME transaction. */
-export async function editRoadmapRow(commands: CommandApi, storeDir: string, rowId: string, patch: EditRoadmapRowInput, by: string): Promise<CommandOutcome<EditRoadmapRowResult>> {
+export async function editRoadmapRow(commands: CommandApi, storeDir: string, rowId: string, patch: EditRoadmapRowInput, by: string, charterText: string | null = null): Promise<CommandOutcome<EditRoadmapRowResult>> {
   const others = (await allRoadmapRows(storeDir)).filter((r) => r.id !== rowId);
   const key = `roadmap-row-edit:${rowId}:${sha256Hex(canonicalJson(patch))}:${Date.now()}`;
   return runRetrying(commands, key, "roadmap.row.edit", { rowId, patch }, async (tx: Tx) => {
@@ -55,7 +55,7 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
     await appendEvent(tx, { type: "roadmap.row-edited", subject: "factory", at, actor: by, cause: key, data: { rowId, by, pinned: !!row.pinned, contentRef: `roadmap-row:${rowId}`, contentDigest } });
 
     const allRows = [...others, row];
-    const version = await produceVersionEffect(tx, allRows, { kind: "direct-edit", by }, by, at);
+    const version = await produceVersionEffect(tx, allRows, { kind: "direct-edit", by }, by, at, charterText);
     return { rowId, versionId: version.versionId, result: version.result };
   });
 }

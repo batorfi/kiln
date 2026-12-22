@@ -139,7 +139,7 @@ export async function proposeFirstRoadmap(f: Factory, commands: CommandApi, key:
 
 /** FR-073: each feature becomes a real `kiln.roadmap-row` with `origin: "planner"`, checked and versioned
  * through the SAME `produceVersionEffect` every other roadmap version already uses, atomically. */
-export async function acceptFirstRoadmap(commands: CommandApi, storeDir: string, draft: FirstRoadmapDraft, by: string): Promise<CommandOutcome<{ versionId: string; rowIds: string[]; result: "pass" | "fail" }>> {
+export async function acceptFirstRoadmap(commands: CommandApi, storeDir: string, draft: FirstRoadmapDraft, by: string, charterText: string | null = null): Promise<CommandOutcome<{ versionId: string; rowIds: string[]; result: "pass" | "fail" }>> {
   const others = await allRoadmapRows(storeDir);
   const rowIds = draft.features.map(() => crypto.randomUUID());
   const key = `first-roadmap-accept:${draft.draftId}`;
@@ -155,7 +155,7 @@ export async function acceptFirstRoadmap(commands: CommandApi, storeDir: string,
       newRows.push(row);
     }
     const at = Date.now();
-    const version = await produceVersionEffect(tx, [...others, ...newRows], { kind: "draft", draftId: draft.draftId }, by, at);
+    const version = await produceVersionEffect(tx, [...others, ...newRows], { kind: "draft", draftId: draft.draftId }, by, at, charterText);
     await appendEvent(tx, { type: "roadmap.first-draft-accepted", subject: "factory", at, actor: by, cause: key, data: { draftId: draft.draftId, versionId: version.versionId, rowIds, by } });
     return { versionId: version.versionId, rowIds, result: version.result };
   });

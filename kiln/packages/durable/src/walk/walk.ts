@@ -331,6 +331,9 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // never retroactively in the brief already computed above for THIS round.
     if (gate === "5-checkpoint") await tx.createTask("kiln.rebase", { feature, point: "pre-implementation" } as never, { kind: "factory" });
     if (gate === "9-pr") await tx.createTask("kiln.rebase", { feature, point: "pre-pull-request" } as never, { kind: "factory" });
+    // r29 (GREEN-5, research.md R9): a flow that asks for it (the foundation flow) is verified from a clean clone,
+    // created in the SAME commit that opens Verification — a standard flow never creates this task.
+    if (gate === "7-verification" && flow.verifyFromCleanClone) await tx.createTask("kiln.clean-clone-verify", { feature } as never, { kind: "factory" });
     return { status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] };
   });
 }

@@ -96,6 +96,8 @@ export interface FlowDefinition {
   roster: RoleRoster;
   /** A flow may forbid triage skipping altogether (`no_triage_skip`). */
   noTriageSkip?: boolean;
+  /** r29 (GREEN-5): Verification must pass a clean-clone check before an `approve` is accepted — the foundation flow's second stricter-than-default key, read from a flow file's `verify_from_clean_clone`. */
+  verifyFromCleanClone?: boolean;
   /** r26: every gate ANY configured gate file marks `teamRequired`, across the whole workshop — not only
    * this flow's own `gates`. `validateFlow` refuses this flow if it omits one of these UNCONDITIONALLY
    * (no `paths`/`labels` at all). A caller populates this once per workshop, the same value on every flow it

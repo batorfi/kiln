@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+import { readWorkshopConfig, writeRoster } from "#record/config/read.ts";
 import { writeRawScanFact } from "#scan/pages.ts";
 import type { StructureResult } from "#scan/structure.ts";
 import { kiln, MAIN } from "./support/kiln.ts";
@@ -132,6 +133,35 @@ test("US4/T040 (FR-050/051, SC-007): once a scan has already run for this factor
 
     const designSystem = readFileSync(join(w.dir, "factories", "factory", "worktree", ".specify", "memory", "design-system", "design-system.md"), "utf8");
     assert.match(designSystem, /component: Button \(measured\)/);
+  } finally {
+    w.cleanup();
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("r29 (FR-007/FR-008, T020): --charter-approve true and --design-system-approve true are REFUSED for an owner who no longer holds the Decider role — neither event is committed, the refusal is recorded in setup.yaml", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  const repo = mkdtempSync(join(tmpdir(), "k29repo-"));
+  try {
+    mkdirSync(join(repo, "src", "components"), { recursive: true });
+    writeFileSync(join(repo, "src", "components", "Button.tsx"), "export default function Button() { return null; }\n");
+    for (const args of [["init"], ["config", "user.email", "test@example.com"], ["config", "user.name", "Test"], ["add", "-A"], ["commit", "-m", "initial"]]) execFileSync("git", args, { cwd: repo });
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir], { HOME: w.home }, 30_000);
+    await kiln(["init", "--step", "models", "--config-dir", w.dir], { HOME: w.home }, 60_000);
+    await kiln(["init", "--step", "workshop_storage", "--config-dir", w.dir], { HOME: w.home }, 30_000);
+    // the owner is demoted to Operator only, so no one on the roster is a Decider
+    writeRoster(w.dir, [{ person: String(readWorkshopConfig(w.dir)!.owner), roles: ["Operator"] }]);
+    const r = await kiln(["init", "--step", "first_factory", "--config-dir", w.dir, "--repo-source-kind", "local-clone", "--repo-source-path", repo, "--constitution-approve", "true", "--charter-approve", "true", "--design-system-approve", "true"], { HOME: w.home }, 60_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
+    assert.match(state, /charter:[\s\S]*approved: false[\s\S]*refused:[^\n]*Decider/);
+    assert.match(state, /designSystem:[\s\S]*approved: false[\s\S]*refused:[^\n]*Decider/);
+    assert.match(state, /constitution:[\s\S]*approved: true/, "the constitution is not role-guarded");
   } finally {
     w.cleanup();
     rmSync(repo, { recursive: true, force: true });

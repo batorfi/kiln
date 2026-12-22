@@ -220,7 +220,9 @@
     "r26",
     "r28"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/037-new-codebases/spec.md",
+   "outcome": "@PR#34"
   },
   {
    "id": "r30",

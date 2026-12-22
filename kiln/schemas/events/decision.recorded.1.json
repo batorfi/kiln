@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:decision.recorded/1",
+ "additionalProperties": false,
+ "properties": {
+  "bindsConstitution": {
+   "type": "boolean"
+  },
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "choiceId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decisionId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "decisionId",
+  "choiceId",
+  "by",
+  "bindsConstitution"
+ ],
+ "title": "decision.recorded (version 1)",
+ "type": "object"
+}

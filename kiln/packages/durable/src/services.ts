@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { BaselineApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BaselineApi, CharterApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, TeamApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -50,6 +50,10 @@ export interface Services {
    * (durable cannot import scan). Absent means the Work plan brief's own `codeOwners` evidence stays "not yet
    * available," the SAME discipline every other optional port above documents for itself. */
   codeOwners?: CodeOwnersApi;
+  /** r29 (research.md R4): the factory's own charter/design-system reader, injected by whoever composes the factory (durable cannot import scan/server). Absent means the yardstick reads "not yet available". */
+  charter?: CharterApi;
+  /** r29 (research.md R9): the clean-clone runner, injected by whoever composes the factory (durable cannot import workshop). Absent means a clean-clone check records `fail` ("no clean-clone port wired"), never a silent pass. */
+  cleanClone?: CleanCloneApi;
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
   /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly

@@ -86,3 +86,22 @@ test("an absent gates/ or flows/ directory yields empty maps, not an error", () 
     assert.equal(readFlowFiles(dir, v2).size, 0);
   });
 });
+
+// r29 (T008/T010, GREEN-5): `verify_from_clean_clone` is read beside `no_triage_skip`, and absent means false.
+test("verify_from_clean_clone is read as verifyFromCleanClone, independent of no_triage_skip, and absent leaves it unset", () => {
+  withTree(
+    {
+      "flows/foundation.yaml": "extends: standard\nno_triage_skip: true\nverify_from_clean_clone: true\nversion: 1\n",
+      "flows/plain.yaml": "extends: standard\nversion: 1\n",
+      "flows/strict-only.yaml": "extends: standard\nno_triage_skip: true\nversion: 1\n",
+    },
+    (dir) => {
+      const flows = readFlowFiles(dir, v2);
+      assert.equal(flows.get("foundation")!.flow.verifyFromCleanClone, true);
+      assert.equal(flows.get("foundation")!.flow.noTriageSkip, true);
+      assert.equal(flows.get("plain")!.flow.verifyFromCleanClone, undefined);
+      assert.equal(flows.get("strict-only")!.flow.verifyFromCleanClone, undefined);
+      assert.equal(flows.get("strict-only")!.flow.noTriageSkip, true);
+    },
+  );
+});

@@ -9,6 +9,7 @@ import { experienceEntries } from "./experience.ts";
 import { feedEntries } from "./feed.ts";
 import { featureEntries } from "./feature.ts";
 import { gateEntries } from "./gate.ts";
+import { greenfieldEntries } from "./greenfield.ts";
 import { healthEntries } from "./health.ts";
 import { hostEntries } from "./host.ts";
 import { knowledgeEntries } from "./knowledge.ts";
@@ -27,7 +28,7 @@ import { workshopEntries } from "./workshop.ts";
 
 export type { CatalogEntry, JsonSchema } from "./builder.ts";
 
-const all: CatalogEntry[] = [...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...toolApprovalEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries, ...knowledgeEntries, ...workshopEntries, ...hostEntries, ...healthEntries, ...feedEntries, ...teamEntries, ...setupEntries, ...codebaseEntries, ...processFitEntries, ...rosterEntries];
+const all: CatalogEntry[] = [...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...toolApprovalEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries, ...knowledgeEntries, ...workshopEntries, ...hostEntries, ...healthEntries, ...feedEntries, ...teamEntries, ...setupEntries, ...codebaseEntries, ...processFitEntries, ...greenfieldEntries, ...rosterEntries];
 
 export const catalog: ReadonlyMap<string, CatalogEntry> = new Map(all.map((e) => [e.type, e]));
 export const catalogEntry = (type: string): CatalogEntry | undefined => catalog.get(type);

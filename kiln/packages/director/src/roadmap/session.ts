@@ -94,7 +94,7 @@ export async function ask(f: Factory, storeDir: string, sessionId: string, quest
 /** contracts/shaping-session.md "Alternatives": the cost is shown BEFORE anything runs (FR-012), the request
  * itself is recorded, then a fully separate, independently checked draft/version is produced — never merged
  * into or replacing whatever the engineer already has in front of them. */
-export async function requestAlternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<{ draft: Draft; versionId: string; result: "pass" | "fail" } | Refusal> {
+export async function requestAlternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string, charterText: string | null = null): Promise<{ draft: Draft; versionId: string; result: "pass" | "fail" } | Refusal> {
   await commitAlternativeRequested(f.commands, sessionId, request, requestedBy, 1);
   const key = `roadmap-alternative:${sessionId}:${Date.now()}`;
   const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, `Alternative request: ${request}`);
@@ -108,7 +108,7 @@ export async function requestAlternative(f: Factory, storeDir: string, sessionId
   // the draft's own `appliedChanges` — `DraftAppliedChange` names only a `targetRef`, no new content field;
   // actually APPLYING one is the same unresolved mechanism research.md R10 already documents as inherited,
   // not this row's to close) — tagged by this draft, so it is still its own separate, addressable version.
-  const version = await produceVersion(f.commands, storeDir, { kind: "draft", draftId: draft.draftId });
+  const version = await produceVersion(f.commands, storeDir, { kind: "draft", draftId: draft.draftId }, "director", charterText);
   if (version.status === "refused") return version;
   return { draft, versionId: version.result.versionId, result: version.result.result };
 }

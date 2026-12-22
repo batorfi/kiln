@@ -5,7 +5,8 @@
 import { openReader } from "#durable/library/open.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
-import { experienceCharterText } from "#durable/walk/charter-version.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Tx } from "#durable/store.ts";
 import type { CommandApi, CommandOutcome } from "#durable/types.ts";
 import type { RoadmapRowDocData, RoadmapVersionDocData } from "#durable/types.ts";
@@ -74,6 +75,13 @@ export async function latestPassingVersion(storeDir: string): Promise<RoadmapVer
   return passing[0] ?? null;
 }
 
+/** r29 (research.md R4): THIS factory's own experience charter, read from ITS repository root — never KILN's own. `null` when the factory has none (the honest "no journeys to cover" case). */
+export function charterTextAt(repoRoot: string | undefined): string | null {
+  if (!repoRoot) return null;
+  const path = join(repoRoot, ".specify", "memory", "experience-charter.md");
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
 /** The in-transaction core: given a row set ALREADY known (fresh within the caller's own commit — e.g. a
  * direct edit's own just-written row, folded into the rest), checks it and writes one new
  * `kiln.roadmap-version`. Exported so `rows.ts`'s `editRoadmapRow` can fold a row-edit and its own version
@@ -81,10 +89,10 @@ export async function latestPassingVersion(storeDir: string): Promise<RoadmapVer
  * transaction" requirement) — `produceVersion` below is the standalone, read-then-commit wrapper the
  * proposal-accept follow-up uses instead, since `decideProposal` (r18, unmodified) cannot itself call this
  * (durable cannot import director — boundaries.json). */
-export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocData[], producedBy: ProducedBy, actor: string, at: number): Promise<{ versionId: string; result: "pass" | "fail" }> {
+export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocData[], producedBy: ProducedBy, actor: string, at: number, charterText: string | null = null): Promise<{ versionId: string; result: "pass" | "fail" }> {
   const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === "string");
   const structural = wholeRoadmapCheck(rows);
-  const { coverage, faults: coverageFaults } = computeCoverage(experienceCharterText(), rows);
+  const { coverage, faults: coverageFaults } = computeCoverage(charterText, rows);
   const faults: DraftFault[] = [...structural.faults, ...coverageFaults];
   const checked: DraftCheckResult = { result: faults.length === 0 ? "pass" : "fail", faults };
   const versionId = crypto.randomUUID();
@@ -111,10 +119,10 @@ export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocD
  * the commit is the same bounded, accepted risk a single-engineer editing session already has elsewhere in
  * this row's own design (never a correctness issue multiple concurrent engineers would hit, out of scope per
  * spec Assumptions). */
-export async function produceVersion(commands: CommandApi, storeDir: string, producedBy: ProducedBy, actor = "director"): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }>> {
+export async function produceVersion(commands: CommandApi, storeDir: string, producedBy: ProducedBy, actor = "director", charterText: string | null = null): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }>> {
   const rows = await allRoadmapRows(storeDir);
   const key = `roadmap-version:${crypto.randomUUID()}`;
-  return runRetrying(commands, key, "roadmap.version.produce", { producedByKind: producedBy.kind }, (tx: Tx) => produceVersionEffect(tx, rows, producedBy, actor, Date.now()));
+  return runRetrying(commands, key, "roadmap.version.produce", { producedByKind: producedBy.kind }, (tx: Tx) => produceVersionEffect(tx, rows, producedBy, actor, Date.now(), charterText));
 }
 
 export interface RowDiff {

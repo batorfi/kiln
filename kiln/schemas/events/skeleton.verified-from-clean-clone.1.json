@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:skeleton.verified-from-clean-clone/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "result": {
+   "enum": [
+    "pass",
+    "fail"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "commit",
+  "result"
+ ],
+ "title": "skeleton.verified-from-clean-clone (version 1)",
+ "type": "object"
+}

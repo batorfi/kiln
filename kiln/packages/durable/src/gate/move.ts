@@ -8,6 +8,7 @@ import { isActor } from "#contracts/events/grammar.ts";
 import type { Services } from "../services.ts";
 import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
 import { featureOfGateId, flowOfGate } from "./flow.ts";
+import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -112,6 +113,9 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
     const extras = judgeExtras(g, move, s.configDir, s.factoryId);
     if (extras) return refused("invalid-move", { detail: extras });
+    // r29 (GREEN-5, research.md R9): a flow that asks for it is not approved at Verification until a clean clone passes.
+    const cleanClone = await cleanCloneRefusal(s, g, gateId, move.kind);
+    if (cleanClone) return refused("invalid-move", { detail: cleanClone });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
     move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
