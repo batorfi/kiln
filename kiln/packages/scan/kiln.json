@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/scan",
+  "responsibility": "The codebase profile and full scan (r30, BROWN-1/BROWN-11): a read-only, correctable first read of an existing repository (`profile.ts`) and a gitignore-style exclusion/vendored/generated/binary-detection convention for the scan's own file walk (`kilnignore.ts`), writing measured/inferred pages into the factory's own knowledge vault (`pages.ts`, built on `knowledge/src/vault.ts`'s own primitives) and the `kiln.scan` durable task kind's checkpoint shape (`task.ts`, the skeleton for the full scan's 7 passes). Imports `contracts`, `record`, `durable`, `workers`, `knowledge` (checks/boundaries.json) — `knowledge` because `pages.ts` reuses `vault.ts`'s own write primitives rather than reinventing them (a correction to this row's own earlier plan.md/research.md R1, which assumed `scan` would only MIRROR `knowledge`'s import set as a sibling package; it actually depends on `knowledge` directly)."
+}

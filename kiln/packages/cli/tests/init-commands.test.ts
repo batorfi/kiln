@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+import { writeRawScanFact } from "#scan/pages.ts";
+import type { StructureResult } from "#scan/structure.ts";
 import { kiln, MAIN } from "./support/kiln.ts";
 
 // Found during implementation (r28, US "Polish," T055, SC-006): `#team/keys.ts`'s own `defaultPrivateKeyPath`
@@ -78,6 +80,58 @@ test("US5 (FR-080/081/082): a repository WITH an interface gets both the experie
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
     assert.match(state, /charter:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
     assert.match(state, /designSystem:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+  } finally {
+    w.cleanup();
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("US4/T040 (FR-050/051, SC-007): once a scan has already run for this factory, the discovered draft names its real signals, not the placeholder's bare marker-directory list — approval still lands through the unchanged settleCharter/settleDesignSystem + registry.ts commit path", async (t) => {
+  const skip = skipOption(await probeLiveModel()).skip;
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const w = world();
+  const repo = mkdtempSync(join(tmpdir(), "k28repo-"));
+  try {
+    mkdirSync(join(repo, "src", "components"), { recursive: true });
+    writeFileSync(join(repo, "src", "components", "Button.tsx"), "export default function Button() { return null; }\n");
+    execFileSync("git", ["init"], { cwd: repo });
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: repo });
+    execFileSync("git", ["config", "user.name", "Test"], { cwd: repo });
+    execFileSync("git", ["add", "-A"], { cwd: repo });
+    execFileSync("git", ["commit", "-m", "initial"], { cwd: repo });
+
+    // `factoryId` (`registry.ts`'s own `createFirstFactory`) is a deterministic slug of `--factory-name`
+    // (default "factory"), and `wikiPath` is `<config-dir>/factories/<factoryId>/wiki` — both fully known
+    // from this test's own flags, before `kiln init` ever runs. Seeding the raw scan fact here simulates a
+    // `kiln scan start` that already ran for this factory, exactly as `findScannedStructure` expects to find.
+    const wikiPath = join(w.dir, "factories", "factory", "wiki");
+    const structure: StructureResult = { modules: [{ name: "src", files: ["src/components/Button.tsx"], entryPoints: [], dependsOn: [] }], dependencyGraph: { src: [] }, interfaces: [], configFiles: [], schemaFiles: [], migrationFiles: [], thirdPartyDependencies: [] };
+    await writeRawScanFact(wikiPath, "deadbeef", "structure", JSON.stringify(structure));
+
+    // Stepped through `machine`/`models`/`workshop_storage`/`first_factory` ONE AT A TIME (`--step`, the SAME
+    // chaining the "kiln init --step models..." test below already uses) rather than the full `--no-browser`
+    // walk — `knowledge`/`first_roadmap` need a real planner conversation this sandbox's own local model
+    // cannot reliably finish inside its tier timeout (observed directly: both the unmodified pre-existing US5
+    // test above and this one failed there, never in `first_factory` itself, before this fix). This row's
+    // own code under test (`findScannedStructure`/`discoverSignals`) runs entirely inside `first_factory`, so
+    // stopping right after it proves exactly what T040 asks without depending on those later, flakier steps.
+    await kiln(["init", "--step", "machine", "--config-dir", w.dir], { HOME: w.home }, 30_000);
+    await kiln(["init", "--step", "models", "--config-dir", w.dir], { HOME: w.home }, 60_000);
+    await kiln(["init", "--step", "workshop_storage", "--config-dir", w.dir], { HOME: w.home }, 30_000);
+    const r = await kiln(["init", "--step", "first_factory", "--config-dir", w.dir, "--repo-source-kind", "local-clone", "--repo-source-path", repo, "--constitution-approve", "true", "--charter-approve", "true", "--design-system-approve", "true"], { HOME: w.home }, 60_000);
+    assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+    const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
+    assert.match(state, /charter:\s*\n\s*offered: true\s*\n\s*origin: discovered-confirmed\s*\n\s*approved: true/);
+
+    const charter = readFileSync(join(w.dir, "factories", "factory", "worktree", ".specify", "memory", "experience-charter.md"), "utf8");
+    assert.match(charter, /component: Button \(measured\)/, "the real signal from the scan's own structure fact, not the placeholder's bare directory name");
+    assert.doesNotMatch(charter, /- src\/components\s*$/m, "the placeholder's own bare marker-directory line is gone once a real scan signal exists");
+
+    const designSystem = readFileSync(join(w.dir, "factories", "factory", "worktree", ".specify", "memory", "design-system", "design-system.md"), "utf8");
+    assert.match(designSystem, /component: Button \(measured\)/);
   } finally {
     w.cleanup();
     rmSync(repo, { recursive: true, force: true });

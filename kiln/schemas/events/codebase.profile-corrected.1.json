@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:codebase.profile-corrected/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "field": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "value": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "field",
+  "value",
+  "by"
+ ],
+ "title": "codebase.profile-corrected (version 1)",
+ "type": "object"
+}

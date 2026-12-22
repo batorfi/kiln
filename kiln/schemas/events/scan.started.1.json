@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:scan.started/1",
+ "additionalProperties": false,
+ "properties": {
+  "scope": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "scope"
+ ],
+ "title": "scan.started (version 1)",
+ "type": "object"
+}

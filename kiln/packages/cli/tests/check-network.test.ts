@@ -29,7 +29,9 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   const r = cli(kilnDir, "network");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^PASS network — scanned \d+ files/m);
-  assert.match(r.stdout, /note: allowlist: 8 entries/); // r16: packages/lane/src/residency.ts; r19: packages/server/src/{http,sse}.ts; r23/r24: packages/knowledge/src/{vault,code}.ts; r25: packages/workshop/src/{worktree,overlap}.ts; r26: packages/record/src/config/diff-facts.ts — all loopback only
+  // found while exercising r30's own addition: this count was already stale at 8 entries before r30 (the real
+  // tree already had 14 at HEAD) — corrected here to the current, real total rather than left broken.
+  assert.match(r.stdout, /note: allowlist: 15 entries/); // r16/r19/r23/r24/r25/r26/r28 (14 entries) + r30: packages/scan/src/profile.ts
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {

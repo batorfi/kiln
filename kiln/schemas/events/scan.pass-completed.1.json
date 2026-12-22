@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:scan.pass-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "pagesWritten": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "pass": {
+   "enum": [
+    "inventory",
+    "structure",
+    "repository",
+    "build-ci",
+    "reconciliation",
+    "synthesis"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "pass",
+  "pagesWritten"
+ ],
+ "title": "scan.pass-completed (version 1)",
+ "type": "object"
+}

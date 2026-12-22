@@ -21,6 +21,7 @@
     "#workers/*": "./packages/workers/src/*",
     "#director/*": "./packages/director/src/*",
     "#knowledge/*": "./packages/knowledge/src/*",
+    "#scan/*": "./packages/scan/src/*",
     "#host/*": "./packages/host/src/*",
     "#workshop/*": "./packages/workshop/src/*",
     "#server/*": "./packages/server/src/*",

@@ -11,6 +11,22 @@ import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 
+/** A SIGKILL'd `kiln owner` never runs SQLite's own clean-close, so its `factory.sqlite-wal` file can still be
+ * unlinking on the OS side for a few ms after `owner.exited` resolves — rarely, but enough to lose the race
+ * against a plain `rmSync` and throw ENOTEMPTY. Retrying absorbs that OS-timing window; it does not mask a
+ * real bug, since every call site here already awaits the owner's own exit first. */
+function rmDirRetrying(dir: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOTEMPTY" || attempt >= 20) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}
+
 const validConfigFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
 const hybridFactoryFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid-hybrid-factory", import.meta.url));
 
@@ -82,9 +98,9 @@ function rawPost(port: number, path: string, payload: unknown, headers: Record<s
 test("the real web front door: session refused identically for no/wrong/mismatched-Host, served for the correct secret (US1 T012)", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k19web-"));
   const store = join(dir, "s");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -112,9 +128,9 @@ test("a real gate opening, moved through the unchanged kiln gate CLI, reaches th
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -179,10 +195,10 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
 
   const owner1 = startKilnOwner(store);
-  t.after(() => owner1.kill("SIGKILL"));
+  t.after(async () => { owner1.kill("SIGKILL"); await owner1.exited; });
   await owner1.ready;
   const first = webUrlOf(owner1);
 
@@ -196,7 +212,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   await owner1.exited;
 
   const owner2 = startKilnOwner(store);
-  t.after(() => owner2.kill("SIGKILL"));
+  t.after(async () => { owner2.kill("SIGKILL"); await owner2.exited; });
   await owner2.ready;
   const second = webUrlOf(owner2);
   assert.equal(second.secret, first.secret, "the SAME store must reuse the SAME secret across a restart (Clarifications)");
@@ -241,9 +257,9 @@ test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move co
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -278,9 +294,9 @@ test("r20 US3: GET /needs and `kiln needs`/`kiln status` agree — waiting-on-yo
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -323,9 +339,9 @@ test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a c
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -348,9 +364,9 @@ test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a c
 test("r21 T041 (a dedicated security pass): all five new state-changing routes refuse a cookie-only secret, and none accepts a client-supplied actor field", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k21sec-"));
   const store = join(dir, "s");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -400,9 +416,9 @@ test("r22: the real roadmap routes work through the live web front door (brief, 
   const dir = mkdtempSync(join(tmpdir(), "k22web-"));
   const store = join(dir, "s");
   const config = scratchConfigDir(dir);
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store, {}, 20_000, config);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -438,9 +454,9 @@ test("r33 US6 T042: GET /models-and-policy matches the S9 fixture's own field sh
   const store = join(dir, "s");
   const hostDir = join(dir, "host");
   const config = scratchHybridFactoryConfigDir(dir);
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 
@@ -492,9 +508,9 @@ test("r33 US6 T043: POST /factory/profile refuses local-only while egress/tierOv
   const store = join(dir, "s");
   const hostDir = join(dir, "host");
   const config = scratchHybridFactoryConfigDir(dir);
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmDirRetrying(dir));
   const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
   const { port, secret } = webUrlOf(owner);
 

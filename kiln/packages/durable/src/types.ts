@@ -144,7 +144,7 @@ export interface FeatureMoveRecord {
 export type FeatureOutcome = { status: "committed"; record: FeatureMoveRecord } | { status: "repeat"; record: FeatureMoveRecord } | Refusal;
 
 // ── tasks ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export type TaskKindName = "kiln.roadmap" | "kiln.row" | "kiln.unit" | "kiln.gate" | "kiln.decision" | "kiln.lane" | "kiln.archive";
+export type TaskKindName = "kiln.roadmap" | "kiln.row" | "kiln.unit" | "kiln.gate" | "kiln.decision" | "kiln.lane" | "kiln.archive" | "kiln.scan";
 export interface TaskSummary {
   id: TaskId;
   kind: string;

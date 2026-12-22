@@ -1,0 +1,34 @@
+{
+ "$id": "kiln:event:scan.completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "durationMs": {
+   "type": "integer"
+  },
+  "modulesWritten": {
+   "type": "integer"
+  },
+  "passesRun": {
+   "items": {
+    "enum": [
+     "inventory",
+     "structure",
+     "repository",
+     "build-ci",
+     "understanding",
+     "reconciliation",
+     "synthesis"
+    ],
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "passesRun",
+  "modulesWritten",
+  "durationMs"
+ ],
+ "title": "scan.completed (version 1)",
+ "type": "object"
+}
