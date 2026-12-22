@@ -321,6 +321,31 @@ export interface RoadmapRowDocData {
    * `teamSourceId` above); never overwritten by a later ordinary edit of the SAME row. */
   readinessNote?: string;
   answeredInputs?: string[];
+  /** r31 (BROWN-3, data-model.md §1): gitignore-style glob patterns naming the paths this factory may change,
+   * decided at gate0 like `short`/`deps` already are. Absent means no territory has been set — the factory's
+   * writes are unrestricted, exactly as before this row (FR-015). An empty array is distinct from absent: it
+   * means this factory may change nothing. */
+  territory?: string[];
+}
+/** One test's own classification inside a `kiln.baseline` document (r31, data-model.md §2). `status` is
+ * derived, never stored redundantly: `"failing"` iff `runsFailed === runsTotal`, `"flaky"` iff `0 < runsFailed
+ * < runsTotal`, `"passing"` iff `runsFailed === 0`. */
+export interface BaselineTestEntry {
+  name: string;
+  status: "passing" | "failing" | "flaky";
+  runsFailed: number;
+  runsTotal: number;
+}
+/** `kiln.baseline`, one per factory (r31, BROWN-2, data-model.md §2) — overwritten in place on each refresh,
+ * never an append-only history. Refreshed at each Roadmap gate's own `approve` move settling (research.md R2);
+ * every later Verification/Code review brief compares against the CURRENT document only. */
+export interface BaselineDocData {
+  commit?: string;
+  refreshedAt?: number;
+  tests?: BaselineTestEntry[];
+  buildWarnings?: string[];
+  lintFindings?: string[];
+  untestedAreas?: string[];
 }
 /** One entry of a `kiln.roadmap-version`'s own `coverage` field (r22 data-model.md §5). Never its own document. */
 export interface JourneyCoverageEntry {
@@ -542,6 +567,61 @@ export interface HealthApi {
    * optional port here documents for itself.
    */
   reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+}
+
+// ── the baseline port (r31, BROWN-2, research.md R2; implemented in packages/cli from packages/scan's own
+// build-ci.ts inventory, injected here — durable cannot import scan, checks/boundaries.json) ────────────────
+export interface BaselineApi {
+  /** The repository's own test commands and already-present build warnings/lint findings/untested areas
+   * (`scan/src/build-ci.ts`'s own inventory, `profile.ts`'s own risk areas) — read fresh, never cached, so a
+   * baseline refresh always reflects the CURRENT inventory. Absent means a gate0 approve never schedules a
+   * baseline refresh, the SAME "absent degrades to never acting" discipline every other optional port above
+   * documents for itself. */
+  inventory(): Promise<{ repoPath: string; testCommands: string[]; buildWarnings: string[]; lintFindings: string[]; untestedAreas: string[] }>;
+}
+
+// r31 (BROWN-5): the PR itself — overwritten in place on each open, never append-only, the SAME shape
+// `BaselineDocData` already uses. The real URL lives HERE, never in `pull-request.opened`'s own event data
+// (R5: the record never holds a forbidden remote/endpoint key).
+export interface PullRequestDocData {
+  url: string;
+  openedAt: number;
+}
+
+// ── the pull-request port (r31, BROWN-5, research.md R3; implemented in packages/cli from packages/workshop's
+// own `pull-request.ts` and worktree registry, injected here — durable cannot import workshop) ──────────────
+export interface PullRequestApi {
+  /** Opens a real pull request for `feature`'s own worktree, via `gh pr create` — or answers `"no-remote"`
+   * when the factory's own worktree has no real git remote configured (the ordinary, non-error case per the
+   * 2026-12-22 clarification; the caller keeps today's direct-commit behavior then, no event, no second
+   * mechanism). Absent means the Merge gate's own approve never attempts this at all — the SAME "absent
+   * degrades to never acting" discipline every other optional port documents for itself. */
+  open(feature: string): Promise<{ status: "opened"; url: string } | { status: "no-remote" } | { status: "failed"; failureReason: string }>;
+  /** A teammate's own direct edit to `feature`'s open pull request (identified by `prUrl`, read from the
+   * `kiln.pull-request` doc) — recorded with its real author (FR-025). An empty array when there is none, or
+   * when the port is absent. */
+  teammateEdits(feature: string, prUrl: string): Promise<{ author: string; commitSha: string }[]>;
+}
+
+// r31 (BROWN-5, FR-021, research.md R4): the raw CODEOWNERS text, injected here (durable cannot import scan,
+// where `profile.ts` captures it) — parsing itself (`contracts/src/codeowners.ts`) is pure and needs no port,
+// only the raw text crossing the package boundary does.
+export interface CodeOwnersApi {
+  /** `CODEOWNERS`' own raw, non-comment, non-blank lines (`scan/src/profile.ts`'s `conventions.codeOwners`) —
+   * an empty array when the repository has no CODEOWNERS file at all. Absent means the Work plan brief's own
+   * `codeOwners` evidence stays "not yet available," the SAME "absent degrades to never acting" discipline
+   * every other optional port documents for itself. */
+  rawLines(): Promise<string[]>;
+}
+
+// ── the rebase port (r31, BROWN-8, research.md R4; implemented in packages/server from packages/workshop's
+// own `rebase.ts` and worktree registry, injected here — durable cannot import workshop) ─────────────────
+export interface RebaseApi {
+  /** Rebases `feature`'s own worktree onto the repository's current base tip, at one of the two defined
+   * points (`"pre-implementation"`, before the Implementation gate; `"pre-pull-request"`, before the Merge
+   * gate opens its own pull request). Absent means neither point ever rebases at all — the SAME "absent
+   * degrades to never acting" discipline every other optional port documents for itself. */
+  rebase(feature: string, point: "pre-implementation" | "pre-pull-request"): Promise<{ outcome: "clean" } | { outcome: "drifted"; drifted: string[] } | { outcome: "conflict"; conflicted: string[] }>;
 }
 
 // ── the team port (r38, data-model.md §9, FR-035; implemented in packages/cli from packages/team's own

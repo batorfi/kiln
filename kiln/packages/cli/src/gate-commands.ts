@@ -2,7 +2,7 @@
 // command is one request to the owner and one JSON line out. Exit codes: 0 any ANSWERED request (a refusal is an answer), 2 usage, 3 the owner cannot be reached, 4 outcome unknown (retry the same key).
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
 import { readFileSync, readdirSync } from "node:fs";
-import { extname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -21,6 +21,10 @@ import { realRoadmapPort } from "./roadmap-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
+import { makeRealBaselinePort } from "./baseline-port.ts";
+import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
+import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
+import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
@@ -368,15 +372,17 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       handle: async (req, res) => {
         const body = await readBody(req, res);
         if (body === undefined) return;
-        const b = body as { rowId?: string; short?: string; deps?: string[]; pinned?: boolean };
+        const b = body as { rowId?: string; short?: string; deps?: string[]; pinned?: boolean; territory?: string[] };
         if (typeof b.rowId !== "string") {
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "rowId is required" }));
           return;
         }
-        const patch: { short?: string; deps?: string[]; pinned?: boolean } = {};
+        const patch: { short?: string; deps?: string[]; pinned?: boolean; territory?: string[] } = {};
         if (b.short !== undefined) patch.short = b.short;
         if (b.deps !== undefined) patch.deps = b.deps;
         if (b.pinned !== undefined) patch.pinned = b.pinned;
+        // r31 (BROWN-3): territory is set through this SAME direct-row-edit endpoint, like short/deps/pinned above.
+        if (b.territory !== undefined) patch.territory = b.territory;
         const outcome = await factory.editRoadmapRow(b.rowId, patch, WEB_OPERATOR);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
@@ -537,7 +543,13 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // discipline every other optional port here documents for itself. The team-space working copy's own path
     // is the SAME fixed, host-dir-relative convention `team-commands.ts`'s own `teamSpacePath` uses.
     const team = readTeamConfig(real.configDir) ? makeRealTeamPort(join(hostDir, "team-space")) : undefined;
-    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team });
+    // r31 (BROWN-2): the repository's own root is `configDir`'s own parent (`kiln.config/` lives at the repo
+    // root, the SAME convention `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already assumes).
+    const baseline = makeRealBaselinePort(dirname(real.configDir));
+    const pullRequest = makeRealPullRequestPort(hostDir, f["factory-id"] ?? "default");
+    const rebase = makeRealRebasePort(hostDir, f["factory-id"] ?? "default");
+    const codeOwners = makeRealCodeOwnersPort(dirname(real.configDir));
+    owner = await startOwner({ store: f.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: realRoadmapPort, wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

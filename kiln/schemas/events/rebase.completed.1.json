@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:rebase.completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "drifted": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "outcome": {
+   "enum": [
+    "clean",
+    "drifted",
+    "conflict"
+   ],
+   "type": "string"
+  },
+  "point": {
+   "enum": [
+    "pre-implementation",
+    "pre-pull-request"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "point",
+  "outcome",
+  "drifted"
+ ],
+ "title": "rebase.completed (version 1)",
+ "type": "object"
+}

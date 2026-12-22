@@ -1,0 +1,50 @@
+// `server/src/rebase-port.ts` (r31, BROWN-8, research.md R4): the REAL `RebaseApi`
+// (`durable/src/types.ts`'s own port), built from `packages/workshop`'s own worktree registry and
+// `rebase.ts` — the SAME "server is allowed to import both durable and workshop" seam
+// `pull-request-port.ts` already uses.
+import type { RebaseApi } from "#durable/types.ts";
+import { WorkshopStore } from "#workshop/store.ts";
+import { rebaseAt } from "#workshop/rebase.ts";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { join } from "node:path";
+
+const run = promisify(execFile);
+
+/** The repository's own current base tip — `origin/HEAD`'s target when a real remote is configured (kept in
+ * sync by whichever remote this worktree's own repo points at), else the local `main`/`master`, whichever
+ * exists; a worktree with neither is a setup error this port surfaces as a thrown rejection, not a silent
+ * no-op (unlike an absent remote, which `hasRealRemote`-gated code elsewhere treats as ordinary). */
+async function baseRefOf(worktreeDir: string): Promise<string> {
+  try {
+    const out = (await run("git", ["symbolic-ref", "refs/remotes/origin/HEAD"], { cwd: worktreeDir })).stdout.trim();
+    if (out) return out.replace(/^refs\/remotes\//, "");
+  } catch {
+    // no real remote, or no origin/HEAD recorded — fall through to a local branch guess
+  }
+  for (const candidate of ["main", "master"]) {
+    try {
+      await run("git", ["rev-parse", "--verify", candidate], { cwd: worktreeDir });
+      return candidate;
+    } catch {
+      // try the next candidate
+    }
+  }
+  throw new Error(`${worktreeDir} has neither origin/HEAD nor a local main/master to rebase onto`);
+}
+
+export function makeRealRebasePort(hostDir: string, factoryId: string): RebaseApi {
+  return {
+    async rebase(_feature, _point) {
+      const store = new WorkshopStore(join(hostDir, "workshop"));
+      try {
+        const worktree = store.getWorktree(factoryId);
+        if (!worktree || worktree.removedAt !== null) return { outcome: "clean" };
+        const baseRef = await baseRefOf(worktree.path);
+        return await rebaseAt(worktree.path, baseRef);
+      } finally {
+        store.close();
+      }
+    },
+  };
+}

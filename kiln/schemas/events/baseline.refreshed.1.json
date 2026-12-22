@@ -1,0 +1,27 @@
+{
+ "$id": "kiln:event:baseline.refreshed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "testsFailing": {
+   "type": "integer"
+  },
+  "testsFlaky": {
+   "type": "integer"
+  },
+  "testsPassing": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "commit",
+  "testsPassing",
+  "testsFailing",
+  "testsFlaky"
+ ],
+ "title": "baseline.refreshed (version 1)",
+ "type": "object"
+}

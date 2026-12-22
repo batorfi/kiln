@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:pull-request.opened/1",
+ "additionalProperties": false,
+ "properties": {
+  "recordRef": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "rowId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "rowId",
+  "recordRef"
+ ],
+ "title": "pull-request.opened (version 1)",
+ "type": "object"
+}

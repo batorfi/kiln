@@ -6,19 +6,29 @@ import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
-import type { WikiFindingDocData } from "../types.ts";
+import type { BaselineDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { feedEvidenceOf } from "../gate/feed-evidence.ts";
 import { moveOptions } from "../gate/options.ts";
 import { collect, fromReader, interimView, readRecord, readRun } from "../record/read.ts";
 import type { Services } from "../services.ts";
 import type { GateId, JSON } from "../types.ts";
+import { parseCodeowners } from "#contracts/codeowners.ts";
 import { charterVersion, designSystemVersion } from "./charter-version.ts";
+import { isPathOutsideTerritory } from "../tasks/territory.ts";
 import type { WalkDoc } from "./doc.ts";
 import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
 
 const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 const roundOf = (gateId: GateId): number => Number(String(gateId).split(":").pop());
+
+// r31 (BROWN-3/BROWN-5, FR-011, research.md §9): the usual shared paths outside every territory by default —
+// lock files, build configuration, CI files, by name.
+const WELL_KNOWN_SHARED_PATHS = [
+  "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+  "pyproject.toml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
+  "tsconfig.json", ".github/workflows/**", ".gitlab-ci.yml", "Jenkinsfile",
+];
 
 interface OpeningFix {
   cap: number;
@@ -298,6 +308,55 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   // r24 T050 (research.md R11): lifted from "Merge gate only" — a feature's growing knowledge story is
   // visible at ANY of its open gates now, not only its last one.
   evidence.addsToKnowledge = await addsToKnowledgeOf(s, feature); // r23 T035 / r24 T050-T053: real, read from the wiki's own raw events
+  // r31 (BROWN-8, research.md R4): the most recent rebase's own outcome, shown at every open gate (BROWN-8's
+  // own text: "drift in touched files shown in the NEXT brief") — read straight from history
+  // (`rebase.completed`, committed by `kiln.rebase` — no live git call here).
+  const lastRebase = [...history].reverse().find((h) => h.type === "rebase.completed");
+  evidence.rebase = (lastRebase ? (lastRebase.data as JSON) : "not yet available") as unknown as JSON;
+  if (g.gateKey === "6-review" || g.gateKey === "7-verification") {
+    // r31 (BROWN-2, data-model.md §3): the CURRENT baseline, shown as evidence — never persisted a second
+    // time here. A known, honest narrowing: nothing in this codebase runs "this feature's own fresh test
+    // suite" as a tracked artifact to diff against the baseline automatically (Verification is judged, not
+    // auto-diffed), so the new-vs-pre-existing-vs-not-provable split BROWN-2 asks for is the verifier's/
+    // reviewer's own judgment, informed by this evidence, rather than a computed classification with nothing
+    // real to compute it from.
+    const baseline = await s.store.snapshot<BaselineDocData>("kiln.baseline", "baseline");
+    evidence.baseline = (baseline ? { commit: baseline.commit ?? null, tests: baseline.tests ?? [], buildWarnings: baseline.buildWarnings ?? [], lintFindings: baseline.lintFindings ?? [], untestedAreas: baseline.untestedAreas ?? [] } : "not yet available") as unknown as JSON;
+  }
+  if (g.gateKey === "4-plan" || g.gateKey === "6-review") {
+    // r31 (BROWN-3, FR-011/FR-014): the feature's own roadmap row territory, shown as evidence — a Work plan
+    // brief names which shared paths a feature needs outside it (FR-011); a Code review brief shows it
+    // alongside the diff the judge already reads elsewhere, so an out-of-territory change is flagged for a
+    // person even though the hard tool-level refusal (`workers/src/conversation.ts`'s `executeOrPause`)
+    // already stops it from landing silently in the first place — this is the SOFT, informational half of
+    // BROWN-3, never a second enforcement point.
+    const row = await s.store.snapshot<{ territory?: string[] }>("kiln.roadmap-row", feature);
+    evidence.territory = (row?.territory ?? null) as unknown as JSON;
+  }
+  if (g.gateKey === "4-plan") {
+    // r31 (BROWN-5, FR-021): the real CODEOWNERS rules, read through the injected `CodeOwnersApi` port
+    // (durable cannot reach scan/profile.ts directly) and parsed by the pure `contracts/src/codeowners.ts`.
+    const lines = s.codeOwners ? await s.codeOwners.rawLines() : null;
+    evidence.codeOwners = (lines ? parseCodeowners(lines.join("\n")) : "not yet available") as unknown as JSON;
+    // r31 (BROWN-3/BROWN-5, FR-011): a well-known, static list of the usual shared paths (lock files, build
+    // config, CI files — research.md's own examples) that fall outside THIS feature's own territory by
+    // default — real, computed from territory, not a live "what the work plan actually names" lookup (no
+    // existing work-plan field captures that yet; left for a follow-up that adds one).
+    const territoryRow = await s.store.snapshot<{ territory?: string[] }>("kiln.roadmap-row", feature);
+    evidence.sharedPaths = WELL_KNOWN_SHARED_PATHS.filter((p) => isPathOutsideTerritory(territoryRow?.territory, p)) as unknown as JSON;
+  }
+  if (g.gateKey === "9-pr") {
+    // r31 (BROWN-5, FR-023/FR-025): the real pull request this feature's own Merge-gate approve opened, read
+    // from the `kiln.pull-request` doc (the real URL, R5: never carried in the event's own data) — the SAME
+    // "a doc for the real data, an event for the fact" split `kiln.baseline`/`baseline.refreshed` already use.
+    // `ciResult`/`requiredReviewers` are an honest "not yet available" — nothing in this codebase ingests real
+    // CI/host-review state yet.
+    const pr = await s.store.snapshot<PullRequestDocData>("kiln.pull-request", feature);
+    evidence.pullRequest = (pr ? { url: pr.url, openedAt: pr.openedAt } : "not yet available") as unknown as JSON;
+    evidence.teammateEdits = (pr && s.pullRequest ? await s.pullRequest.teammateEdits(feature, pr.url) : []) as unknown as JSON;
+    evidence.ciResult = "not yet available";
+    evidence.requiredReviewers = "not yet available";
+  }
 
   const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };
   const options = moveOptions(g);

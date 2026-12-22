@@ -77,6 +77,16 @@ function checkSpecify(): Check {
   return { name: "specify", status: "pass", detail: `${version} (uv ${uv}, python ${python})` };
 }
 
+/** r31 (BROWN-5, research.md R3): the GitHub CLI, used only by `workshop/src/pull-request.ts`'s own
+ * `gh pr create` for a factory with a real git remote configured — `info`, not `fail`, the SAME honest-degrade
+ * discipline `checkOllamaCloudOff` above already uses for a non-blocking prerequisite: a factory with no real
+ * remote never needs it at all (the 2026-12-22 clarification), so its absence never blocks `kiln doctor`. */
+function checkGh(): Check {
+  const version = probeVersion("gh", ["--version"]);
+  if (!version) return { name: "gh", status: "info", detail: "not found — pull-request opening will be unavailable for a factory with a real git remote", fixHint: "install the GitHub CLI: https://cli.github.com" };
+  return { name: "gh", status: "pass", detail: version };
+}
+
 /** FR-010: basic network reachability — shells to the system's own `ping` binary (the SAME precedent
  * `knowledge/src/vault.ts`/`workshop/src/worktree.ts` already use for `git`: a local process invocation, no
  * `node:net`/`node:http` import, no URL literal anywhere in this file), one packet, bounded by
@@ -116,7 +126,7 @@ function recommend(hardwareCheck: Check): Recommendation {
  * installs anything (FR-013) — every `fail`/`info` result only ever names a fix, it never applies one. */
 export function measureMachine(opts: { localOnly?: boolean } = {}): MachineReport {
   const hardware = checkHardware();
-  const checks: Check[] = [hardware, checkOllama(), checkGit(), checkNode(), checkSpecify(), checkNetwork()];
+  const checks: Check[] = [hardware, checkOllama(), checkGit(), checkNode(), checkSpecify(), checkNetwork(), checkGh()];
   if (opts.localOnly !== false) checks.push(checkOllamaCloudOff());
   return { checks, recommendation: recommend(hardware) };
 }

@@ -18,6 +18,11 @@ export interface UnitSpec {
   workspace?: string;
   /** r16: explicit, recorded references the real conversation is told about — never raw text (FR-002). Optional; defaults to none. */
   inputs?: string[];
+  /** r31 (BROWN-3, data-model.md §1, research.md R1): the feature's own roadmap row's current territory —
+   * threaded in as plain data by whoever created the task (`walk/walk.ts`'s own unit-creation point, read
+   * ONCE from `kiln.roadmap-row` at that moment), the SAME "cross the durable/workers boundary as data, never
+   * a direct call" discipline `roleVersion` below already follows. Absent means unrestricted (FR-015). */
+  territory?: string[];
   /** r17 T051 (research R13/R20): the resolved `agents/<role>.md` version this unit's role binding was
    * created with — threaded in as plain data by whoever created the task (today, `walk/walk.ts`'s own
    * `script.real.roles[name].roleVersion`, resolved against `#workers/config-roster.ts`'s real tree; `durable`

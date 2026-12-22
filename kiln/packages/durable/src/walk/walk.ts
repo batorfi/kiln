@@ -18,7 +18,7 @@ import { appendUnitEvent } from "../record/unit-events.ts";
 import { pairOf } from "../record/refs.ts";
 import type { Services } from "../services.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
-import type { Admit, JSON, TaskId } from "../types.ts";
+import type { Admit, JSON, RoadmapRowDocData, TaskId } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
 import { proposeFlow } from "./flow-proposal.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
@@ -109,7 +109,12 @@ export async function admission(s: Services, task: Task<Extract<WalkCheckpoint, 
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
     wd.openGateId = null;
-    if (kind === "approve") return { status: "running", checkpoint: { phase: "pin", admission: { gateId, key: rec.key, decidedBy, admit: admit ?? {} } } };
+    if (kind === "approve") {
+      // r31 (BROWN-2, research.md R2): gate0's own approve refreshes the baseline, in the SAME commit — the
+      // SAME "a task created alongside the decision that needs it" pattern `kiln.archive` already follows below.
+      await tx.createTask("kiln.baseline-refresh", { feature } as never, { kind: "factory" });
+      return { status: "running", checkpoint: { phase: "pin", admission: { gateId, key: rec.key, decidedBy, admit: admit ?? {} } } };
+    }
     if (kind === "reject") {
       wd.status = "not-admitted";
       const ended = await appendEvent(tx, { type: "walk.not-admitted", subject: feature, at: s.now(), actor: decidedBy, cause: rec.key, data: { gate: "gate0", round, ...pairOf("note", { kind: "move", gateId }, note) } });
@@ -243,11 +248,16 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   const realBinding = real?.roles[role];
   await run.commit(async (tx) => {
     const label = `${role}:${w.cursor}:${round}`;
+    // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
+    // feature's own id (the established convention: a feature's name is the roadmap row it was admitted
+    // from) — and threaded in as plain data (`UnitSpec.territory`), never a live lookup inside `unit.ts`'s
+    // own hot path.
+    const territory = realBinding ? (await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", task.input.feature, {})).territory : undefined;
     const id = await tx.createTask(
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );
@@ -316,6 +326,11 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       const wd = await walkDoc(tx, feature);
       wd.lastVerdict = w.lastVerdict ?? null;
     }
+    // r31 (BROWN-8, research.md R4): rebase at its two defined points, in the SAME commit as this gate's own
+    // opening — drift in the feature's own touched files is shown in the NEXT brief (BROWN-8's own text),
+    // never retroactively in the brief already computed above for THIS round.
+    if (gate === "5-checkpoint") await tx.createTask("kiln.rebase", { feature, point: "pre-implementation" } as never, { kind: "factory" });
+    if (gate === "9-pr") await tx.createTask("kiln.rebase", { feature, point: "pre-pull-request" } as never, { kind: "factory" });
     return { status: "waiting", checkpoint: { phase: "decide", w: { ...w, prelude: [] }, gateId }, on: [opened.taskId] };
   });
 }
@@ -359,6 +374,9 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     }
     if (out.end) {
       wd.status = out.end.status;
+      // r31 (BROWN-5, research.md R3): the Merge gate's own approve, in the SAME commit as the walk's own
+      // end — the SAME "a task created alongside the decision that needs it" pattern as `kiln.archive` below.
+      if (gate === "9-pr" && rec?.move.kind === "approve") await tx.createTask("kiln.pull-request-open", { feature } as never, { kind: "factory" });
       await tx.createTask("kiln.archive", { feature, endSeq } as never, { kind: "factory" }); // the walk has ended: its archive is created in the same commit (a walk that ends has one, and only one that ends does)
       await s.hooks.at("walk.consume-after-write");
       return done({ outcome: out.end.outcome, approved: Object.keys(out.w.approved) });

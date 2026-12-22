@@ -138,6 +138,9 @@ export const EXAMPLES: Record<string, unknown> = {
   "scan.pass-completed": { pass: "inventory", pagesWritten: ["pages/codebase/Codebase overview.md"] },
   "scan.module-written": { module: "packages/scan", label: "measured" },
   "scan.completed": { passesRun: ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"], modulesWritten: 12, durationMs: 1800000 },
+  "baseline.refreshed": { commit: "a1b2c3d4", testsPassing: 120, testsFailing: 2, testsFlaky: 1 },
+  "pull-request.opened": { rowId: "r31", recordRef: "feature/r31" },
+  "rebase.completed": { point: "pre-pull-request", outcome: "drifted", drifted: ["packages/billing/invoice.ts"] },
 };
 /** A well-formed event around `data`, for the validation tests. */
 export function eventOf(type: string, data: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {

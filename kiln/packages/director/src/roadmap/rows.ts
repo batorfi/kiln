@@ -18,6 +18,9 @@ export interface EditRoadmapRowInput {
    * follows), so a later ordinary edit of an adopted row never has to repeat or can never accidentally
    * change where it came from. */
   teamSourceId?: string;
+  /** r31 (BROWN-3, data-model.md §1): gitignore-style glob patterns naming the paths this factory may change —
+   * the SAME direct-edit primitive as `short`/`deps`/`pinned` above, no second mechanism. */
+  territory?: string[];
 }
 
 export interface EditRoadmapRowResult {
@@ -40,6 +43,7 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
     if (patch.short !== undefined) row.short = patch.short;
     if (patch.deps !== undefined) row.deps = patch.deps;
     if (patch.pinned !== undefined) row.pinned = patch.pinned;
+    if (patch.territory !== undefined) row.territory = patch.territory;
     row.lastChangedBy = "person";
 
     const content = canonicalJson({ short: row.short, deps: row.deps, pinned: row.pinned, origin: row.origin });

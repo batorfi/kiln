@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { HealthApi, LaneApi, NeedsApi, PolicyApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BaselineApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, TeamApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -33,6 +33,23 @@ export interface Services {
    * the SAME "absent degrades to never acting" discipline `lane`/`workers`/`needs`/`policy`/`health` already
    * document for themselves. */
   team?: TeamApi;
+  /** r31 (BROWN-2, research.md R2): the baseline-inventory port, injected by whoever composes the factory
+   * (durable cannot import scan). Absent means gate0's own approve never schedules a baseline refresh, the
+   * SAME "absent degrades to never acting" discipline `lane`/`workers`/`needs`/`policy`/`health`/`team`
+   * already document for themselves. */
+  baseline?: BaselineApi;
+  /** r31 (BROWN-5, research.md R3): the pull-request port, injected by whoever composes the factory (durable
+   * cannot import workshop). Absent means the Merge gate's own approve never attempts to open one, the SAME
+   * "absent degrades to never acting" discipline every other optional port above documents for itself. */
+  pullRequest?: PullRequestApi;
+  /** r31 (BROWN-8, research.md R4): the rebase port, injected by whoever composes the factory (durable
+   * cannot import workshop). Absent means neither rebase point ever acts, the SAME "absent degrades to never
+   * acting" discipline every other optional port above documents for itself. */
+  rebase?: RebaseApi;
+  /** r31 (BROWN-5, FR-021, research.md R4): the raw CODEOWNERS text, injected by whoever composes the factory
+   * (durable cannot import scan). Absent means the Work plan brief's own `codeOwners` evidence stays "not yet
+   * available," the SAME discipline every other optional port above documents for itself. */
+  codeOwners?: CodeOwnersApi;
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
   /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly
