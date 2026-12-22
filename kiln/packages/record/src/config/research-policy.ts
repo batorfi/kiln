@@ -73,6 +73,8 @@ export interface SearchSource {
   titleField?: string;
   /** The NAME of the environment variable that holds the key; never the key. */
   credentialEnv?: string;
+  /** The header that carries the key as it is. Default: `Authorization: Bearer <key>`. */
+  credentialHeader?: string;
 }
 export interface ResearchPolicy {
   caps: { minutesPerPersonPerDay?: number; usdPerPersonPerDay?: number };
@@ -112,6 +114,7 @@ export function checkResearchPolicy(r: unknown, fault: PolicyFault): void {
   if (!httpsUrl(s.endpoint)) bad('"search.endpoint" must be an https address without credentials', "(not shown)");
   for (const k of ["query_param", "results", "url_field"]) if (!filled(s[k])) bad(`"search.${k}" must be a non-empty string`, s[k]);
   if (s.title_field !== undefined && !filled(s.title_field)) bad('"search.title_field" must be a non-empty string', s.title_field);
+  if (s.credential_header !== undefined && !(typeof s.credential_header === "string" && /^(authorization|x-[a-z0-9-]+)$/i.test(s.credential_header))) bad('"search.credential_header" must be "authorization" or a name that begins with "x-"', s.credential_header);
   // the value itself is never repeated: it may be the key someone pasted by mistake
   if (s.credentials !== undefined && !(typeof s.credentials === "string" && ENV_REF.test(s.credentials))) bad('"search.credentials" must be a reference such as "env:SEARCH_KEY", never the key itself', "(not shown)");
 }
@@ -126,7 +129,7 @@ export function researchPolicy(parsed: ParsedConfig): ResearchPolicy {
   return {
     caps: { ...(positive(caps.minutes_per_person_per_day) ? { minutesPerPersonPerDay: caps.minutes_per_person_per_day } : {}), ...(positive(caps.usd_per_person_per_day) ? { usdPerPersonPerDay: caps.usd_per_person_per_day } : {}) },
     limits: { maxPages: positive(limits.max_pages) ? limits.max_pages : 10, linkDepth: typeof limits.link_depth === "number" && limits.link_depth >= 0 ? limits.link_depth : 1 },
-    ...(usable ? { search: { endpoint: s.endpoint as string, queryParam: s.query_param as string, results: s.results as string, urlField: s.url_field as string, ...(filled(s.title_field) ? { titleField: s.title_field } : {}), ...(env ? { credentialEnv: env } : {}) } } : {}),
+    ...(usable ? { search: { endpoint: s.endpoint as string, queryParam: s.query_param as string, results: s.results as string, urlField: s.url_field as string, ...(filled(s.title_field) ? { titleField: s.title_field } : {}), ...(env ? { credentialEnv: env } : {}), ...(env && typeof s.credential_header === "string" ? { credentialHeader: s.credential_header.toLowerCase() } : {}) } } : {}),
     reviewAfterDays: { exploratory: positive(review.exploratory) ? review.exploratory : 30, validated: positive(review.validated) ? review.validated : 180 },
   };
 }

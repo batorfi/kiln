@@ -29,6 +29,10 @@ export function sessionEvents(store: BenchStore, session: Session, what: Session
 export function researchRequested(workshopLog: string, session: Session, by: string, now?: () => number): void {
   appendWorkshopEvent(workshopLog, { type: "bench.research-requested", subject: `bench:${session.id}`, actor: actorFor(by), data: { sessionId: session.id, factory: session.factoryId } }, now);
 }
+/** Before each request to the web: which host, and what allowed it. Never the address: it can say what someone is looking for. */
+export function webContacted(workshopLog: string, by: { sessionId: string } | { noteId: string }, host: string, policy: string, now?: () => number): void {
+  appendWorkshopEvent(workshopLog, { type: "bench.web-read", subject: "sessionId" in by ? `bench:${by.sessionId}` : `note:${by.noteId}`, actor: "system", data: { ...by, host, policy } }, now);
+}
 /** FR-011, FR-041: every model reply at the bench, in the record the factory's budgets are already counted from. */
 export function modelUsed(workshopLog: string, session: Session, role: string, u: TurnUsage, now?: () => number): void {
   appendWorkshopEvent(workshopLog, {

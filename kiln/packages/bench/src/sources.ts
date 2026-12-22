@@ -8,6 +8,7 @@ import { describePageLabels, readPageLabels } from "#record/config/page-labels.t
 import { git, gitOrNull } from "./local-commands.ts";
 import { bodyOf, type Notebook } from "./notebook.ts";
 import { checkNotes } from "./promote.ts";
+import { makeWeb, type WebDeps } from "./web-access.ts";
 import type { BenchStore, PlanContent } from "./store.ts";
 
 export const PAGE_CHARS = 6000;
@@ -34,9 +35,11 @@ export interface SourceDeps {
   vaults: Partial<Record<"factory" | "workshop", string>>;
   /** `.gitignore` and `.kilnignore`. */
   isExcluded(path: string): boolean;
+  /** Absent: this caller cannot read the web at all. */
+  web?: WebDeps;
 }
 type Scope = "code" | "factory" | "workshop" | "notes";
-interface Doc { type: string; text: string; commit?: string; restricted?: boolean; about?: string }
+interface Doc { type: string; text: string; commit?: string; restricted?: boolean; about?: string; url?: string; readAs?: string }
 
 /** The code files a plan covers: in its commit, matching its paths, not excluded. Links and submodules are not files. */
 export function planFiles(d: Pick<SourceDeps, "repoPath" | "isExcluded">, plan: Pick<PlanContent, "commit" | "codePaths">): string[] {
@@ -49,6 +52,7 @@ export function planFiles(d: Pick<SourceDeps, "repoPath" | "isExcluded">, plan: 
 }
 
 export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent): SourceReader {
+  const web = d.web ? makeWeb({ ...d.web, store: d.store }, sessionId, plan) : undefined;
   let files: Set<string> | undefined;
   const codeFiles = (): Set<string> => (files ??= new Set(planFiles(d, plan)));
   const vaultOf = (scope: "factory" | "workshop"): string => {
@@ -95,10 +99,15 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
       }
       return { type: "note", text: body, restricted: note.restricted };
     }
+    if (kind === "web") {
+      const page = web?.page(name);
+      if (!page) throw new SourceError(`${ref} has not been read: use read-web with its address`);
+      return { type: "web", text: page.text, url: page.finalAddress, about: page.title.slice(0, 150) };
+    }
     throw new SourceError(`"${ref}" is not a name from list-sources`);
   }
 
-  const run = async (tool: string, a: Record<string, unknown>): Promise<string> => {
+  const run = async (tool: string, a: Record<string, unknown>, signal: AbortSignal): Promise<string> => {
     if (tool === "list-sources") {
       const found = names(a.scope as Scope).filter((n) => typeof a.prefix !== "string" || n.startsWith(a.prefix) || n.slice(n.indexOf(":") + 1).startsWith(a.prefix));
       if (found.length === 0) return `nothing here${a.prefix ? " begins with that" : ""}`;
@@ -136,18 +145,23 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
       const page = a.page === undefined ? 1 : Number(a.page);
       if (!Number.isInteger(page) || page < 1 || page > parts.length) throw new SourceError(`${ref} has ${parts.length} page${parts.length === 1 ? "" : "s"}`);
       const { text, first, last } = parts[page - 1];
-      const row = d.store.addSource({ sessionId, type: doc.type, ref: `${ref}, lines ${first}-${last}`, commit: doc.commit, text, restricted: doc.restricted });
-      const n = d.store.numberedSources(sessionId).findIndex((s) => s.id === row.id) + 1;
+      const row = d.store.addSource({ sessionId, type: doc.type, ref: `${ref}, lines ${first}-${last}`, commit: doc.commit, url: doc.url, text, restricted: doc.restricted });
+      const n = d.store.numberedSources(sessionId).findIndex((s) => s.ref === row.ref && s.digest === row.digest) + 1;
       return `[S${n}] ${ref}, lines ${first}-${last}${parts.length > 1 ? `, page ${page} of ${parts.length}` : ""}${doc.about ? ` (${doc.about})` : ""}\n<material>\n${text.replaceAll("</material", "<\\/material")}\n</material>`;
     }
-    throw new SourceError("the web is not part of this plan");
+    if (tool !== "read-web") throw new SourceError("there is no such tool");
+    if (!web || !plan.web.allowed) throw new SourceError("the web is not part of this plan");
+    if (typeof a.url === "string" && a.url !== "") return run("read-source", { ref: `web:${(await web.read(a.url, signal)).id}` }, signal);
+    if (typeof a.query === "string") return `${await web.search(a.query, signal)}\n(read-web an address before you cite it)`;
+    throw new SourceError("give an address or search words");
   };
   return {
-    async call(tool, args) {
+    async call(tool, args, signal) {
       try {
-        return { content: await run(tool, args), isError: false };
+        return { content: await run(tool, args, signal), isError: false };
       } catch (e) {
-        const known = e instanceof SourceError || ["NotebookError", "PromotionError"].includes((e as Error).name);
+        if (signal.aborted) throw e; // stopped by its owner or a restart: not something the source refused
+        const known = e instanceof SourceError || ["NotebookError", "PromotionError", "WebError"].includes((e as Error).name);
         const why = known ? (e as Error).message : "it could not be read";
         d.store.addRefusal(sessionId, `${tool} ${String(args.ref ?? args.url ?? args.query ?? args.scope ?? "")}`.trim(), why);
         return { content: `${tool}: ${why}`, isError: true };

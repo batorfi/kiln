@@ -56,7 +56,7 @@ export interface DraftParts {
   refused: { what: string; why: string }[];
   incomplete?: string;
 }
-const nameOf = (s: SourceRow): string => `${s.url ?? s.ref}${s.commit ? `, at ${s.commit.slice(0, 12)}` : ""}${s.url ? `, read ${new Date(s.readAt).toISOString().slice(0, 10)}` : ""}`;
+const nameOf = (s: SourceRow): string => `${s.url ?? s.ref}${s.commit ? `, at ${s.commit.slice(0, 12)}` : ""}${s.url ? `, read ${new Date(s.readAt).toISOString().slice(0, 10)}, copy: bench/web/${/^web:(w-[0-9a-f]+)/.exec(s.ref)?.[1] ?? "?"}.txt` : ""}`;
 
 export function renderDraft(p: DraftParts): string {
   const out = [`# ${p.question.replace(/\s+/g, " ").trim()}`, ""];

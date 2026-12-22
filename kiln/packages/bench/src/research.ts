@@ -50,7 +50,7 @@ function brief(store: BenchStore, session: Session, plan: Plan, progress: { answ
     ...plan.vaults.map((v) => `"${v}": the ${v}'s knowledge pages`),
     ...(plan.noteIds.length > 0 ? [`"notes": ${plan.noteIds.map((n) => `note:${n}`).join(", ")}`] : []),
   ];
-  parts.push(`You can read these scopes, and nothing else:\n${scopes.map((s) => `- ${s}`).join("\n")}\nThe web is not part of this plan.`);
+  parts.push(`You can read these scopes, and nothing else:\n${scopes.map((s) => `- ${s}`).join("\n")}\n${webBrief(plan)}`);
   if (session.parentId) {
     const read = store.numberedSources(session.parentId);
     const earlier: string[] = [];
@@ -60,6 +60,13 @@ function brief(store: BenchStore, session: Session, plan: Plan, progress: { answ
   if (progress.reads >= LATE) parts.push("You have read enough for one session. Answer now with what you have, and list what is missing under notFound.");
   if (progress.answers > 0) parts.push("Your last answer was not in the agreed form. Answer again: only the JSON object, with nothing before or after it.");
   return parts.join("\n\n");
+}
+function webBrief({ web }: Plan): string {
+  if (!web.allowed) return "The web is not part of this plan.";
+  return [
+    `You can also read up to ${web.maxPages} web pages with read-web: ${[...(web.addresses.length > 0 ? ["the addresses below"] : []), ...(web.linkDepth > 0 ? ["links in pages you have read, exactly as they stand there"] : []), ...(web.searchHost ? ["results of a search (read-web with a query)"] : [])].join("; ")}.`,
+    ...web.addresses.map((a) => `- ${a}`),
+  ].join("\n");
 }
 const findings = (a: Answer | null): string => (a?.findings.length ? a.findings.map((f) => `- ${f.text} ${f.sources.map((n) => `[S${n}]`).join(" ") || "(no source)"}`).join("\n") : "- nothing was found");
 /** The checked answer of an ended session, from its saved rounds. */

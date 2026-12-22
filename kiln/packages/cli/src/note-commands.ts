@@ -5,24 +5,26 @@ import { dirname, join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { publishFiles } from "#team/git.ts";
-import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice } from "#bench/capture.ts";
+import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
-import { noteCaptured, notePromotedToTeam } from "#bench/events.ts";
+import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
 import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier, type Tiers } from "#bench/promote.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
+import { readConfig } from "#record/config/read.ts";
+import { webPolicyFor } from "#record/config/research-policy.ts";
 import { Usage, withFactory, type Client } from "./bench-client.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
-       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --item <page|brief|finding|verdict>:<id> [--store <dir>])
+       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict>:<id> [--store <dir>])
        kiln note add                                  keeps what is piped in
        kiln note list | show <note> | clear <note>    clear: a flagged text is not a secret
        kiln note promote <note>... --to <workshop|factory|team> --store <dir>
        kiln note promote (--show | --confirm | --cancel) <promotion> [--store <dir>]
        kiln note settings [--folder <path>] [--remote-keeper on|off] [--suggestions on|off] [--transcriber <command>]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "code", "voice", "item", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "by", "host-dir", "config-dir"];
 const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
 
 export async function noteCommand(args: string[]): Promise<number> {
@@ -58,7 +60,7 @@ type Say = (text: string, data: unknown) => void;
 const id = (words: string[]): string => { if (words.length !== 1) throw new Usage("name one note (to keep a text that begins with this word, put it in quotes after: kiln note add --text)"); return words[0]; };
 
 async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: string[], say: Say): Promise<number> {
-  const kinds = ["text", "file", "code", "voice", "item"].filter((k) => a.has(k));
+  const kinds = ["text", "file", "code", "voice", "item", "web"].filter((k) => a.has(k));
   if (kinds.length > (text === null ? 1 : 0)) throw new Usage(text === null ? "keep one thing at a time" : `use "kiln note add --${kinds[0]} …"`);
   if (text === null && rest.length > 0) throw new Usage(`"${rest[0]}" was not expected`);
   const { notebook } = desk;
@@ -70,7 +72,15 @@ async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: stri
   else if (kinds[0] === "file") note = captureFile(notebook, value!);
   else if (kinds[0] === "code") note = captureCode(notebook, value!);
   else if (kinds[0] === "item") note = await captureItem(notebook, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
-  else if (kinds[0] === "voice") {
+  else if (kinds[0] === "web") {
+    // whose policy? the factory named, or the only one there is
+    const configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;
+    const parsed = readConfig(configDir);
+    const factory = a.one("factory") ?? (parsed.factories.size === 1 ? [...parsed.factories.keys()][0] : undefined);
+    if (factory === undefined && parsed.factories.size > 1) throw new Usage(`whose policy applies? name one with --factory: ${[...parsed.factories.keys()].join(", ")}`);
+    const policy = webPolicyFor(parsed, factory ?? "default");
+    note = await captureWeb(notebook, value!, policy, (noteId, host) => webContacted(desk.workshopLog, { noteId }, host, policy.policy));
+  } else if (kinds[0] === "voice") {
     const v = captureVoice(notebook, desk.store, value!);
     note = v.note;
     if (v.notTranscribed) warning = `the recording is kept, but not as text: ${v.notTranscribed}`;

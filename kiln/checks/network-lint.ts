@@ -47,7 +47,7 @@ const NET_ALIAS = /(?<![\w$.])fetch\b(?!\s*[(:=])|\b(?:globalThis|window)\s*\.\s
 /** Computed property access on the global object: `globalThis["fe" + "tch"]` (split out of the first program's alias rule so it fails by its own name). */
 const NET_COMPUTED_ACCESS = /\b(?:globalThis|window)\s*(?:as\s+[\w.<>]+\s*)?\)?\s*\[/;
 /** Network/process modules — bare OR `node:`-prefixed (the oldest scan let every `node:` specifier through). */
-const NET_MODULE = /^(?:node:)?(?:http|https|http2|net|tls|dns|dgram|child_process)$/;
+const NET_MODULE = /^(?:node:)?(?:http|https|http2|net|tls|dns(?:\/promises)?|dgram|child_process)$/;
 /** An absolute URL literal, to check its host against loopback. */
 const URL_LITERAL = /["'`]((?:https?|wss?):\/\/(\[[^\]]+\]|[^/"'`:?#\s$]+|\$\{[^}]*\})(?::\d+)?[^"'`\s]*)["'`]/g; // host: `[::1]` | name/IPv4 | `${…}`
 /** Specifiers that are not third-party packages: relative, absolute, `node:` builtins, and this package's own `#…` imports map. */
@@ -158,7 +158,10 @@ export function zeroNetworkScan(dirs: string[], okDetail: string, allowlist: rea
 }
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface NetworkAllowlist { schema: 1; entries: { path: string; reason: string; loopbackOnly: true }[] }
+export interface NetworkAllowlist { schema: 1; entries: (LoopbackEntry | PolicyEntry)[] }
+export interface LoopbackEntry { path: string; reason: string; loopbackOnly: true }
+/** r34: a file that may reach other machines, and only because a policy a person writes says so. It names that setting and the test that proves it stays within it. */
+export interface PolicyEntry { path: string; reason: string; egress: "policy"; policy: string; test: string }
 export interface NetworkOptions {
   /** The kiln/ directory to scan (default: this one). Tests pass a temporary tree. */
   kilnDir?: string;
@@ -270,7 +273,13 @@ export function checkNetwork(opts: NetworkOptions = {}): CheckResult {
     if (typeof e.path !== "string" || !e.path.includes("/")) bad("allowlist-bare-name", `allowlist entry "${String(e.path)}" is a bare name; entries are paths relative to kiln/ (a same-named file elsewhere must not inherit the exemption)`);
     else if (!existsSync(join(kilnDir, e.path)) || !statSync(join(kilnDir, e.path)).isFile()) bad("allowlist-missing-file", `allowlist entry "${e.path}" names a file that does not exist`);
     else if (!scannedSet.has(e.path)) bad("allowlist-missing-file", `allowlist entry "${e.path}" is not a scanned source file (scan roots: packages/*, checks/ — recursively, tests excluded)`);
-    else if (e.loopbackOnly !== true) bad("network-allowlist-invalid", `allowlist entry "${e.path}" must declare loopbackOnly: true`);
+    else if ("egress" in e) {
+      const testFile = typeof e.test === "string" && isTestFile(e.test) && !e.test.split("/").includes("..") && existsSync(join(kilnDir, e.test));
+      if (e.egress !== "policy" || "loopbackOnly" in e) bad("network-allowlist-invalid", `allowlist entry "${e.path}" must declare either loopbackOnly: true or egress: "policy", not both`);
+      else if (typeof e.policy !== "string" || !/^[a-z-]+\/\S+: \S+$/.test(e.policy)) bad("network-allowlist-invalid", `allowlist entry "${e.path}" must name the setting that allows it, as "<file>: <key>"`);
+      else if (!testFile) bad("network-allowlist-invalid", `allowlist entry "${e.path}" must name an existing test file that proves it stays within that policy`);
+      else keys.push(e.path);
+    } else if (e.loopbackOnly !== true) bad("network-allowlist-invalid", `allowlist entry "${e.path}" must declare loopbackOnly: true`);
     else keys.push(e.path);
   }
 

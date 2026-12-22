@@ -1,4 +1,4 @@
-// r34 T019 (FR-003…FR-008): capture — one deliberate act, one note, exactly as given. No questions, no model, no running factory. A web page is captured by web.ts (it needs policy).
+// r34 T019 (FR-003…FR-008): capture — one deliberate act, one note, exactly as given. No questions, no model, no running factory. A web page needs a policy that allows it.
 //
 // The source of a note is an open text value: a later row adds its own (the Feed's "keep as a note", a browser) by calling `Notebook.add` with another name.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -9,7 +9,9 @@ import { pageIsRestricted } from "#knowledge/lint.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { gitOrNull, runLocal, splitCommand } from "./local-commands.ts";
 import type { Notebook } from "./notebook.ts";
-import type { BenchStore, Note } from "./store.ts";
+import { hostAllowed, type WebPolicy } from "#record/config/research-policy.ts";
+import { newId, type BenchStore, type Note } from "./store.ts";
+import { readPage, type WebOptions } from "./web.ts";
 
 export class CaptureError extends Error { override name = "CaptureError"; }
 
@@ -70,6 +72,15 @@ export function captureCode(notebook: Notebook, where: string): Note {
     source: "code", text: pick(text),
     fields: { file, lines: `${first}-${last}`, ...(commit ? { commit } : {}), ...(commit && committed !== null && pick(committed) === pick(text) ? {} : { uncommitted: "true" }) },
   });
+}
+
+/** One page, under the same policy as research. `contact` is told the note's identifier and each host before it is asked. */
+export async function captureWeb(notebook: Notebook, address: string, policy: WebPolicy, contact: (noteId: string, host: string) => void, net: Pick<WebOptions, "resolve" | "dial"> = {}): Promise<Note> {
+  if (!policy.allow) throw new CaptureError(`reading the web is not allowed (${policy.policy}); nothing was requested`);
+  const id = newId("n");
+  const page = await readPage(address, { ...net, allowed: (h) => hostAllowed(policy.hosts, h), contact: (host) => contact(id, host) });
+  if (page.text.trim() === "") throw new CaptureError("the page has no text");
+  return notebook.add({ id, source: "web", text: `${page.title ? `# ${page.title}\n\n` : ""}${page.text}\n`, fields: { address: page.address, read: new Date().toISOString() } });
 }
 
 export interface VoiceResult { note: Note; notTranscribed?: string }

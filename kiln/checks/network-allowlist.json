@@ -110,6 +110,13 @@
       "path": "packages/bench/src/local-commands.ts",
       "reason": "r34 (BENCH-1/2, research.md R9): the bench's one seam to other programs on this machine, always without a shell — the system's own `git` (init/add/commit in KILN's own notebook folder, read-only rev-parse/show for a code excerpt's commit; no remote is ever named), and the transcriber program the person sets themselves for voice memos, given one local file. No npm dependency, no URL constructed here. KILN cannot prove that a program the person chose stays offline; `kiln note settings` says so.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/web.ts",
+      "reason": "r34 (BENCH-4, research.md R6): the only file that reads the public web, for research and for keeping a page as a note. Off unless a factory's own policy allows it and never for a local-only factory; only addresses a confirmed plan covers; every address checked and pinned before it is connected to; private and local ranges refused, also after redirects.",
+      "egress": "policy",
+      "policy": "factories/<name>.yaml: egress.web",
+      "test": "packages/bench/tests/web.test.ts"
     }
   ]
 }

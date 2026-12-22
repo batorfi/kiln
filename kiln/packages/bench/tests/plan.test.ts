@@ -6,7 +6,7 @@ import { capReached } from "#bench/caps.ts";
 import { askQuestion, describePlan, editPlan, followUp, showPlan, type PlanDeps } from "#bench/plan.ts";
 import { repository, withDesk, write, type Desk } from "./support/notes.ts";
 
-const deps = (d: Desk, over: Partial<PlanDeps> = {}): PlanDeps => ({ store: d.store, notebook: d.notebook, repoPath: join(d.root, "repo"), vaults: {}, isExcluded: () => false, model: { model: "m", locality: "local" }, web: { allow: false, hosts: [], policy: "profile: local-only" }, ...over });
+const deps = (d: Desk, over: Partial<PlanDeps> = {}): PlanDeps => ({ store: d.store, notebook: d.notebook, repoPath: join(d.root, "repo"), vaults: {}, isExcluded: () => false, model: { model: "m", locality: "local" }, web: { allow: false, hosts: [], policy: "profile: local-only" }, research: { limits: { maxPages: 10, linkDepth: 1 } }, ...over });
 const none = { noteIds: [], codePaths: [] };
 const setUp = (d: Desk): string => repository(join(d.root, "repo"), { "src/a.ts": "a\n", "docs/b.md": "b\n" });
 const complete = (d: Desk, id: string): void => { const p = d.store.plan(d.store.session(id)!.planId!)!; d.store.confirmPlan(id, p.digest); for (const s of ["waiting", "running", "complete"] as const) d.store.setState(id, s); };

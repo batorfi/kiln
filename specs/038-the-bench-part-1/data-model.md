@@ -9,6 +9,7 @@
 | `plan` | `id, sessionId, commit, codePaths[], vaults[], noteIds[], web{allowed, addresses[], hosts[], maxPages, linkDepth, searchHost?}, role, model, locality, estimate{minutes?, usd?}, leaves[], confirmedAt?, digest` | not changeable once confirmed; an edit makes a new plan |
 | `round` | `sessionId, n, checkpoint, usage` | unique on `(sessionId, n)`; written before the task commit |
 | `source` | `id, sessionId, type, ref, commit?, url?, readAt, digest, text, restricted` | one row for each page of a thing actually read |
+| `webpage` | `id, sessionId, address, finalAddress, depth, title, text, links, refused?, readAt` | one row for each address asked for, and each search; asked for once. Copies are in `bench/web/<id>.txt` (text) and `.original` (as received) |
 | `refusal` | `sessionId, what, why` | what was asked for and not given; listed in the draft |
 | `suggestion` | `id, type, noteIds[], target?, text, key, state` | `state`: `open`, `accepted`, `dismissed`; unique on `key` |
 | `promotion` | `id, noteIds[], tier, factoryId?, takeaways, origins[], state, pages[], commit?` | `state`: `drafting`, `awaiting-confirmation`, `writing`, `done`, `cancelled`, `refused` |
@@ -78,7 +79,7 @@ web: { allow: true }
 # policies/research.yaml — every key optional
 caps: { minutes_per_person_per_day: 120, usd_per_person_per_day: 5 }
 limits: { max_pages: 10, link_depth: 1 }
-search: { endpoint: "https://…", query_param: q, results: "items", url_field: url, title_field: title, credentials: "env:SEARCH_KEY" }
+search: { endpoint: "https://…", query_param: q, results: "items", url_field: url, title_field: title, credentials: "env:SEARCH_KEY" }   # credential_header: x-… for a service that does not take "Authorization: Bearer"
 review_after_days: { exploratory: 30, validated: 180 }
 ```
 
@@ -89,7 +90,7 @@ review_after_days: { exploratory: 30, validated: 180 }
 | `bench.note-captured` | `noteId, source` | workshop |
 | `bench.research-requested` | `sessionId, factory` | workshop |
 | `bench.research-confirmed` | `sessionId, role, model, locality, web` | factory |
-| `bench.web-read` | `sessionId, host, policy` | factory |
+| `bench.web-read` | `sessionId, host, policy` | workshop, before each request |
 | `bench.research-completed` | `sessionId, minutes, usd, sources` (a count) | factory |
 | `bench.research-stopped` | `sessionId, stopCode` | factory |
 | `bench.note-promoted` | `promotionId, tier, pages, origins` | factory, or workshop for the team tier |

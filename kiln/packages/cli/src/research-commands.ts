@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import type { BenchAbout } from "#durable/types.ts";
 import { readConfig } from "#record/config/read.ts";
-import { webPolicyFor } from "#record/config/research-policy.ts";
+import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { researchRequested } from "#bench/events.ts";
 import { askQuestion, describePlan, editPlan, followUp, showPlan, type PlanDeps, type PlanView, type PlanWishes } from "#bench/plan.ts";
@@ -15,15 +15,15 @@ import { Usage, withFactory } from "./bench-client.ts";
 import { benchModelFor, benchVaults, excluder } from "./bench-port.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
-const USAGE = `usage: kiln research "question" --store <dir> [--note <id>]... [--path <file, folder or pattern>]... [--no-web]
-       kiln research plan <id> --store <dir> [--note <id>]... [--path <pattern>]... [--no-web]    shows it; with options, changes it
+const USAGE = `usage: kiln research "question" --store <dir> [--note <id>]... [--path <file, folder or pattern>]... [--web <address>]... [--no-web]
+       kiln research plan <id> --store <dir> [--note <id>]... [--path <pattern>]... [--web <address>]... [--no-web]    shows it; with options, changes it
        kiln research confirm <id> --store <dir> [--digest <digest>] [--wait]
        kiln research cancel <id> --store <dir>
        kiln research status [<id>] [--store <dir>]
        kiln research show <id>
-       kiln research follow-up <id> "question" --store <dir> [--note <id>]... [--path <pattern>]... [--wait]
+       kiln research follow-up <id> "question" --store <dir> [--note <id>]... [--path <pattern>]... [--web <address>]... [--wait]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["store", "note", "path", "digest", "by", "host-dir", "config-dir"];
+const VALUES = ["store", "note", "path", "web", "digest", "by", "host-dir", "config-dir"];
 const SUBS = ["plan", "confirm", "cancel", "status", "show", "follow-up"];
 const ENDED = ["complete", "stopped", "cancelled"];
 type Say = (text: string, data: unknown) => void;
@@ -57,10 +57,10 @@ export async function researchCommand(args: string[]): Promise<number> {
   }
 }
 
-const wishes = (a: BenchArgs): PlanWishes => ({ noteIds: a.all("note"), codePaths: a.all("path"), noWeb: a.has("no-web") });
+const wishes = (a: BenchArgs): PlanWishes => ({ noteIds: a.all("note"), codePaths: a.all("path"), addresses: a.all("web"), noWeb: a.has("no-web") });
 async function depsFor(desk: Desk, about: BenchAbout): Promise<PlanDeps> {
   const parsed = readConfig(about.configDir);
-  return { ...desk, repoPath: about.repoPath, vaults: about.vaults, isExcluded: await excluder(about.repoPath), model: benchModelFor(parsed, about.factoryId, "researcher"), web: webPolicyFor(parsed, about.factoryId) };
+  return { ...desk, repoPath: about.repoPath, vaults: about.vaults, isExcluded: await excluder(about.repoPath), model: benchModelFor(parsed, about.factoryId, "researcher"), web: webPolicyFor(parsed, about.factoryId), research: researchPolicy(parsed) };
 }
 function sayPlan(say: Say, a: BenchArgs, id: string, v: PlanView, next: string): void {
   say(`${id}\n\n${describePlan(v)}\n\n${next}`, { id, digest: v.plan.digest, files: v.files, web: v.webNote, plan: v.plan });
@@ -78,10 +78,10 @@ const ask = (desk: Desk, a: BenchArgs, question: string, say: Say): Promise<numb
 const plan = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =>
   withFactory(a, desk, async (_c, about) => {
     const d = await depsFor(desk, about);
-    const change = a.has("note") || a.has("path") || a.has("no-web");
+    const change = a.has("note") || a.has("path") || a.has("web") || a.has("no-web");
     const before = desk.store.session(id)?.planId ? desk.store.plan(desk.store.session(id)!.planId!) : undefined;
     // what is not named again stays as it is
-    const v = change ? editPlan(d, id, { noteIds: a.has("note") ? a.all("note") : (before?.noteIds ?? []), codePaths: a.has("path") ? a.all("path") : (before?.codePaths ?? []), noWeb: a.has("no-web") }) : showPlan(d, id);
+    const v = change ? editPlan(d, id, { noteIds: a.has("note") ? a.all("note") : (before?.noteIds ?? []), codePaths: a.has("path") ? a.all("path") : (before?.codePaths ?? []), addresses: a.has("web") ? a.all("web") : (before?.web.addresses ?? []), noWeb: a.has("no-web") }) : showPlan(d, id);
     sayPlan(say, a, id, v, v.plan.confirmedAt ? "It is confirmed." : toConfirm(a, id, v));
     return 0;
   });
@@ -96,7 +96,7 @@ const confirm = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number
       return 1;
     }
     if (d.model.model !== v.plan.model || d.model.locality !== v.plan.locality) {
-      const now = editPlan(d, id, { noteIds: v.plan.noteIds, codePaths: v.plan.codePaths });
+      const now = editPlan(d, id, { noteIds: v.plan.noteIds, codePaths: v.plan.codePaths, addresses: v.plan.web.addresses, noWeb: !v.plan.web.allowed });
       sayPlan(say, a, id, now, `The model changed since you were shown this plan. This is it now.\n${toConfirm(a, id, now)}`);
       return 1;
     }

@@ -4,12 +4,13 @@ import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowle
 import { modelLocalityOf } from "#record/config/locality.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import { currentConfig } from "#workers/config-roster.ts";
-import { researchPolicy } from "#record/config/research-policy.ts";
+import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts";
 import { isExcluded, loadIgnoreRules } from "#scan/kilnignore.ts";
 import { capReached } from "#bench/caps.ts";
 import { openDesk } from "#bench/desk.ts";
-import { modelUsed, sessionEvents } from "#bench/events.ts";
+import { modelUsed, sessionEvents, webContacted } from "#bench/events.ts";
 import { researchHandler } from "#bench/research.ts";
+import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
 import { createBench, type BenchModule } from "#bench/session-task.ts";
 
@@ -40,7 +41,7 @@ export const benchVaults = (): { factory: string; workshop: string } => ({ facto
 const DEFAULT_CONTEXT = 8192;
 
 export interface RealBench extends BenchModule { close(): void }
-export async function makeRealBench(o: { hostDir: string; configDir: string; repoPath: string; factoryId: string; vaults?: { factory: string; workshop: string }; config?: () => ParsedConfig }): Promise<RealBench> {
+export async function makeRealBench(o: { hostDir: string; configDir: string; repoPath: string; factoryId: string; vaults?: { factory: string; workshop: string }; config?: () => ParsedConfig; /** Test seams of the web module. */ net?: WebDeps["net"] }): Promise<RealBench> {
   const vaults = o.vaults ?? benchVaults();
   const config = o.config ?? currentConfig;
   const desk = openDesk({ hostDir: o.hostDir, configDir: o.configDir, vaults });
@@ -52,6 +53,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       takeaways: takeawaysHandler({ ...desk, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") }),
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: await excluder(o.repoPath),
+        web: { policy: () => webPolicyFor(config(), o.factoryId), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
         localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
         contextOf: (model) => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; },
       }),

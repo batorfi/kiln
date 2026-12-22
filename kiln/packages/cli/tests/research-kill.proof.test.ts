@@ -22,7 +22,7 @@ for (const point of BENCH_KILL_POINTS) {
       const store = new BenchStore(w.host);
       const notebook = new Notebook(store, { defaultFolders: [join(w.host, "bench-notes")], shared: [] });
       store.setSetting("owner", "zsolt");
-      const v = askQuestion({ store, notebook, repoPath: w.repo, vaults: {}, isExcluded: () => false, model: { model: MODEL, locality: "local" }, web: { allow: false, hosts: [], policy: "p" } }, "q", "alpha", { noteIds: [], codePaths: ["src"] });
+      const v = askQuestion({ store, notebook, repoPath: w.repo, vaults: {}, isExcluded: () => false, model: { model: MODEL, locality: "local" }, web: { allow: false, hosts: [], policy: "p" }, research: { limits: { maxPages: 10, linkDepth: 1 } } }, "q", "alpha", { noteIds: [], codePaths: ["src"] });
       const id = v.session.id;
       store.confirmPlan(id, v.plan.digest);
       try {

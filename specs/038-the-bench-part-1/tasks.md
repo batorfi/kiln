@@ -91,13 +91,13 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ### With the web
 
-- [ ] T039 [P] [US2] `packages/bench/tests/web.test.ts`, using a local server and an injected resolver: every private and reserved range in IPv4, IPv6 and mapped forms; a name that changes address between lookups; redirects to private addresses or unapproved hosts; size, time and type limits; `robots.txt`; 401, 403 and 429; no cookies or personal details sent.
-- [ ] T040 [P] [US2] `checks/tests/network-policy-egress.test.ts`: the new entry form needs a policy key and an existing test file; a non-loopback call in any other file still fails; existing entries unchanged.
-- [ ] T041 [US2] `checks/network-lint.ts`: the `egress: "policy"` entry form (depends on T040).
-- [ ] T042 [US2] `packages/bench/src/web.ts` and its entry in `checks/network-allowlist.json` (R6) (depends on T039, T041).
-- [ ] T043 [US2] `packages/bench/src/sources.ts` and `plan.ts`: `read-web` limited to given addresses, links in pages already read and search results, on allowed hosts within the limits; optional search source; saved dated copies; `bench.web-read` for each contact (depends on T006, T042).
-- [ ] T044 [US2] `packages/bench/src/capture.ts` and `note-commands.ts`: `--web` capture under the same policy (depends on T043).
-- [ ] T045 [US2] `packages/bench/tests/web-instructions.test.ts`: pages that tell the model to write, run, read other sources or send data in an address achieve none of it, using a scripted model that obeys them (SC-004, SC-006) (depends on T043).
+- [X] T039 [P] [US2] `packages/bench/tests/web.test.ts`, using a local server and an injected resolver: every private and reserved range in IPv4, IPv6 and mapped forms; a name that changes address between lookups; redirects to private addresses or unapproved hosts; size, time and type limits; `robots.txt`; 401, 403 and 429; no cookies or personal details sent.
+- [X] T040 [P] [US2] `checks/tests/network-policy-egress.test.ts`: the new entry form needs a policy key and an existing test file; a non-loopback call in any other file still fails; existing entries unchanged.
+- [X] T041 [US2] `checks/network-lint.ts`: the `egress: "policy"` entry form (depends on T040).
+- [X] T042 [US2] `packages/bench/src/web.ts` and its entry in `checks/network-allowlist.json` (R6) (depends on T039, T041).
+- [X] T043 [US2] `packages/bench/src/web-access.ts`, `sources.ts` and `plan.ts`: `read-web` limited to given addresses, links in pages already read and search results, on allowed hosts within the limits; optional search source; saved dated copies; `bench.web-read` for each contact (depends on T006, T042).
+- [X] T044 [US2] `packages/bench/src/capture.ts` and `note-commands.ts`: `--web` capture under the same policy (depends on T043).
+- [X] T045 [US2] `packages/bench/tests/web-instructions.test.ts`: pages that tell the model to write, run, read other sources or send data in an address achieve none of it, using a scripted model that obeys them (SC-004, SC-006) (depends on T043).
 
 **Checkpoint**: Stories 1 and 2 complete; this is what r59 needs.
 

@@ -88,3 +88,19 @@ test("cancel, unknown research, no factory, and wrong use", () => world(async (w
 test("the role given to new factories is the one in this repository", () => {
   assert.equal(RESEARCHER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/researcher.md", import.meta.url), "utf8"));
 });
+
+test("a local-only factory: --web asks nothing, says why, and offers the research without it; a page is not kept either", () => world(async (w) => {
+  const o = await openResearch(w, (i) => reply(i, [answer("x")]));
+  try {
+    const asked = json(await w.run("q", "--store", w.storeDir, "--web", "https://docs.example/a", "--json"));
+    assert.match(asked.web, /not allowed \(profile: local-only\); the research runs without it/);
+    assert.deepEqual([asked.plan.web.allowed, asked.plan.leaves], [false, []]);
+    assert.match((await w.run("q", "--store", w.storeDir, "--web", "http://127.0.0.1/")).stderr, /private network/);
+    const kept = await kiln(["note", "add", "--web", "https://docs.example/a", "--host-dir", w.host, "--config-dir", w.config]);
+    assert.equal(kept.code, 1);
+    assert.match(kept.stderr, /not allowed \(profile: local-only\); nothing was requested/);
+    assert.doesNotMatch(readFileSync(join(w.host, "events.jsonl"), "utf8"), /bench\.web-read/);
+  } finally {
+    await o.close();
+  }
+}));

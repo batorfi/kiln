@@ -89,7 +89,10 @@ test("no source file anywhere listens or connects with a port or host — except
   // argument must be the literal `LOOPBACK_HOST` identifier, never a variable or a different literal), and it
   // may import `node:http`/`node:https` only — never `node:http2`/`dgram`/`tls`/`dns`, which this row has no
   // use for and would be a wider escape hatch than the one actually reviewed.
-  const allowlist = JSON.parse(readFileSync(join(kilnDir, "checks", "network-allowlist.json"), "utf8")) as { entries: Array<{ path: string; loopbackOnly: boolean }> };
+  const allowlist = JSON.parse(readFileSync(join(kilnDir, "checks", "network-allowlist.json"), "utf8")) as { entries: Array<{ path: string; loopbackOnly?: boolean; egress?: string }> };
+  // r34: the one file that may read the public web, by policy. It listens nowhere, and has its own proof (packages/bench/tests/web.test.ts).
+  const byPolicy = allowlist.entries.filter((e) => e.egress === "policy").map((e) => e.path);
+  assert.deepEqual(byPolicy, ["packages/bench/src/web.ts"]);
   const allowedFetch = new Set(allowlist.entries.filter((e) => e.loopbackOnly).map((e) => e.path));
   const files: string[] = [];
   const walk = (d: string): void => {
@@ -118,7 +121,8 @@ test("no source file anywhere listens or connects with a port or host — except
       assert.match(args[0], /^(socketPath|path)$/, `${relPath}: .${m[1]}(${args[0]}) is not a socket PATH variable`);
       channelCalls++;
     }
-    if (isAllowedListener) {
+    if (byPolicy.includes(relPath)) assert.doesNotMatch(text, /createServer|\.listen\(|node:(http2|dgram|tls)\b/, relPath);
+    else if (isAllowedListener) {
       assert.doesNotMatch(text, /node:(http2|dgram|tls|dns)\b/, relPath);
     } else {
       assert.doesNotMatch(text, /\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/, relPath);

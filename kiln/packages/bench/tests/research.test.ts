@@ -29,7 +29,7 @@ function rig(bed: Bed, over: { locality?: () => "local" | "remote"; cap?: BenchD
   repository(repoPath, { "src/lease.ts": "export const LEASE_SECONDS = 30;\n", "docs/a.md": "docs\n" });
   const notebook = new Notebook(bed.bench, { defaultFolders: [join(bed.home, "notebook")], shared: [] });
   const base = { store: bed.bench, notebook, repoPath, vaults: {}, isExcluded: () => false };
-  const plan: PlanDeps = { ...base, model: { model: "m", locality: "local" }, web: { allow: false, hosts: [], policy: "p" } };
+  const plan: PlanDeps = { ...base, model: { model: "m", locality: "local" }, web: { allow: false, hosts: [], policy: "p" }, research: { limits: { maxPages: 10, linkDepth: 1 } } };
   const deps: Partial<BenchDeps> = {
     handlers: { research: researchHandler({ ...base, localityOf: over.locality ?? (() => "local"), contextOf: () => 8192 }) },
     events: (s, what) => sessionEvents(bed.bench, s, what), capReached: over.cap,

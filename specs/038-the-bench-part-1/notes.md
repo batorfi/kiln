@@ -57,12 +57,22 @@ The whole suite as one command did not finish in 10 minutes, so it was run in a 
 - **Cancelling keeps what was read**, as an incomplete draft, if anything was.
 - **A research draft based on a restricted source** is itself restricted, and cannot be promoted outside that source's vault.
 
+- **What a plan allows on the web (T043)**: the addresses given, and links on those same hosts. With a search source, also what it finds, on the hosts the policy allows. A link must stand literally in a page already read, so a model cannot put private text into an address. Following a link tells a site only what a site wrote.
+- **Search words are chosen by the model** and may reflect anything it read, so the plan says so and names who receives them. They are limited to 200 characters and checked for secrets.
+- **A policy tightened after a plan was confirmed wins.**
+- **`bench.web-read` goes to the workshop's log, before each request**, not to the factory's: a kill cannot lose it. It names the host, never the address.
+- **The readable copy is text**: opening the page itself would run its scripts and call the site again.
+- **IPv6**: only `2000::/3` is public, without its reserved parts. A network that reaches IPv4 sites only through `64:ff9b::` cannot read them.
+- **Not yet tried on a real site**: the tests use a local server, so the certificate path is first used in T057.
+- **The network check missed `node:dns/promises`**: fixed. No file used it.
+
 ## Results
 
 - Killed with SIGKILL at each of the four points, first and second time (seven runs): it finished every time, only an unsaved reply was asked again, and there was one draft.
 - On the real lane, feature work waited for one reply, three times out of three. A lane held for a judge was left alone.
 
 - **With a real local model** (`gemma4:12b`, this repository, a question about the lane): the first run ended after two tool calls because the model wrote `read_source` for `read-source`. In a private session a misspelled name is now understood, and an unknown one is handed back as an error. The second run took 41 seconds and gave three findings from two sources; the checks removed two false references or quotations. The third finding misread what *held* means: checked references do not make a finding right.
+- Its follow-up took 53 seconds and answered correctly from quoted lines. It gave a source read before a second number; now a source keeps its number.
 - Research reads the last commit, not uncommitted changes.
 
 ## Existing defects found

@@ -36,7 +36,7 @@ export interface PlanContent {
   codePaths: string[];
   vaults: ("factory" | "workshop")[];
   noteIds: string[];
-  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string };
+  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string; /** Where a search result may lead: host patterns. */ resultHosts?: string[] };
   role: string;
   model: string;
   locality: "local" | "private" | "remote";
@@ -46,6 +46,8 @@ export interface PlanContent {
 }
 export interface Plan extends PlanContent { id: string; sessionId: string; digest: string; confirmedAt: number | null }
 export interface Note { id: string; path: string; digest: string; source: string; capturedAt: number; attachment: string | null; secretFlag: string | null; clearedAt: number | null; sourceVault: string | null; restricted: boolean }
+/** One address a session asked for: what came, or why nothing did. */
+export interface WebRow { id: string; sessionId: string; address: string; finalAddress: string; depth: number; title: string; text: string; links: string[]; refused: string | null; readAt: number }
 export interface SourceRow { id: string; sessionId: string; type: string; ref: string; commit: string | null; url: string | null; readAt: number; digest: string; text: string; restricted: boolean }
 export interface Suggestion { id: string; type: string; noteIds: string[]; target: string | null; text: string; key: string; state: "open" | "accepted" | "dismissed" }
 export type PromotionState = "drafting" | "awaiting-confirmation" | "writing" | "done" | "cancelled" | "refused";
@@ -68,6 +70,7 @@ CREATE TRIGGER IF NOT EXISTS plan_confirmed_is_kept BEFORE DELETE ON plan WHEN O
 CREATE TABLE IF NOT EXISTS round (sessionId TEXT NOT NULL REFERENCES session(id), n INTEGER NOT NULL, turn TEXT NOT NULL, usage TEXT NOT NULL, PRIMARY KEY (sessionId, n));
 CREATE TABLE IF NOT EXISTS source (id TEXT PRIMARY KEY, sessionId TEXT NOT NULL REFERENCES session(id), type TEXT NOT NULL, ref TEXT NOT NULL, "commit" TEXT, url TEXT, readAt INTEGER NOT NULL, digest TEXT NOT NULL, text TEXT NOT NULL, restricted INTEGER NOT NULL DEFAULT 0, UNIQUE (sessionId, type, ref, digest));
 CREATE TABLE IF NOT EXISTS refusal (sessionId TEXT NOT NULL REFERENCES session(id), what TEXT NOT NULL, why TEXT NOT NULL, PRIMARY KEY (sessionId, what, why));
+CREATE TABLE IF NOT EXISTS webpage (id TEXT PRIMARY KEY, sessionId TEXT NOT NULL REFERENCES session(id), address TEXT NOT NULL, finalAddress TEXT NOT NULL, depth INTEGER NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, links TEXT NOT NULL, refused TEXT, readAt INTEGER NOT NULL, UNIQUE (sessionId, address));
 CREATE TABLE IF NOT EXISTS suggestion (id TEXT PRIMARY KEY, type TEXT NOT NULL, noteIds TEXT NOT NULL, target TEXT, text TEXT NOT NULL, key TEXT NOT NULL UNIQUE, state TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS promotion (id TEXT PRIMARY KEY, noteIds TEXT NOT NULL, tier TEXT NOT NULL, factoryId TEXT, takeaways TEXT NOT NULL, origins TEXT NOT NULL, state TEXT NOT NULL, pages TEXT NOT NULL, "commit" TEXT, sessionId TEXT);
 CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, sessionId TEXT NOT NULL, ms INTEGER NOT NULL, usd REAL NOT NULL, PRIMARY KEY (day, sessionId));
@@ -205,7 +208,18 @@ export class BenchStore {
   /** A session's sources after those of the sessions it follows: the numbers [S1], [S2]… of a conversation. */
   numberedSources(sessionId: string): SourceRow[] {
     const parent = this.session(sessionId)?.parentId;
-    return [...(parent ? this.numberedSources(parent) : []), ...this.sources(sessionId)];
+    const before = parent ? this.numberedSources(parent) : [];
+    return [...before, ...this.sources(sessionId).filter((s) => !before.some((b) => b.ref === s.ref && b.digest === s.digest))]; // read again, it keeps its number
+  }
+  addWebPage(p: Omit<WebRow, "id" | "readAt" | "refused"> & { refused?: string }): WebRow {
+    this.#run("INSERT OR IGNORE INTO webpage (id, sessionId, address, finalAddress, depth, title, text, links, refused, readAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", newId("w"), p.sessionId, p.address, p.finalAddress, p.depth, p.title, p.text, JSON.stringify(p.links), p.refused ?? null, this.#now());
+    return this.ownWebPages(p.sessionId).find((r) => r.address === p.address)!;
+  }
+  ownWebPages(sessionId: string): WebRow[] { return this.#all("SELECT * FROM webpage WHERE sessionId = ? ORDER BY rowid", sessionId).map((r) => ({ ...r, links: JSON.parse(r.links as string) }) as unknown as WebRow); }
+  /** With those of the sessions it follows. */
+  webPages(sessionId: string): WebRow[] {
+    const parent = this.session(sessionId)?.parentId;
+    return [...(parent ? this.webPages(parent) : []), ...this.ownWebPages(sessionId)];
   }
 
   // ── notes ───────────────────────────────────────────────────────────────────
