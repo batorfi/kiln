@@ -18,11 +18,15 @@ export interface PlanWishes {
   addresses?: string[];
   noWeb?: boolean;
 }
+/** r59: the web permission that counts for this research. */
+export const webRole = (askedBy?: string): string => askedBy ?? "researcher";
 export interface PlanDeps extends Pick<SourceDeps, "repoPath" | "vaults" | "isExcluded"> {
   store: BenchStore;
   notebook: Notebook;
   model: ModelChoice;
+  /** For the role in `askedBy`, or the researcher. */
   web: WebPolicy;
+  askedBy?: string;
   research: Pick<ResearchPolicy, "limits" | "search">;
 }
 export interface PlanView { plan: Plan; files: number; webNote: string }
@@ -42,7 +46,7 @@ function content(d: PlanDeps, w: PlanWishes, commit: string | null): PlanContent
   return {
     commit, codePaths: commit ? codePaths : [], vaults: (["factory", "workshop"] as const).filter((v) => d.vaults[v]), noteIds: [...new Set(w.noteIds)],
     web,
-    role: "researcher", model: d.model.model, locality: d.model.locality, estimate: estimateFor(d.store, d.model),
+    role: "researcher", ...(d.askedBy ? { askedBy: d.askedBy } : {}), model: d.model.model, locality: d.model.locality, estimate: estimateFor(d.store, d.model),
     leaves: [...(d.model.locality === "local" ? [] : [`the question, the attached notes and everything that is read, to ${d.model.model} (not on this machine)`]), ...webLeaves(web)],
   };
 }
@@ -52,7 +56,7 @@ function webFor(d: PlanDeps, w: PlanWishes): PlanContent["web"] {
   const given = [...new Set((w.addresses ?? []).map((a) => { try { return webAddress(a).href; } catch (e) { throw e instanceof WebError ? new PlanError(`${a}: ${e.message}`) : e; } }))];
   if (w.noWeb || !d.web.allow) return NO_WEB;
   const addresses = given.filter((a) => hostAllowed(d.web.hosts, hostOf(a)));
-  const search = d.research.search;
+  const search = d.web.search ? d.research.search : undefined;
   if (addresses.length === 0 && !search) return NO_WEB;
   return { allowed: true, addresses, hosts: [...new Set(addresses.map(hostOf))], ...d.research.limits, ...(search ? { searchHost: new URL(search.endpoint).hostname, resultHosts: d.web.hosts } : {}) };
 }

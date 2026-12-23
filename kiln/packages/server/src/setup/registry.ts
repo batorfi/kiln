@@ -17,6 +17,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { openAdminWriter } from "#durable/admin.ts";
+import { setPolicy } from "#durable/concept/documents.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { appendEvent as appendWorkshopEvent, readEvents } from "#durable/record/simple-log.ts";
 import { applyConfigChange } from "#durable/record/config-apply.ts";
@@ -200,6 +201,7 @@ export async function createFirstFactory(opts: {
     }
     await writer.run(`factory-created:${factoryId}`, "factory.create", { factoryId }, async (tx) => {
       await appendEvent(tx, { type: "factory.created", subject: "factory", at: now(), actor: opts.actor, data: { factoryId, name: opts.name, profile: opts.profile, providerRef: opts.providerRef ?? null } });
+      if (opts.repoSource.kind === "new-empty") await setPolicy(tx, { required: true }); // r59 (FR-060): what the product is, before its first feature
       return { factoryId };
     });
   } finally {

@@ -1,5 +1,6 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
+import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
 import { startChannel } from "./channel/server.ts";
@@ -462,6 +463,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         feedSortPending: factory.feedSortPending,
         feedGateEvidence: factory.feedGateEvidence,
         bench,
+        conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
       });
       return channel;
     },

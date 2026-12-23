@@ -4,8 +4,10 @@
 // a conversation. r17 (T009, research R11): `replaySafe`/`schema` moved to `contracts/src/tools.ts` — this file keeps
 // only the real `run()` implementations (the one part that touches `node:fs/promises`, which `contracts`'s own
 // `builtins: "none"` rule refuses) and re-exports the rest rather than declaring it a second time.
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { isConceptPath } from "#record/config/concept-paths.ts";
 import { TOOL_DECLS, type ReadToolName, type ToolName } from "#contracts/tools.ts";
 
 export type { ToolName };
@@ -47,6 +49,19 @@ export function resolveInWorkspace(workspace: string, path: string): string {
   return abs;
 }
 
+/** r59 (FR-004, research.md R6): the pages of a concept set in a knowledge vault. Only KILN writes them, after a person's act; no role does, with any tool. A folder of that name elsewhere, such as
+ * a website's own `pages/concept/`, is an ordinary folder: a vault has `raw/` and `index.md` beside its `pages/`. */
+export function isProtectedPage(abs: string): boolean {
+  const real = ((): string => { let at = abs; const rest: string[] = []; for (;;) { try { return join(realpathSync.native(at), ...rest); } catch { const up = dirname(at); if (up === at) return abs; rest.unshift(basename(at)); at = up; } } })();
+  return [abs, real].some((path) => {
+    for (const m of path.toLowerCase().matchAll(/\/pages(?=\/)/g)) {
+      const vault = path.slice(0, m.index);
+      if (isConceptPath(path.slice(m.index + 1)) && existsSync(join(vault, "raw")) && existsSync(join(vault, "index.md"))) return true;
+    }
+    return false;
+  });
+}
+
 const readFileTool: ToolDecl = {
   name: "read-file",
   replaySafe: TOOL_DECLS["read-file"].replaySafe,
@@ -69,6 +84,7 @@ const writeFileTool: ToolDecl = {
   schema: TOOL_DECLS["write-file"].schema,
   async run(args, ctx) {
     const abs = resolveInWorkspace(ctx.workspace, args.path as string);
+    if (isProtectedPage(abs)) return { content: `write-file refused: ${args.path} is a concept a person approves. You may link to it, or report what is wrong with it`, isError: true };
     try {
       await writeFile(abs, (args.content as string) ?? "", "utf8");
       return { content: `wrote ${abs}`, isError: false };

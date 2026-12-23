@@ -34,3 +34,10 @@ test("canEditRoster: true for a listed Decider, true for the sole owner with no 
   assert.equal(canEditRoster(real, "mira"), false, "an Operator, not a Decider, on a real multi-entry roster");
   assert.equal(canEditRoster(real, "stranger"), false);
 });
+
+test("the owner setup writes down is the person who decides at a gate, in either spelling; no other kind of actor is (r59)", () => {
+  const made = rosterEntries({ name: "w", owner: "zsolt", roles: ["operator", "decider", "curator"] } as WorkshopConfigFile);
+  assert.ok(roleFor(made, "human@zsolt", "Decider") && roleFor(made, "zsolt", "Curator") && roleFor([{ person: "human@mira", roles: ["Decider"] }], "mira", "Decider"));
+  for (const other of ["script:zsolt", "agent@zsolt", "human@zsolt2", "human@", ""]) assert.equal(roleFor(made, other, "Decider"), false, other);
+  assert.equal(roleFor(made, "human@zsolt", "Auditor"), false);
+});

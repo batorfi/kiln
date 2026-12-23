@@ -159,7 +159,7 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 
 - **FR-020**: Every key idea in a draft or approved concept MUST be marked *from you*, *from research* or *suggested*, and MUST show who brought or accepted it.
 - **FR-021**: A suggestion MUST become part of a concept only when a person accepts it. Unaccepted suggestions MUST be listed at approval and MUST NOT enter the approved text.
-- **FR-022**: Text from a model MUST NOT be marked *from you*. A claim about the world without a source MUST be marked as an assumption.
+- **FR-022**: What a model claims about an origin MUST NOT count. An idea a person stated in the conversation, which the concept-maker then only takes down, MUST be marked *from you* when KILN itself finds the person's own words in it; the wording still names the concept-maker, and the person sees the mark before accepting. In every doubt it is *suggested*. *(Changed on 2026-12-23, after the first session with a real model.)* A claim about the world without a source MUST be marked as an assumption.
 - **FR-023**: Imported material MUST be marked as imported, with its file, until a person has reviewed it.
 - **FR-024**: When ideas are written up, each MUST keep its origin. The page MUST show separately where an idea came from and who worded it.
 
@@ -236,7 +236,7 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 
 - **SC-001**: Starting from an empty repository, a person reaches an approved vision, brief and PRD and admits the first feature using only KILN, and for a small library does so in one session.
 - **SC-002**: In 100% of attempts to admit a first feature in a new codebase with any of the three parts unapproved, admission is refused and every missing part is named.
-- **SC-003**: 100% of key ideas in approved concepts show an origin; across tests where a model claims an idea came from the person, 0 are marked *from you*.
+- **SC-003**: 100% of key ideas in approved concepts show an origin; across tests where a model claims an idea came from the person, 0 are marked *from you* because of that claim.
 - **SC-004**: Across tests where a model rewrites a person's words without asking, 0 of those changes reach the draft unaccepted.
 - **SC-005**: Planting a unique phrase in a conversation and searching all shared knowledge, events and briefs finds it 0 times, unless the person put it in a shared draft or approved text.
 - **SC-006**: 100% of findings taken in from public research carry a citation to a source that was read, and every site contacted is in the record.

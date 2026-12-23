@@ -1,0 +1,76 @@
+{
+ "$id": "kiln:event:concept.approved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "ideas": {
+   "additionalProperties": false,
+   "properties": {
+    "imported": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "research": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "suggested": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "you": {
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "you",
+    "research",
+    "suggested",
+    "imported"
+   ],
+   "type": "object"
+  },
+  "part": {
+   "enum": [
+    "vision",
+    "brief",
+    "prd",
+    "doc",
+    "map",
+    "vocabulary",
+    "decisions"
+   ],
+   "type": "string"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "part",
+  "version",
+  "digest",
+  "commit",
+  "by",
+  "ideas"
+ ],
+ "title": "concept.approved (version 1)",
+ "type": "object"
+}

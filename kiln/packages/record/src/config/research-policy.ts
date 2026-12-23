@@ -19,10 +19,16 @@ function covers(outer: string, inner: string): boolean {
 /** Whether a host name is allowed by a list of patterns. `*.example.com` does not match `example.com` itself. */
 export const hostAllowed = (hosts: readonly string[], host: string): boolean => hosts.some((p) => covers(p, host.toLowerCase().replace(/\.$/, "")));
 
-function webOf(egress: unknown): { allow: boolean; hosts: string[] } | null {
+/** r59 (R9): whom a permission is for. No list: every role. A list that cannot be read is for nobody. */
+export const permits = (roles: unknown, role: string | undefined): boolean => roles === undefined || (Array.isArray(roles) && role !== undefined && roles.includes(role));
+/** r59: a `roles` list must name at least one role, and only roles there are. */
+export const rolesFault = (roles: unknown, known: { has(role: string): boolean }): string | null =>
+  roles === undefined || (Array.isArray(roles) && roles.length > 0 && roles.every((r) => typeof r === "string" && known.has(r))) ? null : `must be a non-empty list of this configuration's roles, got ${JSON.stringify(roles)}`;
+
+function webOf(egress: unknown): { allow: boolean; hosts: string[]; roles: unknown; search: boolean } | null {
   const web = isMap(egress) ? egress.web : undefined;
   if (!isMap(web)) return null;
-  return { allow: web.allow === true, hosts: web.hosts === undefined ? ["*"] : Array.isArray(web.hosts) ? web.hosts.filter((h): h is string => typeof h === "string" && HOST.test(h)) : [] };
+  return { allow: web.allow === true, roles: web.roles, search: web.search === undefined || web.search === true, hosts: web.hosts === undefined ? ["*"] : Array.isArray(web.hosts) ? web.hosts.filter((h): h is string => typeof h === "string" && HOST.test(h)) : [] };
 }
 
 function checkWeb(file: string, web: unknown, fault: PolicyFault): void {
@@ -30,39 +36,48 @@ function checkWeb(file: string, web: unknown, fault: PolicyFault): void {
   if (web.hosts !== undefined && !(Array.isArray(web.hosts) && web.hosts.length > 0 && web.hosts.every((h) => typeof h === "string" && HOST.test(h)))) {
     fault("egress-web-invalid", file, `"web.hosts" must be a non-empty list of lower-case host names ("example.com", "*.example.com" or "*"), got ${JSON.stringify(web.hosts)}`);
   }
+  if (web.search !== undefined && typeof web.search !== "boolean") fault("egress-web-invalid", file, `"web.search" must be true or false, got ${JSON.stringify(web.search)}`);
 }
 
 /** The workshop's floor in `policies/egress.yaml`. */
 export function checkWebFloor(floor: unknown, fault: PolicyFault): void {
-  if (isMap(floor) && floor.web !== undefined) checkWeb(EGRESS_FILE, floor.web, fault);
+  if (!isMap(floor) || floor.web === undefined) return;
+  checkWeb(EGRESS_FILE, floor.web, fault);
+  if (isMap(floor.web) && floor.web.roles !== undefined) fault("egress-web-invalid", EGRESS_FILE, 'the workshop\'s floor is for every role: "web.roles" belongs in a factory\'s own file');
 }
 /** One factory's `egress.web`, against that floor. */
-export function checkFactoryWeb(name: string, f: FactoryFile, floor: unknown, fault: PolicyFault): void {
+export function checkFactoryWeb(name: string, f: FactoryFile, floor: unknown, known: { has(role: string): boolean }, fault: PolicyFault): void {
   if (!isMap(f.egress) || f.egress.web === undefined) return;
   checkWeb(f.file, f.egress.web, fault);
+  const who = isMap(f.egress.web) ? rolesFault(f.egress.web.roles, known) : null;
+  if (who) fault("egress-web-invalid", f.file, `"web.roles" ${who}`);
   const own = webOf(f.egress);
   const top = webOf(floor);
   if (!own?.allow || !top) return;
   if (!top.allow) return fault("factory-looser-than-workshop-floor", f.file, `factory "${name}" allows web reading, which ${EGRESS_FILE} forbids`);
+  if (isMap(f.egress.web) && f.egress.web.search === true && !top.search) fault("factory-looser-than-workshop-floor", f.file, `factory "${name}" allows searching the web, which ${EGRESS_FILE} forbids`);
   for (const h of own.hosts) if (!top.hosts.some((t) => covers(t, h))) fault("factory-looser-than-workshop-floor", f.file, `factory "${name}" allows web host "${h}", which ${EGRESS_FILE} does not`);
 }
 
 export interface WebPolicy {
   allow: boolean;
   hosts: string[];
+  /** r59: whether a search source may be asked too, where the workshop has one. */
+  search: boolean;
   /** Which setting decided it — what a plan and a `bench.web-read` event name. */
   policy: string;
 }
-/** Off unless this factory's own file turns it on, the floor permits it, and the factory is not local-only (FR-034). */
-export function webPolicyFor(parsed: ParsedConfig, factoryId: string): WebPolicy {
-  const no = (policy: string): WebPolicy => ({ allow: false, hosts: [], policy });
+/** Off unless this factory's own file turns it on for this role, the floor permits it, and the factory is not local-only (FR-034; r59 R9). */
+export function webPolicyFor(parsed: ParsedConfig, factoryId: string, role?: string): WebPolicy {
+  const no = (policy: string): WebPolicy => ({ allow: false, hosts: [], search: false, policy });
   const top = webOf(parsed.policies?.egress);
   if (top && !top.allow) return no(`${EGRESS_FILE}: web`);
   const f = parsed.factories.get(factoryId);
   if (!f || (f.profile !== "hybrid" && f.profile !== "remote-first")) return no("profile: local-only");
   const own = webOf(f.egress);
   if (!own?.allow) return no(`${f.file}: egress.web`);
-  return { allow: true, hosts: top ? own.hosts.filter((h) => top.hosts.some((t) => covers(t, h))) : own.hosts, policy: `${f.file}: egress.web` };
+  if (!permits(own.roles, role)) return no(`${f.file}: egress.web.roles`);
+  return { allow: true, search: own.search && (top?.search ?? true), hosts: top ? own.hosts.filter((h) => top.hosts.some((t) => covers(t, h))) : own.hosts, policy: `${f.file}: egress.web` };
 }
 
 export interface SearchSource {

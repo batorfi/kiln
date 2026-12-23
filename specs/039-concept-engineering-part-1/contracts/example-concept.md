@@ -6,7 +6,8 @@ owner: human@ana
 version: 1
 approved-by: human@ana
 approved-at: 2026-12-23
-origins: ["human research", "external", "factory-produced"]
+last-idea: 13
+origins: ["external", "factory-produced", "human research"]
 maturity: decided
 ---
 # Offline capture
@@ -76,11 +77,18 @@ reports or plan visits offline. ^i11
 
 | Idea | Origin | Wording | Source |
 |---|---|---|---|
-| i1 | from you | written up by the concept-maker, accepted by ana | |
-| i2 | from you | ana | |
-| i3 | from you, assumption | written up by the concept-maker, accepted by ana | none yet |
-| i5 | suggested, accepted by ana | concept-maker | |
-| i9 | from research, taken in by ana | written up by the concept-maker, accepted by ana | *address, date read and quotation* |
-| … | | | |
+| i1 | from you (ana) | written up by concept-maker, accepted by ana | |
+| i2 | from you (ana) | ana | |
+| i3 | from you (ana); assumption | written up by concept-maker, accepted by ana | none yet |
+| i4 | from you (ana) | ana | |
+| i5 | suggested, accepted by ana | concept-maker, accepted by ana | |
+| i6 | from you (ana) | written up by concept-maker, accepted by ana | |
+| i7 | from you (ana) | written up by concept-maker, accepted by ana | |
+| i8 | from you (ana); suggested, accepted by ana | written up by concept-maker, accepted by ana | |
+| i9 | from research, taken in by ana | written up by concept-maker, accepted by ana | https://example.org/local-first, read 2026-12-20: "changes from each device are kept and merged later" |
+| i10 | from you (ana) | written up by concept-maker, accepted by ana | |
+| i11 | from you (ana) | ana | |
+| i12 | from you (ana) | written up by concept-maker, accepted by ana | |
+| i13 | suggested, accepted by ana | concept-maker, accepted by ana | |
 
 **In one sentence:** inspectors record what they see wherever they are, and nothing they record can disappear.

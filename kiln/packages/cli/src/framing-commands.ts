@@ -17,8 +17,7 @@ import { requireDecider } from "#server/setup/approver.ts";
 import { commitCharterApproved, commitConstitutionApproved, commitDesignSystemApproved } from "#server/setup/registry.ts";
 import { flags, need } from "./cli-flags.ts";
 import { amendmentAllowed } from "./amendment-guard.ts";
-import { actorOf, draftPath, draftWithPlanner, readTextFile, writeDraftFile } from "./framing-common.ts";
-import { BRIEF_PAGE } from "./brief-commands.ts";
+import { actorOf, approvedSources, draftPath, draftWithPlanner, fromLine, readTextFile, writeDraftFile } from "./framing-common.ts";
 
 type Kind = "constitution" | "charter" | "design-system";
 
@@ -78,20 +77,25 @@ async function draft(kind: Kind, args: string[]): Promise<number> {
   if (!brief.approved) return fail(kind, "approve the product brief first — a new product's constitution, charter and design system are all written from it", 1);
   if (kind !== "constitution" && !brief.hasInterface) return fail(kind, "the approved brief names no interface — a charter and design system are offered only where the product has one", 1);
   if (kind === "design-system" && (await latestVersion(f.store, "charter")) === undefined) return fail(kind, "approve the experience charter first — the design system is drafted from it", 1);
-  const inputs = [`file:${join(f["vault-path"], BRIEF_PAGE)}`];
+  const sources = await approvedSources(f.store, f["vault-path"]);
+  if (sources.length === 0) return fail(kind, `the approved product brief is not in the knowledge base at ${f["vault-path"]}`, 1);
   if (kind === "design-system") {
-    inputs.push(`file:${join(f.worktree, HOME.charter)}`);
-    if (f.brand) inputs.push(`file:${f.brand}`);
+    const files: [string, string][] = [["Experience charter", join(f.worktree, HOME.charter)], ...(f.brand ? [["Brand notes", f.brand] as [string, string]] : [])];
+    for (const [name, path] of files) {
+      const text = readTextFile(path);
+      if (text === undefined) return fail(kind, `${path} does not exist`, 1);
+      sources.push({ name, text });
+    }
   }
   let out;
   try {
-    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], vaultPath: f["vault-path"], model: f.model, workspace: f.worktree }, kind satisfies FramingKind, inputs);
+    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], vaultPath: f["vault-path"], model: f.model, workspace: f.worktree }, kind satisfies FramingKind, sources);
   } catch (e) {
     return fail(kind, `could not draft the ${kind}: ${(e as Error).message}`, 1);
   }
   const path = draftPath(f.worktree, `${kind}.md`);
   writeDraftFile(path, kind === "constitution" ? renderPrinciples(out.citations) : out.markdown);
-  console.log(`PASS drafted ${path} — edit it, then: kiln ${kind} approve --file ${path} …`);
+  console.log(`PASS drafted ${path} — edit it, then: kiln ${kind} approve --file ${path} …\n${fromLine(sources)}`);
   return 0;
 }
 

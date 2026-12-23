@@ -79,12 +79,12 @@ async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: stri
   else if (kinds[0] === "code") note = captureCode(notebook, value!);
   else if (kinds[0] === "item") note = await captureItem(notebook, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
   else if (kinds[0] === "web") {
-    // whose policy? the factory named, or the only one there is
+    // whose policy? the researcher's, in the factory named, or the only one there is
     const configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;
     const parsed = readConfig(configDir);
     const factory = a.one("factory") ?? (parsed.factories.size === 1 ? [...parsed.factories.keys()][0] : undefined);
     if (factory === undefined && parsed.factories.size > 1) throw new Usage(`whose policy applies? name one with --factory: ${[...parsed.factories.keys()].join(", ")}`);
-    const policy = webPolicyFor(parsed, factory ?? "default");
+    const policy = webPolicyFor(parsed, factory ?? "default", "researcher");
     note = await captureWeb(notebook, value!, policy, (noteId, host) => webContacted(desk.workshopLog, { noteId }, host, policy.policy));
   } else if (kinds[0] === "voice") {
     const v = captureVoice(notebook, desk.store, value!);

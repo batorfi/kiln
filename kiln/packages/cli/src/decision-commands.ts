@@ -16,7 +16,7 @@ import { labelled } from "#knowledge/labels.ts";
 import { commitUnitWork, ensureVault } from "#knowledge/vault.ts";
 import { writeVaultFile } from "#knowledge/vault.ts";
 import { flags, need } from "./cli-flags.ts";
-import { actorOf, draftPath, draftWithPlanner, readTextFile, writeDraftFile } from "./framing-common.ts";
+import { actorOf, approvedSources, draftPath, draftWithPlanner, fromLine, readTextFile, writeDraftFile } from "./framing-common.ts";
 import { framingCommand } from "./framing-commands.ts";
 
 const DRAFT_MARKER = "<!-- kiln:drafted -->";
@@ -55,15 +55,17 @@ async function propose(args: string[]): Promise<number> {
   if ("error" in f) return fail(f.error, 2);
   const bad = need(f, ["store", "config-dir", "factory-id", "model", "workspace", "vault-path"]);
   if (bad) return fail(bad, 2);
+  const sources = await approvedSources(f.store, f["vault-path"]);
+  if (sources.length === 0) return fail("approve the product brief first — the open choices are drawn from it", 1);
   let out;
   try {
-    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], vaultPath: f["vault-path"], model: f.model, workspace: f.workspace }, "open-choices");
+    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], vaultPath: f["vault-path"], model: f.model, workspace: f.workspace }, "open-choices", sources);
   } catch (e) {
     return fail(`could not draft the open choices: ${(e as Error).message}`, 1);
   }
   const path = draftPath(f.workspace, "open-choices.md");
   writeDraftFile(path, `${DRAFT_MARKER}\n${out.markdown}`);
-  console.log(`PASS drafted ${path} — edit it (add, remove or reword choices), then: kiln decision approve-list --file ${path} …`);
+  console.log(`PASS drafted ${path} — edit it (add, remove or reword choices), then: kiln decision approve-list --file ${path} …\n${fromLine(sources)}`);
   return 0;
 }
 

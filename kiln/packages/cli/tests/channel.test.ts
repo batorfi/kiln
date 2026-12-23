@@ -297,7 +297,7 @@ test("the command line reaches the durable package through exactly ten modules: 
   // r25: `workshop-commands.ts` needs `#durable/paths.ts`'s `DEFAULT_HOST_STORE_PATH` — the supervisor's own
   // store path, shared with `host`/`workshop` (research.md R2c) — alongside `channel/path.ts`'s existing
   // `channelSocketPath`, to reach the supervisor's channel with no store path given on the command line.
-  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts", "#durable/admin.ts", "#durable/record/append.ts", "#durable/record/config-blob.ts", "#durable/record/config-events.ts", "#durable/paths.ts"]);
+  const allowed = new Set(["#durable/channel/client.ts", "#durable/channel/path.ts", "#durable/owner.ts", "#durable/record/tools.ts", "#durable/types.ts", "#durable/admin.ts", "#durable/concept/commands.ts", "#durable/concept/documents.ts", "#durable/record/append.ts", "#durable/record/config-blob.ts", "#durable/record/config-events.ts", "#durable/paths.ts"]);
   const opensStore = new Set(["model-commands.ts", "config-commands.ts"]); // the files allowed to transitively open the store, via admin.ts — never the owner's own path
   const found = new Set<string>();
   for (const f of readdirSync(src).filter((n) => n.endsWith(".ts"))) {

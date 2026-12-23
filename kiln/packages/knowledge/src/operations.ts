@@ -2,6 +2,8 @@
 // findings/revert — what `cli/src/wiki-port.ts`'s `realWikiPort` actually calls. Schedules a keeper/wiki-lint
 // unit (research.md R2), waits for its plain-final-message output (research.md R3), and runs the ONE
 // deterministic finalize step (research.md R4) — never a second, independently-tracked copy of any of this.
+import { isConceptPath } from "#record/config/concept-paths.ts";
+import { restoreConcepts } from "./concepts/set.ts";
 import { randomUUID } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
 import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
@@ -121,6 +123,10 @@ async function earlierIngest(storeDir: string, source: string): Promise<IngestOu
   return { operation: "ingest", pagesWritten: d.pagesWritten, summary: "", commit: d.commit, unit: d.unit };
 }
 
+/** The unit may name a concept page any way a model names pages; none of them is the keeper's. */
+const namesConcept = (name: string): boolean => { const bare = name.replace(/^\[\[(.*?)(\|.*)?\]\]$/, "$1"); return [bare, `${bare}.md`, `pages/${bare}`, `pages/${bare}.md`].some(isConceptPath); };
+const restoring = (vaultPath: string, storeDir: string) => (): Promise<void> => withReader(storeDir, (reader) => restoreConcepts(vaultPath, (name, key) => reader.snapshot(name, key)));
+
 export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
@@ -148,9 +154,9 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     if (stamp?.fallbackPage && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
   const output = await awaitKeeperOutput<IngestOutput>(f, created);
-  let pagesWritten = arr(output?.pagesWritten);
+  let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
   if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
-    pagesWritten = await pagePaths(vaultPath, pagesWritten);
+    pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
       await writeVaultFile(vaultPath, stamp.fallbackPage, sourceContent);
       pagesWritten = [stamp.fallbackPage];
@@ -160,7 +166,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
   }
   const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
-  const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`);
+  const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, contradiction, by);
@@ -171,6 +177,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
 export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await detectCuratorEdits(f.commands, vaultPath);
+  if (fileAs && isConceptPath(`pages/${fileAs}.md`)) return refuse(`pages/${fileAs}.md is a place for concepts — only a person's approval writes there (kiln concept)`);
   if (fileAs && await pageExists(vaultPath, fileAs)) return refuse(`pages/${fileAs}.md already exists — a filed answer never overwrites an existing page`);
   const inputs = [`question: ${question}`, "read index.md first, then whatever pages it points to", ...(fileAs ? [`if you can answer, file it at pages/${fileAs}.md`] : [])];
   const created = await scheduleKeeperUnit(f, `wiki-query:${randomUUID()}`, "query", model, vaultPath, "keeper", inputs);
@@ -297,6 +304,7 @@ export async function setMaturity(f: Factory, vaultPath: string, name: string, t
   await detectCuratorEdits(f.commands, vaultPath);
   const [page] = (await pagePaths(vaultPath, [name])).filter((p) => p.startsWith("pages/"));
   if (!page) return refuse(`no page "${name}" in this vault`);
+  if (isConceptPath(page)) return refuse(`${page} is a concept: it becomes decided when it is approved (kiln concept approve), and changes in no other way`);
   const text = await committedVaultFile(vaultPath, page);
   if (text === null || text !== (await readVaultFile(vaultPath, page))) return refuse(`${page} has changes that are not committed — commit or undo them first`);
   const labels = readPageLabels(text);

@@ -78,3 +78,45 @@ test("research.yaml: non-positive limits, unknown keys and a search key written 
   assert.doesNotMatch(r.faults.join(), /abc123/);
   assert.equal(r.research.search, undefined, "an unusable credential means no search, not an unauthenticated one");
 });
+
+// r59 T002 (R9, R18): a permission for some roles only, and searching as a permission of its own.
+const forRole = (file: string, role?: string) => {
+  const dir = mkdtempSync(join(tmpdir(), "k59pol-"));
+  try {
+    cpSync(fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", import.meta.url)), dir, { recursive: true });
+    mkdirSync(join(dir, "factories"), { recursive: true });
+    writeFileSync(join(dir, "factories", "a.yaml"), file);
+    return webPolicyFor(readConfig(dir), "a", role);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("web access for named roles is no access for every other role, or for a caller that names none", () => {
+  const f = factory("{ allow: true, roles: [planner] }");
+  assert.deepEqual(tree({ factory: f }).faults, []);
+  assert.equal(forRole(f, "planner").allow, true);
+  for (const role of ["worker", "verifier", undefined]) assert.equal(forRole(f, role).allow, false, String(role));
+  assert.equal(forRole(factory("{ allow: true }"), "worker").allow, true, "without the list it means what it always did");
+});
+
+test("searching can be refused where reading named pages is allowed", () => {
+  const off = forRole(factory("{ allow: true, search: false }"), "planner");
+  assert.deepEqual([off.allow, off.search], [true, false]);
+  for (const web of ["{ allow: true }", "{ allow: true, search: true }"]) assert.equal(forRole(factory(web), "planner").search, true, web);
+  assert.equal(tree({ factory: factory("{ allow: true, search: true }"), egress: "web: { allow: true, search: false }\n" }).web.search, false, "the floor wins");
+  assert.match(tree({ factory: factory("{ allow: true, search: true }"), egress: "web: { allow: true, search: false }\n" }).faults.join(), /factory-looser-than-workshop-floor/);
+});
+
+test("an empty list, an unknown role or a search that is not yes or no is a fault, and allows nothing", () => {
+  for (const web of ["{ allow: true, roles: [] }", "{ allow: true, roles: planner }", "{ allow: true, roles: [nobody] }", "{ allow: true, search: maybe }"]) assert.match(tree({ factory: factory(web) }).faults.join(), /egress-web-invalid/, web);
+  for (const web of ["{ allow: true, roles: [] }", "{ allow: true, roles: planner }"]) assert.equal(forRole(factory(web), "planner").allow, false, web);
+  assert.equal(forRole(factory("{ allow: true, search: maybe }"), "planner").search, false);
+  assert.match(tree({ egress: "web: { allow: true, roles: [planner] }\n" }).faults.join(), /egress-web-invalid/, "a floor is for every role");
+});
+
+test("an egress rule may name roles; an empty list or an unknown role is a fault", () => {
+  const rule = (roles: string) => tree({ factory: `profile: hybrid\negress:\n  rules:\n    - { category: source, locality: remote, allow: true, roles: ${roles} }\n` }).faults.join();
+  assert.equal(rule("[planner]"), "");
+  for (const roles of ["[]", "planner", "[nobody]", "[1]"]) assert.match(rule(roles), /factory-egress-rule-invalid/, roles);
+});

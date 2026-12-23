@@ -35,6 +35,8 @@ KILN keeps the origin of each id privately while the page is a draft, and writes
 
 **Limit**: text a person pastes from elsewhere is marked *from you*. KILN cannot know better.
 
+**An idea the person said and the concept-maker took down** (added while building): KILN compares the suggestion with each message of the person (`bench/src/concept/said.ts`). At least 85% of its content words must stand there, in the same order and close together. Every *not*, *only*, *always*, *must*, *maybe* and number must match on both sides, and a question states nothing.
+
 **Rejected**: marking sentences (too fine to read or edit), and asking the model for origins (FR-022).
 
 ## R4. The working draft
@@ -56,6 +58,8 @@ KILN keeps the origin of each id privately while the page is a draft, and writes
 Drafts have their own folder, so sharing one never disturbs the approved page. The factory store records for each concept its owner, its approved versions, and each version's digest and vault commit. **What is in force is the recorded commit, not the file on disk.** An edit made outside KILN is therefore shown as unapproved and used by nobody.
 
 **Approval** writes the page and its commit first, then the record and event in one transaction. Both are keyed by concept, version and digest, so a retry after a kill completes the same version (FR-033). `openAdminWriter` can write beside a running factory, so approval needs no new channel operation.
+
+**Changed while building** (see [notes.md](./notes.md)): a running factory writes approvals itself, over its channel; and the shared draft of an approved concept is `drafts/<name>-draft.md`.
 
 ## R6. Keeping the keeper away
 
@@ -83,6 +87,8 @@ The approved commit in R5 is a third: even a change that got past both would not
 This breaks `draft` for the brief, constitution, charter, design system and technology choices, which FR-064 needs.
 
 **Decision**: fix it here. The step gets written instructions and the source text itself, the reply is read from the real result, a malformed reply is asked for once more, and the wait is 10 minutes, as for the keeper.
+
+**Added after the run with a real model**: the answer is the Markdown document itself, not an object around it. The experience charter and the design system may propose where the approved pages are silent, because those pages seldom speak of design; each such line begins with "Proposed:". Every other draft writes "Not decided yet:" and the question.
 
 **Same weakness, not fixed here**: `kiln roadmap`'s shaping questions and alternatives (`director/src/roadmap/session.ts`) read a structure that no real model returns. The code says so itself. `proposeFirstRoadmap` does parse real replies, so FR-070 is built there. Fixing the others needs a way to apply a draft's changes to rows, which does not exist and is separate work.
 

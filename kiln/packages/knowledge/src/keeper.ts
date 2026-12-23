@@ -4,6 +4,7 @@
 // finalize step that turns a settled unit's output into exactly one vault commit.
 import type { Factory } from "#durable/factory.ts";
 import type { TaskCreateOutcome } from "#durable/types.ts";
+import { isConceptPath } from "#record/config/concept-paths.ts";
 import { commitUnitWork } from "./vault.ts";
 
 export type KeeperOperation = "ingest" | "query" | "lint";
@@ -102,7 +103,9 @@ export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcom
 
 /** research.md R4: the ONE deterministic step after a keeper unit settles — commits exactly the paths named,
  * keyed by the unit's own id, idempotent across a crash-and-resume. Returns `null` when there was nothing to
- * commit (e.g. a query that was not filed back). */
-export async function finalizeKeeperWork(vaultPath: string, unitId: string, paths: string[], summary: string): Promise<string | null> {
-  return commitUnitWork(vaultPath, unitId, paths, summary);
+ * commit (e.g. a query that was not filed back). r59 (R6, R20): a concept page is never part of a keeper's
+ * commit, whatever the unit named; `restore` puts back what the keeper's index says of the concept set. */
+export async function finalizeKeeperWork(vaultPath: string, unitId: string, paths: string[], summary: string, restore?: () => Promise<void>): Promise<string | null> {
+  await restore?.();
+  return commitUnitWork(vaultPath, unitId, paths.filter((p) => !isConceptPath(p)), summary);
 }

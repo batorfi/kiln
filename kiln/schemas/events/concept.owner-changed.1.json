@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:concept.owner-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "from": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "conceptId",
+  "from",
+  "to",
+  "by"
+ ],
+ "title": "concept.owner-changed (version 1)",
+ "type": "object"
+}

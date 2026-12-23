@@ -1,7 +1,7 @@
 // r34 T031 (FR-033, research.md R5): what a private session may read — exactly what its plan names, and nothing by any other route. Code is read at the plan's commit, never from the
 // working tree. Everything read is saved as it was given to the model, and gets a number: that number is the only thing a finding can cite.
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, sep, relative } from "node:path";
 import type { SourceReader } from "#durable/types.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
@@ -60,14 +60,19 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
     if (!plan.vaults.includes(scope) || !dir) throw new SourceError(`${scope} knowledge is not in the plan`);
     return dir;
   };
+  /** Pages by the name a link uses. Concepts have folders of their own (r59); no name is used twice in a vault. */
+  const pagesOf = (scope: "factory" | "workshop"): Map<string, string> => {
+    const dir = join(vaultOf(scope), "pages");
+    const files = existsSync(dir) ? readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => relative(dir, join(e.parentPath, e.name))) : [];
+    return new Map(files.map((f) => [f.split(sep).at(-1)!.slice(0, -3), f]));
+  };
   const names = (scope: Scope): string[] => {
     if (scope === "code") {
       if (plan.codePaths.length === 0) throw new SourceError("code is not in the plan");
       return [...codeFiles()].map((p) => `code:${p}`);
     }
     if (scope === "notes") return plan.noteIds.map((n) => `note:${n}`);
-    const dir = join(vaultOf(scope), "pages");
-    return existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => `${scope}:${e.name.slice(0, -3)}`).sort() : [];
+    return [...pagesOf(scope).keys()].map((n) => `${scope}:${n}`).sort();
   };
   async function open(ref: string): Promise<Doc> {
     const at = ref.indexOf(":");
@@ -81,11 +86,12 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
     }
     if (kind === "factory" || kind === "workshop") {
       const dir = vaultOf(kind);
-      if (!names(kind).includes(ref)) throw new SourceError(`there is no page ${ref}`);
-      const path = realpathSync.native(join(dir, "pages", `${name}.md`));
+      const file = pagesOf(kind).get(name);
+      if (file === undefined) throw new SourceError(`there is no page ${ref}`);
+      const path = realpathSync.native(join(dir, "pages", file));
       if (!path.startsWith(realpathSync.native(dir) + sep)) throw new SourceError(`${ref} leads outside the knowledge`);
       const text = readFileSync(path, "utf8");
-      return { type: "page", text, restricted: await pageIsRestricted(dir, `pages/${name}.md`), about: describePageLabels(readPageLabels(text)) };
+      return { type: "page", text, restricted: await pageIsRestricted(dir, `pages/${file.split(sep).join("/")}`), about: describePageLabels(readPageLabels(text)) };
     }
     if (kind === "note") {
       if (!plan.noteIds.includes(name)) throw new SourceError(`${ref} is not attached to this question`);

@@ -1,0 +1,110 @@
+// r59: everything the command line writes about a concept, as plain requests a running factory can carry out itself. A second connection must not write beside it: each connection to the store counts ids
+// and keeps documents in its own memory, so two writers clash ("ID <n> already belongs to document", r17's research R19) or write over each other. When no factory runs, `admin.ts`'s writer does the same.
+import { openAdminWriter } from "../admin.ts";
+import type { ChannelClient } from "../channel/client.ts";
+import { acquireLock, type OwnerLock } from "../owner-lock.ts";
+import { appendEvent } from "../record/append.ts";
+import { withReader } from "../record/tools.ts";
+import { Refuse } from "../commands.ts";
+import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData } from "../types.ts";
+import { partOf, recordApproval, recordOwner, recordRequirements, recordShared, setPolicy, type Snapshot } from "./documents.ts";
+
+export type ConceptCommand =
+  | { kind: "opened"; conceptId: string }
+  | { kind: "accepted"; conceptId: string; count: number }
+  | { kind: "share"; conceptId: string; digest: string; commit: string; openQuestions: number; owner: string }
+  | {
+      kind: "approve"; conceptId: string; digest: string; commit: string; openQuestions: number; owner: string; baseVersion: number;
+      ideas: { you: number; research: number; suggested: number; imported: number };
+      /** A brief: what r29's own record of it needs. */
+      brief?: { /** It stands on the vision's page: it is approved as a part of its own, from this version. */ sharedFrom?: number; pagePath: string; origin: "drafted" | "written"; hasInterface: boolean };
+      /** A PRD: its requirements, and which of them say something else than before. */
+      prd?: { requirements: { id: string; priority: string; conceptId: string | null }[]; changed: string[] };
+    }
+  | { kind: "owner"; conceptId: string; to: string }
+  /** A codebase that need not have a concept set does not want to be asked again. */
+  | { kind: "decline"; conceptId: "" };
+/** `version` after an approval, `from` after a change of owner. */
+export type ConceptResult = { version?: number; from?: string };
+export interface ConceptWriter {
+  snapshot: Snapshot;
+  record(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
+}
+
+const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline"];
+export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: Key, c: ConceptCommand, by: string, now: () => number = Date.now): Promise<CommandOutcome<ConceptResult>> {
+  if (!KINDS.includes(c?.kind) || typeof c.conceptId !== "string" || typeof by !== "string") return refused("invalid-move", { detail: "not a concept command" });
+  const at = now();
+  const event = { subject: "factory", at, actor: by, cause: key };
+  const { conceptId } = c;
+  return commands.run(key, `concept.${c.kind}`, c as unknown as Json, async (tx): Promise<ConceptResult> => {
+    switch (c.kind) {
+      case "opened":
+        await appendEvent(tx, { ...event, type: "concept.session-opened", data: { conceptId, part: partOf(conceptId) } });
+        return {};
+      case "accepted":
+        await appendEvent(tx, { ...event, type: "concept.suggestion-accepted", data: { conceptId, count: c.count } });
+        return {};
+      case "share":
+        await recordShared(tx, { conceptId, digest: c.digest, commit: c.commit, by, at, openQuestions: c.openQuestions, owner: c.owner });
+        await appendEvent(tx, { ...event, type: "concept.draft-shared", data: { conceptId, digest: c.digest } });
+        return {};
+      case "owner": {
+        const from = await recordOwner(tx, conceptId, c.to);
+        await appendEvent(tx, { ...event, type: "concept.owner-changed", data: { conceptId, from, to: c.to, by } });
+        return { from };
+      }
+      case "decline":
+        if ((await tx.doc<{ required?: boolean }>("kiln.concept-policy", "policy", {})).required) throw new Refuse(refused("invalid-move", { detail: "a new product needs its vision, brief and PRD before its first feature: this cannot be declined" }));
+        await setPolicy(tx, { offerDeclinedBy: by });
+        return {};
+      case "approve": {
+        const { version, repeated } = await recordApproval(tx, { conceptId, digest: c.digest, commit: c.commit, by, at, openQuestions: c.openQuestions, baseVersion: c.baseVersion, owner: c.owner });
+        if (repeated) return { version };
+        await appendEvent(tx, { ...event, type: "concept.approved", data: { conceptId, part: partOf(conceptId), version, digest: c.digest, commit: c.commit, by, ideas: c.ideas } });
+        if (version > 1) await appendEvent(tx, { ...event, type: "concept.superseded", data: { conceptId, version: version - 1, supersededBy: version } });
+        if (c.prd) {
+          const { added, retired } = await recordRequirements(tx, c.prd.requirements);
+          await appendEvent(tx, { ...event, type: "prd.approved", data: { version, digest: c.digest, requirements: c.prd.requirements.length, by } });
+          if (version > 1) await appendEvent(tx, { ...event, type: "prd.amended", data: { version, digest: c.digest, added, changed: c.prd.changed, retired, by } });
+        }
+        if (c.brief) { // r29's record of the brief stays the one others read
+          const { pagePath, origin, hasInterface, sharedFrom } = c.brief;
+          if (sharedFrom !== undefined) {
+            const b = await recordApproval(tx, { conceptId: "brief", digest: c.digest, commit: c.commit, by, at, openQuestions: 0, baseVersion: sharedFrom, owner: c.owner, page: conceptId });
+            await appendEvent(tx, { ...event, type: "concept.approved", data: { conceptId: "brief", part: "brief", version: b.version, digest: c.digest, commit: c.commit, by, ideas: c.ideas } });
+            if (b.version > 1) await appendEvent(tx, { ...event, type: "concept.superseded", data: { conceptId: "brief", version: b.version - 1, supersededBy: b.version } });
+          }
+          Object.assign(await tx.doc<ProductBriefDocData>("kiln.product-brief", "brief", {}), { digest: c.digest, pagePath, approvedBy: by, origin, hasInterface, approvedAt: at });
+          await appendEvent(tx, { ...event, type: "brief.approved", data: { by, origin, digest: c.digest, hasInterface } });
+        }
+        return { version };
+      }
+    }
+  }, by);
+}
+
+/** Another command holds a store for a moment only; a factory holds it for as long as it runs. */
+async function ownStore(store: string): Promise<OwnerLock> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await acquireLock(store, "");
+    } catch (e) {
+      if (!(e instanceof StoreOwned) || tries >= 30) throw e;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+}
+
+/** Through the factory at `store` when it runs, else directly. */
+export async function openConceptWriter(store: string, client?: Pick<ChannelClient, "conceptRecord">): Promise<ConceptWriter & { close(): Promise<void> }> {
+  if (client) return { snapshot: (name, key) => withReader(store, (r) => r.snapshot(name, key)), record: (key, command, by) => client.conceptRecord(key, command, by), close: async () => {} };
+  const lock = await ownStore(store); // no factory and no other command may write meanwhile
+  try {
+    const w = await openAdminWriter(store);
+    return { snapshot: w.snapshot, record: (key, command, by) => runConceptCommand(w, key, command, by), close: async () => { try { await w.close(); } finally { lock.release(); } } };
+  } catch (e) {
+    lock.release();
+    throw e;
+  }
+}

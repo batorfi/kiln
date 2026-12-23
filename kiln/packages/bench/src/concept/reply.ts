@@ -1,0 +1,96 @@
+// r59 T018 (contracts/concept.md, FR-012, FR-013, FR-021, FR-022, research.md R2): the concept-maker's reply, read by KILN. Whatever it holds, all that can come of it is something to read and open
+// suggestions. It cannot say whose an idea is: a claimed origin, author or source is not even looked at.
+import { sameWords } from "#knowledge/concepts/blocks.ts";
+import { inert } from "../citations.ts";
+import type { ConceptMessage, ConceptSuggestion } from "../store.ts";
+import { basisOf } from "./draft.ts";
+import type { Idea } from "./ideas.ts";
+import { sameSuggestion } from "./suggestions.ts";
+
+export type NewSuggestion = Omit<ConceptSuggestion, "n" | "draftId" | "state" | "sessionId">;
+export interface Reply { say: string; detail: ConceptMessage["detail"]; suggestions: NewSuggestion[] }
+export interface ReplyContext {
+  text: string;
+  ideas: Idea[];
+  /** Not suggested a second time while they wait for an answer. */
+  open: ConceptSuggestion[];
+  /** Names a link may use. */
+  names: string[];
+  /** The section being written up: only its ideas are replaced. */
+  writing?: string;
+}
+const MANY = 12;
+
+const said = (v: unknown, max = 4000): string => (typeof v === "string" ? inert(v).trim().slice(0, max) : "");
+const line = (v: unknown, max = 500): string => said(v, max).replace(/\s+/g, " ");
+/** One paragraph or one list item, whatever it was sent as: it cannot bring a heading, a table, an id or a second block with it. */
+function asBlock(v: unknown, names: Set<string>): string {
+  const text = line(v, 3000).replace(/(?:\s*\^i\d+)+(?=\s|$)/g, "").replace(/^(?:#{1,6}|\||>|```|~~~)\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
+  return text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)((?:\|[^\]]*)?)\]\]/g, (all, name: string, _at, shown: string) => (names.has(name.trim()) ? all : (shown.slice(1) || name).trim()));
+}
+const object = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === "string" ? (/i\d+/.exec(x)?.[0] ?? []) : []));
+
+/** Null: it was not in the agreed form. */
+export function parseReply(answer: string, c: ReplyContext): Reply | null {
+  let r: Record<string, unknown> | null;
+  try { r = object(JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1))); } catch { return null; }
+  if (!r) return null;
+  const proposals = Array.isArray(r.proposals) ? r.proposals : [];
+  const say = said(r.say);
+  if (say === "" && proposals.length === 0) return null;
+  const names = new Set(c.names);
+  const live = c.ideas.filter((i) => !i.removed);
+  const notes: string[] = [];
+  const suggestions: NewSuggestion[] = [];
+  const claimed = new Set<string>();
+  for (const raw of proposals.slice(0, MANY)) {
+    const p = object(raw);
+    if (!p) continue;
+    const op = p.op;
+    const section = line(c.writing && op === "compose" ? c.writing : p.section, 80).replace(/^#+\s*/, "");
+    const base = { section: /^(the )?(opening|beginning|introduction)$/i.test(section) ? "" : section, ideaId: null, text: "", paragraphs: [], reason: line(p.reason), assumption: p.assumption === true, basis: {}, citations: [] };
+    let s: NewSuggestion | undefined;
+    if (op === "add") {
+      const text = asBlock(p.text, names);
+      if (text === "") continue;
+      if (live.some((i) => sameWords(i.text) === sameWords(text))) continue; // the draft says so already
+      s = { ...base, op, text };
+    } else if (op === "change" || op === "remove") {
+      const id = ids(p.idea)[0];
+      const idea = live.find((i) => i.id === id);
+      if (!idea) { notes.push(`a suggestion about ${id ?? "an idea it did not name"} was left out: there is no such idea in the draft`); continue; }
+      const text = op === "change" ? asBlock(p.text, names) : "";
+      if (op === "change" && (text === "" || text === idea.text)) continue;
+      s = { ...base, op, section: null, ideaId: idea.id, text, basis: basisOf(live, [idea.id]) };
+    } else if (op === "compose") {
+      // while the opening is written, a section that has its text is not written a second time
+      if (c.writing === "" && base.section !== "" && live.some((i) => i.section !== "" && i.section.toLowerCase() === base.section.toLowerCase())) continue;
+      const unknown: string[] = [];
+      const paragraphs = (Array.isArray(p.paragraphs) ? p.paragraphs : []).flatMap((x) => {
+        const o = object(x);
+        const text = asBlock(o?.text, names);
+        if (text === "") return [];
+        const named = [...new Set(ids(o!.ideas))];
+        unknown.push(...named.filter((id) => !live.some((i) => i.id === id)));
+        return [{ text, ideas: named.filter((id) => live.some((i) => i.id === id)) }];
+      });
+      if (paragraphs.length === 0) continue;
+      if (unknown.length > 0) notes.push(`it named ideas that are not in the draft: ${[...new Set(unknown)].join(", ")}`);
+      // it takes the place of the ideas it carries that stand in the section it writes; one is replaced once
+      const from = (c.writing ?? base.section).toLowerCase();
+      const replaces = [...new Set(paragraphs.flatMap((x) => x.ideas))].filter((id) => !claimed.has(id) && live.find((i) => i.id === id)!.section.toLowerCase() === from);
+      for (const id of replaces) claimed.add(id);
+      s = { ...base, op, paragraphs, basis: basisOf(live, replaces) };
+    }
+    if (s && ![...c.open, ...suggestions].some((x) => sameSuggestion(x, s!))) suggestions.push(s);
+  }
+  if (proposals.length > MANY) notes.push(`only the first ${MANY} of its ${proposals.length} suggestions were kept`);
+  const q = object(Array.isArray(r.question) ? r.question[0] : r.question);
+  const question = q && line(q.text) ? { text: line(q.text), why: line(q.why) } : typeof r.question === "string" && line(r.question) ? { text: line(r.question), why: "" } : undefined;
+  const open = (Array.isArray(r.open) ? r.open : []).map((x) => line(x, 300)).filter(Boolean).slice(0, 10);
+  const tooDeep = line(r.tooDeep);
+  return { say, detail: { ...(question ? { question } : {}), ...(open.length > 0 ? { open } : {}), ...(tooDeep ? { tooDeep } : {}), ...(notes.length > 0 ? { notes } : {}) }, suggestions };
+}
+/** A second reply in the wrong form is shown as what it is: something the concept-maker said. */
+export const asTalk = (answer: string): Reply => ({ say: said(answer.replace(/^```\w*\n?|\n?```$/g, "")) || "(it gave no answer)", detail: { notes: ["this answer was not in the agreed form, so it suggests nothing"] }, suggestions: [] });

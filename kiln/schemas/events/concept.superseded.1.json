@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:concept.superseded/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "supersededBy": {
+   "type": "integer"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "version",
+  "supersededBy"
+ ],
+ "title": "concept.superseded (version 1)",
+ "type": "object"
+}

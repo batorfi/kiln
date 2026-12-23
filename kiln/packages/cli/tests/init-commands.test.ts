@@ -47,7 +47,9 @@ test("kiln init --no-browser walks all seven step names in order, then marks tea
     const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
     const lines = r.stdout.trim().split("\n");
-    assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+    // r59 T037 (FR-060): an empty repository has no first roadmap yet: setup ends by saying what comes first
+    assert.deepEqual(lines.slice(0, 5), ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge"]);
+    assert.match(lines[5], /^next: say what the product is, before its first roadmap\. Still to be approved: the vision, the product brief, the PRD/);
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
     assert.match(state, /team:\s*\n\s*status: reachable/);
     // US5 (FR-082): a new-empty repository has no interface — `hasInterface` finds none, so neither offer
@@ -202,7 +204,8 @@ test("T054 (FR-002, SC-005): killing kiln init --no-browser mid-step, then rerun
     // machine/models/workshop_storage already completed before the kill, so the resumed run correctly SKIPS
     // them (the SAME "already done" wording the other resume test below already asserts) — only first_factory
     // onward, interrupted by the kill, actually reruns and prints "done:".
-    assert.deepEqual(lines, ["skip: machine (already done)", "skip: models (already done)", "skip: workshop_storage (already done)", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+    assert.deepEqual(lines.slice(0, 5), ["skip: machine (already done)", "skip: models (already done)", "skip: workshop_storage (already done)", "done: first_factory", "done: knowledge"]);
+    assert.match(lines[5], /^next: say what the product is, before its first roadmap\. Still to be approved: the vision, the product brief, the PRD/);
   } finally {
     w.cleanup();
   }
@@ -220,7 +223,8 @@ test("a second kiln init --no-browser resumes: every step is already done, so ev
     const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 60_000);
     assert.equal(r2.code, 0, `${r2.stdout}${r2.stderr}`);
     const lines = r2.stdout.trim().split("\n");
-    assert.ok(lines.slice(0, 6).every((l) => l.includes("already done")));
+    assert.ok(lines.slice(0, 5).every((l) => l.includes("already done")));
+    assert.match(lines[5], /^next: /);
   } finally {
     w.cleanup();
   }

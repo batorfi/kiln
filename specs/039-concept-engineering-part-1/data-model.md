@@ -67,7 +67,7 @@ A full page is in [contracts/example-concept.md](./contracts/example-concept.md)
 
 | Document | Key | Fields |
 |---|---|---|
-| `kiln.concept` | concept id | `part`, `owner`, `version`, `versions[]` of `{version, digest, commit, approvedBy, approvedAt}`, `openQuestions` (count), `sharedDraft` |
+| `kiln.concept` | concept id | `part`, `owner`, `version`, `versions[]` of `{version, digest, commit, approvedBy, approvedAt, page?}` (`page`: the concept on whose page it stands, for a brief on the vision's page), `openQuestions` (count), `sharedDraft` |
 | `kiln.concept` | `_index` | ids |
 | `kiln.prd` | `prd` | `requirements[]` of `{id, priority, conceptId, state, reason?}`, `highest` per area, `retired[]` |
 | `kiln.concept-policy` | `policy` | `required`, `offerDeclinedBy?` |

@@ -23,9 +23,11 @@ export function rosterEntries(workshop: WorkshopConfigFile | undefined): RosterE
   return [{ person: String(workshop.owner), roles: Array.isArray(workshop.roles) ? (workshop.roles as unknown[]).map(String) : [] }];
 }
 
-/** Whether `actor` holds `role` among `entries`. */
+const bare = (person: string): string => person.replace(/^human@/, "");
+/** Whether `actor` holds `role` among `entries`. r59 T040: setup writes the owner as `zsolt` with the role `decider`, and a gate move is made by `human@zsolt`: the same person and role, so a new
+ * workshop's owner could approve nothing. Compared as `server/setup/approver.ts` does; any other kind of actor (`script:zsolt`) is still somebody else. */
 export function roleFor(entries: RosterEntry[], actor: string, role: Role): boolean {
-  return entries.some((e) => e.person === actor && e.roles.includes(role));
+  return entries.some((e) => bare(String(e.person)) === bare(actor) && e.roles.some((r) => String(r).toLowerCase() === role.toLowerCase()));
 }
 
 /** FR-010/011: who may edit the roster itself — a current Decider, or the sole named person when `entries`

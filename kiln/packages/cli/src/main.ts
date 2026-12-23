@@ -49,6 +49,7 @@ export function main(argv: readonly string[]): number | Promise<number> {
   // r34 (BENCH-1): a person's private notebook.
   if (command === "note") return import("./note-commands.ts").then((m) => m.noteCommand(rest));
   if (command === "research") return import("./research-commands.ts").then((m) => m.researchCommand(rest)); // r34 (BENCH-4)
+  if (command === "concept") return import("./concept-commands.ts").then((m) => m.conceptCommand(rest)); // r59
   if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.

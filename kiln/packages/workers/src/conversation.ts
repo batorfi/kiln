@@ -369,6 +369,8 @@ interface EgressRuleShape {
   locality?: unknown;
   allow?: unknown;
   redact?: unknown;
+  /** r59: whom the rule is for; without it, every role. */
+  roles?: unknown;
 }
 
 /** r33 (T027, research.md R5): a best-effort structural sniff of the content itself — `callModel`'s own
@@ -386,7 +388,9 @@ function categorizeEgressContent(content: string): EgressCategory {
   return "source";
 }
 
-function egressRuleMatches(rule: EgressRuleShape, category: EgressCategory, content: string, locality: "private" | "remote"): boolean {
+function egressRuleMatches(rule: EgressRuleShape, role: string, category: EgressCategory, content: string, locality: "private" | "remote"): boolean {
+  // r59 (R9): to a role it does not name, a rule is not there. One whose list cannot be read permits nobody, and still forbids.
+  if (rule.roles !== undefined && !(Array.isArray(rule.roles) ? rule.roles.includes(role) : rule.allow !== true)) return false;
   if (rule.locality !== "any" && rule.locality !== locality) return false;
   if (rule.category === "path-pattern") return typeof rule.pattern === "string" && new RegExp(rule.pattern).test(content);
   return rule.category === category;
@@ -456,7 +460,7 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
   const egress = opts.factory?.egress as { rules?: unknown } | undefined;
   const rules = Array.isArray(egress?.rules) ? (egress!.rules as EgressRuleShape[]) : [];
   const category = categorizeEgressContent(opts.content);
-  const rule = rules.find((r) => egressRuleMatches(r, category, opts.content, opts.locality));
+  const rule = rules.find((r) => egressRuleMatches(r, opts.role, category, opts.content, opts.locality));
   if (!rule || rule.allow !== true) {
     throw new EgressBlockedError(
       `egress.blocked: role "${opts.role}"'s request (category "${category}") to locality "${opts.locality}" ${rule ? "matches a rule that does not allow it" : "matches no declared egress rule"} — nothing leaves the machine except what the factory's own policy allows (FR-032)`,

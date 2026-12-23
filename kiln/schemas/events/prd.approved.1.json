@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:prd.approved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "requirements": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "version",
+  "digest",
+  "requirements",
+  "by"
+ ],
+ "title": "prd.approved (version 1)",
+ "type": "object"
+}

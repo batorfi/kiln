@@ -9,8 +9,8 @@ import type { BenchStore, PlanContent, WebRow } from "./store.ts";
 import { askSearch, bare, readPage, visible, webAddress, WebError, type Rules, type WebOptions } from "./web.ts";
 
 export interface WebDeps {
-  /** Today's policy: it may have been tightened since the plan was confirmed. */
-  policy(): WebPolicy;
+  /** Today's policy for the role that asks: it may have been tightened since the plan was confirmed. */
+  policy(role: string): WebPolicy;
   search(): SearchSource | undefined;
   /** Told, before each request, which host is contacted (never the address). */
   contact(sessionId: string, host: string, policy: string): void;
@@ -23,14 +23,15 @@ const MAX_QUERY = 200;
 
 export function makeWeb(d: WebDeps & { store: BenchStore }, sessionId: string, plan: PlanContent) {
   const robots = new Map<string, Rules>();
+  const policyNow = (): WebPolicy => d.policy(plan.askedBy ?? plan.role);
   const known = (): WebRow[] => d.store.webPages(sessionId);
   const options = (signal: AbortSignal, hosts: (host: string) => boolean): WebOptions => {
-    const policy = d.policy();
+    const policy = policyNow();
     if (!plan.web.allowed) throw new WebError("the web is not part of this plan");
     if (!policy.allow) throw new WebError(`reading the web is no longer allowed (${policy.policy})`);
     return { ...d.net, signal, allowed: hosts, contact: (host) => d.contact(sessionId, host, policy.policy) };
   };
-  const inPlan = (host: string): boolean => hostAllowed(d.policy().hosts, host) && (plan.web.hosts.includes(host) || (plan.web.searchHost !== undefined && hostAllowed(plan.web.resultHosts ?? [], host)));
+  const inPlan = (host: string): boolean => hostAllowed(policyNow().hosts, host) && (plan.web.hosts.includes(host) || (plan.web.searchHost !== undefined && hostAllowed(plan.web.resultHosts ?? [], host)));
 
   /** How far `address` is from what a person or the search source gave: 0 for those. Null: nothing read so far names it. */
   function depthOf(address: string): number | null {
@@ -67,6 +68,7 @@ export function makeWeb(d: WebDeps & { store: BenchStore }, sessionId: string, p
     const q = query.replace(/\s+/g, " ").trim();
     const source = d.search();
     if (!source || plan.web.searchHost !== new URL(source.endpoint).hostname) throw new WebError("this plan has no search source: use read-web with an address");
+    if (!policyNow().search) throw new WebError("searching the web is no longer allowed");
     if (q === "" || q.length > MAX_QUERY) throw new WebError(`a search has 1 to ${MAX_QUERY} characters`);
     if (findSecretLike(q)) throw new WebError("the search words look like a secret");
     const seen = known().find((p) => p.address === SEARCH + q);
