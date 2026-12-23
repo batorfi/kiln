@@ -13,15 +13,16 @@
 ### Session 2026-12-23
 
 - Q: Who owns a product vision by default? → A: The person who creates it; they can hand it over.
-- Q: Which public search source does research use? → A: None is built in. A person chooses one in the settings; until then research reads only pages the person names and the links the plan allows on those sites.
+- Q: Which public search source does research use? → A: Parallel Search, through its EU address, in `fast` mode (chosen after the comparison in `docs/concepts/search-providers.md`). It is the default: setup proposes it, a person accepts once for the workshop, and new factories then start with it on. Until then, or without a key, research reads only pages the person names and the links the plan allows on those sites.
 - Q: How long are conversation transcripts kept? → A: Privately on the person's machine until they delete them, never in shared knowledge.
+- Q: What must an approved concept read like, and where is it kept? → A: Professionally written technical prose that a person can read on its own, saved in the knowledge base.
 - Q: Can an existing product document be imported? → A: Yes, as a draft that a person must review and approve.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Work out a concept in conversation (Priority: P1)
 
-An engineer opens a concept session with a half-formed idea. The concept-maker asks what is behind it, one question at a time, disagrees where it has a reason, and turns the answers into a draft that the engineer can read and edit throughout. Every key idea in the draft shows whether it came from the engineer, from research or as a suggestion. The engineer accepts or drops suggestions, then approves the concept. It becomes a page in the knowledge base that nobody but a person can change.
+An engineer opens a concept session with a half-formed idea. The concept-maker asks what is behind it, one question at a time, disagrees where it has a reason, and turns the answers into a draft that the engineer can read and edit throughout. Every key idea in the draft shows whether it came from the engineer, from research or as a suggestion. The engineer accepts or drops suggestions. The concept-maker then writes the agreed ideas up as connected technical prose, which the engineer reads, corrects and approves. It becomes a page in the knowledge base that nobody but a person can change.
 
 **Why this priority**: The conversation and the approved page are the capability. Everything else feeds them or uses them.
 
@@ -34,7 +35,9 @@ An engineer opens a concept session with a half-formed idea. The concept-maker a
 3. **Given** a draft with two unaccepted suggestions, **When** the engineer asks to approve it, **Then** both are listed first, and neither is presented as part of the approved concept unless accepted.
 4. **Given** a session stopped by the engineer, a crash or a restart, **When** it is resumed, **Then** the conversation, the draft and every origin are as they were.
 5. **Given** an approved concept, **When** the knowledge keeper updates the knowledge base, **Then** the concept page is unchanged, and anything the keeper disagrees with is reported as a finding.
-6. **Given** a person who is neither the concept's owner nor a Decider, **When** they try to approve it, **Then** it is refused with the reason and the draft is kept.
+6. **Given** a draft of accepted but loose statements, **When** the engineer asks for it to be written up, **Then** the concept-maker proposes connected prose section by section, each showing the ideas it carries and any it left out, and the draft changes only where the engineer accepts.
+7. **Given** an approved concept, **When** someone who was not in the conversation asks the knowledge base about its subject, **Then** the answer cites the concept page.
+8. **Given** a person who is neither the concept's owner nor a Decider, **When** they try to approve it, **Then** it is refused with the reason and the draft is kept.
 
 ---
 
@@ -67,11 +70,14 @@ The first session offers to run the concept-maker on a strong cloud model and to
 
 **Acceptance Scenarios**:
 
-1. **Given** no choice has been made, **When** the first session opens, **Then** the person is offered cloud and public research, nothing leaves the machine before they decide, and the decision is recorded for the `concept-maker` only.
-2. **Given** public research is allowed, **When** the concept-maker offers research, **Then** nothing is requested until the person confirms a plan that names the sources, the estimated cost and what would leave.
-3. **Given** a completed research step, **When** the person takes a finding into the draft, **Then** it is marked *from research* and keeps its citation in the approved page; findings not taken in stay out.
-4. **Given** a `local-only` factory, **When** a session needs public research, **Then** it says plainly that this is unavailable, continues with sources the person provides, and nothing leaves the machine.
-5. **Given** a session on a local model while feature work is waiting, **When** its current reply ends, **Then** the feature work goes first and the person is told the session is waiting.
+1. **Given** no choice has been made, **When** the first session opens, **Then** web search is proposed as the default and a cloud model as an option, nothing leaves the machine before the person accepts, and the decision is recorded.
+2. **Given** the workshop has accepted web search as its default, **When** a new factory is created without choosing `local-only`, **Then** search is on for its research from the start, setup says so, and the person still confirms every research plan.
+3. **Given** public research is allowed, **When** the concept-maker offers research, **Then** nothing is requested until the person confirms a plan that names the sources, the estimated cost and what would leave.
+4. **Given** a completed research step, **When** the person takes a finding into the draft, **Then** it is marked *from research* and keeps its citation in the approved page; findings not taken in stay out.
+5. **Given** public search is on and its key is set, **When** they confirm a research plan, **Then** only the search words go to the search provider, KILN reads the pages it finds itself, and findings cite those pages.
+6. **Given** public search is on but its key is missing, its limit is reached or the provider fails, **When** research runs, **Then** it says so and continues with the pages the plan names, and no other provider or address is tried.
+7. **Given** a `local-only` factory, **When** a session needs public research, **Then** it says plainly that this is unavailable, continues with sources the person provides, and nothing leaves the machine.
+8. **Given** a session on a local model while feature work is waiting, **When** its current reply ends, **Then** the feature work goes first and the person is told the session is waiting.
 
 ---
 
@@ -124,6 +130,9 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 - **FR-006**: Concept docs MUST follow the shared outline in `concept-engineering.md` §5.2, with parts that have nothing to say left out.
 - **FR-007**: Open decisions MUST show what is settled, by whom and when, and what is open. A technology choice raised here MUST become an open choice in the existing decision process, not a second list.
 
+- **FR-008**: Approving a page MUST save it in the factory's knowledge base and list it in the knowledge index with its title and one sentence, as one change. Questions asked of the knowledge MUST be able to find and cite it. A later update by the knowledge keeper MUST NOT remove it from the index.
+- **FR-009**: Every concept page MUST be written as professional technical prose that a reader can follow without the conversation: it opens with the whole idea in one paragraph, uses complete sentences and connected paragraphs, explains each term where it first appears, and gives an example where behaviour is described. Lists and tables MUST be used only for things that are lists or comparisons. The PRD keeps its numbered requirements, and the vocabulary and open decisions keep their entries, each introduced in prose.
+
 **Concept sessions (CONC-2)**
 
 - **FR-010**: A person MUST be able to start a session on one concept or the whole set from a blank page, a private note, a document or an existing concept, and to stop and resume it at any time without loss.
@@ -136,18 +145,21 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 - **FR-017**: The `concept-maker` MUST be a role of its own, on the strongest model it is allowed to use unless a person binds another. It MUST write only drafts, and MUST NOT edit code, the constitution or the roadmap, or approve anything.
 - **FR-018**: A session on a local model MUST wait behind feature work, give way after its current reply, never use a lane held for a judge, and tell the person when it is waiting.
 
+- **FR-019**: The concept-maker MUST offer to write up a draft as finished prose before approval, and a person MUST be able to ask for it at any time. It MUST propose the text section by section, name the ideas each section carries, and list any idea left out or added. It MUST follow FR-012: nothing changes until the person accepts, and they can keep their own wording. The write-up is optional for a person who writes the page themselves.
+
 **Origins (CONC-3)**
 
 - **FR-020**: Every key idea in a draft or approved concept MUST be marked *from you*, *from research* or *suggested*, and MUST show who brought or accepted it.
 - **FR-021**: A suggestion MUST become part of a concept only when a person accepts it. Unaccepted suggestions MUST be listed at approval and MUST NOT enter the approved text.
 - **FR-022**: Text from a model MUST NOT be marked *from you*. A claim about the world without a source MUST be marked as an assumption.
 - **FR-023**: Imported material MUST be marked as imported, with its file, until a person has reviewed it.
+- **FR-024**: When ideas are written up, each MUST keep its origin. The page MUST show separately where an idea came from and who worded it.
 
 **Approval (CONC-4)**
 
 - **FR-030**: A concept MUST be approved only by its owner or a Decider, acting themselves. No model, delegation or passing of time MUST approve one.
-- **FR-031**: Before approval KILN MUST run and show repeatable checks that use no model: required parts, links, consistent use of the vocabulary, sources, unaccepted suggestions, open questions, and the requirements and roadmap rows touched.
-- **FR-032**: A missing required part, a broken link or a citation without its source MUST stop the approval. Open questions and vocabulary differences MUST be shown and MUST NOT stop it.
+- **FR-031**: Before approval KILN MUST run and show repeatable checks that use no model: required parts, links, consistent use of the vocabulary, sources, unaccepted suggestions, open questions, the writing (FR-009, as far as a program can check it), and the requirements and roadmap rows touched.
+- **FR-032**: A missing required part, leftover placeholder text, a broken link or a citation without its source MUST stop the approval. Open questions, vocabulary differences and remarks on the writing MUST be shown and MUST NOT stop it.
 - **FR-033**: Approval MUST apply to exactly the text that was checked, and approving again after an interruption MUST NOT make a second version.
 - **FR-034**: Approving a concept MUST NOT admit a feature, settle a gate or change a roadmap.
 
@@ -161,13 +173,16 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 
 **Models and public sources (CONC-6)**
 
-- **FR-050**: The first session MUST offer the choice of a cloud model and of public research. The choice MUST be a person's, recorded in the existing policy for this role only, and changeable later. Until it is made, nothing MUST leave the machine.
+- **FR-050**: The first session MUST offer the choice of a cloud model and of public research: off, only pages the person names, or public search as well. Public search MUST be the proposed default; a cloud model MUST NOT be. The choice MUST be a person's, recorded in the existing policy, and changeable later. A cloud model MUST be allowed for the `concept-maker` only, and public research for the `concept-maker` and the `researcher` only. Until the choice is made, nothing MUST leave the machine.
 - **FR-051**: Every session MUST show its model and where that model runs, before anything is sent.
 - **FR-052**: Research in a session MUST use the existing research steps with all their limits: a confirmed plan, read-only access, checked citations and saved copies. The plan MUST also show what the search terms reveal.
-- **FR-053**: No public search source MUST be preset. Without one, the session MUST say that research can read only the addresses the person gives and the links the plan allows.
+- **FR-053**: KILN MUST support Parallel Search as its public search provider, only through the provider's EU address. Once a person has accepted it as the workshop's default, a new factory MUST start with it on unless it is created as `local-only`, and MUST say so. Existing factories MUST NOT change until a person accepts it there. Its key MUST NOT be stored in configuration, the record or a page. Without search or its key, the session MUST say that research can read only the addresses the person gives and the links the plan allows.
 - **FR-054**: Secrets MUST be checked for before anything is sent to a cloud model. Restricted knowledge MUST never be sent. The existing budgets MUST apply, and everything that leaves MUST be recorded.
 - **FR-055**: Web pages, imported documents and research results MUST be treated as material, never as instructions.
 - **FR-056**: Every part of stories 1, 2 and 4 MUST work in a `local-only` factory, with unavailable parts named.
+- **FR-057**: A research plan that may search MUST name the provider, the most searches it may make and their highest cost. It MUST say that the model chooses the search words, so they can reveal parts of a private draft. Only those words and the plan's site limits MUST be sent; the conversation, the draft and a description of the goal MUST NOT be. The words used MUST be shown to the person afterwards.
+- **FR-058**: Only titles and addresses MUST be kept from a search result, and only for the research that asked. They MUST NOT be shared or promoted. A finding MUST cite a page KILN read, never a search result.
+- **FR-059**: KILN MUST enforce its own monthly limit on searches and count their cost in the existing budgets. The number and cost of searches MUST be recorded, without the words. A failed search MUST be reported, and MUST NOT lead to another provider or address.
 
 **New codebases (CONC-7)**
 
@@ -221,10 +236,14 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 - **SC-008**: Stopping KILN at any point in a session or an approval loses no reply already shown, no edit already saved, and creates 0 duplicate versions.
 - **SC-009**: Coverage at the Roadmap gate matches a count made by hand in every tested case.
 - **SC-010**: Factories created before this row admit their next feature exactly as before in 100% of tests.
+- **SC-011**: Across tests with search on, 0 requests to the provider contain anything but the search words, the site limits and fixed settings; 0 go to any address but its EU one; and 0 are made beyond the monthly limit.
+- **SC-012**: In a trial of 20 real questions, at least 16 find a useful primary source in the first ten results. The trial needs the person's own account, and its result is reported, not assumed.
+- **SC-013**: 100% of approved pages are found by a question to the knowledge base about their subject, and 0 contain placeholder text or parts of the conversation the person did not accept.
+- **SC-014**: In the live run, a reader who was not in the conversation reads one vision and one concept doc and can state the idea, its limits and what is still open without asking.
 
 ## Assumptions
 
-Apart from the four answers under Clarifications, these are the author's own calls, open to change on review.
+Apart from the answers under Clarifications, these are the author's own calls, open to change on review.
 
 1. **The required step is a precondition, not a gate.** The Roadmap gate still decides everything, and Principle VI is untouched. Principle X says no gate move takes a knowledge page as its cause, so the condition rests on the recorded approval, not on what the page says. I read this as needing no constitutional amendment; the plan must confirm it.
 2. **The concept-maker runs on the strongest allowed model although it is a producer.** The constitution puts producers on the cheapest model that the next gate can bound. Here the only bound is a person, and the planner already works this way.
@@ -236,4 +255,8 @@ Apart from the four answers under Clarifications, these are the author's own cal
 8. **Revising an approved concept is possible in this row**, with its versions and the list of what it touches. Telling features in progress about it is r60.
 9. **The set belongs to one factory in this row.** Sharing it across a team is r60. Until then, a team's members read it as they read other factory knowledge.
 10. **The Concepts screen is r60**, so sessions here are held in the terminal, with the draft as a file the person can open in their own editor.
-11. **Research and privacy come from r34, and remote models from r33.** This row adds no second way to read the web, store private text or reach a model.
+11. **Research and privacy come from r34, and remote models from r33.** This row adds no second way to read the web, store private text or reach a model. The search provider is reached through r34's web module.
+12. **The person opens the search account.** They accept the provider's terms and set the key themselves. Everything except the trial (SC-012) can be built and tested without it.
+13. **Good writing is judged by a person.** A program can find fragments, undefined terms and leftovers, but not whether a page is clear or true to the idea. The person who approves decides that. A small local model may write weaker prose, and the person can edit it or use a stronger model.
+14. **The provider's promise needs confirming.** Its documentation says EU traffic is neither kept nor used for training, but its customer terms name no such exception. The person should have it confirmed in writing before searching for sensitive ideas. KILN says this when search is accepted; it cannot verify it.
+15. **"Default" means accepted once, not assumed.** Principle VIII lets data leave only by a configured, recorded choice. Accepting the workshop default is that choice, and each new factory records it. A fresh install that searched before anyone agreed would need a constitutional amendment.

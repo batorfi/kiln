@@ -45,6 +45,7 @@ needed before rows fire* table carry the same decisions.
 | 28 | **Legacy live-Pi tests**: the suite skips with a printed reason on a Pi version it has not measured (Pi 1.1.0 installed vs 0.85.1 measured) instead of failing | PRD §10.3 | r12 |
 | 29 | **The Roadmap gate: the program admitted** (2026-10-22T12:20:22Z) — 41 rows, r12–r52, as proposed; `kiln-v1` = 26 rows ending with r32; r12 the admitted next row; no reshaping taken | [`specs/ROADMAP.md`](../../specs/ROADMAP.md) (`gate0`) | r12 next |
 | 30 | **Concept Engineering** (2026-12-22) — approved concepts guide the roadmap and are cited as context, never a yardstick for judges; the set and PRD live in the knowledge base; required for new codebases, sized to the product; a `concept-maker` role using cloud models and public sources by policy; both rows in `kiln-v1` | [concept-engineering](./concept-engineering.md) · PRD §6.25 | r59, r60 |
+| 31 | **Public search for research** (2026-12-23) — Parallel Search on its EU endpoint, `fast` mode, behind KILN's own web module; the default, accepted once per workshop by a person | [search-providers](./search-providers.md) | r59 |
 
 ## 2. Still open
 
@@ -64,7 +65,7 @@ None of these blocks a `kiln-v1` row. Each is decided at, or measured in, the ro
 | Migrating a workshop created by an earlier KILN version | [first-run](./first-run.md) §15 Q4 | the first release after `kiln-v1` |
 | The design system: token transformation and specimen rendering dependencies, design-tool sync, required modes, density/locale/direction, icon licensing, non-web surfaces | [design-system](./design-system.md) §15 | the rows the Roadmap gate places it in (indicatively r28, r29, r19) |
 | The experience charter and interface gates: legacy products' first charter, wireframe import and breakpoints; UI review delegation, fix rounds, thresholds and who decides | [experience-charter](./experience-charter.md) §12 · [ui-flow](./ui-flow.md) §14 | the rows the Roadmap gate places them in (indicatively r14, r18, r20, r28) |
-| Concept Engineering: who owns the vision, sets shared across egress policies, public search source, rendering and image models, transcript retention, importing an existing PRD | [concept-engineering](./concept-engineering.md) §21 | r59, r60 |
+| Concept Engineering: who owns the vision, sets shared across egress policies, rendering and image models, transcript retention, importing an existing PRD | [concept-engineering](./concept-engineering.md) §21 | r59, r60 |
 | Post-merge gates and the Merge gate's authority | [extensible-flow](./extensible-flow.md) §14 Q3 · PRD §14.12 | out of scope until post-merge gates are admitted |
 | A standard, content-free audit export (CloudEvents JSONL) | [the-record](./the-record.md) §18 Q3 | not yet placed |
 | A mature wiki as training data for a smaller local model | [factory-wiki](./factory-wiki.md) §14 Q5 | not yet placed |

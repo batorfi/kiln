@@ -124,6 +124,12 @@ Every concept doc has the same outline, so people and agents can find their way 
 
 Parts that have nothing to say are left out, not filled.
 
+**It reads as finished technical prose.** A concept is written for someone who was not in the conversation. It opens with
+the whole idea, uses connected paragraphs, explains its terms and gives examples. Lists and tables serve only what is
+really a list or a comparison. Before approval the concept-maker offers to write the agreed ideas up in this form,
+section by section, and the person accepts, edits or keeps their own words. An approved page is saved in the knowledge
+base and listed in its index, so that people and agents can find it.
+
 ### 5.3 How deep a concept goes
 
 | A concept says | It leaves to later |
@@ -224,7 +230,8 @@ Early conceptual thinking needs the best reasoning available, and research needs
 therefore designed to use **cloud models and public sources**, under the rules KILN already has:
 
 - **Set up once, by a person.** The first concept session offers to route the `concept-maker` to a strong cloud model and to
-  allow public research. The choice is recorded in the egress policy for this role only; workers and judges do not change.
+  allow public research. The choice is recorded in the egress policy: a cloud model for this role only, web search for
+  research. Workers and judges do not change.
 - **Shown before it runs.** Each session names its model and where it runs. Each research plan shows its sources, its
   estimated cost and what the search terms reveal about the product.
 - **Bounded.** Secrets are scanned before anything is sent. Knowledge marked *restricted* never leaves. Budgets apply, and
@@ -466,7 +473,9 @@ These are questions for insights, shown with counts, never as targets.
 
 1. **Who owns the vision** of a new factory by default: the person who set it up, or any Decider?
 2. **How is a team's concept set shared** when members' factories have different egress policies?
-3. **Which source of public search**: a provider's built-in search tool, or a separate one behind KILN's own seam?
+3. ~~Which source of public search?~~ **Decided 2026-12-23** (human@batorfi): a separate one behind KILN's own seam,
+   **Parallel Search** on its EU endpoint, proposed as the default and accepted once per workshop
+   (`search-providers.md`).
 4. **Which rendering tool** makes images from HTML and SVG? The interface gates have the same question (`ui-flow.md` §14).
 5. **May an image model** make illustrations, given that its output has no editable source?
 6. **How long are session transcripts kept**, and may their author delete one?
