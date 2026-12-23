@@ -8,13 +8,14 @@
 // tree nothing has checked. T030: a missing `kiln.config/` directory or a tree that fails `checkConfig` refuses
 // startup by name, before any lane/residency object is even constructed — never a silent fallback to anything
 // hardcoded (User Story 2 Acceptance Scenario 4).
+import { giveWay, openHostLane } from "#lane/giving-way.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
 import { createResidency } from "#lane/residency.ts";
 import { createWorkers } from "#workers/conversation.ts";
 import { currentConfig, loadConfigRoster } from "#workers/config-roster.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
-import { providerLocalityOf } from "#record/config/locality.ts";
+import { modelLocalityOf, providerLocalityOf } from "#record/config/locality.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import type { PolicyApi, WorkersApi } from "#durable/types.ts";
 
@@ -34,7 +35,11 @@ export interface RealWorkers {
    * when it was omitted) — T043's poller (`config-watch.ts`) needs the SAME directory `loadConfigRoster` just
    * validated against, not a second, independently-derived default that could drift from this one. */
   configDir: string;
+  /** r43 T027: takes this process's file out of `<host dir>/lane/`. Nothing to do without a host folder. */
+  close(): void;
 }
+/** r43 T027 (FR-006): the machine's other KILN processes are taken into account. `givesWay`: an explore space, which waits before each reply while a factory has feature or gate work. */
+export interface OnThisMachine { hostDir: string; name: string; givesWay?: boolean }
 
 /** The ONE allowlist check (research.md R6): a judge binds only to the "strongest" tier (constitution II), so
  * resolving "the model this role runs on" is resolving the single model entry declared for that tier — `null`
@@ -68,7 +73,7 @@ export class ProviderMissingError extends Error {
 /** Built once per `kiln owner` process; never required — `startOwner`'s `lane`/`tasks`/`workers` options stay
  * optional for every caller that doesn't pass this. `dir` defaults to the repository's own `kiln.config/`;
  * overridable (T030's own test, and any future multi-tree deployment) without an env var. */
-export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers {
+export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: OnThisMachine): RealWorkers {
   // throws ConfigDirectoryMissingError/ConfigInvalidError by name — never silently falls back to anything hardcoded (T030)
   const parsed = loadConfigRoster(dir, v2.roster);
   // Resolve whichever LOCAL provider the tree actually declares, not a hardcoded literal name — data-model.md
@@ -91,12 +96,22 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers
   const endpoint = new URL(String(provider.endpoint));
   const port = endpoint.port ? Number(endpoint.port) : DEFAULT_PORT;
   const budgetBytes = typeof provider.residencyBudgetBytes === "number" ? provider.residencyBudgetBytes : DEFAULT_BUDGET_BYTES;
-  const residency = createResidency({ port, budgetBytes });
-  const lane = createLane({ residency, budgetBytes });
-  const kilnProvider = createKilnProvider(lane.api);
+  const host = machine ? openHostLane(machine.hostDir, machine.name) : undefined;
+  const residency = createResidency({ port, budgetBytes, ...(host ? { host } : {}) });
+  const made = createLane({ residency, budgetBytes, ...(host && !machine!.givesWay ? { onWork: (busy) => host.work(busy) } : {}) });
+  // While it waits, a space gives its memory back, unless the factory uses the same model.
+  const before = async (model: string, signal?: AbortSignal): Promise<void> => {
+    const entry = [...parsed.models.values()].find((m) => m.id === model);
+    if (entry && modelLocalityOf(parsed, entry) !== "local") { await giveWay(host!, { signal }); return; } // it has no memory here
+    const { waited } = await giveWay(host!, { signal, parked: async () => { await residency.unload(model).catch(() => {}); } });
+    if (waited) await residency.load(model, { signal });
+  };
+  const lane: LaneModule = host && machine!.givesWay ? { ...made, api: { ...made.api, acquire: async (step, o) => { await giveWay(host, { signal: o?.signal }); return made.api.acquire(step, o); } } } : made;
+  const gives = host !== undefined && machine!.givesWay === true;
+  const kilnProvider = createKilnProvider(lane.api, gives ? before : undefined);
   // T033's own note: the readiness-capability guarantee (FR-040/041/042) silently does not hold unless something
   // supplies a real `probe` here — this is that something. `residency.probe` is already fresh-every-call (T033).
-  const workers = createWorkers({ kilnProvider, port, probe: (model) => residency.probe(model) });
+  const workers = createWorkers({ kilnProvider, port, probe: async (model) => { if (gives) await before(model); return residency.probe(model); } });
   const policy: PolicyApi = {
     resolveModelFor: (role) => {
       try {
@@ -106,5 +121,5 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR): RealWorkers
       }
     },
   };
-  return { lane, workers, policy, configDir: dir };
+  return { lane, workers, policy, configDir: dir, close: () => host?.close() };
 }

@@ -8,6 +8,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { HostLane } from "#lane/giving-way.ts";
 import { createResidency } from "#lane/residency.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { writeModelsFile, writeProviderFile, writeTiersFile, type ModelCapabilities, type ModelEntry } from "#record/config/read.ts";
@@ -112,14 +113,14 @@ export interface ModelProviderRef {
 /** FR-022/FR-026: probes one model's capabilities — the EXACT SAME three branches `kiln check model` already
  * uses (ollama-local residency probe / openai-compatible private probe / anthropic|openrouter remote probe),
  * reused rather than reimplemented so setup and `kiln check model` can never drift apart. */
-export async function checkModel(opts: { id: string; provider: ModelProviderRef }): Promise<CheckedModel> {
+export async function checkModel(opts: { id: string; provider: ModelProviderRef; /** r43: the machine's other KILN processes, whose models stay loaded. */ host?: HostLane }): Promise<CheckedModel> {
   const { id, provider } = opts;
   let capabilities: Omit<ModelCapabilities, "checkedAt" | "checkedVersion">;
   if (provider.type === "ollama") {
     if (localityOf(id) === "remote") {
       throw new ModelStepError("model-remote-under-local-only", `model "${id}" is remote (Ollama's :cloud/-cloud tag) — refused under local-only policy before any network call (constitution VIII)`);
     }
-    const residency = createResidency({ port: provider.port ?? DEFAULT_OLLAMA_PORT, budgetBytes: Number.MAX_SAFE_INTEGER });
+    const residency = createResidency({ port: provider.port ?? DEFAULT_OLLAMA_PORT, budgetBytes: Number.MAX_SAFE_INTEGER, ...(opts.host ? { host: opts.host } : {}) });
     try {
       capabilities = await residency.probe(id);
     } catch (e) {

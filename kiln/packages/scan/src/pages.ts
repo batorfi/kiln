@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { labelled } from "#knowledge/labels.ts";
 import { addRawSource, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import { GitFailure } from "./git.ts";
+import { filesByFolder } from "./map.ts";
 import { withholdSecrets } from "./secrets.ts";
 import { withSource, type SourceFile } from "./source.ts";
 import { dependencyIds, moduleId, moduleRoot, type ModuleStructure, type StructureResult } from "./structure.ts";
@@ -106,12 +107,19 @@ export function withoutClaimedLabels(body: string): string {
   return body.replace(/^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").replace(/^[ \t]*[*_>-]*[ \t]*label[*_]*[ \t]*:[*_ \t]*["'`]?measured\b.*$\r?\n?/gim, "").replace(/[ \t]*[*_`]*[[(][*_` \t]*measured[*_` \t]*[\])][*_`]*/gi, "").trim();
 }
 
-/** The module page (r30 FR-030, FR-040-042): the model's prose, which is always *inferred*, then what KILN read from the code itself, marked *measured*, then the links. */
-export function buildModulePage(commit: string, module: ModuleStructure, prose: string): ScanPage {
-  const list = (items: string[], none: string): string => (items.length === 0 ? none : items.map((x) => `\`${x}\``).join(", "));
-  const measured = [`- Files: ${module.files.length}`, `- Entry points: ${list(module.entryPoints, "none found")}`, `- Uses: ${module.dependsOn.map((d) => (typeof d === "string" ? `[[modules/${d}]]` : `[[modules/${d.module}]] (\`${d.evidence.file}:${d.evidence.line}\`)`)).join(", ") || "no other module"}`];
-  const body = `${withoutClaimedLabels(prose)}\n\n## Read from the code ${inlineTag("measured")}\n\n${measured.join("\n")}\n\n## Related\n\n${moduleWikilinks(module).map((l) => `- [[${l}]]`).join("\n")}\n`;
-  return { relativePath: modulePagePath(moduleId(module)), citedCommit: commit, label: "inferred", body, drift: "files" };
+/** The module page (r30 FR-030, FR-040-042): the model's prose, which is always *inferred*, then what KILN read from the code itself, marked *measured*, then the links. `null`: no model has described the module, and the page
+ * holds only what KILN read (r43 FR-012: the map leads to every module and on to its files, with a model or without). */
+export function buildModulePage(commit: string, module: ModuleStructure, prose: string | null): ScanPage {
+  const list = (items: string[], none: string): string => (items.length === 0 ? none : items.map((x) => `\`${x}\``).join(", ")), SHOWN = 200;
+  const measured = [
+    `- Files: ${module.files.length}`, `- Entry points: ${list(module.entryPoints, "none found")}`,
+    `- Uses: ${module.dependsOn.map((d) => (typeof d === "string" ? `[[modules/${d}]]` : `[[modules/${d.module}]] (\`${d.evidence.file}:${d.evidence.line}\`${d.testsOnly ? ", only in tests" : ""})`)).join(", ") || "no other module"}`,
+    ...(module.root === undefined ? [] : [`- Folder: ${module.root === "" ? "the whole repository" : `\`${module.root}/\``}, ${module.declaredBy === "folder" ? "a module because it is a folder under the source root" : `declared by \`${module.declaredBy}\``}`]),
+    "", "### Files", "", ...filesByFolder(module).map((l) => `- ${l}`), "", ...module.files.slice(0, SHOWN).map((f) => `- \`${f}\``), ...(module.files.length > SHOWN ? [`- and ${module.files.length - SHOWN} more, in the raw fact \`structure\``] : []),
+  ];
+  const own = prose === null;
+  const body = `${own ? `# ${moduleId(module)}\n\nNo model has described this module. What follows is read from the code.` : withoutClaimedLabels(prose)}\n\n## Read from the code${own ? "" : ` ${inlineTag("measured")}`}\n\n${measured.join("\n")}\n\n## Related\n\n${moduleWikilinks(module).map((l) => `- [[${l}]]`).join("\n")}\n`;
+  return { relativePath: modulePagePath(moduleId(module)), citedCommit: commit, label: own ? "measured" : "inferred", body, drift: "files" };
 }
 
 export interface DriftStatus {

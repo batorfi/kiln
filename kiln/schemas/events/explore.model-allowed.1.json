@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:explore.model-allowed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "locality": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "model",
+  "locality",
+  "by"
+ ],
+ "title": "explore.model-allowed (version 1)",
+ "type": "object"
+}

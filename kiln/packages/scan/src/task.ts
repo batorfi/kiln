@@ -38,11 +38,13 @@ import { appendUnitEvent } from "#durable/record/unit-events.ts";
 import type { Services } from "#durable/services.ts";
 import { defineKilnTask, type TaskKind } from "#durable/store.ts";
 import type { ScanInput } from "#durable/tasks/validate.ts";
-import type { JSON, TaskId } from "#durable/types.ts";
+import type { BaselineDocData, JSON, TaskId } from "#durable/types.ts";
+import { runComplexity, type ComplexityFact } from "./complexity.ts";
 import { runBuildCi, type BuildCiResult } from "./build-ci.ts";
 import { currentCommit, GitFailure } from "./git.ts";
 import { runInventory, type InventoryResult } from "./inventory.ts";
-import { buildModulePage, modulePagePath, readRawScanFact, writeRawScanFact, writeScanPage } from "./pages.ts";
+import { buildModulePage, modulePagePath, readRawScanFact, writeRawScanFact, writeScanPage, type ScanPage } from "./pages.ts";
+import { readVaultFile } from "#knowledge/vault.ts";
 import { runReconciliation, type ProfileCorrectionFact, type ReconciliationResult } from "./reconciliation.ts";
 import { runRepository, type RepositoryResult } from "./repository.ts";
 import { moduleId, moduleRoot, readStructure, type StructureResult } from "./structure.ts";
@@ -90,7 +92,15 @@ export interface ScanResult {
 }
 /** A scan begun before r43 has no commit in its checkpoint: it goes on as it began. */
 const commitOf = async (task: { input: ScanInput; checkpoint: ScanCheckpoint }): Promise<string> => task.input.commit ?? task.checkpoint.commit ?? currentCommit(task.input.repoPath);
-const sourceOf = (input: ScanInput, commit: string): SourceOptions => ({ commit, exclude: input.exclude });
+const sourceOf = (input: ScanInput, commit: string): SourceOptions => ({ commit, exclude: input.exclude, ...(input.uncommitted ? { uncommitted: input.uncommitted } : {}) });
+
+/** What the scans of this commit found out about a module: raw facts are never changed, so a second attempt has a second fact. */
+async function lastUnderstanding(vaultPath: string, commit: string, module: string): Promise<{ fact: UnderstandingFact; next: string } | { fact?: undefined; next: string }> {
+  const slug = (n: number): string => `understanding${n === 1 ? "" : `.${n}`}-${module}`;
+  let last: string | undefined, n = 1;
+  for (let text = await readRawScanFact(vaultPath, commit, slug(1)); text !== undefined; text = await readRawScanFact(vaultPath, commit, slug(n))) { last = text; n++; }
+  return last === undefined ? { next: slug(1) } : { fact: JSON.parse(last) as UnderstandingFact, next: slug(n) };
+}
 
 async function readFact<T>(vaultPath: string, commit: string, slug: string): Promise<T> {
   const text = await readRawScanFact(vaultPath, commit, slug);
@@ -177,7 +187,8 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         const { repoPath, vaultPath } = task.input;
         const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
-        const result = await withSource(repoPath, sourceOf(task.input, commit), (source) => runBuildCi(source, structure.modules));
+        const [result, complexity] = await withSource(repoPath, sourceOf(task.input, commit), async (source) => [await runBuildCi(source, structure.modules, { paths: source.files.map((f) => f.relPath), testUses: structure.testUses }), await runComplexity(source)] as const);
+        await writeRawScanFact(vaultPath, commit, "complexity", JSON.stringify(complexity));
         await writeRawScanFact(vaultPath, commit, "build-ci", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "build-ci", pagesWritten: [] } });
@@ -193,13 +204,20 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
           await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "reconciliation" } }));
           return;
         }
-        if (!s.lane || !s.workers) {
+        const done = await lastUnderstanding(vaultPath, commit, moduleId(structure.modules[moduleIndex]!));
+        if (done.fact?.status === "completed" && (await readVaultFile(vaultPath, modulePagePath(done.fact.module))) !== undefined) {
+          await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "understanding-run", moduleIndex: moduleIndex + 1, unitIds: [] } })); // an earlier scan of this commit described it
+          return;
+        }
+        if (task.input.noModel || !s.lane || !s.workers) {
           // no model configured for this scan run (see this file's own header comment) — every remaining
           // module is recorded "failed" once, then the scan moves on to its own remaining passes.
           for (let i = moduleIndex; i < structure.modules.length; i++) {
             const m = structure.modules[i]!;
-            const fact: UnderstandingFact = { module: moduleId(m), status: "failed", reason: "no model configured for this scan run (pass 5 needs a lane/workers-wired factory)" };
-            await writeRawScanFact(vaultPath, commit, `understanding-${moduleId(m)}`, JSON.stringify(fact));
+            const { fact: before, next } = await lastUnderstanding(vaultPath, commit, moduleId(m));
+            if (before) continue;
+            const fact: UnderstandingFact = { module: moduleId(m), status: "failed", reason: task.input.noModel ? "this scan ran without a model, as asked" : "no model configured for this scan run (pass 5 needs a lane/workers-wired factory)" };
+            await writeRawScanFact(vaultPath, commit, next, JSON.stringify(fact));
           }
           await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "reconciliation" } }));
           return;
@@ -218,15 +236,14 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
         const module = structure.modules[moduleIndex]!;
-        const slug = `understanding-${moduleId(module)}`;
+        const unitId = unitIds[unitIds.length - 1]!;
         // a prior attempt may have already finished this module's own real work and crashed only before
         // advancing the checkpoint (FR-011) — redo nothing in that case, just read back what it already wrote.
-        const existing = await readRawScanFact(vaultPath, commit, slug);
+        const { fact: existing, next: slug } = await lastUnderstanding(vaultPath, commit, moduleId(module));
         let fact: UnderstandingFact;
-        if (existing !== undefined) {
-          fact = JSON.parse(existing) as UnderstandingFact;
+        if (existing !== undefined && (existing.unit === undefined ? existing.status === "completed" : existing.unit === unitId)) {
+          fact = existing;
         } else {
-          const unitId = unitIds[unitIds.length - 1]!;
           const [outcome] = await run.outcomes([unitId]);
           if (outcome!.status === "completed") {
             const parsed = finalAnswer<UnderstandingOutput>(outcome!.result);
@@ -240,6 +257,7 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
           } else {
             fact = { module: moduleId(module), status: "failed", reason: outcome!.status === "failed" ? outcome!.message : (outcome!.reason ?? "aborted") };
           }
+          fact.unit = unitId;
           await writeRawScanFact(vaultPath, commit, slug, JSON.stringify(fact));
           await rm(workspace, { recursive: true, force: true }).catch(() => {});
         }
@@ -287,14 +305,26 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         // the time this phase runs (every module index between 0 and `structure.modules.length` is visited).
         const understanding: UnderstandingFact[] = [];
         for (const m of structure.modules) {
-          const raw = await readRawScanFact(vaultPath, commit, `understanding-${moduleId(m)}`);
-          if (raw !== undefined) understanding.push(JSON.parse(raw) as UnderstandingFact);
+          const { fact } = await lastUnderstanding(vaultPath, commit, moduleId(m));
+          if (fact) understanding.push(fact);
         }
         // `startedAt` here measures only this phase's own work, not the whole scan's wall-clock time since
         // `scan.started` — `task.input` carries no start timestamp to measure the real total from. A later row
         // can thread one through if the scan report's own duration needs to be the whole run's, not just this phase's.
-        const { pages, report } = runSynthesis({ commit, inventory, structure, repository, buildCi, reconciliation, understanding, model, startedAt: Date.now() });
-        for (const page of pages) await writeScanPage(vaultPath, page);
+        const prose: Record<string, string> = {};
+        for (const u of understanding) if (u.status === "completed") { const text = await readVaultFile(vaultPath, modulePagePath(u.module)); if (text !== undefined) prose[u.module] = text; }
+        const readme = await withSource(repoPath, sourceOf(task.input, commit), async (source) => { const path = source.files.map((f) => f.relPath).find((p) => /^readme(\.(md|rst|txt|markdown))?$/i.test(p)); const text = path ? await source.text(path) : null; return path && text !== null ? { path, text } : null; });
+        const complexity = await readRawScanFact(vaultPath, commit, "complexity");
+        const baseline = await s.store.snapshot<BaselineDocData>("kiln.baseline", "baseline");
+        const synthesis = runSynthesis({ ...(baseline ? { baseline } : {}), ...(task.input.sentTo ? { sentTo: task.input.sentTo } : {}), commit, inventory, structure, repository, buildCi, reconciliation, understanding, model, startedAt: Date.now(), prose, readme, ...(complexity === undefined ? {} : { complexity: JSON.parse(complexity) as ComplexityFact }) });
+        const { report } = synthesis, pages: ScanPage[] = [];
+        for (const page of synthesis.pages) {
+          // A scan without a model never replaces what a model wrote in an earlier one. That page says itself that the code has moved on.
+          const old = page.label === "measured" && page.relativePath.startsWith("pages/codebase/modules/") ? await readVaultFile(vaultPath, page.relativePath) : undefined;
+          if (old !== undefined && /^---\r?\n[\s\S]*?^label: inferred$[\s\S]*?^---$/m.test(old)) continue;
+          await writeScanPage(vaultPath, page);
+          pages.push(page);
+        }
         const pagesWritten = pages.map((p) => p.relativePath);
         const modulesWritten = understanding.filter((u) => u.status === "completed").length;
         await run.commit(async (tx) => {

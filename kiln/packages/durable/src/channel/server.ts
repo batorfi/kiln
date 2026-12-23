@@ -2,13 +2,13 @@
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
-import type { BenchPort, PromotionInfo } from "../types.ts";
+import type { BenchPort, PromotionInfo, SpacePort } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
 import { userInfo } from "node:os";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
-import { ChannelUnsafe, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
+import { ChannelUnsafe, NO_GATES_HERE, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
@@ -18,7 +18,7 @@ import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
 import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
-import { MAX_LINE, encode, parseRequest, type ChannelReply } from "./protocol.ts";
+import { MAX_LINE, SPACE_OPS, encode, parseRequest, type ChannelReply } from "./protocol.ts";
 
 export interface ChannelHandlers {
   ready(): boolean;
@@ -82,6 +82,8 @@ export interface ChannelHandlers {
   feedSortPending(model: string | undefined, workspace: string): Promise<JSON | Refusal>;
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   bench: BenchPort;
+  /** r43: present only for an explore space. */
+  space?: SpacePort;
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
 }
@@ -96,6 +98,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
     unlinkSync(socketPath);
   }
 
+  const open = new Set<net.Socket>();
   const server = net.createServer((socket) => {
     socket.setEncoding("utf8");
     let buffer = "";
@@ -105,8 +108,10 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
     const handle = async (line: string): Promise<void> => {
       const req = parseRequest(line);
       if ("error" in req) return send({ id: req.id, ok: false, error: req.error });
+      if (handlers.space ? !SPACE_OPS.includes(req.op) : req.op === "space.run") return send({ id: req.id, ok: false, error: handlers.space ? NO_GATES_HERE : "this is a factory, not an explore space" });
       try {
         switch (req.op) {
+          case "space.run": return send({ id: req.id, ok: true, result: await handlers.space!.run(req.command, req.by) });
           case "ping": return send({ id: req.id, ok: true, result: { pong: true, ready: handlers.ready(), pid: process.pid } });
           case "ready": return send({ id: req.id, ok: true, result: { ready: handlers.ready() } });
           case "gate.open": return send({ id: req.id, ok: true, result: await handlers.open(req.key, req.spec) });
@@ -174,6 +179,8 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
         if (line.trim() !== "") void handle(line);
       }
     });
+    open.add(socket);
+    socket.on("close", () => open.delete(socket));
     socket.on("error", () => {
       /* a client that vanished mid-request is not the owner's problem */
     });
@@ -193,7 +200,8 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
-        server.closeAllConnections?.();
+        // r43 T028: a client that only waits would keep the owner from ending. What was already answered is still sent; a client that is slow to go is cut off.
+        for (const socket of open) { socket.end(); setTimeout(() => socket.destroy(), 1000).unref(); }
         try { unlinkSync(socketPath); } catch { /* already gone */ }
       }),
   };

@@ -20,8 +20,9 @@ import { openFactory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
 import type { TaskSummary } from "#durable/types.ts";
-import { buildProfile, recordCorrection, type CodebaseProfile } from "#scan/profile.ts";
+import { buildProfile, recordCorrection } from "#scan/profile.ts";
 import { checkPageDrift, writeScanPage } from "#scan/pages.ts";
+import { estimateMs, renderProfilePage } from "#scan/profile-page.ts";
 import { scanKind, ALL_SCAN_PASS_NAMES, type ScanResult } from "#scan/task.ts";
 import { withSource } from "#scan/source.ts";
 import { currentCommit, GitFailure } from "#scan/git.ts";
@@ -49,21 +50,6 @@ const USAGE = "usage: kiln scan profile --store <dir> --repo-path <path> --vault
   "       kiln scan start [--estimate-only] --store <dir> --repo-path <path> --vault-path <path> --config-dir <dir> --factory-id <id> --model <id> [--json]\n" +
   "       kiln scan status --store <dir> [--json]\n" +
   "       kiln scan report --store <dir> [--repo-path <path> --vault-path <path>] [--json]";
-
-function renderProfilePage(profile: CodebaseProfile): string {
-  const lines: string[] = ["# Codebase profile", "", "Built by `kiln scan profile` — read-only, correctable; a person's correction always wins.", ""];
-  const left = profile.uncommitted;
-  if (left && left.changed + left.untracked > 0) lines.push(`Not committed, so not read: ${left.changed} changed and ${left.untracked} new file(s).`, "");
-  for (const u of profile.unread ?? []) lines.push(`**Could not be read:** ${u.what}: ${u.reason}.`, "");
-  lines.push("## Shape", "", `- Languages: ${profile.shape.languages.join(", ") || "none detected"}`, `- Size: ${profile.shape.sizeLines} lines`, `- Modules: ${profile.shape.modules.join(", ") || "none"}`, `- Entry points: ${profile.shape.entryPoints.join(", ") || "none"}`, `- Generated/vendored: ${profile.shape.generatedOrVendored.length} file(s)`, "");
-  lines.push("## Build and test", "", ...profile.buildAndTest.buildCommands.map((c) => `- build: ${c}`), ...profile.buildAndTest.testCommands.map((c) => `- test: ${c}`), ...profile.buildAndTest.ciConfig.map((c) => `- CI: ${c}`), "");
-  lines.push("## Conventions", "", `- Formatter: ${profile.conventions.formatter ?? "none found"}`, `- Linter: ${profile.conventions.linter ?? "none found"}`, `- PR template: ${profile.conventions.prTemplate ?? "none found"}`, `- Code owners: ${profile.conventions.codeOwners.length} entries`, "");
-  lines.push("## Existing guidance", "", ...profile.existingGuidance.map((g) => `- [[${g.path}]] (${g.kind})`), "");
-  lines.push("## History (first read)", "", `- Active areas: ${profile.historyFirstRead.activeAreas.join(", ") || "none"}`, `- Stale areas: ${profile.historyFirstRead.staleAreas.join(", ") || "none"}`, "");
-  lines.push("## Risk areas", "", ...profile.risks.map((r) => `- ${r.kind}: ${r.location}`), "");
-  lines.push("## Corrections", "", ...(profile.corrections.length ? profile.corrections.map((c) => `- ${c.field} → "${c.correctedValue}" (by ${c.by}, ${c.at})`) : ["none yet"]), "");
-  return lines.join("\n");
-}
 
 /** A repository that git cannot read is said to be so, in one line. */
 function unreadable(e: unknown): null {
@@ -160,8 +146,7 @@ async function correctCommand(args: string[]): Promise<number> {
  * "not understood" rather than skipping it. */
 async function estimateScan(repoPath: string): Promise<{ scope: string; passes: AllScanPassNamesLiteral; estimateMs: number; fileCount: number }> {
   const fileCount = await withSource(repoPath, {}, async (s) => s.files.length);
-  const estimateMs = 2000 + fileCount * 15;
-  return { scope: "whole-repository", passes: [...ALL_SCAN_PASS_NAMES], estimateMs, fileCount };
+  return { scope: "whole-repository", passes: [...ALL_SCAN_PASS_NAMES], estimateMs: estimateMs(fileCount), fileCount };
 }
 type AllScanPassNamesLiteral = (typeof ALL_SCAN_PASS_NAMES)[number][];
 

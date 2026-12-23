@@ -138,6 +138,6 @@ async function resolver(index: CodeIndex): Promise<Resolver> {
 }
 
 export const rust: LanguageReader = {
-  languages: ["Rust"], extensions: [".rs"], read, resolver,
+  languages: ["Rust"], extensions: [".rs"], blank: (t) => blankRust(t), read, resolver,
   isEntry: (path) => /(^|\/)src\/(main|lib)\.rs$/.test(path) || /(^|\/)src\/bin\/([^/]+|[^/]+\/main)\.rs$/.test(path),
 };

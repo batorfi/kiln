@@ -41,6 +41,8 @@ export interface SourceOptions {
   commit?: string;
   /** Folders or files a person left out. */
   exclude?: string[];
+  /** What was not committed, when somebody has counted it. A copy without a folder of files (an explore space) cannot say it itself. */
+  uncommitted?: Source["uncommitted"];
 }
 async function listAt(repoPath: string, commit: string): Promise<{ files: SourceFile[]; skipped: SkippedEntry[] }> {
   const files: SourceFile[] = [];
@@ -56,7 +58,7 @@ async function listAt(repoPath: string, commit: string): Promise<{ files: Source
   }
   return { files, skipped };
 }
-async function uncommittedIn(repoPath: string): Promise<Source["uncommitted"]> {
+export async function uncommittedIn(repoPath: string): Promise<Source["uncommitted"]> {
   const records = (await git(repoPath, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", "."])).split("\0").filter((r) => r !== "");
   const untracked = records.filter((r) => r.startsWith("??")).length;
   return { changed: records.length - untracked, untracked };
@@ -77,7 +79,7 @@ function withFolders(files: SourceFile[]): WalkEntry[] {
 
 export async function withSource<T>(repoPath: string, o: SourceOptions, use: (s: Source) => Promise<T>): Promise<T> {
   const commit = o.commit ?? (await currentCommit(repoPath));
-  const [listed, uncommitted] = await Promise.all([listAt(repoPath, commit), uncommittedIn(repoPath)]);
+  const [listed, uncommitted] = await Promise.all([listAt(repoPath, commit), o.uncommitted ?? uncommittedIn(repoPath)]);
   const blobs = blobReader(repoPath);
   try {
     const oids = new Map(listed.files.map((f) => [f.relPath, f.oid]));

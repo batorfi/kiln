@@ -274,6 +274,9 @@ export interface TurnInput {
 export interface SourceReader {
   call(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ content: string; isError: boolean }>;
 }
+/** r43 (research.md R7): an explore space's own commands, implemented in packages/explore, injected here. A store opened with this port is a space: it has no gates, features or roadmap, and refuses everything that needs them. */
+export interface SpacePort { run(command: JSON, by: string): Promise<JSON> }
+export const NO_GATES_HERE = "this is an explore space: it has no roadmap and no gates. To adopt the factory: kiln init --from-space";
 /** r34 (research.md R2): the bench port, implemented in packages/bench, injected here (durable cannot import bench). A session is named by its identifier and nothing else: its content never crosses this port. */
 /** r34 (research.md R10): what a person promoted from their bench, beside the confirmed text itself. Everything here is shared. */
 export interface PromotionInfo {

@@ -73,6 +73,6 @@ async function resolver(index: CodeIndex): Promise<Resolver> {
 }
 
 export const csharp: LanguageReader = {
-  languages: ["C#"], extensions: [".cs"], read, resolver,
+  languages: ["C#"], extensions: [".cs"], blank: (t) => blankCSharp(t), read, resolver,
   isEntry: (path, facts) => nameOf(path) === "Program.cs" || facts.definitions.some((d) => d.name === "Main" && d.kind === "method"),
 };

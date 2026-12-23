@@ -57,6 +57,40 @@ The suite was run in four parallel parts (16 minutes): 1,975 tests, 1,957 pass, 
 
 The comparison found two faults, both fixed: a Go variable named `importPath` was read as an import, and a Python block ended early after a long text that closed at the left margin. Rust and C# have not yet been tried on a large real repository (T056).
 
+### Phase 3, the map and the pages (T020, T024 to T026)
+
+- **The scan has its own finder for build and test commands.** The Merge gate's stays as it was, so no gate behaves differently because of this row.
+- **Every module has a page, also without a model.** A page that a model wrote is not overwritten by a later scan without one.
+- **A dependency that only tests have is drawn dotted**, and does not count for "used by".
+- **Page names from r30 are kept**, so that links to them go on working.
+- **"What it does" on the start page** is a quotation from the README and the first paragraphs of the module pages. It takes no extra model call.
+- **Added to the data model**: the fact `complexity`; `externalUses`, `services`, `testUses` and `testsOnly` in `structure` and `build-ci`.
+- **Screens and design** (T031) is a new page, only when something was found. Until now these findings were seen only during `kiln init`.
+
+### Phase 3, giving way (T027)
+
+- Each KILN process with models has a small file in `<host dir>/lane/`, renewed every 15 seconds. It is ignored when its process is gone or it is older than 90 seconds.
+- **Models of other KILN processes count towards the memory budget** and are not unloaded. Models left by a killed process are.
+- **Limit**: commands that build workers without naming the machine (`kiln scan start`, framing) still take another process's model for a stranger.
+
+### Phase 3, the space (T021 to T023, T028 to T030)
+
+- **The copy is made by `git fetch` into an empty bare repository, not by `git clone --no-hardlinks` (R2).** Only what a commit, branch or tag leads to comes along: no stash and nothing that was only staged. There is no folder of files, so no link, filter or hook of the repository can act. The settings of the person and the machine are left out.
+- **Scanned commits are kept** under `refs/explore/read/`, also after a branch is rewritten.
+- **A repository is recognised by its path and its first commit.** With another first commit it is another repository, and the scan refuses.
+- **The store of a space has only the unit and scan tasks.** Its channel answers one operation, `space.run`, and refuses all others with the contract's sentence. Commands with `--store` on a space are refused too, before they open anything.
+- **A second command goes through the first.** If the first one ends, the second takes over. Each command has a key, so nothing is done twice. The owner's channel now ends open connections when it closes: before, a waiting client kept it from closing.
+- **Scanning the same commit again** does only what is missing: modules that no model described. With nothing missing it says so. Raw facts are never rewritten, so a second attempt is stored as `understanding.2-<module>`.
+- **Raw facts are written whole or not at all.** One cut short by a kill could never have been repaired.
+- **A model elsewhere** needs `--allow-remote`. The permission is recorded before the setting changes. Without the option the command shows what would leave and to whom, and exits 1. The space stops at the workshop's own ceiling, `policies/budgets.yaml`.
+- **The repository's own tests**: stopping the command stops everything it had started. All commands found are run; one cannot yet choose among them.
+
+**Found by killing it** (T032): a `git` that a killed command had started goes on for a moment. It kept a half-made space from being deleted, and its lock could stop the next scan. Both are handled, and tested.
+
+**Not tried**: a scan in a space with a real model. The tests use a pretend Ollama with a worker's whole conversation. The Mermaid drawings were checked for grammar, not looked at.
+
+**Checks after Phase 3**: 2,100 tests, run in four groups at once. Eight names failed that are not in the baseline. Six use the real local model and ran out of time beside the other groups; one counted the network allowlist (23, now 25); one was the test runner's own. All eight pass when run again, the model tests one file at a time. `npm run check`: only `record` fails, as before.
+
 ### Faults found on the way, and fixed
 
 - The baseline ran `npm run test (node --test)`, text in brackets included. No shell accepts that, so **every npm test suite was reported as failing** (`cli/src/baseline-port.ts`).

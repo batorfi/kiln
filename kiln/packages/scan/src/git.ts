@@ -18,17 +18,18 @@ export const reasonOf = (e: unknown): string => (e instanceof GitFailure ? e.rea
 /** What a person's own settings could change in the output, set to one value. */
 const SETTINGS = ["-c", "core.quotePath=false", "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "log.showSignature=false"];
 /** Reading only: no lock files, no download on demand, no question to the terminal; and a variable of a surrounding git command never points this one at another repository. */
-function environment(): NodeJS.ProcessEnv {
+function environment(plain = false): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
   for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR", "GIT_PREFIX"]) delete env[k];
+  if (plain) Object.assign(env, { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
   return env;
 }
 const why = (stderr: string, fallback: string): string => stderr.split("\n").map((l) => l.replace(/^(fatal|error): /, "").trim()).find((l) => l !== "") ?? fallback;
 
-/** Everything git printed. Throws `GitFailure` when git fails. */
-export function git(repoPath: string, args: string[]): Promise<string> {
+/** Everything git printed. Throws `GitFailure` when git fails. `plain`: without the settings of the person or the machine, such as hooks, filters and templates. */
+export function git(repoPath: string, args: string[], o: { plain?: boolean } = {}): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("git", [...SETTINGS, ...args], { cwd: repoPath, env: environment(), maxBuffer: Infinity, encoding: "utf8" }, (e, stdout, stderr) => (e ? reject(new GitFailure(args, why(stderr, e.message))) : resolve(stdout)));
+    execFile("git", [...SETTINGS, ...args], { cwd: repoPath, env: environment(o.plain), maxBuffer: Infinity, encoding: "utf8" }, (e, stdout, stderr) => (e ? reject(new GitFailure(args, why(stderr, e.message))) : resolve(stdout)));
   });
 }
 export const gitLines = async (repoPath: string, args: string[]): Promise<string[]> => (await git(repoPath, args)).split("\n").map((l) => l.trim()).filter((l) => l !== "");

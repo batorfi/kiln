@@ -150,6 +150,6 @@ async function resolver(index: CodeIndex): Promise<Resolver> {
 }
 
 export const javascript: LanguageReader = {
-  languages: ["TypeScript", "JavaScript"], extensions: EXT, read, resolver,
+  languages: ["TypeScript", "JavaScript"], extensions: EXT, blank: (t) => blankScript(t), read, resolver,
   isEntry: (path) => /^(index|main|cli)\.([mc]?[jt]s|[jt]sx)$/.test(nameOf(path)),
 };

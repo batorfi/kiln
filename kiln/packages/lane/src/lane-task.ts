@@ -54,7 +54,8 @@ export interface LaneModule {
   kinds(services: Services): TaskKind<any, any, any>[];
 }
 
-export function createLane(opts: { residency?: Residency; budgetBytes?: number } = {}): LaneModule {
+/** `onWork` (r43 T027): told when feature or gate work begins to wait for the lane or use it, and when there is none any more. Background work does not count. */
+export function createLane(opts: { residency?: Residency; budgetBytes?: number; onWork?: (busy: boolean) => void } = {}): LaneModule {
   const residency = opts.residency;
   let s: Services | undefined;
   let started = false;
@@ -64,6 +65,8 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
   let held = false; // the document's own `hold`, mirrored: it outlives a release until the next ordinary acquire, and background work waits for that
   let holder: TaskId | null = null; // the owner's own view; the document is the record
   let granting = false;
+  let serving: Waiter | undefined; // the request that has the lane, or is being given it
+  const tellWork = (): void => opts.onWork?.([...early, ...queue].some((w) => !w.cancelled && !w.opts.background) || (serving !== undefined && !serving.opts.background));
   const services = (): Services => {
     if (!s) throw new LaneError("the lane's task kinds were not registered with this factory (pass `kinds` as `tasks`)");
     return s;
@@ -144,13 +147,16 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
       while (holder === null) {
         const w = next();
         if (!w) break;
+        serving = w;
         try {
           const lease = await grant(w);
           holder = w.step;
           w.resolve(lease);
         } catch (e) {
+          serving = undefined;
           w.reject(e);
         }
+        tellWork();
       }
     } finally {
       granting = false;
@@ -183,9 +189,11 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
         opts.signal?.addEventListener("abort", () => {
           if (w.cancelled) return;
           w.cancelled = true;
+          tellWork();
           reject(new LaneError(`task ${step} stopped waiting for the lane`));
         }, { once: true });
         (!started ? early : opts.background ? background : queue).push(w);
+        tellWork();
         if (started) void pump();
       });
     },
@@ -235,6 +243,8 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
         await residency.unload(resident).catch(() => ({ unloaded: false }));
       }
       holder = null;
+      serving = undefined;
+      tellWork();
       void pump();
     },
   };

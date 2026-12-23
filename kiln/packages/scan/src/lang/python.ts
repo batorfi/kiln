@@ -114,6 +114,6 @@ async function resolver(index: CodeIndex): Promise<Resolver> {
 }
 
 export const python: LanguageReader = {
-  languages: ["Python"], extensions: [".py", ".pyi"], read, resolver,
+  languages: ["Python"], extensions: [".py", ".pyi"], blank: (t) => blankPython(t), read, resolver,
   isEntry: (path) => /^(__main__|main|cli|manage|wsgi|asgi)\.py$/.test(nameOf(path)),
 };

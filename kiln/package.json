@@ -22,6 +22,7 @@
     "#director/*": "./packages/director/src/*",
     "#knowledge/*": "./packages/knowledge/src/*",
     "#scan/*": "./packages/scan/src/*",
+    "#explore/*": "./packages/explore/src/*",
     "#bench/*": "./packages/bench/src/*",
     "#host/*": "./packages/host/src/*",
     "#workshop/*": "./packages/workshop/src/*",

@@ -54,6 +54,6 @@ async function resolver(index: CodeIndex): Promise<Resolver> {
 }
 
 export const go: LanguageReader = {
-  languages: ["Go"], extensions: [".go"], read, resolver,
+  languages: ["Go"], extensions: [".go"], blank: (t) => blankGo(t), read, resolver,
   isEntry: (_path, facts) => facts.declares[0] === "main" && facts.definitions.some((d) => d.name === "main" && d.kind === "function"),
 };

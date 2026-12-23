@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:explore.opened/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "space": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "space",
+  "commit",
+  "by"
+ ],
+ "title": "explore.opened (version 1)",
+ "type": "object"
+}

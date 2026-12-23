@@ -20,7 +20,7 @@ All are fixed in the scan, so factories gain too.
 
 ## R2. Reading without touching
 
-**Decision**: a space keeps its own clone of the repository, made with `git clone --no-hardlinks` and with its remote removed. Everything reads the clone at one commit. The original is touched only to clone or fetch from it, with git's optional locks, on-demand downloads and prompts turned off and the user's git settings ignored.
+**Decision**: a space keeps its own clone of the repository, made with `git clone --no-hardlinks` and with its remote removed (built differently, with the same promises: a fetch into an empty bare repository; see notes.md). Everything reads the clone at one commit. The original is touched only to clone or fetch from it, with git's optional locks, on-demand downloads and prompts turned off and the user's git settings ignored.
 
 **Why**: checked on a scratch repository. Content, inode, times and link counts of every file, `.git` included, were the same before and after a clone and a fetch. Uncommitted and untracked files do not come along. With no remote, nothing can be pushed.
 

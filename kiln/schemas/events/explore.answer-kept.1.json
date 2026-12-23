@@ -1,0 +1,45 @@
+{
+ "$id": "kiln:event:explore.answer-kept/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "fromAPerson": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "inferred": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "measured": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "notConfirmed": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "page",
+  "digest",
+  "measured",
+  "inferred",
+  "fromAPerson",
+  "notConfirmed",
+  "by"
+ ],
+ "title": "explore.answer-kept (version 1)",
+ "type": "object"
+}

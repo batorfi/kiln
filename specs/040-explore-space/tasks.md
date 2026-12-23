@@ -52,24 +52,24 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ### Tests
 
-- [ ] T018 [P] [US1] `packages/explore/tests/support/fingerprint.ts` and `untouched.test.ts`: content, times and link counts of every file, `.git` included, with branches, tags, settings and worktrees, compared around every operation, also killed ones (SC-001). Later tasks add their operations here.
-- [ ] T019 [P] [US1] `packages/explore/tests/space.test.ts`: opening, listing and removing; refusals (no git, no commits, a home inside the repository, also through a link; a second space); a space left half opened or half removed is finished or undone (FR-001, FR-005, FR-007).
-- [ ] T020 [P] [US1] `packages/scan/tests/maps.test.ts`: drawings that can be parsed, links that lead to pages, more than 40 modules grouped with nothing lost, hot spots with both values, modules without tests named, no person counted or ranked (FR-012 to FR-019).
+- [X] T018 [P] [US1] `packages/explore/tests/support/fingerprint.ts` and `untouched.test.ts`: content, times and link counts of every file, `.git` included, with branches, tags, settings and worktrees, compared around every operation, also killed ones (SC-001). Later tasks add their operations here.
+- [X] T019 [P] [US1] `packages/explore/tests/space.test.ts`: opening, listing and removing; refusals (no git, no commits, a home inside the repository, also through a link; a second space); a space left half opened or half removed is finished or undone (FR-001, FR-005, FR-007).
+- [X] T020 [P] [US1] `packages/scan/tests/maps.test.ts`: drawings that can be parsed, links that lead to pages, more than 40 modules grouped with nothing lost, hot spots with both values, modules without tests named, no person counted or ranked (FR-012 to FR-019).
 
 ### Implementation
 
-- [ ] T021 [US1] `checks/boundaries.json` and `package.json`: the layer `explore` may also import `scan` and `bench`, and gets its `#explore/*` name. `packages/explore/src/clone.ts`: clone without hard links, no remote, fetch the current commit, submodules and large files listed as not read (R2).
-- [ ] T022 [US1] `packages/explore/src/space.ts`: folder, `space.json`, own `config/` with `local-only`, store without roadmap, feature or gate kinds, excluded folders (FR-002, FR-040, FR-043, R6; depends on T021).
-- [ ] T023 [P] [US1] `packages/contracts/src/events/catalog/explore.ts` and `index.ts`: the seven events of data-model §7 (FR-062), with `emitted: false` until each commit site lands. Add entries to `events/factory-log-map.ts` and `packages/record/tests/support/examples.ts`.
-- [ ] T024 [P] [US1] Tests, then `packages/scan/src/complexity.ts` and the `complexity` fact: nesting over lines of code, with the file's own indent step (FR-015, R4).
-- [ ] T025 [P] [US1] Tests, then `packages/scan/src/build-ci.ts`: build and test commands of all six languages, and tests matched to modules with the way they were matched (FR-016).
-- [ ] T026 [US1] `packages/scan/src/map.ts` (new) and `synthesis.ts`: the drawn map and its groups, data stores and external systems, hot spots, test overview, and `Start here` with a model or without one (FR-011 to FR-016, FR-061, R5; depends on T017, T024, T025).
-- [ ] T027 [US1] Tests, then `packages/lane/src/giving-way.ts` (new), used by the factory owner and by a space: a space waits before each reply while a factory on the machine waits for or uses a model; the file of a dead process is ignored (FR-006, R7).
-- [ ] T028 [US1] `packages/explore/src/serve.ts`: the running command holds the space and serves its channel; a second command goes through it; there is never a second writer (R7; depends on T022, T027).
-- [ ] T029 [US1] `packages/cli/src/explore-commands.ts` and `main.ts`: `open`, `list`, `scan`, `status`, `map`, `hotspots`, `model` and `remove` as in the contract. Commands for gates, features and roadmaps refuse a space with the contract's sentence (FR-002, FR-010, FR-060; depends on T026, T028).
-- [ ] T030 [US1] Tests, then `packages/explore/src/tests.ts` and `kiln explore tests`: shows the commands and what running them means; with `--yes` runs them in a second copy that is deleted, with the short list of variables, `--setup` and `--env` (FR-017, R13; depends on T008, T025, T029).
-- [ ] T031 [US1] Tests: the existing discovered drafts of the experience charter and design system appear in a space as drafts, and nothing there approves them (FR-018), in `packages/explore/tests/discovered.test.ts`.
-- [ ] T032 [US1] Kill-point tests for opening and every scan part, and a run without any model, in `packages/explore/tests/kill-points.test.ts` (SC-002, SC-009, SC-011).
+- [X] T021 [US1] `checks/boundaries.json` and `package.json`: the layer `explore` may also import `scan` and `bench`, and gets its `#explore/*` name. `packages/explore/src/clone.ts`: clone without hard links, no remote, fetch the current commit, submodules and large files listed as not read (R2).
+- [X] T022 [US1] `packages/explore/src/space.ts`: folder, `space.json`, own `config/` with `local-only`, store without roadmap, feature or gate kinds, excluded folders (FR-002, FR-040, FR-043, R6; depends on T021).
+- [X] T023 [P] [US1] `packages/contracts/src/events/catalog/explore.ts` and `index.ts`: the seven events of data-model §7 (FR-062), with `emitted: false` until each commit site lands. Add entries to `events/factory-log-map.ts` and `packages/record/tests/support/examples.ts`.
+- [X] T024 [P] [US1] Tests, then `packages/scan/src/complexity.ts` and the `complexity` fact: nesting over lines of code, with the file's own indent step (FR-015, R4).
+- [X] T025 [P] [US1] Tests, then `packages/scan/src/build-ci.ts`: build and test commands of all six languages, and tests matched to modules with the way they were matched (FR-016).
+- [X] T026 [US1] `packages/scan/src/map.ts` (new) and `synthesis.ts`: the drawn map and its groups, data stores and external systems, hot spots, test overview, and `Start here` with a model or without one (FR-011 to FR-016, FR-061, R5; depends on T017, T024, T025).
+- [X] T027 [US1] Tests, then `packages/lane/src/giving-way.ts` (new), used by the factory owner and by a space: a space waits before each reply while a factory on the machine waits for or uses a model; the file of a dead process is ignored (FR-006, R7).
+- [X] T028 [US1] `packages/explore/src/serve.ts`: the running command holds the space and serves its channel; a second command goes through it; there is never a second writer (R7; depends on T022, T027).
+- [X] T029 [US1] `packages/cli/src/explore-commands.ts` and `main.ts`: `open`, `list`, `scan`, `status`, `map`, `hotspots`, `model` and `remove` as in the contract. Commands for gates, features and roadmaps refuse a space with the contract's sentence (FR-002, FR-010, FR-060; depends on T026, T028).
+- [X] T030 [US1] Tests, then `packages/explore/src/tests.ts` and `kiln explore tests`: shows the commands and what running them means; with `--yes` runs them in a second copy that is deleted, with the short list of variables, `--setup` and `--env` (FR-017, R13; depends on T008, T025, T029).
+- [X] T031 [US1] Tests: the existing discovered drafts of the experience charter and design system appear in a space as drafts, and nothing there approves them (FR-018), in `packages/explore/tests/discovered.test.ts`.
+- [X] T032 [US1] Kill-point tests for opening and every scan part, and a run without any model, in `packages/explore/tests/kill-points.test.ts` (SC-002, SC-009, SC-011).
 
 **Checkpoint**: one command opens a space, one scans it, and the map can be read in Obsidian. Try it on a real repository in each language available here.
 

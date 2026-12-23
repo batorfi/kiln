@@ -7,7 +7,7 @@ import { gitLines, reasonOf } from "./git.ts";
 import { looksBinary, looksGenerated, looksVendored } from "./kilnignore.ts";
 import { languageOf } from "./languages.ts";
 import { withholdSecrets } from "./secrets.ts";
-import { withSource, type Reader, type Source } from "./source.ts";
+import { withSource, type Reader, type Source, type SourceOptions } from "./source.ts";
 import type { WalkEntry } from "./walk.ts";
 
 export interface RiskFinding {
@@ -69,7 +69,7 @@ async function buildShape(source: Source): Promise<CodebaseProfile["shape"]> {
 }
 
 /** The script's own text is there to be read, not run (`runnable`), and may hold a secret. */
-const shown = (name: string, script: string): string => `npm run ${name} (${withholdSecrets(script.split(" ").join("\n"), "x.sh").text.split("\n").join(" ")})`;
+export const shown = (name: string, script: string): string => `npm run ${name} (${withholdSecrets(script.split(" ").join("\n"), "x.sh").text.split("\n").join(" ")})`;
 /** The command alone. A shell refuses the text in brackets. */
 export const runnable = (command: string): string => command.replace(/\s+\(.*\)$/s, "");
 
@@ -164,8 +164,8 @@ async function buildSecretPlaces(source: Source): Promise<RiskFinding[]> {
 
 /** FR-001: shape, build/test, conventions, guidance, history, risk — within minutes, read-only, every file
  * read never written back to the scanned repository. */
-export async function buildProfile(repoPath: string): Promise<CodebaseProfile> {
-  return withSource(repoPath, {}, async (source) => {
+export async function buildProfile(repoPath: string, options: SourceOptions = {}): Promise<CodebaseProfile> {
+  return withSource(repoPath, options, async (source) => {
     const { commit, uncommitted } = source;
     const unread: { what: string; reason: string }[] = [];
     const orSay = <T>(what: string, part: Promise<T>, without: T): Promise<T> => part.catch((e: unknown) => { unread.push({ what, reason: reasonOf(e) }); return without; });

@@ -40,6 +40,8 @@ export interface BaselineOptions {
   timeoutMs?: number;
   /** The only variables a command gets. Default: this process's own, as before r43. */
   env?: Record<string, string>;
+  /** Stops the command that is running, and everything it started; no other is begun. */
+  signal?: AbortSignal;
 }
 const DEFAULT_TIMEOUT_MS = 30 * 60_000;
 
@@ -49,10 +51,10 @@ function runCommandOnce(repoPath: string, command: string, o: BaselineOptions): 
   return new Promise((resolve) => {
     const p = spawn(command, { cwd: repoPath, shell: true, detached: true, stdio: "ignore", ...(o.env ? { env: o.env } : {}) });
     let late = false;
-    const timer = setTimeout(() => {
-      late = true;
-      try { process.kill(-p.pid!, "SIGKILL"); } catch { p.kill("SIGKILL"); }
-    }, o.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const stop = (): void => { try { process.kill(-p.pid!, "SIGKILL"); } catch { p.kill("SIGKILL"); } };
+    const timer = setTimeout(() => { late = true; stop(); }, o.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    o.signal?.addEventListener("abort", stop, { once: true });
+    p.once("exit", () => o.signal?.removeEventListener("abort", stop));
     p.once("error", () => { clearTimeout(timer); resolve("failed"); });
     p.once("exit", (code) => { clearTimeout(timer); resolve(late ? "timed-out" : code === 0 ? "passed" : "failed"); });
   });
@@ -65,7 +67,9 @@ function runCommandOnce(repoPath: string, command: string, o: BaselineOptions): 
 async function classifyCommand(repoPath: string, command: string, o: BaselineOptions): Promise<BaselineTestEntry> {
   let runsFailed = 0;
   for (let i = 0; i < RUNS_PER_COMMAND; i++) {
+    o.signal?.throwIfAborted();
     const ended = await runCommandOnce(repoPath, command, o);
+    o.signal?.throwIfAborted();
     if (ended === "timed-out") return { name: command, status: "timed-out", runsFailed, runsTotal: i + 1 };
     if (ended === "failed") runsFailed++;
   }

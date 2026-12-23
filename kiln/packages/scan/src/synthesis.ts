@@ -2,12 +2,16 @@
 // map, glossary, open-questions page, and scan report — assembled from passes 1, 2, 3, 4, and 6's own output.
 // No model, no network: the understanding pass (5) has not run yet in this phase, so the glossary and
 // `notUnderstood` are honestly empty/placeholder rather than guessed.
+import type { BaselineDocData } from "#durable/types.ts";
 import type { BuildCiResult } from "./build-ci.ts";
 import type { InventoryResult } from "./inventory.ts";
-import type { Label, ScanPage } from "./pages.ts";
+import { buildModulePage, type Label, type ScanPage } from "./pages.ts";
 import type { ReconciliationResult } from "./reconciliation.ts";
 import type { RepositoryResult } from "./repository.ts";
 import { moduleId, type StructureResult } from "./structure.ts";
+import { discoverSignals, type DiscoveredSignal } from "./discovery.ts";
+import type { ComplexityFact } from "./complexity.ts";
+import { buildMap, where } from "./map.ts";
 
 export interface ScanReport {
   read: { path: string }[];
@@ -24,9 +28,14 @@ export interface ScanReport {
  * `"failed"` for a module pass 5 could not process at all (no lane/workers configured, or its own unit failed),
  * distinct from a successfully-written page that merely carries some `"inferred"` claims (an expected, normal
  * outcome, not a gap FR-026's own `notUnderstood` is meant to name). */
-export type UnderstandingFact = { module: string; status: "completed"; label: Label; openQuestions: string[] } | { module: string; status: "failed"; reason: string };
+/** `unit` (r43): the step that produced it. A later scan of the same commit describes only the modules that no model has described. */
+export type UnderstandingFact = ({ module: string; status: "completed"; label: Label; openQuestions: string[] } | { module: string; status: "failed"; reason: string }) & { unit?: number };
 
 export interface SynthesisInput {
+  /** r43: the last run of the tests, if there was one. */
+  baseline?: BaselineDocData;
+  /** r43: where the model runs, when not on this machine. */
+  sentTo?: string;
   commit: string;
   inventory: InventoryResult;
   structure: StructureResult;
@@ -38,6 +47,12 @@ export interface SynthesisInput {
   understanding: UnderstandingFact[];
   model: string | null;
   startedAt: number;
+  /** r43: how deeply each file is nested. Absent when a scan began before r43. */
+  complexity?: ComplexityFact;
+  /** r43: what the repository says about itself, quoted on the start page. */
+  readme?: { path: string; text: string } | null;
+  /** r43: the module pages that a model wrote, by module id. */
+  prose?: Record<string, string>;
 }
 export interface SynthesisResult {
   pages: ScanPage[];
@@ -52,17 +67,6 @@ function codebaseOverview(i: SynthesisInput): string {
   const { inventory, structure } = i;
   const lines = ["# Codebase overview", "", `Languages: ${Object.keys(inventory.byLanguage).join(", ") || "none detected"}`, `Files in scope: ${inventory.totalFiles}`, "", "## Modules", ""];
   for (const m of structure.modules) lines.push(`- [[modules/${moduleId(m)}]] — ${m.files.length} file(s), entry point(s): ${m.entryPoints.join(", ") || "none"}`);
-  return lines.join("\n");
-}
-
-function architectureMap(structure: StructureResult): string {
-  const lines = ["# Architecture map", "", "What each module uses, read from imports and manifests, with the first place that shows it.", ""];
-  for (const m of structure.modules) lines.push(`- [[modules/${moduleId(m)}]] → ${m.dependsOn.map((d) => (typeof d === "string" ? d : `[[modules/${d.module}]] (${d.evidence.file}:${d.evidence.line})`)).join(", ") || "(no internal dependencies found)"}`);
-  // r43 FR-013: how the modules were found, and what the map does not show.
-  const declared = structure.modules.filter((m) => m.declaredBy !== undefined && m.declaredBy !== "folder").length, byFolder = structure.modules.filter((m) => m.declaredBy === "folder").length;
-  if (declared + byFolder > 0) lines.push("", "## How the modules were found", "", `- Declared by a manifest: ${declared}`, `- Folders under a source root: ${byFolder}`);
-  const missing = Object.entries(structure.notParsed ?? {}), names = structure.unresolved ?? [], unread = structure.unreadable ?? [], out = structure.leftOut ?? [];
-  if (structure.unresolved) lines.push("", "## What this map does not show", "", `- Files with code that were not parsed: ${missing.map(([l, n]) => `${l} ${n}`).join(", ") || "none"}`, `- Names that could not be resolved: ${names.length}`, ...names.slice(0, 20).map((u) => `  - ${u.file}:${u.line} \`${u.name}\`: ${u.why}`), ...(names.length > 20 ? [`  - and ${names.length - 20} more, in the raw fact \`structure\``] : []), ...unread.slice(0, 20).map((u) => `- Could not be read: ${u.file}: ${u.why}`), ...(unread.length > 20 ? [`- and ${unread.length - 20} more files that could not be read`] : []), ...out.map((o) => `- Left out: ${o.path} (${o.why})`), "- Not visible to this scan: names built at run time, code made by Rust macros, C# names written in full without `using`, and conditions in build files.");
   return lines.join("\n");
 }
 
@@ -90,13 +94,21 @@ function conventionsPage(structure: StructureResult, buildCi: BuildCiResult): st
 }
 
 function buildAndCiPage(buildCi: BuildCiResult): string {
-  const lines = ["# Build and CI", "", ...buildCi.buildCommands.map((c) => `- build: ${c}`), ...buildCi.testCommands.map((c) => `- test: ${c}`), ...buildCi.ciConfig.map((c) => `- CI: ${c}`)];
+  const at = (c: string): string => (buildCi.from?.[c] ? ` (\`${buildCi.from[c]}\`)` : "");
+  const lines = ["# Build and CI", "", "Found in the repository. KILN has not run them.", "", ...buildCi.buildCommands.map((c) => `- build: ${c}${at(c)}`), ...buildCi.testCommands.map((c) => `- test: ${c}${at(c)}`), ...(buildCi.runCommands ?? []).map((c) => `- start: ${c}${at(c)}`), ...buildCi.ciConfig.map((c) => `- CI: ${c}`)];
   return lines.join("\n");
 }
 
-function testLandscapePage(buildCi: BuildCiResult): string {
-  const lines = ["# Test landscape", ""];
-  for (const t of buildCi.testCoverage) lines.push(`- [[modules/${t.module}]]: ${t.testFileCount} test file(s)`);
+/** r43 FR-016: the tests of each module and how they were matched. Nothing here says that a module is well tested. */
+export function testLandscapePage(buildCi: BuildCiResult, baseline?: BaselineDocData): string {
+  const HOW = { folder: "by folder", import: "by import", name: "by file name" } as const;
+  const lines = ["# Test landscape", "", "Having tests does not mean being well tested.", "", "| Module | Test files | How they were matched |", "|---|---|---|"];
+  for (const t of buildCi.testCoverage) lines.push(`| [[modules/${t.module}]] | ${t.onlyTests ? "holds only tests" : t.testFileCount} | ${Object.entries(t.matchedBy ?? {}).map(([by, n]) => `${HOW[by as keyof typeof HOW]} ${n}`).join(", ") || "—"} |`);
+  const none = buildCi.testCoverage.filter((t) => t.testFileCount === 0 && !t.onlyTests);
+  lines.push("", "## Modules without tests", "", ...(none.length === 0 ? ["None."] : none.map((t) => `- [[modules/${t.module}]]`)), "", "## Commands that run tests", "", ...(buildCi.testCommands.length === 0 ? ["None was found."] : buildCi.testCommands.map((c) => `- \`${c}\`${buildCi.from?.[c] ? ` (\`${buildCi.from[c]}\`)` : ""}`)), "", "KILN has not run them.");
+  if (baseline?.commit !== undefined && baseline.tests !== undefined) {
+    lines.push("", "## Last run", "", `Commit \`${baseline.commit}\`${baseline.refreshedAt === undefined ? "" : `, ${new Date(baseline.refreshedAt).toISOString()}`}. Each command ran up to three times: *flaky* means that some runs failed and some passed.`, "", ...(baseline.tests.length === 0 ? ["No command ran."] : baseline.tests.map((t) => `- \`${t.name}\`: ${t.status}${t.status === "passing" ? "" : ` (${t.runsFailed} of ${t.runsTotal} runs failed)`}`)));
+  }
   return lines.join("\n");
 }
 
@@ -125,9 +137,23 @@ function ownershipPage(repository: RepositoryResult): string {
   return lines.join("\n");
 }
 
-function hotSpotsAndRisksPage(repository: RepositoryResult): string {
-  const topChurn = Object.entries(repository.churn).sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const lines = ["# Hot spots and risks", "", "High-churn files in the detailed history window (a signal, not a verdict):", "", ...(repository.failed === undefined ? [] : [`**The history could not be read:** ${repository.failed}.`, ""]), ...topChurn.map(([f, n]) => `- ${f}: ${n} commit(s)`), "", "See also [[profile]] for secrets-like and frequently-fixed findings from the codebase profile."];
+export interface HotSpot { file: string; changes: number; complexity: number }
+/** r43 FR-015: files that rank high on changes and on complexity: in the order of the two ranks multiplied. A file changed once is no signal. */
+export function hotSpots(repository: RepositoryResult, complexity: ComplexityFact): HotSpot[] {
+  const all = Object.entries(complexity).map(([file, c]) => ({ file, changes: repository.churn[file] ?? 0, complexity: c.value })).filter((f) => f.changes > 1 && f.complexity > 0);
+  const rank = (by: (h: HotSpot) => number): Map<string, number> => { const sorted = [...all].sort((a, b) => by(b) - by(a)), out = new Map<string, number>(); sorted.forEach((h, i) => out.set(h.file, i > 0 && by(sorted[i - 1]) === by(h) ? out.get(sorted[i - 1].file)! : i + 1)); return out; };
+  const changed = rank((h) => h.changes), nested = rank((h) => h.complexity);
+  const score = (h: HotSpot): number => changed.get(h.file)! * nested.get(h.file)!;
+  return all.sort((a, b) => score(a) - score(b) || (a.file < b.file ? -1 : 1)).slice(0, 15);
+}
+const periodOf = (r: RepositoryResult): string => (r.period?.from ? `${r.period.from} to ${r.period.to}, ${r.period.commits} commits` : `since ${r.historyWindow.detailedSinceISO}`);
+function hotSpotsAndRisksPage(repository: RepositoryResult, complexity: ComplexityFact | undefined): string {
+  const lines = ["# Hot spots and risks", "", "Files that change often and are hard to follow. A signal, not a verdict.", "", `Period: ${periodOf(repository)}.${repository.period?.shallow ? " This copy has only a part of the history, so the counts are too low." : ""}`, "", ...(repository.failed === undefined ? [] : [`**The history could not be read:** ${repository.failed}.`, ""])];
+  if (complexity) {
+    const spots = hotSpots(repository, complexity);
+    lines.push(...(spots.length === 0 ? ["No file changed more than once in this period."] : ["| File | Commits that changed it | Complexity |", "|---|---|---|", ...spots.map((h) => `| \`${h.file}\` | ${h.changes} | ${h.complexity} |`)]), "", "## How this is counted", "", `- Changed: commits that touched the file.${repository.bulkCommits ? ` ${repository.bulkCommits} commit(s) with more than 50 files count too.` : ""}`, "- Complexity: how deeply the lines of code are nested, added up over the file. You can recount it by hand.", "- The order is that of the two ranks multiplied. Generated files, other people's code and data for tests are left out.", "- A renamed file starts again at zero. Unusual formatting can mislead the count.");
+  } else lines.push(...Object.entries(repository.churn).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([f, n]) => `- ${f}: ${n} commit(s)`));
+  lines.push("", "See also [[profile]] for secrets-like and frequently-fixed findings from the codebase profile.");
   return lines.join("\n");
 }
 
@@ -164,27 +190,91 @@ function scanReportPage(report: ScanReport, dateISO: string): string {
     `Not understood: ${report.notUnderstood.length ? report.notUnderstood.join(", ") : "nothing yet — pass 5 has not run"}`,
     `Duration: ${report.durationMs}ms`,
     `Models used: ${report.modelsUsed.length ? report.modelsUsed.join(", ") : "none (structural passes only)"}`,
-    `Left the machine: ${report.leftMachine === "nothing" ? "nothing" : JSON.stringify(report.leftMachine)}`,
+    `Left the machine: ${report.leftMachine === "nothing" ? "nothing" : report.leftMachine.map((x) => `${x.what}, to ${x.policy}`).join("; ")}`,
   ];
   return lines.join("\n");
 }
 
+/** The first paragraph of a text that is prose: no heading, badge, picture, list, table or code. With its lines. */
+export function firstParagraph(text: string): { text: string; from: number; to: number } | null {
+  const lines = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/, (m) => m.replace(/[^\n]/g, "")).split(/\r?\n/);
+  let from = -1, fenced = false;
+  const plain = (l: string): boolean => !/^\s*($|#|!\[|\[!\[|<|[-*+] |\d+\. |\||>|={3,}|-{3,}| {4})/.test(l);
+  for (let i = 0; i <= lines.length; i++) {
+    const l = lines[i] ?? "";
+    if (/^\s*(```|~~~)/.test(l)) { fenced = !fenced; if (from < 0) continue; }
+    if (from < 0 && !fenced && plain(l)) from = i;
+    else if (from >= 0 && (fenced || !plain(l))) {
+      const words = lines.slice(from, i).join(" ").replace(/<\/?[a-z][^>]*>/gi, " ").replace(/\s+/g, " ").trim();
+      if (words.length >= 30) return { text: words.length > 600 ? `${words.slice(0, 600).replace(/\s\S*$/, "")} …` : words, from: from + 1, to: i };
+      from = -1;
+    }
+  }
+  return null;
+}
+
+/** r43 FR-011: what a newcomer reads first. Everything but the lines from a model's pages is read from the code or quoted from the repository. */
+function startPage(i: SynthesisInput): string {
+  const { structure, buildCi, repository } = i, prose = i.prose ?? {}, SHOWN = 12;
+  const measured = ` ${"[measured]"}`;
+  const usedBy = new Map<string, number>();
+  for (const m of structure.modules) for (const d of m.dependsOn) if (typeof d === "string") usedBy.set(d, (usedBy.get(d) ?? 0) + 1); else if (!d.testsOnly) usedBy.set(d.module, (usedBy.get(d.module) ?? 0) + 1);
+  // The parts that most others use, then the largest ones. Folders with only tests are no main part.
+  const onlyTests = new Set(buildCi.testCoverage.filter((t) => t.onlyTests).map((t) => t.module));
+  const main = structure.modules.filter((m) => !onlyTests.has(moduleId(m))).sort((a, b) => (usedBy.get(moduleId(b)) ?? 0) - (usedBy.get(moduleId(a)) ?? 0) || b.files.length - a.files.length);
+  const purpose = (id: string): string => { const p = prose[id] === undefined ? null : firstParagraph(prose[id]); return p ? p.text.replace(/\|/g, "\\|") : "not described"; };
+  const about = i.readme ? firstParagraph(i.readme.text) : null, described = Object.keys(prose).length;
+  const lines = ["# Start here", "", "What is in this code, where to look first, and what looks fragile. About fifteen minutes with the pages it links to.", "", "## What it does", ""];
+  if (about) lines.push(`The repository says of itself (\`${i.readme!.path}:${about.from}-${about.to}\`)${measured}:`, "", `> ${about.text}`);
+  else lines.push(`The repository has no text that says what it does.${measured}`);
+  if (described === 0) lines.push("", "No model has read this code, so nothing here explains it. The lists are read from the code.");
+  lines.push("", "## Its main parts", "", `| Module | What it is for | Files${measured} | Used by${measured} |`, "|---|---|---|---|", ...main.slice(0, SHOWN).map((m) => `| [[modules/${moduleId(m)}]]${where(m)} | ${purpose(moduleId(m))} | ${m.files.length} | ${usedBy.get(moduleId(m)) ?? 0} |`), "", ...(described > 0 ? ["The purposes come from a model and are *inferred*. Check the lines that each page cites.", ""] : []), `${structure.modules.length > SHOWN ? `These are ${Math.min(SHOWN, main.length)} of ${structure.modules.length} modules. ` : ""}See the [[Architecture map]].`);
+  const cmd = (what: string, list: string[]): string[] => list.slice(0, 6).map((c) => `- ${what}: \`${c}\`${buildCi.from?.[c] ? ` (\`${buildCi.from[c]}\`)` : ""}`);
+  const commands = [...cmd("build", buildCi.buildCommands), ...cmd("test", buildCi.testCommands), ...cmd("start", buildCi.runCommands ?? [])];
+  lines.push("", `## Build and run it${measured}`, "", ...(commands.length === 0 ? ["No command was found."] : [...commands, "", "KILN has not run these."]));
+  const entries = main.flatMap((m) => m.entryPoints.map((e) => ({ e, id: moduleId(m) }))).slice(0, 8);
+  lines.push("", `## Look here first${measured}`, "", ...(main[0] && (usedBy.get(moduleId(main[0])) ?? 0) > 0 ? [`- [[modules/${moduleId(main[0])}]]: ${usedBy.get(moduleId(main[0]))} other modules use it.`] : []), ...entries.map(({ e, id }) => `- \`${e}\`: a place where [[modules/${id}]] begins`), ...(entries.length === 0 ? ["- No entry point was found."] : []));
+  const spots = i.complexity ? hotSpots(repository, i.complexity).slice(0, 5) : [], untested = buildCi.testCoverage.filter((t) => t.testFileCount === 0 && !t.onlyTests);
+  lines.push("", `## Looks fragile${measured}`, "", ...(repository.failed ? [`- The history could not be read: ${repository.failed}`] : []), ...spots.map((h) => `- \`${h.file}\`: changed by ${h.changes} commits, complexity ${h.complexity}`), ...(untested.length > 0 ? [`- Without tests: ${untested.slice(0, 10).map((t) => `[[modules/${t.module}]]`).join(", ")}${untested.length > 10 ? ` and ${untested.length - 10} more` : ""}`] : []), ...(spots.length + untested.length === 0 ? ["- Nothing stands out."] : []), "", "A signal, not a verdict. See [[Hot spots and risks]] and [[Test landscape]].");
+  const u = i.inventory.uncommitted, not = Object.entries(structure.notParsed ?? {});
+  lines.push("", `## Not read${measured}`, "", ...not.map(([l, n]) => `- ${n} file(s) in ${l}: counted, not parsed`), ...(u && u.changed + u.untracked > 0 ? [`- Not committed: ${u.changed} changed and ${u.untracked} new file(s)`] : []), ...(structure.leftOut ?? []).map((o) => `- \`${o.path}\`: ${o.why}`), `- Everything else that was skipped: [[Scan report ${new Date().toISOString().slice(0, 10)}]]`, "", "## How sure is it?", "", "- *Measured*: KILN worked it out from the code itself.", "- *Inferred*: a model's reading. Check the lines it cites.", "- *From a person*: someone corrected it. This wins.");
+  return lines.join("\n");
+}
+
+/** r43 T031 (FR-018): what the code shows of screens, routes, colours and components: material for an experience charter and a design system. A draft that nothing approves: that happens at a factory's gates. */
+function screensPage(structure: StructureResult): string | null {
+  const found = discoverSignals(structure);
+  if (found.length === 0) return null;
+  const part = (title: string, kinds: DiscoveredSignal["kind"][]): string[] => {
+    const lines = found.filter((f) => kinds.includes(f.kind)).map((f) => `- ${f.kind} \`${f.name}\` [${f.label}]`);
+    return ["", `## ${title}`, "", ...(lines.length ? lines : ["Nothing was found."])];
+  };
+  return ["# Screens and design", "", "**Draft.** Found in the code, and approved by nobody. An experience charter and a design system are decided when a factory is set up.", ...part("For the experience charter", ["screen", "route", "flow"]), ...part("For the design system", ["token", "component"])].join("\n");
+}
+
 export function runSynthesis(i: SynthesisInput): SynthesisResult {
   const dateISO = new Date().toISOString().slice(0, 10);
+  const map = buildMap(i.structure), done = new Set(i.understanding.filter((u) => u.status === "completed").map((u) => u.module));
+  const screens = screensPage(i.structure);
   const pages: ScanPage[] = [
+    page("pages/codebase/Start here.md", i.commit, "inferred", startPage(i)),
     page("pages/codebase/Codebase overview.md", i.commit, "measured", codebaseOverview(i)),
-    page("pages/codebase/Architecture map.md", i.commit, "measured", architectureMap(i.structure)),
+    page("pages/codebase/Architecture map.md", i.commit, "measured", map.main),
     page("pages/codebase/Dependencies and licences.md", i.commit, "measured", dependenciesAndLicences(i.structure)),
     page("pages/codebase/Interfaces.md", i.commit, "measured", interfacesPage(i.structure)),
     page("pages/codebase/Data model.md", i.commit, "measured", dataModelPage(i.structure)),
     page("pages/codebase/Conventions.md", i.commit, "measured", conventionsPage(i.structure, i.buildCi)),
     page("pages/codebase/Build and CI.md", i.commit, "measured", buildAndCiPage(i.buildCi)),
-    page("pages/codebase/Test landscape.md", i.commit, "measured", testLandscapePage(i.buildCi)),
+    page("pages/codebase/Test landscape.md", i.commit, "measured", testLandscapePage(i.buildCi, i.baseline)),
     page("pages/codebase/History and evolution.md", i.commit, "measured", historyAndEvolutionPage(i.repository)),
     page("pages/codebase/Ownership.md", i.commit, "measured", ownershipPage(i.repository)),
-    page("pages/codebase/Hot spots and risks.md", i.commit, "measured", hotSpotsAndRisksPage(i.repository)),
+    page("pages/codebase/Hot spots and risks.md", i.commit, "measured", hotSpotsAndRisksPage(i.repository, i.complexity)),
     page("pages/codebase/Glossary.md", i.commit, "inferred", glossaryPage(i.understanding)),
     page("pages/codebase/Open questions.md", i.commit, "measured", openQuestionsPage(i.reconciliation, i.understanding)),
+    ...(screens === null ? [] : [page("pages/codebase/Screens and design.md", i.commit, "inferred", screens)]),
+    ...map.groups.map((g) => page(g.path, i.commit, "measured", g.body)),
+    // A module that no model described still has a page. The model's own pages were written when they were finished.
+    ...i.structure.modules.filter((m) => !done.has(moduleId(m))).map((m) => buildModulePage(i.commit, m, null)),
   ];
   const report: ScanReport = {
     read: i.inventory.files.map((f) => ({ path: f.relPath })),
@@ -197,8 +287,8 @@ export function runSynthesis(i: SynthesisInput): SynthesisResult {
     uncommitted: i.inventory.uncommitted,
     notUnderstood: i.understanding.filter((u) => u.status === "failed").map((u) => u.module),
     durationMs: Date.now() - i.startedAt,
-    modelsUsed: i.understanding.some((u) => u.status === "completed") && i.model ? [i.model] : [],
-    leftMachine: "nothing",
+    modelsUsed: i.understanding.some((u) => u.status === "completed") && i.model && i.model !== "none" ? [i.model] : [],
+    leftMachine: i.sentTo ? [{ what: "the files of each module that a model described, and the first files of the modules they use, without the values of secrets KILN recognised", policy: i.sentTo }] : "nothing",
   };
   pages.push(page(`pages/codebase/Scan report ${dateISO}.md`, i.commit, "measured", scanReportPage(report, dateISO)));
   return { pages, report };

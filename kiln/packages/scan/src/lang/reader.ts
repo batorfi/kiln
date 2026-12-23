@@ -49,6 +49,8 @@ export type Resolver = (imp: Import, from: string) => Resolution[];
 export interface LanguageReader {
   languages: string[];
   extensions: string[];
+  /** The same text, with comments and the insides of texts as spaces. */
+  blank(text: string): string;
   read(path: string, text: string): FileFacts;
   /** Made once for a repository, when every file has been read. */
   resolver(index: CodeIndex): Promise<Resolver>;

@@ -7,12 +7,16 @@ import { folderOf, joined, nameOf, normal, under, type CodeIndex, type Definitio
 import { looksGenerated, looksVendored } from "./kilnignore.ts";
 import { codeLanguageOf } from "./languages.ts";
 import { onDisk, type Reader } from "./source.ts";
+import { isKnownSystem, servicesIn, type ExternalUse, type Service } from "./systems.ts";
+import { isTestFile, type TestUse } from "./tests.ts";
 import type { WalkEntry } from "./walk.ts";
 
 export interface Dependency {
   /** The `id` of the module that is used. */
   module: string;
   evidence: { file: string; line: number };
+  /** Only test files use it: it says nothing about how the program itself is built. */
+  testsOnly?: true;
 }
 /** Fields marked r43 are absent in facts of earlier scans. Read them with `moduleId`, `moduleRoot` and `dependencyIds`. */
 export interface ModuleStructure {
@@ -68,11 +72,18 @@ export interface StructureResult {
   unreadable?: { file: string; why: string }[];
   /** r43: folders with prepared data for tests, and copies of other people's code. Their files are no part of the map. */
   leftOut?: { path: string; why: string }[];
+  /** r43: the first place where a module imports the client of a data store or an outside system. */
+  externalUses?: ExternalUse[];
+  /** r43: what compose files start beside the code. */
+  services?: Service[];
+  /** r43: the modules that each test file imports. */
+  testUses?: TestUse[];
 }
 export type DefinitionFact = Definition & { file: string; module: string };
 
 /** Longer files, and files with longer lines, were made by a program. Reading them as code would say nothing about this repository. */
-const MAX_CODE = 2 * 1024 * 1024, MAX_LINE = 20_000;
+export const MAX_CODE = 2 * 1024 * 1024;
+const MAX_LINE = 20_000;
 /** A package with more than half of the code, and more files than this, is shown by its folders. */
 const MOST_FROM = 50;
 const TEST_DATA = /^(fixtures?|__fixtures__|testdata|test-data|__snapshots__|__mocks__)$/i;
@@ -84,7 +95,7 @@ const LANGUAGES: Record<Ecosystem, string[]> = { javascript: ["TypeScript", "Jav
 
 interface Found { name: string; root: string; declaredBy: string; pkg?: Package }
 
-function outOfMap(path: string): { path: string; why: string } | null {
+export function outOfMap(path: string): { path: string; why: string } | null {
   const parts = path.split("/");
   for (let i = 0; i < parts.length - 1; i++) {
     if (TEST_DATA.test(parts[i])) return { path: parts.slice(0, i + 1).join("/"), why: "data for tests" };
@@ -265,25 +276,28 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
   for (const p of paths) for (let f = folderOf(p); f !== "" && !folders.has(f); f = folderOf(f)) folders.add(f);
   const index: CodeIndex = { files: known, folders, packages: manifests.packages, facts, text: async (p) => (known.has(p) ? source.text(p) : null) };
   const uses = new Map<string, Map<string, Dependency>>(found.map((m) => [m.id, new Map()]));
-  const use = (from: string, to: string, file: string, line: number): void => { const u = uses.get(from)!; if (from !== to && !u.has(to)) u.set(to, { module: to, evidence: { file, line } }); };
+  const use = (from: string, to: string, file: string, line: number): void => { const u = uses.get(from)!; if (from === to) return; const old = u.get(to), testsOnly = isTestFile(file); if (!old || (old.testsOnly && !testsOnly)) u.set(to, { module: to, evidence: { file, line }, ...(testsOnly ? { testsOnly: true as const } : {}) }); };
   // What a manifest says comes first: a person wrote it down as a dependency.
   const declared = new Map<string, Set<string>>();
   for (const m of found) for (const u of m.pkg?.uses ?? []) { const to = found.find((o) => o.pkg && o.root === u.path); if (to) { use(m.id, to.id, m.declaredBy, u.line); declared.set(m.id, (declared.get(m.id) ?? new Set()).add(to.id)); } }
   const reachable = (from: string): Set<string> => { const seen = new Set([from]); for (const id of seen) for (const d of declared.get(id) ?? []) seen.add(d); return seen; };
 
-  const unresolved: Unresolved[] = [];
+  const unresolved: Unresolved[] = [], externalUses: ExternalUse[] = [], testUses: TestUse[] = [];
   for (const reader of READERS) {
     const mine = [...facts].filter(([p]) => readerFor(p) === reader);
     if (mine.length === 0) continue;
     const resolve = await reader.resolver(index);
     for (const [file, f] of mine) {
       const from = owner(file);
-      const said = new Set<string>();
+      const said = new Set<string>(), tested = new Set<string>();
       const unknown = (line: number, name: string, why: string): void => { const k = `${line} ${name}`; if (!said.has(k)) { said.add(k); unresolved.push({ file, line, name, why }); } };
       for (const imp of f.imports) {
         const results = resolve(imp, file);
         const targets = (r: (typeof results)[number]): string | undefined => ("file" in r ? owner(r.file)?.id : "folder" in r ? owner(r.folder)?.id : undefined);
-        for (const r of results) if ("unresolved" in r) unknown(imp.line, imp.name, r.unresolved);
+        for (const r of results) {
+          if ("unresolved" in r) unknown(imp.line, imp.name, r.unresolved);
+          else if ("external" in r && from && !isTestFile(file)) for (const name of new Set([r.external, imp.name])) if (isKnownSystem(name) && !externalUses.some((u) => u.module === from.id && u.name === name)) externalUses.push({ module: from.id, name, file, line: imp.line });
+        }
         let to = [...new Set(results.map(targets).filter((t) => t !== undefined))];
         if (reader.languages[0] === "C#" && to.length > 1) {
           // A project cannot use what it does not refer to, directly or through another one.
@@ -292,10 +306,15 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
           if (to.length > 1) { unknown(imp.line, imp.name, `declared by several parts: ${to.sort().join(", ")}`); continue; }
         }
         if (from) for (const t of to) use(from.id, t, file, imp.line);
+        for (const t of to) tested.add(t);
       }
+      if (isTestFile(file)) testUses.push({ file, modules: [...tested] });
     }
   }
   unresolved.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
+
+  const services: Service[] = [];
+  for (const p of paths) if (/^(docker-)?compose[\w.-]*\.ya?ml$/.test(nameOf(p))) services.push(...servicesIn(p, (await source.text(p)) ?? ""));
 
   const named = new Set(manifests.packages.flatMap((p) => namedEntries(p, known)));
   const modules: ModuleStructure[] = found.map((m) => {
@@ -309,7 +328,7 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
   return {
     structure: {
       modules, dependencyGraph: Object.fromEntries(modules.map((m) => [m.id!, dependencyIds(m)])), interfaces: findInterfaces(manifests.packages), ...classifyAuxiliaryFiles(entries),
-      thirdPartyDependencies: await withLicences(source, manifests), unresolved, notParsed, unreadable, leftOut: [...leftOut].map(([path, why]) => ({ path, why })),
+      thirdPartyDependencies: await withLicences(source, manifests), unresolved, notParsed, unreadable, leftOut: [...leftOut].map(([path, why]) => ({ path, why })), externalUses, services, testUses,
     },
     definitions: [...facts].flatMap(([file, f]) => f.definitions.map((d) => ({ ...d, file, module: owner(file)?.id ?? "" }))),
   };

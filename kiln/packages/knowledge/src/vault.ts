@@ -2,9 +2,9 @@
 // plain-fs helpers for the vault's own files. No new npm dependency (research.md R7) — `git` is already a hard
 // prerequisite of working in this repository at all.
 import { execFile } from "node:child_process";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, readdir, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 const run = promisify(execFile);
 
@@ -65,7 +65,10 @@ export async function addRawSource(vaultPath: string, slug: string, content: str
   const exists = await readFile(path, "utf8").then(() => true).catch(() => false);
   if (exists) throw new Error(`raw/${slug}.md already exists — a source is never rewritten (FR-011)`);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content, "utf8");
+  // r43 T032: whole or not at all. A source cut short by a kill would never be written again, because a source is never rewritten.
+  const partial = join(dirname(path), `.${basename(path)}.partial`);
+  await writeFile(partial, content, "utf8");
+  await rename(partial, path);
   return path;
 }
 

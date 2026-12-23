@@ -59,7 +59,7 @@ test("kiln scan start, killed mid-run, resumes and finishes with every pass run 
   const resumed = execFileSync(process.execPath, [MAIN, "scan", "start", "--store", storeDir, "--repo-path", repoPath, "--vault-path", vaultPath, "--config-dir", configDir, "--factory-id", "task-test", "--model", "fake:1", "--json"]).toString();
   const result = JSON.parse(resumed.trim());
   assert.deepEqual(result.passesRun, ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"]);
-  assert.equal(result.pagesWritten.length, 14);
+  assert.equal(result.pagesWritten.length, 16);
 
   const tasks = await withReader(storeDir, (r) => r.tasks({ kind: "kiln.scan" }));
   assert.equal(tasks.length, 1, "the resumed run continued the SAME task, never created a second one");
