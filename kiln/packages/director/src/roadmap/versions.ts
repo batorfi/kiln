@@ -98,7 +98,7 @@ export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocD
   const versionId = crypto.randomUUID();
   const rowsDigest = sha256Hex(canonicalJson({ ids, deps: rows.map((r) => ({ id: r.id, deps: r.deps ?? [] })) }));
   const rowDigests: Record<string, string> = {};
-  for (const r of rows) if (typeof r.id === "string") rowDigests[r.id] = sha256Hex(canonicalJson({ short: r.short, deps: r.deps ?? [], pinned: !!r.pinned, origin: r.origin }));
+  for (const r of rows) if (typeof r.id === "string") rowDigests[r.id] = sha256Hex(canonicalJson({ short: r.short, deps: r.deps ?? [], pinned: !!r.pinned, origin: r.origin, ...(r.serves ? { serves: r.serves } : {}) /* r59: only when there, so that earlier versions keep their digests */ }));
   const doc = await tx.doc<RoadmapVersionDocData>("kiln.roadmap-version", versionId, {});
   doc.versionId = versionId;
   doc.rowIds = ids;

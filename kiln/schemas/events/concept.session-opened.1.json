@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:concept.session-opened/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "part": {
+   "enum": [
+    "vision",
+    "brief",
+    "prd",
+    "doc",
+    "map",
+    "vocabulary",
+    "decisions"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "conceptId",
+  "part"
+ ],
+ "title": "concept.session-opened (version 1)",
+ "type": "object"
+}

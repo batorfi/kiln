@@ -11,7 +11,7 @@ export const benchEntries: CatalogEntry[] = [
   entry("bench.research-requested", obj({ sessionId: nonEmpty, factory: nonEmpty })),
   entry("bench.research-confirmed", obj({ sessionId: nonEmpty, role: nonEmpty, model: nonEmpty, locality: oneOfStr("local", "private", "remote"), web: bool })),
   entry("bench.web-read", obj({ sessionId: nonEmpty, noteId: nonEmpty, host: nonEmpty, policy: nonEmpty }, ["host", "policy"])),
-  entry("bench.research-completed", obj({ sessionId: nonEmpty, minutes: amount, usd: amount, sources: count })),
+  entry("bench.research-completed", obj({ sessionId: nonEmpty, minutes: amount, usd: amount, sources: count, searches: count }, ["sessionId", "minutes", "usd", "sources"])),
   entry("bench.research-stopped", obj({ sessionId: nonEmpty, stopCode: oneOfStr("cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "cancelled", "internal") })),
   entry("bench.note-promoted", obj({ promotionId: nonEmpty, tier: oneOfStr("factory", "workshop", "team"), pages: arrayOf(nonEmpty), origins: arrayOf(nonEmpty) })),
 ];

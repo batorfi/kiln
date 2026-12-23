@@ -12,7 +12,7 @@ import { answer, redirect, withSites, type Sites } from "./support/site.ts";
 import { repository, withDesk, type Desk } from "./support/notes.ts";
 
 const SEARCH = { endpoint: "http://search.example/find", queryParam: "q", results: "data.items", urlField: "link.href", titleField: "title", credentialEnv: "KEY" };
-const on = (hosts = ["*"]): WebPolicy => ({ allow: true, hosts, policy: "factories/alpha.yaml: egress.web" });
+const on = (hosts = ["*"]): WebPolicy => ({ allow: true, search: true, hosts, policy: "factories/alpha.yaml: egress.web" });
 function rig(d: Desk, s: Sites, over: { policy?: WebPolicy; search?: typeof SEARCH; limits?: { maxPages: number; linkDepth: number }; env?: Record<string, string> } = {}) {
   if (!existsSync(join(d.root, "repo"))) repository(join(d.root, "repo"), { "a.ts": "a\n" });
   const state = { policy: over.policy ?? on() };
@@ -102,7 +102,7 @@ test("a search: only with a configured source, disclosed in the plan; its result
   const r = rig(d, s, { search: SEARCH, policy: on(["*.example", "docs.example"]) });
   r.state.policy = on(["docs.example"]);
   const { v, read } = r.ask([]);
-  assert.match(describePlan(v), /Leaves +search words the model chooses from everything it reads, to search\.example; requests for the pages it finds, to docs\.example/);
+  assert.match(describePlan(v), /Leaves +search words the model chooses from everything it reads, to search\.example \(they can reveal parts of your notes and drafts\); requests for the pages it finds, to docs\.example/);
   const found = await read("read-web", { query: " lease  clocks " });
   assert.match(found, /^Next — http:\/\/docs\.example\/next\n\(read-web/);
   assert.equal(s.asked.at(-1)!.path, "/find?q=lease+clocks");
@@ -128,4 +128,19 @@ test("keeping a page as a note: under the same policy, dated, each host told fir
   await assert.rejects(captureWeb(d.notebook, "http://docs.example/start", { allow: false, hosts: [], policy: "profile: local-only" }, () => {}, s.net), /not allowed \(profile: local-only\); nothing was requested/);
   await assert.rejects(captureWeb(d.notebook, "http://other.example/x", on(["docs.example"]), () => {}, s.net), /not in the plan|not allowed/);
   assert.equal(s.asked.length, n);
+}));
+
+// r59 T004 (R9, R18)
+test("research begun in a concept session is judged by the concept-maker's permission, and named pages do not mean searching", () => withWeb({ ...LINKS, "search.example/find?": answer(200, "application/json", JSON.stringify({ data: { items: [] } })) }, async (d, s) => {
+  const r = rig(d, s, { search: SEARCH });
+  const asked: string[] = [];
+  const v = askQuestion({ ...r.plan(), askedBy: "concept-maker" }, "q", "alpha", { noteIds: [], codePaths: [], addresses: ["http://docs.example/start"] });
+  assert.deepEqual([v.plan.role, v.plan.askedBy], ["researcher", "concept-maker"]);
+  const reader = (search: boolean) => makeSources({ store: d.store, notebook: d.notebook, repoPath: join(d.root, "repo"), vaults: {}, isExcluded: () => false, web: { policy: (role) => { asked.push(role); return { ...on(), search }; }, search: () => SEARCH, contact: () => {}, net: s.net, env: { KEY: "K" } } }, v.session.id, v.plan);
+  assert.equal((await reader(false).call("read-web", { url: "http://docs.example/start" }, new AbortController().signal)).isError, false);
+  assert.match((await reader(false).call("read-web", { query: "capture" }, new AbortController().signal)).content, /searching the web is no longer allowed/);
+  assert.deepEqual([...new Set(asked)], ["concept-maker"]);
+  r.state.policy = { ...on(), search: false };
+  assert.equal(r.ask(["http://docs.example/start"]).v.plan.web.searchHost, undefined);
+  assert.equal(s.asked.some((a) => a.host === "search.example"), false);
 }));

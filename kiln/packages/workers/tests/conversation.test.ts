@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { buildInterruptionNotice, createWorkers, EgressBlockedError, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -912,3 +912,15 @@ test("in a private session a misspelled tool name is understood or handed back; 
     assert.deepEqual(asked, ["read-source"], "an unknown name runs nothing");
     await assert.rejects(turn("read_source", {}), { name: "UnknownToolCallError" });
   }));
+
+// r59 T003 (R9): a rule that names roles is for those roles only.
+test("an egress rule for one role lets no other role's request out", () => {
+  const factory = (rules: unknown[]) => ({ profile: "hybrid", egress: { rules }, budget: undefined, tierOverrides: undefined, file: "factories/a.yaml" });
+  const send = (role: string, rules: unknown[]) => checkEgress({ role, content: "an idea", locality: "remote", factory: factory(rules) });
+  const allow = { category: "source", locality: "remote", allow: true };
+  assert.equal(send("concept-maker", [{ ...allow, roles: ["concept-maker"] }]), "an idea");
+  for (const role of ["worker", "verifier", ""]) assert.throws(() => send(role, [{ ...allow, roles: ["concept-maker"] }]), EgressBlockedError, role);
+  assert.equal(send("worker", [{ ...allow, allow: false, roles: ["concept-maker"] }, allow]), "an idea", "a refusal for another role is passed over");
+  assert.throws(() => send("worker", [{ ...allow, roles: "worker" }]), EgressBlockedError, "an unreadable list permits nobody");
+  assert.throws(() => send("worker", [{ ...allow, allow: false, roles: "x" }, allow]), EgressBlockedError, "and still forbids");
+});

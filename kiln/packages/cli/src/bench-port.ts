@@ -14,6 +14,9 @@ import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
 import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
 import { createBench, type BenchModule } from "#bench/session-task.ts";
+import { conceptHandler } from "#bench/concept/session.ts";
+import { bare, MAKER } from "#knowledge/concepts/page.ts";
+import { otherConcepts } from "./concept-port.ts";
 
 /** Its name becomes the session's stop code. */
 class NoModel extends Error { override name = "ModelUnavailableError"; }
@@ -58,15 +61,17 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const contextOf = (model: string): number => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
   const excluded = await excluder(o.repoPath);
   const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
+  let factory: Parameters<BenchModule["kinds"]>[0] | undefined; // its record says which concepts are in force
   const module = createBench({
     store,
     handlers: {
       takeaways: takeawaysHandler({ ...desk, model: keeper.model }),
       tend: tendHandler(keeper),
       ask: askHandler(keeper),
+      concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded,
-        web: { policy: () => webPolicyFor(config(), o.factoryId), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
+        web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
         localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
         contextOf,
       }),
@@ -74,7 +79,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "concept" ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined;
   const tend = async (): Promise<void> => {
@@ -83,5 +88,5 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     if (session) await module.port.start(session.id);
   };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, tend, startTending: () => { timer ??= setInterval(look, HOUR).unref(); look(); }, close: () => { clearInterval(timer); store.close(); } };
+  return { ...module, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { timer ??= setInterval(look, HOUR).unref(); look(); }, close: () => { clearInterval(timer); store.close(); } };
 }

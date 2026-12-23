@@ -1,9 +1,11 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
+import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
 import { startChannel } from "./channel/server.ts";
-import { makeCommandApi } from "./commands.ts";
+import { applyConfigChange } from "./record/config-apply.ts";
+import { makeCommandApi, runCommand } from "./commands.ts";
 import { openGate } from "./gate/open.ts";
 import { submitMove } from "./gate/move.ts";
 import { gateState } from "./gate/state.ts";
@@ -63,7 +65,7 @@ const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", i
  * planner unit needs `tasks.create`/`tasks.list` (r18's own `schedulePlannerUnit`/`draftFromUnitOutput`
  * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
 export interface RoadmapApi {
-  editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
   rows(storeDir: string): Promise<RoadmapRowDocData[]>;
   versions(storeDir: string): Promise<RoadmapVersionDocData[]>;
   diff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
@@ -249,7 +251,7 @@ export interface Factory {
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
@@ -462,6 +464,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         feedSortPending: factory.feedSortPending,
         feedGateEvidence: factory.feedGateEvidence,
         bench,
+        conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
+        configApply: (by) => applyConfigChange(opts.store, services.configDir, by, undefined, { run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor) }),
       });
       return channel;
     },

@@ -7,12 +7,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
-import { readWorkshopConfig, writeRoster } from "#record/config/read.ts";
+import { readConfig, readWorkshopConfig, writeRoster, writeSearchPolicy } from "#record/config/read.ts";
+import { webPolicyFor } from "#record/config/research-policy.ts";
 import { writeRawScanFact } from "#scan/pages.ts";
 import type { StructureResult } from "#scan/structure.ts";
 import { kiln, MAIN } from "./support/kiln.ts";
@@ -47,7 +49,9 @@ test("kiln init --no-browser walks all seven step names in order, then marks tea
     const r = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 600_000);
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
     const lines = r.stdout.trim().split("\n");
-    assert.deepEqual(lines, ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+    // r59 T037 (FR-060): an empty repository has no first roadmap yet: setup ends by saying what comes first
+    assert.deepEqual(lines.slice(0, 5), ["done: machine", "done: models", "done: workshop_storage", "done: first_factory", "done: knowledge"]);
+    assert.match(lines[5], /^next: say what the product is, before its first roadmap\. Still to be approved: the vision, the product brief, the PRD/);
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
     assert.match(state, /team:\s*\n\s*status: reachable/);
     // US5 (FR-082): a new-empty repository has no interface — `hasInterface` finds none, so neither offer
@@ -202,7 +206,8 @@ test("T054 (FR-002, SC-005): killing kiln init --no-browser mid-step, then rerun
     // machine/models/workshop_storage already completed before the kill, so the resumed run correctly SKIPS
     // them (the SAME "already done" wording the other resume test below already asserts) — only first_factory
     // onward, interrupted by the kill, actually reruns and prints "done:".
-    assert.deepEqual(lines, ["skip: machine (already done)", "skip: models (already done)", "skip: workshop_storage (already done)", "done: first_factory", "done: knowledge", "done: first_roadmap", "setup complete — run `kiln team` any time to add a team space"]);
+    assert.deepEqual(lines.slice(0, 5), ["skip: machine (already done)", "skip: models (already done)", "skip: workshop_storage (already done)", "done: first_factory", "done: knowledge"]);
+    assert.match(lines[5], /^next: say what the product is, before its first roadmap\. Still to be approved: the vision, the product brief, the PRD/);
   } finally {
     w.cleanup();
   }
@@ -220,7 +225,8 @@ test("a second kiln init --no-browser resumes: every step is already done, so ev
     const r2 = await kiln(["init", "--no-browser", "--config-dir", w.dir, "--constitution-approve", "true"], { HOME: w.home }, 60_000);
     assert.equal(r2.code, 0, `${r2.stdout}${r2.stderr}`);
     const lines = r2.stdout.trim().split("\n");
-    assert.ok(lines.slice(0, 6).every((l) => l.includes("already done")));
+    assert.ok(lines.slice(0, 5).every((l) => l.includes("already done")));
+    assert.match(lines[5], /^next: /);
   } finally {
     w.cleanup();
   }
@@ -305,5 +311,22 @@ test("kiln init (browser mode) prints a one-time URL, then ready, and stops clea
   } finally {
     proc.kill("SIGKILL");
     w.cleanup();
+  }
+});
+
+test("r59 T048 (FR-053, R18): with public search accepted for the workshop, a new factory starts with it and says so; --profile local-only does not", async () => {
+  for (const [more, profile, says] of [[[], "hybrid", true], [["--profile", "local-only"], "local-only", false]] as [string[], string, boolean][]) {
+    const w = world();
+    try {
+      cpSync(fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url)), w.dir, { recursive: true });
+      const step = async (...args: string[]) => { const r = await kiln(["init", "--config-dir", w.dir, "--step", ...args], { HOME: w.home }); assert.equal(r.code, 0, r.stdout + r.stderr); return r; };
+      await step("workshop_storage", "--owner", "zsolt");
+      writeSearchPolicy(w.dir, { provider: "parallel", default: "on" });
+      const made = await step("first_factory", "--owner", "zsolt", "--factory-name", "one", ...more);
+      assert.equal(/may read and search the public web/.test(made.stdout), says);
+      const p = readConfig(w.dir);
+      assert.equal(p.factories.get("one")!.profile, profile);
+      assert.equal(webPolicyFor(p, "one", "researcher").search, says);
+    } finally { w.cleanup(); }
   }
 });

@@ -6,6 +6,7 @@ import type { Notebook } from "./notebook.ts";
 import { checkNotes, type ModelChoice } from "./promote.ts";
 import { planFiles, type SourceDeps } from "./sources.ts";
 import { bare, webAddress, WebError } from "./web.ts";
+import { sourceInfo } from "./search.ts";
 import type { BenchStore, Plan, PlanContent, Session } from "./store.ts";
 
 export class PlanError extends Error { override name = "PlanError"; }
@@ -18,11 +19,15 @@ export interface PlanWishes {
   addresses?: string[];
   noWeb?: boolean;
 }
+/** r59: the web permission that counts for this research. */
+export const webRole = (askedBy?: string): string => askedBy ?? "researcher";
 export interface PlanDeps extends Pick<SourceDeps, "repoPath" | "vaults" | "isExcluded"> {
   store: BenchStore;
   notebook: Notebook;
   model: ModelChoice;
+  /** For the role in `askedBy`, or the researcher. */
   web: WebPolicy;
+  askedBy?: string;
   research: Pick<ResearchPolicy, "limits" | "search">;
 }
 export interface PlanView { plan: Plan; files: number; webNote: string }
@@ -42,7 +47,7 @@ function content(d: PlanDeps, w: PlanWishes, commit: string | null): PlanContent
   return {
     commit, codePaths: commit ? codePaths : [], vaults: (["factory", "workshop"] as const).filter((v) => d.vaults[v]), noteIds: [...new Set(w.noteIds)],
     web,
-    role: "researcher", model: d.model.model, locality: d.model.locality, estimate: estimateFor(d.store, d.model),
+    role: "researcher", ...(d.askedBy ? { askedBy: d.askedBy } : {}), model: d.model.model, locality: d.model.locality, estimate: estimateFor(d.store, d.model),
     leaves: [...(d.model.locality === "local" ? [] : [`the question, the attached notes and everything that is read, to ${d.model.model} (not on this machine)`]), ...webLeaves(web)],
   };
 }
@@ -52,15 +57,16 @@ function webFor(d: PlanDeps, w: PlanWishes): PlanContent["web"] {
   const given = [...new Set((w.addresses ?? []).map((a) => { try { return webAddress(a).href; } catch (e) { throw e instanceof WebError ? new PlanError(`${a}: ${e.message}`) : e; } }))];
   if (w.noWeb || !d.web.allow) return NO_WEB;
   const addresses = given.filter((a) => hostAllowed(d.web.hosts, hostOf(a)));
-  const search = d.research.search;
+  const search = d.web.search ? d.research.search : undefined;
   if (addresses.length === 0 && !search) return NO_WEB;
-  return { allowed: true, addresses, hosts: [...new Set(addresses.map(hostOf))], ...d.research.limits, ...(search ? { searchHost: new URL(search.endpoint).hostname, resultHosts: d.web.hosts } : {}) };
+  return { allowed: true, addresses, hosts: [...new Set(addresses.map(hostOf))], ...d.research.limits, ...(search ? searching(sourceInfo(search), d) : {}) };
 }
+const searching = ({ name, host, usdEach }: ReturnType<typeof sourceInfo>, d: PlanDeps): Partial<PlanContent["web"]> => ({ searchHost: host, resultHosts: d.web.hosts, search: { name, max: d.research.limits.maxPages, ...(usdEach === undefined ? {} : { usdEach }) } });
 const hostOf = (address: string): string => bare(new URL(address).hostname);
 const anySite = (hosts: string[]): string => (hosts.includes("*") ? "any public site" : hosts.join(", "));
 const webLeaves = (w: PlanContent["web"]): string[] => (!w.allowed ? [] : [
   ...(w.hosts.length > 0 ? [`requests for pages, to ${w.hosts.join(", ")}`] : []),
-  ...(w.searchHost ? [`search words the model chooses from everything it reads, to ${w.searchHost}`, `requests for the pages it finds, to ${anySite(w.resultHosts ?? [])}`] : []),
+  ...(w.searchHost ? [`search words the model chooses from everything it reads, to ${w.searchHost} (they can reveal parts of your notes and drafts)`, `requests for the pages it finds, to ${anySite(w.resultHosts ?? [])}`] : []),
 ]);
 function webNote(d: PlanDeps, w: PlanWishes, web: PlanContent["web"]): string {
   const left = (w.addresses ?? []).map((a) => webAddress(a).href).filter((a) => !web.addresses.includes(a));
@@ -112,7 +118,11 @@ export function followUp(d: PlanDeps, parentId: string, question: string, more: 
   const c = content(d, wishes, before.commit);
   const covered = pathsCovered(before, more.codePaths);
   const same = covered && c.noteIds.length === before.noteIds.length && c.model === before.model && c.locality === before.locality && c.vaults.every((v) => before.vaults.includes(v)) && webCovered(before.web, c.web);
-  if (same && c.web.allowed) c.web.maxPages = Math.max(0, before.web.maxPages - d.store.ownWebPages(parentId).length); // what is left of what was confirmed
+  if (same && c.web.allowed) { // what is left of what was confirmed
+    const asked = d.store.searched(parentId).length;
+    c.web.maxPages = Math.max(0, before.web.maxPages - d.store.ownWebPages(parentId).filter((p) => !p.address.startsWith("search:")).length);
+    if (c.web.search) c.web.search.max = Math.max(0, (before.web.search?.max ?? before.web.maxPages) - asked);
+  }
   const session = d.store.createSession({ kind: "research", factoryId: parent.factoryId, question, parentId });
   const plan = d.store.addPlan(session.id, c);
   if (same) d.store.confirmPlan(session.id, plan.digest);
@@ -121,6 +131,10 @@ export function followUp(d: PlanDeps, parentId: string, question: string, more: 
 const webCovered = (b: PlanContent["web"], c: PlanContent["web"]): boolean => !c.allowed || (b.allowed && c.addresses.every((a) => b.addresses.includes(a)) && c.searchHost === b.searchHost && c.linkDepth <= b.linkDepth && (c.resultHosts ?? []).every((h) => hostAllowed(b.resultHosts ?? [], h)));
 const pathsCovered = (before: Plan, more: string[]): boolean => before.codePaths.includes("**") || more.every((p) => before.codePaths.includes(p));
 
+const searchLine = (w: PlanContent["web"]): string => {
+  const { name, max, usdEach } = w.search ?? { name: "the workshop's search source", max: w.maxPages, usdEach: undefined };
+  return `${name} (${w.searchHost}), up to ${max} search${max === 1 ? "" : "es"}, ${usdEach === undefined ? "cost not known" : `at most $${(max * usdEach).toFixed(max * usdEach < 0.01 && max > 0 ? 3 : 2)}`}`;
+};
 export function describePlan(v: PlanView): string {
   const p = v.plan;
   const paths = p.codePaths.length === 0 ? "no code" : `code at ${p.commit!.slice(0, 7)}: ${p.codePaths.includes("**") ? "the whole repository" : p.codePaths.join(", ")} (${v.files} files)`;
@@ -129,8 +143,9 @@ export function describePlan(v: PlanView): string {
   return [
     `Reads     ${[paths, ...(p.vaults.length > 0 ? [`${p.vaults.join(" and ")} knowledge`] : []), ...(p.noteIds.length > 0 ? [`${p.noteIds.length} of your notes (${p.noteIds.join(", ")})`] : ["none of your notes"])].join("; ")}`,
     `Web       ${v.webNote}`,
+    ...(p.web.searchHost ? [`Search    ${searchLine(p.web)}`] : []),
     `Model     ${p.role} on ${p.model} (${p.locality === "local" ? "this machine" : p.locality === "private" ? "your own server" : "a remote provider"})`,
-    `Estimate  ${about} · ${p.locality === "local" ? "no cost" : usd === undefined ? "cost not known yet" : `about $${usd.toFixed(2)}`}`,
+    `Estimate  ${about} · ${p.locality === "local" ? (p.web.search?.usdEach === undefined ? "no cost" : "no cost for the model") : usd === undefined ? "cost not known yet" : `about $${usd.toFixed(2)}`}`,
     `Leaves    ${p.leaves.length === 0 ? "nothing leaves this machine" : `${p.leaves.join("; ")}. Nothing else.`}`,
   ].join("\n");
 }

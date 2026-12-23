@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:concept.suggestion-accepted/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "count": {
+   "minimum": 0,
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "count"
+ ],
+ "title": "concept.suggestion-accepted (version 1)",
+ "type": "object"
+}

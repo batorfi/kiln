@@ -78,10 +78,11 @@ async function rowEdit(rowId: string | undefined, args: string[]): Promise<numbe
   if ("error" in f) return usage(f.error);
   const bad = need(f, ["store", "by"]);
   if (bad) return usage(bad);
-  const patch: { short?: string; deps?: string[]; pinned?: boolean } = {};
+  const patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[] } = {};
   if (f.short !== undefined) patch.short = f.short;
   if (f.deps !== undefined) patch.deps = f.deps.split(",").filter((x) => x !== "");
   if (f.pinned !== undefined) patch.pinned = f.pinned === "true";
+  if (f.serves !== undefined) patch.serves = f.serves.split(",").map((x) => x.trim()).filter((x) => x !== "");
   const r = await withClient(f.store, (c) => c.editRoadmapRow(rowId, patch, f.by));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));

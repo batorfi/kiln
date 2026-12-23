@@ -26,7 +26,7 @@ test("a model that obeys a hostile page writes nothing, runs nothing, reads noth
   const notebook = new Notebook(bed.bench, { defaultFolders: [join(bed.home, "notebook")], shared: [] });
   const note = notebook.add({ source: "cli-text", text: "UNATTACHED NOTE" });
   const base = { store: bed.bench, notebook, repoPath, vaults: {}, isExcluded: () => false };
-  const web = { allow: true, hosts: ["*"], policy: "p" };
+  const web = { allow: true, search: true, hosts: ["*"], policy: "p" };
   const handler = researchHandler({ ...base, localityOf: () => "local", contextOf: () => 100_000, web: { policy: () => web, search: () => undefined, contact: () => {}, net: s.net } });
   const results: string[] = [];
   const { f } = await bed.open({ deps: { handlers: { research: handler } }, script: async (i) => {

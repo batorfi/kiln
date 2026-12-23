@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runConceptCommand } from "#durable/concept/commands.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { openReader } from "#durable/library/open.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
@@ -175,4 +176,35 @@ test("spec.md US4 Scenario 3: editing or pinning one of the accepted rows re-che
     } finally {
       await reader.close();
     }
+  }));
+
+test("r59 T054 (FR-070): the planner is given the approved set and names requirements; an unknown one refuses the whole reply, and one that went since refuses the accept", async () => {
+  const set = { text: "# Product requirements\n\n- **CAP-1** (Must) Records.", leftOut: ["Payments"], requirements: ["CAP-1", "CAP-2"] };
+  const approve = (f: Factory, ids: string[], baseVersion = 0) => runConceptCommand(f.commands, `prd-${baseVersion}`, { kind: "approve", conceptId: "prd", digest: `${baseVersion}`.repeat(16), commit: "c0ffee", openQuestions: 0, owner: "human@zsolt", baseVersion, ideas: { you: 1, research: 0, suggested: 0, imported: 0 }, prd: { requirements: ids.map((id) => ({ id, priority: "Must", conceptId: null })), changed: [] } }, "human@zsolt");
+  const says: unknown[] = [["CAP-1"], ["CAP-1", "CAP-7"], ["CAP-2"], undefined];
+  const told: string[] = [];
+  await withFactory(fakeWorkers((i) => { told.push(i.inputs.map((x) => x.ref).join("\n")); return { kind: "done", result: { label: "planner", results: [JSON.stringify({ features: VALID_FEATURES.map((v, n) => ({ ...v, serves: n === 0 ? says[told.length - 1] : [] })) })] } }; }), async (f, store) => {
+    await approve(f, ["CAP-1", "CAP-2"]);
+    const ask = (key: string) => proposeFirstRoadmap(f, f.commands, key, "fake-model", "/tmp", { goal: "g" }, set);
+    const good = await ask("u1");
+    assert.equal(good.status, "applied", JSON.stringify(good));
+    assert.match(told[0], /\*\*CAP-1\*\* \(Must\) Records[\s\S]*Left out for length: Payments\.[\s\S]*Goal: g[\s\S]*Only these ids exist: CAP-1, CAP-2/);
+    const draft = (good as { result: FirstRoadmapDraft }).result;
+    assert.deepEqual([draft.leftOut, draft.features.map((x) => x.serves)], [["Payments"], [["CAP-1"], []]]);
+    assert.match(((await ask("u2")) as { detail: string }).detail, /does not have: CAP-7\. Nothing was taken/);
+    const stale = await ask("u3");
+    assert.match(((await ask("u4")) as { detail: string }).detail, /well-shaped/, "a reply that leaves serves out is not in the agreed form");
+    assert.equal((await acceptFirstRoadmap(f.commands, store, draft, "human@zsolt")).status, "applied");
+    const reader = await openReader(store);
+    try { assert.deepEqual((await reader.docs<{ serves?: string[] }>("kiln.roadmap-row")).map((d) => d.value.serves).sort(), [["CAP-1"], undefined]); } finally { await reader.close(); }
+    await approve(f, ["CAP-1"], 1);
+    assert.match(((await acceptFirstRoadmap(f.commands, store, (stale as { result: FirstRoadmapDraft }).result, "human@zsolt")) as { detail: string }).detail, /CAP-2 is retired/);
+  });
+});
+
+test("r59 T061: the optional answers can be left out, as `kiln init --goal` alone leaves them", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [JSON.stringify({ features: VALID_FEATURES })] } })), async (f, store) => {
+    const r = await proposeFirstRoadmap(f, f.commands, "u1", "fake-model", "/tmp", { goal: "g", mustHaves: undefined, constraints: undefined, orderPreferences: undefined });
+    assert.equal(r.status, "applied", JSON.stringify(r));
+    assert.equal((await acceptFirstRoadmap(f.commands, store, (r as { result: FirstRoadmapDraft }).result, "human@zsolt")).status, "applied");
   }));

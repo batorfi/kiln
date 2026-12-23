@@ -592,7 +592,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: dirname(real.configDir), factoryId: f["factory-id"] ?? "default" });
     bench = privateBench;
-    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(DEFAULT_FACTORY_VAULT_PATH) });
+    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir), { vault: DEFAULT_FACTORY_VAULT_PATH, configDir: real.configDir }), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(DEFAULT_FACTORY_VAULT_PATH) });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.

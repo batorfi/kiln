@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:concept.draft-shared/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "conceptId",
+  "digest"
+ ],
+ "title": "concept.draft-shared (version 1)",
+ "type": "object"
+}

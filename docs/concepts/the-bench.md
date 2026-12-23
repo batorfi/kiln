@@ -114,6 +114,10 @@ host with spare capacity that the work's policy allows (`factories-anywhere.md` 
 
 ### 4.4 Limits
 
+**Searching the web** (r59): a workshop can name a search provider, and a research step then finds pages by itself. The plan
+shows the most searches it may make and what they cost, a monthly limit holds for the workshop, and only the search words and
+the plan's site limits are sent (`search-providers.md`). A finding can go into a concept draft with `kiln concept take`.
+
 A workshop policy can cap research time and spend per person and per day. Research steps appear in the record and in
 machine-time and spend accounting, so their cost is always visible.
 

@@ -1,5 +1,7 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchAbout, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
 import net from "node:net";
 import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
@@ -58,7 +60,7 @@ export interface ChannelClient {
   /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US3): a direct row edit/pin, taking effect immediately. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   /** r22 (US3/US4): every current row/version. A read: throws `ChannelError` when the owner cannot be heard. */
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
@@ -85,6 +87,10 @@ export interface ChannelClient {
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   /** r34: private sessions, by identifier only. */
   bench: BenchPort;
+  /** r59: an unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
+  conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
+  /** r59: records what changed in the configuration the factory runs with. */
+  configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -311,6 +317,13 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
+    },
+    conceptRecord: async (key, command, by) => answered(await request({ op: "concept.record", key, command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ConceptResult>,
+    configApply: async (by) => {
+      const r = await request({ op: "config.apply", by });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as ApplyResult | ApplyRefusal;
     },
     bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout },
     featureState: async (feature) => {

@@ -7,7 +7,7 @@ import { readConfig } from "#record/config/read.ts";
 import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { researchRequested } from "#bench/events.ts";
-import { askQuestion, describePlan, editPlan, followUp, showPlan, type PlanDeps, type PlanView, type PlanWishes } from "#bench/plan.ts";
+import { askQuestion, describePlan, editPlan, followUp, showPlan, webRole, type PlanDeps, type PlanView, type PlanWishes } from "#bench/plan.ts";
 import { draftIdOf, whyStopped } from "#bench/research.ts";
 import type { BenchArgs } from "./bench-args.ts";
 import { benchArgs } from "./bench-args.ts";
@@ -58,9 +58,11 @@ export async function researchCommand(args: string[]): Promise<number> {
 }
 
 const wishes = (a: BenchArgs): PlanWishes => ({ noteIds: a.all("note"), codePaths: a.all("path"), addresses: a.all("web"), noWeb: a.has("no-web") });
-async function depsFor(desk: Desk, about: BenchAbout): Promise<PlanDeps> {
+/** Who a research was begun for: a concept session's keeps the concept-maker's permission, whatever is done with it later. */
+const askedBy = (desk: Desk, id: string): string | undefined => { const plan = desk.store.session(id)?.planId; return plan ? desk.store.plan(plan)?.askedBy : undefined; };
+export async function depsFor(desk: Desk, about: BenchAbout, asked?: string): Promise<PlanDeps> {
   const parsed = readConfig(about.configDir);
-  return { ...desk, repoPath: about.repoPath, vaults: about.vaults, isExcluded: await excluder(about.repoPath), model: benchModelFor(parsed, about.factoryId, "researcher"), web: webPolicyFor(parsed, about.factoryId), research: researchPolicy(parsed) };
+  return { ...desk, repoPath: about.repoPath, vaults: about.vaults, isExcluded: await excluder(about.repoPath), model: benchModelFor(parsed, about.factoryId, "researcher"), web: webPolicyFor(parsed, about.factoryId, webRole(asked)), ...(asked ? { askedBy: asked } : {}), research: researchPolicy(parsed) };
 }
 function sayPlan(say: Say, a: BenchArgs, id: string, v: PlanView, next: string): void {
   say(`${id}\n\n${describePlan(v)}\n\n${next}`, { id, digest: v.plan.digest, files: v.files, web: v.webNote, plan: v.plan });
@@ -77,7 +79,7 @@ const ask = (desk: Desk, a: BenchArgs, question: string, say: Say): Promise<numb
 
 const plan = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =>
   withFactory(a, desk, async (_c, about) => {
-    const d = await depsFor(desk, about);
+    const d = await depsFor(desk, about, askedBy(desk, id));
     const change = a.has("note") || a.has("path") || a.has("web") || a.has("no-web");
     const before = desk.store.session(id)?.planId ? desk.store.plan(desk.store.session(id)!.planId!) : undefined;
     // what is not named again stays as it is
@@ -88,7 +90,7 @@ const plan = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =
 
 const confirm = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =>
   withFactory(a, desk, async (c, about) => {
-    const d = await depsFor(desk, about);
+    const d = await depsFor(desk, about, askedBy(desk, id));
     const v = showPlan(d, id);
     const shown = a.one("digest");
     if (shown === undefined || shown.length < 8 || !v.plan.digest.startsWith(shown)) {
@@ -150,13 +152,15 @@ function show(desk: Desk, id: string, say: Say): number {
     return 1;
   }
   const { text } = desk.notebook.read(note.id);
-  say(`${text}\n${join(desk.notebook.folder(), desk.store.note(note.id)!.path)}\nAsk further: kiln research follow-up ${id} "…" --store <dir>\nShare it:    kiln note promote ${note.id} --to workshop --store <dir>`, { id, state: s.state, ...(s.stopCode ? { stopCode: s.stopCode } : {}), note: note.id, path: join(desk.notebook.folder(), note.path), text });
+  const words = desk.store.searched(id); // to their author only: they are in the private store and nowhere else (FR-057)
+  const sent = words.length === 0 ? "" : `\nSearch words sent to ${desk.store.plan(s.planId!)?.web.searchHost ?? "the search source"}:\n${words.map((w) => `- ${w}`).join("\n")}\n`;
+  say(`${text}\n${sent}${join(desk.notebook.folder(), desk.store.note(note.id)!.path)}\nAsk further: kiln research follow-up ${id} "…" --store <dir>\nShare it:    kiln note promote ${note.id} --to workshop --store <dir>`, { id, state: s.state, ...(s.stopCode ? { stopCode: s.stopCode } : {}), note: note.id, ...(words.length > 0 ? { searched: words } : {}), path: join(desk.notebook.folder(), note.path), text });
   return s.state === "complete" ? 0 : 1;
 }
 
 const further = (desk: Desk, a: BenchArgs, id: string, question: string, say: Say): Promise<number> =>
   withFactory(a, desk, async (c, about) => {
-    const v = followUp(await depsFor(desk, about), id, question, wishes(a));
+    const v = followUp(await depsFor(desk, about, askedBy(desk, id)), id, question, wishes(a));
     researchRequested(desk.workshopLog, v.session, desk.owner);
     if (v.confirmed) return start(desk, a, c, v.session.id, say);
     sayPlan(say, a, v.session.id, v, `This goes further than what you confirmed before.\n${toConfirm(a, v.session.id, v)}`);

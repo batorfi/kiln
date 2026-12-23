@@ -89,13 +89,11 @@ export async function pageExists(vaultPath: string, pageSlug: string): Promise<b
 /** Every `raw/` and `pages/` file name, for the vault-contract's global-uniqueness check (US4/FR-032) and for
  * the keeper's own read access to "what already exists" without yet another tool. `raw/` is listed recursively
  * (r24 research.md R7/data-model.md §1: `raw/record/<slug>.md` is a real subdirectory now) so a digest or
- * learning source is never mistaken for a bare directory entry; `pages/` stays a flat list — no page type nests
- * a page under a subdirectory. */
+ * learning source is never mistaken for a bare directory entry; so is `pages/` since r59, whose concept pages have
+ * folders of their own. */
 export async function listVaultFiles(vaultPath: string): Promise<{ raw: string[]; pages: string[] }> {
-  const pages = await readdir(join(vaultPath, "pages")).catch(() => [] as string[]);
-  const rawRoot = join(vaultPath, "raw");
-  const entries = await readdir(rawRoot, { recursive: true, withFileTypes: true }).catch(() => []);
-  const raw = entries.filter((e) => e.isFile()).map((e) => relative(rawRoot, join(e.parentPath ?? e.path, e.name)).split(sep).join("/"));
+  const below = async (root: string): Promise<string[]> => (await readdir(root, { recursive: true, withFileTypes: true }).catch(() => [])).filter((e) => e.isFile()).map((e) => relative(root, join(e.parentPath ?? e.path, e.name)).split(sep).join("/"));
+  const [raw, pages] = await Promise.all([below(join(vaultPath, "raw")), below(join(vaultPath, "pages"))]);
   return { raw, pages };
 }
 
@@ -137,6 +135,12 @@ export async function filesInCommit(vaultPath: string, commit: string): Promise<
 /** r34: a file as the last commit has it — `null` when that commit has no such file. */
 export async function committedVaultFile(vaultPath: string, relativePath: string): Promise<string | null> {
   return git(vaultPath, ["show", `HEAD:${relativePath}`]).catch(() => null);
+}
+
+/** r59: a file as one named commit has it — `null` when it has none. */
+export async function vaultFileAt(vaultPath: string, commit: string, relativePath: string): Promise<string | null> {
+  if (!/^[0-9a-f]{7,64}$/.test(commit)) return null;
+  return git(vaultPath, ["show", `${commit}:${relativePath}`]).catch(() => null);
 }
 
 /** Every commit (oldest first) that ever touched `relativePath` — used by `lint.ts`'s own immutability check

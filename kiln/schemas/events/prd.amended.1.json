@@ -1,0 +1,48 @@
+{
+ "$id": "kiln:event:prd.amended/1",
+ "additionalProperties": false,
+ "properties": {
+  "added": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "changed": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "retired": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "version",
+  "digest",
+  "added",
+  "changed",
+  "retired",
+  "by"
+ ],
+ "title": "prd.amended (version 1)",
+ "type": "object"
+}

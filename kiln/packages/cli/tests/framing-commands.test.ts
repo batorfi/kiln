@@ -16,6 +16,9 @@ import { createKilnHome, commitConstitutionApproved } from "#server/setup/regist
 import { BRIEF_HEADINGS } from "#director/framing-checks.ts";
 import { briefCommand } from "#cli/brief-commands.ts";
 import { framingCommand, nextVersion, withVersion } from "#cli/framing-commands.ts";
+import { approvedSources } from "#cli/framing-common.ts";
+import { conceptCommand } from "#cli/concept-commands.ts";
+import { OUTLINE } from "#knowledge/concepts/outline.ts";
 import { openGateSubjects } from "#cli/amendment-guard.ts";
 
 const BRIEF = BRIEF_HEADINGS.map((h) => `## ${h}\n- ${h} item\n`).join("\n");
@@ -73,11 +76,42 @@ test("brief approve: refuses an empty part and a missing --interface; approves, 
     const [ev] = await w.events("brief.approved");
     assert.deepEqual({ ...(ev.data as object), digest: "x" }, { by: "human@zsolt", origin: "written", digest: "x", hasInterface: true });
     const page = readFileSync(join(w.vault, "pages", "product-brief.md"), "utf8");
-    assert.match(page, /origin: person/);
+    assert.match(page, /approved-by: human@zsolt[\s\S]*origins: \["human research"\]/); // r59 T035: a page of the concept set now; still a person's
+    assert.deepEqual((await w.events("concept.approved")).map((e) => (e.data as { conceptId: string }).conceptId), ["brief"]);
     const rb = readRoadmapBrief(w.configDir);
     assert.deepEqual(rb.goals, ["Outcomes item"]);
     assert.deepEqual(rb.mustNots, ["Non-goals item"]);
     assert.deepEqual(rb.constraints, ["Constraints item"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a draft starts from the approved set: nothing, then the brief alone, then the vision too; a long page comes as its one sentence and says so (r59)", async () => {
+  const w = await world();
+  try {
+    const names = async () => (await approvedSources(w.store, w.vault)).map((s) => s.name);
+    assert.deepEqual(await names(), []);
+    assert.equal(await w.silent(() => w.approveBrief("false")), 0);
+    const [brief] = await approvedSources(w.store, w.vault);
+    assert.equal(brief.name, "Product brief");
+    for (const h of BRIEF_HEADINGS) assert.ok(brief.text.includes(`${h} item`), h);
+
+    const start = ["--store", w.store, "--config-dir", w.configDir, "--host-dir", join(w.dir, "host"), "--factory", "f", "--vault-path", w.vault, "--by", "zsolt"];
+    const add = async (name: string, text: string) => {
+      const said: string[] = [];
+      const run = async (...args: string[]) => { const log = console.log; console.log = (x: unknown) => void said.push(String(x)); try { assert.equal(await conceptCommand([...args, ...start]), 0, said.join("\n")); } finally { console.log = log; } };
+      await run("start", name, "--from", w.file(`${name}.md`, text));
+      assert.deepEqual((await names()).filter((n) => n.toLowerCase().startsWith(name)), [], "a draft is not a source");
+      await run("check", name);
+      await run("approve", name, "--digest", /--digest ([0-9a-f]+)/.exec(said.join("\n"))![1]);
+    };
+    await add("vision", `# Vision\n\n${OUTLINE.vision.sections.map((h) => `## ${h}\n\nText of ${h}.\n`).join("\n")}\n**In one sentence:** Inspections go on anywhere.\n`);
+    assert.deepEqual(await names(), ["Vision", "Product brief"]);
+    await add("syncing", `# Syncing\n\n${OUTLINE.doc.sections.map((h) => `## ${h}\n\n${"Records wait on the phone. ".repeat(200)}\n`).join("\n")}\nIt serves the [[vision]].\n\n**In one sentence:** Records are sent when there is a signal.\n`);
+    const long = (await approvedSources(w.store, w.vault)).at(-1)!;
+    assert.match(long.name, /^Syncing \(only its one-sentence summary/);
+    assert.equal(long.text, "Records are sent when there is a signal.");
   } finally {
     w.cleanup();
   }

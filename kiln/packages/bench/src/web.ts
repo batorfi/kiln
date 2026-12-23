@@ -51,7 +51,7 @@ export interface WebOptions {
   signal?: AbortSignal;
   /** Test seams: how a name is resolved, and where a CHECKED address is really connected to. */
   resolve?(host: string): Promise<string[]>;
-  dial?(address: string, port: number): { host: string; port: number };
+  dial?(address: string, port: number): { host: string; port: number; /** Without TLS, for a test's own server. */ plain?: boolean };
   maxBytes?: number;
   maxMs?: number;
 }
@@ -61,18 +61,18 @@ const system = (host: string): Promise<string[]> => new Promise((done, fail) => 
 
 interface Answer { status: number; headers: http.IncomingHttpHeaders; bytes: Buffer }
 /** One request to one checked address. A redirect is returned, not followed. */
-async function request(url: URL, o: WebOptions, signal: AbortSignal, headers: Record<string, string>, wantBody: (h: http.IncomingHttpHeaders) => void): Promise<Answer> {
+async function request(url: URL, o: WebOptions, signal: AbortSignal, headers: Record<string, string>, wantBody: (h: http.IncomingHttpHeaders) => void, body?: string): Promise<Answer> {
   const host = bare(url.hostname);
   if (!o.allowed(host)) throw new WebError(`${host} is not in the plan`);
   const found = isIP(host) ? [host] : await abortable((o.resolve ?? system)(host), signal);
   if (found.length === 0) throw new WebError("the name could not be found");
   if (!found.every(isPublicAddress)) throw new WebError("it is on this machine or a private network");
   o.contact?.(host);
-  const secure = url.protocol === "https:";
-  const to = (o.dial ?? ((address: string, port: number) => ({ host: address, port })))(found[0], secure ? 443 : 80);
+  const to = (o.dial ?? ((address: string, port: number): ReturnType<NonNullable<WebOptions["dial"]>> => ({ host: address, port })))(found[0], url.protocol === "https:" ? 443 : 80);
+  const secure = url.protocol === "https:" && !to.plain;
   return new Promise((done, fail) => {
     const req = (secure ? https : http).request({
-      host: to.host, port: to.port, path: url.pathname + url.search, method: "GET", signal, agent: false, setHost: false, insecureHTTPParser: false,
+      host: to.host, port: to.port, path: url.pathname + url.search, method: body === undefined ? "GET" : "POST", signal, agent: false, setHost: false, insecureHTTPParser: false,
       headers: { host: url.host, "user-agent": USER_AGENT, accept: "text/html, text/*;q=0.9, application/json;q=0.8", "accept-encoding": "identity", connection: "close", ...headers },
       ...(secure ? { servername: isIP(host) ? "" : host, rejectUnauthorized: true } : {}),
     }, (res) => {
@@ -89,7 +89,7 @@ async function request(url: URL, o: WebOptions, signal: AbortSignal, headers: Re
       res.on("end", () => (res.complete ? end(Buffer.concat(parts)) : fail(new WebError("the page ended too early"))));
     });
     req.on("error", fail);
-    req.end();
+    req.end(body);
   });
 }
 function abortable<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -154,6 +154,19 @@ export function askSearch(endpoint: string, param: string, query: string, key: {
     const a = await request(url, o, signal, { accept: "application/json", ...(key ? { [key.header]: key.value } : {}) }, readable);
     if (a.status !== 200) throw new WebError(isRedirect(a.status) ? "the search source redirects" : (REFUSED[a.status] ?? `the search source answered ${a.status}`));
     try { return JSON.parse(a.bytes.toString("utf8")) as unknown; } catch { throw new WebError("the search source did not answer with JSON"); }
+  });
+}
+
+/** r59 T043 (R16): one JSON request, under the same rules as a page: https, a checked public address, limits on size and time, and never a redirect, since the key would go along. What the site answered
+ * to a refused request is not read. */
+export function postJson(address: string, body: unknown, headers: Record<string, string>, o: WebOptions): Promise<{ status: number; value?: unknown }> {
+  return limited(o, async (signal) => {
+    const url = webAddress(address);
+    if (url.protocol !== "https:") throw new WebError("it must be https");
+    const text = JSON.stringify(body);
+    const a = await request(url, o, signal, { accept: "application/json", "content-type": "application/json", "content-length": String(Buffer.byteLength(text)), ...headers }, readable, text);
+    if (a.status !== 200) return { status: a.status };
+    try { return { status: 200, value: JSON.parse(a.bytes.toString("utf8")) as unknown }; } catch { return { status: 200 }; }
   });
 }
 

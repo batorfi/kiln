@@ -11,7 +11,7 @@ import type { BenchStore, Note, Promotion, Session } from "./store.ts";
 /** The type is named here so the record check can see that each is really committed. */
 type FactoryEvent =
   | { type: "bench.research-confirmed"; data: { sessionId: string; role: string; model: string; locality: string; web: boolean } }
-  | { type: "bench.research-completed"; data: { sessionId: string; minutes: number; usd: number; sources: number } }
+  | { type: "bench.research-completed"; data: { sessionId: string; minutes: number; usd: number; sources: number; searches?: number } }
   | { type: "bench.research-stopped"; data: { sessionId: string; stopCode: string } };
 
 /** What the factory's record says about one session. Only research is an event of its own; every session's cost is recorded (`modelUsed`). */
@@ -24,7 +24,8 @@ export function sessionEvents(store: BenchStore, session: Session, what: Session
   }
   if (what.at === "stopped") return [{ type: "bench.research-stopped", data: { sessionId, stopCode: what.code } }];
   const { ms, usd } = store.spentBy(sessionId);
-  return [{ type: "bench.research-completed", data: { sessionId, minutes: Math.round(ms / 600) / 100, usd, sources: store.sources(sessionId).length } }];
+  const searches = store.searched(sessionId).length;
+  return [{ type: "bench.research-completed", data: { sessionId, minutes: Math.round(ms / 600) / 100, usd, sources: store.sources(sessionId).length, ...(searches > 0 ? { searches } : {}) } }];
 }
 export function researchRequested(workshopLog: string, session: Session, by: string, now?: () => number): void {
   appendWorkshopEvent(workshopLog, { type: "bench.research-requested", subject: `bench:${session.id}`, actor: actorFor(by), data: { sessionId: session.id, factory: session.factoryId } }, now);

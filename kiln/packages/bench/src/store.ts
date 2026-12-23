@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import type { TurnResult, TurnUsage } from "#durable/types.ts";
+import type { Part } from "#durable/concept/documents.ts";
+import type { Citation } from "#knowledge/concepts/page.ts";
+import type { Idea } from "./concept/ideas.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask";
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept";
 export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
@@ -36,8 +39,10 @@ export interface PlanContent {
   codePaths: string[];
   vaults: ("factory" | "workshop")[];
   noteIds: string[];
-  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string; /** Where a search result may lead: host patterns. */ resultHosts?: string[] };
+  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string; /** r59 (FR-057): who is asked, how often at most, and what one costs, if that is known. */ search?: { name: string; max: number; usdEach?: number }; /** Where a search result may lead: host patterns. */ resultHosts?: string[] };
   role: string;
+  /** r59 (R9): the role whose web permission counts, when it is not `role`: research begun in a concept session is the concept-maker's. */
+  askedBy?: string;
   model: string;
   locality: "local" | "private" | "remote";
   estimate: { minutes?: number; usd?: number; runs?: number };
@@ -52,6 +57,15 @@ export interface SourceRow { id: string; sessionId: string; type: string; ref: s
 export interface Suggestion { id: string; type: string; noteIds: string[]; target: string | null; text: string; key: string; state: "open" | "accepted" | "dismissed" }
 export type PromotionState = "drafting" | "awaiting-confirmation" | "writing" | "done" | "cancelled" | "refused";
 export interface Promotion { id: string; noteIds: string[]; tier: "factory" | "workshop" | "team"; factoryId: string | null; takeaways: string; origins: string[]; state: PromotionState; pages: string[]; commit: string | null; sessionId: string | null }
+// r59 (data-model.md §1): a concept being worked out. Its text is a file; here is what KILN knows about that text, and the conversation, which its author can delete.
+export type DraftState = "open" | "approved" | "dropped";
+export interface ConceptDraft { id: string; factoryId: string; part: Part; name: string; /** Within the bench's folder. */ path: string; /** Of the file as KILN last read or wrote it. */ digest: string; baseVersion: number; lastIdea: number; /** Parts approved together with this one. */ also: Part[]; state: DraftState; createdAt: number }
+export type SuggestionOp = "add" | "change" | "remove" | "compose";
+export interface ConceptSuggestion {
+  n: number; draftId: string; op: SuggestionOp; ideaId: string | null; section: string | null; text: string; paragraphs: { text: string; ideas: string[] }[]; reason: string; assumption: boolean; /** KILN found the person's own words in it (`said.ts`). */ yours?: boolean;
+  /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
+}
+export interface ConceptMessage { n: number; draftId: string; from: "person" | "concept-maker"; text: string; detail: { question?: { text: string; why: string }; open?: string[]; tooDeep?: string; notes?: string[] }; sessionId: string | null; at: number }
 export interface RoundRow { turn: TurnResult; usage: TurnUsage[] }
 
 export class BenchStoreError extends Error { override name = "BenchStoreError"; }
@@ -75,6 +89,13 @@ CREATE TABLE IF NOT EXISTS suggestion (id TEXT PRIMARY KEY, type TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS tended (noteId TEXT PRIMARY KEY, digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS promotion (id TEXT PRIMARY KEY, noteIds TEXT NOT NULL, tier TEXT NOT NULL, factoryId TEXT, takeaways TEXT NOT NULL, origins TEXT NOT NULL, state TEXT NOT NULL, pages TEXT NOT NULL, "commit" TEXT, sessionId TEXT);
 CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, sessionId TEXT NOT NULL, ms INTEGER NOT NULL, usd REAL NOT NULL, PRIMARY KEY (day, sessionId));
+CREATE TABLE IF NOT EXISTS concept_draft (id TEXT PRIMARY KEY, factoryId TEXT NOT NULL, part TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL, digest TEXT NOT NULL, baseVersion INTEGER NOT NULL, lastIdea INTEGER NOT NULL, also TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS concept_one_open ON concept_draft (factoryId, name) WHERE state = 'open';
+CREATE TABLE IF NOT EXISTS concept_idea (draftId TEXT NOT NULL REFERENCES concept_draft(id), id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, id));
+CREATE TABLE IF NOT EXISTS concept_suggestion (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, state TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, n));
+CREATE TABLE IF NOT EXISTS concept_message (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, "from" TEXT NOT NULL, text TEXT NOT NULL, detail TEXT NOT NULL, sessionId TEXT, at INTEGER NOT NULL, PRIMARY KEY (draftId, n));
+CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES session(id), words TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 type Row = Record<string, unknown>;
@@ -284,6 +305,94 @@ export class BenchStore {
       return this.promotion(id)!;
     });
   }
+
+  // ── concepts (r59) ─────────────────────────────────────────────────────────
+  #draft(r: Row | undefined): ConceptDraft | undefined { return r && ({ ...r, also: JSON.parse(r.also as string) } as unknown as ConceptDraft); }
+  setConceptAlso(id: string, also: Part[]): void { this.#run("UPDATE concept_draft SET also = ? WHERE id = ?", JSON.stringify(also), id); }
+  addConceptDraft(d: Pick<ConceptDraft, "factoryId" | "part" | "name" | "baseVersion" | "lastIdea" | "also"> & { path(id: string): string }): ConceptDraft {
+    const id = newId("d");
+    this.#run("INSERT INTO concept_draft (id, factoryId, part, name, path, digest, baseVersion, lastIdea, also, state, createdAt) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, 'open', ?)", id, d.factoryId, d.part, d.name, d.path(id), d.baseVersion, d.lastIdea, JSON.stringify(d.also), this.#now());
+    return this.conceptDraft(id)!;
+  }
+  conceptDraft(id: string): ConceptDraft | undefined { return this.#draft(this.#get("SELECT * FROM concept_draft WHERE id = ?", id)); }
+  conceptDrafts(factoryId: string, state?: DraftState): ConceptDraft[] { return this.#all("SELECT * FROM concept_draft WHERE factoryId = ? ORDER BY rowid", factoryId).map((r) => this.#draft(r)!).filter((d) => !state || d.state === state); }
+  /** The one draft of a concept being worked on. */
+  openConcept(factoryId: string, name: string): ConceptDraft | undefined { return this.#draft(this.#get("SELECT * FROM concept_draft WHERE factoryId = ? AND name = ? AND state = 'open'", factoryId, name)); }
+  setConceptState(id: string, state: DraftState): void { this.#run("UPDATE concept_draft SET state = ? WHERE id = ?", state, id); }
+  setConceptBase(id: string, baseVersion: number): void { this.#run("UPDATE concept_draft SET baseVersion = ? WHERE id = ?", baseVersion, id); }
+  ideas(draftId: string): Idea[] { return this.#all("SELECT content FROM concept_idea WHERE draftId = ? ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)", draftId).map((r) => JSON.parse(r.content as string) as Idea); }
+  /** What a draft's file says now, and whose each idea is: always changed together. */
+  saveIdeas(draftId: string, digest: string, lastIdea: number, ideas: Idea[], answered: { n: number; state: ConceptSuggestion["state"] }[] = []): void {
+    this.#tx(() => {
+      this.#run("UPDATE concept_draft SET digest = ?, lastIdea = ? WHERE id = ?", digest, lastIdea, draftId);
+      this.#run("DELETE FROM concept_idea WHERE draftId = ?", draftId);
+      for (const i of ideas) this.#run("INSERT INTO concept_idea (draftId, id, content) VALUES (?, ?, ?)", draftId, i.id, JSON.stringify(i));
+      for (const a of answered) this.#run("UPDATE concept_suggestion SET state = ? WHERE draftId = ? AND n = ?", a.state, draftId, a.n);
+    });
+  }
+  conceptSuggestions(draftId: string, state?: ConceptSuggestion["state"]): ConceptSuggestion[] {
+    return this.#all("SELECT * FROM concept_suggestion WHERE draftId = ? ORDER BY n", draftId).map((r) => ({ ...(JSON.parse(r.content as string) as ConceptSuggestion), n: r.n as number, draftId, state: r.state as ConceptSuggestion["state"] })).filter((s) => !state || s.state === state);
+  }
+  /** A reply's whole effect, once: its message and what it suggests. A second time for the same session changes nothing. */
+  addReply(draftId: string, sessionId: string, message: Pick<ConceptMessage, "text" | "detail">, suggestions: Omit<ConceptSuggestion, "n" | "draftId" | "state" | "sessionId">[]): void {
+    this.#tx(() => {
+      if (this.#get("SELECT 1 FROM concept_message WHERE draftId = ? AND sessionId = ? AND \"from\" = 'concept-maker'", draftId, sessionId)) return;
+      this.#message(draftId, "concept-maker", message.text, message.detail, sessionId);
+      for (const s of suggestions) this.#suggest(draftId, { ...s, sessionId });
+    });
+  }
+  addConceptSuggestions(draftId: string, suggestions: Omit<ConceptSuggestion, "n" | "draftId" | "state">[]): number[] { return this.#tx(() => suggestions.map((s) => this.#suggest(draftId, s))); }
+  #suggest(draftId: string, s: Omit<ConceptSuggestion, "n" | "draftId" | "state">): number {
+    const n = (this.#get("SELECT COALESCE(MAX(n), 0) + 1 AS n FROM concept_suggestion WHERE draftId = ?", draftId) as { n: number }).n;
+    this.#run("INSERT INTO concept_suggestion (draftId, n, state, content) VALUES (?, ?, 'open', ?)", draftId, n, JSON.stringify(s));
+    return n;
+  }
+  setConceptSuggestions(draftId: string, ns: number[], state: ConceptSuggestion["state"]): void { this.#tx(() => { for (const n of ns) this.#run("UPDATE concept_suggestion SET state = ? WHERE draftId = ? AND n = ? AND state = 'open'", state, draftId, n); }); }
+  conceptMessages(draftId: string): ConceptMessage[] { return this.#all("SELECT * FROM concept_message WHERE draftId = ? ORDER BY n", draftId).map((r) => ({ ...r, detail: JSON.parse(r.detail as string) }) as unknown as ConceptMessage); }
+  #message(draftId: string, from: ConceptMessage["from"], text: string, detail: ConceptMessage["detail"], sessionId: string | null): void {
+    this.#run('INSERT INTO concept_message (draftId, n, "from", text, detail, sessionId, at) VALUES (?, (SELECT COALESCE(MAX(n), 0) + 1 FROM concept_message WHERE draftId = ?), ?, ?, ?, ?, ?)', draftId, draftId, from, text, JSON.stringify(detail), sessionId, this.#now());
+  }
+  /** One turn of a conversation: a session, and what the person said to begin it. */
+  addConceptTurn(draftId: string, turn: object, said?: string): Session {
+    const draft = this.conceptDraft(draftId);
+    if (!draft) throw new BenchStoreError(`no draft ${draftId}`);
+    return this.#tx(() => {
+      const s = this.createSession({ kind: "concept", factoryId: draft.factoryId, question: JSON.stringify({ ...turn, draftId }) });
+      if (said !== undefined) this.#message(draftId, "person", said, {}, s.id);
+      return s;
+    });
+  }
+  conceptSessions(draftId: string): Session[] { return this.sessions({ kind: "concept" }).filter((s) => s.question !== null && (JSON.parse(s.question) as { draftId?: string }).draftId === draftId); }
+  /** R14: the conversation and everything that was only ever suggested. What the person took into the draft, whose it was, and the day's costs stay. */
+  forgetConversation(draftId: string): { messages: number; suggestions: number } {
+    const sessions = this.conceptSessions(draftId);
+    const out = this.#tx(() => {
+      for (const s of sessions) {
+        this.#run("DELETE FROM round WHERE sessionId = ?", s.id);
+        this.#run("UPDATE session SET question = NULL, errorDetail = NULL WHERE id = ?", s.id);
+      }
+      return { messages: this.#run("DELETE FROM concept_message WHERE draftId = ?", draftId), suggestions: this.#run("DELETE FROM concept_suggestion WHERE draftId = ?", draftId) };
+    });
+    this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    return out;
+  }
+  /** r59 T045 (R17): one search is about to be made: counted, paid for and its words kept, together and before it leaves. False: the month's limit is reached, and nothing changed. */
+  beginSearch(sessionId: string, words: string, perMonth: number, usd: number): boolean {
+    return this.#tx(() => {
+      if (!this.countSearch(perMonth)) return false;
+      this.#run("INSERT INTO search_asked (sessionId, words, at) VALUES (?, ?, ?)", sessionId, words, this.#now());
+      this.#run("INSERT INTO usage (day, sessionId, ms, usd) VALUES (?, ?, 0, ?) ON CONFLICT (day, sessionId) DO UPDATE SET usd = usd + excluded.usd", localDay(this.#now()), sessionId, usd);
+      return true;
+    });
+  }
+  /** The words that left for the search provider, in order; asked twice, they stand twice. */
+  searched(sessionId: string): string[] { return this.#all("SELECT words FROM search_asked WHERE sessionId = ? ORDER BY rowid", sessionId).map((r) => r.words as string); }
+  /** One more search this month, unless the limit is reached. Counted before it is made. No words. */
+  countSearch(limit: number): boolean {
+    const month = localDay(this.#now()).slice(0, 7);
+    return this.#run("INSERT INTO search_use (month, count) SELECT ?, 1 WHERE ? > 0 ON CONFLICT (month) DO UPDATE SET count = count + 1 WHERE count < ?", month, limit, limit) === 1;
+  }
+  searchesThisMonth(): number { return (this.#get("SELECT count FROM search_use WHERE month = ?", localDay(this.#now()).slice(0, 7))?.count as number | undefined) ?? 0; }
 
   // ── settings ────────────────────────────────────────────────────────────────
   setting(key: "notebookPath" | "notebookKind" | "suggestions" | "remoteKeeper" | "transcriber" | "owner"): string | undefined { return this.#get("SELECT value FROM setting WHERE key = ?", key)?.value as string | undefined; }

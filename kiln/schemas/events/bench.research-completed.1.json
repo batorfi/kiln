@@ -6,6 +6,10 @@
    "minimum": 0,
    "type": "number"
   },
+  "searches": {
+   "minimum": 0,
+   "type": "integer"
+  },
   "sessionId": {
    "minLength": 1,
    "type": "string"

@@ -186,6 +186,7 @@ All concept documents live in [`docs/concepts/`](./docs/concepts). Start with th
 | **Models and machines** | [The model landscape](./docs/concepts/model-landscape.md) | open and closed models for KILN's roles, and local deployment scenarios S1–S6 (research snapshot, 2026-10) |
 | | [Hybrid deployments](./docs/concepts/hybrid-deployments.md) | remote judges through OpenRouter or providers, local workers — scenarios H1–H5 on Apple silicon, with costs (proposal, needs r33) |
 | | [Routers and gateways](./docs/concepts/model-routers.md) | OpenRouter, LiteLLM and other gateways — what they offer and how KILN could use them without weakening its rules (proposal) |
+| | [Search providers](./docs/concepts/search-providers.md) | web search services for public research, what each keeps, and why KILN uses Parallel's EU endpoint (research snapshot, 2026-12) |
 | | [Dev machines](./docs/concepts/dev-machines.md) | Apple silicon and Linux/PC configurations — cheap, medium, high end — with price estimates (research snapshot, 2026-10) |
 | **Getting started** | [First run](./docs/concepts/first-run.md) | from install to a first Roadmap gate: models, workshop, Spec Kit, constitution, knowledge |
 | | [New codebases](./docs/concepts/greenfield.md) | greenfield: product brief, decisions, walking skeleton, vertical slices |

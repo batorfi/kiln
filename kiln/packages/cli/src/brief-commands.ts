@@ -1,28 +1,33 @@
 // `kiln brief draft|approve|show` (r29, contracts/framing-decisions-skeleton.md "Product brief", spec FR-002..FR-004,
 // FR-006): the product brief — the first thing a new product gets, and the thing everything else cites. `draft`
 // asks the planner for a first text and writes an EDITABLE file (never commits); `approve` is the one commit
-// site — it checks the seven parts, writes the wiki page labelled "from a person", the `kiln.product-brief`
+// site — it checks the seven parts, writes the wiki page, the `kiln.product-brief`
 // index document and `brief.approved` in ONE transaction, then feeds the roadmap brief. `--interface` is the
 // approver's own decision (FR-006): there is no default, because whether a product has an interface is a
 // product decision, never something the machine infers.
-import { join } from "node:path";
-import { openAdminWriter } from "#durable/admin.ts";
-import { appendEvent } from "#durable/record/append.ts";
-import { showRecord } from "#durable/record/tools.ts";
-import type { ProductBriefDocData } from "#durable/types.ts";
+import { basename, join } from "node:path";
+import { connect } from "#durable/channel/client.ts";
+import { channelSocketPath } from "#durable/channel/path.ts";
+import { openConceptWriter } from "#durable/concept/commands.ts";
+import { inForce, readConcept } from "#durable/concept/documents.ts";
+import { showRecord, withReader } from "#durable/record/tools.ts";
 import { checkBrief } from "#director/framing-checks.ts";
 import { mergeBriefIntoRoadmapBrief } from "#director/roadmap/brief-feed.ts";
-import { labelled } from "#knowledge/labels.ts";
-import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
-import { digestOf } from "#record/config/blob.ts";
+import { approveConcept, ConceptError, PLANNER, reviewDraft } from "#knowledge/concepts/approve.ts";
+import { parseBlocks } from "#knowledge/concepts/blocks.ts";
+import { bare, parsePage } from "#knowledge/concepts/page.ts";
+import { versionText } from "#knowledge/concepts/set.ts";
+import { readVaultFile } from "#knowledge/vault.ts";
+import { reconcile } from "#bench/concept/ideas.ts";
+import { BRIEF_PAGE, conceptPage } from "#record/config/concept-paths.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { flags, need } from "./cli-flags.ts";
-import { actorOf, draftPath, draftWithPlanner, readTextFile, writeDraftFile } from "./framing-common.ts";
+import { personOf } from "./concept-port.ts";
+import { actorOf, approvedSources, draftPath, draftWithPlanner, fromLine, readTextFile, writeDraftFile } from "./framing-common.ts";
 
-export const BRIEF_PAGE = "pages/product-brief.md";
 const DRAFT_MARKER = "<!-- kiln:drafted -->";
 
-const USAGE = "usage: kiln brief draft --store <dir> --config-dir <dir> --factory-id <id> --model <id> --workspace <dir> [--from <notes-file>]\n" +
+const USAGE = "usage: kiln brief draft --store <dir> --config-dir <dir> --factory-id <id> --model <id> --workspace <dir> [--from <notes-file>] [--vault-path <dir>]\n" +
   "       kiln brief approve --file <path> --interface true|false --store <dir> --vault-path <dir> --config-dir <dir> --by <person> [--json]\n" +
   "       kiln brief show --store <dir> [--vault-path <dir>] [--json]";
 
@@ -31,16 +36,18 @@ async function draft(args: string[]): Promise<number> {
   if ("error" in f) return fail(f.error, 2);
   const bad = need(f, ["store", "config-dir", "factory-id", "model", "workspace"]);
   if (bad) return fail(bad, 2);
-  const inputs = f.from ? [`file:${f.from}`] : [];
+  const notes = f.from ? readTextFile(f.from) : undefined;
+  if (f.from && notes === undefined) return fail(`${f.from} does not exist`, 1);
+  const sources = [...(f["vault-path"] ? await approvedSources(f.store, f["vault-path"]) : []), ...(notes ? [{ name: `Notes (${basename(f.from)})`, text: notes }] : [])];
   let out;
   try {
-    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], model: f.model, workspace: f.workspace }, "brief", inputs);
+    out = await draftWithPlanner({ store: f.store, configDir: f["config-dir"], factoryId: f["factory-id"], model: f.model, workspace: f.workspace }, "brief", sources);
   } catch (e) {
     return fail(`could not draft a brief: ${(e as Error).message}`, 1);
   }
   const path = draftPath(f.workspace, "product-brief.md");
   writeDraftFile(path, `${DRAFT_MARKER}\n${out.markdown}`);
-  console.log(`PASS drafted ${path} — edit it, then: kiln brief approve --file ${path} --interface true|false …`);
+  console.log(`PASS drafted ${path} — edit it, then: kiln brief approve --file ${path} --interface true|false …\n${fromLine(sources)}`);
   return 0;
 }
 
@@ -61,24 +68,37 @@ async function approve(args: string[]): Promise<number> {
     return 1;
   }
   const by = actorOf(f.by);
-  const digest = digestOf(text);
   const hasInterface = f.interface === "true";
 
-  await ensureVault(f["vault-path"]);
-  await writeVaultFile(f["vault-path"], BRIEF_PAGE, labelled(`---\norigin: person\nstatus: approved\napproved-by: ${by}\n---\n\n${text}`, "person"));
-  await commitUnitWork(f["vault-path"], `brief-${digest.slice(0, 8)}`, [BRIEF_PAGE], "product brief approved");
-
-  const writer = await openAdminWriter(f.store);
+  // r59 T035 (FR-063): the same approval as `kiln concept approve brief` — a version of the set's brief and r29's own record of it, in one transaction, on a page whose ideas have their ids and origins.
+  const vault = f["vault-path"];
+  const client = await connect(channelSocketPath(f.store)).catch(() => undefined);
+  let digest: string;
   try {
-    const outcome = await writer.run(`brief-approved:${digest}`, "brief.approve", { digest }, async (tx) => {
-      const doc = await tx.doc<ProductBriefDocData>("kiln.product-brief", "brief", {});
-      Object.assign(doc, { digest, pagePath: BRIEF_PAGE, approvedBy: by, origin, hasInterface, approvedAt: Date.now() });
-      await appendEvent(tx, { type: "brief.approved", subject: "factory", at: Date.now(), actor: by, data: { by, origin, digest, hasInterface } });
-      return { digest };
-    }, by);
-    if (outcome.status === "refused") return fail(`commit refused: ${outcome.reason}`, 1);
+    const writer = await openConceptWriter(f.store, client);
+    try {
+      const record = await readConcept(writer.snapshot, "brief");
+      const last = inForce(record);
+      if (last?.page) return fail(`refused: the brief stands on the ${last.page}'s page — change it there: kiln concept start ${last.page}`, 1);
+      const before = last ? parsePage((await versionText(vault, BRIEF_PAGE, last.commit)) ?? "") : null;
+      const words = new Map(parseBlocks(before?.body ?? "").blocks.map((b) => [b.id, b]));
+      const known = (before?.ideas ?? []).flatMap((i) => { const b = words.get(i.id); return b ? [{ ...i, text: b.text, section: b.section, removed: false }] : []; });
+      const r = reconcile(/^#\s/m.test(text) ? text : `# Product brief\n\n${text}`, known, before?.lastIdea ?? 0, bare(by));
+      const old = new Set(known.map((i) => i.id));
+      const ideas = origin === "written" ? r.ideas : r.ideas.map((i) => (old.has(i.id) ? i : { ...i, origins: [{ kind: "suggested" as const, by: bare(by) }], wording: { by: PLANNER, acceptedBy: bare(by) } }));
+      const draft = { conceptId: "brief", markdown: r.markdown, ideas, lastIdea: r.lastIdea, baseVersion: record?.version ?? 0, suggestions: [], interface: hasInterface };
+      const deps = { vault, writer };
+      const done = await approveConcept(deps, draft, personOf(by, f["config-dir"]), (await reviewDraft(deps, draft, by)).digest);
+      digest = done.digest;
+    } finally {
+      await writer.close();
+    }
+  } catch (e) {
+    if (!(e instanceof ConceptError)) throw e;
+    for (const x of e.findings.filter((y) => y.stops)) console.error(`refused: ${x.text}`);
+    return fail(`refused: ${e.message}`, 1);
   } finally {
-    await writer.close();
+    client?.close();
   }
 
   // FR-003: feed the roadmap brief — a pure merge that never overwrites what a person already wrote there.
@@ -103,7 +123,9 @@ async function show(args: string[]): Promise<number> {
     console.log(json ? JSON.stringify({ approved: false }) : "no product brief approved yet");
     return 0;
   }
-  const text = f["vault-path"] ? await readVaultFile(f["vault-path"], BRIEF_PAGE) : undefined;
+  const brief = await withReader(f.store, (r) => readConcept((name, key) => r.snapshot(name, key), "brief"));
+  const on = inForce(brief)?.page;
+  const text = f["vault-path"] ? await readVaultFile(f["vault-path"], on ? conceptPage(on, on) : BRIEF_PAGE) : undefined;
   if (json) console.log(JSON.stringify({ approved: true, ...(latest.data as object), ...(text !== undefined ? { text } : {}) }));
   else console.log(text ?? `approved ${JSON.stringify(latest.data)}`);
   return 0;

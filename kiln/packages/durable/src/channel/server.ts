@@ -1,5 +1,7 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
+import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchPort, PromotionInfo } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import net from "node:net";
@@ -52,7 +54,7 @@ export interface ChannelHandlers {
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US2-US6): direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept
    * follow-up — each the SAME `Factory` method `kiln roadmap *`/the browser's own routes call in-process. */
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
@@ -80,6 +82,8 @@ export interface ChannelHandlers {
   feedSortPending(model: string | undefined, workspace: string): Promise<JSON | Refusal>;
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   bench: BenchPort;
+  conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
+  configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -142,6 +146,8 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.sort-pending": return send({ id: req.id, ok: true, result: await handlers.feedSortPending(req.model, req.workspace) });
           case "feed.gate-evidence": return send({ id: req.id, ok: true, result: await handlers.feedGateEvidence(req.gateId, req.key, req.itemId, req.by) });
+          case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
+          case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
           case "bench.start": return send({ id: req.id, ok: true, result: await handlers.bench.start(req.sessionId) });
           case "bench.cancel": return send({ id: req.id, ok: true, result: await handlers.bench.cancel(req.sessionId) });

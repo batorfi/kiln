@@ -19,7 +19,7 @@ import { v2 } from "#contracts/flow/v2.ts";
 import { appendEvent } from "./append.ts";
 import { writeConfigBlob } from "./config-blob.ts";
 import { latestConfigEventsByFile } from "./config-events.ts";
-import { openAdminWriter } from "../admin.ts";
+import { openAdminWriter, type AdminWriter } from "../admin.ts";
 
 /** The role whose `agents/<role>.md` is `file` — `undefined` for any other path (tiers.yaml, providers/*.yaml, models.yaml, factories/*.yaml). */
 function roleForFile(parsed: ParsedConfig, file: string): { name: string; roleFile: ReturnType<ParsedConfig["roles"]["get"]> } | undefined {
@@ -52,8 +52,10 @@ export interface ApplyRefusal {
  * so this is a SECOND, equally whole-tree pre-check: every candidate change is scanned FIRST (no commit yet);
  * any role file whose content changed but whose `version` is the SAME as what was last recorded refuses the
  * ENTIRE apply, by name, before anything is written — never silently accepted as an ordinary
- * `agent.version-changed` with `fromVersion === toVersion` (R6's own guarantee). */
-export async function applyConfigChange(storeDir: string, dir: string, actor: string, keyOf?: (file: string) => string): Promise<ApplyResult | ApplyRefusal> {
+ * `agent.version-changed` with `fromVersion === toVersion` (R6's own guarantee).
+ *
+ * r59: `through` writes with a writer that is open already — a running factory's own (`config.apply` on the channel). A second connection beside it would make the factory's next write clash. */
+export async function applyConfigChange(storeDir: string, dir: string, actor: string, keyOf?: (file: string) => string, through?: Pick<AdminWriter, "run">): Promise<ApplyResult | ApplyRefusal> {
   const check = checkConfig(dir, v2.roster);
   if (!check.ok) return { refused: check.failures };
   const parsed = check.parsed!;
@@ -111,9 +113,9 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
       await new Promise((r) => setTimeout(r, 20));
     }
     async function commitOnce() {
-      const writer = await openAdminWriter(storeDir);
+      const own = through ? undefined : await openAdminWriter(storeDir);
       try {
-        return await writer.run(
+        return await (through ?? own!).run(
           key,
           kind,
           { file, afterDigest },
@@ -139,7 +141,7 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
           actor,
         );
       } finally {
-        await writer.close();
+        await own?.close();
       }
     }
     const eventType = kind === "agent.version-changed" ? "agent.version-changed" : "config.changed";

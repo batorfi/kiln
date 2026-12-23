@@ -18,6 +18,11 @@ test("the legitimate reference forms are never flagged", () => {
   assert.equal(findSecretLike("type: ollama\nendpoint: http://127.0.0.1:11434\ncredentials: keychain:local"), null);
 });
 
+test("an environment variable's name is a reference; a key written in its place, bare or after env:, is not (r59)", () => {
+  assert.equal(findSecretLike("search:\n  credentials: env:PARALLEL_API_KEY"), null);
+  for (const v of ["PARALLEL_API_KEY", "env:sk-abcdefghijklmnopqrstuvwxyz", "env:", "env:two words", "env:NAME abc123"]) assert.equal(findSecretLike(`credentials: ${v}`)?.pattern, "secret-key", v);
+});
+
 test("a vendor key prefix is caught even with no suggestive key name", () => {
   assert.equal(findSecretLike("note: sk-abcdefghij1234567890")?.pattern, "vendor-key-prefix");
   assert.equal(findSecretLike("x: ghp_abcdefghijklmnopqrstuvwx")?.pattern, "vendor-key-prefix");

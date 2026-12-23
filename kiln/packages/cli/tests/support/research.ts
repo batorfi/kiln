@@ -3,15 +3,18 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
+import type { realWikiPort } from "../../src/wiki-port.ts";
 import type { Hooks } from "#durable/hooks.ts";
 import type { TurnInput, TurnResult } from "#durable/types.ts";
-import { NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { CONCEPT_MAKER_ROLE_TEMPLATE, NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
+import type { WebOptions } from "#bench/web.ts";
 import type { BenchStore } from "#bench/store.ts";
 import { repository } from "../../../bench/tests/support/notes.ts";
 import { makeRealBench, type RealBench } from "../../src/bench-port.ts";
 import { kiln, type Ran } from "./kiln.ts";
 
+type WikiPort = typeof realWikiPort;
 export interface World { root: string; host: string; config: string; repo: string; storeDir: string; run(...args: string[]): Promise<Ran> }
 export const MODEL = "gemma-test";
 
@@ -25,17 +28,17 @@ export function makeWorld(): World & { remove(): void } {
     "kiln.config/tiers.yaml": "strongest: strongest\nstandard: standard\n",
     "kiln.config/providers/local.yaml": "id: local\nlocality: local\nkind: ollama\nendpoint: http://127.0.0.1:9\n",
     "kiln.config/models.yaml": `- id: ${MODEL}\n  provider: local\n  family: gemma\n  version: "1"\n  tier: strongest\n  capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 }\n`,
-    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE, "kiln.config/agents/notebook-keeper.md": NOTEBOOK_KEEPER_ROLE_TEMPLATE,
+    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE, "kiln.config/agents/notebook-keeper.md": NOTEBOOK_KEEPER_ROLE_TEMPLATE, "kiln.config/agents/concept-maker.md": CONCEPT_MAKER_ROLE_TEMPLATE,
     "kiln.config/factories/alpha.yaml": "name: alpha\nprofile: local-only\n",
   };
   repository(repo, files);
   return { root, host, config, repo, storeDir: join(root, "store"), run: (...args) => kiln(["research", ...args, "--host-dir", host, "--config-dir", config]), remove: () => rmSync(root, { recursive: true, force: true }) };
 }
-export async function openResearch(w: World, script: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks): Promise<{ f: Factory; lane: LaneModule; store: BenchStore; bench: RealBench; close(): Promise<void> }> {
+export async function openResearch(w: World, script: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks, wiki?: WikiPort, net?: WebOptions): Promise<{ f: Factory; lane: LaneModule; store: BenchStore; bench: RealBench; close(): Promise<void> }> {
   const lane = createLane();
   const { readConfig } = await import("#record/config/read.ts");
-  const bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config) });
-  const f = await openFactory({ store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], bench: bench.port, factoryId: "alpha", hooks, workers: { runTurn: script } });
+  const bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config), ...(net ? { net } : {}) });
+  const f = await openFactory({ store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], bench: bench.port, factoryId: "alpha", hooks, ...(wiki ? { wiki, vaultPath: join(w.root, "wiki"), workshopVaultPath: join(w.root, "shop"), policy: { resolveModelFor: () => MODEL } } : {}), workers: { runTurn: script } });
   await f.serve();
   await f.ready;
   const { BenchStore: Store } = await import("#bench/store.ts");

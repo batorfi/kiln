@@ -4,7 +4,10 @@
 // `--step <name>` reruns one step alone, regardless of its recorded status (FR-003). Each step function here
 // is a placeholder — US1 through US5 each replace their own entry with real behavior; this file only ever
 // owns the walk, the resumability, and the terminal/browser dispatch, never a step's own logic.
-import { readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
+import { researchPolicy } from "#record/config/research-policy.ts";
+import { readConfig, readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
+import { missingParts, type Part } from "#durable/concept/documents.ts";
+import { showRecord, withReader } from "#durable/record/tools.ts";
 import { requireDecider } from "#server/setup/approver.ts";
 import { measureMachine, type MachineReport } from "#server/setup/machine.ts";
 import {
@@ -232,11 +235,15 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
 
   const repoSource: RepoSource = { kind: (ctx.flags["repo-source-kind"] as RepoSource["kind"]) ?? "new-empty", pathOrUrl: ctx.flags["repo-source-path"] ?? "" };
-  const profile = (ctx.flags["profile"] as "local-only" | "remote-capable") ?? "local-only";
+  // r59 T048 (R18): without --profile the workshop's own default decides, once a person has accepted public search for it
+  const asked = ctx.flags["profile"] as "local-only" | "remote-capable" | undefined;
+  const search = asked !== "local-only" && researchPolicy(readConfig(ctx.configDir)).searchByDefault;
+  const profile = asked ?? (search ? "remote-capable" : "local-only");
   const owner = ctx.flags["owner"] ?? "owner";
   const name = ctx.flags["factory-name"] ?? "factory";
 
-  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked });
+  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
+  if (search) console.log("note: this factory may read and search the public web, for the concept-maker and the researcher only: the default of this workshop. Every research shows its plan first. To create one without: --profile local-only");
 
   const speckit = inspectSpecKit(factory.worktreePath);
   let speckitOutcome: string = speckit.outcome;
@@ -348,10 +355,24 @@ async function runKnowledgeStep(ctx: StepContext): Promise<Record<string, unknow
  * refuses to run ahead of it, resumable via `--step first_roadmap` once approval lands). A malformed planner
  * reply (research.md R10/R12's own acknowledged, inherited risk) throws — same "stop the walk here, retry via
  * --step" precedent `requireJudgeOnStrongest` already set for the models step. */
+/** r59 T037 (FR-060, research.md R7): nothing went wrong; a person has something to do before this step can run. */
+class NotYet extends Error { override name = "NotYet"; }
+function whatComesNext(factory: FirstFactory, configDir: string, missing: Part[]): string {
+  const at = `--store ${factory.storePath} --config-dir ${configDir} --factory ${factory.factoryId} --vault-path ${factory.wikiPath}`;
+  return [
+    `next: say what the product is, before its first roadmap. Still to be approved: ${missing.map((p) => (p === "prd" ? "the PRD (its requirements)" : p === "brief" ? "the product brief" : `the ${p}`)).join(", ")}.`,
+    ...missing.map((p) => `  kiln concept start ${p} ${at}`),
+    ...(missing.includes("vision") && missing.includes("brief") ? ["  (for something small, one page holds the vision and the brief: kiln concept start vision --with-brief …)"] : []),
+    `Then draft and approve the constitution (kiln constitution draft, kiln constitution approve), and the first roadmap: kiln init --config-dir ${configDir} --step first_roadmap`,
+  ].join("\n");
+}
 async function runFirstRoadmapStep(ctx: StepContext): Promise<Record<string, unknown>> {
   const firstFactory = (ctx.state.steps.first_factory as { choices?: { factory?: FirstFactory; constitution?: { approved?: boolean } } } | undefined)?.choices;
   if (!firstFactory?.factory) throw new Error("the first-factory step must complete before the first roadmap can be drafted");
-  if (!firstFactory.constitution?.approved) throw new Error("the constitution must be approved before the first roadmap can be drafted (FR-047)");
+  const missing = await withReader(firstFactory.factory.storePath, (r) => missingParts((name, key) => r.snapshot(name, key)));
+  if (missing.length > 0) throw new NotYet(whatComesNext(firstFactory.factory, ctx.configDir, missing));
+  // approved in setup, or since then with `kiln constitution approve`
+  if (!firstFactory.constitution?.approved && !(await showRecord(firstFactory.factory.storePath)).some((e) => e.type === "constitution.approved")) throw new Error("the constitution must be approved before the first roadmap can be drafted (FR-047)");
   const bindings = ((ctx.state.steps.models as { choices?: { bindings?: Binding[] } } | undefined)?.choices?.bindings) ?? [];
   const judgeModel = bindings.find((b) => b.role === "judge")?.modelId;
   if (!judgeModel) throw new Error("a checked judge model must be bound before the first roadmap can be drafted");
@@ -364,8 +385,9 @@ async function runFirstRoadmapStep(ctx: StepContext): Promise<Record<string, unk
     ? { goal: ctx.flags["goal"], mustHaves: split(ctx.flags["must-haves"]), constraints: split(ctx.flags["constraints"]), orderPreferences: split(ctx.flags["order-preferences"]) }
     : { fromOpenIssues: true };
 
-  const result = await proposeAndAcceptFirstRoadmap({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, workspace: factory.worktreePath, model: judgeModel, by: actorOf(owner), input });
+  const result = await proposeAndAcceptFirstRoadmap({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, workspace: factory.worktreePath, model: judgeModel, by: actorOf(owner), input, vault: factory.wikiPath });
   if (result.refused) throw new Error(`the first roadmap could not be drafted: ${result.detail}`);
+  if (result.draft.leftOut) console.log(`note: the planner did not read all of the approved concept set; there was no room for ${result.draft.leftOut.join("; ")}`);
 
   const gate = await openFirstRoadmapGate({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId });
   return { input, draft: result.draft, versionId: result.versionId, rowIds: result.rowIds, gateOpened: gate.opened };
@@ -420,7 +442,7 @@ export async function initCommand(args: string[]): Promise<number> {
     try {
       await runStep(configDir, f.step as SetupStep, state, f);
     } catch (e) {
-      console.error(`${(e as Error).name}: ${(e as Error).message}`);
+      console.error(e instanceof NotYet ? e.message : `${(e as Error).name}: ${(e as Error).message}`);
       return 1;
     }
     console.log(`done: ${f.step}`);
@@ -443,6 +465,12 @@ export async function initCommand(args: string[]): Promise<number> {
         // SAME object `--step` mode already threads through; a plain walk must thread it too.
         await runStep(configDir, name, state, f);
       } catch (e) {
+        if (e instanceof NotYet) { // setup itself is done; the first roadmap waits for the person
+          state.steps.team = { status: "reachable" };
+          writeSetupState(configDir, state);
+          console.log(e.message);
+          return 0;
+        }
         // a step's own refusal (e.g. FR-023: no checked judge yet) stops the whole walk here — later steps
         // never run ahead of an earlier one that did not actually finish (FR-001's own resumability means
         // re-running `kiln init --no-browser` later retries from exactly this step, not past it).

@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:prd.requirement-deferred/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "deferred": {
+   "type": "boolean"
+  },
+  "requirementId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "requirementId",
+  "deferred",
+  "by"
+ ],
+ "title": "prd.requirement-deferred (version 1)",
+ "type": "object"
+}

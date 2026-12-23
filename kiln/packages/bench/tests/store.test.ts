@@ -103,3 +103,25 @@ test("the same source read twice is one row; changed content is another", () => 
   s.addSource({ sessionId: id, type: "code", ref: "a.ts", commit: "c", text: "y" });
   assert.deepEqual(s.sources(id).map((r) => r.text), ["x", "y"]);
 }));
+
+// r59 T009 (data-model.md §1)
+test("one open draft of a concept at a time; a reply counts once; forgetting leaves the draft and whose its ideas are", () => withStore((s, _home, clock) => {
+  const make = () => s.addConceptDraft({ factoryId: "a", part: "vision", name: "vision", baseVersion: 0, lastIdea: 0, also: ["brief"], path: (id) => `concepts/${id}.md` });
+  const d = make();
+  assert.throws(make, /UNIQUE/);
+  assert.deepEqual([d.path, d.also, d.state, s.openConcept("a", "vision")!.id, s.openConcept("b", "vision")], [`concepts/${d.id}.md`, ["brief"], "open", d.id, undefined]);
+  const turn = s.addConceptTurn(d.id, { task: "talk" }, "hello");
+  const suggestion = { op: "add" as const, ideaId: null, section: "Principles", text: "t", paragraphs: [], reason: "r", assumption: false, basis: {}, citations: [] };
+  for (let i = 0; i < 2; i++) s.addReply(d.id, turn.id, { text: "hi", detail: { question: { text: "why?", why: "it matters" } } }, [suggestion, suggestion]);
+  assert.deepEqual([s.conceptMessages(d.id).map((m) => m.from), s.conceptSuggestions(d.id).map((x) => x.n)], [["person", "concept-maker"], [1, 2]]);
+  const idea = { id: "i1", text: "t", section: "", origins: [{ kind: "you" as const, by: "ana" }], assumption: false, wording: { by: "ana" }, citations: [], removed: false };
+  s.saveIdeas(d.id, "digest", 1, [idea], [{ n: 1, state: "accepted" }]);
+  assert.deepEqual([s.conceptSuggestions(d.id, "open").length, s.conceptDraft(d.id)!.lastIdea], [1, 1]);
+  assert.deepEqual(s.forgetConversation(d.id), { messages: 2, suggestions: 2 });
+  assert.deepEqual([s.ideas(d.id), s.conceptMessages(d.id), s.session(turn.id)!.question], [[idea], [], null]);
+  s.setConceptState(d.id, "approved");
+  assert.ok(make());
+  assert.deepEqual([s.countSearch(2), s.countSearch(2), s.countSearch(2), s.countSearch(0), s.searchesThisMonth()], [true, true, false, false, 2]);
+  clock.at += 31 * 86_400_000;
+  assert.equal(s.countSearch(2), true);
+}));
