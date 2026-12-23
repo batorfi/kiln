@@ -241,6 +241,19 @@ export class Notebook {
     return { note, text: readFileSync(file, "utf8") };
   }
 
+  /** The text kept beside a note. The name of it stands in a file anyone may edit, so it is followed only within the notebook; and it may have changed since the note was checked. */
+  attachmentText(note: Note): string {
+    const root = this.folder();
+    const file = join(root, note.attachment ?? "");
+    if (!note.attachment || !existsSync(file) || !statSync(file).isFile() || !inside(realPath(file), root)) throw new NotebookError(`the attachment of note ${note.id} is not in your notebook`);
+    if (statSync(file).size > 25 * 1024 * 1024) throw new NotebookError(`the attachment of note ${note.id} is too large`);
+    const bytes = readFileSync(file);
+    if (bytes.includes(0)) throw new NotebookError(`the attachment of note ${note.id} is not text`);
+    const text = bytes.toString("utf8");
+    if (note.clearedAt === null && findSecretLike(text)) throw new NotebookError(`the attachment of note ${note.id} may contain a secret`);
+    return text;
+  }
+
   /** Adds `promoted-to` to a note KILN wrote — only while the file is still exactly as it was when it was promoted. Otherwise the link is only in KILN's own records. */
   linkPromoted(id: string, digest: string, pages: string[]): boolean {
     const note = this.#store.note(id);

@@ -21,7 +21,8 @@ kiln research confirm <id> --digest <digest> --store <dir> [--wait]
 kiln research cancel <id> --store <dir> | status [<id>] [--store <dir>] | show <id>
 kiln research follow-up <id> "question" --store <dir> [--note <id>]... [--path <pattern>]... [--wait]
 
-kiln wiki maturity <page> --to validated --checked-against <code:|measurement:|source:>...
+kiln wiki maturity <page> --to validated --checked-against <code:|measurement:|source:>... --store <dir> --by <person> [--vault factory|workshop]
+kiln wiki maturity <page> --to exploratory --store <dir> --by <person> [--vault factory|workshop]
 ```
 
 `confirm` takes the digest (at least its first 8 characters) of the plan last shown. Without one, or if the plan or the model changed since, it starts nothing, shows the plan as it is now and exits 1. A follow-up that reads nothing more and sends nothing new starts at once; any other shows its plan. `--store` names the running factory. `status` with `--store` also says why a session waits.

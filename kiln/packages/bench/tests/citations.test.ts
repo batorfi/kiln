@@ -12,6 +12,11 @@ test("valid references stay, in every way a model writes them", () => {
   for (const sources of [["S1"], ["[S1]"], [1], "S1", ["s1"]]) assert.deepEqual(one({ text: "a", sources }), { text: "a", sources: [1], removed: false }, JSON.stringify(sources));
   assert.deepEqual(one({ text: "leases last 30 s [S1] [S2]" }), { text: "leases last 30 s", sources: [1, 2], removed: false });
 });
+test("the exact name of a source that was read is a reference; a digit in a name is not a number", () => {
+  for (const name of ["factory:leases", "factory:leases, lines 1-2"]) assert.deepEqual(one({ text: "a", sources: [name], quote: "renewed every ten seconds" }), { text: "a", sources: [2], quote: "renewed every ten seconds", removed: false });
+  assert.deepEqual(one({ text: "a", sources: ["S1 (code:src/lease.ts)"] }).sources, [1]);
+  for (const name of ["workshop:step-1", "code:src/s2/1.ts", "note:n-1", "the page", "factory:lease"]) assert.deepEqual(one({ text: "a", sources: [name] }), { text: "a", sources: [], removed: true }, name);
+});
 test("a false reference is removed every time, alone or among true ones", () => {
   assert.deepEqual(one({ text: "a", sources: ["S9"] }), { text: "a", sources: [], removed: true });
   assert.deepEqual(one({ text: "a", sources: ["S0", "S2", "S3"] }), { text: "a", sources: [2], removed: true });

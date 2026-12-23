@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { hostAllowed, type SearchSource, type WebPolicy } from "#record/config/research-policy.ts";
 import type { BenchStore, PlanContent, WebRow } from "./store.ts";
-import { askSearch, bare, readPage, webAddress, WebError, type Rules, type WebOptions } from "./web.ts";
+import { askSearch, bare, readPage, visible, webAddress, WebError, type Rules, type WebOptions } from "./web.ts";
 
 export interface WebDeps {
   /** Today's policy: it may have been tightened since the plan was confirmed. */
@@ -81,7 +81,7 @@ export function makeWeb(d: WebDeps & { store: BenchStore }, sessionId: string, p
       try {
         const u = webAddress(String(at(r, source.urlField) ?? ""));
         const title = source.titleField ? at(r, source.titleField) : "";
-        return inPlan(bare(u.hostname)) ? [{ href: u.href, title: typeof title === "string" ? title.replace(/\s+/g, " ").slice(0, 150) : "" }] : [];
+        return inPlan(bare(u.hostname)) ? [{ href: u.href, title: typeof title === "string" ? visible(title).replace(/\s+/g, " ").slice(0, 150) : "" }] : [];
       } catch { return []; }
     });
     const text = results.length === 0 ? "nothing was found that this plan may read" : results.map((r) => `${r.title ? `${r.title} — ` : ""}${r.href}`).join("\n");

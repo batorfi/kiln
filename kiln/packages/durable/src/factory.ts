@@ -42,7 +42,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import type { BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -94,6 +94,8 @@ export interface WikiApi {
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
   revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
+  maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): the ONE place a page ever crosses from a
    * factory vault to the workshop vault — always `factoryVaultPath` → `workshopVaultPath`, never the other
    * direction, so (unlike `ingest`/`query`/`lint`/`revert` above) there is no `vault` discriminator to pass. */
@@ -156,6 +158,8 @@ export interface FactoryOptions {
   codeOwners?: CodeOwnersApi;
   /** r29: the charter reader, threaded onto `services.charter` the same way `codeOwners` above is. */
   charter?: CharterApi;
+  /** r34: see `Services.labels`. */
+  labels?: LabelsApi;
   /** r29: the clean-clone runner, threaded onto `services.cleanClone` the same way. */
   cleanClone?: CleanCloneApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
@@ -259,6 +263,8 @@ export interface Factory {
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
+  /** r34: needs the Curator role, like every other edit. */
+  wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   /** r24 (research.md R2/R13): the SAME `WikiApi` port, called against `knowledge/workshop/` instead of the
    * factory vault — `WikiApi.ingest`/`query`/`lint`/`revert` already take `vaultPath` as their own parameter
    * (r23's own port shape, never changed), so no new port method is needed — only these four new, separately-
@@ -286,7 +292,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -394,6 +400,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort);
     },
+    wikiMaturity: (page, to, checkedAgainst, by, vault) => {
+      const refusal = wikiEditRefusal(by);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort?.maturity ? wikiPort.maturity(factory, vault === "workshop" ? workshopVaultPath : vaultPath, page, to, checkedAgainst, by, vault) : Promise.resolve(noWikiPort);
+    },
     wikiProposeLearning: (learningId, by) => (wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort)),
     wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by, promotion) => {
       const refusal = wikiEditRefusal(by);
@@ -443,6 +454,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiResolveFinding: factory.wikiResolveFinding,
         wikiRevert: factory.wikiRevert,
         wikiProposeLearning: factory.wikiProposeLearning,
+        wikiMaturity: factory.wikiMaturity,
         wikiWorkshopIngest: factory.wikiWorkshopIngest,
         wikiWorkshopQuery: factory.wikiWorkshopQuery,
         wikiWorkshopLint: factory.wikiWorkshopLint,

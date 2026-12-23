@@ -448,6 +448,11 @@ export interface CharterApi {
   charter(): Promise<{ id: string; version: string; text: string } | null>;
   designSystem(): Promise<{ id: string; version: string } | null>;
 }
+// ── the page-labels port (r34, FR-063; implemented in packages/cli from packages/knowledge) ──
+export interface LabelsApi {
+  /** For each page name as it was cited: "human research · exploratory", or "not labelled". Never throws. */
+  describe(pages: string[]): Promise<Record<string, string>>;
+}
 // ── the clean-clone port (r29, research.md R9; implemented in packages/server from packages/workshop's own `clean-clone.ts`) ──
 export interface CleanCloneApi {
   /** Clones the committed history, runs the steps, removes the clone. Never throws on a failing step (a failure is a `steps` entry with `ok: false`). */

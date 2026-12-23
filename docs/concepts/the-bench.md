@@ -282,16 +282,20 @@ next Roadmap gate. It never pauses the current feature and never edits the roadm
 | **Knowledge is context** | bench output is context — and cited in a gate brief only after promotion |
 | **Readable without KILN** | the notebook is an Obsidian vault like every other |
 
-**New events:** `bench.note_captured`, `bench.note_promoted`, `bench.research_requested`, `bench.research_completed`,
+**New events:** `bench.note-captured`, `bench.note-promoted`, `bench.research-requested`, `bench.research-confirmed`,
+`bench.research-completed`, `bench.research-stopped`, `bench.web-read` and `wiki.maturity-changed` (r34);
 `bench.spike_started`, `bench.spike_extended`, `bench.spike_concluded`, `bench.spike_abandoned`,
 `bench.spike_proposed_as_feature`, `bench.shared`. Events carry no note content.
 
 ## 11. Open questions
 
-1. Should research and spike capacity be reserved per person on a shared host, or first come, first served below feature
-   work?
-2. Should the keeper's suggestions in the notebook be switchable off per person?
-3. How long are archived spike branches kept?
+1. ~~Should research and spike capacity be reserved per person on a shared host?~~ Settled for research by r34: first
+   come, first served, below feature work; a workshop may set a daily cap for each person. Spikes: r35.
+2. ~~Should the keeper's suggestions in the notebook be switchable off per person?~~ Yes (r34):
+   `kiln note settings --suggestions off`. The keeper then reads the notebook only for its owner's own question or promotion.
+3. How long are archived spike branches kept? (r35)
+4. ~~Can the notebook be a folder in a vault the person already keeps?~~ Yes (r34): KILN writes only below `KILN/` there,
+   and imports nothing.
 
 ## 12. One sentence
 

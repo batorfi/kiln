@@ -1,6 +1,6 @@
 // r34 T035 (FR-037…FR-040, research.md R5): one research session — what the model is told, how its conversation is kept small enough, and how its answer becomes a checked draft in the notebook.
 import type { ToolCallLogEntry, UnitCheckpoint } from "#durable/types.ts";
-import { checkAnswer, renderDraft, type Answer } from "./citations.ts";
+import { checkAnswer, citesNothing, renderDraft, type Answer } from "./citations.ts";
 import type { SessionHandler } from "./session-task.ts";
 import { makeSources, type SourceDeps } from "./sources.ts";
 import type { BenchStore, Plan, Session, StopCode } from "./store.ts";
@@ -14,9 +14,9 @@ export interface ResearchDeps extends SourceDeps {
 /** Its name is what makes the session stop with `egress-blocked`. */
 class Moved extends Error { override name = "EgressBlockedError"; }
 
-const CHARS_PER_TOKEN = 4;
-const SHARE = 0.6; // of the context, for what was read; the rest is for the task, the tools and the answer
-const LATE = 14; // reads after which the model is told to finish: the conversation itself ends after 20 rounds
+export const CHARS_PER_TOKEN = 4;
+export const SHARE = 0.6; // of the context, for what was read; the rest is for the task, the tools and the answer
+export const LATE = 14; // reads after which the model is told to finish: the conversation itself ends after 20 rounds
 
 const WHY: Record<StopCode | "cancelled", string> = {
   "cap-time": "today's time for research is used up", "cap-spend": "today's budget for research is used up", "model-unavailable": "the model could not be reached",
@@ -58,7 +58,7 @@ function brief(store: BenchStore, session: Session, plan: Plan, progress: { answ
     parts.push(`This continues a conversation.\n${earlier.join("\n\n").slice(-4000)}\n\nRead so far:\n${read.map((s, i) => `[S${i + 1}] ${s.ref}`).slice(-40).join("\n")}`);
   }
   if (progress.reads >= LATE) parts.push("You have read enough for one session. Answer now with what you have, and list what is missing under notFound.");
-  if (progress.answers > 0) parts.push("Your last answer was not in the agreed form. Answer again: only the JSON object, with nothing before or after it.");
+  if (progress.answers > 0) parts.push("Your last answer was not in the agreed form, or cited nothing you had read. Read what you cite with read-source, then answer again: only the JSON object, with nothing before or after it.");
   return parts.join("\n\n");
 }
 function webBrief({ web }: Plan): string {
@@ -70,7 +70,7 @@ function webBrief({ web }: Plan): string {
 }
 const findings = (a: Answer | null): string => (a?.findings.length ? a.findings.map((f) => `- ${f.text} ${f.sources.map((n) => `[S${n}]`).join(" ") || "(no source)"}`).join("\n") : "- nothing was found");
 /** The checked answer of an ended session, from its saved rounds. */
-function answerOf(store: BenchStore, sessionId: string): Answer | null {
+export function answerOf(store: BenchStore, sessionId: string): Answer | null {
   let answer: Answer | null = null;
   for (let n = 0, r = store.round(sessionId, 0); r; r = store.round(sessionId, ++n)) if (r.turn.kind === "done") answer = checkAnswer(r.turn.result.results.at(-1) ?? "", store.numberedSources(sessionId)) ?? answer;
   return answer;
@@ -103,7 +103,7 @@ export function researchHandler(d: ResearchDeps): SessionHandler {
     },
     finish(session, text, progress) {
       const answer = checkAnswer(text, d.store.numberedSources(session.id));
-      if (!answer && progress.answers === 0) return "again";
+      if ((!answer || citesNothing(answer)) && progress.answers === 0) return "again";
       keep(session, { answer, ...(answer ? {} : { unread: text }) });
     },
     stopped(session, code) {

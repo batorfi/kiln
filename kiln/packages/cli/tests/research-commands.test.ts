@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { showRecord } from "#durable/record/tools.ts";
-import { RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
+import { until } from "../../bench/tests/support/factory.ts";
 import { json, kiln } from "./support/kiln.ts";
 import { makeWorld, openResearch, reply, type World } from "./support/research.ts";
 
@@ -86,6 +87,7 @@ test("cancel, unknown research, no factory, and wrong use", () => world(async (w
 }));
 
 test("the role given to new factories is the one in this repository", () => {
+  assert.equal(NOTEBOOK_KEEPER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/notebook-keeper.md", import.meta.url), "utf8"));
   assert.equal(RESEARCHER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/researcher.md", import.meta.url), "utf8"));
 });
 
@@ -100,6 +102,33 @@ test("a local-only factory: --web asks nothing, says why, and offers the researc
     assert.equal(kept.code, 1);
     assert.match(kept.stderr, /not allowed \(profile: local-only\); nothing was requested/);
     assert.doesNotMatch(readFileSync(join(w.host, "events.jsonl"), "utf8"), /bench\.web-read/);
+  } finally {
+    await o.close();
+  }
+}));
+
+test("the keeper's daily look and the owner's questions, from the command line; the factory's record says nothing of either", () => world(async (w) => {
+  const note = (...args: string[]) => kiln(["note", ...args, "--host-dir", w.host, "--config-dir", w.config]);
+  const id = /n-[0-9a-f]{10}/.exec((await note("PRIVATE leases are settled")).stdout)![0];
+  const o = await openResearch(w, (i) => reply(i, i.brief!.startsWith("Question") ? [{ tool: "read-source", args: { ref: `note:${id}` } }, answer("They are settled")] : [JSON.stringify({ suggestions: [{ type: "ready", notes: [id], text: "clear enough" }] })]));
+  try {
+    assert.match((await note("suggestions")).stdout, /no suggestions/);
+    o.bench.startTending();
+    await until("the look ended", () => o.store.sessions({ kind: "tend" })[0]?.state === "complete");
+    const [s] = json(await note("suggestions", "--json"));
+    assert.deepEqual([s.type, s.noteIds, s.text], ["ready", [id], "clear enough"]);
+    assert.match((await note("suggestions", "--accept", s.id)).stdout, new RegExp(`kiln note promote ${id}`));
+    assert.equal((await note("suggestions", "--dismiss", s.id)).code, 1);
+    assert.equal((await note("suggestions", "--accept", "g-0")).code, 1);
+    const asked = await note("ask", "are leases settled?", "--store", w.storeDir);
+    assert.equal(asked.code, 0, asked.stderr);
+    assert.match(asked.stdout, new RegExp(`They are settled[\\s\\S]*note:${id}`));
+    await o.bench.tend();
+    assert.equal(o.store.sessions({ kind: "tend" }).length, 1, "once a day");
+    const pending = o.store.createSession({ kind: "tend", factoryId: "alpha", question: "[]" });
+    assert.match((await note("settings", "--suggestions", "off")).stdout, /suggestions +off/);
+    assert.equal(o.store.session(pending.id)!.state, "cancelled");
+    assert.doesNotMatch(readFileSync(join(w.host, "events.jsonl"), "utf8"), /PRIVATE|leases|They are|clear enough/);
   } finally {
     await o.close();
   }

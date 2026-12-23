@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice } from "#bench/capture.ts";
 import { bodyOf } from "#bench/notebook.ts";
 import { repository, withDesk, write, type Desk } from "./support/notes.ts";
@@ -87,4 +87,16 @@ test("a likely secret flags the note until its owner clears it; new text is chec
   const file = join(d.home, "notebook", note.path);
   writeFileSync(file, readFileSync(file, "utf8") + "\nand sk-zzzzzzzzzzzzzzzz\n");
   assert.equal(d.notebook.read(note.id).note.clearedAt, null);
+}));
+
+test("T058: an attachment is read only inside the notebook, and checked for a secret when it is read", () => withDesk((d) => {
+  write(d.root, { "big.log": "x".repeat(1024 * 1024 + 1), "outside.txt": "PRIVATE" });
+  const log = captureFile(d.notebook, join(d.root, "big.log"));
+  assert.match(d.notebook.attachmentText(log), /^x+$/);
+  writeFileSync(join(d.home, "notebook", log.attachment!), "token: abcdefgh12345678\n");
+  assert.throws(() => d.notebook.attachmentText(log), /may contain a secret/);
+  writeFileSync(join(d.home, "notebook", "2026-12-22-n-0123456789.md"), `---\nfrom: cli-file\nattachment: ${JSON.stringify(relative(join(d.home, "notebook"), join(d.root, "outside.txt")))}\n---\n`);
+  const planted = d.notebook.list().find((n) => n.id === "n-0123456789")!;
+  assert.match(planted.attachment!, /outside\.txt$/);
+  assert.throws(() => d.notebook.attachmentText(planted), /not in your notebook/);
 }));

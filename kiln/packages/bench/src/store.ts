@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS source (id TEXT PRIMARY KEY, sessionId TEXT NOT NULL 
 CREATE TABLE IF NOT EXISTS refusal (sessionId TEXT NOT NULL REFERENCES session(id), what TEXT NOT NULL, why TEXT NOT NULL, PRIMARY KEY (sessionId, what, why));
 CREATE TABLE IF NOT EXISTS webpage (id TEXT PRIMARY KEY, sessionId TEXT NOT NULL REFERENCES session(id), address TEXT NOT NULL, finalAddress TEXT NOT NULL, depth INTEGER NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, links TEXT NOT NULL, refused TEXT, readAt INTEGER NOT NULL, UNIQUE (sessionId, address));
 CREATE TABLE IF NOT EXISTS suggestion (id TEXT PRIMARY KEY, type TEXT NOT NULL, noteIds TEXT NOT NULL, target TEXT, text TEXT NOT NULL, key TEXT NOT NULL UNIQUE, state TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tended (noteId TEXT PRIMARY KEY, digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS promotion (id TEXT PRIMARY KEY, noteIds TEXT NOT NULL, tier TEXT NOT NULL, factoryId TEXT, takeaways TEXT NOT NULL, origins TEXT NOT NULL, state TEXT NOT NULL, pages TEXT NOT NULL, "commit" TEXT, sessionId TEXT);
 CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, sessionId TEXT NOT NULL, ms INTEGER NOT NULL, usd REAL NOT NULL, PRIMARY KEY (day, sessionId));
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -245,6 +246,18 @@ export class BenchStore {
   addSuggestion(s: Omit<Suggestion, "id" | "state">): boolean {
     return this.#run("INSERT OR IGNORE INTO suggestion (id, type, noteIds, target, text, key, state) VALUES (?, ?, ?, ?, ?, ?, 'open')", newId("g"), s.type, JSON.stringify(s.noteIds), s.target, s.text, s.key) === 1;
   }
+  suggestion(id: string): Suggestion | undefined { return this.suggestions().find((s) => s.id === id); }
+  /** A day's one look at the notebook, whichever factory asks first. Undefined: it was already done, or begun, today. */
+  beginTending(factoryId: string, noteIds: string[]): Session | undefined {
+    return this.#tx(() => {
+      const today = localDay(this.#now());
+      if (this.sessions({ kind: "tend" }).some((s) => localDay(s.createdAt) === today)) return undefined;
+      return this.createSession({ kind: "tend", factoryId, question: JSON.stringify(noteIds) });
+    });
+  }
+  /** The text of a note as the keeper last looked at it. */
+  tendedDigest(noteId: string): string | undefined { return this.#get("SELECT digest FROM tended WHERE noteId = ?", noteId)?.digest as string | undefined; }
+  setTended(noteId: string, digest: string): void { this.#run("INSERT INTO tended (noteId, digest) VALUES (?, ?) ON CONFLICT (noteId) DO UPDATE SET digest = excluded.digest", noteId, digest); }
   suggestions(state?: Suggestion["state"]): Suggestion[] {
     return this.#all("SELECT * FROM suggestion ORDER BY rowid").map((r) => ({ ...r, noteIds: JSON.parse(r.noteIds as string) }) as unknown as Suggestion).filter((s) => !state || s.state === state);
   }

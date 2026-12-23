@@ -5,6 +5,7 @@
 // prevailing label is marked inline instead.
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { labelled } from "#knowledge/labels.ts";
 import { addRawSource, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import type { ModuleStructure } from "./structure.ts";
 
@@ -41,7 +42,7 @@ function withFrontmatter(page: ScanPage): string {
 export async function writeScanPage(vaultPath: string, page: ScanPage): Promise<void> {
   await ensureVault(vaultPath);
   await mkdir(dirname(join(vaultPath, page.relativePath)), { recursive: true });
-  await writeVaultFile(vaultPath, page.relativePath, withFrontmatter(page));
+  await writeVaultFile(vaultPath, page.relativePath, labelled(withFrontmatter(page), "factory"));
 }
 
 /** Writes one immutable raw fact under `raw/scan/<commit>/<slug>.md` (`vault.ts`'s own `addRawSource` already

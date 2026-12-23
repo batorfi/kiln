@@ -12,6 +12,7 @@ import { showRecord } from "#durable/record/tools.ts";
 import type { ProductBriefDocData } from "#durable/types.ts";
 import { checkBrief } from "#director/framing-checks.ts";
 import { mergeBriefIntoRoadmapBrief } from "#director/roadmap/brief-feed.ts";
+import { labelled } from "#knowledge/labels.ts";
 import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import { digestOf } from "#record/config/blob.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
@@ -64,7 +65,7 @@ async function approve(args: string[]): Promise<number> {
   const hasInterface = f.interface === "true";
 
   await ensureVault(f["vault-path"]);
-  await writeVaultFile(f["vault-path"], BRIEF_PAGE, `---\norigin: person\nstatus: approved\napproved-by: ${by}\n---\n\n${text}`);
+  await writeVaultFile(f["vault-path"], BRIEF_PAGE, labelled(`---\norigin: person\nstatus: approved\napproved-by: ${by}\n---\n\n${text}`, "person"));
   await commitUnitWork(f["vault-path"], `brief-${digest.slice(0, 8)}`, [BRIEF_PAGE], "product brief approved");
 
   const writer = await openAdminWriter(f.store);

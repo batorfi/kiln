@@ -11,6 +11,7 @@ import { ORIGINS, readPageLabels, writePageLabels, type Origin } from "#record/c
 import type { PromotionInfo } from "#durable/types.ts";
 import { bodyOf, type Notebook } from "./notebook.ts";
 import type { SessionHandler } from "./session-task.ts";
+import { inert } from "./citations.ts";
 import type { BenchStore, Note, Promotion, Session } from "./store.ts";
 
 export class PromotionError extends Error { override name = "PromotionError"; }
@@ -68,6 +69,12 @@ export function beginPromotion(d: PromoteDeps, noteIds: string[], tier: Tier, fa
   return { promotion: d.store.updatePromotion(promotion.id, { sessionId: session.id }), session };
 }
 
+/** The model that may be given the owner's notes: one on this machine, unless the owner allowed another. */
+export function keeperModel(store: BenchStore, model: () => ModelChoice): string {
+  const { model: id, locality } = model();
+  if (locality !== "local" && store.setting("remoteKeeper") !== "on") throw new KeeperMayNotSend(`the notebook keeper runs on ${id}, which is not on this machine. Your notes are sent there only if you allow it: kiln note settings --remote-keeper on`);
+  return id;
+}
 export interface ModelChoice { model: string; locality: "local" | "private" | "remote" }
 /** Its name is what makes the session stop with `egress-blocked`. */
 class KeeperMayNotSend extends Error { override name = "EgressBlockedError"; }
@@ -82,8 +89,7 @@ export function takeawaysHandler(d: PromoteDeps & { model(): ModelChoice }): Ses
   return {
     prepare(session) {
       const p = of(session);
-      const { model, locality } = d.model();
-      if (locality !== "local" && d.store.setting("remoteKeeper") !== "on") throw new KeeperMayNotSend(`the notebook keeper runs on ${model}, which is not on this machine. Your notes are sent there only if you allow it: kiln note settings --remote-keeper on`);
+      const model = keeperModel(d.store, d.model);
       const read = p.noteIds.map((id) => d.notebook.read(id));
       checkNotes(read.map((r) => r.note), "given to a model", p.tier);
       const notes = read.map((r) => `<note id="${r.note.id}">\n${bodyOf(r.text)}\n</note>`).join("\n\n");
@@ -96,7 +102,7 @@ export function takeawaysHandler(d: PromoteDeps & { model(): ModelChoice }): Ses
       const { title, takeaways } = parseTakeaways(answer, p.noteIds);
       const file = draftFile(d.store, p.id);
       mkdirSync(join(d.store.dir, "promotions"), { recursive: true, mode: 0o700 });
-      writeFileSync(file, `${HELP}\n# ${title}\n\n${takeaways.map((t) => `- ${t}`).join("\n")}\n\n## Sources\n\n${read.map((r) => sourceLine(d.store, r.note, r.text, d.owner)).join("\n")}\n`, { mode: 0o600 });
+      writeFileSync(file, `${HELP}\n# ${inert(title)}\n\n${takeaways.map((t) => `- ${inert(t)}`).join("\n")}\n\n## Sources\n\n${read.map((r) => sourceLine(d.store, r.note, r.text, d.owner)).join("\n")}\n`, { mode: 0o600 });
       d.store.updatePromotion(p.id, { state: "awaiting-confirmation" });
     },
   };

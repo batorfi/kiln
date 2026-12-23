@@ -105,27 +105,27 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 **Independent test**: quickstart scenario 6.
 
-- [ ] T046 [P] [US3] `packages/knowledge/tests/labels.test.ts`: every route in R11's table gives the stated labels; a label claimed by a model is overwritten; updates combine; old pages stay unlabelled.
-- [ ] T047 [US3] Stamp labels on the remaining routes: `packages/knowledge/src/digest-consumer.ts`, `reference.ts`, `operations.ts` (filed answers, learnings), `packages/scan/src/pages.ts`, `packages/cli/src/brief-commands.ts`, `decision-commands.ts`, `knowledge-ingest.ts` (depends on T022, T046).
-- [ ] T048 [US3] `kiln wiki maturity` in `packages/cli/src/wiki-commands.ts` and `packages/knowledge/src/operations.ts`, with tests: *validated* needs `--checked-against`; *decided* cannot be set by hand; the change is recorded with the person's name.
-- [ ] T049 [US3] `labels` port in `packages/durable/src/types.ts`, `services.ts`, `factory.ts`; shown in `walk/full-brief.ts` and `packages/cli/src/brief-text.ts`; tests in `packages/durable/tests/full-brief.wiki.test.ts` (SC-009).
-- [ ] T050 [US3] Review ages in `packages/knowledge/src/lint.ts` with tests: policy values, one finding per page and commit, *decided* exempt, pages unchanged (depends on T006).
+- [X] T046 [P] [US3] `packages/knowledge/tests/labels.test.ts`: every route in R11's table gives the stated labels; a label claimed by a model is overwritten; updates combine; old pages stay unlabelled.
+- [X] T047 [US3] Stamp labels on the remaining routes: `packages/knowledge/src/digest-consumer.ts`, `reference.ts`, `operations.ts` (filed answers, learnings), `packages/scan/src/pages.ts`, `packages/cli/src/brief-commands.ts`, `decision-commands.ts`, `knowledge-ingest.ts` (depends on T022, T046).
+- [X] T048 [US3] `kiln wiki maturity` in `packages/cli/src/wiki-commands.ts` and `packages/knowledge/src/operations.ts`, with tests: *validated* needs `--checked-against`; *decided* cannot be set by hand; the change is recorded with the person's name.
+- [X] T049 [US3] `labels` port in `packages/durable/src/types.ts`, `services.ts`, `factory.ts`; shown in `walk/full-brief.ts` and `packages/cli/src/brief-text.ts`; tests in `packages/durable/tests/full-brief.wiki.test.ts` (SC-009).
+- [X] T050 [US3] Review ages in `packages/knowledge/src/lint.ts` with tests: policy values, one finding per page and commit, *decided* exempt, pages unchanged (depends on T006).
 
 ## Phase 6: User Story 4 — Keeper help (P3)
 
 **Independent test**: a contradicting note yields a suggestion, the note is unchanged, and switching off stops new ones.
 
-- [ ] T051 [P] [US4] `packages/bench/tests/tend.test.ts`: notes unchanged byte for byte; dismissed suggestions stay away until a note changes; off means no reading; a remote model is refused unless the owner allowed it; at most once a day.
-- [ ] T052 [US4] `packages/bench/src/tend.ts`: links, contradictions and readiness over changed notes, as background sessions; started from `packages/cli/src/bench-port.ts` while a factory runs (depends on T012, T031, T051).
-- [ ] T053 [US4] `kiln note suggestions` and `kiln note ask` in `packages/cli/src/note-commands.ts` with tests: answers cite notes and pages, and nothing reaches the factory store (depends on T052).
+- [X] T051 [P] [US4] `packages/bench/tests/tend.test.ts`: notes unchanged byte for byte; dismissed suggestions stay away until a note changes; off means no reading; a remote model is refused unless the owner allowed it; at most once a day.
+- [X] T052 [US4] `packages/bench/src/tend.ts`: links, contradictions and readiness over changed notes, as background sessions; started from `packages/cli/src/bench-port.ts` while a factory runs (depends on T012, T031, T051).
+- [X] T053 [US4] `kiln note suggestions` and `kiln note ask` in `packages/cli/src/note-commands.ts` with tests: answers cite notes and pages, and nothing reaches the factory store (depends on T052).
 
 ## Phase 7: Polish and proof
 
-- [ ] T054 [P] Update `docs/concepts/the-bench.md` §11 and `docs/concepts/open-decisions.md` with the questions settled here, and `specs/explainers/r34-the-bench-part-1-notebook-and-research.md` where it is out of date (release, dependencies).
-- [ ] T055 Set `emitted: true` for each event with a real commit site; `npm run check` shows only the baseline failure.
-- [ ] T056 Run the whole suite and compare it by test name with T001's baseline. Any new failure is fixed or reported with its cause.
-- [ ] T057 Run quickstart scenarios 1–6 by hand with a real local model and record what happened, including research quality, in `specs/038-the-bench-part-1/notes.md`. The public-web step needs the person's agreement on the address to read.
-- [ ] T058 Security review of the web module, source access and private store; record findings and fixes in `notes.md`.
+- [X] T054 [P] Update `docs/concepts/the-bench.md` §11 and `docs/concepts/open-decisions.md` with the questions settled here, and `specs/explainers/r34-the-bench-part-1-notebook-and-research.md` where it is out of date (release, dependencies).
+- [X] T055 Set `emitted: true` for each event with a real commit site; `npm run check` shows only the baseline failure.
+- [X] T056 Run the whole suite and compare it by test name with T001's baseline. Any new failure is fixed or reported with its cause.
+- [X] T057 Run quickstart scenarios 1–6 by hand with a real local model and record what happened, including research quality, in `specs/038-the-bench-part-1/notes.md`. The public-web step needs the person's agreement on the address to read.
+- [X] T058 Security review of the web module, source access and private store; record findings and fixes in `notes.md`.
 
 ## Dependencies
 

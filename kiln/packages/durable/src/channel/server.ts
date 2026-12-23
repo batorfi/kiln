@@ -68,6 +68,7 @@ export interface ChannelHandlers {
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
+  wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   /** r24: the SAME factory-wiki methods, bound to `knowledge/workshop/` instead — see `durable/src/
    * factory.ts`'s `Factory.wikiWorkshop*` methods this just forwards to. */
   wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
@@ -145,6 +146,9 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "bench.start": return send({ id: req.id, ok: true, result: await handlers.bench.start(req.sessionId) });
           case "bench.cancel": return send({ id: req.id, ok: true, result: await handlers.bench.cancel(req.sessionId) });
           case "bench.status": return send({ id: req.id, ok: true, result: await handlers.bench.status(req.sessionId) });
+          case "wiki.maturity":
+            if (typeof req.page !== "string" || typeof req.to !== "string" || typeof req.by !== "string" || (req.checkedAgainst !== undefined && typeof req.checkedAgainst !== "string")) return send({ id: req.id, ok: false, error: "bad-request: wiki.maturity needs page, to and by" });
+            return send({ id: req.id, ok: true, result: await handlers.wikiMaturity(req.page, req.to, req.checkedAgainst, req.by, req.vault === "workshop" ? "workshop" : "factory") });
           case "wiki.propose-learning": return send({ id: req.id, ok: true, result: await handlers.wikiProposeLearning(req.learningId, req.by) });
         }
       } catch (e) {

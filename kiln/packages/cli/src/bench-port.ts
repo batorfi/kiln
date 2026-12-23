@@ -12,6 +12,7 @@ import { modelUsed, sessionEvents, webContacted } from "#bench/events.ts";
 import { researchHandler } from "#bench/research.ts";
 import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
+import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
 import { createBench, type BenchModule } from "#bench/session-task.ts";
 
 /** Its name becomes the session's stop code. */
@@ -40,22 +41,34 @@ export async function excluder(repoPath: string): Promise<(path: string) => bool
 export const benchVaults = (): { factory: string; workshop: string } => ({ factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH });
 const DEFAULT_CONTEXT = 8192;
 
-export interface RealBench extends BenchModule { close(): void }
+export interface RealBench extends BenchModule {
+  /** Begins the day's look over the notebook, if one is due. */
+  tend(): Promise<void>;
+  /** From now until `close`: `tend` at once, then every hour. */
+  startTending(): void;
+  close(): void;
+}
+const HOUR = 3_600_000;
 export async function makeRealBench(o: { hostDir: string; configDir: string; repoPath: string; factoryId: string; vaults?: { factory: string; workshop: string }; config?: () => ParsedConfig; /** Test seams of the web module. */ net?: WebDeps["net"] }): Promise<RealBench> {
   const vaults = o.vaults ?? benchVaults();
   const config = o.config ?? currentConfig;
   const desk = openDesk({ hostDir: o.hostDir, configDir: o.configDir, vaults });
   const { store } = desk;
   const entry = (model: string) => [...config().models.values()].find((m) => String(m.id) === model);
+  const contextOf = (model: string): number => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
+  const excluded = await excluder(o.repoPath);
+  const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
   const module = createBench({
     store,
     handlers: {
-      takeaways: takeawaysHandler({ ...desk, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") }),
+      takeaways: takeawaysHandler({ ...desk, model: keeper.model }),
+      tend: tendHandler(keeper),
+      ask: askHandler(keeper),
       research: researchHandler({
-        ...desk, repoPath: o.repoPath, vaults, isExcluded: await excluder(o.repoPath),
+        ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded,
         web: { policy: () => webPolicyFor(config(), o.factoryId), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
         localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
-        contextOf: (model) => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; },
+        contextOf,
       }),
     },
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
@@ -63,5 +76,12 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     events: (session, what) => sessionEvents(store, session, what),
     onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : "notebook-keeper", u),
   });
-  return { ...module, close: () => store.close() };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const tend = async (): Promise<void> => {
+    if (capReached(store, researchPolicy(config()).caps)) return;
+    const session = beginTending(keeper, o.factoryId);
+    if (session) await module.port.start(session.id);
+  };
+  const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
+  return { ...module, tend, startTending: () => { timer ??= setInterval(look, HOUR).unref(); look(); }, close: () => { clearInterval(timer); store.close(); } };
 }

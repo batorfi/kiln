@@ -135,12 +135,29 @@ async function revert(args: string[]): Promise<number> {
   return "refused" in (r as object) ? 1 : 0;
 }
 
+/** r34 (FR-062): how settled a page is, said by a person. */
+async function maturity(args: string[]): Promise<number> {
+  const [page, ...rest] = args;
+  if (page === undefined || page.startsWith("--")) return usage("a page is required");
+  const f = flags(rest);
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["to", "store", "by"]);
+  if (bad) return usage(bad);
+  const vault = vaultOf(f);
+  if (typeof vault === "object") return usage(vault.error);
+  const r = await withClient(f.store, (c) => c.wikiMaturity(page, f.to, f["checked-against"], f.by, vault));
+  if (typeof r === "number") return r;
+  console.log(JSON.stringify(r));
+  return "refused" in (r as object) ? 1 : 0;
+}
+
 export async function wikiCommand(sub: string | undefined, args: string[]): Promise<number> {
   if (sub === "ingest") return ingest(args);
   if (sub === "query") return query(args);
   if (sub === "lint") return lint(args);
   if (sub === "findings") return findings(args);
   if (sub === "revert") return revert(args);
+  if (sub === "maturity") return maturity(args);
   if (sub === "propose") return propose(args);
   return usage(`unknown wiki command "${String(sub)}"`);
 }

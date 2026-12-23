@@ -66,6 +66,37 @@ The whole suite as one command did not finish in 10 minutes, so it was run in a 
 - **Not yet tried on a real site**: the tests use a local server, so the certificate path is first used in T057.
 - **The network check missed `node:dns/promises`**: fixed. No file used it.
 
+- **Decided needs an approval (T047)**: a digest of a gate that was sent back or rejected is *exploratory*. FR-062 allows *decided* only from a decision.
+- **Pages KILN writes whole** (reference, scan, brief, decision, setup) get fresh labels; nothing of an older version is left in them to combine.
+- **A learning proposed to the workshop** keeps its origins but starts as *exploratory*, because a model rewrites it on the way.
+- **Labels are read from the vault's last commit**, so a claim a model left in the working copy is never shown.
+- **Maturity (T048)**: an unlabelled page cannot be raised by hand, because its origin is not known. The page's commit comes before the event; if KILN is killed between the two, the change and the person's name are only in the vault's history.
+- **Review findings (T050)** are not closed when the page is updated: as with every other finding, a person resolves them.
+- **Tending (T052)** gives the keeper at most 20 changed notes a day, newest first, so a large existing vault takes several days. It is not started when the only configured model is remote and not allowed.
+- **Suggestions are checked by KILN**: a page that was not read, an unknown note, or a link that is already there is dropped.
+- **An answer to `kiln note ask`** is shown and kept in the private store. It does not become a note.
+- **Keeper commands are tested** in `packages/cli/tests/research-commands.test.ts`, where the real port is.
+
+## Security review (T058)
+
+Read again: the web module, what a session may read, the private store and the paths out of it.
+
+**Fixed, with tests in `web-instructions.test.ts` and `capture.test.ts`**
+
+1. A long run of spaces or punctuation in a page took time in the square of its length.
+2. Control characters and text-reordering marks from a page reached the terminal. They are now removed; the bytes as received stay in `.original`.
+3. A draft could contain an image address made by a misled model. An editor that shows images would have sent it, with whatever private text it held, on opening. Images and HTML in text a model wrote are now escaped.
+
+4. A note file edited by hand could name an attachment outside the notebook, and a session would have read it. It is now read only inside the notebook, and checked again for secrets.
+
+**Remaining, accepted**
+
+- A misled model can choose *which* of a site's own links to follow, and that choice can tell the site a little. It is limited to the plan's hosts and page count.
+- A link in a draft can still be clicked. Look at its address first.
+- Search words come from the model. The plan says so before it is confirmed.
+- A page read over plain `http` can be changed on the way.
+- The transcriber is the person's own program; KILN cannot keep it offline.
+
 ## Results
 
 - Killed with SIGKILL at each of the four points, first and second time (seven runs): it finished every time, only an unsaved reply was asked again, and there was one draft.
@@ -73,7 +104,15 @@ The whole suite as one command did not finish in 10 minutes, so it was run in a 
 
 - **With a real local model** (`gemma4:12b`, this repository, a question about the lane): the first run ended after two tool calls because the model wrote `read_source` for `read-source`. In a private session a misspelled name is now understood, and an unknown one is handed back as an error. The second run took 41 seconds and gave three findings from two sources; the checks removed two false references or quotations. The third finding misread what *held* means: checked references do not make a finding right.
 - Its follow-up took 53 seconds and answered correctly from quoted lines. It gave a source read before a second number; now a source keeps its number.
+- **On the web** (`https://example.com/`, a scratch copy of this repository, T057): 38 seconds, two findings, both quotations checked, the date and the saved copy in the draft, and no request to another host. `127.0.0.1`, `localhost`, `[::1]` and `169.254.169.254` were refused before any request.
+- **A note to knowledge**: 27 seconds to draft, 160 to share. The phrase the person deleted is in none of the shared places.
+- **A question to the notebook** showed two faults, both fixed. The model answered from search lines without reading: such an answer is now asked for once more. It also cited a page by its exact name instead of its number, and the reference was dropped: names of sources that were read are now accepted, and a digit inside a name no longer counts as a number.
+- **Suggestions**: two notes were called ready to share, one of them the saved example page. They are only as good as the model.
 - Research reads the last commit, not uncommitted changes.
+
+**Final run (T056, 2026-12-23)**: 1,810 tests pass. The 16 names that fail are all in the baseline list; so are the two that fail in the slow files. `npm run check` fails only on `record`, as before. All 8 kill and lane tests pass.
+
+**What was done by hand and what by tests (T057)**: quickstart 1, 2, 3 and 6.1 with a real factory and model. Quickstart 4 and 5 are the `research-*.proof.test.ts` files, which use the real lane and SIGKILL with a scripted model; killing during a promotion, and labels in a gate brief (6.2), are covered by tests only.
 
 ## Existing defects found
 
@@ -81,3 +120,6 @@ The whole suite as one command did not finish in 10 minutes, so it was run in a 
 2. **An unreachable model looks like an empty answer** — fixed for bench sessions only. The provider library returns a reply with `stopReason: "error"` instead of throwing (measured against a closed port: `runTurn` returned `done` with an empty result). For ordinary steps this means a configured fallback is not used and the step completes with nothing. Changing that for every step would start sending work to fallback models, so it needs its own decision.
 3. **Ordinary steps do not record model costs** in a running factory (research.md R8.2) — not changed here.
 4. **A bare person name loses events without an error.** An event's actor must look like `human@name`; one with `--by zsolt` is refused, and `kiln wiki ingest` does not report it. Fixed for everything the bench does; other callers are unchanged.
+5. **Drift and conformance events for pages are lost** — not changed here. Their subject contains the page's path, which the record refuses, and the caller ignores the refusal. The lint finding itself is kept.
+6. **`index.md` can stay uncommitted after an ingest** — not changed here. The commit holds the files the keeper names; a model that updated the index without naming it leaves that change in the working copy.
+7. **A merge-gate test is unreliable**: `Merge gate (9-pr): the end-to-end story …` failed 4 of 12 runs on the baseline and 3 of 12 on this branch. Not changed here.

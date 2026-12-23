@@ -11,7 +11,8 @@
 | `source` | `id, sessionId, type, ref, commit?, url?, readAt, digest, text, restricted` | one row for each page of a thing actually read |
 | `webpage` | `id, sessionId, address, finalAddress, depth, title, text, links, refused?, readAt` | one row for each address asked for, and each search; asked for once. Copies are in `bench/web/<id>.txt` (text) and `.original` (as received) |
 | `refusal` | `sessionId, what, why` | what was asked for and not given; listed in the draft |
-| `suggestion` | `id, type, noteIds[], target?, text, key, state` | `state`: `open`, `accepted`, `dismissed`; unique on `key` |
+| `tended` | `noteId, digest` | the text of a note, without KILN's lines, when the keeper last looked at it |
+| `suggestion` | `id, type, noteIds[], target?, text, key, state` | `type`: `link`, `contradiction`, `ready`. `state`: `open`, `accepted`, `dismissed`; unique on `key` |
 | `promotion` | `id, noteIds[], tier, factoryId?, takeaways, origins[], state, pages[], commit?` | `state`: `drafting`, `awaiting-confirmation`, `writing`, `done`, `cancelled`, `refused` |
 | `usage` | `day, sessionId, ms, usd` | daily totals for caps; `day` is the machine's local date |
 | `setting` | `key, value` | `notebookPath`, `suggestions` (on), `remoteKeeper` (off), `transcriber` (unset) |

@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { Hooks } from "#durable/hooks.ts";
 import type { TurnInput, TurnResult } from "#durable/types.ts";
-import { RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
 import type { BenchStore } from "#bench/store.ts";
 import { repository } from "../../../bench/tests/support/notes.ts";
-import { makeRealBench } from "../../src/bench-port.ts";
+import { makeRealBench, type RealBench } from "../../src/bench-port.ts";
 import { kiln, type Ran } from "./kiln.ts";
 
 export interface World { root: string; host: string; config: string; repo: string; storeDir: string; run(...args: string[]): Promise<Ran> }
@@ -25,13 +25,13 @@ export function makeWorld(): World & { remove(): void } {
     "kiln.config/tiers.yaml": "strongest: strongest\nstandard: standard\n",
     "kiln.config/providers/local.yaml": "id: local\nlocality: local\nkind: ollama\nendpoint: http://127.0.0.1:9\n",
     "kiln.config/models.yaml": `- id: ${MODEL}\n  provider: local\n  family: gemma\n  version: "1"\n  tier: strongest\n  capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 }\n`,
-    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE,
+    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE, "kiln.config/agents/notebook-keeper.md": NOTEBOOK_KEEPER_ROLE_TEMPLATE,
     "kiln.config/factories/alpha.yaml": "name: alpha\nprofile: local-only\n",
   };
   repository(repo, files);
   return { root, host, config, repo, storeDir: join(root, "store"), run: (...args) => kiln(["research", ...args, "--host-dir", host, "--config-dir", config]), remove: () => rmSync(root, { recursive: true, force: true }) };
 }
-export async function openResearch(w: World, script: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks): Promise<{ f: Factory; lane: LaneModule; store: BenchStore; close(): Promise<void> }> {
+export async function openResearch(w: World, script: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks): Promise<{ f: Factory; lane: LaneModule; store: BenchStore; bench: RealBench; close(): Promise<void> }> {
   const lane = createLane();
   const { readConfig } = await import("#record/config/read.ts");
   const bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config) });
@@ -40,7 +40,7 @@ export async function openResearch(w: World, script: (i: TurnInput) => Promise<T
   await f.ready;
   const { BenchStore: Store } = await import("#bench/store.ts");
   const store = new Store(w.host);
-  return { f, lane, store, close: async () => { await f.close(); bench.close(); store.close(); } };
+  return { f, lane, store, bench, close: async () => { await f.close(); bench.close(); store.close(); } };
 }
 /** One model reply: with a tool call when `step` is one, else the answer. Counts what was read, so a repeated round gives the same step. */
 export async function reply(input: TurnInput, steps: ({ tool: string; args: Record<string, unknown> } | string)[]): Promise<TurnResult> {

@@ -83,6 +83,15 @@ export async function commitLintFinding(commands: CommandApi, findingId: string,
   });
 }
 
+/** r34 (data-model.md §7): keyed by the vault commit that made the change. A path is no valid subject, so the subject is the page's name; `page` holds the path. */
+export async function commitMaturityChanged(commands: CommandApi, page: string, from: string | null, to: string, checkedAgainst: string | null, commit: string, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-maturity-changed:${commit}`;
+  return commands.run(key, "wiki.maturity-changed", { page, from, to, checkedAgainst }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.maturity-changed", subject: `wiki-page:${page.replace(/^pages\//, "").replace(/\.md$/, "").replace(/[^A-Za-z0-9._-]+/g, "-")}`, at: Date.now(), actor: by, cause: key, data: { page, from, to, checkedAgainst } });
+    return null;
+  });
+}
+
 export async function commitFindingResolved(commands: CommandApi, findingId: string, resolvedBy: string): Promise<CommandOutcome<null>> {
   const key = `wiki-finding-resolved:${findingId}`;
   return commands.run(key, "wiki.finding-resolved", { findingId, resolvedBy }, async (tx: Tx) => {

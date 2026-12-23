@@ -147,6 +147,21 @@ export async function commitsTouching(vaultPath: string, relativePath: string): 
   return out.trim().split("\n").filter((h) => h.length > 0).reverse();
 }
 
+/** r34: every committed page with the last commit that changed it, and when (ms). One pass over the log. */
+export async function lastPageCommits(vaultPath: string): Promise<{ page: string; commit: string; at: number }[]> {
+  const present = new Set((await git(vaultPath, ["ls-tree", "-r", "-z", "--name-only", "HEAD", "pages"]).catch(() => "")).split("\0").filter((p) => p.endsWith(".md")));
+  const out = new Map<string, { page: string; commit: string; at: number }>();
+  let current = { commit: "", at: 0 };
+  // "-z" leaves names as they are; each commit's own line starts the block of its files
+  for (const part of (await git(vaultPath, ["log", "-z", "--name-only", "--no-renames", "--format=%x01%H %ct", "--", "pages"]).catch(() => "")).split(/[\0\n]/)) {
+    if (part.startsWith("\x01")) {
+      const [commit, seconds] = part.slice(1).split(" ");
+      current = { commit, at: Number(seconds) * 1000 };
+    } else if (present.has(part) && !out.has(part)) out.set(part, { page: part, ...current });
+  }
+  return [...out.values()];
+}
+
 /** The author of HEAD — for Curator-attribution detection (contracts/lint-and-curator.md). */
 export async function headCommitAuthor(vaultPath: string): Promise<{ commit: string; author: string } | null> {
   const out = await git(vaultPath, ["log", "-1", "--format=%H%x09%ae"]).catch(() => "");

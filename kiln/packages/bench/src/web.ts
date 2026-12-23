@@ -137,9 +137,9 @@ export function readPage(address: string, o: WebOptions, robots: Map<string, Rul
         continue;
       }
       if (a.status !== 200) throw new WebError(REFUSED[a.status] ?? `the site answered ${a.status}`);
-      const raw = decode(a.bytes, a.headers["content-type"] ?? "");
+      const raw = visible(decode(a.bytes, a.headers["content-type"] ?? ""));
       const page = /html/.test(typeOf(a.headers)) ? fromHtml(raw, url.href) : { title: "", text: raw, links: [] as string[] };
-      return { address: url.href, type: typeOf(a.headers), bytes: a.bytes, title: page.title, text: page.text, links: linksIn([...page.links, ...(page.text.match(/https?:\/\/[^\s<>"'`)\]}]+/g) ?? []).map((l) => l.replace(/[.,;:!?]+$/, ""))], url.href) };
+      return { address: url.href, type: typeOf(a.headers), bytes: a.bytes, title: page.title, text: page.text, links: linksIn([...page.links, ...(page.text.match(/https?:\/\/[^\s<>"'`)\]}]+/g) ?? []).filter((l) => l.length <= MAX_URL).map((l) => l.replace(/[.,;:!?]+$/, ""))], url.href) };
     }
     throw new WebError("it redirects too often");
   });
@@ -216,6 +216,15 @@ function matches(pattern: string, path: string): boolean {
   return !end || at === path.length;
 }
 
+/** Without what a terminal would obey (escape sequences) or what hides or reorders text. Every line end becomes "\n". */
+export const visible = (s: string): string => s.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "");
+/** Not `/[ \t]+$/`: on a long run of spaces inside a line that takes the square of its length. */
+function withoutEnd(l: string): string {
+  let end = l.length;
+  while (end > 0 && (l[end - 1] === " " || l[end - 1] === "\t")) end--;
+  return l.slice(0, end);
+}
+
 // ── text ────────────────────────────────────────────────────────────────────
 function decode(bytes: Buffer, contentType: string): string {
   const name = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(bytes.subarray(0, 2048).toString("latin1"))?.[1] ?? "utf-8";
@@ -225,7 +234,7 @@ const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', a
 const unescape = (s: string): string => s.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,8}));/gi, (all, hex?: string, dec?: string, name?: string) => {
   if (name) return NAMED[name.toLowerCase()] ?? all;
   const n = hex ? parseInt(hex, 16) : Number(dec);
-  return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "";
+  return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? visible(String.fromCodePoint(n)) : "";
 });
 const HIDDEN = new Set(["script", "style", "noscript", "template", "svg", "iframe", "textarea", "select", "object"]);
 const LINES = new Set(["p", "div", "br", "hr", "tr", "table", "ul", "ol", "dl", "dt", "dd", "section", "article", "header", "footer", "main", "aside", "nav", "blockquote", "figure", "figcaption", "form", "details", "summary"]);
@@ -265,7 +274,7 @@ export function fromHtml(html: string, base: string): { title: string; text: str
     else if (LINES.has(name)) out += "\n";
     else if (name === "a" && !closing) { const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag); if (href) links.push(unescape(href[1] ?? href[2] ?? href[3]).trim()); }
   }
-  const text = out.split("\n").map((l) => l.replace(/[ \t]+$/, "").replace(/^ (?=\S)/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = out.split("\n").map((l) => withoutEnd(l).replace(/^ (?=\S)/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return { title, text, links: linksIn(links, base) };
 }
 function linksIn(links: string[], base: string): string[] {

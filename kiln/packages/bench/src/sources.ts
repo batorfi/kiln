@@ -91,12 +91,8 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
       if (!plan.noteIds.includes(name)) throw new SourceError(`${ref} is not attached to this question`);
       const { note, text } = d.notebook.read(name);
       checkNotes([note], "used in research"); // it may have been changed since the plan was confirmed
-      let body = bodyOf(text);
-      if (note.attachment && body.trim() === "") {
-        const bytes = readFileSync(join(d.notebook.folder(), note.attachment));
-        if (bytes.includes(0)) throw new SourceError(`${ref} is not text`);
-        body = bytes.toString("utf8");
-      }
+      const own = bodyOf(text);
+      const body = note.attachment && own.trim() === "" ? d.notebook.attachmentText(note) : own;
       return { type: "note", text: body, restricted: note.restricted };
     }
     if (kind === "web") {

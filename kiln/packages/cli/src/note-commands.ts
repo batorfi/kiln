@@ -10,6 +10,8 @@ import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
 import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier, type Tiers } from "#bench/promote.ts";
+import { askedAnswer, whatToDo } from "#bench/tend.ts";
+import { whyStopped } from "#bench/research.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { readConfig } from "#record/config/read.ts";
 import { webPolicyFor } from "#record/config/research-policy.ts";
@@ -22,9 +24,11 @@ const USAGE = `usage: kiln note "text"
        kiln note list | show <note> | clear <note>    clear: a flagged text is not a secret
        kiln note promote <note>... --to <workshop|factory|team> --store <dir>
        kiln note promote (--show | --confirm | --cancel) <promotion> [--store <dir>]
+       kiln note suggestions [--accept <id> | --dismiss <id>]
+       kiln note ask "question" --store <dir>
        kiln note settings [--folder <path>] [--remote-keeper on|off] [--suggestions on|off] [--transcriber <command>]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "accept", "dismiss", "by", "host-dir", "config-dir"];
 const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
 
 export async function noteCommand(args: string[]): Promise<number> {
@@ -44,6 +48,8 @@ export async function noteCommand(args: string[]): Promise<number> {
       case "show": return show(desk, id(rest), say);
       case "clear": return clear(desk, id(rest), say);
       case "settings": return settings(desk, a, say);
+      case "suggestions": return suggestions(desk, a, rest, say);
+      case "ask": return await ask(desk, a, rest.join(" "), say);
       case "promote": return await promote(desk, a, rest, say);
       default: return await capture(desk, a, sub === "add" ? null : a.words.join(" "), rest, say);
     }
@@ -122,6 +128,7 @@ function settings(desk: Desk, a: BenchArgs, say: Say): number {
     if (v === undefined) continue;
     if (v !== "on" && v !== "off") throw new Usage(`--${flag} is on or off`);
     store.setSetting(key, v);
+    if (key === "suggestions" && v === "off") for (const s of store.sessions({ kind: "tend" })) if (["planned", "waiting", "running"].includes(s.state)) store.setState(s.id, "cancelled"); // a look that has begun ends too
   }
   const folder = a.one("folder");
   if (folder !== undefined) notebook.useFolder(folder);
@@ -135,6 +142,47 @@ function settings(desk: Desk, a: BenchArgs, say: Say): number {
     `transcriber     ${now.transcriber ?? "not set"}${transcriber ? "\nKILN runs this program with your recordings. It cannot check that the program itself stays offline." : ""}`,
   ].join("\n"), now);
   return 0;
+}
+
+function suggestions(desk: Desk, a: BenchArgs, rest: string[], say: Say): number {
+  const { store } = desk;
+  if (rest.length > 0 || (a.has("accept") && a.has("dismiss"))) throw new Usage("accept or dismiss one suggestion");
+  const chosen = a.one("accept") ?? a.one("dismiss");
+  if (chosen !== undefined) {
+    const s = store.suggestion(chosen);
+    if (!s) throw new Error(`no suggestion ${chosen}`);
+    const answer = a.has("accept") ? "accepted" : "dismissed";
+    if (!store.answerSuggestion(chosen, answer) && s.state !== answer) throw new Error(`${chosen} was already ${s.state}`);
+    say(answer === "accepted" ? whatToDo(s) : `${chosen} is dismissed. It does not come back unless the note changes.`, { id: chosen, state: answer, ...(answer === "accepted" ? { todo: whatToDo(s) } : {}) });
+    return 0;
+  }
+  const open = store.suggestions("open");
+  const off = store.setting("suggestions") === "off";
+  say(`${open.length === 0 ? "no suggestions" : open.map((s) => `${s.id}  ${s.type.padEnd(13)}  ${[...s.noteIds, ...(s.target ? [s.target] : [])].join(", ")}\n              ${s.text}`).join("\n")}${off ? "\n(suggestions are off: kiln note settings --suggestions on)" : ""}`, open);
+  return 0;
+}
+
+/** Waits for a session a running factory is working on. */
+async function ended(desk: Desk, sessionId: string) {
+  for (;;) {
+    const s = desk.store.session(sessionId)!;
+    if (["complete", "stopped", "cancelled"].includes(s.state)) return s;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+async function ask(desk: Desk, a: BenchArgs, question: string, say: Say): Promise<number> {
+  if (question.trim() === "") throw new Usage("ask a question");
+  return withFactory(a, desk, async (c, { factoryId }) => {
+    const session = desk.store.createSession({ kind: "ask", factoryId, question });
+    const started = await c.bench.start(session.id);
+    if ("refused" in started) throw new Error(started.detail);
+    if (!a.has("json")) console.log("the keeper is looking…");
+    const s = await ended(desk, session.id);
+    if (s.state !== "complete") throw new Error(`no answer: ${whyStopped(s.stopCode ?? "cancelled")}${s.errorDetail ? ` (${s.errorDetail.split("\n")[0]})` : ""}`);
+    const text = askedAnswer(desk.store, s);
+    say(`\n${text}`, { id: s.id, answer: text });
+    return 0;
+  });
 }
 
 const TIERS = ["workshop", "factory", "team"];
@@ -175,14 +223,10 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
       throw new Error(started.detail);
     }
     if (!a.has("json")) console.log(`${promotion.id}: the keeper is drafting takeaways…`);
-    for (;;) {
-      const s = store.session(session.id)!;
-      if (s.state === "complete") break;
-      if (s.state === "stopped" || s.state === "cancelled") {
-        cancelPromotion(store, promotion.id);
-        throw new Error(`no takeaways were drafted (${s.stopCode ?? s.state})${s.errorDetail ? `: ${s.errorDetail.split("\n")[0]}` : ""}`);
-      }
-      await new Promise((r) => setTimeout(r, 250));
+    const s = await ended(desk, session.id);
+    if (s.state !== "complete") {
+      cancelPromotion(store, promotion.id);
+      throw new Error(`no takeaways were drafted (${s.stopCode ?? s.state})${s.errorDetail ? `: ${s.errorDetail.split("\n")[0]}` : ""}`);
     }
     const p = store.promotion(promotion.id)!;
     say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });

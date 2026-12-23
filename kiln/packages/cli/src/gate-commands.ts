@@ -18,6 +18,7 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { makeRealRoadmapPort } from "./roadmap-port.ts";
+import { makeRealLabelsPort } from "./labels-port.ts";
 import { makeRealCharterPort } from "./charter-port.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { realWikiPort } from "./wiki-port.ts";
@@ -591,7 +592,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: dirname(real.configDir), factoryId: f["factory-id"] ?? "default" });
     bench = privateBench;
-    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone });
+    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir)), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(DEFAULT_FACTORY_VAULT_PATH) });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
@@ -654,6 +655,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     bench?.close();
     return 1;
   }
+  bench?.startTending(); // r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
   await stopped;
   bench?.close();
