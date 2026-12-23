@@ -39,7 +39,7 @@ export interface PlanContent {
   codePaths: string[];
   vaults: ("factory" | "workshop")[];
   noteIds: string[];
-  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string; /** Where a search result may lead: host patterns. */ resultHosts?: string[] };
+  web: { allowed: boolean; addresses: string[]; hosts: string[]; maxPages: number; linkDepth: number; searchHost?: string; /** r59 (FR-057): who is asked, how often at most, and what one costs, if that is known. */ search?: { name: string; max: number; usdEach?: number }; /** Where a search result may lead: host patterns. */ resultHosts?: string[] };
   role: string;
   /** r59 (R9): the role whose web permission counts, when it is not `role`: research begun in a concept session is the concept-maker's. */
   askedBy?: string;
@@ -94,6 +94,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS concept_one_open ON concept_draft (factoryId, 
 CREATE TABLE IF NOT EXISTS concept_idea (draftId TEXT NOT NULL REFERENCES concept_draft(id), id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, id));
 CREATE TABLE IF NOT EXISTS concept_suggestion (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, state TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, n));
 CREATE TABLE IF NOT EXISTS concept_message (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, "from" TEXT NOT NULL, text TEXT NOT NULL, detail TEXT NOT NULL, sessionId TEXT, at INTEGER NOT NULL, PRIMARY KEY (draftId, n));
+CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES session(id), words TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
@@ -375,6 +376,17 @@ export class BenchStore {
     this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     return out;
   }
+  /** r59 T045 (R17): one search is about to be made: counted, paid for and its words kept, together and before it leaves. False: the month's limit is reached, and nothing changed. */
+  beginSearch(sessionId: string, words: string, perMonth: number, usd: number): boolean {
+    return this.#tx(() => {
+      if (!this.countSearch(perMonth)) return false;
+      this.#run("INSERT INTO search_asked (sessionId, words, at) VALUES (?, ?, ?)", sessionId, words, this.#now());
+      this.#run("INSERT INTO usage (day, sessionId, ms, usd) VALUES (?, ?, 0, ?) ON CONFLICT (day, sessionId) DO UPDATE SET usd = usd + excluded.usd", localDay(this.#now()), sessionId, usd);
+      return true;
+    });
+  }
+  /** The words that left for the search provider, in order; asked twice, they stand twice. */
+  searched(sessionId: string): string[] { return this.#all("SELECT words FROM search_asked WHERE sessionId = ? ORDER BY rowid", sessionId).map((r) => r.words as string); }
   /** One more search this month, unless the limit is reached. Counted before it is made. No words. */
   countSearch(limit: number): boolean {
     const month = localDay(this.#now()).slice(0, 7);

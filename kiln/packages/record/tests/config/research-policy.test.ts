@@ -63,10 +63,10 @@ test("malformed web settings are refused by name and read as off or as no host",
 });
 
 test("research.yaml: every key is optional, and what is set is read", () => {
-  assert.deepEqual(tree({}).research, { caps: {}, limits: { maxPages: 10, linkDepth: 1 }, reviewAfterDays: { exploratory: 30, validated: 180 } });
+  assert.deepEqual(tree({}).research, { caps: {}, limits: { maxPages: 10, linkDepth: 1 }, searchByDefault: false, reviewAfterDays: { exploratory: 30, validated: 180 } });
   const r = tree({ research: 'caps: { minutes_per_person_per_day: 120, usd_per_person_per_day: 0.5 }\nlimits: { max_pages: 3, link_depth: 0 }\nsearch: { endpoint: "https://s.example/find", query_param: q, results: items, url_field: url, credentials: "env:SEARCH_KEY" }\nreview_after_days: { exploratory: 7 }\n' });
   assert.deepEqual(r.faults, []);
-  assert.deepEqual(r.research, { caps: { minutesPerPersonPerDay: 120, usdPerPersonPerDay: 0.5 }, limits: { maxPages: 3, linkDepth: 0 }, search: { endpoint: "https://s.example/find", queryParam: "q", results: "items", urlField: "url", credentialEnv: "SEARCH_KEY" }, reviewAfterDays: { exploratory: 7, validated: 180 } });
+  assert.deepEqual(r.research, { caps: { minutesPerPersonPerDay: 120, usdPerPersonPerDay: 0.5 }, limits: { maxPages: 3, linkDepth: 0 }, searchByDefault: false, search: { perMonth: 1000, endpoint: "https://s.example/find", queryParam: "q", results: "items", urlField: "url", credentialEnv: "SEARCH_KEY" }, reviewAfterDays: { exploratory: 7, validated: 180 } });
 });
 
 test("research.yaml: non-positive limits, unknown keys and a search key written in the file are refused, and the key is not repeated", () => {
@@ -119,4 +119,24 @@ test("an egress rule may name roles; an empty list or an unknown role is a fault
   const rule = (roles: string) => tree({ factory: `profile: hybrid\negress:\n  rules:\n    - { category: source, locality: remote, allow: true, roles: ${roles} }\n` }).faults.join();
   assert.equal(rule("[planner]"), "");
   for (const roles of ["[]", "planner", "[nobody]", "[1]"]) assert.match(rule(roles), /factory-egress-rule-invalid/, roles);
+});
+
+// r59 T044 (R16, R17)
+test("a named search provider: its key's variable, the monthly limit and the default for new factories; nothing else may be set", () => {
+  const r = tree({ research: "search: { provider: parallel, default: on, credentials: env:MY_KEY, searches_per_month: 50 }\n" });
+  assert.deepEqual([r.faults, r.research.search, r.research.searchByDefault], [[], { provider: "parallel", credentialEnv: "MY_KEY", perMonth: 50 }, true]);
+  const plain = tree({ research: "search: { provider: parallel }\n" });
+  assert.deepEqual([plain.faults, plain.research.search, plain.research.searchByDefault], [[], { provider: "parallel", credentialEnv: "PARALLEL_API_KEY", perMonth: 1000 }, false]);
+  for (const bad of ['endpoint: "https://s.example"', "credential_header: x-key", "query_param: q", "searches_per_month: 0", "searches_per_month: 1.5", "default: maybe", "credentials: abc123-the-key", "api_key: abc123-the-key"]) {
+    const f = tree({ research: `search: { provider: parallel, ${bad} }\n` }).faults.join();
+    assert.match(f, /research-policy-invalid/, bad);
+    assert.doesNotMatch(f, /abc123/, bad);
+  }
+  for (const bad of ["search: { provider: abc123-the-key }", "api_key: abc123-the-key", "caps: { key: abc123-the-key }"]) {
+    const x = tree({ research: `${bad}\n` });
+    assert.match(x.faults.join(), /research-policy-invalid/, bad);
+    assert.doesNotMatch(x.faults.join(), /abc123/, bad);
+    assert.equal(x.research.search, undefined, bad);
+  }
+  assert.equal(tree({ research: 'search: { provider: parallel, endpoint: "https://s.example" }\n' }).research.search, undefined, "an unclear setting is no search");
 });

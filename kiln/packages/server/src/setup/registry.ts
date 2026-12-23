@@ -22,7 +22,9 @@ import { appendEvent } from "#durable/record/append.ts";
 import { appendEvent as appendWorkshopEvent, readEvents } from "#durable/record/simple-log.ts";
 import { applyConfigChange } from "#durable/record/config-apply.ts";
 import { digestOf } from "#record/config/blob.ts";
-import { writeWorkshopConfig } from "#record/config/read.ts";
+import { readConfig, writeFactoryFile, writeWorkshopConfig } from "#record/config/read.ts";
+import { withWebChoice } from "#record/config/research-policy.ts";
+import { ensureBenchRoles } from "./knowledge.ts";
 import { createFactoryWorktree } from "#workshop/worktree.ts";
 import { registerFactory } from "#workshop/registry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
@@ -175,6 +177,8 @@ export async function createFirstFactory(opts: {
   name: string;
   actor: string;
   checkedModels: CheckedModel[];
+  /** r59: written as the factory's own settings. Left out: none are written, and it is local-only until somebody chooses. */
+  webChoice?: "off" | "search";
   now?: () => number;
 }): Promise<FirstFactory> {
   const now = opts.now ?? Date.now;
@@ -208,7 +212,15 @@ export async function createFirstFactory(opts: {
     await writer.close();
   }
 
-  await applyConfigChange(storePath, opts.home.configDir, opts.actor);
+  if (opts.webChoice) { // r59 T048 (FR-053, R18): what the workshop's default, or `--profile local-only`, decides for it; a file that is there already is a person's
+    const parsed = readConfig(opts.home.configDir);
+    if (!parsed.factories.has(factoryId)) {
+      if (opts.webChoice === "search") ensureBenchRoles(opts.home.configDir);
+      writeFactoryFile(opts.home.configDir, factoryId, withWebChoice(parsed, undefined, opts.webChoice));
+    }
+  }
+  const applied = await applyConfigChange(storePath, opts.home.configDir, opts.actor);
+  if (opts.webChoice && "refused" in applied) throw new Error(`the new factory's settings could not be recorded: ${applied.refused.map((r) => r.detail).join("; ")}`);
 
   // this step's own `setup.step-completed` commits live from here on (research.md R8: the store already exists)
   flushSetupSteps(opts.home.workshopDir, [{ step: "first_factory", choices: { factoryId, worktreePath, profile: opts.profile } }], opts.actor, now);

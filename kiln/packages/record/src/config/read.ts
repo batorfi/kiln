@@ -3,7 +3,7 @@
 // Pure: reads files, parses text, throws a named error on malformed input. No network, no `durable`/`lane`/`workers`.
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from "yaml";
 
 export class ConfigParseError extends Error {
   override name = "ConfigParseError";
@@ -320,6 +320,17 @@ export function writeFactoryFile(dir: string, name: string, f: { profile?: unkno
   if (f.tierOverrides !== undefined) body.tier_overrides = f.tierOverrides;
   mkdirSync(join(dir, "factories"), { recursive: true });
   writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  return rel;
+}
+
+/** r59 T047: sets keys under `search:` in `policies/research.yaml`. Everything else in the file, comments too, stays. */
+export function writeSearchPolicy(dir: string, search: Record<string, unknown>): string {
+  const rel = join("policies", "research.yaml");
+  mkdirSync(join(dir, "policies"), { recursive: true });
+  const doc = parseDocument(existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : "");
+  if (doc.contents === null) doc.contents = doc.createNode({}) as never;
+  for (const [k, v] of Object.entries(search)) doc.setIn(["search", k], v);
+  writeFileSync(join(dir, rel), doc.toString(), "utf8");
   return rel;
 }
 

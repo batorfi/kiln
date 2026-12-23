@@ -1,5 +1,6 @@
 // The owner's channel protocol (contracts/owner-channel.md): newline-delimited JSON, one request per line, replies matched by id. Domain refusals are RESULTS (`ok: true`), exactly the contract's
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
+import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { PromotionInfo } from "../types.ts";
 import type { CommandOutcome, FeatureMove, FeatureOutcome, GateSpec, GateState, JSON, Key, Move, NeedsOrder, NeedsYouItem, OpenOutcome, Outcome, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskCreateOutcome } from "../types.ts";
@@ -82,14 +83,16 @@ export type ChannelRequest =
   | { id: number; op: "bench.start" | "bench.cancel" | "bench.status"; sessionId: string }
   | { id: number; op: "bench.about" }
   // r59: what a person did to the concept set, written by the one process that may write. Names, versions, digests and counts only.
-  | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string };
-export type ChannelResult = CommandOutcome<ConceptResult> | { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
+  | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string }
+  // r59: records what changed in the factory's own configuration directory. The files are read there; nothing of them travels here.
+  | { id: number; op: "config.apply"; by: string };
+export type ChannelResult = ApplyResult | ApplyRefusal | CommandOutcome<ConceptResult> | { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["concept.record", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["config.apply", "concept.record", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

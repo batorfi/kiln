@@ -102,7 +102,7 @@ test("a search: only with a configured source, disclosed in the plan; its result
   const r = rig(d, s, { search: SEARCH, policy: on(["*.example", "docs.example"]) });
   r.state.policy = on(["docs.example"]);
   const { v, read } = r.ask([]);
-  assert.match(describePlan(v), /Leaves +search words the model chooses from everything it reads, to search\.example; requests for the pages it finds, to docs\.example/);
+  assert.match(describePlan(v), /Leaves +search words the model chooses from everything it reads, to search\.example \(they can reveal parts of your notes and drafts\); requests for the pages it finds, to docs\.example/);
   const found = await read("read-web", { query: " lease  clocks " });
   assert.match(found, /^Next — http:\/\/docs\.example\/next\n\(read-web/);
   assert.equal(s.asked.at(-1)!.path, "/find?q=lease+clocks");

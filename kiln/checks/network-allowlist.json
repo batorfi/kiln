@@ -113,7 +113,7 @@
     },
     {
       "path": "packages/bench/src/web.ts",
-      "reason": "r34 (BENCH-4, research.md R6): the only file that reads the public web, for research and for keeping a page as a note. Off unless a factory's own policy allows it and never for a local-only factory; only addresses a confirmed plan covers; every address checked and pinned before it is connected to; private and local ranges refused, also after redirects.",
+      "reason": "r34 (BENCH-4, research.md R6): the only file that reads the public web, for research and for keeping a page as a note. Off unless a factory's own policy allows it and never for a local-only factory; only addresses a confirmed plan covers; every address checked and pinned before it is connected to; private and local ranges refused, also after redirects. r59: also one JSON POST, for the search provider a person accepted (bench/src/search.ts): its EU address is fixed in the code, only search words, site limits and fixed settings are sent, never redirected, counted against a monthly limit.",
       "egress": "policy",
       "policy": "factories/<name>.yaml: egress.web",
       "test": "packages/bench/tests/web.test.ts"

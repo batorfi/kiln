@@ -75,3 +75,24 @@ The charter and design system were drafted again after the instruction let them 
 ## After phase 4
 
 The whole suite, slow files included, was compared with the baseline by test name. 19 tests fail and 2 were cancelled (4 in the baseline). Two names are new, and both pass when run alone: the Merge gate (9-pr) story, known to fail now and then, and `re-running the SAME (modelId, version) …`, where the local model did not answer in time while real drafts were being made on the same machine. Six names no longer fail; several of them need a live model, so that may be luck. `npm run check`: only the baseline's `record` failure.
+
+
+## Phase 5: cloud models and public research (T041–T051)
+
+**Decided while building**
+
+- **Search limits and costs.** A search counts, and costs, from the moment it is sent, also when it then fails: KILN cannot know whether the provider charged for it. The monthly limit also holds for r34's own form with an `endpoint`. A failure that concerns the provider as a whole (no key, key refused, limit reached) ends searching for that research; it goes on with pages.
+- **Words sent** are kept in the private store with the research, for its author. The factory's record has the number and the cost.
+- **`take` needs a source.** A finding that rests on nothing that was read is refused, and so is everything from a research that read any restricted page, as with promotion.
+- **A model of its own.** `--model` needs a model whose tier no other model has, because KILN chooses models by tier. Setup says so instead of moving other roles to the cloud with it.
+- **A restricted note** can no longer begin a concept.
+- **`doctor`** needed no change: it never asked for a provider.
+
+**Faults found and corrected**
+
+- `credentials: env:NAME`, the form r33 and r34 document, was refused by the check for secrets, so no configuration with it could be recorded. The check now accepts it. `kiln init` wrote cloud providers with the bare name, which the check also refuses; it now writes `env:NAME`. Both forms are resolved.
+- Recording a change of configuration beside a running factory made the factory's next write fail ("ID … already belongs to document"). `concept setup` now asks the running factory to record it (`config.apply`). `kiln check config --apply` and `check model` still write beside it, and should follow.
+
+**Not tried**: a real search with a real key, and a real cloud model. Every answer of the provider in the tests is made after its public documentation.
+
+**Checks after phase 5.** The whole suite against the baseline by test name: 15 tests fail and 2 were cancelled. One name is new, the Merge gate (9-pr) story, which fails now and then. `npm run check` shows only its known failure (`record`: `agent.try-run`).

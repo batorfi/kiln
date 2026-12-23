@@ -11,13 +11,14 @@ import { approveConcept, ConceptError, handOver, reviewDraft, shareDraft, type D
 import { openQuestions, parseBlocks, withoutIds } from "#knowledge/concepts/blocks.ts";
 import { type Finding } from "#knowledge/concepts/checks.ts";
 import { nameOf, neighbours, sentenceOf } from "#knowledge/concepts/links.ts";
-import { bare, MAKER, originText, parsePage, type ConceptPage } from "#knowledge/concepts/page.ts";
+import { bare, MAKER, originText, parsePage, type Citation, type ConceptPage } from "#knowledge/concepts/page.ts";
 import { loadSet, versionText } from "#knowledge/concepts/set.ts";
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { readConfig } from "#record/config/read.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { continueFrom, DraftError, draftPath, giveUp, readDraft, startDraft, type Author, type Beginning, type OpenDraft } from "#bench/concept/draft.ts";
+import { inert } from "#bench/citations.ts";
 import { importText } from "#bench/concept/import.ts";
 import { numberDraft } from "#bench/concept/requirements.ts";
 import { accept, describeSuggestion, drop } from "#bench/concept/suggestions.ts";
@@ -26,14 +27,20 @@ import type { Turn } from "#bench/concept/session.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { bodyOf } from "#bench/notebook.ts";
 import { checkNotes, originsOf } from "#bench/promote.ts";
-import { whyStopped } from "#bench/research.ts";
+import { answerOf, whyStopped } from "#bench/research.ts";
+import { researchRequested } from "#bench/events.ts";
+import { askQuestion, describePlan } from "#bench/plan.ts";
+import type { SourceRow } from "#bench/store.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor, benchVaults } from "./bench-port.ts";
+import { depsFor } from "./research-commands.ts";
+import { conceptSetup, notChosen, searchMissing } from "./concept-setup.ts";
 import { person, recordFact, withPlace, type Place } from "./concept-port.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
-const USAGE = `usage: kiln concept start <name> --store <dir> [--from <file> | --note <id> | --concept <name>] [--with-brief]     vision, brief, prd, map, vocabulary, decisions, or a name of your own
+const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] [--research off|named|search] [--this-factory-only] [--yes]     what may leave this machine
+       kiln concept start <name> --store <dir> [--from <file> | --note <id> | --concept <name>] [--with-brief]     vision, brief, prd, map, vocabulary, decisions, or a name of your own
        kiln concept talk <name> --store <dir>                     a conversation (the factory must run)
        kiln concept say <name> "text" --store <dir>               one message (the factory must run)
        kiln concept show <name> --store <dir> [--approved | --version <n>]
@@ -41,6 +48,8 @@ const USAGE = `usage: kiln concept start <name> --store <dir> [--from <file> | -
        kiln concept accept <name> (<suggestion>... | --all) --store <dir>
        kiln concept drop <name> (<suggestion>... | --draft) --store <dir>
        kiln concept write-up <name> --store <dir> [--section <heading>]   your ideas as finished text, to accept or not
+       kiln concept research <name> "question" --store <dir> [--web <address>]... [--path <pattern>]...   shows a plan (the factory must run)
+       kiln concept take <name> <research> [<finding>...] --store <dir> [--section <heading>]   shows its findings, or brings some in
        kiln concept check <name> --store <dir>
        kiln concept diff <name> --store <dir> [--with <version>] [--confirm]
        kiln concept share <name> --store <dir>                    puts the draft in the shared set, as a draft
@@ -51,16 +60,16 @@ const USAGE = `usage: kiln concept start <name> --store <dir> [--from <file> | -
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path"];
-const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief"];
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path"];
+const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only"];
 type ConceptMessage = ReturnType<Desk["store"]["conceptMessages"]>[number];
 type Say = (text: string, data: unknown) => void;
 interface Ctx { a: BenchArgs; desk: Desk; author: Author; place: Place; say: Say; json: boolean }
 type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
-  start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
-  "write-up": { run: writeUp, model: true }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
+  setup: { run: setup, name: "optional" }, start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
+  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 export async function conceptCommand(args: string[]): Promise<number> {
@@ -132,6 +141,7 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
   if (note !== undefined) {
     const n = c.desk.notebook.read(note);
     checkNotes([n.note], "used in a concept", "factory");
+    if (n.note.restricted) throw new Error(`note ${note} holds restricted knowledge. A concept can be worked on with a cloud model, and is read by everybody: write what may be said in your own words instead`); // r59 T049 (FR-054)
     const own = originsOf(n.note, n.text).every((o) => o === "human research");
     from = { text: bodyOf(n.text), ...(own ? {} : { importedFrom: `note ${n.note.id}` }) };
   } else if (other !== undefined) {
@@ -214,7 +224,7 @@ async function edit(c: Ctx, name: string): Promise<number> {
   return 0;
 }
 
-const numbers = (words: string[]): number[] => words.flatMap((w) => w.split(",")).filter(Boolean).map((w) => { if (!/^\d+$/.test(w)) throw new Usage(`"${w}" is not a suggestion's number`); return Number(w); });
+const numbers = (words: string[]): number[] => words.flatMap((w) => w.split(",")).filter(Boolean).map((w) => { if (!/^\d+$/.test(w)) throw new Usage(`"${w}" is not a number`); return Number(w); });
 async function acceptSome(c: Ctx, name: string, words: string[]): Promise<number> {
   const o = await mine(c, name);
   let ns = numbers(words);
@@ -256,6 +266,16 @@ async function dropSome(c: Ctx, name: string, words: string[]): Promise<number> 
 }
 
 // ── the conversation ──
+async function setup(c: Ctx): Promise<number> {
+  const { client, factoryId, store, configDir } = c.place;
+  if (!client && !c.a.has("factory") && !readConfig(configDir).factories.has(factoryId)) throw new Usage("which factory is this? name it with --factory, or start it first");
+  return conceptSetup({ factoryId, store, configDir, by: person(c.desk, configDir).by, model: c.a.one("model"), local: c.a.has("local"), research: c.a.one("research"), thisFactoryOnly: c.a.has("this-factory-only"), yes: c.a.has("yes"), at: at(c), ...(client ? { client } : {}) }, c.say);
+}
+/** FR-050: no session before a person has said what may leave. */
+function chosen(c: Ctx): void {
+  const why = notChosen(c.place.configDir, c.place.factoryId, at(c));
+  if (why) throw new Error(why);
+}
 const WHERE = { local: "on this machine", private: "on your own network", remote: "in the cloud: what you write is sent there" };
 function modelLine(c: Ctx): string {
   const m = benchModelFor(readConfig(c.place.configDir), c.place.factoryId, MAKER);
@@ -295,6 +315,7 @@ function spoken(c: Ctx, id: string, r: { message: ConceptMessage; suggestions: S
 async function sayOne(c: Ctx, name: string, words: string[]): Promise<number> {
   const text = words.join(" ").trim();
   if (text === "") throw new Usage("say something");
+  chosen(c);
   const o = await mine(c, name);
   if (!c.json) console.log(`${modelLine(c)}\n`);
   const r = await turn(c, o, { task: "talk" }, text);
@@ -304,10 +325,12 @@ async function sayOne(c: Ctx, name: string, words: string[]): Promise<number> {
 
 const HELP = "Write what you think, and an empty line sends nothing. /show  /accept <numbers>  /drop <numbers>  /write-up [section]  /check  /end";
 async function talk(c: Ctx, name: string): Promise<number> {
+  chosen(c);
   const id = (await mine(c, name)).draft.id;
   const first = Math.max(0, ...c.desk.store.conceptSuggestions(id).map((s) => s.n));
   let takenIn = 0;
-  console.log(`${modelLine(c)}\nThis conversation is yours alone. Nothing enters your draft until you accept it.\n${HELP}`);
+  const missing = searchMissing(c.place.configDir, c.place.factoryId);
+  console.log(`${modelLine(c)}\n${missing ? `${missing}\n` : ""}This conversation is yours alone. Nothing enters your draft until you accept it.\n${HELP}`);
   const last = c.desk.store.conceptMessages(id).at(-1);
   if (last) console.log(`\nYou were here:\n${last.text}${last.detail.question ? `\n\n${last.detail.question.text}` : ""}`);
   const rl = createInterface({ input: process.stdin, output: process.stdin.isTTY ? process.stdout : undefined, prompt: "\n> " });
@@ -362,6 +385,7 @@ async function write(c: Ctx, o: OpenDraft, section?: string): Promise<{ section:
   return out;
 }
 async function writeUp(c: Ctx, name: string): Promise<number> {
+  chosen(c);
   const o = await mine(c, name);
   if (o.ideas.every((i) => i.removed)) throw new Error("there is nothing in the draft to write up yet");
   if (!c.json) console.log(modelLine(c));
@@ -370,6 +394,56 @@ async function writeUp(c: Ctx, name: string): Promise<number> {
   if (c.json) console.log(JSON.stringify(out));
   else if (all.length > 0) console.log(`\nYour draft is as it was. Take a section in: kiln concept accept ${name} <number>... ${at(c)}\nOr keep your own words, and edit: ${draftPath(c.desk.store, o.draft)}`);
   return all.length > 0 ? 0 : 1;
+}
+
+// ── research for a concept (R13) ──
+async function research(c: Ctx, name: string, words: string[]): Promise<number> {
+  const question = words.join(" ").trim();
+  if (question === "") throw new Usage("ask a question");
+  chosen(c);
+  await mine(c, name);
+  const about = await c.place.client!.bench.about();
+  if ("refused" in about) throw new Error(about.detail);
+  const v = askQuestion(await depsFor(c.desk, about, MAKER), question, about.factoryId, { noteIds: c.a.all("note"), codePaths: c.a.all("path"), addresses: c.a.all("web") });
+  researchRequested(c.desk.workshopLog, v.session, c.desk.owner);
+  const { id } = v.session;
+  const missing = searchMissing(c.place.configDir, c.place.factoryId);
+  c.say([
+    id, "", describePlan(v), ...(missing ? ["", missing] : []), "", `Start it:  kiln research confirm ${id} --digest ${v.plan.digest.slice(0, 8)} ${at(c)}`, `Change it: kiln research plan ${id} --path <pattern> ${at(c)}`, `Then take in what you want: kiln concept take ${name} ${id} ${at(c)}`,
+  ].join("\n"), { id, digest: v.plan.digest, files: v.files, web: v.webNote, plan: v.plan, ...(missing ? { missing } : {}) });
+  return 0;
+}
+/** Where a finding stands: a page and the day it was read, or a file and its commit. */
+const citation = (s: SourceRow): Citation => ({ ref: s.url ?? s.ref, at: s.commit?.slice(0, 12) ?? new Date(s.readAt).toISOString().slice(0, 10) });
+async function takeIn(c: Ctx, name: string, words: string[]): Promise<number> {
+  const [id, ...some] = words;
+  if (id === undefined) throw new Usage("name a research, and which of its findings");
+  const { store } = c.desk;
+  const s = store.session(id);
+  if (!s || s.kind !== "research") throw new Error(`no research ${id}`);
+  const read = store.numberedSources(id);
+  if (read.some((x) => x.restricted)) throw new Error(`${id} read restricted knowledge: nothing of it can go into a concept, which everybody reads`);
+  const found = answerOf(store, id)?.findings ?? [];
+  if (found.length === 0) throw new Error(`${id} has no findings${s.state === "complete" ? "" : `: it is ${s.state}`}`);
+  const o = await mine(c, name);
+  const wanted = numbers(some);
+  if (wanted.length === 0) {
+    c.say(`${found.map((f, i) => `${i + 1}. ${f.text}\n   ${f.sources.length > 0 ? f.sources.map((n) => citation(read[n - 1]).ref).join(", ") : "no source: it cannot be taken in"}`).join("\n")}\n\nTake some in: kiln concept take ${name} ${id} <number>... ${at(c)}`, found.map((f, i) => ({ n: i + 1, text: f.text, citations: f.sources.map((n) => citation(read[n - 1])) })));
+    return 0;
+  }
+  for (const n of wanted) {
+    if (!found[n - 1]) throw new Error(`${id} has no finding ${n}: it has ${found.length}`);
+    if (found[n - 1].sources.length === 0) throw new Error(`finding ${n} rests on nothing that was read. Nothing was taken in: if you hold it to be true, write it yourself`);
+  }
+  // the person's own command is the accept
+  const ns = store.addConceptSuggestions(o.draft.id, wanted.map((n) => {
+    const f = found[n - 1];
+    return { op: "add" as const, ideaId: null, section: c.a.one("section") ?? "What research found", text: inert(f.text), paragraphs: [], reason: "", assumption: false, basis: {}, sessionId: id, citations: f.sources.map((k, i) => ({ ...citation(read[k - 1]), ...(i === 0 && f.quote ? { quote: f.quote } : {}) })) };
+  }));
+  accept(c.author, o.draft.id, ns, "researcher");
+  await recordFact(c.place, actorFor(c.desk.owner), `concept-accepted:${randomUUID()}`, { kind: "accepted", conceptId: name, count: ns.length });
+  c.say(`In your draft now, marked as from research, with ${ns.length === 1 ? "its source" : "their sources"}: ${wanted.join(", ")}. KILN checked that each source was read, not that it supports the finding: that is yours to judge.`, { taken: wanted });
+  return 0;
 }
 
 // ── the shared set ──

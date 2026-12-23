@@ -5,7 +5,7 @@
 All take `--by <person>` (default: the workshop owner), `--host-dir`, `--config-dir` and `--json`. Exit codes: 0 done, 1 refused or failed, 2 wrong usage. `--store` names the factory. Commands marked ● need it running, because they use a model.
 
 ```text
-kiln concept setup [--model <id> | --local] [--research off|named|search]   # without options: shows the choice and what each would send
+kiln concept setup [--model <id> | --local] [--research off|named|search] [--this-factory-only] [--yes]   # without options: shows the choice and what each would send
 kiln concept start <part|name> [--from <file> | --note <id> | --concept <name>]
 kiln concept talk <name>                               ●  # a conversation in the terminal
 kiln concept say <name> "text"                         ●  # one message
@@ -14,7 +14,7 @@ kiln concept edit <name>                                  # prints the draft's p
 kiln concept accept <name> <suggestion>... | --all
 kiln concept drop <name> <suggestion>...
 kiln concept research <name> "question" [--web <address>]... [--path <pattern>]...   ●  # shows a plan; confirm it with kiln research confirm
-kiln concept take <name> <research> <finding>...          # brings findings in
+kiln concept take <name> <research> [<finding>...] [--section <heading>]   # without numbers: lists the findings; with them: brings those in
 kiln concept write-up <name> [--section <heading>]      ●  # proposes finished prose, beside the ideas it replaces
 kiln concept check <name>
 kiln concept diff <name> [--with <version>]
@@ -31,7 +31,9 @@ kiln concept forget <name>                                # deletes the transcri
 ```
 
 - **`--research`**: `off`; `named` reads only pages the person names and links the plan allows; `search` also finds pages with Parallel, and is the default answer. The first time, accepting it also makes it the default for new factories in this workshop; `--this-factory-only` does not. `search` works once `PARALLEL_API_KEY` is set where the factory runs. Setup never asks for the key.
-- **Before `setup`** nothing is sent: `talk` and `say` show the choice and exit 1.
+- **`--yes`** accepts what `setup` has just shown. A cloud model, and public search the first time, show what they mean and exit 1 without it. In a terminal, `setup` without options asks, and Enter means `search`. `named`, `off` and `--local` need no `--yes`.
+- **`take`** refuses a finding without a source that was read, and everything from a research that read restricted knowledge.
+- **Before `setup`** nothing is sent: `talk`, `say`, `write-up` and `research` show the choice and exit 1.
 - **`approve`** takes the digest shown by `check`. Without it, or if the draft changed, it shows the checks again and exits 1. The brief also needs `--interface`, as in r29.
 - **`accept --all`** lists what it accepts first and accepts only what `show` last displayed.
 - **`talk` and `say`** print the model and where it runs before the first message.

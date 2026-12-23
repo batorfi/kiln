@@ -156,3 +156,28 @@ test("US5: commitCharterApproved/commitDesignSystemApproved each commit their ow
     w.cleanup();
   }
 });
+
+test("r59 T048: a new factory takes the workshop's accepted default; local-only says so in its own file; without either nothing is written", async () => {
+  const { cpSync, existsSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const { readConfig, writeSearchPolicy } = await import("#record/config/read.ts");
+  const { webPolicyFor } = await import("#record/config/research-policy.ts");
+  const root = mkdtempSync(join(tmpdir(), "k59def-"));
+  try {
+    const config = join(root, "kiln.config");
+    cpSync(fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", import.meta.url)), config, { recursive: true });
+    const home = createKilnHome({ configDir: config, diskBudgetGB: 50, name: "w", owner: "zsolt", ownerKey: { keyId: "zsolt", publicKey: "p", privateKeyPath: "/k.pem" }, heldSteps: [], actor: "human@zsolt" });
+    writeSearchPolicy(config, { provider: "parallel", default: "on" });
+    const make = (name: string, profile: "local-only" | "remote-capable", webChoice?: "off" | "search") => createFirstFactory({ home, repoSource: { kind: "new-empty", pathOrUrl: "" }, profile, name, actor: "human@zsolt", checkedModels: [], ...(webChoice ? { webChoice } : {}) });
+    await make("One", "remote-capable", "search");
+    await make("Two", "local-only", "off");
+    await make("Three", "local-only");
+    const p = readConfig(config);
+    assert.deepEqual(["one", "two"].map((id) => p.factories.get(id)?.profile), ["hybrid", "local-only"]);
+    assert.deepEqual([...p.roles.keys()].filter((r) => webPolicyFor(p, "one", r).search).sort(), ["concept-maker", "researcher"]);
+    assert.equal(webPolicyFor(p, "two", "researcher").allow, false);
+    assert.equal(existsSync(join(config, "factories", "three.yaml")), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

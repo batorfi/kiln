@@ -1,5 +1,6 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchAbout, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
 import net from "node:net";
@@ -88,6 +89,8 @@ export interface ChannelClient {
   bench: BenchPort;
   /** r59: an unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
+  /** r59: records what changed in the configuration the factory runs with. */
+  configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -316,6 +319,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       return r.result as JSON | Refusal;
     },
     conceptRecord: async (key, command, by) => answered(await request({ op: "concept.record", key, command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ConceptResult>,
+    configApply: async (by) => {
+      const r = await request({ op: "config.apply", by });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as ApplyResult | ApplyRefusal;
+    },
     bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });

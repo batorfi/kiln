@@ -233,5 +233,5 @@ export function ensureOllamaProvider(configDir: string, port = DEFAULT_OLLAMA_PO
  * validates, alongside the provider's own published data-handling terms (training/retentionDays/region) a
  * remote/private locality entry requires to pass that check — never a second, parallel credential mechanism. */
 export function registerRemoteProvider(configDir: string, opts: { name: string; type: "anthropic" | "openrouter"; credentials: string; dataHandling: { training: boolean; retentionDays: number; region: string } }): void {
-  writeProviderFile(configDir, opts.name, { type: opts.type, locality: "remote", credentials: opts.credentials, dataHandling: opts.dataHandling });
+  writeProviderFile(configDir, opts.name, { type: opts.type, locality: "remote", credentials: /^[A-Z_][A-Z0-9_]*$/.test(opts.credentials) ? `env:${opts.credentials}` : opts.credentials, dataHandling: opts.dataHandling }); // r59: the bare name does not pass the configuration check
 }

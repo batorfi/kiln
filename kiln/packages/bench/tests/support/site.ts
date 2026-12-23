@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { WebOptions } from "#bench/web.ts";
 
 export const PUBLIC = "93.184.216.34";
-export interface Sites { net: Required<Pick<WebOptions, "resolve" | "dial">>; asked: { host: string; path: string; headers: IncomingMessage["headers"] }[]; dialled: string[]; names: Record<string, string[]> }
+export interface Sites { net: Required<Pick<WebOptions, "resolve" | "dial">>; asked: { host: string; path: string; headers: IncomingMessage["headers"]; method: string; body: string }[]; dialled: string[]; names: Record<string, string[]> }
 type Page = string | ((req: IncomingMessage, res: ServerResponse) => void);
 /** `pages` is keyed by "host/path". A text is served as HTML. */
 export async function withSites(pages: Record<string, Page>, run: (s: Sites) => Promise<void>): Promise<void> {
@@ -13,16 +13,22 @@ export async function withSites(pages: Record<string, Page>, run: (s: Sites) => 
   const names: Record<string, string[]> = {};
   const server = createServer((req, res) => {
     const host = String(req.headers.host);
-    asked.push({ host, path: req.url!, headers: req.headers });
+    const entry = { host, path: req.url!, headers: req.headers, method: req.method!, body: "" };
+    asked.push(entry);
+    req.on("data", (d: Buffer) => { entry.body += d.toString("utf8"); });
+    if (req.method === "POST") return void req.on("end", () => serve(req, res, host));
+    serve(req, res, host);
+  });
+  const serve = (req: IncomingMessage, res: ServerResponse, host: string): void => {
     const page = pages[`${host}${req.url}`] ?? pages[`${host}${req.url!.split("?")[0]}?`];
     if (page === undefined) return void res.writeHead(404).end();
     if (typeof page === "function") return page(req, res);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "set-cookie": "id=1" }).end(page);
-  });
+  };
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as AddressInfo;
   try {
-    await run({ asked, dialled, names, net: { resolve: async (h) => names[h] ?? [PUBLIC], dial: (address) => { dialled.push(address); return { host: "127.0.0.1", port }; } } });
+    await run({ asked, dialled, names, net: { resolve: async (h) => names[h] ?? [PUBLIC], dial: (address) => { dialled.push(address); return { host: "127.0.0.1", port, plain: true }; } } });
   } finally {
     server.closeAllConnections();
     await new Promise((r) => server.close(r));

@@ -135,9 +135,12 @@ export function resolveCredential(pointer: string): string {
   if (pointer.startsWith("keychain:")) {
     throw new CredentialUnresolvedError(`credential pointer "${pointer}" names an OS keychain entry — no keychain resolution is built this row (FR-071); use an environment variable or a file path instead`);
   }
-  if (/^[A-Z_][A-Z0-9_]*$/.test(pointer)) {
-    const v = process.env[pointer];
-    if (!v) throw new CredentialUnresolvedError(`environment variable "${pointer}" is not set`);
+  // r59: `env:NAME` and `${NAME}` are the forms the configuration check accepts; a bare name still works where one is already in use
+  const name = /^(?:env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Z_][A-Z0-9_]*))$/.exec(pointer);
+  if (name) {
+    const variable = name[1] ?? name[2] ?? name[3];
+    const v = process.env[variable];
+    if (!v) throw new CredentialUnresolvedError(`environment variable "${variable}" is not set`);
     return v;
   }
   try {

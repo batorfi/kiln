@@ -9,8 +9,9 @@ export interface SecretMatch {
 
 /** A key whose value must be a reference, never the secret itself (concept doc §5.1: `credentials: keychain:<name>`). */
 const SECRET_KEY = /^\s*(credentials|password|api_key|secret|token)\s*:\s*(.+?)\s*$/i;
-/** The two allowed reference forms: a named OS secret-store entry, or an env-var placeholder. */
-const ALLOWED_REFERENCE = /^(keychain:\S+|\$\{[A-Za-z_][A-Za-z0-9_]*\})$/;
+/** The allowed reference forms: a named OS secret-store entry, or an environment variable's name, as `env:NAME` (r59: r34 and r33 document it, and this scan refused it) or `${NAME}`. A bare word is still
+ * refused: it may be the secret. */
+const ALLOWED_REFERENCE = /^(keychain:\S+|env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})$/;
 /** Recognizable vendor key prefixes. */
 const VENDOR_PREFIX = /\b(sk-[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{12,}|xox[bp]-[A-Za-z0-9-]{10,})\b/;
 /** A long, contiguous base64/hex-looking token assigned to any key — `key: <token>` or `key: "<token>"`. */

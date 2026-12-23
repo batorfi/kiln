@@ -100,20 +100,20 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ### Tests
 
-- [ ] T041 [P] [US3] `packages/bench/tests/search.test.ts`, against recorded replies: the exact request, only to `eu.parallel.ai`, with only the words, site limits and fixed settings (SC-011); extracts never stored; each failure of R17 in its own words; no fallback and no redirect.
-- [ ] T042 [P] [US3] `packages/bench/tests/web-access.test.ts`, added cases: the monthly limit; a restart reuses a search and a follow-up asks again; `search: false` prevents searching although the workshop has a provider.
+- [X] T041 [P] [US3] `packages/bench/tests/search.test.ts`, against recorded replies: the exact request, only to `eu.parallel.ai`, with only the words, site limits and fixed settings (SC-011); extracts never stored; each failure of R17 in its own words; no fallback and no redirect.
+- [X] T042 [P] [US3] `packages/bench/tests/web-access.test.ts`, added cases: the monthly limit; a restart reuses a search and a follow-up asks again; `search: false` prevents searching although the workshop has a provider.
 
 ### Implementation
 
-- [ ] T043 [US3] `packages/bench/src/web.ts`: a JSON POST under the same address, size, time and redirect rules (depends on T041).
-- [ ] T044 [US3] `packages/record/src/config/research-policy.ts` with tests: `provider`, `default` and `searches_per_month`; `provider` together with an `endpoint` is refused; a pasted key is never repeated in the error (depends on T002).
-- [ ] T045 [US3] `packages/bench/src/search.ts` and `web-access.ts`: the Parallel adapter, limits, cost and reuse. Update the reason in `checks/network-allowlist.json` (depends on T042–T044).
-- [ ] T046 [US3] `packages/bench/src/plan.ts` and `packages/cli/src/research-commands.ts` with tests: the plan names provider, number of searches, highest cost and what the words can reveal; `show` lists the words that were sent, to their author only (FR-057) (depends on T045).
-- [ ] T047 [US3] `packages/cli/src/concept-setup.ts` with tests: web search is the default answer and a cloud model is not; nothing is written or sent before an accept; other factories that would gain search are listed; the promise that Parallel's terms do not confirm is shown; the change is recorded (FR-050, R18) (depends on T003, T004, T044).
-- [ ] T048 [US3] `packages/server/src/setup/registry.ts`, `init-commands.ts` and `doctor-commands.ts` with tests: with the default accepted, a new factory is `hybrid` with search for the two roles, and says so; `--profile local-only` overrides it; `doctor` asks for no provider; existing factories are unchanged (depends on T037, T047).
-- [ ] T049 [US3] Sessions on a cloud model with tests: secrets and restricted knowledge held back, budgets, model shown, and no silent change of model when it cannot be reached (FR-051, FR-054) (depends on T018, T047).
-- [ ] T050 [US3] `research` and `take` in `concept-commands.ts`, with tests: a finding taken in is *from research* and keeps its citation; the others stay out; restricted findings are refused (SC-006, R13) (depends on T024, T046).
-- [ ] T051 [US3] `packages/cli/tests/concept-local-only.test.ts`: stories 1 and 2 in a `local-only` factory with a provider set for the workshop: no request leaves, and what is unavailable is named (FR-056) (depends on T048, T050).
+- [X] T043 [US3] `packages/bench/src/web.ts`: a JSON POST under the same address, size, time and redirect rules (depends on T041).
+- [X] T044 [US3] `packages/record/src/config/research-policy.ts` with tests: `provider`, `default` and `searches_per_month`; `provider` together with an `endpoint` is refused; a pasted key is never repeated in the error (depends on T002).
+- [X] T045 [US3] `packages/bench/src/search.ts` and `web-access.ts`: the Parallel adapter, limits, cost and reuse. Update the reason in `checks/network-allowlist.json` (depends on T042–T044).
+- [X] T046 [US3] `packages/bench/src/plan.ts` and `packages/cli/src/research-commands.ts` with tests: the plan names provider, number of searches, highest cost and what the words can reveal; `show` lists the words that were sent, to their author only (FR-057) (depends on T045).
+- [X] T047 [US3] `packages/cli/src/concept-setup.ts` with tests: web search is the default answer and a cloud model is not; nothing is written or sent before an accept; other factories that would gain search are listed; the promise that Parallel's terms do not confirm is shown; the change is recorded (FR-050, R18) (depends on T003, T004, T044).
+- [X] T048 [US3] `packages/server/src/setup/registry.ts`, `init-commands.ts` and `doctor-commands.ts` with tests: with the default accepted, a new factory is `hybrid` with search for the two roles, and says so; `--profile local-only` overrides it; `doctor` asks for no provider; existing factories are unchanged (depends on T037, T047).
+- [X] T049 [US3] Sessions on a cloud model with tests: secrets and restricted knowledge held back, budgets, model shown, and no silent change of model when it cannot be reached (FR-051, FR-054) (depends on T018, T047).
+- [X] T050 [US3] `research` and `take` in `concept-commands.ts`, with tests: a finding taken in is *from research* and keeps its citation; the others stay out; restricted findings are refused (SC-006, R13) (depends on T024, T046).
+- [X] T051 [US3] `packages/cli/tests/concept-local-only.test.ts`: stories 1 and 2 in a `local-only` factory with a provider set for the workshop: no request leaves, and what is unavailable is named (FR-056) (depends on T048, T050).
 
 **Checkpoint**: research finds, reads and cites public pages, and `local-only` still means that nothing leaves.
 

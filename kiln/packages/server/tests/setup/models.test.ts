@@ -93,11 +93,11 @@ test("registerRemoteProvider writes a pointer, never a raw credential, in the sh
     const text = readFileSync(join(w.dir, "providers", "my-anthropic.yaml"), "utf8");
     assert.match(text, /type: anthropic/);
     assert.match(text, /locality: remote/);
-    assert.match(text, /credentials: MY_ANTHROPIC_KEY/);
+    assert.match(text, /credentials: env:MY_ANTHROPIC_KEY/);
     assert.doesNotMatch(text, /sk-/); // never a raw vendor key shape, only the pointer name
     const parsed = readConfig(w.dir);
     const provider = parsed.providers.get("my-anthropic");
-    assert.equal(provider?.credentials, "MY_ANTHROPIC_KEY");
+    assert.equal(provider?.credentials, "env:MY_ANTHROPIC_KEY");
     assert.deepEqual(provider?.dataHandling, { training: false, retentionDays: 0, region: "us" });
   } finally {
     w.cleanup();

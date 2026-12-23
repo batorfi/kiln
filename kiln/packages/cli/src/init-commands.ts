@@ -4,7 +4,8 @@
 // `--step <name>` reruns one step alone, regardless of its recorded status (FR-003). Each step function here
 // is a placeholder — US1 through US5 each replace their own entry with real behavior; this file only ever
 // owns the walk, the resumability, and the terminal/browser dispatch, never a step's own logic.
-import { readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
+import { researchPolicy } from "#record/config/research-policy.ts";
+import { readConfig, readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
 import { missingParts, type Part } from "#durable/concept/documents.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
 import { requireDecider } from "#server/setup/approver.ts";
@@ -234,11 +235,15 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
 
   const repoSource: RepoSource = { kind: (ctx.flags["repo-source-kind"] as RepoSource["kind"]) ?? "new-empty", pathOrUrl: ctx.flags["repo-source-path"] ?? "" };
-  const profile = (ctx.flags["profile"] as "local-only" | "remote-capable") ?? "local-only";
+  // r59 T048 (R18): without --profile the workshop's own default decides, once a person has accepted public search for it
+  const asked = ctx.flags["profile"] as "local-only" | "remote-capable" | undefined;
+  const search = asked !== "local-only" && researchPolicy(readConfig(ctx.configDir)).searchByDefault;
+  const profile = asked ?? (search ? "remote-capable" : "local-only");
   const owner = ctx.flags["owner"] ?? "owner";
   const name = ctx.flags["factory-name"] ?? "factory";
 
-  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked });
+  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
+  if (search) console.log("note: this factory may read and search the public web, for the concept-maker and the researcher only: the default of this workshop. Every research shows its plan first. To create one without: --profile local-only");
 
   const speckit = inspectSpecKit(factory.worktreePath);
   let speckitOutcome: string = speckit.outcome;

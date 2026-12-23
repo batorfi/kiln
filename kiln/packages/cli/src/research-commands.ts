@@ -152,7 +152,9 @@ function show(desk: Desk, id: string, say: Say): number {
     return 1;
   }
   const { text } = desk.notebook.read(note.id);
-  say(`${text}\n${join(desk.notebook.folder(), desk.store.note(note.id)!.path)}\nAsk further: kiln research follow-up ${id} "…" --store <dir>\nShare it:    kiln note promote ${note.id} --to workshop --store <dir>`, { id, state: s.state, ...(s.stopCode ? { stopCode: s.stopCode } : {}), note: note.id, path: join(desk.notebook.folder(), note.path), text });
+  const words = desk.store.searched(id); // to their author only: they are in the private store and nowhere else (FR-057)
+  const sent = words.length === 0 ? "" : `\nSearch words sent to ${desk.store.plan(s.planId!)?.web.searchHost ?? "the search source"}:\n${words.map((w) => `- ${w}`).join("\n")}\n`;
+  say(`${text}\n${sent}${join(desk.notebook.folder(), desk.store.note(note.id)!.path)}\nAsk further: kiln research follow-up ${id} "…" --store <dir>\nShare it:    kiln note promote ${note.id} --to workshop --store <dir>`, { id, state: s.state, ...(s.stopCode ? { stopCode: s.stopCode } : {}), note: note.id, ...(words.length > 0 ? { searched: words } : {}), path: join(desk.notebook.folder(), note.path), text });
   return s.state === "complete" ? 0 : 1;
 }
 

@@ -4,7 +4,8 @@ import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
 import { startChannel } from "./channel/server.ts";
-import { makeCommandApi } from "./commands.ts";
+import { applyConfigChange } from "./record/config-apply.ts";
+import { makeCommandApi, runCommand } from "./commands.ts";
 import { openGate } from "./gate/open.ts";
 import { submitMove } from "./gate/move.ts";
 import { gateState } from "./gate/state.ts";
@@ -464,6 +465,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         feedGateEvidence: factory.feedGateEvidence,
         bench,
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
+        configApply: (by) => applyConfigChange(opts.store, services.configDir, by, undefined, { run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor) }),
       });
       return channel;
     },
