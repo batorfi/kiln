@@ -7,11 +7,13 @@ import type { InventoryResult } from "./inventory.ts";
 import type { Label, ScanPage } from "./pages.ts";
 import type { ReconciliationResult } from "./reconciliation.ts";
 import type { RepositoryResult } from "./repository.ts";
-import type { StructureResult } from "./structure.ts";
+import { moduleId, type StructureResult } from "./structure.ts";
 
 export interface ScanReport {
   read: { path: string }[];
-  skipped: { path: string; reason: "generated" | "vendored" | "binary" | "kilnignore" | "gitignore" }[];
+  skipped: { path: string; reason: InventoryResult["skipped"][number]["reason"] }[];
+  /** Work in the folder that is in no commit. Counted, not read (r43 FR-004). */
+  uncommitted?: { changed: number; untracked: number };
   notUnderstood: string[];
   durationMs: number;
   modelsUsed: string[];
@@ -49,13 +51,18 @@ function page(relativePath: string, citedCommit: string, label: Label, body: str
 function codebaseOverview(i: SynthesisInput): string {
   const { inventory, structure } = i;
   const lines = ["# Codebase overview", "", `Languages: ${Object.keys(inventory.byLanguage).join(", ") || "none detected"}`, `Files in scope: ${inventory.totalFiles}`, "", "## Modules", ""];
-  for (const m of structure.modules) lines.push(`- [[modules/${m.name}]] — ${m.files.length} file(s), entry point(s): ${m.entryPoints.join(", ") || "none"}`);
+  for (const m of structure.modules) lines.push(`- [[modules/${moduleId(m)}]] — ${m.files.length} file(s), entry point(s): ${m.entryPoints.join(", ") || "none"}`);
   return lines.join("\n");
 }
 
 function architectureMap(structure: StructureResult): string {
-  const lines = ["# Architecture map", "", "Module dependencies, from each module's own relative/aliased imports (pass 2):", ""];
-  for (const [mod, deps] of Object.entries(structure.dependencyGraph)) lines.push(`- ${mod} → ${deps.length ? deps.join(", ") : "(no internal dependencies found)"}`);
+  const lines = ["# Architecture map", "", "What each module uses, read from imports and manifests, with the first place that shows it.", ""];
+  for (const m of structure.modules) lines.push(`- [[modules/${moduleId(m)}]] → ${m.dependsOn.map((d) => (typeof d === "string" ? d : `[[modules/${d.module}]] (${d.evidence.file}:${d.evidence.line})`)).join(", ") || "(no internal dependencies found)"}`);
+  // r43 FR-013: how the modules were found, and what the map does not show.
+  const declared = structure.modules.filter((m) => m.declaredBy !== undefined && m.declaredBy !== "folder").length, byFolder = structure.modules.filter((m) => m.declaredBy === "folder").length;
+  if (declared + byFolder > 0) lines.push("", "## How the modules were found", "", `- Declared by a manifest: ${declared}`, `- Folders under a source root: ${byFolder}`);
+  const missing = Object.entries(structure.notParsed ?? {}), names = structure.unresolved ?? [], unread = structure.unreadable ?? [], out = structure.leftOut ?? [];
+  if (structure.unresolved) lines.push("", "## What this map does not show", "", `- Files with code that were not parsed: ${missing.map(([l, n]) => `${l} ${n}`).join(", ") || "none"}`, `- Names that could not be resolved: ${names.length}`, ...names.slice(0, 20).map((u) => `  - ${u.file}:${u.line} \`${u.name}\`: ${u.why}`), ...(names.length > 20 ? [`  - and ${names.length - 20} more, in the raw fact \`structure\``] : []), ...unread.slice(0, 20).map((u) => `- Could not be read: ${u.file}: ${u.why}`), ...(unread.length > 20 ? [`- and ${unread.length - 20} more files that could not be read`] : []), ...out.map((o) => `- Left out: ${o.path} (${o.why})`), "- Not visible to this scan: names built at run time, code made by Rust macros, C# names written in full without `using`, and conditions in build files.");
   return lines.join("\n");
 }
 
@@ -97,7 +104,10 @@ function historyAndEvolutionPage(repository: RepositoryResult): string {
   const topChurn = Object.entries(repository.churn).sort((a, b) => b[1] - a[1]).slice(0, 20);
   const lines = [
     "# History and evolution", "",
+    ...(repository.failed === undefined ? [] : [`**The history could not be read:** ${repository.failed}. The lists below are empty for that reason.`, ""]),
     `Detailed history since ${repository.historyWindow.detailedSinceISO} (${repository.historyWindow.years} year(s)); older history summarised per module below.`, "",
+    ...(repository.period ? [`Commits read in detail: ${repository.period.commits}${repository.period.from ? `, from ${repository.period.from} to ${repository.period.to}` : ""}.${repository.period.shallow ? " This copy has only a part of the history (a shallow clone), so older changes are missing." : ""}`, ""] : []),
+    ...(repository.bulkCommits ? [`${repository.bulkCommits} commit(s) with more than 50 files count as changes, but not as files that change together.`, ""] : []),
     `Tags: ${repository.tags.join(", ") || "none"}`, `Branches: ${repository.branches.join(", ") || "none"}`, "",
     "## Highest-churn files (detailed window)", "", ...topChurn.map(([f, n]) => `- ${f}: ${n} commit(s)`), "",
     "## Files that frequently change together", "", ...repository.coChange.slice(0, 20).map((p) => `- ${p.files[0]} ↔ ${p.files[1]} (${p.count} shared commits)`), "",
@@ -117,7 +127,7 @@ function ownershipPage(repository: RepositoryResult): string {
 
 function hotSpotsAndRisksPage(repository: RepositoryResult): string {
   const topChurn = Object.entries(repository.churn).sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const lines = ["# Hot spots and risks", "", "High-churn files in the detailed history window (a signal, not a verdict):", "", ...topChurn.map(([f, n]) => `- ${f}: ${n} commit(s)`), "", "See also [[profile]] for secrets-like and frequently-fixed findings from the codebase profile."];
+  const lines = ["# Hot spots and risks", "", "High-churn files in the detailed history window (a signal, not a verdict):", "", ...(repository.failed === undefined ? [] : [`**The history could not be read:** ${repository.failed}.`, ""]), ...topChurn.map(([f, n]) => `- ${f}: ${n} commit(s)`), "", "See also [[profile]] for secrets-like and frequently-fixed findings from the codebase profile."];
   return lines.join("\n");
 }
 
@@ -150,6 +160,7 @@ function scanReportPage(report: ScanReport, dateISO: string): string {
     `# Scan report ${dateISO}`, "",
     `Read: ${report.read.length} file(s).`,
     `Skipped: ${report.skipped.length} file(s).`, ...Object.entries(report.skipped.reduce<Record<string, number>>((acc, s) => ({ ...acc, [s.reason]: (acc[s.reason] ?? 0) + 1 }), {})).map(([reason, n]) => `  - ${reason}: ${n}`),
+    ...(report.uncommitted && report.uncommitted.changed + report.uncommitted.untracked > 0 ? [`Not committed, so not read: ${report.uncommitted.changed} changed and ${report.uncommitted.untracked} new file(s).`] : []),
     `Not understood: ${report.notUnderstood.length ? report.notUnderstood.join(", ") : "nothing yet — pass 5 has not run"}`,
     `Duration: ${report.durationMs}ms`,
     `Models used: ${report.modelsUsed.length ? report.modelsUsed.join(", ") : "none (structural passes only)"}`,
@@ -183,6 +194,7 @@ export function runSynthesis(i: SynthesisInput): SynthesisResult {
       ...i.inventory.files.filter((f) => f.vendored).map((f) => ({ path: f.relPath, reason: "vendored" as const })),
       ...i.inventory.files.filter((f) => f.binary).map((f) => ({ path: f.relPath, reason: "binary" as const })),
     ],
+    uncommitted: i.inventory.uncommitted,
     notUnderstood: i.understanding.filter((u) => u.status === "failed").map((u) => u.module),
     durationMs: Date.now() - i.startedAt,
     modelsUsed: i.understanding.some((u) => u.status === "completed") && i.model ? [i.model] : [],

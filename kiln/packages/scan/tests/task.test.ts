@@ -2,9 +2,6 @@
 // real subprocess against a real fixture repo deep enough in history that its structural passes take enough
 // wall time to interrupt mid-run, SIGKILLed partway through, and resumed — it must finish with every pass run
 // exactly once, never re-running a pass already committed, and never duplicating the `kiln.scan` task itself.
-// Timing found by direct experiment against this exact fixture shape (80 commits): a full run takes ~700ms: a
-// 500ms kill lands reliably somewhere between "repository" and "reconciliation", well past both process
-// startup and the task's own creation — never so early that `kiln scan status` still reports `started: false`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -47,7 +44,11 @@ async function statusOf(storeDir: string): Promise<{ started: boolean; status?: 
 test("kiln scan start, killed mid-run, resumes and finishes with every pass run exactly once, never duplicating the task (SC-002)", () => withFixture(async (repoPath, storeDir, vaultPath, configDir) => {
   mkdirSync(storeDir, { recursive: true });
   const proc = startScan(repoPath, storeDir, vaultPath, configDir);
-  await new Promise((r) => setTimeout(r, 500));
+  // r43: killed as soon as the task exists. A fixed 500 ms was before that on a slower day.
+  for (let i = 0; i < 2000; i++) {
+    if ((await withReader(storeDir, (r) => r.tasks({ kind: "kiln.scan" })).catch(() => [])).length > 0) break;
+    await new Promise((r) => setTimeout(r, 5));
+  }
   proc.kill("SIGKILL");
   await new Promise<void>((resolve) => proc.once("exit", () => resolve()));
 

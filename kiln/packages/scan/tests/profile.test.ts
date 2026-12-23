@@ -44,6 +44,8 @@ test("buildProfile excludes .gitignore'd paths from its own file walk (FR-020 gr
 
 test("a secrets-like finding reports only its location, never the matched text (FR-002, SC-004)", () => withRepo(async (repoPath) => {
   writeFileSync(join(repoPath, "src", "config.ts"), `export const token = "${"a".repeat(40)}";\n`);
+  execFileSync("git", ["add", "-A"], { cwd: repoPath });
+  execFileSync("git", ["commit", "-q", "-m", "config"], { cwd: repoPath }); // r43: only what is committed is read
   const profile = await buildProfile(repoPath);
   const found = profile.risks.find((r) => r.kind === "secrets-like");
   assert.ok(found, "expected a secrets-like risk finding");

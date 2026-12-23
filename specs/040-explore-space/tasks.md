@@ -17,31 +17,31 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `node tests/run.ts --new-only` in parallel parts and `npm run check` on the untouched branch. Record every failure by test name in `specs/040-explore-space/notes.md`, and name what differs from r59's baseline.
+- [X] T001 Run `node tests/run.ts --new-only` in parallel parts and `npm run check` on the untouched branch. Record every failure by test name in `specs/040-explore-space/notes.md`, and name what differs from r59's baseline.
 
 ## Phase 2: Foundational (blocks every story)
 
 ### The scan's repairs (R1). Factories gain from these too.
 
-- [ ] T002 Tests, then `packages/scan/src/git.ts`: output of any size; a failure is returned with its reason, never as an empty result; optional locks, on-demand downloads and prompts off. Callers in `profile.ts`, `repository.ts` and `task.ts` report the reason. A test repository with more than 1 MiB of log shows its full history.
-- [ ] T003 Tests, then `packages/scan/src/source.ts` (new), `walk.ts`, `inventory.ts`, `structure.ts`, `profile.ts`, `build-ci.ts` and `reconciliation.ts`: list and read files at a commit, not from disk. Unsaved and untracked files are never read, and their number is reported (FR-004). A scan keeps the commit it started with, also after a restart (depends on T002).
-- [ ] T004 [P] Tests, then `packages/scan/src/repository.ts`: commits with more than 50 files count as changes but form no pairs, and their number is stated; the period read and a shallow history are stated.
-- [ ] T005 [P] Tests, then `packages/scan/src/secrets.ts` (new), used in `workspace.ts` and `pages.ts`: values become `[secret withheld]`, the location stays (FR-041, R12).
-- [ ] T006 Tests, then `kiln.config/agents/codebase-understanding.md`, its default for new factories in `packages/server/src/setup/`, and `packages/scan/src/task.ts`: the model gives no label. Its text is *inferred*, and lists made by KILN are *measured* (FR-021, R9). A reply that still claims a label changes nothing (SC-007).
-- [ ] T007 Tests, then `packages/scan/src/pages.ts`: drift by cited passage, and for module pages by the module's files (FR-028, R11). Pages from an earlier scan keep the old rule.
-- [ ] T008 [P] Tests, then `packages/durable/src/tasks/baseline.ts`: output of any size, a time limit for each run (reported as such, not as *failing*), and an optional list of environment variables. Factories keep their environment as it is today.
+- [X] T002 Tests, then `packages/scan/src/git.ts`: output of any size; a failure is returned with its reason, never as an empty result; optional locks, on-demand downloads and prompts off. Callers in `profile.ts`, `repository.ts` and `task.ts` report the reason. A test repository with more than 1 MiB of log shows its full history.
+- [X] T003 Tests, then `packages/scan/src/source.ts` (new), `walk.ts`, `inventory.ts`, `structure.ts`, `profile.ts`, `build-ci.ts` and `reconciliation.ts`: list and read files at a commit, not from disk. Unsaved and untracked files are never read, and their number is reported (FR-004). A scan keeps the commit it started with, also after a restart (depends on T002).
+- [X] T004 [P] Tests, then `packages/scan/src/repository.ts`: commits with more than 50 files count as changes but form no pairs, and their number is stated; the period read and a shallow history are stated.
+- [X] T005 [P] Tests, then `packages/scan/src/secrets.ts` (new), used in `workspace.ts` and `pages.ts`: values become `[secret withheld]`, the location stays (FR-041, R12).
+- [X] T006 Tests, then `kiln.config/agents/codebase-understanding.md`, its default for new factories in `packages/server/src/setup/`, and `packages/scan/src/task.ts`: the model gives no label. Its text is *inferred*, and lists made by KILN are *measured* (FR-021, R9). A reply that still claims a label changes nothing (SC-007).
+- [X] T007 Tests, then `packages/scan/src/pages.ts`: drift by cited passage, and for module pages by the module's files (FR-028, R11). Pages from an earlier scan keep the old rule.
+- [X] T008 [P] Tests, then `packages/durable/src/tasks/baseline.ts`: output of any size, a time limit for each run (reported as such, not as *failing*), and an optional list of environment variables. Factories keep their environment as it is today.
 
 ### Six languages (R3)
 
-- [ ] T009 `packages/scan/src/lang/reader.ts` and `index.ts` (new) with tests: the `LanguageReader` interface of the contract, choice by file type, blanked comments and strings, and counts of files not parsed and names not resolved. A reader that fails on a file never stops the scan (depends on T003).
-- [ ] T010 [P] `packages/scan/src/lang/manifests.ts` (new) with tests: declared packages with file and line from `package.json`, `pyproject.toml`, `setup.cfg`, `setup.py`, `Cargo.toml`, `.csproj`, `.sln`, `go.mod` and `go.work`. A part it cannot read is reported.
-- [ ] T011 [P] Prepared repositories in `packages/scan/tests/fixtures/languages/`: one for each of the six languages and one mixed, each with a hand-written list of modules, dependencies, definitions, entry points and names that cannot be resolved.
-- [ ] T012 [P] Tests, then `packages/scan/src/lang/javascript.ts`: TypeScript and JavaScript with workspaces, `#` imports, `tsconfig` paths, `import()`, `require` and `export … from`. What today's scan finds is still found (depends on T009–T011).
-- [ ] T013 [P] Tests, then `packages/scan/src/lang/python.ts`: absolute and relative imports, `src/` layouts, imports inside functions. A comparison with Python's `ast` over a large real codebase, where Python is installed (depends on T009–T011).
-- [ ] T014 [P] Tests, then `packages/scan/src/lang/rust.ts`: grouped `use`, `mod`, `crate::` and `super::`, workspace members, path dependencies. A comparison with `cargo metadata`, where installed (depends on T009–T011).
-- [ ] T015 [P] Tests, then `packages/scan/src/lang/go.ts`: import blocks, module path and folder, `replace`, `go.work`, and `cmd/`, `internal/` and `pkg/` opened one level further. A comparison with `go list`, where installed (depends on T009–T011).
-- [ ] T016 [P] Tests, then `packages/scan/src/lang/csharp.ts`: `ProjectReference`, `using` matched to declared namespaces, `global using`. A namespace declared by several projects is *not resolved* (depends on T009–T011).
-- [ ] T017 `packages/scan/src/structure.ts` with tests: modules by declared package, else by folder, with the rule stated (FR-013); every dependency with its file and line; safe and unique page names; the `definitions` fact; third-party packages from all six languages. Facts from an earlier scan still read (SC-003, data-model §2; depends on T012–T016).
+- [X] T009 `packages/scan/src/lang/reader.ts` and `index.ts` (new) with tests: the `LanguageReader` interface of the contract, choice by file type, blanked comments and strings, and counts of files not parsed and names not resolved. A reader that fails on a file never stops the scan (depends on T003).
+- [X] T010 [P] `packages/scan/src/lang/manifests.ts` (new) with tests: declared packages with file and line from `package.json`, `pyproject.toml`, `setup.cfg`, `setup.py`, `Cargo.toml`, `.csproj`, `.sln`, `go.mod` and `go.work`. A part it cannot read is reported.
+- [X] T011 [P] Prepared repositories in `packages/scan/tests/fixtures/languages/`: one for each of the six languages and one mixed, each with a hand-written list of modules, dependencies, definitions, entry points and names that cannot be resolved.
+- [X] T012 [P] Tests, then `packages/scan/src/lang/javascript.ts`: TypeScript and JavaScript with workspaces, `#` imports, `tsconfig` paths, `import()`, `require` and `export … from`. What today's scan finds is still found (depends on T009–T011).
+- [X] T013 [P] Tests, then `packages/scan/src/lang/python.ts`: absolute and relative imports, `src/` layouts, imports inside functions. A comparison with Python's `ast` over a large real codebase, where Python is installed (depends on T009–T011).
+- [X] T014 [P] Tests, then `packages/scan/src/lang/rust.ts`: grouped `use`, `mod`, `crate::` and `super::`, workspace members, path dependencies. A comparison with `cargo metadata`, where installed (depends on T009–T011).
+- [X] T015 [P] Tests, then `packages/scan/src/lang/go.ts`: import blocks, module path and folder, `replace`, `go.work`, and `cmd/`, `internal/` and `pkg/` opened one level further. A comparison with `go list`, where installed (depends on T009–T011).
+- [X] T016 [P] Tests, then `packages/scan/src/lang/csharp.ts`: `ProjectReference`, `using` matched to declared namespaces, `global using`. A namespace declared by several projects is *not resolved* (depends on T009–T011).
+- [X] T017 `packages/scan/src/structure.ts` with tests: modules by declared package, else by folder, with the rule stated (FR-013); every dependency with its file and line; safe and unique page names; the `definitions` fact; third-party packages from all six languages. Facts from an earlier scan still read (SC-003, data-model §2; depends on T012–T016).
 
 **Checkpoint**: a scan of each prepared repository matches its hand-written list, and existing factories scan as before or better.
 

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { onDisk } from "#scan/source.ts";
 import { runBuildCi } from "#scan/build-ci.ts";
 import type { ModuleStructure } from "#scan/structure.ts";
 
@@ -21,7 +22,7 @@ function withRepo(run: (repoPath: string) => Promise<void>): Promise<void> {
 
 test("runBuildCi inventories build/test/CI commands and counts each module's own test files, without ever executing anything (FR-023)", () => withRepo(async (repoPath) => {
   const modules: ModuleStructure[] = [{ name: "src", files: ["src/index.ts", "src/index.test.ts"], entryPoints: ["src/index.ts"], dependsOn: [] }];
-  const result = await runBuildCi(repoPath, modules);
+  const result = await runBuildCi(onDisk(repoPath), modules);
   assert.ok(result.buildCommands.some((c) => c.includes("tsc")));
   assert.ok(result.testCommands.some((c) => c.includes("node --test")));
   assert.ok(result.ciConfig.some((c) => c.includes("ci.yml")));

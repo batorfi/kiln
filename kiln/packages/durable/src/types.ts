@@ -378,7 +378,8 @@ export interface RoadmapRowDocData {
  * < runsTotal`, `"passing"` iff `runsFailed === 0`. */
 export interface BaselineTestEntry {
   name: string;
-  status: "passing" | "failing" | "flaky";
+  /** r43: `timed-out` when a run did not end in time; `runsTotal` is then the runs begun. */
+  status: "passing" | "failing" | "flaky" | "timed-out";
   runsFailed: number;
   runsTotal: number;
 }

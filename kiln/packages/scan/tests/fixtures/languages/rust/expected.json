@@ -1,0 +1,50 @@
+{
+ "modules": {
+  "shop-orders": {
+   "root": "crates/orders",
+   "declaredBy": "crates/orders/Cargo.toml",
+   "entryPoints": [
+    "crates/orders/src/main.rs"
+   ]
+  },
+  "shop-pricing": {
+   "root": "crates/pricing",
+   "declaredBy": "crates/pricing/Cargo.toml",
+   "entryPoints": [
+    "crates/pricing/src/lib.rs"
+   ]
+  },
+  "shop-stock": {
+   "root": "crates/stock",
+   "declaredBy": "crates/stock/Cargo.toml",
+   "entryPoints": [
+    "crates/stock/src/lib.rs"
+   ]
+  },
+  "shop-reports": {
+   "root": "crates/reports",
+   "declaredBy": "crates/reports/Cargo.toml",
+   "entryPoints": [
+    "crates/reports/src/lib.rs"
+   ]
+  }
+ },
+ "dependencies": [
+  "shop-orders > shop-pricing @ crates/orders/Cargo.toml:7",
+  "shop-orders > shop-stock @ crates/orders/Cargo.toml:8"
+ ],
+ "unresolved": [
+  "crates/orders/src/checkout.rs:18 crate::gone::away"
+ ],
+ "definitions": [
+  "struct Checkout crates/orders/src/checkout.rs:9-11",
+  "function place_order crates/orders/src/checkout.rs:13-19",
+  "constant LIMIT crates/pricing/src/lib.rs:3-3",
+  "enum Rule crates/pricing/src/rules.rs:3-5",
+  "trait Shelf crates/stock/src/lib.rs:1-3"
+ ],
+ "thirdParty": [
+  "serde 1.0"
+ ],
+ "notParsed": {}
+}

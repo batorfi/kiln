@@ -107,17 +107,23 @@ export function checkRoadmap(v: unknown): string | null {
  * per-module units bind to (resolved by the `cli`-layer caller against `kiln.config/`'s real tree, the SAME
  * port-inversion `role`/`model` on `UnitSpec` already requires — `durable` cannot import `workers`). */
 export interface ScanInput {
+  /** r43: the commit to read, from first to last, also after a restart. Absent in a scan started before r43. */
+  commit?: string;
+  /** r43: folders a person left out. */
+  exclude?: string[];
   repoPath: string;
   vaultPath: string;
   model: string;
 }
 export function checkScan(v: unknown): string | null {
   if (!isObj(v)) return "a scan's input is an object";
-  const extra = only(v, ["repoPath", "vaultPath", "model"]);
+  const extra = only(v, ["repoPath", "vaultPath", "model", "commit", "exclude"]);
   if (extra) return extra;
   if (typeof v.repoPath !== "string" || v.repoPath.trim() === "") return "a scan needs a non-empty repoPath";
   if (typeof v.vaultPath !== "string" || v.vaultPath.trim() === "") return "a scan needs a non-empty vaultPath";
   if (typeof v.model !== "string" || v.model.trim() === "") return "a scan needs a non-empty model (for pass 5's per-module units)";
+  if (v.commit !== undefined && (typeof v.commit !== "string" || !/^[0-9a-f]{40,64}$/.test(v.commit))) return "a scan's commit is a full commit id";
+  if (v.exclude !== undefined && !(Array.isArray(v.exclude) && v.exclude.every((x) => typeof x === "string"))) return "a scan's exclude is a list of paths";
   return null;
 }
 export const asJson = (v: unknown): JSON => v as JSON;

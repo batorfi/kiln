@@ -44,13 +44,14 @@ export function baselineRefreshKind(s: Services): TaskKind<BaselineRefreshInput,
             const testsPassing = result.tests.filter((t) => t.status === "passing").length;
             const testsFailing = result.tests.filter((t) => t.status === "failing").length;
             const testsFlaky = result.tests.filter((t) => t.status === "flaky").length;
+            const testsTimedOut = result.tests.filter((t) => t.status === "timed-out").length;
             await appendEvent(tx, {
               type: "baseline.refreshed",
               subject: "factory",
               at: s.now(),
               actor: "system",
               cause: `baseline-refresh:${feature}`,
-              data: { commit: result.commit, testsPassing, testsFailing, testsFlaky },
+              data: { commit: result.commit, testsPassing, testsFailing, testsFlaky, ...(testsTimedOut > 0 ? { testsTimedOut } : {}) },
             });
             return { status: "terminal", outcome: { status: "completed", result: { refreshed: true } } };
           });

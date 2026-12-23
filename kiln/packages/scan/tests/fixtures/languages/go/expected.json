@@ -1,0 +1,58 @@
+{
+ "modules": {
+  "server": {
+   "root": "cmd/server",
+   "declaredBy": "folder",
+   "entryPoints": [
+    "cmd/server/main.go"
+   ]
+  },
+  "sync": {
+   "root": "cmd/sync",
+   "declaredBy": "folder",
+   "entryPoints": [
+    "cmd/sync/main.go"
+   ]
+  },
+  "orders": {
+   "root": "internal/orders",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "stock": {
+   "root": "internal/stock",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "reports": {
+   "root": "internal/reports",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "money": {
+   "root": "pkg/money",
+   "declaredBy": "folder",
+   "entryPoints": []
+  }
+ },
+ "dependencies": [
+  "server > orders @ cmd/server/main.go:7",
+  "server > stock @ cmd/server/main.go:8",
+  "sync > money @ cmd/sync/main.go:3",
+  "orders > money @ internal/orders/orders.go:4"
+ ],
+ "unresolved": [
+  "cmd/server/main.go:9 example.com/shop/internal/missing"
+ ],
+ "definitions": [
+  "constant Limit internal/orders/orders.go:7-7",
+  "struct Service internal/orders/orders.go:10-12",
+  "method Total internal/orders/orders.go:14-16",
+  "function Place internal/orders/orders.go:18-22"
+ ],
+ "thirdParty": [
+  "github.com/go-chi/chi/v5 v5.0.12",
+  "golang.org/x/sync v0.7.0"
+ ],
+ "notParsed": {}
+}

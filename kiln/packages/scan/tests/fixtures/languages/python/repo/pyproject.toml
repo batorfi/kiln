@@ -1,0 +1,9 @@
+[project]
+name = "shop"
+dependencies = [
+  "fastapi>=0.110",
+  "stripe",
+]
+
+[project.scripts]
+shop = "shop.cli:main"

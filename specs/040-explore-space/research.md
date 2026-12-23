@@ -42,7 +42,7 @@ A factory's scan keeps its own checkout, but reads content from the commit too.
 | C# | each `.csproj`, `.sln` | `ProjectReference`; `using` matched to the projects that declare the namespace | `PackageReference` |
 | Go | each `go.mod`, `go.work` | `import` paths: the module's own path plus the folder, local `replace` lines | `go.mod` |
 
-- **One declared package, or none**: its parts are the folders directly under its source root. The map says which rule was used (FR-013). In Go every folder is a package of its own, so `cmd/`, `internal/` and `pkg/` are opened one level further.
+- **One declared package of a language, or none**: its parts are the folders directly under its source root. The same holds for a package that contains other packages, and for one with more than half of the code and more than 50 code files (added while building: KILN has three `package.json` files, and was shown as one box of 1,014 files). The map says which rule was used (FR-013). In Go every folder is a package of its own, so `cmd/`, `internal/` and `pkg/` are opened one level further.
 - **Not resolved**: an import that names something inside the repository but leads nowhere, or a namespace that several projects declare. Counted and listed, never guessed.
 - **Known limits, stated on the map**: names built at run time, Rust macros, C# names written in full without `using`, conditions in build files. Go files for every platform and build tag are read together.
 

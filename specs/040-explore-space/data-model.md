@@ -19,7 +19,7 @@ A repository is recognised by its resolved path and its first commit.
 
 | Fact | New or changed fields |
 |---|---|
-| `structure` | module: `id`, `name`, `root`, `declaredBy` (a file, or `folder`), `language`, `files`, `entryPoints`, `dependsOn[]` of `{module, evidence: {file, line}}`; `unresolved[]` of `{file, line, name, why}`; `notParsed` by language |
+| `structure` | module: `id`, `name`, `root`, `declaredBy` (a file, or `folder`), `language`, `files`, `entryPoints`, `dependsOn[]` of `{module, evidence: {file, line}}`; `unresolved[]` of `{file, line, name, why}`; `notParsed` by language; `unreadable[]` of `{file, why}`; `leftOut[]` of `{path, why}` (data for tests, other people's code) |
 | `definitions` (new) | `{name, kind, file, line, endLine, module}` |
 | `entries` (new) | `{kind: http, job, event or command, name, file, line, handler}` |
 | `repository` | `period` read; `bulkCommits` left out of pairs (more than 50 files) |

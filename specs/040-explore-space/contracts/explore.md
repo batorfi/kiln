@@ -71,12 +71,14 @@ A trace has `steps` in place of `claims`, each also with `does`, `target` and `w
 
 ```ts
 interface LanguageReader {
-  language: string;
+  languages: string[];
   extensions: string[];
-  manifests(files): Package[];                       // declared packages, with file and line
-  read(file, text): { imports: Import[]; definitions: Definition[]; calls: Call[] };
-  resolve(imp, from, index): { module, file? } | { unresolved: string } | { external: string };
+  read(path, text): { imports: Import[]; definitions: Definition[]; calls: Call[]; declares: string[] };
+  resolver(index): Promise<(imp, from) => Resolution[]>;   // made once for a repository
+  isEntry(path, facts): boolean;
 }
+type Resolution = { file } | { folder } | { external } | { local: true } | { unresolved: why };
+readManifests(paths, read): Promise<{ packages, thirdParty, problems }>;   // all languages, with file and line
 ```
 
 Every item carries its line. A reader never throws on a file: one it cannot read is counted as *not parsed*, with the reason.

@@ -40,15 +40,15 @@ import { defineKilnTask, type TaskKind } from "#durable/store.ts";
 import type { ScanInput } from "#durable/tasks/validate.ts";
 import type { JSON, TaskId } from "#durable/types.ts";
 import { runBuildCi, type BuildCiResult } from "./build-ci.ts";
-import { currentCommit } from "./git.ts";
+import { currentCommit, GitFailure } from "./git.ts";
 import { runInventory, type InventoryResult } from "./inventory.ts";
-import { buildModulePage, readRawScanFact, writeRawScanFact, writeScanPage } from "./pages.ts";
+import { buildModulePage, modulePagePath, readRawScanFact, writeRawScanFact, writeScanPage } from "./pages.ts";
 import { runReconciliation, type ProfileCorrectionFact, type ReconciliationResult } from "./reconciliation.ts";
 import { runRepository, type RepositoryResult } from "./repository.ts";
-import { runStructure, type StructureResult } from "./structure.ts";
+import { moduleId, moduleRoot, readStructure, type StructureResult } from "./structure.ts";
 import { runSynthesis } from "./synthesis.ts";
 import type { UnderstandingFact } from "./synthesis.ts";
-import { walkFiles } from "./walk.ts";
+import { withSource, type SourceOptions } from "./source.ts";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { stageModuleWorkspace } from "./workspace.ts";
@@ -65,7 +65,9 @@ export type ScanPassName = (typeof SCAN_PASS_NAMES)[number];
 export const ALL_SCAN_PASS_NAMES = ["inventory", "structure", "repository", "build-ci", "understanding", "reconciliation", "synthesis"] as const;
 export type AllScanPassName = (typeof ALL_SCAN_PASS_NAMES)[number];
 
-export type ScanCheckpoint =
+/** r43 T003: `commit` is fixed by the first phase. A branch that moves on during a scan, or between a stop and a restart, does not change what the scan reads. */
+export type ScanCheckpoint = { commit?: string } & ScanPhase;
+type ScanPhase =
   | { phase: "inventory" }
   | { phase: "structure" }
   | { phase: "repository" }
@@ -83,7 +85,12 @@ export interface ScanResult {
   passesRun: AllScanPassName[];
   modulesWritten: number;
   pagesWritten: string[];
+  /** r43: absent in the result of an earlier scan. */
+  modulePages?: string[];
 }
+/** A scan begun before r43 has no commit in its checkpoint: it goes on as it began. */
+const commitOf = async (task: { input: ScanInput; checkpoint: ScanCheckpoint }): Promise<string> => task.input.commit ?? task.checkpoint.commit ?? currentCommit(task.input.repoPath);
+const sourceOf = (input: ScanInput, commit: string): SourceOptions => ({ commit, exclude: input.exclude });
 
 async function readFact<T>(vaultPath: string, commit: string, slug: string): Promise<T> {
   const text = await readRawScanFact(vaultPath, commit, slug);
@@ -116,7 +123,7 @@ interface UnderstandingOutput {
   operation: "understand";
   module: string;
   pageWritten: string;
-  label: "measured" | "inferred";
+  /** Older role texts ask for a `label`. It is not read: only KILN says that something is measured (r43 T006, FR-021). */
   openQuestions: string[];
 }
 
@@ -128,54 +135,62 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
     phases: {
       inventory: async (task, run) => {
         const { repoPath, vaultPath } = task.input;
-        const commit = await currentCommit(repoPath);
-        const result = await runInventory(repoPath);
+        let commit: string, result: InventoryResult;
+        try {
+          commit = await commitOf(task);
+          result = await withSource(repoPath, sourceOf(task.input, commit), runInventory);
+        } catch (e) {
+          if (!(e instanceof GitFailure)) throw e;
+          await run.commit(() => ({ status: "terminal", outcome: { status: "failed", message: `the repository could not be read: ${e.reason}` } }));
+          return;
+        }
         await writeRawScanFact(vaultPath, commit, "inventory", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "inventory", pagesWritten: [] } });
-          return { status: "running", checkpoint: { phase: "structure" } };
+          return { status: "running", checkpoint: { commit, phase: "structure" } };
         });
       },
       structure: async (task, run) => {
         const { repoPath, vaultPath } = task.input;
-        const commit = await currentCommit(repoPath);
-        const files = await walkFiles(repoPath);
-        const result = await runStructure(repoPath, files);
+        const commit = await commitOf(task);
+        const { structure: result, definitions } = await withSource(repoPath, sourceOf(task.input, commit), (source) => readStructure(source, source.entries));
+        // First: a scan that stops between the two does the phase again, and `structure` is what the next phases wait for.
+        await writeRawScanFact(vaultPath, commit, "definitions", JSON.stringify(definitions));
         await writeRawScanFact(vaultPath, commit, "structure", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "structure", pagesWritten: [] } });
-          return { status: "running", checkpoint: { phase: "repository" } };
+          return { status: "running", checkpoint: { commit, phase: "repository" } };
         });
       },
       repository: async (task, run) => {
         const { repoPath, vaultPath } = task.input;
-        const commit = await currentCommit(repoPath);
+        const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
-        const result = await runRepository(repoPath, structure.modules.map((m) => m.name));
+        const result = await runRepository(repoPath, structure.modules.map((m) => ({ name: moduleId(m), root: moduleRoot(m) })), 2, commit);
         await writeRawScanFact(vaultPath, commit, "repository", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "repository", pagesWritten: [] } });
-          return { status: "running", checkpoint: { phase: "build-ci" } };
+          return { status: "running", checkpoint: { commit, phase: "build-ci" } };
         });
       },
       "build-ci": async (task, run) => {
         const { repoPath, vaultPath } = task.input;
-        const commit = await currentCommit(repoPath);
+        const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
-        const result = await runBuildCi(repoPath, structure.modules);
+        const result = await withSource(repoPath, sourceOf(task.input, commit), (source) => runBuildCi(source, structure.modules));
         await writeRawScanFact(vaultPath, commit, "build-ci", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "build-ci", pagesWritten: [] } });
-          return { status: "running", checkpoint: { phase: "understanding-run", moduleIndex: 0, unitIds: [] } };
+          return { status: "running", checkpoint: { commit, phase: "understanding-run", moduleIndex: 0, unitIds: [] } };
         });
       },
       "understanding-run": async (task, run) => {
         const { repoPath, vaultPath, model } = task.input;
         const { moduleIndex } = task.checkpoint;
-        const commit = await currentCommit(repoPath);
+        const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
         if (moduleIndex >= structure.modules.length) {
-          await run.commit(() => ({ status: "running", checkpoint: { phase: "reconciliation" } }));
+          await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "reconciliation" } }));
           return;
         }
         if (!s.lane || !s.workers) {
@@ -183,27 +198,27 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
           // module is recorded "failed" once, then the scan moves on to its own remaining passes.
           for (let i = moduleIndex; i < structure.modules.length; i++) {
             const m = structure.modules[i]!;
-            const fact: UnderstandingFact = { module: m.name, status: "failed", reason: "no model configured for this scan run (pass 5 needs a lane/workers-wired factory)" };
-            await writeRawScanFact(vaultPath, commit, `understanding-${m.name}`, JSON.stringify(fact));
+            const fact: UnderstandingFact = { module: moduleId(m), status: "failed", reason: "no model configured for this scan run (pass 5 needs a lane/workers-wired factory)" };
+            await writeRawScanFact(vaultPath, commit, `understanding-${moduleId(m)}`, JSON.stringify(fact));
           }
-          await run.commit(() => ({ status: "running", checkpoint: { phase: "reconciliation" } }));
+          await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "reconciliation" } }));
           return;
         }
         const module = structure.modules[moduleIndex]!;
-        const workspace = await stageModuleWorkspace(repoPath, vaultPath, commit, module, structure);
+        const workspace = await withSource(repoPath, sourceOf(task.input, commit), (source) => stageModuleWorkspace(source, vaultPath, module, structure));
         await run.commit(async (tx) => {
-          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: [`module: ${module.name}`] } as unknown as JSON, { kind: "task", taskId: task.id });
+          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: [`module: ${moduleId(module)}`] } as unknown as JSON, { kind: "task", taskId: task.id });
           await appendUnitEvent(tx, s, "unit.queued", { unit: id, label: "codebase-understanding", owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `scan:${task.id}` });
-          return { status: "waiting", checkpoint: { phase: "understanding-collect", moduleIndex, unitIds: [id], workspace }, on: [id] };
+          return { status: "waiting", checkpoint: { commit, phase: "understanding-collect", moduleIndex, unitIds: [id], workspace }, on: [id] };
         });
       },
       "understanding-collect": async (task, run) => {
         const { repoPath, vaultPath } = task.input;
         const { moduleIndex, unitIds, workspace } = task.checkpoint;
-        const commit = await currentCommit(repoPath);
+        const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
         const module = structure.modules[moduleIndex]!;
-        const slug = `understanding-${module.name}`;
+        const slug = `understanding-${moduleId(module)}`;
         // a prior attempt may have already finished this module's own real work and crashed only before
         // advancing the checkpoint (FR-011) — redo nothing in that case, just read back what it already wrote.
         const existing = await readRawScanFact(vaultPath, commit, slug);
@@ -217,13 +232,13 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
             const parsed = finalAnswer<UnderstandingOutput>(outcome!.result);
             const body = await readFile(join(workspace, parsed.pageWritten), "utf8").catch(() => null);
             if (body === null) {
-              fact = { module: module.name, status: "failed", reason: `the understanding unit's own reported page "${parsed.pageWritten}" was never found in its workspace` };
+              fact = { module: moduleId(module), status: "failed", reason: `the understanding unit's own reported page "${parsed.pageWritten}" was never found in its workspace` };
             } else {
-              await writeScanPage(vaultPath, buildModulePage(commit, module, { label: parsed.label, body }));
-              fact = { module: module.name, status: "completed", label: parsed.label, openQuestions: parsed.openQuestions };
+              await writeScanPage(vaultPath, buildModulePage(commit, module, body));
+              fact = { module: moduleId(module), status: "completed", label: "inferred", openQuestions: Array.isArray(parsed.openQuestions) ? parsed.openQuestions.filter((q) => typeof q === "string") : [] };
             }
           } else {
-            fact = { module: module.name, status: "failed", reason: outcome!.status === "failed" ? outcome!.message : (outcome!.reason ?? "aborted") };
+            fact = { module: moduleId(module), status: "failed", reason: outcome!.status === "failed" ? outcome!.message : (outcome!.reason ?? "aborted") };
           }
           await writeRawScanFact(vaultPath, commit, slug, JSON.stringify(fact));
           await rm(workspace, { recursive: true, force: true }).catch(() => {});
@@ -232,13 +247,12 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
           if (fact.status === "completed") {
             await appendEvent(tx, { type: "scan.module-written", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { module: fact.module, label: fact.label } });
           }
-          return { status: "running", checkpoint: { phase: "understanding-run", moduleIndex: moduleIndex + 1, unitIds: [] } };
+          return { status: "running", checkpoint: { commit, phase: "understanding-run", moduleIndex: moduleIndex + 1, unitIds: [] } };
         });
       },
       reconciliation: async (task, run) => {
         const { repoPath, vaultPath } = task.input;
-        const commit = await currentCommit(repoPath);
-        const files = await walkFiles(repoPath);
+        const commit = await commitOf(task);
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
         const buildCi = await readFact<BuildCiResult>(vaultPath, commit, "build-ci");
         // FR-003/Edge Cases: a person's own prior `kiln scan correct` — read back from this SAME store's own
@@ -248,18 +262,18 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         const corrections: ProfileCorrectionFact[] = (await showRecord(s.storeDir))
           .filter((e) => e.type === "codebase.profile-corrected")
           .map((e) => e.data as unknown as ProfileCorrectionFact);
-        const result = await runReconciliation(repoPath, files, buildCi, structure.modules, corrections);
+        const result = await withSource(repoPath, sourceOf(task.input, commit), (source) => runReconciliation(source, source.entries, buildCi, structure.modules, corrections));
         // Not one of data-model.md §3's own four named RawScanFact passes (that list predates this phase being
         // written) — stored the same way regardless, since `synthesis` needs it back durably, same as the rest.
         await writeRawScanFact(vaultPath, commit, "reconciliation", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "reconciliation", pagesWritten: [] } });
-          return { status: "running", checkpoint: { phase: "synthesis" } };
+          return { status: "running", checkpoint: { commit, phase: "synthesis" } };
         });
       },
       synthesis: async (task, run) => {
         const { repoPath, vaultPath, model } = task.input;
-        const commit = await currentCommit(repoPath);
+        const commit = await commitOf(task);
         const [inventory, structure, repository, buildCi, reconciliation] = await Promise.all([
           readFact<InventoryResult>(vaultPath, commit, "inventory"),
           readFact<StructureResult>(vaultPath, commit, "structure"),
@@ -273,7 +287,7 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         // the time this phase runs (every module index between 0 and `structure.modules.length` is visited).
         const understanding: UnderstandingFact[] = [];
         for (const m of structure.modules) {
-          const raw = await readRawScanFact(vaultPath, commit, `understanding-${m.name}`);
+          const raw = await readRawScanFact(vaultPath, commit, `understanding-${moduleId(m)}`);
           if (raw !== undefined) understanding.push(JSON.parse(raw) as UnderstandingFact);
         }
         // `startedAt` here measures only this phase's own work, not the whole scan's wall-clock time since
@@ -286,7 +300,7 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "synthesis", pagesWritten } });
           await appendEvent(tx, { type: "scan.completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { passesRun: [...ALL_SCAN_PASS_NAMES], modulesWritten, durationMs: report.durationMs } });
-          return { status: "terminal", outcome: { status: "completed", result: { commit, passesRun: [...ALL_SCAN_PASS_NAMES], modulesWritten, pagesWritten } } };
+          return { status: "terminal", outcome: { status: "completed", result: { commit, passesRun: [...ALL_SCAN_PASS_NAMES], modulesWritten, pagesWritten, modulePages: understanding.filter((u) => u.status === "completed").map((u) => modulePagePath(u.module)) } } };
         });
       },
     },

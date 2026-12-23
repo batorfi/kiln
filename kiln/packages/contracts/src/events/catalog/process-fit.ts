@@ -19,7 +19,7 @@ export const processFitEntries: CatalogEntry[] = [
   // `durable/src/tasks/baseline-task.ts`, created alongside admission in `durable/src/walk/walk.ts`.
   entry(
     "baseline.refreshed",
-    obj({ commit: nonEmpty, testsPassing: int, testsFailing: int, testsFlaky: int }),
+    obj({ commit: nonEmpty, testsPassing: int, testsFailing: int, testsFlaky: int, testsTimedOut: int }, ["commit", "testsPassing", "testsFailing", "testsFlaky"]), // r43: testsTimedOut, only when there are any
     true,
   ),
   // US3 (FR-023): the Merge gate's own approve opens a real pull request only when a real remote is configured.

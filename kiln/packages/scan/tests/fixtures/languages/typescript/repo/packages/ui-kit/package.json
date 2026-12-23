@@ -1,0 +1,5 @@
+{
+  "name": "@shop/ui-kit",
+  "exports": { "./button": "./dist/button.js" },
+  "imports": { "#theme/*": "./src/theme/*.ts" }
+}

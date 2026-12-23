@@ -1,0 +1,4 @@
+{
+  "name": "storefront",
+  "dependencies": { "@shop/ui-kit": "*", "react": "18.2.0" }
+}

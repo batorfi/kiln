@@ -23,8 +23,8 @@ import type { TaskSummary } from "#durable/types.ts";
 import { buildProfile, recordCorrection, type CodebaseProfile } from "#scan/profile.ts";
 import { checkPageDrift, writeScanPage } from "#scan/pages.ts";
 import { scanKind, ALL_SCAN_PASS_NAMES, type ScanResult } from "#scan/task.ts";
-import { walkFiles } from "#scan/walk.ts";
-import { currentCommit } from "#scan/git.ts";
+import { withSource } from "#scan/source.ts";
+import { currentCommit, GitFailure } from "#scan/git.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers, type RealWorkers } from "./real-workers.ts";
 
@@ -52,6 +52,9 @@ const USAGE = "usage: kiln scan profile --store <dir> --repo-path <path> --vault
 
 function renderProfilePage(profile: CodebaseProfile): string {
   const lines: string[] = ["# Codebase profile", "", "Built by `kiln scan profile` — read-only, correctable; a person's correction always wins.", ""];
+  const left = profile.uncommitted;
+  if (left && left.changed + left.untracked > 0) lines.push(`Not committed, so not read: ${left.changed} changed and ${left.untracked} new file(s).`, "");
+  for (const u of profile.unread ?? []) lines.push(`**Could not be read:** ${u.what}: ${u.reason}.`, "");
   lines.push("## Shape", "", `- Languages: ${profile.shape.languages.join(", ") || "none detected"}`, `- Size: ${profile.shape.sizeLines} lines`, `- Modules: ${profile.shape.modules.join(", ") || "none"}`, `- Entry points: ${profile.shape.entryPoints.join(", ") || "none"}`, `- Generated/vendored: ${profile.shape.generatedOrVendored.length} file(s)`, "");
   lines.push("## Build and test", "", ...profile.buildAndTest.buildCommands.map((c) => `- build: ${c}`), ...profile.buildAndTest.testCommands.map((c) => `- test: ${c}`), ...profile.buildAndTest.ciConfig.map((c) => `- CI: ${c}`), "");
   lines.push("## Conventions", "", `- Formatter: ${profile.conventions.formatter ?? "none found"}`, `- Linter: ${profile.conventions.linter ?? "none found"}`, `- PR template: ${profile.conventions.prTemplate ?? "none found"}`, `- Code owners: ${profile.conventions.codeOwners.length} entries`, "");
@@ -60,6 +63,13 @@ function renderProfilePage(profile: CodebaseProfile): string {
   lines.push("## Risk areas", "", ...profile.risks.map((r) => `- ${r.kind}: ${r.location}`), "");
   lines.push("## Corrections", "", ...(profile.corrections.length ? profile.corrections.map((c) => `- ${c.field} → "${c.correctedValue}" (by ${c.by}, ${c.at})`) : ["none yet"]), "");
   return lines.join("\n");
+}
+
+/** A repository that git cannot read is said to be so, in one line. */
+function unreadable(e: unknown): null {
+  if (!(e instanceof GitFailure)) throw e;
+  console.error(`the repository could not be read: ${e.reason}`);
+  return null;
 }
 
 async function profileCommand(args: string[]): Promise<number> {
@@ -74,7 +84,9 @@ async function profileCommand(args: string[]): Promise<number> {
     console.error(`${bad}\n${USAGE}`);
     return 2;
   }
-  let profile = await buildProfile(f["repo-path"]);
+  const read = await buildProfile(f["repo-path"]).catch(unreadable);
+  if (read === null) return 1;
+  let profile = read;
   // FR-003: every prior correction still wins over this fresh read — replayed from the record, never cached
   // in a way that could drift from what was actually committed.
   const priorCorrections = (await showRecord(f.store)).filter((e) => e.type === "codebase.profile-corrected");
@@ -82,7 +94,7 @@ async function profileCommand(args: string[]): Promise<number> {
     const data = e.data as { field: string; value: string; by: string };
     profile = recordCorrection(profile, data.field, data.value, data.by);
   }
-  await writeScanPage(f["vault-path"], { relativePath: "pages/codebase/profile.md", citedCommit: "HEAD", label: "measured", body: renderProfilePage(profile) });
+  await writeScanPage(f["vault-path"], { relativePath: "pages/codebase/profile.md", citedCommit: profile.commit ?? "HEAD", label: "measured", body: renderProfilePage(profile) });
   const writer = await openAdminWriter(f.store);
   let outcome;
   try {
@@ -147,8 +159,7 @@ async function correctCommand(args: string[]): Promise<number> {
  * knowable yet at estimate time — a model absent there still runs the pass, recording every module honestly as
  * "not understood" rather than skipping it. */
 async function estimateScan(repoPath: string): Promise<{ scope: string; passes: AllScanPassNamesLiteral; estimateMs: number; fileCount: number }> {
-  const files = await walkFiles(repoPath);
-  const fileCount = files.filter((f) => !f.isDir).length;
+  const fileCount = await withSource(repoPath, {}, async (s) => s.files.length);
   const estimateMs = 2000 + fileCount * 15;
   return { scope: "whole-repository", passes: [...ALL_SCAN_PASS_NAMES], estimateMs, fileCount };
 }
@@ -167,7 +178,8 @@ async function startCommand(args: string[]): Promise<number> {
     console.error(`${bad}\n${USAGE}`);
     return 2;
   }
-  const estimate = await estimateScan(f["repo-path"]);
+  const estimate = await estimateScan(f["repo-path"]).catch(unreadable);
+  if (estimate === null) return 1;
   const writer = await openAdminWriter(f.store);
   try {
     const outcome = await writer.run(`scan-estimate:${Date.now()}`, "scan.estimate", {}, async (tx) => {
@@ -294,8 +306,8 @@ async function reportCommand(args: string[]): Promise<number> {
   if (f["repo-path"] && f["vault-path"]) {
     const nowCommit = await currentCommit(f["repo-path"]);
     drifted = [];
-    for (const p of result.pagesWritten) {
-      const status = await checkPageDrift(f["vault-path"], p, nowCommit);
+    for (const p of [...result.pagesWritten, ...(result.modulePages ?? [])]) {
+      const status = await checkPageDrift(f["vault-path"], p, nowCommit, f["repo-path"]);
       if (status?.drifted) drifted.push(p);
     }
   }

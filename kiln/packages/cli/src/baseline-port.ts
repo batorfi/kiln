@@ -11,13 +11,14 @@
 // actually needs) is wired for real; the other three stay honestly empty rather than faked, left for whoever
 // next gives `scan` a standalone risk-finding entry point.
 import type { BaselineApi } from "#durable/types.ts";
-import { buildBuildAndTest } from "#scan/profile.ts";
+import { buildBuildAndTest, runnable } from "#scan/profile.ts";
+import { onDisk } from "#scan/source.ts";
 
 export function makeRealBaselinePort(repoPath: string): BaselineApi {
   return {
     inventory: async () => {
-      const { testCommands } = await buildBuildAndTest(repoPath);
-      return { repoPath, testCommands, buildWarnings: [], lintFindings: [], untestedAreas: [] };
+      const { testCommands } = await buildBuildAndTest(onDisk(repoPath)); // they run in this folder, so its own files decide
+      return { repoPath, testCommands: testCommands.map(runnable), buildWarnings: [], lintFindings: [], untestedAreas: [] };
     },
   };
 }

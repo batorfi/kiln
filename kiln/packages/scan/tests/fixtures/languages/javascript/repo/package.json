@@ -1,0 +1,5 @@
+{
+  "name": "tools",
+  "bin": { "tools": "./src/cli.js" },
+  "dependencies": { "left-pad": "1.0.0" }
+}

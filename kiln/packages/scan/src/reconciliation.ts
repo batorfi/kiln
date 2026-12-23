@@ -1,11 +1,10 @@
 // Pass 6 — Reconciliation (r30, BROWN-11, spec.md FR-024): checks existing docs, ADRs, Spec Kit specs, and
 // agent instruction files against what passes 1-4 actually found, recording a lint-style contradiction — both
 // sides shown — wherever they disagree, never silently preferring one side. No model, no network.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { BuildCiResult } from "./build-ci.ts";
 import { buildExistingGuidance } from "./profile.ts";
-import type { ModuleStructure } from "./structure.ts";
+import type { Reader } from "./source.ts";
+import { moduleId, moduleRoot, type ModuleStructure } from "./structure.ts";
 import type { WalkEntry } from "./walk.ts";
 
 export interface Contradiction {
@@ -40,14 +39,15 @@ const MODULE_MENTION_RE = /\b(?:packages|modules)\/([\w-]+)\b/g;
  * (never a fabricated disagreement). The person's correction itself is never changed here — FR-003's own
  * "stays in force" is `profile.ts`/`scan-commands.ts`'s own job (the profile page always replays every
  * correction on top of a fresh read); this is only the honest, visible record that the two disagree. */
-export async function runReconciliation(repoPath: string, files: WalkEntry[], buildCi: BuildCiResult, modules: ModuleStructure[], corrections: ProfileCorrectionFact[] = []): Promise<ReconciliationResult> {
-  const guidance = await buildExistingGuidance(repoPath, files);
+export async function runReconciliation(source: Reader, files: WalkEntry[], buildCi: BuildCiResult, modules: ModuleStructure[], corrections: ProfileCorrectionFact[] = []): Promise<ReconciliationResult> {
+  const guidance = await buildExistingGuidance(files);
   const realScriptNames = new Set([...buildCi.buildCommands, ...buildCi.testCommands].map((c) => c.match(/npm run ([\w:-]+)/)?.[1]).filter((n): n is string => Boolean(n)));
-  const realModuleNames = new Set(modules.map((m) => m.name));
+  // r43 T017: a module may be deep in the repository, and a text may name it by its page, its package or a folder above it. None of these is a contradiction.
+  const realModuleNames = new Set(modules.flatMap((m) => [moduleId(m), m.name, ...moduleRoot(m).split("/")]));
   const contradictions: Contradiction[] = [];
 
   for (const doc of guidance) {
-    const text = await readFile(join(repoPath, doc.path), "utf8").catch(() => "");
+    const text = (await source.text(doc.path)) ?? "";
     for (const m of text.matchAll(SCRIPT_MENTION_RE)) {
       const name = m[1];
       if (!realScriptNames.has(name)) {
@@ -57,14 +57,14 @@ export async function runReconciliation(repoPath: string, files: WalkEntry[], bu
     for (const m of text.matchAll(MODULE_MENTION_RE)) {
       const name = m[1];
       if (!realModuleNames.has(name)) {
-        contradictions.push({ source: doc.path, docClaim: `mentions module "${name}"`, actualFinding: `pass 2 found no top-level module named "${name}"` });
+        contradictions.push({ source: doc.path, docClaim: `mentions module "${name}"`, actualFinding: `pass 2 found no module named "${name}"` });
       }
     }
   }
 
   for (const correction of corrections) {
     if (correction.field === "shape.modules" && !realModuleNames.has(correction.value)) {
-      contradictions.push({ source: `person's correction (by ${correction.by})`, docClaim: `shape.modules corrected to "${correction.value}"`, actualFinding: `pass 2 found no top-level module named "${correction.value}"` });
+      contradictions.push({ source: `person's correction (by ${correction.by})`, docClaim: `shape.modules corrected to "${correction.value}"`, actualFinding: `pass 2 found no module named "${correction.value}"` });
     }
     if ((correction.field === "buildAndTest.buildCommands" || correction.field === "buildAndTest.testCommands") && !realScriptNames.has(correction.value)) {
       contradictions.push({ source: `person's correction (by ${correction.by})`, docClaim: `${correction.field} corrected to "${correction.value}"`, actualFinding: `pass 4 found no script named "${correction.value}" in package.json` });
