@@ -13,7 +13,7 @@ description: "Task list for the explore space (r43)"
 - **[P]**: can run in parallel (different files, no unfinished dependency)
 - **[Story]**: US1–US4
 
-Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config/`. Tests are included because the spec's success criteria are proven by them. They are written first and must fail first. There is no browser screen in this row.
+Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config/`. Tests are included because the spec's success criteria are proven by them. They are written first and must fail first. There is no browser screen in this row. The screens in `design/` are a study for a later row; only the terminal form (`design/9-terminal.html`) is built here.
 
 ## Phase 1: Setup
 

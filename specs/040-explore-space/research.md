@@ -48,7 +48,7 @@ A factory's scan keeps its own checkout, but reads content from the commit too.
 
 **Why no parser library**: `DEPENDENCIES.md` asks each one to earn its place. `tree-sitter` would add a runtime and six grammars, for a job that needs imports and declarations rather than whole syntax trees. The interface allows a change later.
 
-**Proof**: beside hand-made repositories, the lexers are compared with the languages' own tools where these are installed: Python's `ast` module, `cargo metadata` and `go list`. .NET and Go are not on this machine, so C# and Go rest on hand-made cases and one public repository each. Go is the easiest of the six: an import path names its folder exactly.
+**Proof**: beside hand-made repositories, the lexers are compared with the languages' own tools where these are installed: Python's `ast` module, `cargo metadata` and `go list`. All are on this machine (Go and .NET since 2026-12-23). C# has no such ready list, so its project references are compared with `dotnet list reference`, and its namespaces rest on hand-made cases. C# and Go are also tried on one public repository each. Go is the easiest of the six: an import path names its folder exactly.
 
 ## R4. Complexity
 

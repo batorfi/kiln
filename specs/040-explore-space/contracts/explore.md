@@ -57,7 +57,7 @@ Not looked at: 212 files in Java (not parsed). Commit 1abf3d1. Private to you: k
 }
 ```
 
-A trace has `steps` in place of `claims`, each also with `does`, `target` and `why`.
+A trace has `steps` in place of `claims`, each also with `does`, `target` and `why`. The description of a step is always the model's, so *inferred*. What can be *measured* is the call that leads to it, and KILN writes that line itself.
 
 | KILN does | Because |
 |---|---|

@@ -24,7 +24,7 @@ A person opens a space on a repository, sees how the code is built, and asks abo
 
 **Testing**: `node:test` with prepared repositories in six languages and a scripted model. Lexers are compared with Python's `ast`, `cargo metadata` and `go list` where installed. A fingerprint of the repository is taken around every operation. Kill-point tests. A live run with a real local model is part of the row.
 
-**Target Platform**: The command line, and the knowledge base in an ordinary editor. No browser screen.
+**Target Platform**: The command line, and the knowledge base in an ordinary editor. No browser screen; `design/` holds a study of one for a later row.
 
 **Project Type**: One new package, `explore`. Additions to `scan`, `bench`, `durable`, `lane`, `contracts`, `record`, `server` and `cli`.
 
@@ -105,7 +105,7 @@ A real model answers its first questions as soon as step 4 works, not at the end
 | Risk | Handling |
 |---|---|
 | Our lexers misread real code | Compared with the languages' own tools on large real code; anything unresolved is shown, never guessed |
-| C# and Go cannot be compared here, because their tools are not installed | Hand-made cases and one public repository each; the comparison with `go list` runs wherever Go is installed; the notes say what was not proven |
+| A language's own tools are missing on some machine | The comparisons run where the tools are installed. On this machine all are (Go 1.27.5 and .NET 11.0.101 since 2026-12-23); the notes say what was not proven |
 | Small local models answer badly or quote loosely | KILN picks the first places to read; spacing is ignored when matching; what is not found is not cited; the live run reports the rate |
 | A true quotation under a wrong conclusion | The sentence stays *inferred*, and the answer says what the check proves |
 | Changed module names in existing factories | Only at their next scan; old pages stay readable; a test covers a factory scanned before |
