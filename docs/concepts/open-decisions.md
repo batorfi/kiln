@@ -57,7 +57,7 @@ None of these blocks a `kiln-v1` row. Each is decided at, or measured in, the ro
 | The factory-to-workshop channel and how leases survive a supervisor restart | [web-front-door](./web-front-door.md) §20 | designed in r25 |
 | How many factual question templates before a question falls through to an explain step | [the-director](./the-director.md) §8 Q3 | designed in r18 |
 | Egress policy language; model-family identity for cross-family judging | [web-front-door](./web-front-door.md) §20 · PRD §14.9 | r45 for judge context, r33 in full (`kiln-v1.x`) |
-| Research and spike capacity on shared hosts; switching off keeper suggestions; archived spike retention; importing an Obsidian vault as the notebook | [the-bench](./the-bench.md) §11 · [first-run](./first-run.md) §15 Q3 | r34–r35 (`kiln-v1.x`) |
+| Spike capacity on shared hosts; archived spike retention (research capacity, switching off suggestions and using an Obsidian vault as the notebook were settled by r34) | [the-bench](./the-bench.md) §11 · [first-run](./first-run.md) §15 Q3 | r35 (`kiln-v1.x`) |
 | How a factory's workspace moves; workshop failover; container forms; other Pi Durable storage adapters | [factories-anywhere](./factories-anywhere.md) §13 · PRD §14.8 | r37 (`kiln-v1.x`) |
 | Rehearse required before Contribute, or recommended | [brownfield](./brownfield.md) §15 Q1 | r40 (`kiln-v1.x`) |
 | When a greenfield factory revisits an early decision suggested by evidence | [greenfield](./greenfield.md) §17 Q4 | r41 (`kiln-v1.x`) |

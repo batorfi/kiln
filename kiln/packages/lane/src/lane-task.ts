@@ -41,7 +41,7 @@ export class LaneError extends Error {
 
 interface Waiter {
   step: TaskId;
-  opts: { model?: string; hold?: boolean; signal?: AbortSignal; cause?: string };
+  opts: { model?: string; hold?: boolean; pin?: boolean; signal?: AbortSignal; cause?: string; background?: boolean };
   resolve(lease: Lease): void;
   reject(e: unknown): void;
   cancelled: boolean;
@@ -60,6 +60,8 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
   let started = false;
   const early: Waiter[] = []; // asked before start() finished: ordered by task id when it does
   const queue: Waiter[] = []; // asked after: in the order of asking
+  const background: Waiter[] = []; // r34 (LANE, research.md R3): served only when `queue` is empty and the lane is not held; in the order of asking
+  let held = false; // the document's own `hold`, mirrored: it outlives a release until the next ordinary acquire, and background work waits for that
   let holder: TaskId | null = null; // the owner's own view; the document is the record
   let granting = false;
   const services = (): Services => {
@@ -119,17 +121,29 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
       // behaviour and through `unloads`/`pin`/`budgetBytes` on the document; no new committed event reports it yet.
       await sv.hooks.at("lane.acquire-after-write");
     });
+    held = w.opts.hold === true;
     await sv.hooks.at("lane.acquire-committed");
     return { holder: w.step, since: at };
+  }
+
+  /** The next request to serve: ordinary work first, then background work while the lane is not held. */
+  function next(): Waiter | undefined {
+    for (const line of held ? [queue] : [queue, background]) {
+      while (line.length > 0) {
+        const w = line.shift()!;
+        if (!w.cancelled) return w;
+      }
+    }
+    return undefined;
   }
 
   async function pump(): Promise<void> {
     if (granting) return;
     granting = true;
     try {
-      while (holder === null && queue.length > 0) {
-        const w = queue.shift()!;
-        if (w.cancelled) continue;
+      while (holder === null) {
+        const w = next();
+        if (!w) break;
         try {
           const lease = await grant(w);
           holder = w.step;
@@ -150,6 +164,7 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
       if (made.status === "refused") throw new LaneError(`the lane task could not be created: ${made.reason}${made.detail ? ` (${made.detail})` : ""}`);
       await sv.store.commit(async (tx) => {
         const doc = await tx.doc<LaneDoc>("kiln.lane", "main", seed());
+        held = doc.hold;
         if (!doc.lease) return;
         const lost = doc.lease.holder;
         const correlation = await correlationOfTask(tx, lost);
@@ -157,7 +172,7 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
         await appendEvent(tx, { type: "lane.released", subject: "lane", at: sv.now(), actor: "factory", cause: "restart", correlation, data: { holder: lost, reason: "owner-restart" } });
       });
       started = true;
-      queue.push(...early.splice(0).sort((a, b) => a.step - b.step)); // the resumed steps ask again: deterministic, by task id
+      for (const w of early.splice(0).sort((a, b) => a.step - b.step)) (w.opts.background ? background : queue).push(w); // the resumed steps ask again: deterministic, by task id
       void pump();
     },
 
@@ -170,13 +185,17 @@ export function createLane(opts: { residency?: Residency; budgetBytes?: number }
           w.cancelled = true;
           reject(new LaneError(`task ${step} stopped waiting for the lane`));
         }, { once: true });
-        (started ? queue : early).push(w);
+        (!started ? early : opts.background ? background : queue).push(w);
         if (started) void pump();
       });
     },
 
     holds(step) {
       return holder === step; // r16 T012: the owner's own in-memory view, same source `grant`/`pump` already trust — no wait, no commit
+    },
+
+    contended(step) {
+      return holder === step && queue.some((w) => !w.cancelled);
     },
 
     async release(step) {

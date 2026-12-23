@@ -801,6 +801,54 @@ test("a secret-shaped match in an otherwise-allowed category is withheld, never 
     }
   }));
 
+// r34 (T003, research.md R8.1): `redact: true` used to compute the redacted text and then send the original.
+function redactingConfigDir(): string {
+  const dir = scratchPrivateWorkerConfigDir();
+  const path = join(dir, "factories", "billing.yaml");
+  const text = readFileSync(path, "utf8");
+  const edited = text.replace("{ category: source, locality: private, allow: true }", "{ category: source, locality: private, allow: true, redact: true }");
+  assert.notEqual(edited, text, "the fixture's own rule must be the one edited");
+  writeFileSync(path, edited);
+  return dir;
+}
+const SECRETS = ["sk-FAKE1234567890abcdef", "ghp_FAKE1234567890FAKE1234567890", "hunter2-in-arguments", "sk-INPUTFAKE1234567890"];
+
+test("redact: true sends the request with every secret removed — from inputs, tool results and tool-call arguments — and everything else intact", () =>
+  withWorkspace(async (workspace) => {
+    const dir = redactingConfigDir();
+    try {
+      loadConfigRoster(dir, v2.roster);
+      let sent: Context | undefined;
+      const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, context) => { sent = context; return textReply("done"); } });
+      const checkpoint = { phase: "work" as const, done: 0, results: [], round: 0, toolCalls: [
+        { id: "c0", name: "read-file", arguments: { path: "a.txt" }, replaySafe: true, executed: true as const, result: `keep this line\napi_key: ${SECRETS[0]}\nand this one\nuse ${SECRETS[1]} here`, isError: false, round: 0 },
+        { id: "c1", name: "write-file", arguments: { path: "b.txt", content: `first\npassword: ${SECRETS[2]}\nlast` }, replaySafe: false, executed: true as const, result: "wrote", isError: false, round: 0 },
+      ] };
+      await workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b", factoryId: "billing", checkpoint, inputs: [{ ref: `see ${SECRETS[3]}` }] }, workspace));
+      const wire = JSON.stringify(sent);
+      for (const secret of SECRETS) assert.ok(!wire.includes(secret), `a secret was sent: ${secret}`);
+      for (const kept of ["keep this line", "and this one", "first", "last", "b.txt"]) assert.ok(wire.includes(kept), `lost "${kept}"`);
+      assert.equal(checkpoint.toolCalls[0].result.includes(SECRETS[0]), true, "the local checkpoint is not rewritten");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }));
+
+test("a secret only in a tool call's arguments is withheld when the rule does not redact", () =>
+  withWorkspace(async (workspace) => {
+    const dir = scratchPrivateWorkerConfigDir();
+    try {
+      loadConfigRoster(dir, v2.roster);
+      let calls = 0;
+      const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => { calls++; return textReply("done"); } });
+      const checkpoint = { phase: "work" as const, done: 0, results: [], round: 0, toolCalls: [{ id: "c1", name: "write-file", arguments: { path: "b.txt", content: `x\npassword: ${SECRETS[2]}` }, replaySafe: false, executed: true as const, result: "wrote", isError: false, round: 0 }] };
+      await assert.rejects(() => workers.runTurn(baseInput({ role: "worker", model: "team-vllm-70b", factoryId: "billing", checkpoint }, workspace)), EgressBlockedError);
+      assert.equal(calls, 0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }));
+
 test("a remote-bound judge's own narrower allowlist refusal still fires even when the factory's broader egress.rules would otherwise allow that category", () =>
   withWorkspace(async (workspace) => {
     writeFileSync(join(workspace, "out-of-scope.md"), "should never be read by a remote judge");
@@ -846,4 +894,21 @@ test("a work role's configured fallback fires once on primary failure, retries a
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }));
+
+// ── r34: found with a real local model, which called "read_source" ──
+
+test("in a private session a misspelled tool name is understood or handed back; any other step still ends on it", () =>
+  withWorkspace(async (workspace) => {
+    loadConfigRoster(fileURLToPath(new URL("../../../../kiln.config", import.meta.url)), v2.roster); // the fixture has no researcher
+    const asked: string[] = [];
+    const sources = { call: async (tool: string) => { asked.push(tool); return { content: "text", isError: false }; } };
+    const turn = (name: string, extra: Partial<TurnInput>) => createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply(name, { ref: "code:a" }) }).runTurn(baseInput({ role: "researcher", ...extra }, workspace));
+    const last = (r: TurnResult) => (r.kind === "continue" ? r.checkpoint.toolCalls!.at(-1)! : assert.fail(r.kind));
+    assert.equal(last(await turn("read_source", { sources })).name, "read-source");
+    const unknown = last(await turn("run_command", { sources }));
+    assert.equal(unknown.isError, true);
+    assert.match(unknown.result, /no tool "run_command".*read-source/);
+    assert.deepEqual(asked, ["read-source"], "an unknown name runs nothing");
+    await assert.rejects(turn("read_source", {}), { name: "UnknownToolCallError" });
   }));

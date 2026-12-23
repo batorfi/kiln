@@ -12,6 +12,7 @@ import { withReader } from "#durable/record/tools.ts";
 import { CHOICE_ID_PATTERN, putDecision, putOpenChoice } from "#durable/framing/docs.ts";
 import type { DecisionDocData, DecisionEvidence, OpenChoiceDocData } from "#durable/types.ts";
 import { parseOpenChoices } from "#director/framing-checks.ts";
+import { labelled } from "#knowledge/labels.ts";
 import { commitUnitWork, ensureVault } from "#knowledge/vault.ts";
 import { writeVaultFile } from "#knowledge/vault.ts";
 import { flags, need } from "./cli-flags.ts";
@@ -146,7 +147,7 @@ async function decide(args: string[]): Promise<number> {
   const pagePath = `pages/decision-${decisionId}.md`;
   const page = ["---", "origin: person", "status: decided", `decided-by: ${by}`, `choice: ${choiceId}`, "---", "", `# ${choiceId}: ${f.option}`, "", "## Decision", f.option, "", "## Consequences", f.consequences, "", "## Evidence", ...(parsed.length ? parsed.map((e) => `- ${e.kind}: ${e.text}`) : ["- none recorded"]), ""].join("\n");
   await ensureVault(f["vault-path"]);
-  await writeVaultFile(f["vault-path"], pagePath, page);
+  await writeVaultFile(f["vault-path"], pagePath, labelled(page, "person"));
   await commitUnitWork(f["vault-path"], `decision-${decisionId}`, [pagePath], `decision ${decisionId} recorded`);
 
   const writer = await openAdminWriter(f.store);

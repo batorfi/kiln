@@ -1,5 +1,6 @@
 // The owner's channel protocol (contracts/owner-channel.md): newline-delimited JSON, one request per line, replies matched by id. Domain refusals are RESULTS (`ok: true`), exactly the contract's
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
+import type { PromotionInfo } from "../types.ts";
 import type { CommandOutcome, FeatureMove, FeatureOutcome, GateSpec, GateState, JSON, Key, Move, NeedsOrder, NeedsYouItem, OpenOutcome, Outcome, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
@@ -63,25 +64,29 @@ export type ChannelRequest =
   // r24 (research.md R13): `vault` selects the factory wiki (default, when omitted) or the workshop wiki —
   // the SAME op, never a second, parallel command tree; `kiln wiki findings`/`finding.resolve` carry no
   // `vault` field (findings are shared per factory, not per vault — notes.md).
-  | { id: number; op: "wiki.ingest"; source: string; sourceContent: string; focus?: string; by: string; vault?: "factory" | "workshop" }
+  | { id: number; op: "wiki.ingest"; source: string; sourceContent: string; focus?: string; by: string; vault?: "factory" | "workshop"; promotion?: PromotionInfo }
   | { id: number; op: "wiki.query"; question: string; feature?: string; fileAs?: string; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.lint"; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.findings.list" }
   | { id: number; op: "wiki.finding.resolve"; findingId: string; resolvedBy: string }
   | { id: number; op: "wiki.revert"; ingestUnit: string; by: string; vault?: "factory" | "workshop" }
   // r24 T044 (contracts/drift-and-learnings.md §Learnings.4): always factory → workshop, so no `vault` field.
+  | { id: number; op: "wiki.maturity"; page: string; to: string; checkedAgainst?: string; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.propose-learning"; learningId: string; by: string }
   // r53 (data-model.md §6, research.md R1/R3): the Feed's own two factory-needing ops — every other
   // destination is workshop-direct (no channel op) or reuses `wiki.ingest` as-is.
   | { id: number; op: "feed.sort-pending"; model?: string; workspace: string }
-  | { id: number; op: "feed.gate-evidence"; gateId: string; key: Key; itemId: string; by: string };
+  | { id: number; op: "feed.gate-evidence"; gateId: string; key: Key; itemId: string; by: string }
+  // r34 (research.md R2): private sessions, by identifier ONLY — a question or an answer never travels here.
+  | { id: number; op: "bench.start" | "bench.cancel" | "bench.status"; sessionId: string }
+  | { id: number; op: "bench.about" };
 export type ChannelResult = { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

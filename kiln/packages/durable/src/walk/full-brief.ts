@@ -160,6 +160,14 @@ const gateKeyOfDigest = (gateId: string): string | undefined => /^gate:[^:]+:([^
  * event (never run-scoped — a wiki query/digest is factory-scoped, not run-scoped, data-model.md §2), an
  * honest cost this row accepts (no new index). Read-only, DISPLAY-only evidence (Constitution Article X) —
  * nothing here is ever read by a move, a delegation, or a check (T055). */
+const NO_LABELS = "labels not available";
+/** r34 (FR-063, SC-009): the labels of every knowledge page a brief names. A page's name is always answered, whatever the port does. */
+async function labelsFor(s: Services, pages: (string | null)[]): Promise<Record<string, string>> {
+  const names = [...new Set(pages.filter((p): p is string => typeof p === "string" && p !== ""))];
+  const found: Record<string, string> = (names.length > 0 && (await s.labels?.describe(names).catch(() => undefined))) || {};
+  return Object.fromEntries(names.map((n) => [n, Object.hasOwn(found, n) ? found[n] : NO_LABELS]));
+}
+
 async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   const all = await collect(readRecord(fromReader(s.store)));
   const filed = new Map<string, { page: string }>();
@@ -223,7 +231,9 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   // other optional-port signal here follows.
   const teamNewerVersionExists = admittedAtMs !== undefined && s.team ? ((await s.team.knowledgeUpdatedAfter(admittedAtMs)) ?? false) : false;
 
-  return { queries, storyPage, pages, learnings, workshopNewerVersionExists, teamNewerVersionExists } as unknown as JSON;
+  const pageLabels = await labelsFor(s, [storyPage, ...pages.map((p) => p.page), ...learnings.map((l) => l.page), ...queries.flatMap((q) => [...(Array.isArray(q.citedPages) ? (q.citedPages as string[]) : []), q.filedPage])]);
+
+  return { queries, storyPage, pages, pageLabels, learnings, workshopNewerVersionExists, teamNewerVersionExists } as unknown as JSON;
 }
 
 /**
@@ -323,7 +333,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   }
   if (g.gateKey === "2-architecture") {
     // r29 (GREEN-4/FR-014): every recorded technology decision, current first — what Architecture is measured against.
-    evidence.decisions = (await decisionsForBrief(s)) as unknown as JSON;
+    const decisions = await decisionsForBrief(s);
+    const labels = await labelsFor(s, decisions.map((d) => d.pagePath));
+    evidence.decisions = decisions.map((d) => ({ ...d, labels: labels[d.pagePath] ?? NO_LABELS })) as unknown as JSON;
   }
   // r24 T050 (research.md R11): lifted from "Merge gate only" — a feature's growing knowledge story is
   // visible at ANY of its open gates now, not only its last one.

@@ -174,7 +174,8 @@ export interface LaneApi {
    * `opts.signal` aborts while waiting. `hold` defaults to false; `model` left out keeps the resident one.
    */
   /** `pin` (r16, FR-024): the resident model survives a later `release()`'s unload — for a judge that must not cause its strongest model to be unloaded between judged steps. */
-  acquire(step: TaskId, opts?: { model?: string; hold?: boolean; pin?: boolean; signal?: AbortSignal; cause?: string }): Promise<Lease>;
+  /** `background` (r34, research.md R3): served only when no ordinary step is waiting and the lane is not held; first asked, first served among background requests. */
+  acquire(step: TaskId, opts?: { model?: string; hold?: boolean; pin?: boolean; signal?: AbortSignal; cause?: string; background?: boolean }): Promise<Lease>;
   release(step: TaskId): Promise<void>;
   /**
    * r16 T012: true iff `step` currently holds the lease, synchronously, with no wait and no commit — so a caller
@@ -182,6 +183,8 @@ export interface LaneApi {
    * Optional so an implementation without it is simply never asked (`requestThroughLane` falls back to acquiring).
    */
   holds?(step: TaskId): boolean;
+  /** r34 (research.md R3): true iff `step` holds the lane while ordinary work waits for it — a background holder asks after every reply and gives way. Optional, like `holds`. */
+  contended?(step: TaskId): boolean;
 }
 
 // ── the unit's checkpoint and result (r13; r16 T019 moves these here, unchanged, so the workers port below can name them) ─────────────
@@ -258,6 +261,47 @@ export interface TurnInput {
    * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
    * (already unconditionally populated) here. */
   factoryId?: string;
+  /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
+  brief?: string;
+  /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
+  sources?: SourceReader;
+  /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
+  noFallback?: boolean;
+  /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
+  onUsage?: (usage: TurnUsage) => void;
+}
+/** r34: read access to exactly the material a plan names. Implemented by the bench, called by the workers' read tools. */
+export interface SourceReader {
+  call(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ content: string; isError: boolean }>;
+}
+/** r34 (research.md R2): the bench port, implemented in packages/bench, injected here (durable cannot import bench). A session is named by its identifier and nothing else: its content never crosses this port. */
+/** r34 (research.md R10): what a person promoted from their bench, beside the confirmed text itself. Everything here is shared. */
+export interface PromotionInfo {
+  id: string;
+  origins: string[];
+  /** How the page names where it came from: that a private note exists, and whose. */
+  promotedFrom: string[];
+  restricted?: boolean;
+}
+export interface BenchPort {
+  start(sessionId: string): Promise<BenchReply | BenchRefusal>;
+  cancel(sessionId: string): Promise<BenchReply | BenchRefusal>;
+  status(sessionId: string): Promise<BenchReply | BenchRefusal>;
+  /** What the running factory works with, so the command line plans with the same: its own configuration, repository and knowledge — and the private store it reads. */
+  about(): Promise<BenchAbout | BenchRefusal>;
+}
+export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
+export type BenchReply = { sessionId: string; status: string; stopCode?: string; /** Why it has not started. */ waitingFor?: string };
+export type BenchRefusal = { refused: "invalid-move"; detail: string };
+/** r34: what one model reply cost. `costUsd` is 0 for a local model. */
+export interface TurnUsage {
+  requestedModel: string;
+  servedModel: string;
+  provider: string;
+  locality: "local" | "private" | "remote";
+  tokens: { input: number; output: number };
+  costUsd: number;
+  ms: number;
 }
 /**
  * `"continue"` is declared now but not yet exercised: nothing before T023 gives a turn's checkpoint anywhere to record
@@ -403,6 +447,11 @@ export interface CleanCloneDocData {
 export interface CharterApi {
   charter(): Promise<{ id: string; version: string; text: string } | null>;
   designSystem(): Promise<{ id: string; version: string } | null>;
+}
+// ── the page-labels port (r34, FR-063; implemented in packages/cli from packages/knowledge) ──
+export interface LabelsApi {
+  /** For each page name as it was cited: "human research · exploratory", or "not labelled". Never throws. */
+  describe(pages: string[]): Promise<Record<string, string>>;
 }
 // ── the clean-clone port (r29, research.md R9; implemented in packages/server from packages/workshop's own `clean-clone.ts`) ──
 export interface CleanCloneApi {

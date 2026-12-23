@@ -8,7 +8,8 @@ import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
 import { contentAt, currentCommit, DEFAULT_CODE_ROOT } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
-import { commitsTouching, listUncuratedCommits, listVaultFiles } from "./vault.ts";
+import { readPageLabels } from "#record/config/page-labels.ts";
+import { committedVaultFile, commitsTouching, lastPageCommits, listUncuratedCommits, listVaultFiles } from "./vault.ts";
 
 export interface MechanicalFinding {
   page?: string;
@@ -100,6 +101,20 @@ export async function checkWorkshopCopyEdited(vaultPath: string): Promise<Mechan
     }
   }
   return findings;
+}
+
+/** r34 (FR-064, research.md R11): pages that have had no commit for longer than their maturity allows. *Decided* pages are never due for age alone; a page that is not labelled has no age limit to exceed. */
+export async function checkReviewAges(vaultPath: string, days: { exploratory: number; validated: number }, now: number = Date.now()): Promise<{ page: string; commit: string; text: string }[]> {
+  const due: { page: string; commit: string; text: string }[] = [];
+  const shortest = Math.min(days.exploratory, days.validated);
+  for (const { page, commit, at } of await lastPageCommits(vaultPath)) {
+    const age = (now - at) / 86_400_000;
+    if (age < shortest) continue;
+    const maturity = readPageLabels((await committedVaultFile(vaultPath, page)) ?? "")?.maturity;
+    if (!maturity || maturity === "decided" || age < days[maturity]) continue;
+    due.push({ page, commit, text: `${page} is ${maturity} and was last updated ${Math.floor(age)} days ago (limit: ${days[maturity]}) — due for a fresh look` });
+  }
+  return due;
 }
 
 export interface DriftFinding {

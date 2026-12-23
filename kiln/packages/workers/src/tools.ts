@@ -6,9 +6,14 @@
 // `builtins: "none"` rule refuses) and re-exports the rest rather than declaring it a second time.
 import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
-import { TOOL_DECLS, type ToolName } from "#contracts/tools.ts";
+import { TOOL_DECLS, type ReadToolName, type ToolName } from "#contracts/tools.ts";
 
 export type { ToolName };
+
+/** r34 — mirrors #durable/types.ts's own `SourceReader`, structurally. Declared here, not in conversation.ts, which this file must never import. */
+export interface SourceReader {
+  call(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ content: string; isError: boolean }>;
+}
 
 export interface ToolResult {
   content: string;
@@ -23,7 +28,7 @@ export interface ToolDecl {
   risky: boolean;
   /** JSON Schema for the tool's arguments, passed to `pi-ai`'s `Tool` declaration (T018). */
   schema: Record<string, unknown>;
-  run(args: Record<string, unknown>, ctx: { workspace: string }): Promise<ToolResult>;
+  run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<ToolResult>;
 }
 
 export class WorkspaceEscapeError extends Error {
@@ -88,8 +93,18 @@ const submitVerdictTool: ToolDecl = {
   },
 };
 
+/** r34 (research.md R5): these have no reach of their own. Whoever runs the session hands in what may be read; without it they refuse. */
+const readOnly = (name: ReadToolName): ToolDecl => ({
+  name, replaySafe: TOOL_DECLS[name].replaySafe, risky: TOOL_DECLS[name].risky, schema: TOOL_DECLS[name].schema,
+  run: async (args, ctx) => (ctx.sources ? ctx.sources.call(name, args, ctx.signal ?? new AbortController().signal) : { content: `${name}: nothing may be read in this step`, isError: true }),
+});
+
 export const TOOLS: Readonly<Record<ToolName, ToolDecl>> = Object.freeze({
   "read-file": readFileTool,
   "write-file": writeFileTool,
   "submit-verdict": submitVerdictTool,
+  "list-sources": readOnly("list-sources"),
+  "read-source": readOnly("read-source"),
+  "search-sources": readOnly("search-sources"),
+  "read-web": readOnly("read-web"),
 });

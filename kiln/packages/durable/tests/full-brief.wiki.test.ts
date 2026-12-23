@@ -14,10 +14,13 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { commitAnswerFiled, commitConformanceFailed, commitDigestAdded, commitFindingResolved, commitLearningRecorded, commitLintFinding, commitPageDrifted, commitQueryAnswered, commitWorkshopUpdated } from "#knowledge/store.ts";
 
+/** r34: replaced by the test that needs it. */
+const port: { describe: (pages: string[]) => Promise<Record<string, string>> } = { describe: async () => ({}) };
+
 async function withFactory(run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k23-full-brief-wiki-"));
   const store = join(dir, "s");
-  const f = await openFactory({ store });
+  const f = await openFactory({ store, labels: { describe: (p) => port.describe(p) } });
   try {
     await f.ready;
     await run(f);
@@ -148,4 +151,18 @@ test("r24 T055 (Constitution Article X): addsToKnowledge never appears anywhere 
   await commitDigestAdded(f.commands, gateId, "feat7", "u1", ["pages/feat7-story.md"], "c1");
   const after = (await f.brief(gateId))!.stateVersion;
   assert.equal(before, after, "a wiki digest landing while a gate is open must never change its own stateVersion — a move decided against the ORIGINAL version must stay valid");
+}));
+
+test("r34 (FR-063, SC-009): every knowledge page a brief names carries its labels, also when the port fails or is absent", () => withFactory(async (f) => {
+  await commitDigestAdded(f.commands, "gate:feat1:gate0:1", "feat1", "1", ["pages/story.md"], "c1");
+  await commitQueryAnswered(f.commands, "5", "q?", "a", ["pages/a.md", "b"], "feat1", "human@test");
+  await commitAnswerFiled(f.commands, "5", "filed", "deadbeef", "human@test");
+  await f.gates.open("k", { gateId: "gate:feat1:2-architecture:1", gateKey: "2-architecture", flow: "v1", brief: {}, openedBy: "factory" });
+  const names = ["b", "filed", "pages/a.md", "pages/story.md"];
+  const labels = async () => ((await f.brief("gate:feat1:2-architecture:1")) as unknown as { evidence: { addsToKnowledge: { pageLabels: Record<string, string> } } }).evidence.addsToKnowledge.pageLabels;
+  assert.deepEqual(await labels(), Object.fromEntries(names.map((n) => [n, "labels not available"])));
+  port.describe = async (pages) => Object.fromEntries(pages.filter((p) => p !== "b").map((p) => [p, `of ${p}`]));
+  assert.deepEqual(await labels(), { b: "labels not available", filed: "of filed", "pages/a.md": "of pages/a.md", "pages/story.md": "of pages/story.md" });
+  port.describe = async () => { throw new Error("no vault"); };
+  assert.equal((await labels()).b, "labels not available");
 }));

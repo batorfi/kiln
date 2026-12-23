@@ -2,15 +2,15 @@
 
 > **Type:** roadmap-row explainer — for understanding, not a specification. **Audience:** engineers who will build,
 > review or plan this row. **Status:** row **queued** on the [roadmap](../ROADMAP.md) admitted at the Roadmap gate on
-> 2026-10-22; it fires when the Roadmap gate admits it as the next feature. Its own `specs/NNN-…` directory (spec, plan, tasks) is written then.
+> 2026-10-22; it fires when the Roadmap gate admits it as the next feature. Its spec, plan and tasks are in [`specs/038-the-bench-part-1`](../038-the-bench-part-1/spec.md).
 > Where this explainer and the roadmap or [PRD](../../docs/prd/kiln-prd.md) differ, they govern.
 
 | | |
 |---|---|
-| **Phase** | kiln-v1.x |
-| **Release** | `kiln-v1.x` — position 30 of 43 in the committed order |
-| **Depends on** | [r32 — Cut the kiln-v1 release](./r32-cut-the-kiln-v1-release.md) |
-| **Unlocks** | [r35 — The bench, part 2: spikes and candidates](./r35-the-bench-part-2-spikes-and-candidates.md) |
+| **Phase** | kiln-v1 |
+| **Release** | `kiln-v1` — moved forward with r59, which needs it |
+| **Depends on** | nothing that is still open |
+| **Unlocks** | [r35 — The bench, part 2: spikes and candidates](./r35-the-bench-part-2-spikes-and-candidates.md) · r59 — Concept Engineering, part 1 |
 | **PRD requirements** | BENCH-1…4, BENCH-7 |
 | **Proven when** | a notebook entry promoted to knowledge keeps its origin; research results are cited |
 
@@ -20,7 +20,7 @@ Engineers think while factories work. The bench gives each person a private note
 
 ## What it delivers
 
-- a private notebook per person with explicit capture (clipper, editor, terminal, KILN, voice)
+- a private notebook per person with explicit capture (terminal, files, code, web pages, KILN items, voice)
 - keeper suggestions — links, contradictions, maturity — never rewriting
 - promotion of notes into workshop, factory or team knowledge
 - research steps: plan first, read-only tools, below feature work, cited results

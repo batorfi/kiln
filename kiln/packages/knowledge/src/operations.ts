@@ -7,8 +7,11 @@ import type { Factory } from "#durable/factory.ts";
 import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
+import { createHash } from "node:crypto";
+import { ORIGINS, readPageLabels, writePageLabels, type Maturity } from "#record/config/page-labels.ts";
+import { actorFor } from "#contracts/events/grammar.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput, type QueryOutput } from "./keeper.ts";
-import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
+import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
 import {
   commitAnswerFiled,
@@ -20,6 +23,7 @@ import {
   commitLearningProposed,
   commitLearningRefusedRestricted,
   commitLintFinding,
+  commitMaturityChanged,
   commitPageDrifted,
   commitPageEdited,
   commitQueryAnswered,
@@ -27,7 +31,8 @@ import {
   commitSchemaChanged,
   commitWorkshopUpdated,
 } from "./store.ts";
-import { addRawSource, ensureVault, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, revertCommit, VaultGitError } from "./vault.ts";
+import { committedLabels, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -103,11 +108,25 @@ export async function lookupIngestState(f: Factory, storeDir: string, source: st
   return { kind: "retry" };
 }
 
-export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
+/** r34 (research.md R10): what an ingest of material a person confirmed asks for beyond the ordinary one. */
+export interface IngestExtras {
+  /** Written by KILN, from the source itself, when the keeper names no page it wrote: what a person confirmed always reaches the vault. Asking again for a source that is done then
+   * returns what it led to, instead of refusing — a promotion ended before it heard the answer asks again. */
+  fallbackPage?: string;
+}
+async function earlierIngest(storeDir: string, source: string): Promise<IngestOutput & { commit: string | null; unit: string }> {
+  const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
+  const units = all.filter((e) => e.type === "wiki.ingest-started" && (e.data as { source?: unknown }).source === source).map((e) => String((e.data as { unit?: unknown }).unit));
+  const d = all.find((e) => e.type === "wiki.ingest-completed" && units.includes(String((e.data as { unit?: unknown }).unit)))!.data as { unit: string; pagesWritten: string[]; commit: string | null };
+  return { operation: "ingest", pagesWritten: d.pagesWritten, summary: "", commit: d.commit, unit: d.unit };
+}
+
+export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   const state = await lookupIngestState(f, storeDir, sourceSlug);
+  if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug);
   if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
   let unitId: string;
   let created: TaskCreateOutcome;
@@ -115,15 +134,31 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     unitId = state.unit;
     created = { status: "created", id: Number(state.unit) };
   } else {
-    if (state.kind === "fresh") await addRawSource(vaultPath, sourceSlug, sourceContent);
+    // r34: confirmed material asked for again after a kill between these two steps — the very same text is already there
+    const there = state.kind === "fresh" && stamp?.fallbackPage !== undefined && (await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) === sourceContent;
+    if (state.kind === "fresh" && !there) await addRawSource(vaultPath, sourceSlug, sourceContent);
     const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
     created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
-    if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
+    if (created.status === "refused") {
+      if (stamp?.fallbackPage && state.kind === "fresh") await removeUncommittedSource(vaultPath, sourceSlug); // its owner may now change the text and confirm again
+      return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
+    }
     unitId = String((created as { id: number }).id);
-    await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    if (stamp?.fallbackPage && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
   const output = await awaitKeeperOutput<IngestOutput>(f, created);
-  const pagesWritten = arr(output?.pagesWritten);
+  let pagesWritten = arr(output?.pagesWritten);
+  if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
+    pagesWritten = await pagePaths(vaultPath, pagesWritten);
+    if (pagesWritten.length === 0 && stamp.fallbackPage) {
+      await writeVaultFile(vaultPath, stamp.fallbackPage, sourceContent);
+      pagesWritten = [stamp.fallbackPage];
+    }
+    await stampPages(vaultPath, pagesWritten, stamp);
+  } else if (stamp) {
+    pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
+  }
   const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`);
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
@@ -145,13 +180,18 @@ export async function runQuery(f: Factory, vaultPath: string, model: string | nu
   const citedPages = arr(output?.citedPages);
   if (citedPages.length === 0) return refuse("no page in the wiki supports an answer to this question");
   let commit: string | null = null;
+  if (fileAs) {
+    const cited = await Promise.all(citedPages.map((p) => committedLabels(vaultPath, p)));
+    const own = routeLabels("factory");
+    await stampPages(vaultPath, [`pages/${fileAs}.md`], { labels: { ...own, origins: ORIGINS.filter((o) => own.origins.includes(o) || cited.some((l) => l?.origins.includes(o))) } });
+  }
   if (fileAs) commit = await finalizeKeeperWork(vaultPath, unitId, [`pages/${fileAs}.md`], `file answer: ${fileAs}`);
   await commitQueryAnswered(f.commands, unitId, question, String(output?.answer ?? ""), citedPages, featureId ?? null, by);
   if (fileAs && commit) await commitAnswerFiled(f.commands, unitId, fileAs, commit, by);
   return { ...output, citedPages, filedAsPage: fileAs, commit };
 }
 
-export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string): Promise<{ findings: number } | WikiRefusal> {
+export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }): Promise<{ findings: number } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
@@ -173,6 +213,11 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
     await commitLintFinding(f.commands, findingId, drift.page, `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);
     count++;
+  }
+  // r34 (FR-064): a page that has had no update for longer than its maturity allows. One finding for one state of a page: the same id again is the same finding, so a resolved one stays resolved.
+  for (const due of await checkReviewAges(vaultPath, reviewAfterDays)) {
+    const findingId = `review-${createHash("sha256").update(`${due.commit}\n${due.page}`).digest("hex").slice(0, 24)}`;
+    if ((await commitLintFinding(f.commands, findingId, due.page, due.text, by)).status === "applied") count++;
   }
   // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
   // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
@@ -230,9 +275,38 @@ export async function proposeLearning(f: Factory, factoryVaultPath: string, work
   if (content === null) return refuse(`${learning.factoryPage} no longer exists in the factory vault`);
   await commitLearningProposed(f.commands, learningId);
   const focus = "this page was already written for one factory's own wiki and is being proposed to the workshop wiki because it may hold true beyond that one factory — write it (or something very close to it) as a workshop page.";
-  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by);
+  // r34 (FR-023, FR-062): what it came from goes with it; how settled it was does not — a model rewrites it on the way.
+  const labels = { ...routeLabels("factory"), ...(readPageLabels(content)?.origins ? { origins: readPageLabels(content)!.origins } : {}) };
+  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by, { labels });
   if ("refused" in result) return result;
   await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, by);
   await commitLearningAccepted(f.commands, learningId, by);
   return { status: "accepted" };
+}
+
+const CHECKED = /^(?:code|measurement|source):\s*\S/;
+
+/** r34 (FR-062, contracts/bench.md): a PERSON says how settled a page is. `validated` names what it was checked against; `decided` comes from a gate or a recorded decision, never from here. */
+export async function setMaturity(f: Factory, vaultPath: string, name: string, to: string, checkedAgainst: string | undefined, by: string): Promise<{ page: string; from: Maturity; to: Maturity; commit: string } | WikiRefusal> {
+  if (to === "decided") return refuse("a page becomes decided only through a gate or a recorded decision (kiln decision decide)");
+  if (to !== "exploratory" && to !== "validated") return refuse('a maturity is "exploratory" or "validated"');
+  const against = checkedAgainst?.trim();
+  if (to === "validated" && !(against && CHECKED.test(against) && against.length <= 300 && !/[\u0000-\u001f\u007f]/.test(against))) return refuse("validated needs what the page was checked against: code:<path@commit>, measurement:<what> or source:<which>");
+  if (to === "exploratory" && against) return refuse("an exploratory page is not checked against anything");
+  await ensureVault(vaultPath);
+  await detectCuratorEdits(f.commands, vaultPath);
+  const [page] = (await pagePaths(vaultPath, [name])).filter((p) => p.startsWith("pages/"));
+  if (!page) return refuse(`no page "${name}" in this vault`);
+  const text = await committedVaultFile(vaultPath, page);
+  if (text === null || text !== (await readVaultFile(vaultPath, page))) return refuse(`${page} has changes that are not committed — commit or undo them first`);
+  const labels = readPageLabels(text);
+  if (!labels) return refuse(`${page} is not labelled: where it came from is not known. It gets its labels when it is next updated`);
+  if (labels.maturity === to && labels.checkedAgainst === against) return refuse(`${page} is already ${to}`);
+  const { checkedAgainst: _before, ...rest } = labels;
+  await writeVaultFile(vaultPath, page, writePageLabels(text, { ...rest, maturity: to, ...(against ? { checkedAgainst: against } : {}) }));
+  const actor = actorFor(by);
+  const commit = (await commitUnitWork(vaultPath, `maturity-${randomUUID()}`, [page], `${page}: ${labels.maturity} to ${to}, by ${actor}${against ? `, checked against ${against}` : ""}`))!;
+  const recorded = await commitMaturityChanged(f.commands, page, labels.maturity, to, against ?? null, commit, actor);
+  if (recorded.status === "refused") throw new Error(`${page} was changed (${commit.slice(0, 10)}), but this could not be recorded: ${recorded.detail ?? recorded.reason}`);
+  return { page, from: labels.maturity, to, commit };
 }

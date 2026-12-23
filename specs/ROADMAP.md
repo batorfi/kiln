@@ -338,7 +338,9 @@
    "id": "r34",
    "short": "The bench, part 1 — the private notebook with capture and promotion, keeper suggestions, research steps with cited results, origin and maturity labels",
    "deps": [],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/038-the-bench-part-1/spec.md",
+   "outcome": "@PR#36"
   },
   {
    "id": "r35",

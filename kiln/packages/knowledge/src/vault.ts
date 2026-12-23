@@ -2,7 +2,7 @@
 // plain-fs helpers for the vault's own files. No new npm dependency (research.md R7) — `git` is already a hard
 // prerequisite of working in this repository at all.
 import { execFile } from "node:child_process";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { dirname, join, relative, sep } from "node:path";
 
@@ -69,6 +69,11 @@ export async function addRawSource(vaultPath: string, slug: string, content: str
   return path;
 }
 
+/** r34: takes back a source that no commit has yet. One that is committed stays (FR-011). */
+export async function removeUncommittedSource(vaultPath: string, slug: string): Promise<void> {
+  if ((await committedVaultFile(vaultPath, `raw/${slug}.md`)) === null) await rm(join(vaultPath, "raw", `${slug}.md`), { force: true });
+}
+
 export async function readVaultFile(vaultPath: string, relativePath: string): Promise<string | undefined> {
   return readFile(join(vaultPath, relativePath), "utf8").catch(() => undefined);
 }
@@ -125,12 +130,36 @@ export async function revertCommit(vaultPath: string, commit: string): Promise<s
   return out.trim();
 }
 
+/** r34: the files one commit changed. */
+export async function filesInCommit(vaultPath: string, commit: string): Promise<string[]> {
+  return (await git(vaultPath, ["show", "--format=", "--name-only", commit])).split("\n").filter((l) => l !== "");
+}
+/** r34: a file as the last commit has it — `null` when that commit has no such file. */
+export async function committedVaultFile(vaultPath: string, relativePath: string): Promise<string | null> {
+  return git(vaultPath, ["show", `HEAD:${relativePath}`]).catch(() => null);
+}
+
 /** Every commit (oldest first) that ever touched `relativePath` — used by `lint.ts`'s own immutability check
  * (FR-011): a `raw/` file with more than one such commit was rewritten after its first landing, a vault-
  * contract violation to report (contracts/ingest.md step 6), never a hard failure of whatever caused it. */
 export async function commitsTouching(vaultPath: string, relativePath: string): Promise<string[]> {
   const out = await git(vaultPath, ["log", "--follow", "--format=%H", "--", relativePath]).catch(() => "");
   return out.trim().split("\n").filter((h) => h.length > 0).reverse();
+}
+
+/** r34: every committed page with the last commit that changed it, and when (ms). One pass over the log. */
+export async function lastPageCommits(vaultPath: string): Promise<{ page: string; commit: string; at: number }[]> {
+  const present = new Set((await git(vaultPath, ["ls-tree", "-r", "-z", "--name-only", "HEAD", "pages"]).catch(() => "")).split("\0").filter((p) => p.endsWith(".md")));
+  const out = new Map<string, { page: string; commit: string; at: number }>();
+  let current = { commit: "", at: 0 };
+  // "-z" leaves names as they are; each commit's own line starts the block of its files
+  for (const part of (await git(vaultPath, ["log", "-z", "--name-only", "--no-renames", "--format=%x01%H %ct", "--", "pages"]).catch(() => "")).split(/[\0\n]/)) {
+    if (part.startsWith("\x01")) {
+      const [commit, seconds] = part.slice(1).split(" ");
+      current = { commit, at: Number(seconds) * 1000 };
+    } else if (present.has(part) && !out.has(part)) out.set(part, { page: part, ...current });
+  }
+  return [...out.values()];
 }
 
 /** The author of HEAD — for Curator-attribution detection (contracts/lint-and-curator.md). */

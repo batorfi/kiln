@@ -12,6 +12,7 @@ import { collect, fromReader, readRun } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { gateHistoryOf } from "#durable/walk/full-brief.ts";
 import { currentCommit, DEFAULT_CODE_ROOT, excerptAt, touchedFilesBetween } from "./code.ts";
+import { routeLabels } from "./labels.ts";
 import { lookupIngestState, runIngest } from "./operations.ts";
 import { commitDigestProposed, commitDigestAdded, commitLearningRecorded } from "./store.ts";
 
@@ -142,7 +143,7 @@ export function makeDigestConsumer(f: Factory, storeDir: string, vaultPath: stri
         const { featureId, text } = await assembleDigest(storeDir, gateId, gateKey, String(d.move ?? ""), String(d.decidedBy ?? ""), codeRoot);
         if (state.kind === "fresh") await commitDigestProposed(f.commands, gateId, featureId ?? null, sourceSlug);
         const focus = featureId ? focusFor(gateKey, featureId) : undefined;
-        const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, text, focus, "factory");
+        const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, text, focus, "factory", { labels: routeLabels(d.move === "approve" ? "approved" : "factory") });
         if ("refused" in result) continue; // FR-011 (already ingested) or no model — both a safe no-op, never thrown
         await commitDigestAdded(f.commands, gateId, featureId ?? null, result.unit, result.pagesWritten, result.commit);
       }
@@ -171,7 +172,7 @@ export function makeLearningConsumer(f: Factory, storeDir: string, vaultPath: st
         if (state.kind === "done") continue;
         const text = `# A learning from ${e.type}\n\nSubject: ${e.subject}\nAt: ${e.time}\n\n${JSON.stringify(e.data, null, 2)}\n`;
         const focus = "this event revealed something unexpected — if it is worth remembering, write a learning page from it; if it is not, say so in your summary and write nothing.";
-        const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, text, focus, "factory");
+        const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, text, focus, "factory", { labels: routeLabels("factory") });
         if ("refused" in result) continue;
         for (const page of result.pagesWritten) await commitLearningRecorded(f.commands, `learning-${e.id}`, page, e.id);
       }

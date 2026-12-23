@@ -99,7 +99,7 @@ function entryFor(role: string): { roleFile: RoleFile; tier: Tier } {
   if (typeof rawTier === "string") {
     return { roleFile, tier: rawTier as Tier };
   }
-  if (roleFile.kind === "planner" || roleFile.kind === "keeper") {
+  if (roleFile.kind === "planner" || roleFile.kind === "keeper" || roleFile.kind === "researcher") { // r34: the bench's roles too — no flow lists them
     return { roleFile, tier: "strongest" };
   }
   throw new UnknownRoleError(`"${role}" is not a configured role (needs both agents/${role}.md and a tiers.yaml binding; known: ${[...config.roles.keys()].join(", ")})`);

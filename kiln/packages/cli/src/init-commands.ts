@@ -45,7 +45,7 @@ import {
   settleDesignSystem,
   type ArtifactOrigin,
 } from "#server/setup/artifacts.ts";
-import { ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
+import { ensureBenchRoles, ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
 import { discoverSignals, findScannedStructure, formatSignal } from "#scan/discovery.ts";
 import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
@@ -326,6 +326,7 @@ async function runKnowledgeStep(ctx: StepContext): Promise<Record<string, unknow
   const owner = ctx.flags["owner"] ?? "owner";
 
   ensureKeeperRole(ctx.configDir);
+  ensureBenchRoles(ctx.configDir); // r34
   const proposed = proposeSources(factory.worktreePath);
   const tickedPaths = ctx.flags["knowledge-sources"] !== undefined
     ? new Set(ctx.flags["knowledge-sources"].split(",").map((s) => s.trim()).filter((s) => s.length > 0))

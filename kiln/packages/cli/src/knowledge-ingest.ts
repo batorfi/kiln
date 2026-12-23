@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openFactory, type Factory } from "#durable/factory.ts";
+import { labelled } from "#knowledge/labels.ts";
 import { addRawSource, commitUnitWork, ensureVault, findCommitForUnit, writeVaultFile } from "#knowledge/vault.ts";
 import type { MachineReport } from "#server/setup/machine.ts";
 import type { CheckedModel } from "#server/setup/models.ts";
@@ -48,8 +49,8 @@ export async function seedWorkshopKnowledge(workshopWikiPath: string, report: Ma
 
   const machinePage = `# The machine\n\nWhat \`kiln doctor\` measured about this machine during setup — see [the raw measurement](../raw/setup-machine.md).\n\n- ${report.checks.length} check(s) run\n- recommendation: ${JSON.stringify(report.recommendation)}\n`;
   const modelsPage = `# The models\n\nWhat \`kiln check model\` measured about each bound model during setup — see [the raw measurement](../raw/setup-models.md).\n\n${checked.map((m) => `- \`${m.id}\` (${m.provider}, ${m.family} ${m.version})`).join("\n")}\n`;
-  await writeVaultFile(workshopWikiPath, "pages/machine.md", machinePage);
-  await writeVaultFile(workshopWikiPath, "pages/models.md", modelsPage);
+  await writeVaultFile(workshopWikiPath, "pages/machine.md", labelled(machinePage, "ingest"));
+  await writeVaultFile(workshopWikiPath, "pages/models.md", labelled(modelsPage, "ingest"));
   await writeVaultFile(workshopWikiPath, "index.md", `# Index\n\nEvery page in this vault, one line each. Kept current by the keeper on every ingest.\n\n- [machine](pages/machine.md) — the measured machine\n- [models](pages/models.md) — the checked models\n`);
 
   const commit = await commitUnitWork(workshopWikiPath, WORKSHOP_SEED_UNIT, ["raw/setup-machine.md", "raw/setup-models.md", ...pages, "index.md"], "wiki: seed workshop knowledge from setup");
