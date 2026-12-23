@@ -241,7 +241,9 @@
    "deps": [
     "r30"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/040-explore-space/spec.md",
+   "outcome": "@PR#38"
   },
   {
    "id": "r44",
@@ -621,7 +623,7 @@ is in [`explainers/`](./explainers/README.md).*
 | r28 | Getting started | **First run** | r17, r22, r23 | SETUP-1…11, EXP-1, EXP-2 | from install to a first Roadmap gate in under an hour on a fresh machine, nothing leaving it |
 | r29 | Getting started | **New codebases** | r26, r28 | GREEN-1…5 | an empty repository reaches a merged walking skeleton that builds and passes from a clean clone |
 | r30 | Getting started | **Existing codebases, part 1: profile and full scan** | r24, r28 | BROWN-1, BROWN-11 | a full scan of this repository writes module pages, a coverage report and open questions; a crash mid-scan resumes |
-| r43 | Explore | **Explore space** | r30 | EXPL-1, EXPL-2 (core), EXPL-3 (ask, trace) | an explore space answers a new joiner's questions with citations and draws the architecture map — and writes nothing to the repository |
+| r43 | Explore | **Explore space** | r30 | EXPL-1, EXPL-2 (core), EXPL-3 (ask, trace) | an explore space answers a new joiner's questions with citations and draws the architecture map — and writes nothing to the repository. *Open after PR #38: a public C# and a public Go repository checked by hand (T056), and the judged questions and the reader's test (T057)* |
 | r44 | Editor | **KILN in Zed, phase 1** | r20, r24, r43 | EDIT-1, EDIT-2, EDIT-3 | every citation in a brief opens at its line in Zed; KILN tasks run from Zed; an engineer's own agent asks KILN's MCP server who is building a path, and the response is recorded |
 | r31 | Getting started | **Existing codebases, part 2: baseline, territory, process** | r30, r21 | BROWN-2, 3, 5, 8 | a feature outside its territory is flagged at Code review; pre-existing failures never block on their own |
 | r38 | Team | **Team space, part 1** | r24, r25 | TEAM-1, 2, 3, 8 | a team roadmap change takes effect only when the quorum has signed |
