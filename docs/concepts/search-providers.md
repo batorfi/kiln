@@ -173,7 +173,8 @@ The trial costs a few cents at most. The thresholds are a proposal.
 | **D. None for now** | research reads only named pages, as today |
 
 **You create the account, accept the terms and add the key yourself**. The key never goes into the
-repository or a chat. r59 can be built and tested without it; only the trial needs it.
+repository or a chat. r59 was built and tested without it, against replies made after
+Parallel's public documentation. **The trial in §7 has not been run**: it needs the key and your agreement.
 
 Web search is the default answer at setup. A person accepts it once for the workshop, and new factories then start with it. The details are in r59's spec (FR-053, FR-057 to FR-059) and
 plan (`research.md` R16 to R18).

@@ -65,6 +65,7 @@ export function checkPrd(markdown: string, given: Given, others: Pick<SetPage, "
   for (const b of blocks) {
     const m = FORM.exec(b.text);
     if (!m) stop("requirement-form", `not a requirement KILN can read: "${short(b.text)}". ${HINT[0].toUpperCase()}${HINT.slice(1)}`);
+    else if (/\*\*[A-Z][A-Z0-9]{1,9}(?:-[\d?]+)?\*\*\s*\(/.test(m[4])) stop("requirement-form", `more than one requirement in one item: "${short(b.text)}". Give each a line of its own`);
     else if (!priorityOf(m[3])) stop("requirement-priority", `${m[1]}${m[2] ? `-${m[2]}` : ""} has no priority: one of ${PRIORITIES.join(", ")}`);
   }
   const found = readRequirements(markdown);

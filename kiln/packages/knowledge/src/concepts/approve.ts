@@ -7,8 +7,9 @@ import type { ConceptWriter } from "#durable/concept/commands.ts";
 import { inForce, partOf, readConcept, readPrd, type ConceptDocData, type Snapshot } from "#durable/concept/documents.ts";
 import type { CommandOutcome } from "#durable/types.ts";
 import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
 import { commitUnitWork, committedVaultFile, ensureVault } from "../vault.ts";
-import { openQuestions, parseBlocks } from "./blocks.ts";
+import { openQuestions, parseBlocks, withoutIds } from "./blocks.ts";
 import { checkConcept, stopping, type Finding } from "./checks.ts";
 import { linkedFrom, type SetPage } from "./links.ts";
 import { contentDigest, MAKER, renderPage, splitDraft, type ConceptPage, type IdeaRow, type OriginKind } from "./page.ts";
@@ -83,6 +84,8 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
   if (part === "brief" && brief?.page) findings.unshift({ code: "own-page", stops: true, text: `the brief stands on the ${brief.page}'s page: change it there (kiln concept start ${brief.page})` });
   if ((part === "brief" || withBrief) && draft.interface === undefined) findings.unshift({ code: "interface", stops: true, text: "say whether the product has an interface that people see: --interface true or false" });
   const inSet = set.find((p) => p.conceptId === draft.conceptId && p.status === "approved");
+  const secret = secretIn(renderPage(page)); // r59 T060: as r34 does for a promoted note. The page is committed, and git keeps what was in it
+  if (secret) findings.unshift({ code: "secret", stops: true, text: `it holds what looks like a secret (${secret}): take it out before others can read the page` });
   if (part === "prd") findings.push(...checkPrd(draft.markdown, await readPrd(read), others));
   return {
     ...(part === "prd" ? { requirements: compareRequirements(inSet ? readRequirements(inSet.body) : [], readRequirements(draft.markdown)) } : {}),
@@ -90,6 +93,11 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
   };
 }
 
+/** A page is prose: "Password: people choose their own" is a sentence about one. */
+function secretIn(text: string): string | null {
+  for (const line of withoutIds(text).split("\n")) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return m.pattern; }
+  return null;
+}
 function mayChange(record: Required<ConceptDocData> | undefined, who: Person, what: string): void {
   if (record && record.owner !== who.by && !who.decider) throw new ConceptError(`only its owner (${record.owner}) or a Decider can ${what} "${record.conceptId}"`);
 }
@@ -152,7 +160,7 @@ export async function shareDraft(d: SetDeps, draft: Draft, who: Person): Promise
   const review = await reviewDraft(d, draft, who.by);
   const record = await readConcept(readerOf(d), draft.conceptId);
   mayChange(record, who, "share a draft of");
-  const no = review.findings.filter((f) => ["name-taken", "empty", "no-title", "no-origin"].includes(f.code));
+  const no = review.findings.filter((f) => ["name-taken", "empty", "no-title", "no-origin", "secret"].includes(f.code));
   if (no.length > 0) throw new ConceptError("it cannot be shared yet", no);
   const page = pageOf(draft, "draft", record?.owner ?? who.by, record?.version ?? 0);
   const digest = contentDigest(page);

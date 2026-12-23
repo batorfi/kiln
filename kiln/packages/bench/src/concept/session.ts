@@ -1,7 +1,7 @@
 // r59 T018 (FR-010–FR-018, research.md R1, R12): one message to the concept-maker is one private session. Each is built afresh from the draft, the names of the other concepts and the conversation, to fit
 // a small model's context; the reply becomes a message and open suggestions, once, however often the step is done.
 import { parseBlocks } from "#knowledge/concepts/blocks.ts";
-import { OUTLINE } from "#knowledge/concepts/outline.ts";
+import { OUTLINE, sectionsOf } from "#knowledge/concepts/outline.ts";
 import { MAKER } from "#knowledge/concepts/page.ts";
 import type { ModelChoice } from "../promote.ts";
 import { CHARS_PER_TOKEN, SHARE } from "../research.ts";
@@ -84,7 +84,7 @@ export function conceptHandler(d: ConceptDeps): SessionHandler {
       const o = readDraft(d, turn.draftId);
       const { concepts } = await d.others(o.draft.name);
       const outlines = [o.draft.part, ...o.draft.also].map((p) => OUTLINE[p]);
-      const outline = { title: outlines.map((x) => x.title.toLowerCase()).join(" and "), answers: outlines.map((x) => x.answers).join("; "), sections: outlines.flatMap((x) => x.sections) };
+      const outline = { title: outlines.map((x) => x.title.toLowerCase()).join(" and "), answers: outlines.map((x) => x.answers).join("; "), sections: sectionsOf([o.draft.part, ...o.draft.also]).map((x) => x.name) };
       const room = Math.floor(d.contextOf(model) * CHARS_PER_TOKEN * SHARE);
       const names = concepts.map((c) => `- [[${c.name}]] ${c.title}: ${cut(c.sentence, 160)}`).join("\n");
       const messages = d.store.conceptMessages(o.draft.id);

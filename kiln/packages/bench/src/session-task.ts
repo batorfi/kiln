@@ -56,7 +56,7 @@ type Checkpoint = { phase: "work"; round: number };
 interface Result { sessionId: string; status: "complete" | "cancelled" | "stopped"; stopCode?: StopCode }
 
 const CODES: Record<string, StopCode> = { EgressBlockedError: "egress-blocked", GenerationTimeoutError: "timeout", ModelUnavailableError: "model-unavailable", CapabilityRefused: "model-unavailable", RemoteModelNotCataloguedError: "model-unavailable", LaneError: "model-unavailable", ResidencyBudgetError: "model-unavailable" };
-const codeOf = (e: unknown): StopCode => (e instanceof Error ? CODES[e.name] : undefined) ?? "internal";
+export const codeOf = (e: unknown): StopCode => (e instanceof Error ? CODES[e.name] ?? (e.name === "TypeError" && e.message === "fetch failed" ? "model-unavailable" : undefined) : undefined) ?? "internal"; // Node's own words when nothing answers at an address
 class Stop extends Error {
   readonly code: StopCode;
   constructor(code: StopCode) { super(code); this.code = code; }

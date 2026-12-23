@@ -72,3 +72,8 @@ test("a vision's page can hold the brief as well: both are approved, on one page
   const { digest } = await reviewDraft(p.d, second, ANA.by);
   assert.equal((await approveConcept(p.d, second, ANA, digest)).repeated, true);
 }));
+
+test("r59 T061: two requirements in one item stop the approval", () => {
+  const found = checkPrd("# P\n\n## Requirements\n\n- **CAP-1** (Must) Records offline. **SYNC** (Must) Sends later.\n", { requirements: [], highest: {}, retired: [] }, []);
+  assert.match(found.filter((f) => f.stops).map((f) => f.text).join("\n"), /more than one requirement in one item/);
+});

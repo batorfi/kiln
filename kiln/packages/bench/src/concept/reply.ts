@@ -19,7 +19,7 @@ export interface ReplyContext {
   /** The section being written up: only its ideas are replaced. */
   writing?: string;
 }
-const MANY = 12;
+const MANY = 20;
 
 const said = (v: unknown, max = 4000): string => (typeof v === "string" ? inert(v).trim().slice(0, max) : "");
 const line = (v: unknown, max = 500): string => said(v, max).replace(/\s+/g, " ");
@@ -29,6 +29,18 @@ function asBlock(v: unknown, names: Set<string>): string {
   return text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)((?:\|[^\]]*)?)\]\]/g, (all, name: string, _at, shown: string) => (names.has(name.trim()) ? all : (shown.slice(1) || name).trim()));
 }
 const object = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+/** r59 T061: a small model puts a whole list into one "add". Each item is a suggestion of its own, to be taken or left by itself. Null: it is no list. */
+function itemsOf(v: unknown): string[] | null {
+  if (typeof v !== "string") return null;
+  const items: string[] = [];
+  for (const l of v.split(/\r?\n|(?<=[^\s*+-])(?<!\d[.)])\s+(?=\*\*[A-Z][A-Z0-9]{1,9}(?:-[\d?]+)?\*\*\s*\()/)) {
+    if (l.trim() === "") continue;
+    if (/^(?:[-*+]\s|\d+[.)]\s|\*\*[A-Z][A-Z0-9]{1,9}(?:-[\d?]+)?\*\*\s*\()/.test(l.trim())) items.push(l.trim());
+    else if (items.length > 0 && /^\s/.test(l)) items[items.length - 1] += ` ${l.trim()}`; // the item goes on
+    else return null;
+  }
+  return items.length > 1 ? items : null;
+}
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === "string" ? (/i\d+/.exec(x)?.[0] ?? []) : []));
 
 /** Null: it was not in the agreed form. */
@@ -36,7 +48,7 @@ export function parseReply(answer: string, c: ReplyContext): Reply | null {
   let r: Record<string, unknown> | null;
   try { r = object(JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1))); } catch { return null; }
   if (!r) return null;
-  const proposals = Array.isArray(r.proposals) ? r.proposals : [];
+  const proposals = (Array.isArray(r.proposals) ? r.proposals : []).flatMap((x: unknown) => { const p = object(x); const items = p?.op === "add" ? itemsOf(p.text) : null; return items ? items.map((text) => ({ ...p, text })) : [x]; });
   const say = said(r.say);
   if (say === "" && proposals.length === 0) return null;
   const names = new Set(c.names);

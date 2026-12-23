@@ -4,7 +4,7 @@ import type { Part } from "#durable/concept/documents.ts";
 import { linkName } from "#record/config/concept-paths.ts";
 import { openQuestions, parseBlocks, type Block, type Parsed } from "./blocks.ts";
 import { findMentions, readLinks, type SetPage } from "./links.ts";
-import { OUTLINE } from "./outline.ts";
+import { OUTLINE, sectionsOf } from "./outline.ts";
 import type { IdeaRow } from "./page.ts";
 
 export interface Finding { code: string; stops: boolean; text: string }
@@ -93,7 +93,7 @@ export function checkConcept(c: CheckInput): Finding[] {
   const has = (name: string): boolean => p.sections.some((s) => s.name.toLowerCase() === name.toLowerCase());
   if (!p.title) stop("no-title", "it has no title: begin with a line like \"# Title\"");
   if (live.length === 0) stop("empty", "there is nothing in it yet");
-  for (const part of [c.part, ...(c.also ?? [])]) for (const name of OUTLINE[part].required) if (!has(name)) stop("missing-part", `the ${OUTLINE[part].title.toLowerCase()} needs a section "${name}"`);
+  for (const { part, name, alias } of sectionsOf([c.part, ...(c.also ?? [])], "required")) if (!has(name)) stop("missing-part", `the ${OUTLINE[part].title.toLowerCase()} needs a section "${name}"${alias && has(alias) ? `: rename "${alias}", which says the same` : ""}`);
   for (const name of emptySections(c.markdown)) stop("empty-section", `the section "${name}" is empty: write it, or take the heading away`);
   for (const b of p.blocks) if (PLACEHOLDER.test(b.text)) stop("placeholder", `text that was to be filled in: "${shorten(b.text)}"`);
   if (PLACEHOLDER.test(p.title)) stop("placeholder", `the title is not filled in: "${shorten(p.title)}"`);

@@ -1,5 +1,6 @@
 // r34 T012/T013 (research.md R2, R3; FR-010, FR-036): private sessions as durable tasks — what the factory learns, what a kill costs, and who gets the lane.
 import { test } from "node:test";
+import { codeOf } from "#bench/session-task.ts";
 import assert from "node:assert/strict";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -71,6 +72,12 @@ test("an error's text stays private: the factory gets a code, the lane is given 
   assert.deepEqual(first.stopped, cases.map((c) => c[1]));
   assert.deepEqual(filesContaining(E, [bed.storeDir]), []);
 }));
+
+test("r59: a model that does not answer at its address is named as that, not as something unknown", async () => {
+  const e = await fetch("http://127.0.0.1:1/").then(() => null, (x: unknown) => x);
+  assert.equal(codeOf(e), "model-unavailable");
+  assert.equal(codeOf(new TypeError("x is not a function")), "internal");
+});
 
 for (const [point, asked] of [["bench.reply-received", 4], ["bench.round-saved", 3], ["bench.round-committed", 3], ["bench.finished-privately", 3]] as const) {
   test(`interrupted at ${point}: the session finishes after a restart, and only a reply that was not saved is asked again`, () => withBed(async (bed) => {

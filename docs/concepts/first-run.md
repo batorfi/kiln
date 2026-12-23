@@ -228,6 +228,9 @@ Bootstrap ingest runs while the person continues; the first roadmap can start be
 
 ## 10. Step 6 — the first roadmap
 
+- **In a new codebase, the concept comes first** (r59) — setup stops here until the vision, the product brief and the PRD are
+  approved, and names the commands for it (`concept-engineering.md`). An existing codebase is offered a concept set and may
+  decline.
 - **Your inputs** — the start of the factory's roadmap brief: the goal in a few sentences, and optionally must-haves,
   constraints, order preferences and features already in mind — or *let the director propose from the repository's open
   issues and TODOs*.

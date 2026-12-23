@@ -243,7 +243,8 @@ async function acceptSome(c: Ctx, name: string, words: string[]): Promise<number
     }
     ns = o.suggestions.map((s) => s.n);
   }
-  if (ns.length === 0) throw new Usage(o.suggestions.length === 0 ? "there are no open suggestions" : `name a suggestion: ${o.suggestions.map((s) => s.n).join(", ")}`);
+  if (o.suggestions.length === 0) throw new Error("there are no open suggestions");
+  if (ns.length === 0) throw new Usage(`name a suggestion: ${o.suggestions.map((s) => s.n).join(", ")}`);
   const r = await take(c, o, ns);
   c.say(r.text, { accepted: r.accepted, outdated: r.outdated });
   return r.outdated.length > 0 ? 1 : 0;
@@ -562,7 +563,7 @@ async function coverage(c: Ctx): Promise<number> {
   const behind = new Set(e.readiness.flatMap((r) => r.concepts.filter((x) => x.openQuestions > 0).map((x) => x.id)));
   const pages = behind.size > 0 ? await loadSet(vault, writer.snapshot) : [];
   const questions = new Map([...behind].flatMap((id): [string, string[]][] => { const p = pages.find((x) => x.conceptId === id && x.status === "approved") ?? pages.find((x) => x.conceptId === id); return p ? [[id, openQuestions(parseBlocks(p.body))]] : []; }));
-  c.say(describeConcepts(e, new Map(rows.map((r) => [r.id ?? "", r.short ?? ""])), questions), { ...e, questions: Object.fromEntries(questions) });
+  c.say(describeConcepts(e, questions), { ...e, questions: Object.fromEntries(questions) });
   return 0;
 }
 async function defer(c: Ctx, _name: string, words: string[]): Promise<number> {

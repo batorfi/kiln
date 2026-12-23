@@ -67,3 +67,11 @@ test("a sentence said again in another section is shown; the opening may sum the
   assert.deepEqual(found(page("This is because an inspector must never have to stop their work because of the tool.")), ["\"What it is not\" repeats what \"What we believe\" says: \"This is because an inspector must never have to stop their w…\""]);
   assert.deepEqual(found(page("An inspector uses the tool beside their own planning software.")), []);
 });
+
+test("r59 T061: a page that holds the vision and the brief is asked for each thing once, by the brief's heading; a vision alone needs its own", () => {
+  const stops = (markdown: string, also: "brief"[] = []) => checkConcept({ conceptId: "vision", part: "vision", also, markdown, ideas: [], suggestions: [], others: [], otherPages: [] }).filter((f) => f.code === "missing-part").map((f) => f.text);
+  const page = (...names: string[]) => `# Vision\n\n${names.map((n) => `## ${n}\n\nText.\n`).join("\n")}`;
+  assert.deepEqual(stops(page("What we believe", ...OUTLINE.brief.sections), ["brief"]), []);
+  assert.deepEqual(stops(page("Who it is for", "What we believe", ...OUTLINE.brief.sections.filter((n) => n !== "Users")), ["brief"]), ['the product brief needs a section "Users": rename "Who it is for", which says the same']);
+  assert.equal(stops(page("What we believe", ...OUTLINE.brief.sections)).length, 3);
+});

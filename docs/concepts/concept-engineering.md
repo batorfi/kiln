@@ -1,6 +1,7 @@
-> Status: concept — **on the roadmap** (2026-12-22, human@batorfi): rows **r59** and **r60** in `kiln-v1`, both queued (PRD
-> §6.25, M20). The seven decisions below are taken; the open questions are in §21. Each row starts only when it is admitted
-> as the next feature at the Roadmap gate.
+> Status: concept — **on the roadmap** (2026-12-22, human@batorfi): rows **r59** and **r60** in `kiln-v1` (PRD §6.25,
+> M20). The seven decisions below are taken. **r59 is built**: the concept set, the conversation, research, the PRD and the
+> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **r60** adds the Concepts screen,
+> visuals, and keeping concepts current. What is settled and what is open is in §21.
 > Type: concept
 >
 > Scope note: this doc describes **Concept Engineering** — how engineers and KILN's strongest reasoning model develop the
@@ -476,15 +477,22 @@ These are questions for insights, shown with counts, never as targets.
 
 ## 21. Open questions
 
-1. **Who owns the vision** of a new factory by default: the person who set it up, or any Decider?
-2. **How is a team's concept set shared** when members' factories have different egress policies?
+1. ~~**Who owns the vision** of a new factory by default?~~ **Settled by r59**: whoever first approves or shares it, as with
+   any concept. Its owner or a Decider approves later versions and can hand it on (`kiln concept owner`).
+2. **How is a team's concept set shared** when members' factories have different egress policies? (r60)
 3. ~~Which source of public search?~~ **Decided 2026-12-23** (human@batorfi): a separate one behind KILN's own seam,
    **Parallel Search** on its EU endpoint, proposed as the default and accepted once per workshop
    (`search-providers.md`).
-4. **Which rendering tool** makes images from HTML and SVG? The interface gates have the same question (`ui-flow.md` §14).
-5. **May an image model** make illustrations, given that its output has no editable source?
-6. **How long are session transcripts kept**, and may their author delete one?
-7. **Can an existing PRD or concept folder be imported** as a starting set, and what is it labelled?
+4. **Which rendering tool** makes images from HTML and SVG? The interface gates have the same question (`ui-flow.md` §14). (r60)
+5. **May an image model** make illustrations, given that its output has no editable source? (r60)
+6. ~~**How long are session transcripts kept**, and may their author delete one?~~ **Settled by r59**: until their author
+   deletes them, with `kiln concept forget`. They are in the author's private store only.
+7. ~~**Can an existing PRD or concept be imported**?~~ **Settled by r59**: yes, one file at a time, with
+   `kiln concept import`. It becomes a private draft, each idea is labelled *imported* with the file's name, and nothing is
+   approved by it. Requirement ids that are unique stay.
+
+**For r60**: the designs in `specs/039-concept-engineering-part-1/design/` show the Concepts screen; naming requirements when
+the roadmap is shaped again; and the questions marked r60 above.
 
 ## 22. Sources
 

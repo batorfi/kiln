@@ -2,7 +2,7 @@
 // model asked — and shown at the Roadmap gate, where it stops nothing.
 import { inForce, missingParts, readConcepts, readPolicy, readPrd, type ConceptDocData, type Part, type PrdDocData, type Snapshot } from "./documents.ts";
 
-export interface ServingRow { id?: string; serves?: string[] }
+export interface ServingRow { id?: string; short?: string; serves?: string[] }
 export interface Coverage {
   covered: { id: string; rows: string[] }[];
   deferred: { id: string; reason: string }[];
@@ -12,7 +12,7 @@ export interface Coverage {
   gone: { rowId: string; ids: string[] }[];
 }
 export interface Readiness { rowId: string; concepts: { id: string; status: "approved" | "draft" | "missing"; openQuestions: number }[] }
-export interface ConceptEvidence { required: boolean; missing: Part[]; /** Nobody has begun a set here or declined to. */ offered: boolean; /** Null: there is no approved PRD to compare with. */ coverage: Coverage | null; readiness: Readiness[] }
+export interface ConceptEvidence { required: boolean; missing: Part[]; /** Nobody has begun a set here or declined to. */ offered: boolean; /** Null: there is no approved PRD to compare with. */ coverage: Coverage | null; readiness: Readiness[]; /** What each row is called: ids alone tell a person nothing. */ rows: Record<string, string> }
 
 export function coverageOf(prd: Pick<Required<PrdDocData>, "requirements">, rows: ServingRow[]): Coverage {
   const known = new Map(prd.requirements.map((r) => [r.id, r]));
@@ -46,7 +46,7 @@ export async function conceptEvidence(read: Snapshot, rows: ServingRow[]): Promi
   const offered = !required && !begun && policy.offerDeclinedBy === undefined;
   if (!required && !begun && !offered) return null;
   const hasPrd = prd.requirements.length > 0;
-  return { required, missing, offered, coverage: hasPrd ? coverageOf(prd, rows) : null, readiness: hasPrd ? readinessOf(prd, concepts, rows) : [] };
+  return { required, missing, offered, coverage: hasPrd ? coverageOf(prd, rows) : null, readiness: hasPrd ? readinessOf(prd, concepts, rows) : [], rows: Object.fromEntries(rows.flatMap((r) => (r.id && r.short ? [[r.id, r.short]] : []))) };
 }
 /** Why these cannot be named by a row; null when they can. */
 export function servesProblem(prd: Required<PrdDocData>, ids: string[]): string | null {

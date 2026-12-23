@@ -201,3 +201,10 @@ test("r59 T054 (FR-070): the planner is given the approved set and names require
     assert.match(((await acceptFirstRoadmap(f.commands, store, (stale as { result: FirstRoadmapDraft }).result, "human@zsolt")) as { detail: string }).detail, /CAP-2 is retired/);
   });
 });
+
+test("r59 T061: the optional answers can be left out, as `kiln init --goal` alone leaves them", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [JSON.stringify({ features: VALID_FEATURES })] } })), async (f, store) => {
+    const r = await proposeFirstRoadmap(f, f.commands, "u1", "fake-model", "/tmp", { goal: "g", mustHaves: undefined, constraints: undefined, orderPreferences: undefined });
+    assert.equal(r.status, "applied", JSON.stringify(r));
+    assert.equal((await acceptFirstRoadmap(f.commands, store, (r as { result: FirstRoadmapDraft }).result, "human@zsolt")).status, "applied");
+  }));

@@ -89,6 +89,9 @@ The brief is a page in the factory's knowledge base, labelled *from a person*; t
 start from it; briefs at the Concept and Specification gates cite it. For a product with an interface, the brief's users
 and quality attributes are also the seed of the **experience charter** (§5.3).
 
+Since r59 the brief is one part of the product's **concept set**, beside a vision and a PRD (`concept-engineering.md`). A new
+codebase needs all three approved before its first feature. For something small, one page holds the vision and the brief.
+
 ### 5.2 The constitution
 
 The constitution — Spec Kit's `.specify/memory/constitution.md` (`first-run.md` §8.2) — is **written, not adopted**:
@@ -229,13 +232,14 @@ Continuing from `first-run.md` Step 4 with *Start empty*:
 
 1. **Create the repository** — local `git init`, optionally a remote; KILN works in its own worktree; local-only by default.
 2. **Add Spec Kit** — `specify init --here --ai pi`; the files are shown before the first commit.
-3. **Product brief** — written by the person, or drafted in conversation with the planner; approved.
+3. **Vision, product brief and PRD** — written by the person or worked out with the `concept-maker` (`kiln concept start
+   vision`); approved. The Roadmap gate admits no feature before that (r59).
 4. **Constitution** — drafted from the brief with `speckit.constitution`; edited and approved.
 4a. **Experience charter** (if there is an interface) — drafted from the brief; edited and approved by the experience owner or a Decider.
 4b. **Design system** (if there is an interface) — drafted from the charter and a brand input; approved by the design owner or a Decider.
 5. **Knowledge** — the brief, the constitution and any reference documents ingested; workshop learnings linked.
 6. **Open choices** — listed by the planner, narrowed by the person; research and spikes started at the bench.
-7. **First roadmap** — shaped together: the walking skeleton first (with the foundation flow), then the first slices;
+7. **First roadmap** — shaped together from the approved concept set, each row naming the requirements it serves (r59): the walking skeleton first (with the foundation flow), then the first slices;
    readiness shows which decisions are still open.
 8. **Team** — start a team space now if the product will be built by a team (§12).
 

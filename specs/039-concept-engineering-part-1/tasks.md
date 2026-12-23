@@ -132,11 +132,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ## Phase 7: Proof and close
 
-- [ ] T057 [P] Update `docs/concepts/concept-engineering.md` §21, `the-bench.md`, `greenfield.md`, `first-run.md`, `search-providers.md` and `open-decisions.md` with what was built and settled. Say what r60 takes over, the designs included.
-- [ ] T058 Set `emitted: true` for each event with a real commit site; `npm run check` shows only the baseline failure.
-- [ ] T059 Run the whole suite in parallel parts and compare it by test name with T001. Any new failure is fixed or reported with its cause.
-- [ ] T060 Security review: private text, origins, per-role permissions, the search request and key, untrusted pages and imports. Record findings and fixes in `notes.md`.
-- [ ] T061 Run quickstart 1–7 with a real local model and record what happened. **Needs a person**: the reader's test (SC-014).
+- [X] T057 [P] Update `docs/concepts/concept-engineering.md` §21, `the-bench.md`, `greenfield.md`, `first-run.md`, `search-providers.md` and `open-decisions.md` with what was built and settled. Say what r60 takes over, the designs included.
+- [X] T058 Set `emitted: true` for each event with a real commit site; `npm run check` shows only the baseline failure.
+- [X] T059 Run the whole suite in parallel parts and compare it by test name with T001. Any new failure is fixed or reported with its cause.
+- [X] T060 Security review: private text, origins, per-role permissions, the search request and key, untrusted pages and imports. Record findings and fixes in `notes.md`.
+- [ ] T061 Run quickstart 1–7 with a real local model and record what happened. **Needs a person**: the reader's test (SC-014). *Done except the reader's test: see notes.md.*
 - [ ] T062 **Needs the person's key and agreement**: the search trial of 20 questions, and one check of the real EU address (SC-012). Report the result, or that it was not run.
 
 ## Dependencies

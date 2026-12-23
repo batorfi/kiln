@@ -94,6 +94,7 @@ The brief gains `evidence.concepts`:
   required: boolean, missing: Part[],
   offered: boolean,                       // an earlier or existing codebase that has not declined
   coverage: null | { covered: {id, rows}[], deferred: {id, reason}[], uncovered: id[], rowsServingNone: rowId[], gone: {rowId, ids}[] },   // null: no approved PRD
+  rows: { [rowId]: string },               // what each row is called
   readiness: { rowId, concepts: { id, status: "approved" | "draft" | "missing", openQuestions: number }[] }[]
 }
 ```

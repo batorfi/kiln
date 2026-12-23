@@ -111,3 +111,48 @@ The whole suite, slow files included, was compared with the baseline by test nam
 **Limit.** The first roadmap names requirements for each row. Later planner sessions (`kiln roadmap shape` and `alternative`) read the approved set too, but the form in which they propose rows has no field for a row's content (r22, research R10), so a person adds `--serves` to those rows.
 
 **Checks after phase 6.** The whole suite against the baseline by test name: one new name again, the Merge gate (9-pr) story. Its cause is in the test: it writes an event and opens a gate, and fails when both get the same millisecond. r59 changed neither the test nor the code it measures. It failed 1 time in 6 when repeated. `npm run check` shows only its known failure.
+
+## Phase 7: closing (T057–T061)
+
+**Security review (T060).** Read: the search request, its key and web access; the reading of replies, origins and imports; approval, sharing and the request a running factory carries out; what a step may send to a cloud model.
+
+| Subject | Result |
+|---|---|
+| Secrets in shared text | **Fault, corrected.** A draft with a key or password in it could be approved or shared, and git keeps what was committed. Both are now refused, as r34 does for a promoted note. The message never repeats the value. A sentence about passwords is not refused. |
+| Approved text given to the planner | **Corrected.** The marks around it could be imitated by the text itself. They no longer can. |
+| Search key | Read from the environment at the moment of asking and sent to one fixed address over https. No redirect is followed. It is not in a plan, a record or a message. |
+| Search words | At most 200 characters, checked for secrets, shown afterwards to the person. What remains: the model chooses them from everything it reads (research R16). |
+| Pages | Only from the plan's addresses and hosts, again checked at the moment of reading. Text only. Nothing a page says can become an origin or an approval. |
+| Origins | KILN decides them from what it did itself. An origin claimed by the model is not looked at. |
+| Names | Lower-case letters, digits and dashes only, so no name can lead out of the knowledge base. |
+| Cloud models | The factory's egress policy (r33) decides every request, and secret-looking content stops it. |
+| Who may do what | A later version, a shared draft and a change of owner need the concept's owner or a Decider. |
+
+One thing seen and left: programs KILN starts for a product's own build and tests get KILN's environment, with any provider keys in it. That is older than r59 and concerns every provider key. It should be a roadmap item.
+
+**Fault found with a real `kiln init` layout (T061), corrected.** `kiln init` keeps each factory's store below `kiln.config`. The configuration check opened every file there, the store too. Closing a file drops the locks SQLite holds on it in the same process, so the next command deleted the store's shared memory and the running factory failed with "disk I/O error". `concept setup` beside a running factory was enough to cause it. The check now reads configuration only. This is older than r59 (r28) and also concerned `kiln check config`. The test fails without the correction.
+
+**Smaller faults found in the same run, corrected**
+
+- On a page that holds the vision and the brief, KILN asked for "Who it is for" and "Users", "Why it exists" and "Problem", "What it is not" and "Non-goals", and then pointed out the repetition. Each is asked for once now, under the brief's heading, which later steps read. Sections are also put in the order of both parts.
+- A model that does not answer at its address was reported as "something went wrong (TypeError: fetch failed)". It is now "the model could not be reached".
+- `accept` with nothing to accept printed the whole usage text.
+- **Eight requirements became one.** The model put a whole list into one suggestion, on separate lines, and KILN joined the lines: one requirement, `CAP-1`, with the other seven inside it, and the check said nothing stopped an approval. A list is now taken apart, so that each item can be accepted or left by itself. Two requirements in one item stop an approval. Scripted replies had not shown it.
+- **`kiln init … --goal` without the optional answers failed** ("non-JSON undefined"), from r28. It works now.
+- **The gate listed rows by id only.** Each row now has its name.
+
+**The run (T061).** `gemma4:31b-mlx`, an empty product made the way `kiln init` makes it, local only. The pages are in [live-session/third](./live-session/third/).
+
+| Step | Result |
+|---|---|
+| First roadmap before any concept | Refused; the missing parts and their commands are named. |
+| First conversation before a choice of what may leave | Refused; nothing was sent. |
+| Vision and brief on one page | One message (50 s) and a write-up (about 4 min). Readable. Two sections were added by hand. One of four suggestions was recognised as the author's own words. |
+| PRD | 74 s: four goals and seven requirements, each its own item, numbered by KILN. |
+| Constitution | 25 s: five principles, each citing the vision. |
+| First roadmap | Three rows, and each requirement has a row. |
+| Roadmap gate | Showed the comparison and was approved. |
+
+Quickstart 2b to 6 were not repeated by hand: automatic tests cover links, privacy, research with recorded replies, interruptions and earlier factories. **Not done**: the reader's test (SC-014), which needs a person who was not there, and the search trial (T062, SC-012), which needs the user's key and agreement. No cloud model was tried.
+
+**Whole suite after phase 7**, against the baseline by test name: 17 tests fail. One name is new, `kiln init --step models checks and binds a judge …`. It asks a real local model and passed its limit of 60 seconds while the whole suite was running. Alone it passes, here and on the baseline. After that run only the row names at the gate changed, and the tests that use them were run again. `npm run check` shows only its known failure.

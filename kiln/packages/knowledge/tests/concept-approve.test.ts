@@ -58,6 +58,18 @@ test("only the text that was shown, made from the version in force, by its owner
   assert.deepEqual(await types(p), ["concept.approved", "concept.approved", "concept.superseded"]);
 }));
 
+test("r59 T060: what looks like a secret is neither approved nor shared, and no part of it is committed; a sentence about passwords is", () => withVault(async (p) => {
+  const key = `sk-${"a1B2".repeat(6)}`;
+  for (const line of [`The key is ${key} for now.`, "password: hunter2hunter2"]) {
+    const d = draft("offline-capture", TEXT.replace("Nothing an inspector records is lost.", line));
+    const stopped = (e: ConceptError): boolean => e.findings.some((f) => f.code === "secret" && f.stops && !f.text.includes(key) && !f.text.includes("hunter2"));
+    await assert.rejects(approve(p, d), stopped);
+    await assert.rejects(shareDraft(p.d, d, ANA), stopped);
+  }
+  assert.ok(!existsSync(join(p.vault, PAGE)) && !existsSync(join(p.vault, "pages/concept/drafts/offline-capture.md")));
+  assert.equal((await approve(p, draft("offline-capture", TEXT.replace("Nothing an inspector records is lost.", "Password: people choose their own, and nobody else sees it.")))).version, 1);
+}));
+
 test("an edit made outside KILN is not in force", () => withVault(async (p) => {
   await approve(p, draft("offline-capture", TEXT));
   writeFileSync(join(p.vault, PAGE), readFileSync(join(p.vault, PAGE), "utf8").replace("is lost", "is certain"));

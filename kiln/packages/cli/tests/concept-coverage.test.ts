@@ -34,7 +34,7 @@ test("coverage counts by hand: with a row, put off, without one; rows show the o
     const got = json(await c("coverage", "--json"));
     assert.deepEqual(got.coverage, { covered: [{ id: "CAP-1", rows: ["r1"] }, { id: "CAP-2", rows: ["r1"] }, { id: "SYNC-1", rows: ["r2"] }], deferred: [{ id: "PAY-1", reason: "not before spring" }], uncovered: ["SYNC-2"], rowsServingNone: ["r3"], gone: [] });
     const { stdout } = await c("coverage");
-    assert.match(stdout, /Requirements with no row: SYNC-2\n[\s\S]*Rows that serve no requirement: r3 \(Dark mode\)[\s\S]*r2 \(Send later\)\n {4}sync: approved, 1 open question\n {6}- Who settles two changes to one record\?/);
+    assert.match(stdout, /Requirements with no row: SYNC-2\n[\s\S]*Rows that serve no requirement: Dark mode \(r3\)[\s\S]*Send later \(r2\)\n {4}sync: approved, 1 open question\n {6}- Who settles two changes to one record\?/);
     assert.match((await c("defer", "PAY-1", "--undo")).stdout, /no longer deferred/);
     assert.equal((await c("defer", "PAY-9", "--reason", "x")).code, 1);
     const events = (await showRecord(w.storeDir)).filter((e) => e.type === "prd.requirement-deferred");
@@ -54,7 +54,9 @@ test("the planner gets brief, vision and PRD before the rest, each other concept
 test("a gate's text says it in words only where there is something to say", () => {
   const brief = (concepts: unknown) => renderBrief({ headline: { gateId: "g", gateKey: "gate0", feature: "f", waitingSince: 0 }, briefRef: "b", stateVersion: "s", evidence: { concepts } } as never);
   assert.doesNotMatch(brief("not yet available"), /The roadmap beside the concept/);
-  const e = { required: false, missing: [], offered: true, coverage: null, readiness: [] };
+  const e = { required: false, missing: [], offered: true, coverage: null, readiness: [], rows: {} };
   assert.match(brief(e), /The roadmap beside the concept\nThis codebase has no concept set/);
   assert.match(describeConcepts({ ...e, offered: false }), /There is no approved PRD/);
+  const id = "7298b1a8-5d53-4535-b30d-a11dcf77e297";
+  assert.match(describeConcepts({ ...e, offered: false, coverage: { covered: [{ id: "CAP-1", rows: [id] }], deferred: [], uncovered: [], rowsServingNone: [], gone: [] }, rows: { [id]: "Record offline" } }), /CAP-1 {2}Record offline \(7298b1a8\)/);
 });

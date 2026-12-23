@@ -76,3 +76,12 @@ test("a reply with only suggestions, or only words, is a reply", () => {
   assert.equal(parseReply('{"say":"hi"}', c)!.suggestions.length, 0);
   assert.equal(parseReply('{"proposals":[{"op":"add","text":"One idea."}]}', c)!.suggestions.length, 1);
 });
+
+test("r59 T061: a list in one proposal becomes a suggestion for each item, as a real model sent it; a paragraph over two lines stays one", () => {
+  const c = { text: "", ideas: [], open: [], names: ["vision"] };
+  const texts = (text: string) => parseReply(JSON.stringify({ proposals: [{ op: "add", section: "Requirements", text, reason: "r" }] }), c)!.suggestions.map((s) => s.text);
+  assert.deepEqual(texts("- **CAP** (Must) Records offline. → [[vision]]\n- **SYNC** (Must) Sends\n  later."), ["- **CAP** (Must) Records offline. → [[vision]]", "- **SYNC** (Must) Sends later."]);
+  assert.equal(texts("**CAP** (Must) Records offline. **SYNC** (Must) Sends later.\n**OFF** (Should) Shows both.").length, 3);
+  assert.equal(texts("- One goal [[vision]].\n- Another goal [[vision]].").length, 2);
+  assert.equal(texts("An inspector records a defect\nand goes on.").length, 1);
+});

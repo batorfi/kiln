@@ -1,6 +1,7 @@
 // r59 T017, T019 (FR-012, FR-019, FR-021, FR-024): the only way anything but a person's own typing gets into a draft — their accept. What is accepted is marked as suggested, unless KILN itself finds that the person had said it.
 import { addBlock, changeBlock, composeBlocks, IN_ONE_SENTENCE, OPEN_QUESTIONS, sameWords, setOneSentence, type NewBlock } from "#knowledge/concepts/blocks.ts";
-import { OUTLINE } from "#knowledge/concepts/outline.ts";
+import type { Part } from "#durable/concept/documents.ts";
+import { sectionsOf } from "#knowledge/concepts/outline.ts";
 import { MAKER, originText, type Citation, type IdeaOrigin } from "#knowledge/concepts/page.ts";
 import type { ConceptSuggestion } from "../store.ts";
 import { change, DraftError, readDraft, stillFits, type Author, type OpenDraft } from "./draft.ts";
@@ -12,8 +13,8 @@ export const isItem = (text: string): boolean => /^[-*]\s/.test(text);
 const plain = (text: string): string => text.replace(/^[-*]\s+/, "");
 
 /** One suggestion applied to a text. Pure. */
-export function applySuggestion(at: { text: string; ideas: Idea[]; lastIdea: number }, s: ConceptSuggestion, part: keyof typeof OUTLINE, by: string, wordedBy = MAKER): { text: string; ideas: Idea[]; lastIdea: number } {
-  const order = OUTLINE[part].sections;
+export function applySuggestion(at: { text: string; ideas: Idea[]; lastIdea: number }, s: ConceptSuggestion, part: Part, by: string, wordedBy = MAKER, also: Part[] = []): { text: string; ideas: Idea[]; lastIdea: number } {
+  const order = sectionsOf([part, ...also]).map((x) => x.name);
   let { lastIdea } = at;
   const ideas = new Map(at.ideas.map((i) => [i.id, i]));
   const suggested: IdeaOrigin = { kind: s.citations.length > 0 ? "research" : s.yours ? "you" : "suggested", by };
@@ -61,7 +62,7 @@ export function accept(a: Author, id: string, wanted: number[], wordedBy?: strin
     if (!s) throw new DraftError(`there is no suggestion ${n}`);
     if (s.state === "accepted" || s.state === "dropped") throw new DraftError(`suggestion ${n} was ${s.state} before`);
     if (s.state === "outdated" || !stillFits(s, at.ideas)) { outdated.push(n); continue; }
-    at = applySuggestion(at, s, open.draft.part, a.owner, wordedBy);
+    at = applySuggestion(at, s, open.draft.part, a.owner, wordedBy, open.draft.also);
     accepted.push(n);
   }
   change(a, open.draft, open.text, at.text, at.ideas, at.lastIdea, [...accepted.map((n) => ({ n, state: "accepted" as const })), ...outdated.map((n) => ({ n, state: "outdated" as const }))]);

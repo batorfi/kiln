@@ -5,6 +5,16 @@ import type { Part } from "#durable/concept/documents.ts";
 export interface Outline { title: string; answers: string; sections: string[]; required: string[] }
 const needs = (title: string, answers: string, sections: string[]): Outline => ({ title, answers, sections, required: sections });
 const may = (title: string, answers: string, sections: string[]): Outline => ({ title, answers, sections, required: [] });
+/** On one page with the brief, these of the vision's are answered by the brief's own: the same thing is not asked for twice. The brief's heading stays, since the roadmap and the drafts read it. */
+const ANSWERED_BY: Record<string, string> = { "Why it exists": "Problem", "Who it is for": "Users", "What it is not": "Non-goals" };
+/** The headings of a page that holds these parts. */
+export const sectionsOf = (parts: Part[], which: "sections" | "required" = "sections"): { part: Part; name: string; /** What it may stand under now. */ alias?: string }[] => {
+  const shared = parts.includes("vision") && parts.includes("brief");
+  return parts.flatMap((part) => OUTLINE[part][which].filter((name) => !(shared && part === "vision" && name in ANSWERED_BY)).map((name) => {
+    const alias = shared && part === "brief" ? Object.keys(ANSWERED_BY).find((k) => ANSWERED_BY[k] === name) : undefined;
+    return { part, name, ...(alias ? { alias } : {}) };
+  }));
+};
 export const OUTLINE: Record<Part, Outline> = {
   vision: needs("Vision", "why the product exists, for whom, what we believe, and what it is not", ["Why it exists", "Who it is for", "What we believe", "What it is not"]),
   brief: needs("Product brief", "the problem, the users, what should come of it, and its limits", ["Problem", "Users", "Outcomes", "Non-goals", "Constraints", "Quality attributes", "Success measures"]),

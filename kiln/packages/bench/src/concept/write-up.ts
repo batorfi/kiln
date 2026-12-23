@@ -1,6 +1,6 @@
 // r59 T019 (FR-009, FR-019, FR-024, research.md R19): from ideas to prose — one section at a time, because small models have little room, and the opening last, when there is something to open.
 import { IN_ONE_SENTENCE, OPEN_QUESTIONS, parseBlocks, SOURCES } from "#knowledge/concepts/blocks.ts";
-import { OUTLINE } from "#knowledge/concepts/outline.ts";
+import { sectionsOf } from "#knowledge/concepts/outline.ts";
 import { originText } from "#knowledge/concepts/page.ts";
 import type { OpenDraft } from "./draft.ts";
 import type { Idea } from "./ideas.ts";
@@ -31,7 +31,7 @@ const firstSentence = (s: string): string => /^.*?[.!?](?=\s|$)/.exec(s.replace(
 export function writeUpTask(o: OpenDraft, turn: WriteUpTurn, room: number, said: string[] = []): string {
   const mine = live(o).filter((i) => i.section === turn.section);
   const others = [...Map.groupBy(parseBlocks(o.text).blocks.filter((b) => b.section !== turn.section && ![OPEN_QUESTIONS, SOURCES].includes(b.section)), (b) => b.section)];
-  const outline = { sections: [o.draft.part, ...o.draft.also].flatMap((p) => OUTLINE[p].sections) };
+  const outline = { sections: sectionsOf([o.draft.part, ...o.draft.also]).map((x) => x.name) };
   const arrange = turn.section === "" && others.length === 0 && mine.length > 2;
   const whole = turn.section === "" || others.reduce((n, [, bs]) => n + bs.reduce((m, b) => m + b.text.length, 0), 0) < room / 2; // what is said elsewhere can only be left out by a model that sees it
   // a section just written up, though not accepted yet, is what the page will say: without it, each section of one run would tell the same story again

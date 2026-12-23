@@ -21,8 +21,8 @@ interface GateBriefResult {
 const section = (title: string, body: unknown): string => `${title}\n${JSON.stringify(body, null, 2)}`;
 
 /** r59 T055 (FR-071, FR-072): what the roadmap leaves out of the PRD, in words. Also `kiln concept coverage`. `questions` has the open ones by concept, where the reader can see the pages. */
-export function describeConcepts(e: ConceptEvidence, names: Map<string, string> = new Map(), questions: Map<string, string[]> = new Map()): string {
-  const row = (id: string): string => (names.get(id) ? `${id} (${names.get(id)})` : id);
+export function describeConcepts(e: ConceptEvidence, questions: Map<string, string[]> = new Map()): string {
+  const row = (id: string): string => (e.rows[id] ? `${e.rows[id]} (${id.replace(/^([0-9a-f]{8})-[0-9a-f-]{27}$/, "$1")})` : id);
   if (e.offered) return "This codebase has no concept set: a vision, a brief and a PRD that rows can point to. Begin one with kiln concept start vision, or decline with kiln concept decline. Nothing here waits for it.";
   const c = e.coverage;
   return [

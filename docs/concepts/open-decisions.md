@@ -65,7 +65,7 @@ None of these blocks a `kiln-v1` row. Each is decided at, or measured in, the ro
 | Migrating a workshop created by an earlier KILN version | [first-run](./first-run.md) §15 Q4 | the first release after `kiln-v1` |
 | The design system: token transformation and specimen rendering dependencies, design-tool sync, required modes, density/locale/direction, icon licensing, non-web surfaces | [design-system](./design-system.md) §15 | the rows the Roadmap gate places it in (indicatively r28, r29, r19) |
 | The experience charter and interface gates: legacy products' first charter, wireframe import and breakpoints; UI review delegation, fix rounds, thresholds and who decides | [experience-charter](./experience-charter.md) §12 · [ui-flow](./ui-flow.md) §14 | the rows the Roadmap gate places them in (indicatively r14, r18, r20, r28) |
-| Concept Engineering: who owns the vision, sets shared across egress policies, rendering and image models, transcript retention, importing an existing PRD | [concept-engineering](./concept-engineering.md) §21 | r59, r60 |
+| Concept Engineering: sets shared across egress policies, rendering and image models (who owns the vision, transcript retention and importing an existing PRD were settled by r59) | [concept-engineering](./concept-engineering.md) §21 | r60 |
 | Post-merge gates and the Merge gate's authority | [extensible-flow](./extensible-flow.md) §14 Q3 · PRD §14.12 | out of scope until post-merge gates are admitted |
 | A standard, content-free audit export (CloudEvents JSONL) | [the-record](./the-record.md) §18 Q3 | not yet placed |
 | A mature wiki as training data for a smaller local model | [factory-wiki](./factory-wiki.md) §14 Q5 | not yet placed |
