@@ -10,7 +10,7 @@ A person and the `concept-maker` work on a private draft. Approved pages go to t
 2. **Sessions reuse r34's private tasks**, so privacy, low priority and crash safety come with them (R1).
 3. **What is in force is a recorded approval**, tied to an exact version. Edits made outside KILN never count (R5). The required step reads that record and nothing else (R7).
 4. **Permissions gain a role.** Today cloud and web access can only be allowed for a whole factory (R9).
-5. **Ideas become finished prose before approval.** The concept-maker proposes the text and the person accepts it by section; origins stay attached (R19). Approval saves the page and its index entry together (R20).
+5. **Ideas become finished prose before approval.** The concept-maker proposes the text and the person accepts it by section; origins stay attached (R19). Approval saves the page, its index entry and the concept map together (R20, R21).
 6. **Public search is one adapter behind r34's web module.** It sends search words to Parallel's EU address and brings back titles and addresses only (R16, R17).
 
 One existing defect is fixed on the way. r29's `draft` commands cannot work with a real model, and this row depends on them (R8).
@@ -33,7 +33,7 @@ One existing defect is fixed on the way. r29's `draft` commands cannot work with
 
 **Constraints**: Nothing leaves before a person's recorded choice. Search goes to one fixed address with no fallback. No conversation or unshared text in the factory store, events or errors. Local models may have only 8,192 tokens of context.
 
-**Scale/Scope**: 59 requirements, 4 stories, 9 events, 1 role, 1 command group.
+**Scale/Scope**: 63 requirements, 4 stories, 9 events, 1 role, 1 command group.
 
 ## Constitution Check
 

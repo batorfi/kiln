@@ -40,6 +40,8 @@ maturity: decided
 ---
 # Payments
 
+*Part of the [[concept-map]].*
+
 Every charge belongs to exactly one account. ^i1
 
 ## Sources and origins
@@ -101,6 +103,9 @@ Subjects are `factory`: the record refuses a subject with a path in it, which is
 | a claim marked as needing a source | no, shown as an assumption |
 | unaccepted suggestions | no: listed, and left out of the page |
 | open questions | no |
+| no link to any other concept, in a set that has others | no, shown |
+| a concept mentioned without a link | no, shown |
+| the name is already used by another page in the vault | yes |
 | accepted ideas the prose does not carry | no, listed |
 | remarks on the writing (research R19) | no, listed |
 | a term used differently from the vocabulary | no |

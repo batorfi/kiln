@@ -130,6 +130,11 @@ really a list or a comparison. Before approval the concept-maker offers to write
 section by section, and the person accepts, edits or keeps their own words. An approved page is saved in the knowledge
 base and listed in its index, so that people and agents can find it.
 
+**It is connected.** A concept links to the concepts it depends on or affects, where the text mentions them, and says how
+they are related. A generated **concept map** lists every page of the set with its links in both directions, so a reader
+can start anywhere and move through the whole concept space. Approving a new concept never changes the text of an older
+one; the map shows the new link from both sides.
+
 ### 5.3 How deep a concept goes
 
 | A concept says | It leaves to later |

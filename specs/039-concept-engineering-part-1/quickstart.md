@@ -33,6 +33,13 @@ Expected: nothing fails that is not in r34's baseline list (`specs/038-the-bench
 4. Leave a `TODO` in a draft: approval is refused.
 5. Give the page to someone who was not there. They can state the idea, its limits and the open questions.
 
+## 2b. Moving through the concepts (SC-015)
+
+1. Approve five pages that relate to each other. Start at `index.md` in Obsidian and reach every page by following links only; from each one, return to the map.
+2. Approve a sixth that links to the first. The first page's text is unchanged, and the map shows the link from both sides.
+3. Change a concept's title: its links still work. Mention a concept without linking it: the check shows it. Link to one that does not exist: approval is refused.
+4. `kiln concept map` shows the same links in the terminal.
+
 ## 3. Private until shared (SC-005)
 
 1. Say `ZEBRA-PRIVATE` in a session. Approve a concept that does not contain it.

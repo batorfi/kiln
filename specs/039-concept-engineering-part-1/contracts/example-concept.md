@@ -11,6 +11,8 @@ maturity: decided
 ---
 # Offline capture
 
+*Part of the [[concept-map]].*
+
 An inspector can record any defect without a connection, and nothing they record is ever lost. The phone holds the
 record until the office has it. When two inspectors change the same defect while offline, the product keeps both versions
 and a person decides between them. ^i1
@@ -53,8 +55,12 @@ and merging them later, without a central server deciding. ^i9
 
 ## How it connects
 
-Offline capture supplies the defects that [[defect-reports]] turns into a signed report. A report can include only
-defects that the office has confirmed, so an inspector sees what is still missing before signing. ^i10
+Offline capture serves the promise in the [[vision]] that an inspection never waits for technology. ^i12
+
+It supplies the defects that [[defect-reports]] turns into a signed report. A report can include only defects that the
+office has confirmed, so an inspector sees what is still missing before signing. ^i10
+
+It depends on [[site-access]] to know which inspectors share a site, and so whose versions of a defect can meet. ^i13
 
 ## What it is not
 

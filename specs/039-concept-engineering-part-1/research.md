@@ -49,6 +49,7 @@ KILN keeps the origin of each id privately while the page is a draft, and writes
 |---|---|
 | Vision, PRD, system map, vocabulary, open decisions | `pages/concept/<part>.md` |
 | Concept docs | `pages/concept/docs/<name>.md` |
+| Concept map (generated) | `pages/concept/concept-map.md` |
 | Product brief | `pages/product-brief.md`, where r29 put it |
 | Drafts someone shared | `pages/concept/drafts/<name>.md` |
 
@@ -209,3 +210,21 @@ The researcher is included so that `kiln research` can search as well as a conce
 **Found**: a question to the knowledge starts from the vault's `index.md` and follows it to pages. Only the keeper writes that file, so an approved concept would be saved but not found.
 
 **Decision**: approval writes the page and its line in `index.md`, the title and its one sentence, in one commit. When the keeper's work is committed, KILN puts back any line of a concept in force that is missing or changed. Shared drafts are listed as drafts. A superseded version has no line of its own; it stays readable in the page's history.
+
+## R21. A concept space that can be navigated
+
+**Problem**: an approved page is locked (FR-004), so a new concept cannot add a link back to it. Without that, links run only from newer pages to older ones, and a reader of an old page never learns about the new one.
+
+**Decision**: two layers.
+
+1. **Links in the text**, `[[name]]`, written or accepted by a person. *How it connects* says what each relation is: depends on, supplies, limits, replaces. A link can point at one idea or requirement with the permanent ids of R3: `[[prd#^i12]]`.
+2. **A generated map**, `pages/concept/concept-map.md`. KILN reads the links of the pages in force and of shared drafts, and writes for each page its one sentence, status, *links to* and *linked from*, with the vision, brief and PRD first. No model is used, and the same set always gives the same file. It is written in the approval's own commit and restored like the index lines (R20).
+
+Every page starts with a line that leads to the map. KILN writes it, and it is not a key idea.
+
+- **Names**: a concept's name is its file name and never changes; its title may. A name already used by another page in the vault is refused, because `[[name]]` would be ambiguous.
+- **Concepts not written yet**: a link to one is a broken link, so the text names it without a link. When it is approved, `kiln concept check` on the older page shows the mention, and its next version can link it. Until then the map connects the two only if the new page links to the old one.
+- **Checks**: a mention is found by comparing names, titles and vocabulary terms. KILN cannot tell whether a relation is described correctly.
+- **The system map** remains a page a person approves: it explains how the building blocks work together. The concept map is only a list of what links to what.
+
+**Rejected**: adding links to approved pages automatically (it changes approved text); relying on Obsidian's backlinks panel alone (other tools and agents do not have it); a drawn graph (visuals are r60).

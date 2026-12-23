@@ -23,6 +23,7 @@ kiln concept approve <name> --digest <digest> [--interface true|false]
 kiln concept owner <name> --to <person>
 kiln concept import <file> --as <part|name>
 kiln concept list                                         # the set: status, version, owner, open questions, and what is still required
+kiln concept map [<name>]                                 # the whole set, or one page: links to, linked from
 kiln concept coverage
 kiln concept defer <requirement> --reason <text> | --undo
 kiln concept decline                                      # an earlier or existing codebase: do not offer this again

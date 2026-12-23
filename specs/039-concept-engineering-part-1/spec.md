@@ -16,6 +16,7 @@
 - Q: Which public search source does research use? → A: Parallel Search, through its EU address, in `fast` mode (chosen after the comparison in `docs/concepts/search-providers.md`). It is the default: setup proposes it, a person accepts once for the workshop, and new factories then start with it on. Until then, or without a key, research reads only pages the person names and the links the plan allows on those sites.
 - Q: How long are conversation transcripts kept? → A: Privately on the person's machine until they delete them, never in shared knowledge.
 - Q: What must an approved concept read like, and where is it kept? → A: Professionally written technical prose that a person can read on its own, saved in the knowledge base.
+- Q: How does a reader move between concepts? → A: Concepts link to each other in their text, and a generated concept map shows every page and its links in both directions.
 - Q: Can an existing product document be imported? → A: Yes, as a draft that a person must review and approve.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -37,7 +38,9 @@ An engineer opens a concept session with a half-formed idea. The concept-maker a
 5. **Given** an approved concept, **When** the knowledge keeper updates the knowledge base, **Then** the concept page is unchanged, and anything the keeper disagrees with is reported as a finding.
 6. **Given** a draft of accepted but loose statements, **When** the engineer asks for it to be written up, **Then** the concept-maker proposes connected prose section by section, each showing the ideas it carries and any it left out, and the draft changes only where the engineer accepts.
 7. **Given** an approved concept, **When** someone who was not in the conversation asks the knowledge base about its subject, **Then** the answer cites the concept page.
-8. **Given** a person who is neither the concept's owner nor a Decider, **When** they try to approve it, **Then** it is refused with the reason and the draft is kept.
+8. **Given** a set of several approved pages, **When** an engineer opens any one of them in an ordinary knowledge-base editor, **Then** they can follow links to the related concepts, see how each is related, and reach the map of the whole set.
+9. **Given** a new concept that links to an approved one, **When** it is approved, **Then** the map shows the link from both sides and the approved page's text is unchanged.
+10. **Given** a person who is neither the concept's owner nor a Decider, **When** they try to approve it, **Then** it is refused with the reason and the draft is kept.
 
 ---
 
@@ -132,6 +135,11 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 
 - **FR-008**: Approving a page MUST save it in the factory's knowledge base and list it in the knowledge index with its title and one sentence, as one change. Questions asked of the knowledge MUST be able to find and cite it. A later update by the knowledge keeper MUST NOT remove it from the index.
 - **FR-009**: Every concept page MUST be written as professional technical prose that a reader can follow without the conversation: it opens with the whole idea in one paragraph, uses complete sentences and connected paragraphs, explains each term where it first appears, and gives an example where behaviour is described. Lists and tables MUST be used only for things that are lists or comparisons. The PRD keeps its numbered requirements, and the vocabulary and open decisions keep their entries, each introduced in prose.
+
+- **FR-025**: Concept pages MUST link to the other concepts they depend on or affect, where the text mentions them, and MUST say in words how they are related. Terms MUST be able to link to the vocabulary, requirements to their concept, and any page to open decisions and other knowledge pages.
+- **FR-026**: KILN MUST keep a concept map in the knowledge base, produced without a model: every page of the set with its one sentence, its status, the pages it links to and the pages that link to it. Every page of the set MUST link to the map, and the knowledge index MUST lead to it. The map MUST be current after every approval or shared draft.
+- **FR-027**: The concept-maker MUST suggest links and relations it finds missing, under FR-012. Checks MUST show a concept without links to others, and a concept mentioned without a link; neither stops approval. Before a page is withdrawn or replaced, KILN MUST list the pages that link to it.
+- **FR-028**: A link MUST keep working when a concept's title changes. Links MUST be ordinary knowledge-base links that work without KILN.
 
 **Concept sessions (CONC-2)**
 
@@ -240,6 +248,7 @@ The planner reads the approved concepts and the PRD before it proposes a roadmap
 - **SC-012**: In a trial of 20 real questions, at least 16 find a useful primary source in the first ten results. The trial needs the person's own account, and its result is reported, not assumed.
 - **SC-013**: 100% of approved pages are found by a question to the knowledge base about their subject, and 0 contain placeholder text or parts of the conversation the person did not accept.
 - **SC-014**: In the live run, a reader who was not in the conversation reads one vision and one concept doc and can state the idea, its limits and what is still open without asking.
+- **SC-015**: In a set of at least five approved pages, every page can be reached from the knowledge index and from every other page by following links, 0 links are broken, and every link appears in the map from both sides.
 
 ## Assumptions
 
@@ -260,3 +269,4 @@ Apart from the answers under Clarifications, these are the author's own calls, o
 13. **Good writing is judged by a person.** A program can find fragments, undefined terms and leftovers, but not whether a page is clear or true to the idea. The person who approves decides that. A small local model may write weaker prose, and the person can edit it or use a stronger model.
 14. **The provider's promise needs confirming.** Its documentation says EU traffic is neither kept nor used for training, but its customer terms name no such exception. The person should have it confirmed in writing before searching for sensitive ideas. KILN says this when search is accepted; it cannot verify it.
 15. **"Default" means accepted once, not assumed.** Principle VIII lets data leave only by a configured, recorded choice. Accepting the workshop default is that choice, and each new factory records it. A fresh install that searched before anyone agreed would need a constitutional amendment.
+16. **Navigation in this row happens in the knowledge base itself**, in an editor that follows its links, such as Obsidian, or with `kiln concept map`. Following them in KILN's own browser screens is r60's.
