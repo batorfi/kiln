@@ -119,10 +119,10 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ## Phase 7: Closing
 
-- [ ] T052 [P] Documents: `docs/concepts/code-exploration.md`, `brownfield.md`, `factory-wiki.md`, `open-decisions.md` and `kiln/README.md` say what is built, with its limits. The full `EXPL` rows in the PRD stay as they are.
-- [ ] T053 Every new event has a real commit site, and nothing of FR-070 to FR-072 was built. Security review of the row: writing to the repository, the clone, instructions in code, secrets, the person's tests, paths and links. Results in `notes.md`.
-- [ ] T054 The whole suite in parallel parts, compared with T001 by test name, and `npm run check`. Every new failure is fixed or explained.
-- [ ] T055 The whole quickstart on a real repository with a real local model. SC-001 to SC-011 with their results in `notes.md`.
+- [X] T052 [P] Documents: `docs/concepts/code-exploration.md`, `brownfield.md`, `factory-wiki.md`, `open-decisions.md` and `kiln/README.md` say what is built, with its limits. The full `EXPL` rows in the PRD stay as they are.
+- [X] T053 Every new event has a real commit site, and nothing of FR-070 to FR-072 was built. Security review of the row: writing to the repository, the clone, instructions in code, secrets, the person's tests, paths and links. Results in `notes.md`.
+- [X] T054 The whole suite in parallel parts, compared with T001 by test name, and `npm run check`. Every new failure is fixed or explained.
+- [X] T055 The whole quickstart on a real repository with a real local model. SC-001 to SC-011 with their results in `notes.md`.
 - [ ] T056 One public repository each for C# and Go: map and ten dependencies checked by hand. **Needs the person's agreement** to download them. Results in `notes.md`.
 - [ ] T057 **Needs people**: 20 questions by a new joiner, judged by someone who knows the code (SC-005), and the fifteen-minute reader's test (SC-012). Results in `notes.md`, whatever they are.
 

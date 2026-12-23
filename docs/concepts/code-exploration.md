@@ -4,6 +4,9 @@
 > `brownfield.md`, which stays the reference for bringing a factory into an existing codebase.
 > Type: concept
 >
+> **r43 is built** (2026-12-23): the explore space, the maps and signals, questions and traces, in the terminal, and a
+> factory that starts from a space. What exactly, and its limits: §5.4. The rest of this doc is still a plan.
+>
 > Scope note: this doc explores how KILN can help software engineers **explore and understand existing and legacy
 > codebases before KILN changes anything about how they work** — and how that exploration becomes the on-ramp for teams
 > that have no spec-driven development practice yet but want to move, step by step, to an AI-factory way of working.
@@ -157,6 +160,39 @@ point; nothing is redone.
 - **In the terminal** — `kiln explore ask`, `kiln explore trace`, `kiln explore tour`.
 - **Through other agents** — the knowledge base as context for the team's existing coding assistants (an MCP server is a
   natural extension), so exploration helps even where KILN's factory is not used.
+
+### 5.4 What r43 built, and what it cannot do
+
+**Built**, all as `kiln explore …` in the terminal:
+
+- **A space** is a folder outside the repository: a copy of its commits, a knowledge base, a record and settings. The
+  repository is only read. Uncommitted work is not read, and KILN says so.
+- **The scan** reads modules, dependencies, entry points and packages from Python, Rust, C#, Go, TypeScript and
+  JavaScript, without a model. With one, it also describes each module, labelled *inferred*.
+- **Pages**: *start here*, the architecture map, hot spots and the test overview, readable in Obsidian without KILN.
+- **`ask`**: the model must quote the code. KILN looks for each quotation and works out the lines itself; what it cannot
+  find is shown as *not confirmed*. A question is private until its author keeps the answer.
+- **`trace`**: KILN follows the calls it can be sure of. The model says what each step does. What cannot be followed is a gap.
+- **`correct`**: a person's correction wins, and stays through later scans.
+- **`tests`**: runs the repository's own tests, only after `--yes`. This is not a sandbox.
+- **`kiln init --from-space`**: a factory starts with the space's knowledge, and nothing finished is scanned again.
+
+**Limits**
+
+- **Other languages** are counted and named, not parsed.
+- **Dependency injection ends most traces**: a call on an object that was passed in is not followed. Neither are events to the
+  code that sends them.
+- **A small local model misses things.** With a 12B model on this repository, 7 of 10 held-out questions were answered
+  correctly, one partly and one wrongly, and one got "I do not know". Whether a real quotation proves the statement is for
+  the reader to judge.
+- **A module's description rests on a part of a large module.** The model gets 18,000 characters of its code. The page says how many
+  files it saw, and how many only in part.
+- **Pages about the whole repository count as drifted** after any newer commit. Module pages and kept answers go by their own
+  code.
+- **Each scan reads everything.** Reading only what changed is r40.
+- **No browser screen.** It needs a roadmap row of its own.
+- **Not built**: change coupling as a feature, dead code, vulnerabilities and data lineage (the *should* parts of EXPL-2 and
+  EXPL-3); tours, archaeology, as-is specifications and the readiness report (r46–r49); the MCP server (r44).
 
 ## 6. From understanding to specification: the SDD bridge
 

@@ -46,6 +46,7 @@ needed before rows fire* table carry the same decisions.
 | 29 | **The Roadmap gate: the program admitted** (2026-10-22T12:20:22Z) — 41 rows, r12–r52, as proposed; `kiln-v1` = 26 rows ending with r32; r12 the admitted next row; no reshaping taken | [`specs/ROADMAP.md`](../../specs/ROADMAP.md) (`gate0`) | r12 next |
 | 30 | **Concept Engineering** (2026-12-22) — approved concepts guide the roadmap and are cited as context, never a yardstick for judges; the set and PRD live in the knowledge base; required for new codebases, sized to the product; a `concept-maker` role using cloud models and public sources by policy; both rows in `kiln-v1` | [concept-engineering](./concept-engineering.md) · PRD §6.25 | r59, r60 |
 | 31 | **Public search for research** (2026-12-23) — Parallel Search on its EU endpoint, `fast` mode, behind KILN's own web module; the default, accepted once per workshop by a person | [search-providers](./search-providers.md) | r59 |
+| 32 | **Explore space, as built** (2026-12-23) — six parsed languages: Python, Rust, C#, Go, TypeScript and JavaScript; a question is private until its author keeps the answer; running the repository's own tests is optional and off by default | [code-exploration](./code-exploration.md) §5.4 · `specs/040-explore-space/` | r43 |
 
 ## 2. Still open
 

@@ -365,6 +365,11 @@ Code written today is changed tomorrow. Lint (§8.3) gains two code-aware checks
 - **Code-grounded claims** — explainers and how-tos are checked against the code they cite, by the strongest model from
   another family: a statement the code does not support is a finding, like a contradiction between pages.
 
+**As built (r43), for pages from a scan and kept answers.** A module's page drifts when a file of that module changes. A kept
+answer or trace drifts when the lines it cites are no longer in their file; lines that only moved do not count. Pages about
+the whole codebase drift with any newer commit. A person's correction is a file of its own, `raw/corrections/<id>.md`, and
+every later scan puts it back on the page.
+
 ### 9.5 How people explore it
 
 | Way in | What it offers |

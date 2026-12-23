@@ -167,6 +167,57 @@ gemma4:12b on this machine, this repository at commit `1611179`. Compared with t
 
 - **Checks**: seven tests in `cli/tests/explore-adopt.test.ts`. The full suite had 16 failures: 14 are in the baseline. The other two wait ten seconds for the real Ollama ("LIVE: probe() …", and "the runner works from any working directory …", which runs that test) and passed when run alone. After the suite, the text that setup prints was shortened; the affected tests were run again and passed. `npm run check` shows only the known `agent.try-run`.
 
+### Phase 7: documents and security review (T052, T053)
+
+`kiln/README.md` does not exist, so what is built is told in `docs/concepts/` only: `code-exploration.md` §5.4, `brownfield.md`, `factory-wiki.md` and `open-decisions.md`.
+
+**Events**: every event of the row has a commit site (`npm run check` reports none of them). **Scope**: nothing of FR-070 to FR-072 was built; `kiln explore` has no command for it.
+
+**Found and fixed.** Each was shown with a repository made to do harm, and has a test in `explore/tests/hostile.test.ts`:
+
+| What could happen | Now |
+|---|---|
+| **A file written outside KILN's folders.** A commit made by hand can hold paths such as `../../name`. A scan with a model writes a module's files to a temporary folder, so such a file landed outside it, with the commit's own content. | The file is not read, and is listed as `unsafe-path`. So is anything below a `.git` folder. |
+| **A private file read into the knowledge base.** A model says where it wrote a module's page. Text in the code could make it name any file of the machine. | Only a file inside that module's own workspace is read, links followed. |
+| **The terminal obeys a file name.** Control characters in names, routes and commit messages reached the terminal and the pages. | They are taken out in both, and so are characters that turn the direction of text. |
+| **A page's front matter was trusted.** The commit it names went into a git command and a path, and broken passages stopped the check for all pages. | The commit has to look like one. A page that cannot be read counts as drifted. |
+
+The first two were there since the full scan (r30). Both needed a model that takes part in the scan.
+
+**Looked at, and in order**: git runs without the repository's hooks and filters, and nothing in the repository changes, also after a kill (`untouched.test.ts`); module names from manifests are made safe before they become page names; texts are given to a model as marked material, and what it says is checked; links are not followed; the space and the private questions are readable by their owner only; provider keys are not passed to the repository's tests.
+
+**What remains**: the repository's tests run as the person, with their home folder, and can do what the person can. KILN says so before it runs them. An instruction hidden in code can still make a model's *description* of a module wrong; it is labelled *inferred*.
+
+### The whole quickstart with a real model (T055)
+
+A clone of this repository, three packages in scope (247 files), gemma4:12b on this machine. Every KILN process was kept off the network, except for this machine (`sandbox-exec`).
+
+| Criterion | Result |
+|---|---|
+| **SC-001** untouched | Files, times, rights, branches, settings and worktrees were the same after all commands, with one file changed and not committed. Kill tests: `untouched.test.ts`. |
+| **SC-002** one command | `open` gave the profile in 4 seconds and asked nothing. |
+| **SC-003** dependencies | Prepared repositories in all six languages: 100%, none that do not exist (tests). |
+| **SC-004** citations | Those of the three answers with citations were looked up by KILN. Two statements of the trace, whose quotations it did not find, are shown as *not confirmed*. |
+| **SC-005**, **SC-012** | Need people (T057). |
+| **SC-006** "I do not know" | One question here, and rightly refused. The ten of this criterion have not been asked in one go. |
+| **SC-007** labels | Tests: 0 shown as *measured* because a model said so. |
+| **SC-008** private | The planted question was in the private store only (`bench/bench.db`), and not in the factory. |
+| **SC-009** network | Everything worked with the network refused. |
+| **SC-010** adoption | 20 pages, 12 facts, the kept answer and the correction came along. 18 pages were marked as drifted after a commit that changed a cited line. |
+| **SC-011** kills | Tests: nothing finished lost, nothing twice. |
+
+Times: a question took 20 to 63 seconds, a trace 103. A question asked during the scan was answered after 325 seconds: it waits for the module that is being described, each time it needs the model.
+
+**What it found.** No real model had described a module in a space before, and it did not work: 0 of 3, in four attempts. The way it was done is as old as the full scan (r30), so factories had it too.
+
+- **The model had to open the files itself, and was never told their names.** It guessed one, got "no such file" each time, and wrote a page about it all the same. With the names it read real files, but then ran out of time, wrote its page to another folder, or sent it as its reply, where nobody looked.
+- **Now KILN puts the code in the request, with numbered lines, and the reply is the page.** The role has no tools any more. Small files go in whole, larger ones from their beginning, 18 000 characters in all, because Ollama cuts longer texts without a word. The page says how many files the model saw, and how many only in part. An older role text in a factory still works.
+- **The result**: 3 of 3 modules described, in 1.5 to 2.2 minutes each. I read the pages: they fit the code and cite files and lines, and what was not shown is an open question. KILN does not check these citations, as it does for answers.
+- **One reply that could not be read stopped the whole scan.** It now costs that module its description.
+- **Time**: 180 seconds for a reply, not 120, and 60 for a model to load, not 10.
+- **The scan said "0 modules" and no reason.** It now names each module, the reason, and the command that tries only those again.
+- **A scan whose space was deleted under it waited for ever.** It ends now.
+
 ### Faults found on the way, and fixed
 
 - The baseline ran `npm run test (node --test)`, text in brackets included. No shell accepts that, so **every npm test suite was reported as failing** (`cli/src/baseline-port.ts`).
@@ -179,3 +230,4 @@ gemma4:12b on this machine, this repository at commit `1611179`. Compared with t
 - A secret typed into a question would have become part of the kept page's file name. Found by T034.
 - An owner killed while it made its socket could leave one with mode 755, and every later owner refused it as unsafe. The kill test showed it once, under load. The socket now has mode 600 from the start.
 - The test *the runner works from any working directory* fails when the installed model is busy: it runs the lane's tests, one of which gives the real Ollama ten seconds. Shown by keeping the model busy. It passes alone. Not repaired here.
+- A kill between `git init` and the first commit left a knowledge base whose first files were never committed (`knowledge/src/vault.ts`, since r23). Shown once by the kill test of T049. The next use now makes up for it.

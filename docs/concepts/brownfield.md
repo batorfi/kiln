@@ -14,7 +14,7 @@
 >
 > Companion docs:
 >   - First run:              `first-run.md` (setup; this doc continues from its Step 4 for an existing repository)
->   - Explore first:          `code-exploration.md` (proposal: exploring before adopting — explore space, maps, tours,
+>   - Explore first:          `code-exploration.md` (exploring before adopting; the explore space is built, r43 — explore space, maps, tours,
 >                             as-is specifications, adoption stages 0–2 before Observe-to-Own)
 >   - New codebases:          `greenfield.md` (the counterpart; a greenfield factory grows into these practices)
 >   - The flow:               `the-flow.md` · An extensible flow: `extensible-flow.md`
@@ -67,7 +67,7 @@ own merges made it.
 
 *Before these stages:* a team can explore the codebase with no factory at all — an **explore space** (r43), then
 understanding and as-is specifications (stages 0–2 of `code-exploration.md` §7, rows r46–r48). Observe below can start
-from an explore space's knowledge and scan instead of redoing them.
+from an explore space's knowledge and scan instead of redoing them: `kiln init --from-space <name>` (built in r43).
 
 | Stage | KILN does | It does not | Exit evidence |
 |---|---|---|---|
@@ -131,6 +131,10 @@ base. It is the main way an existing codebase becomes knowledge KILN — and the
 | **5. Understanding** | module by module: what each part does, how data flows, the domain's terms, why the code looks the way it does — reading code, history and docs together | roles on the lane, every claim cited at a commit |
 | **6. Reconciliation** | docs, ADRs, existing Spec Kit specs and agent instruction files checked against the code | contradictions become lint findings; gaps become questions for Curators |
 | **7. Synthesis** | the overview, the architecture map, the index and the scan report | the wiki keeper |
+
+**As built (r30, r43).** Pass 2 parses Python, Rust, C#, Go, TypeScript and JavaScript; other languages are counted and
+named. Everything is read from one commit, never from unsaved work. Pass 4 lists the commands and runs none: the baseline
+runs at the Roadmap gate, or in an explore space when a person asks for it. Pull requests and issues are not read.
 
 **What lands in the knowledge base**
 

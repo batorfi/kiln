@@ -111,13 +111,16 @@ test("the entry points are listed without a model, all or by a word", () => with
 
 test("a scan in the background goes on after its command has ended", () => withWorld(SHOP, async (w) => {
   await explore(w, "open", w.repo);
-  assert.equal((await json(w, "scan", "--background", "--no-model")).background, true);
+  const started = await json(w, "scan", "--background", "--no-model"), alive = (): boolean => { try { process.kill(started.pid, 0); return true; } catch { return false; } };
+  assert.equal(started.background, true);
   let state = "";
   for (let i = 0; i < 60 && state !== "done"; i++) { state = (await json(w, "status")).scan.state; }
   assert.equal(state, "done");
+  for (let i = 0; i < 100 && alive(); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(alive(), false, "and then it ends");
 }));
 
-/** Answers as Ollama does, on a port of its own: loads, unloads, and a worker's conversation of two turns. */
+/** Answers as Ollama does, on a port of its own: loads, unloads, and a worker's conversation: a module's page, or an answer after one look. */
 async function pretendOllama(use: (port: number, seen: { loaded: Set<string>; texts: string[] }) => Promise<void>): Promise<void> {
   const seen = { loaded: new Set<string>(), texts: [] as string[] };
   const server = http.createServer((req, res) => {
@@ -130,13 +133,13 @@ async function pretendOllama(use: (port: number, seen: { loaded: Set<string>; te
       if (req.url === "/api/show") return send({ model_info: { "small.context_length": 32768 } });
       if (req.url === "/api/generate") { if (body.keep_alive === 0) seen.loaded.delete(body.model); else seen.loaded.add(body.model); return send({ done: true }); }
       const messages = body.messages as { role: string; content: unknown }[], tools = (body.tools ?? []) as { function: { name: string } }[];
-      const module = /module: ([\w.-]+)/.exec(JSON.stringify(messages))?.[1] ?? "?", write = tools.some((t) => t.function.name === "write-file");
-      if (write || /Question: /.test(JSON.stringify(messages))) seen.texts.push(JSON.stringify(messages));
+      const module = /module: ([\w.-]+)/.exec(JSON.stringify(messages))?.[1] ?? "?", describing = /its code:/.test(JSON.stringify(messages));
+      if (describing || /Question: /.test(JSON.stringify(messages))) seen.texts.push(JSON.stringify(messages));
       const asked = messages.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n"), place = /\[S(\d+)\] code:packages\/orders\/index\.js/.exec(asked)?.[1];
       const call = tools.length > 0 && !messages.some((m) => m.role === "tool");
       const message = call
-        ? { role: "assistant", content: null, tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: write ? "write-file" : tools[0].function.name, arguments: JSON.stringify(write ? { path: "module.md", content: `# ${module}\n\nWritten by a model about ${module}.\n` } : {}) } }] }
-        : { role: "assistant", content: /Question: /.test(asked) ? JSON.stringify({ answer: "It adds up the prices.", claims: [{ text: "Each line counts its price times its count.", source: Number(place), quote: "sum += price(l.name) * l.count;" }, { text: "It rounds.", source: 1, quote: "Math.round(sum)" }, { fact: { kind: "calls", from: "total", to: "price" } }], unknown: ["the currency"] }) : JSON.stringify({ operation: "understand", module, pageWritten: "module.md", openQuestions: [] }) };
+        ? { role: "assistant", content: null, tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: tools[0].function.name, arguments: "{}" } }] }
+        : { role: "assistant", content: /Question: /.test(asked) ? JSON.stringify({ answer: "It adds up the prices.", claims: [{ text: "Each line counts its price times its count.", source: Number(place), quote: "sum += price(l.name) * l.count;" }, { text: "It rounds.", source: 1, quote: "Math.round(sum)" }, { fact: { kind: "calls", from: "total", to: "price" } }], unknown: ["the currency"] }) : `# ${module}\n\nWritten by a model about ${module}.\n` };
       const finish = call ? "tool_calls" : "stop", usage = { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 }, base = { id: "x", created: 1, model: body.model };
       if (!body.stream) return send({ ...base, object: "chat.completion", choices: [{ index: 0, message, finish_reason: finish }], usage });
       res.setHeader("content-type", "text/event-stream");

@@ -1,8 +1,9 @@
 // r43 T032 (SC-002, SC-009, SC-011): KILN is killed at many moments of opening and scanning. Afterwards one more command ends with the same pages as a run that nothing disturbed: nothing twice, nothing lost, nothing half written.
+import { undescribed } from "#explore/look.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readLock } from "#durable/owner-lock.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
@@ -67,9 +68,12 @@ test("a module that a model described is not described again by a later scan of 
   const flaky = played((m) => { asked.push(m); if (m === "prices" && asked.filter((x) => x === m).length === 1) throw new Error("the model went away"); return `# ${m}\n\nWhat ${m} is for.\n`; });
   const first = await scan(w.home, "shop", { by: "ana", model: async () => flaky });
   assert.equal(first.result.modulesWritten, first.result.modulesWritten && new Set(asked).size - 1);
+  assert.deepEqual((await undescribed(s)).map((u) => u.module), ["prices"], "and it is named, with the reason");
+  assert.match((await undescribed(s))[0]!.reason, /went away/);
   const before = asked.length, second = await scan(w.home, "shop", { by: "ana", model: async () => flaky });
   assert.deepEqual(asked.slice(before), ["prices"]);
   assert.equal(second.result.modulesWritten, first.result.modulesWritten + 1);
+  assert.deepEqual(await undescribed(s), []);
   assert.match(readFileSync(join(s.knowledge, "pages/codebase/modules/orders.md"), "utf8"), /What orders is for/);
   assert.equal((await scan(w.home, "shop", { by: "ana", model: async () => flaky })).upToDate, true);
   assert.equal((await scan(w.home, "shop", { by: "ana", noModel: true })).upToDate, true);
@@ -83,4 +87,32 @@ test("a scan without a model, then with one: the model describes every module, a
   assert.ok(r.result.modulesWritten >= 2);
   assert.match(readFileSync(page, "utf8"), /Written later about orders/);
   assert.equal((await findSpace(w.home)).state, "ready");
+}));
+
+test("r43 T055: a scan whose space is deleted under it ends, and says why", () => withWorld(SHOP, async (w) => {
+  const s = await w.open();
+  await assert.rejects(scan(w.home, "shop", { by: "ana", noModel: true, everyMs: 5, onStart: () => rmSync(s.store, { recursive: true, force: true }) }), /no longer there|ENOENT|unable to open|disk I\/O|readonly/);
+}));
+
+test("r43 T055: the model gets the module's code and its reply is the page; a reply without a page costs its module only", () => withWorld(SHOP, async (w) => {
+  const s = await w.open(), got: Record<string, string> = {}, model = played(() => ""), page = (m: string): string => readFileSync(join(s.knowledge, `pages/codebase/modules/${m}.md`), "utf8");
+  let good = false;
+  model.workers.runTurn = async (i) => {
+    const module = i.inputs[0]!.ref.slice("module: ".length), done = (...results: string[]) => ({ kind: "done" as const, result: { label: i.role, results } });
+    got[module] = i.inputs[1]!.ref;
+    if (module === "orders") return done("```markdown\n# orders\n\nAdds up an order.\n\n## Open questions\n\n- Which currency?\n```");
+    if (!good) return done("I could not do it.");
+    const at_ = join(i.workspace, "packages/prices/module.md"); // an older role text, as gemma4:12b followed it: a file in the wrong folder, and a report that is no JSON
+    writeFileSync(at_, "# prices\n\nWhat a thing costs.\n");
+    return done(`write-file: wrote ${at_}`, '{"operation":"understand","openQuestions:[]}');
+  };
+  assert.equal((await scan(w.home, "shop", { by: "ana", model: async () => model })).result.modulesWritten, 1);
+  assert.match(got.orders!, /=== packages\/orders\/index\.js\n1 import/);
+  assert.match(page("orders"), /# orders\n\nAdds up an order\.[\s\S]*\*A model wrote this description\. It saw \d+ of the module's \d+ files/);
+  assert.doesNotMatch(page("orders"), /```markdown/);
+  assert.match(readFileSync(join(s.knowledge, "pages/codebase/Open questions.md"), "utf8"), /Which currency\?/);
+  assert.deepEqual(await undescribed(s), [{ module: "prices", reason: "there was no page in the model's reply" }]);
+  good = true;
+  assert.equal((await scan(w.home, "shop", { by: "ana", model: async () => model })).result.modulesWritten, 2);
+  assert.match(page("prices"), /What a thing costs/);
 }));

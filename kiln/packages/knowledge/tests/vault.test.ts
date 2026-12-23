@@ -2,7 +2,8 @@
 // mocked (this project's own standing practice).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addRawSource, commitUnitWork, ensureVault, findCommitForUnit, listVaultFiles, writeVaultFile } from "#knowledge/vault.ts";
@@ -18,6 +19,14 @@ test("ensureVault scaffolds a fresh, committed vault; a second call is a no-op",
   assert.deepEqual(raw, []);
   assert.deepEqual(pages, []);
   await ensureVault(vaultPath); // no throw, no second commit
+}));
+
+test("r43 T053: a kill between `git init` and the first commit is made up for, and callers at the same moment share one run", () => withVault(async (vaultPath) => {
+  execFileSync("git", ["init", "-q"], { cwd: vaultPath });
+  writeFileSync(join(vaultPath, "index.md"), "# Index\n\nkept\n");
+  await Promise.all([ensureVault(vaultPath), ensureVault(vaultPath), ensureVault(vaultPath)]);
+  const say = (...a: string[]): string => execFileSync("git", a, { cwd: vaultPath, encoding: "utf8" }).trim();
+  assert.deepEqual([say("rev-list", "--count", "HEAD"), say("status", "--porcelain"), readFileSync(join(vaultPath, "index.md"), "utf8")], ["1", "", "# Index\n\nkept\n"]);
 }));
 
 test("commitUnitWork lands exactly one commit for the named paths, keyed by unit id", () => withVault(async (vaultPath) => {

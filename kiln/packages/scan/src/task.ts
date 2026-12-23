@@ -47,13 +47,13 @@ import { buildModulePage, modulePagePath, readRawScanFact, writeRawScanFact, wri
 import { readVaultFile } from "#knowledge/vault.ts";
 import { runReconciliation, type ProfileCorrectionFact, type ReconciliationResult } from "./reconciliation.ts";
 import { runRepository, type RepositoryResult } from "./repository.ts";
-import { moduleId, moduleRoot, readStructure, type StructureResult } from "./structure.ts";
+import { moduleId, moduleRoot, readStructure, type ModuleStructure, type StructureResult } from "./structure.ts";
 import { runSynthesis } from "./synthesis.ts";
 import type { UnderstandingFact } from "./synthesis.ts";
 import { withSource, type SourceOptions } from "./source.ts";
-import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { stageModuleWorkspace } from "./workspace.ts";
+import { readFile, realpath, rm } from "node:fs/promises";
+import { resolve, sep } from "node:path";
+import { lastWritten, pageIn, questionsIn, shownTo, stageModuleWorkspace } from "./workspace.ts";
 
 export const SCAN_PASS_NAMES = ["inventory", "structure", "repository", "build-ci", "reconciliation", "synthesis"] as const;
 export type ScanPassName = (typeof SCAN_PASS_NAMES)[number];
@@ -95,7 +95,7 @@ const commitOf = async (task: { input: ScanInput; checkpoint: ScanCheckpoint }):
 const sourceOf = (input: ScanInput, commit: string): SourceOptions => ({ commit, exclude: input.exclude, ...(input.uncommitted ? { uncommitted: input.uncommitted } : {}) });
 
 /** What the scans of this commit found out about a module: raw facts are never changed, so a second attempt has a second fact. */
-async function lastUnderstanding(vaultPath: string, commit: string, module: string): Promise<{ fact: UnderstandingFact; next: string } | { fact?: undefined; next: string }> {
+export async function lastUnderstanding(vaultPath: string, commit: string, module: string): Promise<{ fact: UnderstandingFact; next: string } | { fact?: undefined; next: string }> {
   const slug = (n: number): string => `understanding${n === 1 ? "" : `.${n}`}-${module}`;
   let last: string | undefined, n = 1;
   for (let text = await readRawScanFact(vaultPath, commit, slug(1)); text !== undefined; text = await readRawScanFact(vaultPath, commit, slug(n))) { last = text; n++; }
@@ -108,25 +108,32 @@ async function readFact<T>(vaultPath: string, commit: string, slug: string): Pro
   return JSON.parse(text) as T;
 }
 
-/** `finalAnswer`/`stripCodeFence`: the SAME unsafe-cast pattern `knowledge/src/keeper.ts`'s own `finalAnswer`
- * already uses (not reused directly — it is not exported, and `scan` cannot import `knowledge/src/keeper.ts`'s
- * own `scheduleKeeperUnit`-shaped API without pulling in the keeper's own operations too). A real role's
- * `unit.outcome.result` is always `{label, results: string[]}` (`workers/src/conversation.ts`'s own `runTurn`,
- * confirmed in keeper.ts) — the LAST entry is the model's own final plain-text turn, here the structured JSON
- * `kiln.config/agents/codebase-understanding.md` asks it to end with. */
+/** A unit's result is `{label, results}`; the last of `results` is the model's closing message, the others are what its tools replied (`workers/src/conversation.ts`). */
 function stripCodeFence(text: string): string {
   const m = /^```(?:json)?\s*\n([\s\S]*?)\n?```$/.exec(text.trim());
   return m ? m[1] : text;
 }
-function finalAnswer<T>(result: unknown): T {
-  const results = (result as { results?: unknown[] } | undefined)?.results;
-  const last = Array.isArray(results) ? results[results.length - 1] : undefined;
-  if (typeof last !== "string") throw new Error(`the understanding unit's own final message was missing or not a string: ${JSON.stringify(result)}`);
-  try {
-    return JSON.parse(stripCodeFence(last)) as T;
-  } catch {
-    throw new Error(`the understanding unit's own final message was not valid JSON: ${last}`);
+/** Null when it cannot be read: that costs this module its description, never the scan (r43 T055). Text around the JSON is passed over. */
+function finalAnswer<T>(results: readonly unknown[]): T | null {
+  const last = results.at(-1), text = typeof last === "string" ? stripCodeFence(last) : "", from = text.indexOf("{");
+  for (let to = text.lastIndexOf("}"); from >= 0 && to > from; to = text.lastIndexOf("}", to - 1)) {
+    try { return JSON.parse(text.slice(from, to + 1)) as T; } catch { /* a shorter piece, then */ }
   }
+  return null;
+}
+
+/** r43 T053: the file a model says it wrote, when it is in its own workspace, links followed. The code it reads may tell it to name another. */
+async function ownFile(workspace: string, name: unknown): Promise<string | null> {
+  try {
+    const [root, path] = await Promise.all([realpath(workspace), realpath(resolve(workspace, String(name)))]);
+    return path.startsWith(root + sep) ? await readFile(path, "utf8") : null;
+  } catch { return null; }
+}
+
+/** r43 T055: the page that `write-file` was last seen to write, when the model's own report of it is wrong or cannot be read. */
+async function lastPage(workspace: string, module: ModuleStructure, results: readonly unknown[]): Promise<string | null> {
+  const path = lastWritten(workspace, module, results);
+  return path === undefined ? null : ownFile(workspace, path);
 }
 
 interface UnderstandingOutput {
@@ -225,9 +232,17 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
           return;
         }
         const module = structure.modules[moduleIndex]!;
-        const workspace = await withSource(repoPath, sourceOf(task.input, commit), (source) => stageModuleWorkspace(source, vaultPath, module, structure));
+        const workspace = await withSource(repoPath, sourceOf(task.input, commit), (source) => stageModuleWorkspace(source, vaultPath, module, structure))
+        const { text } = await shownTo(workspace, module);
+        if (text === null) {
+          const { next } = await lastUnderstanding(vaultPath, commit, moduleId(module));
+          await writeRawScanFact(vaultPath, commit, next, JSON.stringify({ module: moduleId(module), status: "failed", reason: "none of its files can be read as text" } satisfies UnderstandingFact));
+          await rm(workspace, { recursive: true, force: true }).catch(() => {});
+          await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "understanding-run", moduleIndex: moduleIndex + 1, unitIds: [] } }));
+          return;
+        }
         await run.commit(async (tx) => {
-          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: [`module: ${moduleId(module)}`] } as unknown as JSON, { kind: "task", taskId: task.id });
+          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: [`module: ${moduleId(module)}`, `its code:\n\n${text}`] } as unknown as JSON, { kind: "task", taskId: task.id });
           await appendUnitEvent(tx, s, "unit.queued", { unit: id, label: "codebase-understanding", owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `scan:${task.id}` });
           return { status: "waiting", checkpoint: { commit, phase: "understanding-collect", moduleIndex, unitIds: [id], workspace }, on: [id] };
         });
@@ -248,13 +263,14 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         } else {
           const [outcome] = await run.outcomes([unitId]);
           if (outcome!.status === "completed") {
-            const parsed = finalAnswer<UnderstandingOutput>(outcome!.result);
-            const body = await readFile(join(workspace, parsed.pageWritten), "utf8").catch(() => null);
+            const said = (outcome!.result as { results?: unknown } | undefined)?.results, results = Array.isArray(said) ? said : [];
+            const parsed = finalAnswer<UnderstandingOutput>(results), // The reply is the page. A factory's older role text has the model write a file instead: the one it names, or else the last one that it was seen to write.
+              body = pageIn(results.at(-1)) ?? (parsed && (await ownFile(workspace, parsed.pageWritten))) ?? (await lastPage(workspace, module, results));
             if (body === null) {
-              fact = { module: moduleId(module), status: "failed", reason: `the understanding unit's own reported page "${parsed.pageWritten}" was never found in its workspace` };
+              fact = { module: moduleId(module), status: "failed", reason: "there was no page in the model's reply" };
             } else {
-              await writeScanPage(vaultPath, buildModulePage(commit, module, body));
-              fact = { module: moduleId(module), status: "completed", label: "inferred", openQuestions: Array.isArray(parsed.openQuestions) ? parsed.openQuestions.filter((q) => typeof q === "string") : [] };
+              await writeScanPage(vaultPath, buildModulePage(commit, module, `${body.trimEnd()}\n\n${(await shownTo(workspace, module)).note}\n`));
+              fact = { module: moduleId(module), status: "completed", label: "inferred", openQuestions: Array.isArray(parsed?.openQuestions) ? parsed.openQuestions.filter((q) => typeof q === "string") : questionsIn(body) };
             }
           } else {
             fact = { module: moduleId(module), status: "failed", reason: outcome!.status === "failed" ? outcome!.message : (outcome!.reason ?? "aborted") };

@@ -235,11 +235,12 @@ export async function scan(home: Home, name: string, o: ServeOptions & { noModel
     for (;;) {
       if (o.signal?.aborted) throw new ExploreError(`stopped. What was finished is kept; go on with: kiln explore scan ${name}`);
       const t = (await withReader(x.space.store, (r) => r.tasks({ kind: "kiln.scan" }))).find((v) => v.id === started.task);
-      if (t?.status === "terminal") {
+      if (t === undefined) throw new ExploreError(`the space "${name}" is no longer there: its folder was removed during the scan`); // else it waits for ever
+      if (t.status === "terminal") {
         if (t.outcome?.status !== "completed") throw new ExploreError(`the scan stopped: ${t.outcome && "message" in t.outcome ? t.outcome.message : (t.outcome as { reason?: string } | undefined)?.reason ?? "no reason was given"}`);
         return { ...started, result: t.outcome.result as unknown as ScanResult };
       }
-      const c = t?.checkpoint as { phase?: string; moduleIndex?: number } | undefined;
+      const c = t.checkpoint as { phase?: string; moduleIndex?: number } | undefined;
       if (c?.phase) o.onProgress?.({ phase: c.phase, ...(c.moduleIndex === undefined ? {} : { module: c.moduleIndex + 1 }) });
       if (!x.factory) { // another process does it: is it still there?
         const client = await connect(channelSocketPath(x.space.store));

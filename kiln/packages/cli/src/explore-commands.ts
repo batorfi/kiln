@@ -9,7 +9,8 @@ import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { NO_GATES_HERE } from "#durable/types.ts";
 import { ExploreError, notCopied } from "#explore/clone.ts";
 import { driftedPages } from "#scan/pages.ts";
-import { factsOf, hotSpotView, mapView, statusView, type Citation } from "#explore/look.ts";
+import { printable } from "#scan/secrets.ts";
+import { factsOf, hotSpotView, mapView, statusView, undescribed, type Citation } from "#explore/look.ts";
 import { firstPages, scan, withSpace, type Progress } from "#explore/serve.ts";
 import { contentsOf, findSpace, homeOf, isSpaceStore, listSpaces, openSpace, removeSpace, type Home, type Space } from "#explore/space.ts";
 import { planTests, runTests } from "#explore/tests.ts";
@@ -58,7 +59,7 @@ const place = (c: Citation): string => `${c.file}:${c.from === c.to ? c.from : `
 export const short = (commit: string): string => commit.slice(0, 8);
 
 export async function exploreCommand(args: string[]): Promise<number> {
-  const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
+  const usage = (why: string): number => { console.error(`${printable(why)}\n${USAGE}`); return 2; };
   const a = benchArgs(args, { values: VALUES, switches: SWITCHES });
   if ("error" in a) return usage(a.error);
   const [sub, ...words] = a.words, known = sub === undefined ? undefined : COMMANDS[sub];
@@ -68,7 +69,7 @@ export async function exploreCommand(args: string[]): Promise<number> {
   if (words.length > known.words) return usage(`"${words[known.words]}" is one word too many`);
   const json = a.has("json"), hostDir = resolve(a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR);
   try {
-    const d: Desk = { a, hostDir, configDir, home: homeOf(hostDir, a.one("home")), by: a.one("by") ?? ownerOf(configDir) ?? userInfo().username, say: (text, data) => console.log(json ? JSON.stringify(data) : text), tell: (text) => { if (!json) console.log(text); } };
+    const d: Desk = { a, hostDir, configDir, home: homeOf(hostDir, a.one("home")), by: a.one("by") ?? ownerOf(configDir) ?? userInfo().username, say: (text, data) => console.log(json ? JSON.stringify(data) : printable(text)), tell: (text) => { if (!json) console.log(printable(text)); } };
     if (sub === "open") return await open(d, words[0]);
     if (sub === "list") return await list(d);
     if (sub === "scan") return await scanIt(d, words[0]);
@@ -89,7 +90,7 @@ export async function exploreCommand(args: string[]): Promise<number> {
     if (e instanceof Usage) return usage(e.message);
     if (!(e instanceof ExploreError) && !(e instanceof GitFailure) && process.env.KILN_DEBUG) throw e;
     const message = e instanceof GitFailure ? `git could not read the repository: ${e.reason}` : (e as Error).message;
-    if (json) console.log(JSON.stringify({ error: message })); else console.error(message);
+    if (json) console.log(JSON.stringify({ error: message })); else console.error(printable(message));
     return 1;
   }
 }
@@ -160,8 +161,10 @@ async function scanIt(d: Desk, name: string | undefined): Promise<number> {
       onProgress: (p: Progress) => { const now = phaseOf(p); if (now !== last) d.tell(`  ${now}`); last = now; },
     });
     const start = join(s.knowledge, "pages/codebase/Start here.md");
-    d.say(r.upToDate ? `Commit ${short(r.commit)} has been scanned already, so there was nothing to do.\nStart here: ${start}` : `Done. ${count(r.result.pagesWritten.length, "page")} for commit ${short(r.commit)}; a model described ${count(r.result.modulesWritten, "module")}.\nStart here: ${start}`,
-      { space: s.name, commit: r.commit, task: r.task, already: r.already, upToDate: r.upToDate === true, pagesWritten: r.result.pagesWritten.length, modulesDescribed: r.result.modulesWritten, start });
+    const without = d.a.has("no-model") || r.upToDate ? [] : (await undescribed(s)).filter((u) => !u.reason.startsWith("this scan ran without a model"));
+    const why = without.length === 0 ? "" : `\nNot described: ${without.slice(0, 5).map((u) => `${u.module} (${u.reason})`).join("; ")}${without.length > 5 ? `; and ${without.length - 5} more` : ""}.\nTo try only these again: kiln explore scan ${s.name}`;
+    d.say(r.upToDate ? `Commit ${short(r.commit)} has been scanned already, so there was nothing to do.\nStart here: ${start}` : `Done. ${count(r.result.pagesWritten.length, "page")} for commit ${short(r.commit)}; a model described ${count(r.result.modulesWritten, "module")}.${why}\nStart here: ${start}`,
+      { space: s.name, commit: r.commit, task: r.task, already: r.already, upToDate: r.upToDate === true, pagesWritten: r.result.pagesWritten.length, modulesDescribed: r.result.modulesWritten, notDescribed: without, start });
     return 0;
   } finally {
     process.removeListener("SIGINT", stop);

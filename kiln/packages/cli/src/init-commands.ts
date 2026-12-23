@@ -57,6 +57,7 @@ import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { adopt, assertReady, assertSameRepository, spacesFor, type Adopted } from "#explore/adopt.ts";
 import { ExploreError } from "#explore/clone.ts";
 import { NEWER } from "#scan/pages.ts";
+import { printable } from "#scan/secrets.ts";
 import { findSpace, homeOf, type Home, type Space } from "#explore/space.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { flags } from "./cli-flags.ts";
@@ -244,9 +245,9 @@ async function startFrom(space: Space, factory: FirstFactory, configDir: string,
   const a = await adopt(space, { store: factory.storePath, vault: factory.wikiPath, repository: factory.worktreePath }, { by }), n = (k: number, one: string): string => `${k} ${one}${k === 1 ? "" : "s"}`;
   const list = (title: string, lines: string[]): string => (lines.length === 0 ? "" : `\n${title}\n${lines.slice(0, 20).map((l) => `  ${l}`).join("\n")}${lines.length > 20 ? `\n  and ${lines.length - 20} more` : ""}`);
   const whole = a.drifted.filter((d) => d.why === NEWER), exact = a.drifted.filter((d) => d.why !== NEWER);
-  console.log(`from the space "${a.space}", as it read commit ${a.commit.slice(0, 8)}: ${n(a.pages, "page")}, ${a.answers} of them kept answers and traces; ${n(a.corrections, "correction")}; ${n(a.facts, "fact")} of its scans${a.baseline === "copied" ? "; the results of its test run" : a.baseline === "none" ? "" : ". The factory has a test run of its own, which stays"}.${list("Not copied, because this factory's knowledge has something else under the name:", a.inUse)}${list("Marked as drifted, because the code has changed since:", [...exact.map((d) => `${d.page}: ${d.why}`), ...(whole.length ? [`${n(whole.length, "page")} about the whole repository, which has newer commits`] : [])])}
+  console.log(printable(`from the space "${a.space}", as it read commit ${a.commit.slice(0, 8)}: ${n(a.pages, "page")}, ${a.answers} of them kept answers and traces; ${n(a.corrections, "correction")}; ${n(a.facts, "fact")} of its scans${a.baseline === "copied" ? "; the results of its test run" : a.baseline === "none" ? "" : ". The factory has a test run of its own, which stays"}.${list("Not copied, because this factory's knowledge has something else under the name:", a.inUse)}${list("Marked as drifted, because the code has changed since:", [...exact.map((d) => `${d.page}: ${d.why}`), ...(whole.length ? [`${n(whole.length, "page")} about the whole repository, which has newer commits`] : [])])}
 The scan counts as done at that commit.${a.drifted.length ? ` To read the code as it is now: kiln scan start --store ${factory.storePath} --repo-path ${factory.worktreePath} --vault-path ${factory.wikiPath} --config-dir ${configDir} --factory-id ${factory.factoryId} --model <model>` : ""}
-The space stays as it is. What setup and the gates ask of a person is still to be decided.`);
+The space stays as it is. What setup and the gates ask of a person is still to be decided.`));
   return a;
 }
 /** FR-050: said once, when a factory has been made without it. It never stops setup. */

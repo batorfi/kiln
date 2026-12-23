@@ -49,3 +49,6 @@ export function withholdSecrets(text: string, path = ""): Withheld {
   });
   return { text: out.join("\n"), lines };
 }
+
+/** r43 T053: without the characters that a terminal or an editor obeys instead of showing. A file name, a route or a commit message may hold them. */
+export const printable = (text: string): string => text.replace(/\r\n/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");

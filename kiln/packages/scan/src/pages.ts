@@ -11,7 +11,7 @@ import { addRawSource, ensureVault, listVaultFiles, readVaultFile, writeVaultFil
 import { alone, readCorrections, withCorrections } from "./corrections.ts";
 import { git, GitFailure } from "./git.ts";
 import { filesByFolder } from "./map.ts";
-import { withholdSecrets } from "./secrets.ts";
+import { printable, withholdSecrets } from "./secrets.ts";
 import { withSource, type SourceFile } from "./source.ts";
 import { dependencyIds, moduleId, moduleRoot, type ModuleStructure, type StructureResult } from "./structure.ts";
 
@@ -57,7 +57,7 @@ export function passageStands(p: Passage, text: string | null): boolean {
 export const passageLines = (passages: Passage[]): string => `drift-by: passages\npassages: ${JSON.stringify(passages.map((p) => `${p.digest} ${p.from}-${p.to} ${p.file}`))}\n`;
 function withFrontmatter(page: ScanPage): string {
   const drift = page.drift === undefined ? "" : page.drift === "files" ? "drift-by: files\n" : passageLines(page.drift.passages);
-  return `---\ncommit: ${page.citedCommit}\nlabel: ${page.label}\ndrifted: false\n${drift}---\n\n${withholdSecrets(page.body).text}`;
+  return `---\ncommit: ${page.citedCommit}\nlabel: ${page.label}\ndrifted: false\n${drift}---\n\n${withholdSecrets(printable(page.body)).text}`;
 }
 
 /** Writes one scan-produced page into the vault, with its own `commit`/`label` frontmatter — FR-040/FR-041.
@@ -153,11 +153,14 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
   if (asOfCommit === currentCommit) return status();
   const by = /^drift-by: (files|passages)$/m.exec(front[1])?.[1];
   if (repoPath === undefined || by === undefined) return { drifted: true, asOfCommit, currentCommit };
+  if (!/^[0-9a-f]{7,64}$/.test(asOfCommit)) return status("the commit it names cannot be one"); // r43 T053: anybody can write a page, and this goes to git and into a path
   try {
     if (by === "passages") {
-      const passages = (JSON.parse(/^passages: (\[.*\])$/m.exec(front[1])?.[1] ?? "[]") as string[]).map((p) => /^(\S+) (\d+)-(\d+) ([\s\S]+)$/.exec(p)!);
+      let passages: (RegExpExecArray | null)[];
+      try { passages = (JSON.parse(/^passages: (\[.*\])$/m.exec(front[1])?.[1] ?? "[]") as unknown[]).map((p) => /^(\S+) (\d+)-(\d+) ([\s\S]+)$/.exec(String(p))); } catch { passages = [null]; }
+      if (passages.includes(null)) return status("the passages it cites cannot be read");
       return await withSource(repoPath, { commit: currentCommit, uncommitted: NOT_ASKED }, async (now) => {
-        for (const [, digest, from, to, file] of passages) if (!passageStands({ file, from: Number(from), to: Number(to), digest }, await now.text(file))) return status(`${file} no longer has the cited lines ${from}-${to}`);
+        for (const [, digest, from, to, file] of passages as RegExpExecArray[]) if (!passageStands({ file, from: Number(from), to: Number(to), digest }, await now.text(file))) return status(`${file} no longer has the cited lines ${from}-${to}`);
         return status();
       });
     }

@@ -6,5 +6,5 @@ export interface WalkEntry {
 export interface SkippedEntry {
   relPath: string;
   /** `gitignore` is found only in facts of earlier scans: a committed file is part of the code, whatever `.gitignore` says. */
-  reason: "gitignore" | "kilnignore" | "excluded" | "link" | "submodule" | "large-file" | "too-large" | "unreadable";
+  reason: "gitignore" | "kilnignore" | "excluded" | "link" | "submodule" | "large-file" | "too-large" | "unreadable" | "unsafe-path";
 }

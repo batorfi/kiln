@@ -10,7 +10,7 @@
 import type { HostLane } from "./giving-way.ts";
 
 const DEFAULT_PORT = 11434;
-const PROBE_TIMEOUT_MS = 10_000;
+const PROBE_TIMEOUT_MS = 60_000; // r43 T055: was 10 s, in which a model of 8 GB is not loaded yet. A server that is not there still refuses at once
 const KEEP_ALIVE_FOREVER = -1; // Ollama's own "never expire" value (confirmed live)
 const KEEP_ALIVE_NONE = 0; // Ollama's own "unload at once" value (confirmed live)
 

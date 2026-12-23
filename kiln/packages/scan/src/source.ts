@@ -44,6 +44,8 @@ export interface SourceOptions {
   /** What was not committed, when somebody has counted it. A copy without a folder of files (an explore space) cannot say it itself. */
   uncommitted?: Source["uncommitted"];
 }
+/** r43 T053: git itself never puts such a file into a folder, but a commit made by hand can hold one. Joined to a folder it would lead out of it, or into git's own. */
+const leadsOut = (path: string): boolean => path.startsWith("/") || path.split("/").some((p) => p === "" || p === "." || p === ".." || p.toLowerCase() === ".git");
 async function listAt(repoPath: string, commit: string): Promise<{ files: SourceFile[]; skipped: SkippedEntry[] }> {
   const files: SourceFile[] = [];
   const skipped: SkippedEntry[] = [];
@@ -51,7 +53,8 @@ async function listAt(repoPath: string, commit: string): Promise<{ files: Source
     const m = /^(\d+) (\w+) (\S+) +(\S+)\t([\s\S]+)$/.exec(record);
     if (!m) continue;
     const [, mode, type, oid, size, relPath] = m;
-    if (type === "commit") skipped.push({ relPath, reason: "submodule" });
+    if (leadsOut(relPath)) skipped.push({ relPath, reason: "unsafe-path" });
+    else if (type === "commit") skipped.push({ relPath, reason: "submodule" });
     else if (mode === "120000") skipped.push({ relPath, reason: "link" });
     else if (Number(size) > MAX_BYTES) skipped.push({ relPath, reason: "too-large" });
     else files.push({ relPath, isDir: false, size: Number(size) || 0, oid });

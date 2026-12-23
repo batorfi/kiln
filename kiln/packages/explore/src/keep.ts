@@ -11,7 +11,7 @@ import { labelled } from "#knowledge/labels.ts";
 import { addRawSource, commitUnitWork, ensureVault, readVaultFile } from "#knowledge/vault.ts";
 import { alone, correctionSlug, readCorrections, withCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
 import { passageLines } from "#scan/pages.ts";
-import { withholdSecrets } from "#scan/secrets.ts";
+import { printable, withholdSecrets } from "#scan/secrets.ts";
 import { confirmed, digestOf, openPrivate, questionNamed, type Answer } from "./ask.ts";
 import type { Cited, Claim } from "./claims.ts";
 import { ExploreError } from "./clone.ts";
@@ -47,7 +47,7 @@ function page(s: Space, question: string, a: Answer, o: { by: string; at: string
   const body = `# ${t ? "Trace: " : ""}${inert(question.replace(/\s+/g, " ").trim())}\n\n${a.answer ? `${inert(a.answer)} [inferred]\n` : ""}${t ? `${section("Steps", steps())}${section("Where it stopped", t.stopped.map((x) => `- ${inert(x)}`))}\n## Drawing\n\n${drawn(t)}\n\nA dotted line is a gap: nothing in the code says that one leads to the other.\n` : section("What it rests on", confirmed(a).map(line))}${section("Not confirmed", doubted.map((c) => `- ${inert(c.text)} (${c.why})`))}${section("Not found", a.unknown.map((u) => `- ${inert(u)}`))}${section("Not looked at", a.notLookedAt.map((u) => `- ${inert(u)}`))}
 ${t ? "Followed in" : "Asked about"} commit ${a.commit}, answered by ${a.model}, kept by ${inert(o.by)} on ${o.at.slice(0, 10)}. KILN found each quotation at its place. Whether it proves the statement is for the reader to judge.
 `;
-  return labelled(`---\ntype: ${t ? "trace" : "answer"}\ncommit: ${a.commit}\nkept-by: ${JSON.stringify(o.by)}\nkept-at: ${o.at}\ndigest: ${o.digest}\n${passages.length ? passageLines(passages) : ""}---\n\n${withholdSecrets(body).text}`, "factory");
+  return labelled(`---\ntype: ${t ? "trace" : "answer"}\ncommit: ${a.commit}\nkept-by: ${JSON.stringify(o.by)}\nkept-at: ${o.at}\ndigest: ${o.digest}\n${passages.length ? passageLines(passages) : ""}---\n\n${withholdSecrets(printable(body)).text}`, "factory");
 }
 
 export interface Kept { page: string; already: boolean }

@@ -127,15 +127,17 @@ test("r18 FR-031/research R6: a planner's resolved tier is whatever tiers.yaml s
   }
 });
 
-test("r43 T043: a researcher's reply gets the time of the strongest tier, whatever tier the role is given", () => {
+test("r43 T043, T055: a researcher's reply, and a module's description, gets the time of the strongest tier, whatever tier the role is given", () => {
   const dir = mkdtempSync(join(tmpdir(), "k43r-"));
   try {
     cpSync(fixture("kiln.config-valid"), dir, { recursive: true });
     cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/explorer.md", import.meta.url)), join(dir, "agents", "explorer.md"));
     const tiers = readFileSync(join(dir, "tiers.yaml"), "utf8");
-    writeFileSync(join(dir, "tiers.yaml"), `${tiers.trimEnd()}\nexplorer: standard\n`);
+    cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/codebase-understanding.md", import.meta.url)), join(dir, "agents", "codebase-understanding.md"));
+    writeFileSync(join(dir, "tiers.yaml"), `${tiers.trimEnd()}\nexplorer: standard\ncodebase-understanding: standard\n`);
     loadConfigRoster(dir, roster);
     assert.deepEqual([bindConversationRole("explorer", roster).tier, bindConversationRole("explorer", roster).timeoutMs], ["standard", 180_000]);
+    assert.equal(bindConversationRole("codebase-understanding", roster).timeoutMs, 180_000);
     assert.equal(bindConversationRole("worker", roster).timeoutMs, 120_000);
   } finally {
     loadConfigRoster(fixture("kiln.config-valid"), roster);

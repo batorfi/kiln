@@ -13,7 +13,7 @@ import { readRawScanFact } from "#scan/pages.ts";
 import type { RepositoryResult } from "#scan/repository.ts";
 import { dependencyIds, moduleId, moduleRoot, type Dependency, type ModuleStructure, type StructureResult } from "#scan/structure.ts";
 import { hotSpots, type HotSpot } from "#scan/synthesis.ts";
-import type { ScanResult } from "#scan/task.ts";
+import { lastUnderstanding, type ScanResult } from "#scan/task.ts";
 import { ExploreError } from "./clone.ts";
 import type { SpaceDoc } from "./serve.ts";
 import type { Space } from "./space.ts";
@@ -55,6 +55,14 @@ export function mapView(f: Facts): MapView {
 }
 export interface HotSpotView extends HotSpot { period: { from?: string; to?: string; commits: number; shallow: boolean } }
 export const hotSpotView = (f: Facts): { commit: string; period: RepositoryResult["period"]; files: HotSpot[]; failed?: string } => ({ commit: f.commit, period: f.repository.period, files: hotSpots(f.repository, f.complexity), ...(f.repository.failed ? { failed: f.repository.failed } : {}) });
+
+/** The modules of the last scan that no model described, each with the reason. */
+export async function undescribed(s: Space): Promise<{ module: string; reason: string }[]> {
+  const last = await lastScan(s), text = last ? await readRawScanFact(s.knowledge, last.commit, "structure") : undefined;
+  if (!last || text === undefined) return [];
+  const facts = await Promise.all((JSON.parse(text) as StructureResult).modules.map((m) => lastUnderstanding(s.knowledge, last.commit, moduleId(m))));
+  return facts.flatMap(({ fact }) => (fact?.status === "failed" ? [{ module: fact.module, reason: fact.reason }] : []));
+}
 
 export interface StatusView {
   space: string; repository: string; repositoryFound: boolean; copied: string; openedBy: string; openedAt: string; excluded: string[]; model: string | null;

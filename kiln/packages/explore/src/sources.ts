@@ -51,7 +51,7 @@ export async function materialOf(s: Space, commit: string): Promise<Material> {
   const exact = (path: string): Promise<string | null> => {
     if (!files.has(path)) return Promise.resolve(null); // a set of exact names: "..", links and absolute paths are never in it
     let t = read.get(path);
-    if (!t) read.set(path, (t = git(s.code, ["show", `${commit}:${path}`]).then((x) => (x.length > FILE_MAX || x.includes("\0") ? null : x))));
+    if (!t) read.set(path, (t = git(s.code, ["show", "--no-textconv", `${commit}:${path}`]).then((x) => (x.length > FILE_MAX || x.includes("\0") ? null : x))));
     return t;
   };
   const folder = join(s.knowledge, "pages");
