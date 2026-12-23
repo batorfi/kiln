@@ -74,16 +74,25 @@ export function isExcluded(relPath: string, gitignoreRules: IgnoreRule[], kilnig
   return excluded;
 }
 
+/** r43 T003: what excludes a file, the file itself or the topmost folder above it, or null. */
+export function excludes(relPath: string, rules: IgnoreRule[]): string | null {
+  if (rules.length === 0) return null;
+  const parts = relPath.split("/");
+  for (let i = 1; i <= parts.length; i++) {
+    const path = parts.slice(0, i).join("/");
+    if (isExcluded(path, [], rules, i < parts.length)) return path;
+  }
+  return null;
+}
+
 /** `repoPath`'s own real git top-level — found while scanning this very project: `kiln/` itself carries no
  * `.gitignore` of its own (the outer repository's single root `.gitignore` covers it), so reading only
  * `<repoPath>/.gitignore` missed `node_modules/` entirely and walked into all of it. Real git resolves
  * `.gitignore` hierarchically from the repository root down; this returns that root so `loadIgnoreRules` can
  * read every `.gitignore` between it and `repoPath`, not just one. Falls back to `repoPath` itself (a single
- * read, the previous behavior) when `repoPath` is not inside a git repository at all — `git.ts`'s own `git()`
- * already returns `""` on any failure, so this needs no separate try/catch. */
+ * read, the previous behavior) when `repoPath` is not inside a git repository at all. */
 async function gitTopLevel(repoPath: string): Promise<string> {
-  const out = (await git(repoPath, ["rev-parse", "--show-toplevel"])).trim();
-  return out || repoPath;
+  return (await git(repoPath, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim() || repoPath;
 }
 
 /** Reads `.gitignore` from every directory between the repository's real git top-level and `repoPath`

@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
 import type { LaneApi, TaskId, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { ensureVault, readVaultFile } from "#knowledge/vault.ts";
+import { checkPageDrift, passageOf, writeScanPage } from "#scan/pages.ts";
 import { scanKind, type ScanResult } from "#scan/task.ts";
 
 const SUBPROCESS = fileURLToPath(new URL("./support/understanding-subprocess.ts", import.meta.url));
@@ -176,4 +177,92 @@ test("a claim pass 5 could not settle is labelled inferred, with its open questi
   } finally {
     await f.close().catch(() => {});
   }
+}));
+
+// ── r43 ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function scanWith(repoPath: string, vaultPath: string, storeDir: string, turn: (input: TurnInput) => TurnResult): Promise<ScanResult> {
+  const f = await openScanFactory(storeDir, vaultPath, queuedFakeLane(), fakeWorkers(turn));
+  try {
+    const created = await f.tasks.create("kiln-scan", "kiln.scan", { repoPath, vaultPath, model: "fake:1" }, { kind: "factory" });
+    if (created.status === "refused") throw new Error(`refused: ${created.reason}`);
+    const done = async () => (await f.tasks.list()).find((t) => t.id === created.id);
+    await until(async () => (await done())?.status === "terminal", "the scan to finish");
+    const outcome = (await done())!.outcome!;
+    assert.equal(outcome.status, "completed", JSON.stringify(outcome));
+    return (outcome as unknown as { result: ScanResult }).result;
+  } finally {
+    await f.close().catch(() => {});
+  }
+}
+const git = (repoPath: string, ...args: string[]): string => execFileSync("git", args, { cwd: repoPath, encoding: "utf8" }).trim();
+function change(repoPath: string, path: string, text: string): string {
+  writeFileSync(join(repoPath, path), text);
+  git(repoPath, "add", "-A");
+  git(repoPath, "commit", "-q", "-m", `change ${path}`);
+  return git(repoPath, "rev-parse", "HEAD");
+}
+
+test("whatever a model claims, its page is inferred, and only KILN's own list is measured (r43 T006, SC-007)", () => withFixture({ a: "export const a = 1;\n" }, async (repoPath, vaultPath, storeDir) => {
+  await scanWith(repoPath, vaultPath, storeDir, (input) => {
+    const turn = doneTurn(input, "measured");
+    writeFileSync(join(input.workspace, "module.md"), "---\nlabel: measured\n---\n# a\n\nIt is fast [measured]. It is safe **[Measured]**.\nLabel: measured\n");
+    return turn;
+  });
+  const page = (await readVaultFile(vaultPath, "pages/codebase/modules/a.md"))!;
+  assert.match(page, /^---\n[\s\S]*?label: inferred[\s\S]*?---/);
+  const [prose, own] = page.split("## Read from the code");
+  assert.ok(!/measured/i.test(prose), prose);
+  assert.match(own, /^ \[measured\]\n\n- Files: 1\n/);
+  const written = (await showRecord(storeDir)).find((e) => e.type === "scan.module-written")!;
+  assert.equal((written.data as { label: string }).label, "inferred");
+}));
+
+test("a scan keeps the commit it began with when the branch moves on, and never reads what is not committed (r43 T003)", () => withFixture({ a: "export const a = 1;\n", b: "export const b = 1;\n" }, async (repoPath, vaultPath, storeDir) => {
+  const first = git(repoPath, "rev-parse", "HEAD");
+  writeFileSync(join(repoPath, "b", "unsaved.ts"), "export const unsaved = 1;\n");
+  const staged: string[] = [];
+  const result = await scanWith(repoPath, vaultPath, storeDir, (input) => {
+    if (moduleOf(input) === "a") change(repoPath, "b/index.ts", "export const b = 'LATER';\n");
+    else staged.push(readFileSync(join(input.workspace, "b/index.ts"), "utf8"), String(existsSync(join(input.workspace, "b/unsaved.ts"))));
+    return doneTurn(input, "inferred");
+  });
+  assert.equal(result.commit, first);
+  assert.deepEqual(staged, ["export const b = 1;\n", "false"]);
+  const report = (await readVaultFile(vaultPath, result.pagesWritten.find((p) => p.includes("Scan report"))!))!;
+  assert.match(report, /Not committed, so not read: 0 changed and 1 new file/);
+}));
+
+test("no secret reaches the model or a page (r43 T005, FR-041)", () => withFixture({ a: "export const password = \"hunter2hunter2\";\n" }, async (repoPath, vaultPath, storeDir) => {
+  let seen = "";
+  await scanWith(repoPath, vaultPath, storeDir, (input) => {
+    seen = readFileSync(join(input.workspace, "a/index.ts"), "utf8");
+    const turn = doneTurn(input, "inferred");
+    writeFileSync(join(input.workspace, "module.md"), 'It has `password = "from-somewhere-else"`.\n');
+    return turn;
+  });
+  assert.equal(seen, 'export const password = "[secret withheld]";\n');
+  assert.ok(!(await readVaultFile(vaultPath, "pages/codebase/modules/a.md"))!.includes("from-somewhere-else"));
+}));
+
+test("a module page is out of date when a file of its module changed, not when any commit was made (r43 T007, FR-028)", () => withFixture({ a: "export const a = 1;\n", b: "export const b = 1;\n" }, async (repoPath, vaultPath, storeDir) => {
+  await scanWith(repoPath, vaultPath, storeDir, (input) => doneTurn(input, "inferred"));
+  const drift = (page: string, commit: string) => checkPageDrift(vaultPath, `pages/codebase/modules/${page}.md`, commit, repoPath);
+  const second = change(repoPath, "b/index.ts", "export const b = 2;\n");
+  assert.equal((await drift("a", second))?.drifted, false);
+  assert.match((await drift("b", second))?.why ?? "", /1 file\(s\) of the module changed, such as b\/index\.ts/);
+  const third = change(repoPath, "a/new.ts", "export const n = 1;\n");
+  assert.equal((await drift("a", third))?.drifted, true, "a new file is a change too");
+  const old = (await readVaultFile(vaultPath, "pages/codebase/modules/a.md"))!.replace("drift-by: files\n", "");
+  writeFileSync(join(vaultPath, "pages/codebase/modules/a.md"), old);
+  assert.equal((await drift("a", second))?.drifted, true, "a page of an earlier scan keeps the old rule");
+}));
+
+test("a page that cites passages is out of date when a passage is gone, not when it moved (r43 T007)", () => withFixture({ a: "one\ntwo\nthree\n" }, async (repoPath, vaultPath) => {
+  await ensureVault(vaultPath);
+  const passages = [passageOf("a/index.ts", "one\ntwo\nthree\n", 2, 3)];
+  await writeScanPage(vaultPath, { relativePath: "pages/answers/x.md", citedCommit: git(repoPath, "rev-parse", "HEAD"), label: "inferred", body: "x", drift: { passages } });
+  const drift = async (commit: string) => (await checkPageDrift(vaultPath, "pages/answers/x.md", commit, repoPath))?.drifted;
+  assert.equal(await drift(change(repoPath, "a/index.ts", "zero\none\ntwo\nthree\n")), false);
+  assert.equal(await drift(change(repoPath, "a/index.ts", "zero\none\ntwo\n3\n")), true);
 }));

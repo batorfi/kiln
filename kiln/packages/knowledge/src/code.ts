@@ -21,7 +21,7 @@ export const DEFAULT_CODE_ROOT = new URL("../../../../", import.meta.url).pathna
 
 async function git(root: string, args: string[]): Promise<string> {
   try {
-    const { stdout } = await run("git", args, { cwd: root });
+    const { stdout } = await run("git", args, { cwd: root, maxBuffer: Infinity }); // r43: a large file read as "did not exist"
     return stdout;
   } catch (e) {
     throw new CodeGitError(`git ${args.join(" ")} failed in ${root}: ${(e as Error).message}`);

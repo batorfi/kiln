@@ -1,0 +1,4 @@
+{
+  "name": "@kiln/explore",
+  "responsibility": "Explore spaces (r43, EXPL-1/2/3): a private copy of a repository, a knowledge base and a record, outside that repository, which is only read. Opens, scans, shows and removes a space, and serves it for as long as a command runs. A space has no gates, features or roadmap. The model, its lane and the budget reach it as injected functions from `cli`."
+}

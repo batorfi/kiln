@@ -52,3 +52,33 @@ test("runRepository keeps the 2-year window's own churn/co-change/code-owners de
   assert.equal(result.olderSummary.src.commits, 2, "the two pre-window commits are counted, never shown in detail");
   assert.deepEqual(result.olderSummary.src.authors, ["Old Author"]);
 }));
+
+test("a commit with more than 50 files counts as a change of each file but makes no pairs, and the number of such commits is stated (r43 T004)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "r43-bulk-"));
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    execFileSync("git", ["config", "user.email", "t@example.com"], { cwd: dir });
+    execFileSync("git", ["config", "user.name", "T"], { cwd: dir });
+    mkdirSync(join(dir, "src"));
+    const recent = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    for (const round of [1, 2]) {
+      for (let i = 0; i < 51; i++) writeFileSync(join(dir, "src", `f${i}.ts`), `${round}\n`);
+      commit(dir, "src/f0.ts", `${round}\n`, recent, "New Author");
+    }
+    const r = await runRepository(dir, ["src"]);
+    assert.equal(r.churn["src/f1.ts"], 2);
+    assert.deepEqual(r.coChange, []);
+    assert.equal(r.bulkCommits, 2);
+    assert.equal(r.period?.commits, 2);
+    assert.equal(r.period?.shallow, false);
+    const copy = `${dir}-shallow`;
+    execFileSync("git", ["clone", "-q", "--depth", "1", `file://${dir}`, copy]);
+    try {
+      assert.equal((await runRepository(copy, ["src"])).period?.shallow, true, "a history that was cut short says so");
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

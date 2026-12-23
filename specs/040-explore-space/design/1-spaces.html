@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Explore — One codebase to explore</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="explore.css"></head>
+<body><div class="app"><main class="content">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-spaces.html">Explore</a></p><h1>One codebase to explore</h1><p class="page-header__subtext">KILN reads a copy. Your repository, its branches and its CI stay as they are.</p></div><div class="actions"></div></div>
+
+<div class="wide"><div class="stack">
+<section class="card" aria-label="shop"><div class="row row--between"><h2 class="doc-title"><a href="2-start.html">shop</a></h2><span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">◐</span> Scanning, 9 of 13 modules</span></div>
+<p class="path">~/work/shop</p>
+<dl class="facts" style="margin-top:var(--space-3)"><dt>Read at</dt><dd><span class="path">4c81e2f</span>, today 09:40</dd><dt>Languages</dt><dd>Python, TypeScript, Go. 212 PHP files are not parsed.</dd><dt>Kept</dt><dd>4 answers, 1 trace, 2 corrections</dd><dt>Left this machine</dt><dd>Nothing</dd></dl>
+<div class="row"><a class="button button--secondary" href="2-start.html">Open</a><a class="button button--quiet" href="8-factory.html">Start a factory from it</a><button class="button button--quiet">Remove</button></div></section></div>
+<section class="card" aria-label="Open another codebase"><p class="section-label">Open another codebase</p>
+<form class="field" id="open"><label for="p">Folder on this machine</label><input id="p" value="~/work/billing-core"><p class="side-note" style="margin-top:var(--space-2)">A git repository with at least one commit.</p><button class="button button--primary" style="margin-top:var(--space-3)">Look at it</button></form>
+<div id="first" hidden><p class="section-label" style="margin-top:var(--space-5)">First look · nothing is scanned yet</p><dl class="facts"><dt>Languages</dt><dd>C#, a little Python</dd><dt>Size</dt><dd>1,840 files, 9 projects</dd><dt>Copy needs</dt><dd>310 MB</dd><dt>Full scan</dt><dd>About 35 minutes</dd><dt>Not read</dt><dd>3 files you have not committed</dd></dl><div class="row"><button class="button button--primary">Start the scan</button><button class="button button--quiet">Leave out folders</button></div></div></section></div>
+</main></div><script src="frame.js"></script><script>document.getElementById("open").onsubmit=function(e){e.preventDefault();var f=document.getElementById("first");f.hidden=false;f.querySelector("button").focus();};if(location.hash==="#look")document.getElementById("first").hidden=false;</script></body></html>

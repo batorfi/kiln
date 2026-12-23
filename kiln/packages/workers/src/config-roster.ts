@@ -133,6 +133,9 @@ export function toolsFor(role: string): ToolDecl[] {
  * before any pi-ai call exists, exactly as `roster.ts`'s version did. The flow's own `judges` list is now the
  * only judge list (no extra-judges parameter): every judge this row owns a file for is already in it.
  */
+/** The role that describes a module for a scan. */
+const SCAN_ROLE = "codebase-understanding";
+
 export function bindConversationRole(role: string, roster: RoleRoster): { tier: Tier; timeoutMs: number; systemPrompt: string } {
   const { roleFile, tier } = entryFor(role);
   const bound = bindRole(role, tier, roster);
@@ -142,7 +145,8 @@ export function bindConversationRole(role: string, roster: RoleRoster): { tier: 
   // would silently be `undefined` for one, breaking `withTierTimeout`'s own required-number contract. A custom
   // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
   // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
-  const timeoutMs = TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard;
+  // r43 T043: a researcher reads and weighs before it answers, whatever model it has been given. With `standard` a small model was cut off while it was still thinking.
+  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
   return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 

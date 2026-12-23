@@ -107,17 +107,36 @@ export function checkRoadmap(v: unknown): string | null {
  * per-module units bind to (resolved by the `cli`-layer caller against `kiln.config/`'s real tree, the SAME
  * port-inversion `role`/`model` on `UnitSpec` already requires — `durable` cannot import `workers`). */
 export interface ScanInput {
+  /** r43: the commit to read, from first to last, also after a restart. Absent in a scan started before r43. */
+  commit?: string;
+  /** r43: folders a person left out. */
+  exclude?: string[];
+  /** r43: work that was not committed, counted in the original by whoever scans a copy. */
+  uncommitted?: { changed: number; untracked: number };
+  /** r43: a person asked for a scan without a model. */
+  noModel?: boolean;
+  /** r43: where the model runs that is not on this machine. The scan report says so. */
+  sentTo?: string;
+  /** r43 T051 (FR-051): an explore space has read this commit already and its facts are in the knowledge base: only modules that nobody has described are left. */
+  factsHere?: boolean;
   repoPath: string;
   vaultPath: string;
   model: string;
 }
 export function checkScan(v: unknown): string | null {
   if (!isObj(v)) return "a scan's input is an object";
-  const extra = only(v, ["repoPath", "vaultPath", "model"]);
+  const extra = only(v, ["repoPath", "vaultPath", "model", "commit", "exclude", "uncommitted", "noModel", "sentTo", "factsHere"]);
   if (extra) return extra;
   if (typeof v.repoPath !== "string" || v.repoPath.trim() === "") return "a scan needs a non-empty repoPath";
   if (typeof v.vaultPath !== "string" || v.vaultPath.trim() === "") return "a scan needs a non-empty vaultPath";
   if (typeof v.model !== "string" || v.model.trim() === "") return "a scan needs a non-empty model (for pass 5's per-module units)";
+  if (v.commit !== undefined && (typeof v.commit !== "string" || !/^[0-9a-f]{40,64}$/.test(v.commit))) return "a scan's commit is a full commit id";
+  if (v.exclude !== undefined && !(Array.isArray(v.exclude) && v.exclude.every((x) => typeof x === "string"))) return "a scan's exclude is a list of paths";
+  const u = v.uncommitted;
+  if (u !== undefined && !(isObj(u) && Number.isInteger(u.changed) && Number.isInteger(u.untracked))) return "a scan's uncommitted is two numbers: changed and untracked";
+  if (v.noModel !== undefined && typeof v.noModel !== "boolean") return "a scan's noModel is true or false";
+  if (v.factsHere !== undefined && (typeof v.factsHere !== "boolean" || v.commit === undefined)) return "a scan's factsHere is true or false, and needs the commit";
+  if (v.sentTo !== undefined && typeof v.sentTo !== "string") return "a scan's sentTo is a text";
   return null;
 }
 export const asJson = (v: unknown): JSON => v as JSON;

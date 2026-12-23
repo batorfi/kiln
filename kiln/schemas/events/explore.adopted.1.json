@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:explore.adopted/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "pages": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "space": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "space",
+  "commit",
+  "pages",
+  "digest",
+  "by"
+ ],
+ "title": "explore.adopted (version 1)",
+ "type": "object"
+}

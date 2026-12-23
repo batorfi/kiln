@@ -24,7 +24,8 @@ export interface KilnProvider {
   requestThroughLane<T>(req: ProviderRequest<T>): Promise<T>;
 }
 
-export function createKilnProvider(lane: LaneApi): KilnProvider {
+/** `before` (r43 T027): waited for before each request, with or without the lane in hand, and outside the time a reply may take. An explore space gives way to feature work here. */
+export function createKilnProvider(lane: LaneApi, before?: (model: string, signal?: AbortSignal) => Promise<void>): KilnProvider {
   return {
     async requestThroughLane<T>(req: ProviderRequest<T>): Promise<T> {
       if (lane.holds?.(req.step) !== true) {
@@ -33,6 +34,7 @@ export function createKilnProvider(lane: LaneApi): KilnProvider {
         // resident) propagates here, before `req.call` ever runs.
         await lane.acquire(req.step, { model: req.model, hold: req.hold, cause: req.cause, signal: req.signal });
       }
+      await before?.(req.model, req.signal);
       return req.call();
     },
   };

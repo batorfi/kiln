@@ -7,8 +7,10 @@
 // `keep_alive: 0` unloads it at once. This module never imports `pi-ai` — `probe()`'s round trip and `load`/`unload`
 // both talk to Ollama directly over plain HTTP; the request/response SHAPE a real conversation uses is `#workers/`'s
 // seam alone (research R2).
+import type { HostLane } from "./giving-way.ts";
+
 const DEFAULT_PORT = 11434;
-const PROBE_TIMEOUT_MS = 10_000;
+const PROBE_TIMEOUT_MS = 60_000; // r43 T055: was 10 s, in which a model of 8 GB is not loaded yet. A server that is not there still refuses at once
 const KEEP_ALIVE_FOREVER = -1; // Ollama's own "never expire" value (confirmed live)
 const KEEP_ALIVE_NONE = 0; // Ollama's own "unload at once" value (confirmed live)
 
@@ -92,9 +94,25 @@ async function ollamaRunningModels(url: string): Promise<Set<string>> {
   return new Set((body.models ?? []).map((m) => m.name).filter((n): n is string => typeof n === "string"));
 }
 
-export function createResidency(opts: { port?: number; budgetBytes: number }): Residency {
+/** r43 T027: how long a load waits for memory that another KILN process on this machine is using, before it says that the budget is exceeded. */
+const SHARED_WAIT_MS = 10 * 60_000;
+
+/** `host` (r43 T027): the other KILN processes of this machine. Their models count towards the one budget, are not taken for strangers, and are not unloaded under them. */
+export function createResidency(opts: { port?: number; budgetBytes: number; host?: HostLane; sharedWaitMs?: number }): Residency {
   const url = baseUrl(opts.port ?? DEFAULT_PORT);
   const own = new Map<string, OwnRecord>();
+  const host = opts.host;
+  const tell = (loading?: string): void => host?.models([...own.keys(), ...(loading === undefined || own.has(loading) ? [] : [loading])]);
+  const usedByOthers = (): Set<string> => new Set(host?.others().flatMap((e) => e.models) ?? []);
+  /** Bytes of the models that other KILN processes have in memory now. */
+  const bytesOfOthers = async (except: string): Promise<number> => {
+    const theirs = [...usedByOthers()].filter((m) => m !== except && !own.has(m));
+    if (theirs.length === 0) return 0;
+    const running = await ollamaRunningModels(url);
+    let sum = 0;
+    for (const m of theirs) if (running.has(m)) sum += await ollamaModelSize(url, m).catch(() => 0);
+    return sum;
+  };
 
   return {
     async load(model, loadOpts = {}) {
@@ -103,7 +121,13 @@ export function createResidency(opts: { port?: number; budgetBytes: number }): R
         return { loaded: false }; // already resident through this manager: re-asking is not a load
       }
       const sizeBytes = await ollamaModelSize(url, model);
-      const currentTotal = [...own.values()].reduce((sum, v) => sum + v.sizeBytes, 0);
+      const ownTotal = [...own.values()].reduce((sum, v) => sum + v.sizeBytes, 0);
+      let currentTotal = ownTotal + (await bytesOfOthers(model));
+      for (const until = Date.now() + (opts.sharedWaitMs ?? SHARED_WAIT_MS); ownTotal + sizeBytes <= opts.budgetBytes && currentTotal + sizeBytes > opts.budgetBytes && Date.now() < until; ) {
+        loadOpts.signal?.throwIfAborted();
+        await new Promise((r) => setTimeout(r, 500)); // it fits alone: another process is using the memory, and will give it back
+        currentTotal = ownTotal + (await bytesOfOthers(model));
+      }
       if (currentTotal + sizeBytes > opts.budgetBytes) {
         throw new ResidencyBudgetError(
           `loading "${model}" (${sizeBytes} bytes) would push the resident set to ${currentTotal + sizeBytes} bytes, over the budget of ${opts.budgetBytes}`,
@@ -112,7 +136,13 @@ export function createResidency(opts: { port?: number; budgetBytes: number }): R
       // keep_alive is ALWAYS pinned explicitly (research R11): Ollama's own default (~5 min, observed live) would
       // otherwise unload the model on its own timer with no KILN-caused event, leaving kiln.lane's `resident` field
       // wrong with no release ever recorded. "-1" keeps it resident exactly as long as the lane's lease/pin logic says.
-      await ollamaGenerate(url, model, KEEP_ALIVE_FOREVER, loadOpts.signal);
+      tell(model); // before the load: a process that is about to unload the same model sees that it is wanted
+      try {
+        await ollamaGenerate(url, model, KEEP_ALIVE_FOREVER, loadOpts.signal);
+      } catch (e) {
+        tell();
+        throw e;
+      }
       own.set(model, { pin: loadOpts.pin === true, sizeBytes });
       return { loaded: true };
     },
@@ -121,8 +151,14 @@ export function createResidency(opts: { port?: number; budgetBytes: number }): R
       const record = own.get(model);
       if (!record) return { unloaded: false }; // not resident through this manager at all
       if (record.pin === true) return { unloaded: false }; // FR-024: a pinned model survives a release with no unload call
+      if (usedByOthers().has(model)) {
+        own.delete(model); // another KILN process uses it: it stays in memory, and is theirs to unload
+        tell();
+        return { unloaded: false };
+      }
       await ollamaGenerate(url, model, KEEP_ALIVE_NONE);
       own.delete(model);
+      tell();
       return { unloaded: true };
     },
 
@@ -149,18 +185,26 @@ export function createResidency(opts: { port?: number; budgetBytes: number }): R
 
     async reconcile(expected) {
       const running = await ollamaRunningModels(url);
+      const theirs = usedByOthers(), left = new Set(host?.abandoned() ?? []);
       for (const model of running) {
         if (own.has(model)) continue;
+        if (model !== expected && theirs.has(model)) continue;
+        if (model !== expected && left.has(model)) {
+          await ollamaGenerate(url, model, KEEP_ALIVE_NONE); // KILN loaded it, in a process that was killed
+          continue;
+        }
         if (model === expected) {
           // Adoption, not a bypass (research, found at T038/T039): a restarted process's own bookkeeping is always
           // empty, but keep_alive:-1 means Ollama itself never forgot a model the previous process legitimately
           // loaded. The caller only passes `expected` as the model its own durable kiln.lane document already
           // names as resident, so adopting it here is recording what is already true, not trusting an outsider.
           own.set(model, { pin: false, sizeBytes: await ollamaModelSize(url, model) });
+          tell();
           continue;
         }
         return { model, detail: `Ollama reports "${model}" resident, but the residency manager never asked for it` };
       }
+      host?.forget();
       return null;
     },
   };

@@ -1,0 +1,77 @@
+{
+ "modules": {
+  "shop": {
+   "root": "src/shop",
+   "declaredBy": "folder",
+   "entryPoints": [
+    "src/shop/cli.py"
+   ]
+  },
+  "orders": {
+   "root": "src/shop/orders",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "pricing": {
+   "root": "src/shop/pricing",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "stock": {
+   "root": "src/shop/stock",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "payments": {
+   "root": "src/shop/payments",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "notifications": {
+   "root": "src/shop/notifications",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "shared": {
+   "root": "src/shop/shared",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "reports": {
+   "root": "src/shop/reports",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "tests": {
+   "root": "tests",
+   "declaredBy": "folder",
+   "entryPoints": []
+  }
+ },
+ "dependencies": [
+  "shop > orders @ src/shop/cli.py:1",
+  "orders > pricing @ src/shop/orders/checkout.py:6",
+  "orders > stock @ src/shop/orders/checkout.py:10",
+  "orders > payments @ src/shop/orders/checkout.py:22",
+  "orders > notifications @ src/shop/orders/events.py:5",
+  "pricing > shared @ src/shop/pricing/price.py:1",
+  "stock > shared @ src/shop/stock/reserve.py:1",
+  "tests > pricing @ tests/test_price.py:1"
+ ],
+ "unresolved": [
+  "src/shop/orders/events.py:6 shop. + …",
+  "src/shop/pricing/price.py:2 shop.shared.missing"
+ ],
+ "definitions": [
+  "class Checkout src/shop/orders/checkout.py:16-18",
+  "constant LIMIT src/shop/orders/checkout.py:13-13",
+  "function place_order src/shop/orders/checkout.py:21-27",
+  "method total src/shop/orders/checkout.py:17-18",
+  "function main src/shop/cli.py:4-6"
+ ],
+ "thirdParty": [
+  "fastapi >=0.110",
+  "stripe *"
+ ],
+ "notParsed": {}
+}

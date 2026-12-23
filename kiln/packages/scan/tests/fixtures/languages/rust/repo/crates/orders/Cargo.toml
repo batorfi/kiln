@@ -1,0 +1,9 @@
+[package]
+name = "shop-orders"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+shop-pricing = { workspace = true }
+stock = { package = "shop-stock", path = "../stock" }
+serde.workspace = true

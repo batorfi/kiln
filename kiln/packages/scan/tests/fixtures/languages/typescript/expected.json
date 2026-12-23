@@ -1,0 +1,52 @@
+{
+ "modules": {
+  "storefront": {
+   "root": "apps/storefront",
+   "declaredBy": "apps/storefront/package.json",
+   "entryPoints": [
+    "apps/storefront/src/main.tsx"
+   ]
+  },
+  "ui-kit": {
+   "root": "packages/ui-kit",
+   "declaredBy": "packages/ui-kit/package.json",
+   "entryPoints": []
+  },
+  "api-client": {
+   "root": "packages/api-client",
+   "declaredBy": "packages/api-client/package.json",
+   "entryPoints": [
+    "packages/api-client/src/index.ts"
+   ]
+  },
+  "admin": {
+   "root": "packages/admin",
+   "declaredBy": "packages/admin/package.json",
+   "entryPoints": [
+    "packages/admin/src/index.ts"
+   ]
+  }
+ },
+ "dependencies": [
+  "storefront > api-client @ apps/storefront/src/Basket.tsx:4",
+  "storefront > ui-kit @ apps/storefront/src/main.tsx:3"
+ ],
+ "unresolved": [
+  "apps/storefront/src/Basket.tsx:5 (built at run time)",
+  "apps/storefront/src/Basket.tsx:9 ./gone.js"
+ ],
+ "definitions": [
+  "function Main apps/storefront/src/main.tsx:10-14",
+  "constant LIMIT apps/storefront/src/Basket.tsx:1-1",
+  "function Basket apps/storefront/src/Basket.tsx:3-7",
+  "class Button packages/ui-kit/src/button.ts:4-13",
+  "method render packages/ui-kit/src/button.ts:7-12",
+  "interface Look packages/ui-kit/src/button.ts:15-15",
+  "type Order packages/api-client/src/index.ts:1-1"
+ ],
+ "thirdParty": [
+  "react 18.2.0",
+  "typescript ^5.4.0"
+ ],
+ "notParsed": {}
+}

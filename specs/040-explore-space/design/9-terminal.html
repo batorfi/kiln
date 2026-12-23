@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Explore — The same questions in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="explore.css"></head>
+<body><div class="app"><main class="content">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-spaces.html">Explore</a> &rsaquo; <a href="2-start.html">shop</a> &rsaquo; In the terminal</p><h1>The same questions in the terminal</h1><p class="page-header__subtext">Same words, same order, readable without colour. r43 builds this form.</p></div><div class="actions"></div></div>
+<pre class="term" aria-label="Terminal session"><i>~ $</i> <b>kiln explore open ~/work/shop</b>
+shop · Python, TypeScript, Go · 13 modules · commit 4c81e2f
+  Not read: 1 file with changes you have not committed; 212 PHP files (not parsed)
+  A full scan takes about 20 minutes. Nothing is written to your repository.
+  Start it with:  kiln explore scan shop
+
+<i>~ $</i> <b>kiln explore ask "Where is the discount decided?"</b>
+<i>gemma4:31b, on this machine. Nothing leaves.</i>
+
+The discount is decided in the pricing module, before tax is added. Large
+orders and trade customers each have a rate, and the higher one is used.
+
+  <b>inferred</b>       Orders of 100 or more get ten percent off.
+                 src/pricing/price.py:41-42
+  <b>inferred</b>       A trade customer gets the trade rate if it is higher.
+                 src/pricing/price.py:43-44
+  <b>measured</b>       checkout.py calls apply_discount, defined in price.py:38.
+                 src/orders/checkout.py:87
+  <b>not confirmed</b>  Staff can change the rate for one customer.
+                 <i>The passage it quoted is not in the code.</i>
+
+Not looked at: 4 modules not scanned yet; 212 PHP files.
+Private to you. Keep it with:  kiln explore keep q-7f3a
+
+<i>~ $</i> <b>kiln explore trace "POST /orders"</b>
+  1  The request arrives and the basket is checked
+     <b>measured</b>  route handled by create_order            src/api/routes.py:112
+  2  Checkout takes over
+     <b>measured</b>  create_order calls place_order           src/api/routes.py:119
+  3  The price is worked out, discount first, then tax
+     <b>measured</b>  place_order calls quote                  src/orders/checkout.py:66
+  4  Stock is set aside
+     <b>measured</b>  place_order calls reserve                src/orders/checkout.py:97
+  5  The card is charged through Stripe
+     <b>measured</b>  place_order calls charge                 src/orders/checkout.py:104
+  6  The order is marked as paid
+     <b>inferred</b>  table name put together at run time      src/orders/checkout.py:118
+  ?  An "order.paid" event is sent
+     <b>gap</b>       who receives it is set elsewhere         src/orders/events.py:20
+  7  A confirmation goes out by email
+     <b>inferred</b>  it handles an event with this name       src/notifications/order_mail.py:17</pre>
+</main></div><script src="frame.js"></script></body></html>

@@ -1,0 +1,65 @@
+{
+ "modules": {
+  "orders": {
+   "root": "backend/backend/orders",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "stock": {
+   "root": "backend/backend/stock",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "pages": {
+   "root": "web/src/pages",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "api": {
+   "root": "web/src/api",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "sync": {
+   "root": "sync",
+   "declaredBy": "sync/go.mod",
+   "entryPoints": [
+    "sync/main.go"
+   ]
+  },
+  "lib": {
+   "root": "golib",
+   "declaredBy": "golib/go.mod",
+   "entryPoints": []
+  },
+  "engine": {
+   "root": "engine",
+   "declaredBy": "engine/Cargo.toml",
+   "entryPoints": [
+    "engine/src/lib.rs"
+   ]
+  },
+  "Tool": {
+   "root": "tool",
+   "declaredBy": "tool/Tool.csproj",
+   "entryPoints": [
+    "tool/Program.cs"
+   ]
+  }
+ },
+ "dependencies": [
+  "orders > stock @ backend/backend/orders/__init__.py:1",
+  "pages > api @ web/src/pages/home.ts:1",
+  "sync > lib @ sync/main.go:3"
+ ],
+ "unresolved": [],
+ "definitions": [
+  "function level backend/backend/stock/__init__.py:1-2",
+  "function get web/src/api/get.ts:1-3",
+  "function parse engine/src/parse.rs:1-1"
+ ],
+ "thirdParty": [
+  "flask ^3.0"
+ ],
+ "notParsed": {}
+}

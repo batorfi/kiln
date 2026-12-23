@@ -3,11 +3,12 @@
 // "cli is allowed to import both durable and scan" seam `baseline-port.ts` already uses.
 import type { CodeOwnersApi } from "#durable/types.ts";
 import { buildConventions } from "#scan/profile.ts";
+import { onDisk } from "#scan/source.ts";
 
 export function makeRealCodeOwnersPort(repoPath: string): CodeOwnersApi {
   return {
     rawLines: async () => {
-      const { codeOwners } = await buildConventions(repoPath);
+      const { codeOwners } = await buildConventions(onDisk(repoPath));
       return codeOwners;
     },
   };

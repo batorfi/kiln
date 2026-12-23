@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Explore — An online shop, built as one Python application</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="explore.css"></head>
+<body><div class="app"><main class="content">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-spaces.html">Explore</a> &rsaquo; <a href="2-start.html">shop</a></p><h1>An online shop, built as one Python application</h1><p class="page-header__subtext">Start here · about 15 minutes to read · commit <span class="path">4c81e2f</span></p></div><div class="actions"><a class="button button--primary" href="5-ask.html">Ask a question</a><button class="button button--quiet">Open in Obsidian</button></div></div>
+<ul class="tabs" aria-label="shop"><li><a href="2-start.html" aria-current="page">Start here</a></li><li><a href="3-map.html">Map</a></li><li><a href="4-hot-spots.html">Hot spots</a></li><li><a href="5-ask.html">Ask</a></li><li><a href="6-trace.html">Trace</a></li><li><a href="7-tests.html">Tests</a></li></ul>
+<div class="wide"><div class="stack">
+<section class="card doc" aria-label="Start here"><div class="row row--between"><p class="section-label" style="margin:0">What it does</p><span class="label label--inferred">Inferred</span></div>
+<p class="answer">Customers browse and buy in a web storefront. Behind it, one Python application takes orders, works out prices, charges cards and keeps stock. A small Go program copies stock levels from the warehouse every ten minutes.</p>
+<h3>Its main parts</h3><div class="scroll"><table class="plain"><thead><tr><th>Module</th><th>What it is for</th><th>Size</th></tr></thead><tbody>
+<tr><td><a href="3-map.html"><strong>orders</strong></a></td><td>From basket to paid order. Most other parts meet here.</td><td>64 files</td></tr>
+<tr><td><a href="#"><strong>pricing</strong></a></td><td>Discounts, tax and rounding</td><td>21 files</td></tr>
+<tr><td><a href="#"><strong>payments</strong></a></td><td>Charges and refunds through Stripe</td><td>28 files</td></tr>
+<tr><td><a href="#"><strong>storefront</strong></a></td><td>What customers see</td><td>143 files</td></tr></tbody></table></div>
+<p class="side-note" style="margin-top:var(--space-3)"><a href="3-map.html">All 13 modules on the map</a></p>
+<h3>Build and run it</h3><pre class="code"><span data-n="1">make setup</span><span data-n="2">make run</span></pre><p class="side-note" style="margin-top:var(--space-2)"><span class="label label--measured">Measured</span> &nbsp;From <a class="path" href="#">Makefile:12-19</a>. KILN has not run these.</p>
+<h3>Look here first</h3><p><a class="path" href="#">src/api/routes.py</a> lists every request the shop answers. From there, <a href="6-trace.html">follow an order from start to end</a>.</p>
+<h3>Looks fragile</h3><p><a class="path" href="#">src/orders/checkout.py</a> changes often and is deeply nested. <a href="4-hot-spots.html">See the hot spots</a></p></section></div>
+<div class="stack"><section class="card" aria-label="The scan"><p class="section-label">The scan is still running</p><div class="bar" role="img" aria-label="9 of 13 modules read"><i style="width:69%"></i></div><p style="margin-top:var(--space-2)">9 of 13 modules read, about 6 minutes left. Finished pages can be used now.</p><p class="side-note">Feature work on orders-api goes first.</p><button class="button button--quiet">Pause</button></section>
+<section class="card" aria-label="What was not read"><p class="section-label">Not read</p><ul class="checks"><li><span aria-hidden="true">○</span><span>212 PHP files in <span class="path">legacy/</span>: counted, not parsed</span></li><li><span aria-hidden="true">○</span><span>1 file with changes you have not committed: read as last committed</span></li><li><span aria-hidden="true">○</span><span>2 places that look like secrets: values withheld</span></li></ul><a href="#">Full scan report</a></section>
+<section class="card" aria-label="How to read the labels"><p class="section-label">How sure is it?</p><p><span class="label label--measured">Measured</span><br><span class="side-note">KILN worked it out from the code itself.</span></p><p><span class="label label--inferred">Inferred</span><br><span class="side-note">A model’s reading. Check the lines it cites.</span></p><p><span class="label label--person">From a person</span><br><span class="side-note">Someone corrected it. This wins.</span></p></section></div></div>
+</main></div><script src="frame.js"></script></body></html>

@@ -82,17 +82,21 @@ export type ChannelRequest =
   // r34 (research.md R2): private sessions, by identifier ONLY — a question or an answer never travels here.
   | { id: number; op: "bench.start" | "bench.cancel" | "bench.status"; sessionId: string }
   | { id: number; op: "bench.about" }
+  // r43: a command of an explore space, whose own process has its store open.
+  | { id: number; op: "space.run"; command: JSON; by: string }
   // r59: what a person did to the concept set, written by the one process that may write. Names, versions, digests and counts only.
   | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string }
   // r59: records what changed in the factory's own configuration directory. The files are read there; nothing of them travels here.
   | { id: number; op: "config.apply"; by: string };
-export type ChannelResult = ApplyResult | ApplyRefusal | CommandOutcome<ConceptResult> | { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
+export type ChannelResult = JSON | ApplyResult | ApplyRefusal | CommandOutcome<ConceptResult> | { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 
 /** The largest request line the owner will read (a brief is JSON, but not a book). */
 export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
-const OPS = ["config.apply", "concept.record", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
+/** r43: everything an explore space answers. The rest needs a factory. */
+export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
+const OPS = ["space.run", "config.apply", "concept.record", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

@@ -20,11 +20,14 @@ import { openFactory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
 import type { TaskSummary } from "#durable/types.ts";
-import { buildProfile, recordCorrection, type CodebaseProfile } from "#scan/profile.ts";
-import { checkPageDrift, writeScanPage } from "#scan/pages.ts";
+import { buildProfile, recordCorrection } from "#scan/profile.ts";
+import { adoptedIn } from "#explore/adopt.ts";
+import { checkPageDrift, driftedPages, readRawScanFact, sameCode, writeScanPage } from "#scan/pages.ts";
+import { estimateMs, renderProfilePage } from "#scan/profile-page.ts";
 import { scanKind, ALL_SCAN_PASS_NAMES, type ScanResult } from "#scan/task.ts";
-import { walkFiles } from "#scan/walk.ts";
-import { currentCommit } from "#scan/git.ts";
+import { withSource } from "#scan/source.ts";
+import type { StructureResult } from "#scan/structure.ts";
+import { currentCommit, GitFailure } from "#scan/git.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers, type RealWorkers } from "./real-workers.ts";
 
@@ -50,16 +53,11 @@ const USAGE = "usage: kiln scan profile --store <dir> --repo-path <path> --vault
   "       kiln scan status --store <dir> [--json]\n" +
   "       kiln scan report --store <dir> [--repo-path <path> --vault-path <path>] [--json]";
 
-function renderProfilePage(profile: CodebaseProfile): string {
-  const lines: string[] = ["# Codebase profile", "", "Built by `kiln scan profile` — read-only, correctable; a person's correction always wins.", ""];
-  lines.push("## Shape", "", `- Languages: ${profile.shape.languages.join(", ") || "none detected"}`, `- Size: ${profile.shape.sizeLines} lines`, `- Modules: ${profile.shape.modules.join(", ") || "none"}`, `- Entry points: ${profile.shape.entryPoints.join(", ") || "none"}`, `- Generated/vendored: ${profile.shape.generatedOrVendored.length} file(s)`, "");
-  lines.push("## Build and test", "", ...profile.buildAndTest.buildCommands.map((c) => `- build: ${c}`), ...profile.buildAndTest.testCommands.map((c) => `- test: ${c}`), ...profile.buildAndTest.ciConfig.map((c) => `- CI: ${c}`), "");
-  lines.push("## Conventions", "", `- Formatter: ${profile.conventions.formatter ?? "none found"}`, `- Linter: ${profile.conventions.linter ?? "none found"}`, `- PR template: ${profile.conventions.prTemplate ?? "none found"}`, `- Code owners: ${profile.conventions.codeOwners.length} entries`, "");
-  lines.push("## Existing guidance", "", ...profile.existingGuidance.map((g) => `- [[${g.path}]] (${g.kind})`), "");
-  lines.push("## History (first read)", "", `- Active areas: ${profile.historyFirstRead.activeAreas.join(", ") || "none"}`, `- Stale areas: ${profile.historyFirstRead.staleAreas.join(", ") || "none"}`, "");
-  lines.push("## Risk areas", "", ...profile.risks.map((r) => `- ${r.kind}: ${r.location}`), "");
-  lines.push("## Corrections", "", ...(profile.corrections.length ? profile.corrections.map((c) => `- ${c.field} → "${c.correctedValue}" (by ${c.by}, ${c.at})`) : ["none yet"]), "");
-  return lines.join("\n");
+/** A repository that git cannot read is said to be so, in one line. */
+function unreadable(e: unknown): null {
+  if (!(e instanceof GitFailure)) throw e;
+  console.error(`the repository could not be read: ${e.reason}`);
+  return null;
 }
 
 async function profileCommand(args: string[]): Promise<number> {
@@ -74,7 +72,9 @@ async function profileCommand(args: string[]): Promise<number> {
     console.error(`${bad}\n${USAGE}`);
     return 2;
   }
-  let profile = await buildProfile(f["repo-path"]);
+  const read = await buildProfile(f["repo-path"]).catch(unreadable);
+  if (read === null) return 1;
+  let profile = read;
   // FR-003: every prior correction still wins over this fresh read — replayed from the record, never cached
   // in a way that could drift from what was actually committed.
   const priorCorrections = (await showRecord(f.store)).filter((e) => e.type === "codebase.profile-corrected");
@@ -82,7 +82,7 @@ async function profileCommand(args: string[]): Promise<number> {
     const data = e.data as { field: string; value: string; by: string };
     profile = recordCorrection(profile, data.field, data.value, data.by);
   }
-  await writeScanPage(f["vault-path"], { relativePath: "pages/codebase/profile.md", citedCommit: "HEAD", label: "measured", body: renderProfilePage(profile) });
+  await writeScanPage(f["vault-path"], { relativePath: "pages/codebase/profile.md", citedCommit: profile.commit ?? "HEAD", label: "measured", body: renderProfilePage(profile) });
   const writer = await openAdminWriter(f.store);
   let outcome;
   try {
@@ -147,12 +147,19 @@ async function correctCommand(args: string[]): Promise<number> {
  * knowable yet at estimate time — a model absent there still runs the pass, recording every module honestly as
  * "not understood" rather than skipping it. */
 async function estimateScan(repoPath: string): Promise<{ scope: string; passes: AllScanPassNamesLiteral; estimateMs: number; fileCount: number }> {
-  const files = await walkFiles(repoPath);
-  const fileCount = files.filter((f) => !f.isDir).length;
-  const estimateMs = 2000 + fileCount * 15;
-  return { scope: "whole-repository", passes: [...ALL_SCAN_PASS_NAMES], estimateMs, fileCount };
+  const fileCount = await withSource(repoPath, {}, async (s) => s.files.length);
+  return { scope: "whole-repository", passes: [...ALL_SCAN_PASS_NAMES], estimateMs: estimateMs(fileCount), fileCount };
 }
 type AllScanPassNamesLiteral = (typeof ALL_SCAN_PASS_NAMES)[number][];
+
+/** The scan that came with an explore space, when it was of the code as it is now and this factory has not scanned since. `left`: modules that no model has described. */
+async function cameWithSpace(store: string, repoPath: string, vaultPath: string): Promise<{ space: string; commit: string; exclude: string[]; scan: ScanResult; left: number } | undefined> {
+  const a = await adoptedIn(store);
+  if (!a?.commit || !a.scan || (await withReader(store, (r) => r.tasks({ kind: "kiln.scan" }))).length > 0) return undefined;
+  const commit = a.commit, facts = await Promise.all(["inventory", "structure", "repository", "build-ci", "complexity"].map((x) => readRawScanFact(vaultPath, commit, x)));
+  if (facts.includes(undefined) || !(await sameCode(repoPath, commit, await currentCommit(repoPath)))) return undefined;
+  return { space: a.space ?? "", commit, exclude: a.exclude ?? [], scan: a.scan, left: Math.max(0, (JSON.parse(facts[1]!) as StructureResult).modules.length - a.scan.modulesWritten) };
+}
 
 async function startCommand(args: string[]): Promise<number> {
   const json = args.includes("--json");
@@ -167,7 +174,21 @@ async function startCommand(args: string[]): Promise<number> {
     console.error(`${bad}\n${USAGE}`);
     return 2;
   }
-  const estimate = await estimateScan(f["repo-path"]);
+  const came = await cameWithSpace(f.store, f["repo-path"], f["vault-path"]).catch(unreadable);
+  if (came === null) return 1;
+  let real: RealWorkers | undefined;
+  try {
+    real = createRealWorkers(f["config-dir"]);
+  } catch {
+    real = undefined; // see this file's own header comment — pass 5 degrades honestly rather than refusing the whole scan
+  }
+  if (came && (came.left === 0 || !real)) { // r43 T051 (FR-051): nothing is read a second time only because there is a factory now
+    if (json) console.log(JSON.stringify({ ...came.scan, fromSpace: came.space }));
+    else console.log(`the explore space "${came.space}" has read this code already (commit ${came.commit.slice(0, 8)}), and what it found is in ${f["vault-path"]}. Nothing to repeat.${came.left > 0 ? ` No model has described ${came.left} of its modules, and none is set up here that could.` : ""}`);
+    return 0;
+  }
+  const estimate = await estimateScan(f["repo-path"]).catch(unreadable);
+  if (estimate === null) return 1;
   const writer = await openAdminWriter(f.store);
   try {
     const outcome = await writer.run(`scan-estimate:${Date.now()}`, "scan.estimate", {}, async (tx) => {
@@ -201,12 +222,6 @@ async function startCommand(args: string[]): Promise<number> {
     await startWriter.close();
   }
 
-  let real: RealWorkers | undefined;
-  try {
-    real = createRealWorkers(f["config-dir"]);
-  } catch {
-    real = undefined; // see this file's own header comment — pass 5 degrades honestly rather than refusing the whole scan
-  }
   const factory = await openFactory({
     store: f.store,
     tasks: (s) => [...(real ? real.lane.kinds(s) : []), scanKind(s)],
@@ -215,7 +230,7 @@ async function startCommand(args: string[]): Promise<number> {
   });
   try {
     await factory.ready;
-    const created = await factory.tasks.create("kiln-scan", "kiln.scan", { repoPath: f["repo-path"], vaultPath: f["vault-path"], model: f.model }, { kind: "factory" });
+    const created = await factory.tasks.create("kiln-scan", "kiln.scan", { repoPath: f["repo-path"], vaultPath: f["vault-path"], model: f.model, ...(came ? { commit: came.commit, factsHere: true, exclude: came.exclude } : {}) }, { kind: "factory" });
     if (created.status === "refused") {
       console.error(`could not start the scan: ${created.reason}`);
       return 1;
@@ -253,6 +268,12 @@ async function statusCommand(args: string[]): Promise<number> {
   const tasks = await withReader(f.store, (r) => r.tasks({ kind: "kiln.scan" }));
   const latest = tasks[tasks.length - 1];
   if (!latest) {
+    const a = await adoptedIn(f.store);
+    if (a?.commit) {
+      if (json) console.log(JSON.stringify({ started: true, status: "terminal", phase: null, moduleIndex: null, waitingOnLane: false, fromSpace: a.space, commit: a.commit }));
+      else console.log(`status: done, by the explore space "${a.space}", at commit ${a.commit}`);
+      return 0;
+    }
     if (json) console.log(JSON.stringify({ started: false }));
     else console.log("no scan has been started yet");
     return 0;
@@ -281,26 +302,27 @@ async function reportCommand(args: string[]): Promise<number> {
   }
   const tasks = await withReader(f.store, (r) => r.tasks({ kind: "kiln.scan" }));
   const latest = [...tasks].reverse().find((t) => t.status === "terminal");
-  if (!latest?.outcome || latest.outcome.status !== "completed") {
+  const a = latest ? undefined : await adoptedIn(f.store);
+  if (!a?.scan && (!latest?.outcome || latest.outcome.status !== "completed")) {
     if (json) console.log(JSON.stringify({ completed: false }));
     else console.log("no completed scan to report on yet");
     return 0;
   }
-  const result = latest.outcome.result as unknown as ScanResult;
+  const result = a?.scan ?? ((latest!.outcome as { result: unknown }).result as ScanResult);
   const reportPage = result.pagesWritten.find((p) => p.includes("Scan report"));
   // FR-043: optional — only when both are given can this command compare the scan's own cited commit against
   // the repository's CURRENT one (`checkPageDrift`, pages.ts) to say which already-written pages have drifted.
   let drifted: string[] | undefined;
   if (f["repo-path"] && f["vault-path"]) {
     const nowCommit = await currentCommit(f["repo-path"]);
-    drifted = [];
-    for (const p of result.pagesWritten) {
-      const status = await checkPageDrift(f["vault-path"], p, nowCommit);
+    drifted = a ? (await driftedPages(f["vault-path"], nowCommit, f["repo-path"])).map((d) => d.page) : []; // what a space brought holds more pages than its last scan wrote
+    if (!a) for (const p of [...result.pagesWritten, ...(result.modulePages ?? [])]) {
+      const status = await checkPageDrift(f["vault-path"], p, nowCommit, f["repo-path"]);
       if (status?.drifted) drifted.push(p);
     }
   }
-  if (json) console.log(JSON.stringify({ ...result, drifted }));
-  else console.log(`commit: ${result.commit}\npasses run: ${result.passesRun.join(", ")}\npages written: ${result.pagesWritten.length}${reportPage ? `\nsee: ${reportPage}` : ""}${drifted ? `\ndrifted pages: ${drifted.length ? drifted.join(", ") : "none"}` : ""}`);
+  if (json) console.log(JSON.stringify({ ...result, drifted, ...(a ? { fromSpace: a.space } : {}) }));
+  else console.log(`commit: ${result.commit}\n${a ? `scanned by: the explore space "${a.space}", before this factory was made\n` : ""}passes run: ${result.passesRun.join(", ")}\npages written: ${result.pagesWritten.length}${reportPage ? `\nsee: ${reportPage}` : ""}${drifted ? `\ndrifted pages: ${drifted.length ? drifted.join(", ") : "none"}` : ""}`);
   return 0;
 }
 

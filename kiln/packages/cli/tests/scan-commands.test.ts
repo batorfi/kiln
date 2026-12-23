@@ -4,11 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { readVaultFile } from "#knowledge/vault.ts";
+import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { kiln, json } from "./support/kiln.ts";
 
 const UNDERSTANDING_SUBPROCESS = fileURLToPath(new URL("../../scan/tests/support/understanding-subprocess.ts", import.meta.url));
@@ -102,7 +103,7 @@ test("T041 (FR-003, Edge Cases): a person's profile correction that later disagr
 
   const openQuestions = await readVaultFile(vaultPath, "pages/codebase/Open questions.md");
   assert.ok(openQuestions?.includes('shape.modules corrected to "legacy-widgets"'), "the person's own correction is named in the contradiction, not silently dropped");
-  assert.ok(openQuestions?.includes('pass 2 found no top-level module named "legacy-widgets"'), "the full scan's own disagreeing finding is shown alongside it, both sides visible");
+  assert.ok(openQuestions?.includes('pass 2 found no module named "legacy-widgets"'), "the full scan's own disagreeing finding is shown alongside it, both sides visible");
 
   // The correction itself is never overwritten: a fresh `kiln scan profile` still replays it on top of
   // the newly-read profile (FR-003's own "corrections.win", proven at the profile layer by profile.test.ts's
@@ -144,3 +145,22 @@ test("kiln scan status --json reports waitingOnLane and moduleIndex correctly wh
     await new Promise((r) => proc.once("exit", r));
   }
 }));
+
+test("the default role for module pages is this repository's own (r43 T006)", () => {
+  assert.equal(CODEBASE_UNDERSTANDING_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/codebase-understanding.md", import.meta.url), "utf8"));
+});
+
+test("a repository with no commits is said to have none, by both commands (r43 T002)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "r43-scan-empty-"));
+  try {
+    execFileSync("git", ["init", "-q", "repo"], { cwd: root });
+    const at = ["--store", join(root, "store"), "--repo-path", join(root, "repo"), "--vault-path", join(root, "vault")];
+    for (const args of [["scan", "profile", ...at], ["scan", "start", ...at, "--config-dir", join(root, "config"), "--factory-id", "x", "--model", "fake:1"]]) {
+      const r = await kiln(args);
+      assert.equal(r.code, 1);
+      assert.match(r.stderr, /no commits yet, so there is nothing to read/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -13,6 +13,7 @@ import { Slots } from "./gate/slots.ts";
 import { RiskySlots } from "./tasks/risky-slots.ts";
 import { gateKinds } from "./gate/tasks.ts";
 import { makeTaskApi, shellKinds } from "./tasks/index.ts";
+import { unitKind } from "./tasks/unit.ts";
 import { NO_HOOKS, type Hooks } from "./hooks.ts";
 import { inspectStore } from "./inspect.ts";
 import { openStore } from "./library/open.ts";
@@ -44,7 +45,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import type { BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { SpacePort, BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -189,6 +190,8 @@ export interface FactoryOptions {
   feed?: FeedPort;
   /** r34: private sessions (see `BenchPort`), implemented in `packages/bench`. Absent means `bench` is refused. */
   bench?: BenchPort;
+  /** r43: makes this an explore space (see `SpacePort`). */
+  space?: SpacePort;
   vaultPath?: string;
   /** r24 (research.md R2): the workshop wiki's own vault path — defaults to `knowledge/src/paths.ts`'s own
    * `DEFAULT_WORKSHOP_VAULT_PATH` when omitted (tests pass a second tmp dir). */
@@ -299,7 +302,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   services.backbone = backbone;
   let store: Store;
   try {
-    store = await openStore({ dir: opts.store, now: services.now, kinds: [...builtinKinds(services, opts.store), ...(typeof opts.tasks === "function" ? opts.tasks(services) : (opts.tasks ?? []))], installedLibraryVersion: opts.installedLibraryVersion, hooks, onAppended: () => backbone.notify() });
+    store = await openStore({ dir: opts.store, now: services.now, kinds: [...(opts.space ? [unitKind(services)] : builtinKinds(services, opts.store)), ...(typeof opts.tasks === "function" ? opts.tasks(services) : (opts.tasks ?? []))], installedLibraryVersion: opts.installedLibraryVersion, hooks, onAppended: () => backbone.notify() });
   } catch (e) {
     lock.release();
     throw e;
@@ -464,6 +467,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         feedSortPending: factory.feedSortPending,
         feedGateEvidence: factory.feedGateEvidence,
         bench,
+        ...(opts.space ? { space: opts.space } : {}),
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
         configApply: (by) => applyConfigChange(opts.store, services.configDir, by, undefined, { run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor) }),
       });

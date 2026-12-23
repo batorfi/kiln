@@ -31,7 +31,7 @@ function fixtureInput() {
 
 test("runSynthesis cites every page at the scanned commit and labels it measured or inferred (SC-003)", () => {
   const { pages } = runSynthesis(fixtureInput());
-  assert.equal(pages.length, 14, "13 named pages plus one dated scan report");
+  assert.equal(pages.length, 16, "14 named pages, one for the module, one dated scan report");
   for (const p of pages) {
     assert.equal(p.citedCommit, COMMIT, `${p.relativePath} cites the scanned commit`);
     assert.ok(p.label === "measured" || p.label === "inferred", `${p.relativePath} carries a measured/inferred label`);

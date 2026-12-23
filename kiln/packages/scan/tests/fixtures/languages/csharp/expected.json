@@ -1,0 +1,45 @@
+{
+ "modules": {
+  "Shop.Api": {
+   "root": "src/Shop.Api",
+   "declaredBy": "src/Shop.Api/Shop.Api.csproj",
+   "entryPoints": [
+    "src/Shop.Api/Program.cs"
+   ]
+  },
+  "Shop.Orders": {
+   "root": "src/Shop.Orders",
+   "declaredBy": "src/Shop.Orders/Shop.Orders.csproj",
+   "entryPoints": []
+  },
+  "Shop.Pricing": {
+   "root": "src/Shop.Pricing",
+   "declaredBy": "src/Shop.Pricing/Shop.Pricing.csproj",
+   "entryPoints": []
+  },
+  "Shop.Stock": {
+   "root": "src/Shop.Stock",
+   "declaredBy": "src/Shop.Stock/Shop.Stock.csproj",
+   "entryPoints": []
+  }
+ },
+ "dependencies": [
+  "Shop.Api > Shop.Orders @ src/Shop.Api/Shop.Api.csproj:6",
+  "Shop.Orders > Shop.Pricing @ src/Shop.Orders/Shop.Orders.csproj:6"
+ ],
+ "unresolved": [
+  "src/Shop.Api/Program.cs:2 Shop.Common",
+  "src/Shop.Api/Program.cs:3 Shop.Vanished"
+ ],
+ "definitions": [
+  "class OrderService src/Shop.Orders/OrderService.cs:8-19",
+  "method Place src/Shop.Orders/OrderService.cs:12-16",
+  "interface IClock src/Shop.Orders/Common.cs:3-3",
+  "record Money src/Shop.Pricing/Money.cs:3-3",
+  "constant Limit src/Shop.Orders/OrderService.cs:10-10"
+ ],
+ "thirdParty": [
+  "Serilog 3.1.1"
+ ],
+ "notParsed": {}
+}

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { withSource } from "#scan/source.ts";
 import { runInventory } from "#scan/inventory.ts";
 
 function withRepo(run: (repoPath: string) => Promise<void>): Promise<void> {
@@ -27,7 +28,7 @@ function withRepo(run: (repoPath: string) => Promise<void>): Promise<void> {
 }
 
 test("runInventory names one generated, one vendored, one binary, and one .kilnignore-excluded file with its own reason (FR-020, SC-006)", () => withRepo(async (repoPath) => {
-  const result = await runInventory(repoPath);
+  const result = await withSource(repoPath, {}, runInventory);
   const byPath = (p: string) => result.files.find((f) => f.relPath === p) ?? result.skipped.find((s) => s.relPath === p);
   const generated = result.files.find((f) => f.relPath === "src/generated.ts");
   assert.ok(generated?.generated, "src/generated.ts is flagged generated");

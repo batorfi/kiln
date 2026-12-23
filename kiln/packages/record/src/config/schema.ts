@@ -12,7 +12,7 @@ export interface Fault {
 }
 
 /** r34 (FR-033): the roles that work with private notes and research. */
-const BENCH_ROLES = new Set(["researcher", "notebook-keeper", "concept-maker"]);
+const BENCH_ROLES = new Set(["researcher", "notebook-keeper", "concept-maker", "explorer"]);
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
 /** r45 (FR-001, data-model.md §1): "anthropic" (the direct-vendor example) and "openrouter" join "ollama". r33
  * (data-model.md §1) adds "openai-compatible" for a `private`-locality, self-hosted endpoint. */
@@ -73,6 +73,8 @@ function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
         faults.push({ code: "unknown-tool", file: r.file, detail: `${r.file}: names tool "${String(t)}", which is not declared in contracts/src/tools.ts` });
       } else if (BENCH_ROLES.has(stem) && !(READ_TOOLS as readonly string[]).includes(t)) {
         faults.push({ code: "bench-role-may-only-read", file: r.file, detail: `${r.file}: "${stem}" reads a person's private material, so it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
+      } else if (stem === "explorer" && t === "read-web") {
+        faults.push({ code: "explorer-has-no-web", file: r.file, detail: `${r.file}: the explorer reads one repository and its own pages (r43 FR-024), so it may not have "read-web"` });
       }
     }
   }

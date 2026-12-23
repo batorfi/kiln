@@ -1,0 +1,6 @@
+[workspace]
+members = ["crates/*"]
+
+[workspace.dependencies]
+shop-pricing = { path = "crates/pricing" }
+serde = "1.0"

@@ -87,6 +87,8 @@ export interface ChannelClient {
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   /** r34: private sessions, by identifier only. */
   bench: BenchPort;
+  /** r43: a command of an explore space. Throws with the space's own reason when it refuses. */
+  space(command: JSON, by: string): Promise<JSON>;
   /** r59: an unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   /** r59: records what changed in the configuration the factory runs with. */
@@ -324,6 +326,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as ApplyResult | ApplyRefusal;
+    },
+    space: async (command, by) => {
+      const r = await request({ op: "space.run", command, by }, 0);
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `the space's own process went away (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON;
     },
     bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout },
     featureState: async (feature) => {

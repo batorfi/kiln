@@ -566,7 +566,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
-    real = createRealWorkers(f["config-dir"]); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
+    real = createRealWorkers(f["config-dir"], { hostDir: f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, name: f["factory-id"] ?? "default" }); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     // r20 (DIR-6, research.md R9): built BEFORE `startOwner` and injected as the `needs` port, so the SAME
     // `model` instance `webRoutes` reads below is also what `kiln needs`/`kiln status` see over the channel —
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
@@ -630,6 +630,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // can still throw — owner must be stopped too, or its channel socket/lease stays held for nothing.
     await Promise.all([owner?.stop(), web?.stop()]);
     bench?.close();
+    real?.close();
     return 1;
   }
   // r17 T043 (research R18): the owner has no in-process way to notice a commit from config-commands.ts's/
@@ -653,12 +654,14 @@ export async function ownerCommand(args: string[]): Promise<number> {
     configWatch.stop();
     await Promise.all([owner.stop(), web.stop()]);
     bench?.close();
+    real?.close();
     return 1;
   }
   bench?.startTending(); // r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
   await stopped;
   bench?.close();
+  real.close();
   return stopFailed ? 1 : 0;
 }
 

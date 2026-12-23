@@ -172,12 +172,12 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
   };
 }
 
-/** Parts of at most PAGE_CHARS characters, cut at line ends where a line is not longer than that itself. */
-export function pages(text: string): { text: string; first: number; last: number }[] {
+/** Parts of at most `most` characters, cut at line ends where a line is not longer than that itself. */
+export function pages(text: string, most = PAGE_CHARS): { text: string; first: number; last: number }[] {
   const out: { text: string; first: number; last: number }[] = [];
   let [start, first] = [0, 1];
   do {
-    let end = Math.min(text.length, start + PAGE_CHARS);
+    let end = Math.min(text.length, start + most);
     if (end < text.length) { const nl = text.lastIndexOf("\n", end - 1); if (nl > start) end = nl + 1; }
     const part = text.slice(start, end);
     const breaks = part.split("\n").length - 1;

@@ -9,7 +9,7 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { readRawScanFact } from "./pages.ts";
-import type { StructureResult } from "./structure.ts";
+import { moduleId, type StructureResult } from "./structure.ts";
 
 export interface DiscoveredSignal {
   kind: "screen" | "route" | "flow" | "token" | "component";
@@ -54,7 +54,7 @@ export function discoverSignals(structure: StructureResult): DiscoveredSignal[] 
       if (TOKEN_FILE_RE.test(path)) signals.push({ kind: "token", name: path, label: "measured" });
       if (!isFrontendFile(path)) continue;
       const segments = path.split("/");
-      // The module's own top-level name (always `segments[0]`, `structure.ts`'s own `topModuleOf`) is an
+      // The module's own top-level name (`segments[0]`) is an
       // organizational directory, never itself a routing/screen/component signal — only a directory NESTED
       // inside the module counts (otherwise a module simply named "app" would mark every one of its own
       // files as a route).
@@ -66,7 +66,7 @@ export function discoverSignals(structure: StructureResult): DiscoveredSignal[] 
         signals.push({ kind: "route", name: routeNameOf(path, routingDir), label: "measured" });
         const rest = segments.slice(segments.indexOf(routingDir) + 1, -1);
         if (rest.length > 0) {
-          const flowKey = `${mod.name}/${rest[0]}`;
+          const flowKey = `${moduleId(mod)}/${rest[0]}`;
           if (!flowGroups.has(flowKey)) flowGroups.set(flowKey, new Set());
           flowGroups.get(flowKey)!.add(path);
         }

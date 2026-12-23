@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { onDisk } from "#scan/source.ts";
 import { runReconciliation } from "#scan/reconciliation.ts";
 import type { BuildCiResult } from "#scan/build-ci.ts";
 import type { ModuleStructure } from "#scan/structure.ts";
@@ -21,21 +22,21 @@ test("runReconciliation flags a doc's claim that disagrees with what passes 2/4 
   const files: WalkEntry[] = [{ relPath: "CONTRIBUTING.md", isDir: false }];
   const buildCi: BuildCiResult = { buildCommands: ["npm run build"], testCommands: ["npm run test"], ciConfig: [], conventions: { codeOwners: [] }, testCoverage: [] };
   const modules: ModuleStructure[] = [{ name: "packages", files: [], entryPoints: [], dependsOn: [] }];
-  const result = await runReconciliation(repoPath, files, buildCi, modules);
+  const result = await runReconciliation(onDisk(repoPath), files, buildCi, modules);
   assert.ok(result.contradictions.some((c) => c.docClaim.includes("lint-everything") && c.actualFinding.includes('no script named "lint-everything"')));
-  assert.ok(result.contradictions.some((c) => c.docClaim.includes('"nonexistent"') && c.actualFinding.includes("pass 2 found no top-level module")), "the doc names a module pass 2 never found");
+  assert.ok(result.contradictions.some((c) => c.docClaim.includes('"nonexistent"') && c.actualFinding.includes("pass 2 found no module named")), "the doc names a module pass 2 never found");
 }));
 
 test("a person's own profile correction that disagrees with what the full scan later measures is shown as a contradiction, never silently preferred or overwritten (FR-003, Edge Cases)", () => withRepo(async (repoPath) => {
   const files: WalkEntry[] = [];
   const buildCi: BuildCiResult = { buildCommands: ["npm run build"], testCommands: ["npm run test"], ciConfig: [], conventions: { codeOwners: [] }, testCoverage: [] };
   const modules: ModuleStructure[] = [{ name: "packages", files: [], entryPoints: [], dependsOn: [] }];
-  const result = await runReconciliation(repoPath, files, buildCi, modules, [
+  const result = await runReconciliation(onDisk(repoPath), files, buildCi, modules, [
     { field: "shape.modules", value: "legacy-widgets", by: "human@alice" },
     { field: "buildAndTest.buildCommands", value: "build", by: "human@alice" },
   ]);
   assert.ok(
-    result.contradictions.some((c) => c.docClaim.includes('shape.modules corrected to "legacy-widgets"') && c.actualFinding.includes("pass 2 found no top-level module named \"legacy-widgets\"")),
+    result.contradictions.some((c) => c.docClaim.includes('shape.modules corrected to "legacy-widgets"') && c.actualFinding.includes("pass 2 found no module named \"legacy-widgets\"")),
     "a correction naming a module the full scan no longer finds is surfaced, not silently dropped",
   );
   assert.equal(
@@ -49,6 +50,6 @@ test("a correction naming a field the full scan has no counterpart for is never 
   const files: WalkEntry[] = [];
   const buildCi: BuildCiResult = { buildCommands: [], testCommands: [], ciConfig: [], conventions: { codeOwners: [] }, testCoverage: [] };
   const modules: ModuleStructure[] = [];
-  const result = await runReconciliation(repoPath, files, buildCi, modules, [{ field: "conventions.formatter", value: "prettier", by: "human@alice" }]);
+  const result = await runReconciliation(onDisk(repoPath), files, buildCi, modules, [{ field: "conventions.formatter", value: "prettier", by: "human@alice" }]);
   assert.deepEqual(result.contradictions, []);
 }));

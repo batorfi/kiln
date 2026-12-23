@@ -1,0 +1,47 @@
+{
+ "modules": {
+  "src": {
+   "root": "src",
+   "declaredBy": "folder",
+   "entryPoints": [
+    "src/cli.js"
+   ]
+  },
+  "reports": {
+   "root": "src/reports",
+   "declaredBy": "folder",
+   "entryPoints": [
+    "src/reports/index.js"
+   ]
+  },
+  "io": {
+   "root": "src/io",
+   "declaredBy": "folder",
+   "entryPoints": []
+  },
+  "legacy": {
+   "root": "legacy",
+   "declaredBy": "folder",
+   "entryPoints": []
+  }
+ },
+ "dependencies": [
+  "src > reports @ src/cli.js:2",
+  "src > io @ src/cli.js:4",
+  "reports > io @ src/reports/index.js:1"
+ ],
+ "unresolved": [
+  "src/cli.js:8 (built at run time)"
+ ],
+ "definitions": [
+  "function run src/cli.js:6-10",
+  "function read src/io/read.js:3-3",
+  "function report src/reports/index.js:4-6"
+ ],
+ "thirdParty": [
+  "left-pad 1.0.0"
+ ],
+ "notParsed": {
+  "PHP": 1
+ }
+}

@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -69,6 +69,45 @@ test("build warnings, lint findings and untested areas pass through unchanged", 
     assert.deepEqual(result.lintFindings, ["l1"]);
     assert.deepEqual(result.untestedAreas, ["packages/x"]);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a command that prints megabytes and exits 0 is passing (r43 T008)", async () => {
+  const dir = await gitRepo();
+  try {
+    const result = await runBaseline(dir, { testCommands: [`node -e "process.stdout.write('x'.repeat(3e6)); process.stderr.write('y'.repeat(3e6))"`] });
+    assert.equal(result.tests[0].status, "passing");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a run that takes too long is stopped, with everything it started, and is called timed out, not failing (r43 T008)", async () => {
+  const dir = await gitRepo();
+  const mark = join(dir, "still-alive.txt");
+  try {
+    const started = Date.now();
+    const result = await runBaseline(dir, { testCommands: [`node -e "setTimeout(() => require('node:fs').writeFileSync('${mark}', 'x'), 1500)" & wait`] }, { timeoutMs: 300 });
+    assert.equal(result.tests[0].status, "timed-out");
+    assert.equal(result.tests[0].runsTotal, 1, "a command that hangs is not run again");
+    assert.ok(Date.now() - started < 1400);
+    await new Promise((r) => setTimeout(r, 1700));
+    assert.equal(existsSync(mark), false, "nothing it started is left running");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with a list of variables, a command sees those and no others (r43 T008)", async () => {
+  const dir = await gitRepo();
+  process.env.R43_PRIVATE = "do-not-pass";
+  try {
+    const testCommands = [`test -z "$R43_PRIVATE"`];
+    assert.equal((await runBaseline(dir, { testCommands })).tests[0].status, "failing", "a factory keeps its environment");
+    assert.equal((await runBaseline(dir, { testCommands }, { env: { PATH: process.env.PATH! } })).tests[0].status, "passing");
+  } finally {
+    delete process.env.R43_PRIVATE;
     rmSync(dir, { recursive: true, force: true });
   }
 });

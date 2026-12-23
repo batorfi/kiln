@@ -2,9 +2,10 @@
 // plain-fs helpers for the vault's own files. No new npm dependency (research.md R7) — `git` is already a hard
 // prerequisite of working in this repository at all.
 import { execFile } from "node:child_process";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, readdir, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 const run = promisify(execFile);
 
@@ -39,20 +40,29 @@ Projected from this vault's own \`wiki.*\` events — never hand-edited.
 /** First use (FR-030-035, contracts/vault-and-package.md): a fresh git repo, scaffolded with
  * contract-valid \`AGENTS.md\`/\`index.md\`/\`log.md\` — UTF-8, LF, no BOM. Idempotent: a second call against an
  * already-initialized vault is a no-op (checked via the presence of \`.git\`, never re-run blindly). */
-export async function ensureVault(vaultPath: string): Promise<void> {
-  const alreadyInitialized = await readdir(vaultPath).then((names) => names.includes(".git")).catch(() => false);
-  if (alreadyInitialized) return;
-  await mkdir(join(vaultPath, "raw"), { recursive: true });
-  await mkdir(join(vaultPath, "pages"), { recursive: true });
-  await writeFile(join(vaultPath, "AGENTS.md"), AGENTS_TEMPLATE, "utf8");
-  await writeFile(join(vaultPath, "index.md"), INDEX_TEMPLATE, "utf8");
-  await writeFile(join(vaultPath, "log.md"), LOG_TEMPLATE, "utf8");
-  await git(vaultPath, ["init", "-q"]);
-  await git(vaultPath, ["add", "-A"]);
-  // T037 (found running T040's own manual quickstart): the scaffold commit is a SYSTEM action, never a
-  // Curator's — it carries the SAME `kiln-unit:` trailer shape `commitUnitWork` uses, so `listUncuratedCommits`
-  // excludes it for free, never a spurious `wiki.schema-changed` on first use.
-  await git(vaultPath, ["commit", "-q", "-m", "wiki: scaffold the vault\n\nkiln-unit: scaffold"]);
+export function ensureVault(vaultPath: string): Promise<void> {
+  const known = begun.get(vaultPath);
+  if (known && existsSync(join(vaultPath, ".git"))) return known; // also while another caller in this process is still at it
+  const p = scaffold(vaultPath);
+  begun.set(vaultPath, p);
+  p.catch(() => begun.delete(vaultPath));
+  return p;
+}
+const begun = new Map<string, Promise<void>>();
+async function scaffold(vaultPath: string): Promise<void> {
+  // r43 T053: a kill between `git init` and the first commit left a `.git` and no commit, and the scaffold was never committed. What is missing is made up.
+  const fresh = !existsSync(join(vaultPath, ".git"));
+  if (fresh || !(await git(vaultPath, ["rev-parse", "--verify", "--quiet", "HEAD"]).then(() => true, () => false))) {
+    await mkdir(join(vaultPath, "raw"), { recursive: true });
+    await mkdir(join(vaultPath, "pages"), { recursive: true });
+    for (const [name, text] of [["AGENTS.md", AGENTS_TEMPLATE], ["index.md", INDEX_TEMPLATE], ["log.md", LOG_TEMPLATE]]) if (!((await readVaultFile(vaultPath, name)) ?? "")) await writeFile(join(vaultPath, name), text, "utf8");
+    await git(vaultPath, ["init", "-q"]);
+    await git(vaultPath, ["add", ...(fresh ? ["-A"] : ["AGENTS.md", "index.md", "log.md"])]);
+    // T037 (found running T040's own manual quickstart): the scaffold commit is a SYSTEM action, never a
+    // Curator's — it carries the SAME `kiln-unit:` trailer shape `commitUnitWork` uses, so `listUncuratedCommits`
+    // excludes it for free, never a spurious `wiki.schema-changed` on first use.
+    await git(vaultPath, ["commit", "-q", "-m", "wiki: scaffold the vault\n\nkiln-unit: scaffold"]);
+  }
 }
 
 /** Copies a source file into `raw/<slug>.md` verbatim, uncommitted — the ingest's caller commits it together
@@ -65,7 +75,10 @@ export async function addRawSource(vaultPath: string, slug: string, content: str
   const exists = await readFile(path, "utf8").then(() => true).catch(() => false);
   if (exists) throw new Error(`raw/${slug}.md already exists — a source is never rewritten (FR-011)`);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content, "utf8");
+  // r43 T032: whole or not at all. A source cut short by a kill would never be written again, because a source is never rewritten.
+  const partial = join(dirname(path), `.${basename(path)}.partial`);
+  await writeFile(partial, content, "utf8");
+  await rename(partial, path);
   return path;
 }
 

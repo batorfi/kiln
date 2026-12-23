@@ -1,4 +1,6 @@
 // kiln — the command line. r12: `kiln check [name…] [--json]` (contracts/cli-check.md).
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
 import { checkConfig } from "#checks/config.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
@@ -18,6 +20,16 @@ function render(r: CheckResult): string {
 }
 
 export function main(argv: readonly string[]): number | Promise<number> {
+  const [command, ...rest] = argv;
+  // r43 (FR-008): a space has no gates. Looked at only when a store is named that has a space's file beside it.
+  const at = rest.indexOf("--store");
+  if (command !== undefined && at !== -1 && rest[at + 1] !== undefined && existsSync(join(rest[at + 1], "..", "space.json"))) {
+    return import("./explore-commands.ts").then((m) => m.refuseInSpace(command, rest) ?? run(argv));
+  }
+  return run(argv);
+}
+
+function run(argv: readonly string[]): number | Promise<number> {
   const [command, ...rest] = argv;
   // loaded on demand: `kiln check` must not pull in the durable package (and the library behind it)
   if (command === "owner") return import("./gate-commands.ts").then((m) => m.ownerCommand(rest));
@@ -50,6 +62,7 @@ export function main(argv: readonly string[]): number | Promise<number> {
   if (command === "note") return import("./note-commands.ts").then((m) => m.noteCommand(rest));
   if (command === "research") return import("./research-commands.ts").then((m) => m.researchCommand(rest)); // r34 (BENCH-4)
   if (command === "concept") return import("./concept-commands.ts").then((m) => m.conceptCommand(rest)); // r59
+  if (command === "explore") return import("./explore-commands.ts").then((m) => m.exploreCommand(rest)); // r43
   if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.
