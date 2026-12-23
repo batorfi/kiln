@@ -28,7 +28,7 @@ async function pagePaths(vault: string): Promise<string[]> {
 /** What the record calls a page. A kept answer is named after its question, which no event may hold, so it goes by its digest there. */
 const recorded = (path: string, digest: string | undefined): string => (path.startsWith("pages/answers/") ? `answer:${digest ?? "unknown"}` : path);
 /** Whole or not at all: a page that a kill cut short would look finished. */
-async function put(vault: string, path: string, text: string): Promise<void> {
+export async function put(vault: string, path: string, text: string): Promise<void> {
   const full = join(vault, path), partial = join(dirname(full), `.${basename(full)}.partial`);
   await mkdir(dirname(full), { recursive: true });
   await writeFile(partial, text, "utf8");

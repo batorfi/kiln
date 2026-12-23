@@ -141,7 +141,7 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
   return defineKilnTask<ScanInput, ScanCheckpoint, ScanResult>({
     name: "kiln.scan",
     version: 1,
-    initial: () => ({ phase: "inventory" }),
+    initial: (input) => (input.factsHere && input.commit ? { commit: input.commit, phase: "understanding-run", moduleIndex: 0, unitIds: [] } : { phase: "inventory" }),
     phases: {
       inventory: async (task, run) => {
         const { repoPath, vaultPath } = task.input;

@@ -5,7 +5,7 @@
 // is a placeholder — US1 through US5 each replace their own entry with real behavior; this file only ever
 // owns the walk, the resumability, and the terminal/browser dispatch, never a step's own logic.
 import { researchPolicy } from "#record/config/research-policy.ts";
-import { readConfig, readSetupState, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
+import { readConfig, readSetupState, readWorkshopConfig, writeSetupState, type SetupStateFile } from "#record/config/read.ts";
 import { missingParts, type Part } from "#durable/concept/documents.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
 import { requireDecider } from "#server/setup/approver.ts";
@@ -53,6 +53,11 @@ import { discoverSignals, findScannedStructure, formatSignal } from "#scan/disco
 import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, writePrivateKey } from "#team/keys.ts";
 import type { FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { adopt, assertReady, assertSameRepository, spacesFor, type Adopted } from "#explore/adopt.ts";
+import { ExploreError } from "#explore/clone.ts";
+import { NEWER } from "#scan/pages.ts";
+import { findSpace, homeOf, type Home, type Space } from "#explore/space.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { flags } from "./cli-flags.ts";
 import { seedWorkshopKnowledge, startKnowledgeIngest } from "./knowledge-ingest.ts";
@@ -75,6 +80,7 @@ function actorOf(owner: string): string {
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 const USAGE = `usage: kiln init [--no-browser] [--step <name>] [--config-dir <path>]
+       kiln init --from-space <name> [--step first_factory] [--home <folder>] [--host-dir <folder>]   in the terminal; the factory starts with what an explore space has learned
        steps: ${SETUP_STEPS.join(", ")}`;
 
 function usage(why: string): number {
@@ -220,6 +226,36 @@ async function runWorkshopStorageStep(ctx: StepContext): Promise<Record<string, 
   return { kilnHome: home };
 }
 
+/** r43 T051 (FR-050, contracts/explore.md): where spaces are, as `kiln explore` finds them. */
+const spacesHome = (f: Record<string, string>): Home => homeOf(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, f.home);
+const giverOf = (ctx: Pick<StepContext, "configDir" | "flags">): string => { const o = ctx.flags.owner ?? readWorkshopConfig(ctx.configDir)?.owner; return actorOf(typeof o === "string" && o !== "" ? o : "owner"); };
+/** The repository is the space's own unless another copy of it is named. Everything that can be refused is refused before a factory is made. */
+async function repositoryOf(space: Space, f: Record<string, string>): Promise<RepoSource> {
+  await assertReady(space);
+  const kind = (f["repo-source-kind"] as RepoSource["kind"] | undefined) ?? "local-clone", pathOrUrl = f["repo-source-path"] ?? (kind === "local-clone" ? space.repository : "");
+  if (kind === "new-empty") throw new ExploreError(`"${space.name}" is about ${space.repository}. A factory for a new, empty repository cannot start from it`);
+  if (kind === "local-clone") {
+    if (!existsSync(pathOrUrl)) throw new ExploreError(`${pathOrUrl} is no longer there. Say where the repository is now: --repo-source-kind local-clone --repo-source-path <folder>`);
+    await assertSameRepository(space, pathOrUrl);
+  }
+  return { kind, pathOrUrl };
+}
+async function startFrom(space: Space, factory: FirstFactory, configDir: string, by: string): Promise<Adopted> {
+  const a = await adopt(space, { store: factory.storePath, vault: factory.wikiPath, repository: factory.worktreePath }, { by }), n = (k: number, one: string): string => `${k} ${one}${k === 1 ? "" : "s"}`;
+  const list = (title: string, lines: string[]): string => (lines.length === 0 ? "" : `\n${title}\n${lines.slice(0, 20).map((l) => `  ${l}`).join("\n")}${lines.length > 20 ? `\n  and ${lines.length - 20} more` : ""}`);
+  const whole = a.drifted.filter((d) => d.why === NEWER), exact = a.drifted.filter((d) => d.why !== NEWER);
+  console.log(`from the space "${a.space}", as it read commit ${a.commit.slice(0, 8)}: ${n(a.pages, "page")}, ${a.answers} of them kept answers and traces; ${n(a.corrections, "correction")}; ${n(a.facts, "fact")} of its scans${a.baseline === "copied" ? "; the results of its test run" : a.baseline === "none" ? "" : ". The factory has a test run of its own, which stays"}.${list("Not copied, because this factory's knowledge has something else under the name:", a.inUse)}${list("Marked as drifted, because the code has changed since:", [...exact.map((d) => `${d.page}: ${d.why}`), ...(whole.length ? [`${n(whole.length, "page")} about the whole repository, which has newer commits`] : [])])}
+The scan counts as done at that commit.${a.drifted.length ? ` To read the code as it is now: kiln scan start --store ${factory.storePath} --repo-path ${factory.worktreePath} --vault-path ${factory.wikiPath} --config-dir ${configDir} --factory-id ${factory.factoryId} --model <model>` : ""}
+The space stays as it is. What setup and the gates ask of a person is still to be decided.`);
+  return a;
+}
+/** FR-050: said once, when a factory has been made without it. It never stops setup. */
+async function offerSpaces(factory: FirstFactory, ctx: StepContext): Promise<void> {
+  const found = await spacesFor(spacesHome(ctx.flags), factory.worktreePath).catch(() => []);
+  const same = ["home", "host-dir"].map((k) => (ctx.flags[k] === undefined ? "" : ` --${k} ${ctx.flags[k]}`)).join("");
+  for (const s of found) console.log(`note: the explore space "${s.name}" is about this repository, scanned at commit ${s.commit.slice(0, 8)}. This factory can start with its pages, corrections, kept answers and scan: kiln init --config-dir ${ctx.configDir} --from-space ${s.name}${same}`);
+}
+
 /** US2 (FR-040…048, SETUP-5/10/11): the first factory, created from a local clone, a remote to clone, or a
  * new empty repository (FR-040); Spec Kit adopted (committed at once, FR-043 names no approval gate for an
  * unchanged adopt) or added (written for real, committed only once `--speckit-add-approve true`, FR-045);
@@ -234,7 +270,8 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   if (!home) throw new Error("the workshop-and-storage step must complete before the first factory can be created");
   const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
 
-  const repoSource: RepoSource = { kind: (ctx.flags["repo-source-kind"] as RepoSource["kind"]) ?? "new-empty", pathOrUrl: ctx.flags["repo-source-path"] ?? "" };
+  const space = ctx.flags["from-space"] === undefined ? undefined : await findSpace(spacesHome(ctx.flags), ctx.flags["from-space"]);
+  const repoSource: RepoSource = space ? await repositoryOf(space, ctx.flags) : { kind: (ctx.flags["repo-source-kind"] as RepoSource["kind"]) ?? "new-empty", pathOrUrl: ctx.flags["repo-source-path"] ?? "" };
   // r59 T048 (R18): without --profile the workshop's own default decides, once a person has accepted public search for it
   const asked = ctx.flags["profile"] as "local-only" | "remote-capable" | undefined;
   const search = asked !== "local-only" && researchPolicy(readConfig(ctx.configDir)).searchByDefault;
@@ -244,6 +281,9 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
 
   const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
   if (search) console.log("note: this factory may read and search the public web, for the concept-maker and the researcher only: the default of this workshop. Every research shows its plan first. To create one without: --profile local-only");
+
+  const adopted = space ? await startFrom(space, factory, ctx.configDir, giverOf(ctx)) : undefined; // before the drafts below, which read what a scan has found
+  if (!space) await offerSpaces(factory, ctx);
 
   const speckit = inspectSpecKit(factory.worktreePath);
   let speckitOutcome: string = speckit.outcome;
@@ -313,7 +353,7 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
     designSystem = { offered: true, origin: settledDesignSystem.origin, approved: designSystemApproved, ...(designSystemRefused ? { refused: designSystemRefused } : {}) };
   }
 
-  return { factory, speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved }, charter, designSystem };
+  return { factory, ...(adopted ? { adopted } : {}), speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved }, charter, designSystem };
 }
 
 /** US3 (FR-060…063, SETUP-6): proposes real documentation already in the repository, ticks every proposed
@@ -436,21 +476,34 @@ export async function initCommand(args: string[]): Promise<number> {
     return 0;
   }
 
+  if (f["from-space"] !== undefined && f.step !== undefined && f.step !== "first_factory") return usage("--from-space goes with the step first_factory");
   if (f.step !== undefined) {
     if (!(SETUP_STEPS as readonly string[]).includes(f.step)) return usage(`"${f.step}" is not one of this row's own seven setup steps`);
     const state = loadState(configDir);
     try {
       await runStep(configDir, f.step as SetupStep, state, f);
     } catch (e) {
-      console.error(e instanceof NotYet ? e.message : `${(e as Error).name}: ${(e as Error).message}`);
+      console.error(e instanceof NotYet || e instanceof ExploreError ? e.message : `${(e as Error).name}: ${(e as Error).message}`);
       return 1;
     }
     console.log(`done: ${f.step}`);
     return 0;
   }
 
-  if (noBrowser) {
+  if (noBrowser || f["from-space"] !== undefined) {
     const state = loadState(configDir);
+    if (f["from-space"] !== undefined) {
+      try {
+        const space = await findSpace(spacesHome(f), f["from-space"]), made = state.steps.first_factory as { status?: string; choices?: Record<string, unknown> & { factory?: FirstFactory } } | undefined;
+        if (made?.status === "done" && made.choices?.factory) { // the factory is there already: it is given what the space has
+          made.choices.adopted = await startFrom(space, made.choices.factory, configDir, giverOf({ configDir, flags: f }));
+          writeSetupState(configDir, state);
+        } else await repositoryOf(space, f);
+      } catch (e) {
+        console.error((e as Error).message);
+        return 1;
+      }
+    }
     for (const name of SETUP_STEPS) {
       if ((state.steps[name] as { status?: string } | undefined)?.status === "done") {
         console.log(`skip: ${name} (already done)`);
@@ -474,7 +527,7 @@ export async function initCommand(args: string[]): Promise<number> {
         // a step's own refusal (e.g. FR-023: no checked judge yet) stops the whole walk here — later steps
         // never run ahead of an earlier one that did not actually finish (FR-001's own resumability means
         // re-running `kiln init --no-browser` later retries from exactly this step, not past it).
-        console.error(`${(e as Error).name}: ${(e as Error).message}`);
+        console.error(e instanceof ExploreError ? e.message : `${(e as Error).name}: ${(e as Error).message}`);
         return 1;
       }
       console.log(`done: ${name}`);

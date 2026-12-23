@@ -20,7 +20,7 @@ kiln explore correct [<space>] <page> --replaces "text" --with "text"
 kiln explore forget <question> | --all
 kiln explore model [<space>] [<id>] [--allow-remote]
 kiln explore remove <space> [--keep-knowledge <dir>] [--yes]
-kiln init --from-space <space>
+kiln init --from-space <space>                                           # in the terminal
 ```
 
 - **`open`** refuses a folder without git or without commits, and a home inside the repository. For a repository that already has a space, it names that space.
@@ -28,6 +28,7 @@ kiln init --from-space <space>
 - **`remove`** lists what goes and exits 1 without `--yes`.
 - **`model --allow-remote`** shows what would leave, and to whom, before it records the choice.
 - **Commands for gates, features or roadmaps** given a space answer: `this is an explore space: it has no roadmap and no gates. To adopt the factory: kiln init --from-space <name>`.
+- **`init --from-space`** also works for a factory that exists already. It lists the names it did not copy and the pages that have drifted.
 - **Citations** print as `path:line`. With `--json`: `{file, from, to, commit}`. r44 builds on this form.
 
 ## An answer in the terminal

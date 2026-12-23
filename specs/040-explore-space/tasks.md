@@ -113,9 +113,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 **Goal**: Nothing learned is lost, and nothing is decided for anyone.
 **Independent test**: quickstart 5.
 
-- [ ] T049 [P] [US4] `packages/cli/tests/explore-adopt.test.ts`: every page, correction, kept answer, scan fact and baseline arrives with label, citation and name; names already in use are listed; no scan runs; the same decisions are asked as without a space; private questions stay out; the space is unchanged; a kill leaves one copy (FR-050 to FR-054, SC-010, SC-011).
-- [ ] T050 [US4] `packages/explore/src/adopt.ts`: copy with checked digests, commit, then the event `explore.adopted` (R14).
-- [ ] T051 [US4] `packages/cli/src/init-commands.ts` and `scan-commands.ts`: `--from-space`, the offer when a space exists, the scan counted as done at its commit, drift computed at once (depends on T050).
+- [X] T049 [P] [US4] `packages/cli/tests/explore-adopt.test.ts`: every page, correction, kept answer, scan fact and baseline arrives with label, citation and name; names already in use are listed; no scan runs; the same decisions are asked as without a space; private questions stay out; the space is unchanged; a kill leaves one copy (FR-050 to FR-054, SC-010, SC-011).
+- [X] T050 [US4] `packages/explore/src/adopt.ts`: copy with checked digests, commit, then the event `explore.adopted` (R14).
+- [X] T051 [US4] `packages/cli/src/init-commands.ts` and `scan-commands.ts`: `--from-space`, the offer when a space exists, the scan counted as done at its commit, drift computed at once (depends on T050).
 
 ## Phase 7: Closing
 

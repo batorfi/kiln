@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { NO_GATES_HERE } from "#durable/types.ts";
 import { ExploreError, notCopied } from "#explore/clone.ts";
+import { driftedPages } from "#scan/pages.ts";
 import { factsOf, hotSpotView, mapView, statusView, type Citation } from "#explore/look.ts";
 import { firstPages, scan, withSpace, type Progress } from "#explore/serve.ts";
 import { contentsOf, findSpace, homeOf, isSpaceStore, listSpaces, openSpace, removeSpace, type Home, type Space } from "#explore/space.ts";
@@ -169,7 +170,7 @@ async function scanIt(d: Desk, name: string | undefined): Promise<number> {
 }
 
 async function status(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name), v = await statusView(s), use = inUse(s);
+  const s = await findSpace(d.home, name), v = await statusView(s), use = inUse(s), drifted = v.scanned ? await driftedPages(s.knowledge, v.scanned.commit, s.code) : [];
   const scanning = { never: `not yet. Start it: kiln explore scan ${s.name}`, running: `running: ${phaseOf(v.scan)}`, interrupted: `interrupted while ${phaseOf(v.scan)}. Go on with it: kiln explore scan ${s.name}`, done: "finished" }[v.scan.state];
   const behind = v.behind === null ? "" : v.behind === 0 ? ", which is the repository's current one" : `. The repository has ${count(v.behind, "newer commit")}: kiln explore scan ${s.name}`;
   d.say(`${s.name}
@@ -179,7 +180,7 @@ async function status(d: Desk, name: string | undefined): Promise<number> {
   modules     ${v.scanned ? `${v.scanned.modules}, of which a model described ${v.scanned.modulesDescribed}` : "not known yet"}
   model       ${use ? `${use.id}${use.to ? `, not on this machine: ${use.to}` : ", on this machine"}` : "none chosen yet"}
   left out    ${v.excluded.join(", ") || "nothing"}
-  knowledge   ${s.knowledge}`, { ...v, model: use?.id ?? null, modelLocality: use?.locality ?? null, knowledge: s.knowledge });
+  knowledge   ${s.knowledge}${drifted.length ? `\n  drifted     the code has changed since these were written, so they may no longer hold:\n${drifted.map((d) => `    ${d.page}: ${d.why}`).join("\n")}` : ""}`, { ...v, drifted, model: use?.id ?? null, modelLocality: use?.locality ?? null, knowledge: s.knowledge });
   return 0;
 }
 

@@ -69,6 +69,8 @@ Deleting a question also deletes its session, rounds and saved sources. A kept p
 | `kiln.space` | name, commit scanned, scan task, model choice |
 | `kiln.baseline` | as today |
 
+In the store of a factory that began with a space, `kiln.space` has the key `adopted`: space, commit, digest, exclusions, the result of the space's last scan, by, at.
+
 A **correction** (`id`, `page`, `replaces`, `text`, `by`, `at`) is a file in the knowledge base, `raw/corrections/<id>.md`, and not a document of the store. So it goes with the knowledge when a space is removed or adopted, and the scan finds it without the store.
 
 A space's store holds no roadmap, feature or gate document. The task kinds for them are not registered there.

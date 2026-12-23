@@ -152,6 +152,21 @@ gemma4:12b on this machine, this repository at commit `1611179`. Compared with t
 - The model thinks for 6,000 to 7,500 tokens before it answers. That is most of the time.
 - Traces that begin at a recognised request, job or event were tested with prepared repositories only.
 
+### Phase 6, a factory from a space (T049 to T051)
+
+- **`kiln init --from-space <name>` runs in the terminal**, also without `--no-browser`: the setup page has no such choice. The repository is the space's own unless another copy is named. A copy is the same repository when its history begins at the same commit.
+- **A factory that is there already can be given a space later**, with the same command. So the offer is one line after a factory was made without it, and setup does not stop to ask.
+- **Refused before a factory is made**: a space that was never scanned, whose scan is not finished, that another command is working in, or that is about another repository. A clone from a remote address can only be compared after it is made.
+- **A name in use** is a page or source of the same path with other text, or of the same name in another folder, because a link names no folder. It is listed and left out. Corrections and scan facts are files of their own and still come along.
+- **Drift is written into the page**, as `drifted: true`, in a second commit. Pages about the whole repository count as drifted after any newer commit, as before.
+- **The factory's store has no scan task of its own.** `kiln scan status` and `report` say that the space scanned. `kiln scan start` repeats nothing while the code is the same. When a model is set up and the space had modules without a description, only those are described. A commit that adds only `.specify` and `.pi`, which setup makes itself, does not count as other code.
+- **The factory must not be at work** while it receives a space.
+- **`kiln explore status` lists drifted pages.** Until now drift in a space was computed and tested, but no command showed it (FR-028).
+- **Tried on this repository**: the space of T043, and a clone that was two phases ahead. 39 pages and 31 facts were copied, 26 pages were marked as drifted, and every file of the space's knowledge base was the same afterwards.
+- **Limits**: a factory made from a space gets no profile corrections from its record, because no command of a space makes any.
+
+- **Checks**: seven tests in `cli/tests/explore-adopt.test.ts`. The full suite had 16 failures: 14 are in the baseline. The other two wait ten seconds for the real Ollama ("LIVE: probe() …", and "the runner works from any working directory …", which runs that test) and passed when run alone. After the suite, the text that setup prints was shortened; the affected tests were run again and passed. `npm run check` shows only the known `agent.try-run`.
+
 ### Faults found on the way, and fixed
 
 - The baseline ran `npm run test (node --test)`, text in brackets included. No shell accepts that, so **every npm test suite was reported as failing** (`cli/src/baseline-port.ts`).

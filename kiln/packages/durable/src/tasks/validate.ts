@@ -117,13 +117,15 @@ export interface ScanInput {
   noModel?: boolean;
   /** r43: where the model runs that is not on this machine. The scan report says so. */
   sentTo?: string;
+  /** r43 T051 (FR-051): an explore space has read this commit already and its facts are in the knowledge base: only modules that nobody has described are left. */
+  factsHere?: boolean;
   repoPath: string;
   vaultPath: string;
   model: string;
 }
 export function checkScan(v: unknown): string | null {
   if (!isObj(v)) return "a scan's input is an object";
-  const extra = only(v, ["repoPath", "vaultPath", "model", "commit", "exclude", "uncommitted", "noModel", "sentTo"]);
+  const extra = only(v, ["repoPath", "vaultPath", "model", "commit", "exclude", "uncommitted", "noModel", "sentTo", "factsHere"]);
   if (extra) return extra;
   if (typeof v.repoPath !== "string" || v.repoPath.trim() === "") return "a scan needs a non-empty repoPath";
   if (typeof v.vaultPath !== "string" || v.vaultPath.trim() === "") return "a scan needs a non-empty vaultPath";
@@ -133,6 +135,7 @@ export function checkScan(v: unknown): string | null {
   const u = v.uncommitted;
   if (u !== undefined && !(isObj(u) && Number.isInteger(u.changed) && Number.isInteger(u.untracked))) return "a scan's uncommitted is two numbers: changed and untracked";
   if (v.noModel !== undefined && typeof v.noModel !== "boolean") return "a scan's noModel is true or false";
+  if (v.factsHere !== undefined && (typeof v.factsHere !== "boolean" || v.commit === undefined)) return "a scan's factsHere is true or false, and needs the commit";
   if (v.sentTo !== undefined && typeof v.sentTo !== "string") return "a scan's sentTo is a text";
   return null;
 }

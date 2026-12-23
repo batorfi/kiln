@@ -7,9 +7,9 @@ import { mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { labelled } from "#knowledge/labels.ts";
-import { addRawSource, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
+import { addRawSource, ensureVault, listVaultFiles, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import { alone, readCorrections, withCorrections } from "./corrections.ts";
-import { GitFailure } from "./git.ts";
+import { git, GitFailure } from "./git.ts";
 import { filesByFolder } from "./map.ts";
 import { withholdSecrets } from "./secrets.ts";
 import { withSource, type SourceFile } from "./source.ts";
@@ -174,3 +174,26 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
     throw e;
   }
 }
+
+/** Why a page about the whole repository may no longer hold. */
+export const NEWER = "the repository has newer commits";
+/** r43 T050 (FR-028, FR-051): every page of a knowledge base that names a commit and may no longer hold at `currentCommit`, with the reason. */
+export async function driftedPages(vaultPath: string, currentCommit: string, repoPath: string): Promise<{ page: string; why: string }[]> {
+  const pages = (await listVaultFiles(vaultPath)).pages.filter((p) => p.endsWith(".md")).sort().map((p) => `pages/${p}`), out: ({ page: string; why: string } | null)[] = [];
+  for (let i = 0; i < pages.length; i += 8) {
+    out.push(...(await Promise.all(pages.slice(i, i + 8).map(async (page) => {
+      const d = await checkPageDrift(vaultPath, page, currentCommit, repoPath);
+      return d?.drifted ? { page, why: d.why ?? NEWER } : null;
+    }))));
+  }
+  return out.filter((x) => x !== null);
+}
+/** The page with its front matter saying whether it has drifted. The rest stays as it is, and so does a page without a commit. */
+export function withDriftMark(text: string, drifted: boolean): string {
+  const front = /^---\r?\n[\s\S]*?\r?\n---/.exec(text)?.[0];
+  if (front === undefined || !/^commit: \S+$/m.test(front)) return text;
+  const now = /^drifted: (true|false)$/m.test(front) ? front.replace(/^drifted: (true|false)$/m, `drifted: ${drifted}`) : drifted ? front.replace(/^(commit: \S+)$/m, "$1\ndrifted: true") : front;
+  return now + text.slice(front.length);
+}
+/** r43 T051 (FR-051): whether two commits differ at most in what setting up a factory adds itself. When one of them cannot be read, nobody can say so. */
+export const sameCode = (repoPath: string, a: string, b: string): Promise<boolean> => (a === b ? Promise.resolve(true) : git(repoPath, ["diff", "--name-only", a, b, "--", ".", ":(exclude).specify", ":(exclude).pi"]).then((t) => t.trim() === "", () => false));

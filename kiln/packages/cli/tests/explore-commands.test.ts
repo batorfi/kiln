@@ -7,7 +7,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { showRecord } from "#durable/record/tools.ts";
-import { at, MAIN, SHOP, withWorld, type World } from "../../explore/tests/support/world.ts";
+import { at, commitAll, gitIn, MAIN, put, SHOP, withWorld, type World } from "../../explore/tests/support/world.ts";
 import { readConfig } from "#record/config/read.ts";
 
 interface Said { code: number; out: string; err: string }
@@ -33,6 +33,19 @@ test("one command from a repository to a profile; then the scan, the map with pl
   const st = await json(w, "status");
   assert.deepEqual([st.scan.state, st.behind, st.model, st.scanned.modulesDescribed], ["done", 0, null, 0]);
   assert.deepEqual((await json(w, "list")).map((x: { space: string }) => x.space), ["shop"]);
+}));
+
+test("the status names the pages whose code has changed since they were written", () => withWorld(SHOP, async (w) => {
+  await explore(w, "open", w.repo);
+  await explore(w, "scan", "--no-model");
+  const page = join(w.home.home, "shop/knowledge/pages/answers/Old.md"), passages = JSON.stringify(["0000000000000000 1-1 packages/prices/index.js"]);
+  mkdirSync(join(page, ".."), { recursive: true });
+  writeFileSync(page, `---\ntype: answer\ncommit: ${gitIn(w.repo, "rev-parse", "HEAD").trim()}\ndrift-by: passages\npassages: ${passages}\n---\n\n# Old\n`);
+  assert.deepEqual((await json(w, "status")).drifted, []);
+  put(w.repo, { "docs/new.md": "new\n" });
+  commitAll(w.repo, "second");
+  await explore(w, "scan", "--no-model");
+  assert.match((await explore(w, "status")).out, /drifted +the code has changed[^\n]*\n    pages\/answers\/Old\.md: packages\/prices\/index\.js no longer has the cited lines 1-1/);
 }));
 
 test("commands for gates, features and roadmaps refuse a space with the contract's sentence", () => withWorld(SHOP, async (w) => {
