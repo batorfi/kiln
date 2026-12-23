@@ -60,7 +60,7 @@ export interface ChannelClient {
   /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US3): a direct row edit/pin, taking effect immediately. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   /** r22 (US3/US4): every current row/version. A read: throws `ChannelError` when the owner cannot be heard. */
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;

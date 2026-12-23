@@ -7,7 +7,7 @@ import { appendEvent } from "../record/append.ts";
 import { withReader } from "../record/tools.ts";
 import { Refuse } from "../commands.ts";
 import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData } from "../types.ts";
-import { partOf, recordApproval, recordOwner, recordRequirements, recordShared, setPolicy, type Snapshot } from "./documents.ts";
+import { partOf, recordApproval, recordDeferral, recordOwner, recordRequirements, recordShared, setPolicy, type Snapshot } from "./documents.ts";
 
 export type ConceptCommand =
   | { kind: "opened"; conceptId: string }
@@ -23,7 +23,9 @@ export type ConceptCommand =
     }
   | { kind: "owner"; conceptId: string; to: string }
   /** A codebase that need not have a concept set does not want to be asked again. */
-  | { kind: "decline"; conceptId: "" };
+  | { kind: "decline"; conceptId: "" }
+  /** `reason` null: it is no longer deferred. */
+  | { kind: "defer"; conceptId: "prd"; requirement: string; reason: string | null };
 /** `version` after an approval, `from` after a change of owner. */
 export type ConceptResult = { version?: number; from?: string };
 export interface ConceptWriter {
@@ -31,7 +33,7 @@ export interface ConceptWriter {
   record(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
 }
 
-const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline"];
+const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer"];
 export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: Key, c: ConceptCommand, by: string, now: () => number = Date.now): Promise<CommandOutcome<ConceptResult>> {
   if (!KINDS.includes(c?.kind) || typeof c.conceptId !== "string" || typeof by !== "string") return refused("invalid-move", { detail: "not a concept command" });
   const at = now();
@@ -54,6 +56,11 @@ export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: 
         await appendEvent(tx, { ...event, type: "concept.owner-changed", data: { conceptId, from, to: c.to, by } });
         return { from };
       }
+      case "defer":
+        if (c.reason !== null && (typeof c.reason !== "string" || c.reason.trim() === "")) throw new Refuse(refused("invalid-move", { detail: "say why it is put off" }));
+        await recordDeferral(tx, c.requirement, c.reason);
+        await appendEvent(tx, { ...event, type: "prd.requirement-deferred", data: { requirementId: c.requirement, deferred: c.reason !== null, by } });
+        return {};
       case "decline":
         if ((await tx.doc<{ required?: boolean }>("kiln.concept-policy", "policy", {})).required) throw new Refuse(refused("invalid-move", { detail: "a new product needs its vision, brief and PRD before its first feature: this cannot be declined" }));
         await setPolicy(tx, { offerDeclinedBy: by });

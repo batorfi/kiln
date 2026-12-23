@@ -385,8 +385,9 @@ async function runFirstRoadmapStep(ctx: StepContext): Promise<Record<string, unk
     ? { goal: ctx.flags["goal"], mustHaves: split(ctx.flags["must-haves"]), constraints: split(ctx.flags["constraints"]), orderPreferences: split(ctx.flags["order-preferences"]) }
     : { fromOpenIssues: true };
 
-  const result = await proposeAndAcceptFirstRoadmap({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, workspace: factory.worktreePath, model: judgeModel, by: actorOf(owner), input });
+  const result = await proposeAndAcceptFirstRoadmap({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId, workspace: factory.worktreePath, model: judgeModel, by: actorOf(owner), input, vault: factory.wikiPath });
   if (result.refused) throw new Error(`the first roadmap could not be drafted: ${result.detail}`);
+  if (result.draft.leftOut) console.log(`note: the planner did not read all of the approved concept set; there was no room for ${result.draft.leftOut.join("; ")}`);
 
   const gate = await openFirstRoadmapGate({ store: factory.storePath, configDir: ctx.configDir, factoryId: factory.factoryId });
   return { input, draft: result.draft, versionId: result.versionId, rowIds: result.rowIds, gateOpened: gate.opened };

@@ -124,6 +124,16 @@ export async function recordRequirements(tx: Tx, now: { id: string; priority: st
   doc.retired = [...gone, ...retired];
   return { added: now.filter((r) => !before.has(r.id)).map((r) => r.id), retired };
 }
+/** FR-071: a person puts a requirement off, or takes that back. Approving the PRD again keeps it. */
+export async function recordDeferral(tx: Tx, id: string, reason: string | null): Promise<void> {
+  const doc = await tx.doc<PrdDocData>("kiln.prd", "prd", {});
+  const r = doc.requirements?.find((x) => x.id === id);
+  if (!r) throw new Refuse(refused("invalid-move", { detail: `${id} ${doc.retired?.includes(id) ? "is retired" : "is not a requirement of the approved PRD"}` }));
+  if (reason === null && r.state !== "deferred") throw new Refuse(refused("invalid-move", { detail: `${id} is not deferred` }));
+  const { reason: _was, ...rest } = r;
+  const now: RequirementRecord = reason === null ? { ...rest, state: "active" } : { ...rest, state: "deferred", reason };
+  doc.requirements = doc.requirements!.map((x) => (x.id === id ? now : x));
+}
 export async function setPolicy(tx: Tx, change: ConceptPolicyDocData): Promise<void> {
   Object.assign(await tx.doc<ConceptPolicyDocData>("kiln.concept-policy", "policy", {}), change);
 }

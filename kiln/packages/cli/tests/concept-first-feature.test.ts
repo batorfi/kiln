@@ -14,7 +14,7 @@ import { runFramingUnit } from "#director/framing.ts";
 import { renderPrinciples, BRIEF_HEADINGS } from "#director/framing-checks.ts";
 import { OUTLINE } from "#knowledge/concepts/outline.ts";
 import { createFirstFactory, createKilnHome } from "#server/setup/registry.ts";
-import { approvedSources } from "../src/framing-common.ts";
+import { approvedSources, setForRoadmap } from "../src/framing-common.ts";
 import { kiln, type Ran } from "./support/kiln.ts";
 
 const GUARD = `--import=${fileURLToPath(new URL("./support/outside.ts", import.meta.url))}`;
@@ -28,7 +28,7 @@ function script(seen: string[]): (i: TurnInput) => TurnResult {
     seen.push(told);
     const says = (text: string): TurnResult => ({ kind: "done", result: { label: i.role, results: [text] } as never });
     if (told.startsWith("framing:constitution")) return says("# Project constitution\n\n### Principle 1\nRecording never waits.\n*Cited from:* Vision, What we believe\n");
-    return says("```json\n{\"features\":[{\"title\":\"Record offline\",\"readinessNote\":\"ready\",\"answeredInputs\":[\"goal\"]},{\"title\":\"Send later\",\"readinessNote\":\"after the first\",\"answeredInputs\":[\"goal\"]}]}\n```");
+    return says("```json\n{\"features\":[{\"title\":\"Record offline\",\"serves\":[\"CAP-1\",\"CAP-2\"],\"readinessNote\":\"ready\",\"answeredInputs\":[\"goal\"]},{\"title\":\"Send later\",\"serves\":[],\"readinessNote\":\"after the first\",\"answeredInputs\":[\"goal\"]}]}\n```");
   };
 }
 const lane = (): LaneApi => { const held = new Set<number>(); return { async acquire(s) { held.add(s); return { holder: s, since: Date.now() }; }, async release(s) { held.delete(s); }, holds: (s) => held.has(s) }; };
@@ -78,9 +78,14 @@ test("an empty repository reaches its first admitted feature", async () => {
     assert.deepEqual(sources.map((s) => s.name), ["Vision", "Product requirements"]);
     const constitution = await runFramingUnit(f, "c1", "m", made.worktreePath, "constitution", sources);
     assert.match(seen.at(-1)!, /Text of What we believe\.[\s\S]*\*\*CAP-1\*\* \(Must\) Records without a signal\./);
-    const proposed = await proposeFirstRoadmap(f, f.commands, "r1", "m", made.worktreePath, { goal: "Inspections go on anywhere" });
+    const proposed = await proposeFirstRoadmap(f, f.commands, "r1", "m", made.worktreePath, { goal: "Inspections go on anywhere" }, await setForRoadmap(made.storePath, made.wikiPath, "m", config));
+    assert.match(seen.at(-1)!, /Text of What we believe\.[\s\S]*\*\*CAP-1\*\* \(Must\) Records without a signal\.[\s\S]*Only these ids exist: CAP-1, CAP-2, SYNC-1/);
     if (proposed.status === "refused") assert.fail(proposed.detail);
     assert.equal((await acceptFirstRoadmap(f.commands, made.storePath, proposed.result, "human@zsolt")).status, "applied");
+    // FR-071–FR-073: the gate shows what is left out, and is approved all the same
+    const gate = (await f.walks.next("record-offline")).openGate!;
+    const { concepts } = (await f.brief(gate.gateId))!.evidence as unknown as { concepts: { coverage: { covered: { id: string }[]; uncovered: string[]; rowsServingNone: string[] } } };
+    assert.deepEqual([concepts.coverage.covered.map((x) => x.id), concepts.coverage.uncovered, concepts.coverage.rowsServingNone.length], [["CAP-1", "CAP-2"], ["SYNC-1"], 1]);
     const admitted = await admit(f);
     assert.equal(admitted.status, "committed", JSON.stringify(admitted));
     await f.close();

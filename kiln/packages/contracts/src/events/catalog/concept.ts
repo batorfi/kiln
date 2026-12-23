@@ -14,5 +14,5 @@ export const conceptEntries: CatalogEntry[] = [
   entry("concept.owner-changed", obj({ conceptId: nonEmpty, from: nonEmpty, to: nonEmpty, by: nonEmpty })),
   entry("prd.approved", obj({ version: int, digest: nonEmpty, requirements: count, by: nonEmpty })),
   entry("prd.amended", obj({ version: int, digest: nonEmpty, added: arrayOf(nonEmpty), changed: arrayOf(nonEmpty), retired: arrayOf(nonEmpty), by: nonEmpty })),
-  entry("prd.requirement-deferred", obj({ requirementId: nonEmpty, deferred: bool, by: nonEmpty }), false),
+  entry("prd.requirement-deferred", obj({ requirementId: nonEmpty, deferred: bool, by: nonEmpty })),
 ];

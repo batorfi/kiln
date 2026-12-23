@@ -6,6 +6,8 @@ import { basename } from "node:path";
 import { createInterface } from "node:readline";
 import { CONCEPT_ID, inForce, missingParts, partOf, readConcept, readConcepts, readPrd } from "#durable/concept/documents.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { conceptEvidence } from "#durable/concept/coverage.ts";
+import { allRoadmapRows, latestPassingVersion } from "#director/roadmap/versions.ts";
 import { mergeBriefIntoRoadmapBrief } from "#director/roadmap/brief-feed.ts";
 import { approveConcept, ConceptError, handOver, reviewDraft, shareDraft, type Draft, type Review } from "#knowledge/concepts/approve.ts";
 import { openQuestions, parseBlocks, withoutIds } from "#knowledge/concepts/blocks.ts";
@@ -31,6 +33,7 @@ import { answerOf, whyStopped } from "#bench/research.ts";
 import { researchRequested } from "#bench/events.ts";
 import { askQuestion, describePlan } from "#bench/plan.ts";
 import type { SourceRow } from "#bench/store.ts";
+import { describeConcepts } from "./brief-text.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor, benchVaults } from "./bench-port.ts";
@@ -56,12 +59,14 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept approve <name> --digest <digest> --store <dir> [--interface true|false]
        kiln concept owner <name> --to <person> --store <dir>
        kiln concept import <file> --as <name> --store <dir>       a PRD or concept you already have, as a draft
+       kiln concept coverage --store <dir>                        which requirements have a roadmap row, and how settled the concepts behind the rows are
+       kiln concept defer <requirement> (--reason <text> | --undo) --store <dir>
        kiln concept decline --store <dir>                         do not offer a concept set for this codebase again
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path"];
-const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only"];
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason"];
+const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo"];
 type ConceptMessage = ReturnType<Desk["store"]["conceptMessages"]>[number];
 type Say = (text: string, data: unknown) => void;
 interface Ctx { a: BenchArgs; desk: Desk; author: Author; place: Place; say: Say; json: boolean }
@@ -69,7 +74,7 @@ type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
   setup: { run: setup, name: "optional" }, start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
-  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
+  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 export async function conceptCommand(args: string[]): Promise<number> {
@@ -78,7 +83,7 @@ export async function conceptCommand(args: string[]): Promise<number> {
   if ("error" in a) return usage(a.error);
   const [sub, first, ...others] = a.words;
   // `import` names a file, and the concept with --as
-  const [name, words] = sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
+  const [name, words] = sub === "defer" ? [undefined, [first, ...others].filter((w) => w !== undefined)] : sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
   const command = sub === undefined ? undefined : COMMANDS[sub];
   if (!command) return usage(sub ? `unknown subcommand "${sub}"` : "a subcommand is required");
   if (name === undefined && command.name !== "optional") return usage(sub === "import" ? "say what it is: --as prd, vision, brief, or a name of your own" : "name the concept");
@@ -545,6 +550,29 @@ async function map(c: Ctx, name: string): Promise<number> {
   const some = name ? all.filter((n) => n.page.conceptId === name) : all;
   if (name && some.length === 0) throw new Error(`"${name}" is not in the shared set`);
   c.say(some.map(({ page, to, from }) => `${nameOf(page)}  ${page.title}${page.status === "draft" ? " (draft)" : ""}\n  ${sentenceOf(page)}\n  links to:    ${to.join(", ") || "nothing yet"}\n  linked from: ${from.join(", ") || "nothing yet"}`).join("\n\n") || "no concept is shared yet", some.map(({ page, to, from }) => ({ name: nameOf(page), title: page.title, status: page.status, path: page.path, to, from })));
+  return 0;
+}
+/** FR-071–FR-073. The same comparison as the Roadmap gate's, with the open questions themselves: here the pages can be read. */
+async function coverage(c: Ctx): Promise<number> {
+  const { store, vault, writer } = c.place;
+  const [all, version] = [await allRoadmapRows(store), await latestPassingVersion(store)];
+  const rows = version ? all.filter((r) => version.rowIds?.includes(r.id ?? "")) : all;
+  const e = await conceptEvidence(writer.snapshot, rows);
+  if (!e) { c.say("There is no concept set here, and it was declined. Begin one at any time: kiln concept start vision", null); return 0; }
+  const behind = new Set(e.readiness.flatMap((r) => r.concepts.filter((x) => x.openQuestions > 0).map((x) => x.id)));
+  const pages = behind.size > 0 ? await loadSet(vault, writer.snapshot) : [];
+  const questions = new Map([...behind].flatMap((id): [string, string[]][] => { const p = pages.find((x) => x.conceptId === id && x.status === "approved") ?? pages.find((x) => x.conceptId === id); return p ? [[id, openQuestions(parseBlocks(p.body))]] : []; }));
+  c.say(describeConcepts(e, new Map(rows.map((r) => [r.id ?? "", r.short ?? ""])), questions), { ...e, questions: Object.fromEntries(questions) });
+  return 0;
+}
+async function defer(c: Ctx, _name: string, words: string[]): Promise<number> {
+  const [id, ...more] = words;
+  const [reason, undo] = [c.a.one("reason")?.trim(), c.a.has("undo")];
+  if (id === undefined || more.length > 0) throw new Usage("name one requirement, for example CAP-3");
+  if (undo === (reason !== undefined && reason !== "")) throw new Usage("say why with --reason, or take it back with --undo");
+  const out = await c.place.writer.record(`concept-defer:${randomUUID()}`, { kind: "defer", conceptId: "prd", requirement: id, reason: undo ? null : reason! }, actorFor(c.desk.owner));
+  if (out.status === "refused") throw new Error(out.detail ?? out.reason);
+  c.say(undo ? `${id} is no longer deferred.` : `${id} is deferred: ${reason}`, { requirement: id, deferred: !undo });
   return 0;
 }
 async function forget(c: Ctx, name: string): Promise<number> {

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runConceptCommand } from "#durable/concept/commands.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { realRoadmapPort } from "../src/roadmap-port.ts";
@@ -64,6 +65,20 @@ test("kiln roadmap row add, then rows, round-trip through the real CLI command l
     } finally {
       log.restore();
     }
+  }));
+
+test("r59 T056 (FR-070): row edit --serves names requirements, and says why one cannot be named", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [] } })), async (f, store) => {
+    const log = captureLog();
+    try {
+      await runConceptCommand(f.commands, "prd", { kind: "approve", conceptId: "prd", digest: "d".repeat(16), commit: "c0ffee", openQuestions: 0, owner: "human@ana", baseVersion: 0, ideas: { you: 1, research: 0, suggested: 0, imported: 0 }, prd: { requirements: ["PAY-1", "PAY-3"].map((id) => ({ id, priority: "Must", conceptId: null })), changed: [] } }, "human@ana");
+      const edit = (serves: string) => roadmapCommand("row", ["edit", "r1", "--store", store, "--by", "human@ana", "--serves", serves]);
+      assert.equal(await edit("PAY-1, PAY-3"), 0);
+      assert.equal(await edit("PAY-2"), 1);
+      assert.match(JSON.parse(log.lines.at(-1)!).detail, /PAY-2 is not a requirement/);
+      await roadmapCommand("rows", ["--store", store]);
+      assert.deepEqual(JSON.parse(log.lines.at(-1)!)[0].serves, ["PAY-1", "PAY-3"]);
+    } finally { log.restore(); }
   }));
 
 test("kiln roadmap row pin/unpin and version list/diff", () =>

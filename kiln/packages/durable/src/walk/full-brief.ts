@@ -6,7 +6,7 @@ import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
-import type { BaselineDocData, CleanCloneDocData, ProductBriefDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
+import type { BaselineDocData, CleanCloneDocData, ProductBriefDocData, RoadmapRowDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
 import { choicesState, decisionsForBrief } from "../framing/docs.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { feedEvidenceOf } from "../gate/feed-evidence.ts";
@@ -18,6 +18,7 @@ import { parseCodeowners } from "#contracts/codeowners.ts";
 import { charterVersionOf, designSystemVersionOf } from "./charter-version.ts";
 import { isPathOutsideTerritory } from "../tasks/territory.ts";
 import type { WalkDoc } from "./doc.ts";
+import { conceptEvidence } from "../concept/coverage.ts";
 import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
 
 const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
@@ -325,6 +326,10 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     const productBrief = await s.store.snapshot<ProductBriefDocData>("kiln.product-brief", "brief");
     evidence.productBrief = (productBrief?.digest ? { digest: productBrief.digest, approvedBy: productBrief.approvedBy ?? null, hasInterface: productBrief.hasInterface ?? false } : "not yet available") as unknown as JSON;
     evidence.openChoices = (await choicesState(s)) as unknown as JSON;
+    // r59 (FR-065, FR-071–FR-073): what this version of the roadmap leaves out of the PRD. Display only: nothing here can refuse a move.
+    const inVersion = version ? new Set(version.rowIds ?? []) : null;
+    const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !inVersion || inVersion.has(r.id ?? ""));
+    evidence.concepts = ((await conceptEvidence((name, key) => s.store.snapshot(name, key), rows)) ?? "not yet available") as unknown as JSON;
   }
   if (g.gateKey === "7-verification") {
     // r29 (GREEN-5): the clean-clone result for this feature, if the flow asked for one — evidence the verifier and the person read; the REFUSAL is `gate/clean-clone-guard.ts`'s.

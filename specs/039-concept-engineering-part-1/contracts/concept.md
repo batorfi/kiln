@@ -93,16 +93,16 @@ The brief gains `evidence.concepts`:
 {
   required: boolean, missing: Part[],
   offered: boolean,                       // an earlier or existing codebase that has not declined
-  coverage: { covered: {id, rows}[], deferred: {id, reason}[], uncovered: id[], rowsServingNone: rowId[] },
+  coverage: null | { covered: {id, rows}[], deferred: {id, reason}[], uncovered: id[], rowsServingNone: rowId[], gone: {rowId, ids}[] },   // null: no approved PRD
   readiness: { rowId, concepts: { id, status: "approved" | "draft" | "missing", openQuestions: number }[] }[]
 }
 ```
 
-Factories without a concept set read `"not yet available"`, as for other evidence.
+A factory that declined a concept set and has none reads `"not yet available"`, as for other evidence. The rows are those of the roadmap version the gate shows. The gate gives the number of open questions; `kiln concept coverage` also shows the questions.
 
 ## Rows
 
-`kiln roadmap row-edit <row> --serves PAY-1,PAY-3`. An unknown or retired id is refused. The first roadmap's planner returns `serves` for each feature; a reply with an unknown id is refused as a whole.
+`kiln roadmap row edit <row> --serves PAY-1,PAY-3`; an empty list takes them away. An unknown or retired id is refused. The first roadmap's planner returns `serves` for each feature; a reply with an unknown id is refused as a whole.
 
 ## Drafting (repairs r29)
 

@@ -9,11 +9,15 @@
 // the old port read was this meta-repository's, for every factory KILN ever ran. `repoPath` absent means no
 // charter at all (no journeys to cover), the honest default.
 import type { RoadmapApi } from "#durable/factory.ts";
+import { setForPlanner } from "#director/roadmap/first-draft.ts";
+import { setForRoadmap } from "./framing-common.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
 import { allRoadmapRows, allRoadmapVersions, charterTextAt, diffVersions, produceVersion } from "#director/roadmap/versions.ts";
 import { ask, requestAlternative, runRoadmapShapeUnit } from "#director/roadmap/session.ts";
 
-export function makeRealRoadmapPort(repoPath?: string): RoadmapApi {
+export function makeRealRoadmapPort(repoPath?: string, concepts?: { vault: string; configDir: string }): RoadmapApi {
+  // r59 T054 (FR-070): the approved concept set, for the planner to read
+  const approved = async (storeDir: string, model: string): Promise<string | undefined> => { const set = concepts && (await setForRoadmap(storeDir, concepts.vault, model, concepts.configDir)); return set && setForPlanner(set); };
   const charterText = () => charterTextAt(repoPath);
   return {
     editRow: (commands, storeDir, rowId, patch, by) => editRoadmapRow(commands, storeDir, rowId, patch, by, charterText()),
@@ -21,9 +25,9 @@ export function makeRealRoadmapPort(repoPath?: string): RoadmapApi {
     versions: (storeDir) => allRoadmapVersions(storeDir),
     diff: (a, b) => diffVersions(a, b) as unknown as import("#durable/types.ts").JSON,
     produceVersionAfterProposal: (commands, storeDir, proposalId) => produceVersion(commands, storeDir, { kind: "proposal-decision", proposalId }, "director", charterText()),
-    shape: (f, storeDir, configDir, key, model, workspace, tier, sessionId) => runRoadmapShapeUnit(f, storeDir, configDir, key, model, workspace, tier, sessionId) as unknown as Promise<import("#durable/types.ts").JSON>,
+    shape: async (f, storeDir, configDir, key, model, workspace, tier, sessionId) => runRoadmapShapeUnit(f, storeDir, configDir, key, model, workspace, tier, sessionId, await approved(storeDir, model)) as unknown as Promise<import("#durable/types.ts").JSON>,
     ask: (f, storeDir, sessionId, question, args, askedBy, model, workspace) => ask(f, storeDir, sessionId, question, args, askedBy, model, workspace) as unknown as Promise<import("#durable/types.ts").JSON>,
-    alternative: (f, storeDir, sessionId, request, requestedBy, model, workspace, tier) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier, charterText()) as unknown as Promise<import("#durable/types.ts").JSON>,
+    alternative: async (f, storeDir, sessionId, request, requestedBy, model, workspace, tier) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier, charterText(), await approved(storeDir, model)) as unknown as Promise<import("#durable/types.ts").JSON>,
   };
 }
 

@@ -122,11 +122,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 **Goal**: Rows name requirements; the gate shows coverage and readiness.
 **Independent test**: the spec's story 4 test, counted by hand.
 
-- [ ] T052 [P] [US4] Tests, then `packages/durable/src/concept/coverage.ts`: coverage and readiness as a pure function, compared with counts made by hand (SC-009).
-- [ ] T053 [US4] `packages/durable/src/gate/documents.ts` and `packages/director/src/roadmap/rows.ts` with tests: `serves` on rows; earlier versions keep their digests; unknown and retired ids are refused (R11).
-- [ ] T054 [US4] `packages/director/src/roadmap/first-draft.ts` and `brief-feed.ts` with tests: the planner reads the set, names requirements for each row, and says what was left out for length (depends on T033, T053).
-- [ ] T055 [US4] `packages/durable/src/walk/full-brief.ts` and `packages/cli/src/brief-text.ts` with tests: `evidence.concepts`; the gate never blocks because of coverage; the offer for earlier factories appears until declined (depends on T052, T053).
-- [ ] T056 [US4] `--serves` in `packages/cli/src/roadmap-commands.ts`; `coverage` and `defer` in `concept-commands.ts`, with tests (depends on T055).
+- [X] T052 [P] [US4] Tests, then `packages/durable/src/concept/coverage.ts`: coverage and readiness as a pure function, compared with counts made by hand (SC-009).
+- [X] T053 [US4] `packages/durable/src/gate/documents.ts` and `packages/director/src/roadmap/rows.ts` with tests: `serves` on rows; earlier versions keep their digests; unknown and retired ids are refused (R11).
+- [X] T054 [US4] `packages/director/src/roadmap/first-draft.ts` and `brief-feed.ts` with tests: the planner reads the set, names requirements for each row, and says what was left out for length (depends on T033, T053).
+- [X] T055 [US4] `packages/durable/src/walk/full-brief.ts` and `packages/cli/src/brief-text.ts` with tests: `evidence.concepts`; the gate never blocks because of coverage; the offer for earlier factories appears until declined (depends on T052, T053).
+- [X] T056 [US4] `--serves` in `packages/cli/src/roadmap-commands.ts`; `coverage` and `defer` in `concept-commands.ts`, with tests (depends on T055).
 
 **Checkpoint**: all four stories work.
 

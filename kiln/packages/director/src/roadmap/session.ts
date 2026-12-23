@@ -58,8 +58,8 @@ export type ShapeResult = { kind: "question"; sessionId: string } | { kind: "dra
 /** The full "ask the planner" path, end to end: schedule, wait, then either commit the question (validating
  * `citesBriefEntries` against the CURRENT brief first — a dangling citation is refused, never silently
  * committed) or check+commit a real draft (r18's `draftFromUnitOutput`, unmodified). */
-export async function runRoadmapShapeUnit(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<ShapeResult | Refusal> {
-  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace);
+export async function runRoadmapShapeUnit(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string, approved?: string): Promise<ShapeResult | Refusal> {
+  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, approved); // r59 (FR-070): the approved concept set, where there is one
   if (created.status === "refused") return created;
   const unitId = (created as { id: number }).id;
   const output = await settledOutput(f, unitId);
@@ -94,10 +94,10 @@ export async function ask(f: Factory, storeDir: string, sessionId: string, quest
 /** contracts/shaping-session.md "Alternatives": the cost is shown BEFORE anything runs (FR-012), the request
  * itself is recorded, then a fully separate, independently checked draft/version is produced — never merged
  * into or replacing whatever the engineer already has in front of them. */
-export async function requestAlternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string, charterText: string | null = null): Promise<{ draft: Draft; versionId: string; result: "pass" | "fail" } | Refusal> {
+export async function requestAlternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string, charterText: string | null = null, approved?: string): Promise<{ draft: Draft; versionId: string; result: "pass" | "fail" } | Refusal> {
   await commitAlternativeRequested(f.commands, sessionId, request, requestedBy, 1);
   const key = `roadmap-alternative:${sessionId}:${Date.now()}`;
-  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, `Alternative request: ${request}`);
+  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, `${approved ? `${approved}\n\n` : ""}Alternative request: ${request}`);
   if (created.status === "refused") return created;
   const unitId = (created as { id: number }).id;
   const output = await settledOutput(f, unitId);

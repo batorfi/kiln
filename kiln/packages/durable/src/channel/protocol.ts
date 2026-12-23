@@ -53,7 +53,7 @@ export type ChannelRequest =
   | { id: number; op: "notify.set-prefs"; person: string; notifyOn: string[] }
   // r22 (US2-US6, contracts/roadmap-brief-and-rows.md, shaping-session.md, versions-and-journey-coverage.md):
   // direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept follow-up.
-  | { id: number; op: "roadmap.row.edit"; rowId: string; patch: { short?: string; deps?: string[]; pinned?: boolean; territory?: string[] }; by: string }
+  | { id: number; op: "roadmap.row.edit"; rowId: string; patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; territory?: string[] }; by: string }
   | { id: number; op: "roadmap.rows.list" }
   | { id: number; op: "roadmap.versions.list" }
   | { id: number; op: "roadmap.versions.diff"; a: RoadmapVersionDocData; b: RoadmapVersionDocData }

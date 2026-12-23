@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { openReader } from "#durable/library/open.ts";
 import { connect } from "#durable/channel/client.ts";
-import { sha256Hex } from "#durable/canonical.ts";
+import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
+import { runConceptCommand } from "#durable/concept/commands.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
 import { allRoadmapRows, allRoadmapVersions } from "#director/roadmap/versions.ts";
 import { commitDraftCreated, writeProposedContent } from "#director/store.ts";
@@ -118,4 +119,26 @@ test("a real planner proposal against a direct-edit row works end to end through
   // decideProposal (r18) never itself produces a kiln.roadmap-version — that is a deliberate, documented
   // follow-up step (research.md R3/versions-and-journey-coverage.md), not something this accept call does.
   assert.equal((await allRoadmapVersions(store)).length, 1); // only the editRoadmapRow call above produced one
+}));
+
+const approvePrd = (f: Factory, ids: string[], baseVersion = 0) => runConceptCommand(f.commands, `prd-${baseVersion}`, { kind: "approve", conceptId: "prd", digest: `${baseVersion}`.repeat(16), commit: "c0ffee", openQuestions: 0, owner: "human@zsolt", baseVersion, ideas: { you: 1, research: 0, suggested: 0, imported: 0 }, prd: { requirements: ids.map((id) => ({ id, priority: "Must", conceptId: null })), changed: [] } }, "human@zsolt");
+test("r59 T053 (FR-070, R11): a row names requirements that exist; unknown and retired ones are refused; rows without any keep the digest they had", () => withFactory(async (f, store) => {
+  const edit = (patch: object) => editRoadmapRow(f.commands, store, "r1", patch, "human@zsolt");
+  const why = async (patch: object) => ((await edit(patch)) as { detail?: string }).detail!;
+  const digest = async () => (await allRoadmapVersions(store)).sort((a, b) => a.at! - b.at!).at(-1)!.rowDigests!.r1;
+  assert.equal((await edit({ short: "a row", deps: [] })).status, "applied");
+  const before = await digest();
+  assert.equal(before, sha256Hex(canonicalJson({ short: "a row", deps: [], pinned: false, origin: "person" })), "as every version before r59 has it");
+  assert.match(await why({ serves: ["CAP-1"] }), /no approved PRD/);
+  await approvePrd(f, ["CAP-1", "CAP-2"]);
+  await approvePrd(f, ["CAP-1"], 1);
+  assert.match(await why({ serves: ["CAP-1", "CAP-2", "CAP-3"] }), /CAP-2 is retired; CAP-3 is not a requirement/);
+  assert.equal((await allRoadmapRows(store))[0].serves, undefined, "a refused edit changes nothing");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal((await edit({ serves: ["CAP-1", "CAP-1"] })).status, "applied");
+  assert.deepEqual((await allRoadmapRows(store))[0].serves, ["CAP-1"]);
+  assert.notEqual(await digest(), before);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal((await edit({ serves: [] })).status, "applied");
+  assert.equal(await digest(), before);
 }));

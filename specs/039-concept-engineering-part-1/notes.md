@@ -96,3 +96,18 @@ The whole suite, slow files included, was compared with the baseline by test nam
 **Not tried**: a real search with a real key, and a real cloud model. Every answer of the provider in the tests is made after its public documentation.
 
 **Checks after phase 5.** The whole suite against the baseline by test name: 15 tests fail and 2 were cancelled. One name is new, the Merge gate (9-pr) story, which fails now and then. `npm run check` shows only its known failure (`record`: `agent.try-run`).
+
+## Phase 6: the roadmap and the concept (T052–T056)
+
+**Decided while building**
+
+- A deferred requirement is counted once, as deferred, also when a row serves it.
+- A row that names a requirement which was retired later is listed as such, and the retired id counts for nothing. The PRD's approval does not change rows.
+- **Open questions at the gate.** The factory's record holds no text, so the gate gives the concept and the number of its open questions. `kiln concept coverage` reads the pages and shows the questions themselves. Story 4, scenario 3 is met there in full, at the gate by number.
+- **The offer** to begin a concept set appears where none was begun, and goes away once somebody declines or begins one. A brief alone does not count as begun, because it may be older than concept sets.
+- **What the planner reads**: brief, vision, PRD, then each concept in a sentence or paragraph, up to a bit under half of what the model can hold. What did not fit is named to the planner, kept with the draft and shown to the person.
+- `brief-feed.ts` needed no change: goals and limits reach the roadmap brief when the brief is approved.
+
+**Limit.** The first roadmap names requirements for each row. Later planner sessions (`kiln roadmap shape` and `alternative`) read the approved set too, but the form in which they propose rows has no field for a row's content (r22, research R10), so a person adds `--serves` to those rows.
+
+**Checks after phase 6.** The whole suite against the baseline by test name: one new name again, the Merge gate (9-pr) story. Its cause is in the test: it writes an event and opens a gate, and fails when both get the same millisecond. r59 changed neither the test nor the code it measures. It failed 1 time in 6 when repeated. `npm run check` shows only its known failure.

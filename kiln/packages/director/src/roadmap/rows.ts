@@ -3,8 +3,11 @@
 // (FR-020); its own resulting version is checked, atomically, in the SAME commit (research.md R3).
 import { appendEvent } from "#durable/record/append.ts";
 import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
+import { Refuse } from "#durable/commands.ts";
+import { servesProblem } from "#durable/concept/coverage.ts";
+import { readPrd } from "#durable/concept/documents.ts";
 import type { Tx } from "#durable/store.ts";
-import type { CommandApi, CommandOutcome } from "#durable/types.ts";
+import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts";
 import type { RoadmapRowDocData } from "#durable/types.ts";
 import { allRoadmapRows, produceVersionEffect } from "./versions.ts";
 import { runRetrying } from "../store.ts";
@@ -21,6 +24,8 @@ export interface EditRoadmapRowInput {
   /** r31 (BROWN-3, data-model.md §1): gitignore-style glob patterns naming the paths this factory may change —
    * the SAME direct-edit primitive as `short`/`deps`/`pinned` above, no second mechanism. */
   territory?: string[];
+  /** r59 (FR-070): requirements of the approved PRD. An empty list takes them away. */
+  serves?: string[];
 }
 
 export interface EditRoadmapRowResult {
@@ -44,9 +49,14 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
     if (patch.deps !== undefined) row.deps = patch.deps;
     if (patch.pinned !== undefined) row.pinned = patch.pinned;
     if (patch.territory !== undefined) row.territory = patch.territory;
+    if (patch.serves !== undefined) {
+      const wrong = servesProblem(await readPrd((name, id) => tx.doc(name, id, {}) as never), patch.serves);
+      if (wrong) throw new Refuse(refused("invalid-move", { detail: wrong }));
+      if (patch.serves.length > 0) row.serves = [...new Set(patch.serves)]; else delete row.serves;
+    }
     row.lastChangedBy = "person";
 
-    const content = canonicalJson({ short: row.short, deps: row.deps, pinned: row.pinned, origin: row.origin });
+    const content = canonicalJson({ short: row.short, deps: row.deps, pinned: row.pinned, origin: row.origin, ...(row.serves ? { serves: row.serves } : {}) });
     const target = await tx.doc<{ content: string | null }>("kiln.draft-target", `roadmap-row:${rowId}`, { content: null });
     target.content = content;
     const contentDigest = sha256Hex(content);

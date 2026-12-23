@@ -370,6 +370,8 @@ export interface RoadmapRowDocData {
    * writes are unrestricted, exactly as before this row (FR-015). An empty array is distinct from absent: it
    * means this factory may change nothing. */
   territory?: string[];
+  /** r59 (FR-070): the requirements of the approved PRD this row serves. */
+  serves?: string[];
 }
 /** One test's own classification inside a `kiln.baseline` document (r31, data-model.md §2). `status` is
  * derived, never stored redundantly: `"failing"` iff `runsFailed === runsTotal`, `"flaky"` iff `0 < runsFailed

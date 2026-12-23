@@ -54,7 +54,7 @@ export interface ChannelHandlers {
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US2-US6): direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept
    * follow-up — each the SAME `Factory` method `kiln roadmap *`/the browser's own routes call in-process. */
-  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
+  editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;

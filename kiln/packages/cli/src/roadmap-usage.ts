@@ -2,7 +2,7 @@
 export const ROADMAP_USAGE = `usage: kiln roadmap brief show [--config-dir <path>]
        kiln roadmap brief edit [--config-dir <path>]   (reads new YAML content from stdin; invalid content is refused, the previous content is kept)
        kiln roadmap rows --store <dir>
-       kiln roadmap row add|edit <row-id> --store <dir> --by <actor> [--short <text>] [--deps <id,id,...>] [--pinned true|false]
+       kiln roadmap row add|edit <row-id> --store <dir> --by <actor> [--short <text>] [--deps <id,id,...>] [--pinned true|false] [--serves <requirement,...>]
        kiln roadmap row pin|unpin <row-id> --store <dir> --by <actor>
        kiln roadmap shape --store <dir> --key <k> --model <m> --workspace <w> --tier <t> --session <id>
        kiln roadmap ask <template-or-question> --store <dir> --session <id> --by <actor> [--model <m> --workspace <w>] [template args as --<name> <value>]
