@@ -12,6 +12,7 @@ import { git, GitFailure } from "#scan/git.ts";
 import { readRawScanFact } from "#scan/pages.ts";
 import { withholdSecrets } from "#scan/secrets.ts";
 import { withSource } from "#scan/source.ts";
+import type { Entry } from "#scan/entries.ts";
 import type { DefinitionFact, ImportFact, StructureResult } from "#scan/structure.ts";
 import { isTestFile } from "#scan/tests.ts";
 import type { Space } from "./space.ts";
@@ -31,6 +32,8 @@ export interface Material {
   structure: StructureResult | null;
   definitions: DefinitionFact[];
   imports: ImportFact[];
+  /** Null: the scan of this commit was made before KILN looked for them. */
+  entries: Entry[] | null;
   /** Name to path in the knowledge base. */
   pages(): Promise<Map<string, string>>;
   page(name: string): Promise<string | null>;
@@ -43,7 +46,7 @@ export interface Material {
 export async function materialOf(s: Space, commit: string): Promise<Material> {
   const files = new Set(await withSource(s.code, { commit, exclude: s.exclude, uncommitted: { changed: 0, untracked: 0 } }, async (x) => x.files.map((f) => f.relPath)));
   const fact = async <T>(slug: string): Promise<T | null> => { const t = await readRawScanFact(s.knowledge, commit, slug); return t === undefined ? null : (JSON.parse(t) as T); };
-  const [structure, definitions, imports] = await Promise.all([fact<StructureResult>("structure"), fact<DefinitionFact[]>("definitions"), fact<ImportFact[]>("imports")]);
+  const [structure, definitions, imports, entries] = await Promise.all([fact<StructureResult>("structure"), fact<DefinitionFact[]>("definitions"), fact<ImportFact[]>("imports"), fact<Entry[]>("entries")]);
   const read = new Map<string, Promise<string | null>>();
   const exact = (path: string): Promise<string | null> => {
     if (!files.has(path)) return Promise.resolve(null); // a set of exact names: "..", links and absolute paths are never in it
@@ -58,7 +61,7 @@ export async function materialOf(s: Space, commit: string): Promise<Material> {
   };
   const none = (e: unknown): string => { if (e instanceof GitFailure && e.reason.startsWith("Command failed")) return ""; throw e; }; // git says nothing and ends with 1: no line has the word
   return {
-    commit, files, exact, structure, definitions: definitions ?? [], imports: imports ?? [],
+    commit, files, exact, structure, definitions: definitions ?? [], imports: imports ?? [], entries,
     text: async (path) => { const t = await exact(path); return t === null ? null : withholdSecrets(t, path).text; },
     pages: pagesOf,
     page: async (name) => {

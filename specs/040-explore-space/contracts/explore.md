@@ -90,6 +90,6 @@ Every item carries its line. A reader never throws on a file: one it cannot read
 | HTTP | FastAPI, Flask, Django | axum, actix-web | ASP.NET attributes, `MapGet` and others | `net/http`, chi, Gin, Echo | Express, Fastify, NestJS |
 | Job | Celery, APScheduler | — | hosted services, Hangfire | `robfig/cron` | `node-cron`, NestJS schedules |
 | Event | Celery and Django signals | — | MediatR, MassTransit | — | `on(…)` listeners, NestJS events |
-| Command | `__main__`, declared scripts | `main`, declared binaries | `Main`, top-level programs | `main` packages | `bin` |
+| Command | `__main__`, declared scripts | `main`, declared binaries | `Main`, top-level programs | `main` packages | `bin`, files that begin with `#!` |
 
 Anything else can be traced from `file:line`.

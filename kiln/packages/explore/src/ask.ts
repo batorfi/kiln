@@ -13,7 +13,8 @@ import { lastScan, statusView } from "./look.ts";
 import type { Session, ServeOptions } from "./serve.ts";
 import { factoryIdOf, withSpace } from "./serve.ts";
 import { correctionsFor, firstPlaces, materialOf, readerOf, type Material } from "./sources.ts";
-import type { Home, Space } from "./space.ts";
+import { findSpace, type Home, type Space } from "./space.ts";
+import { checkTrace, firstSteps, outlineOf, startOf, titleOf, walkFrom, type Start, type Trace, type Walk } from "./trace.ts";
 
 export const EXPLORER = "explorer";
 /** After so many calls a small model goes in circles, and a person has waited long enough. */
@@ -29,6 +30,8 @@ export interface Answer {
   notLookedAt: string[];
   commit: string;
   model: string;
+  /** Of a trace: where it began and stopped, and its drawing. The steps are the claims, in order. */
+  trace?: Trace;
   /** The model gave no usable reply. */
   failed?: string;
 }
@@ -71,21 +74,23 @@ export function exploreHandler(d: AskDeps): SessionHandler {
   };
   const asked = (id: string): ExploreQuestion => { const q = d.store.exploreQuestion(id); if (!q) throw new Error("the question is gone"); return q; };
   const chars = d.context * 3.5, calls = new Map<string, Map<string, number>>();
+  /** Made anew for each use: checking adds to a walk. */
+  const followed = async (m: Material, q: ExploreQuestion): Promise<{ start: Start; walk: Walk }> => { const start = await startOf(m, q.text); return { start, walk: await walkFrom(m, start) }; };
   return {
     async prepare(session, progress) {
       const q = asked(session.id), m = await material(q.commit), keeping = { store: d.store, sessionId: session.id };
-      const places = await firstPlaces(m, keeping, q.text, chars * 0.35);
-      const parts = [`Question: ${withholdSecrets(q.text).text}`, places.length > 0 ? `What KILN found by the question's words:\n\n${places.join("\n\n")}` : "KILN found nothing by the question's words. Try search-sources with other words."];
+      const parts = q.mode === "trace" ? [await (async () => { const { start, walk } = await followed(m, q); return firstSteps(m, keeping, start, walk, chars * 0.25); })()] : await (async () => { const places = await firstPlaces(m, keeping, q.text, chars * 0.35); return [`Question: ${withholdSecrets(q.text).text}`, places.length > 0 ? `What KILN found by the question's words:\n\n${places.join("\n\n")}` : "KILN found nothing by the question's words. Try search-sources with other words."]; })();
       if (progress.reads >= 6) parts.push("You have read enough. Answer now with what you have, and say under `unknown` what is missing.");
       if (progress.answers > 0) parts.push("Your last answer could not be used: it was not the JSON object that was asked for, or none of its quotations stand in the texts. Copy each quotation exactly from the text whose number you give. If no text shows the answer, give no claims and say so. Answer with the JSON object only.");
       return { role: EXPLORER, model: d.model, brief: parts.join("\n\n"), sources: readerOf(m, keeping, { asked: calls.get(session.id) ?? calls.set(session.id, new Map()).get(session.id)!, over: progress.reads >= MOST_READS }), waitedFor: true, shorten: (c) => shortenTo(Math.max(2000, chars * 0.3), c) };
     },
     async finish(session, text, progress) {
       const q = asked(session.id), m = await material(q.commit), corrections = await m.corrections(), always = correctionsFor(corrections, q.text), read = d.store.sources(session.id), reply = parseReply(text);
-      const claims = reply ? await checkReply(reply, { material: m, read, corrections, always }) : always.map(claimOf);
-      const stands = claims.some((c) => c.state === "confirmed" && c.label !== "from a person");
+      const at = q.mode === "trace" ? await followed(m, q) : undefined, traced = at && (await checkTrace(reply, at.start, at.walk, { material: m, read, corrections }));
+      const claims = traced ? [...always.map(claimOf), ...traced.claims] : reply ? await checkReply(reply, { material: m, read, corrections, always }) : always.map(claimOf);
+      const stands = claims.some((c) => c.state === "confirmed" && c.label !== "from a person" && !c.leads);
       if (progress.answers === 0 && (!reply || (reply.claims.length > 0 && !stands))) return "again";
-      const answer: Answer = { answer: claims.some((c) => c.state === "confirmed") && stands ? reply!.answer : "", claims, unknown: reply?.unknown ?? [], read: read.map((r) => r.ref), notLookedAt: await notLookedAt(d.space(), m), commit: q.commit, model: d.model, ...(reply ? {} : { failed: "the model's reply was not in the agreed form, twice" }) };
+      const answer: Answer = { answer: claims.some((c) => c.state === "confirmed") && stands ? reply!.answer : "", claims, unknown: reply?.unknown ?? [], read: read.map((r) => r.ref), notLookedAt: await notLookedAt(d.space(), m), commit: q.commit, model: d.model, ...(traced ? { trace: traced.trace } : {}), ...(reply ? {} : { failed: "the model's reply was not in the agreed form, twice" }) };
       d.store.setExploreAnswer(session.id, JSON.stringify(answer));
     },
   };
@@ -107,17 +112,17 @@ export function questionNamed(store: BenchStore, name: string): Mine {
 }
 
 /** Asks, and stays until there is an answer. The question itself never leaves the private store: the process that has the space open is told its identifier. */
-export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask"; everyMs?: number; signal?: AbortSignal; onWait?: () => void }): Promise<Mine> {
+export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask" | "trace"; commit?: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void }): Promise<Mine> {
   const question = o.question.trim();
   if (question === "") throw new ExploreError("say what you want to know");
   if (question.length > 2000) throw new ExploreError("a question can have at most 2,000 characters");
-  if (aboutPeople(question)) throw new ExploreError("KILN does not rate or compare people. Ask about the code: what it does, where it changes often, what it depends on");
+  if (o.mode !== "trace" && aboutPeople(question)) throw new ExploreError("KILN does not rate or compare people. Ask about the code: what it does, where it changes often, what it depends on");
   const store = openPrivate(home.hostDir, o.by);
   let id: string | undefined;
   try {
     return await withSpace(home, name, o, async (x: Session) => {
       if (x.factory && x.model === undefined) throw new ExploreError(`a question needs a model, and "${x.space.name}" has none that can be used here. What needs none: kiln explore map, hotspots, and the pages in ${x.space.knowledge}`);
-      if (id === undefined) id = store.askExplore({ factoryId: factoryIdOf(x.space), space: x.space.id, mode: o.mode ?? "ask", text: question, commit: (await lastScan(x.space))?.commit ?? x.space.commit }).sessionId;
+      if (id === undefined) id = store.askExplore({ factoryId: factoryIdOf(x.space), space: x.space.id, mode: o.mode ?? "ask", text: question, commit: o.commit ?? (await lastScan(x.space))?.commit ?? x.space.commit }).sessionId;
       try {
         await x.run({ do: "ask", session: id });
       } catch (e) {
@@ -138,4 +143,23 @@ export async function ask(home: Home, name: string, o: ServeOptions & { question
   } finally {
     store.close();
   }
+}
+
+/** There is no trace, but KILN has followed the calls without the model. */
+export class NoTrace extends ExploreError { override name = "NoTrace"; readonly outline: Trace; constructor(why: string, outline: Trace) { super(why); this.outline = outline; } }
+/** Follows something from its entry point. Where it starts is settled first, without a model: when a name could be several, the person chooses. */
+export async function trace(home: Home, name: string, o: ServeOptions & { from: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void }): Promise<Mine> {
+  const { m } = await scannedMaterial(await findSpace(home, name)), start = await startOf(m, o.from);
+  try {
+    return await ask(home, name, { ...o, mode: "trace", question: titleOf(start), commit: m.commit });
+  } catch (e) {
+    if (!(e instanceof ExploreError) || o.signal?.aborted) throw e;
+    throw new NoTrace(e.message, outlineOf(start, await walkFrom(m, start)));
+  }
+}
+/** The commit of the last finished scan, for what needs one. */
+export async function scannedMaterial(s: Space): Promise<{ m: Material }> {
+  const commit = (await lastScan(s))?.commit, m = commit === undefined ? undefined : await materialOf(s, commit);
+  if (m === undefined || m.structure === null) throw new ExploreError(`"${s.name}" has not been scanned, so KILN does not know what enters the program: kiln explore scan ${s.name}`);
+  return { m };
 }

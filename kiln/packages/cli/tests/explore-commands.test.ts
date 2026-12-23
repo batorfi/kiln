@@ -85,6 +85,17 @@ test("a model elsewhere is used only after --allow-remote, which first shows wha
   assert.equal((await json(w, "status")).modelLocality, "remote");
 }));
 
+test("the entry points are listed without a model, all or by a word", () => withWorld({ ...SHOP, "packages/orders/app.js": 'import express from "express";\nimport { total } from "./index.js";\nconst app = express();\napp.get("/total", total);\n' }, async (w) => {
+  await explore(w, "open", w.repo);
+  assert.match((await explore(w, "entries")).err, /has not been scanned/);
+  await explore(w, "scan", "--no-model");
+  const all = await explore(w, "entries");
+  assert.match(all.out, /^Requests \(1\)\n  GET \/total  packages\/orders\/app\.js:4  total\n\nFollow one: kiln explore trace shop "<name>"/);
+  assert.deepEqual((await json(w, "entries", "total")).entries.map((e: { name: string }) => e.name), ["GET /total"]);
+  assert.match((await explore(w, "entries", "shop", "basket")).out, /No entry point has "basket" in it/);
+  assert.equal((await explore(w, "trace")).code, 2);
+}));
+
 test("a scan in the background goes on after its command has ended", () => withWorld(SHOP, async (w) => {
   await explore(w, "open", w.repo);
   assert.equal((await json(w, "scan", "--background", "--no-model")).background, true);

@@ -14,7 +14,7 @@ export type Cited =
   | { page: string; from: number; to: number }
   | { correction: string; page: string; by: string };
 export type ClaimLabel = "measured" | "inferred" | "from a person";
-export interface Claim { text: string; label: ClaimLabel; citations: Cited[]; state: "confirmed" | "not confirmed"; /** Why it is not. */ why?: string; /** Of a correction: what it takes the place of. */ replaces?: string }
+export interface Claim { text: string; label: ClaimLabel; citations: Cited[]; state: "confirmed" | "not confirmed"; /** Why it is not. */ why?: string; /** Of a correction: what it takes the place of. */ replaces?: string; /** Of a trace: what the step does, and to what. */ step?: { does?: string; target?: string }; /** Of a trace: nothing in the code leads to this step. */ gap?: string; /** Of a trace: the call that leads to the next step. */ leads?: true }
 export interface Reply { answer: string; claims: Record<string, unknown>[]; unknown: string[] }
 
 const said = (v: unknown): string => (typeof v === "string" ? withholdSecrets(visible(v).replace(/\s+/g, " ").trim()).text : "");
@@ -26,9 +26,9 @@ function loose(text: string): unknown {
 export function parseReply(text: string): Reply | null {
   try {
     const a = loose(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
-    if (typeof a.answer !== "string" || (a.claims !== undefined && !Array.isArray(a.claims))) return null;
+    if (typeof a.answer !== "string" || [a.claims, a.steps].some((x) => x !== undefined && !Array.isArray(x))) return null;
     const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === "string" ? [v] : []);
-    return { answer: said(a.answer), claims: ((a.claims ?? []) as unknown[]).filter((c): c is Record<string, unknown> => typeof c === "object" && c !== null).slice(0, 20), unknown: list(a.unknown).map(said).filter(Boolean) };
+    return { answer: said(a.answer), claims: ((a.claims ?? a.steps ?? []) as unknown[]).filter((c): c is Record<string, unknown> => typeof c === "object" && c !== null).slice(0, 20), unknown: list(a.unknown).map(said).filter(Boolean) };
   } catch {
     return null;
   }

@@ -15,7 +15,7 @@ import { planTests, runTests } from "#explore/tests.ts";
 import { GitFailure } from "#scan/git.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
-import { askedAbout, askIt, correctIt, forget, keepIt, questions } from "./explore-ask.ts";
+import { askedAbout, askIt, correctIt, entries, forget, keepIt, questions, traceIt } from "./explore-ask.ts";
 import { budgetOf, choices, choose, ensureSettings, inUse, modelFor } from "./explore-model.ts";
 
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
@@ -28,8 +28,10 @@ const USAGE = `usage: kiln explore open <repository> [--name <name>] [--exclude 
        kiln explore hotspots [<space>]
        kiln explore tests [<space>] [--setup <command>] [--env <NAME>]... [--yes]    shows the commands; with --yes, runs them
        kiln explore ask [<space>] "<question>"    answers from the code, with each place checked. Only you see it, until you keep it
+       kiln explore entries [<space>] [<word>]    lists what enters the program: requests, jobs, events and commands
+       kiln explore trace [<space>] <entry | file:line>    follows one of them to where it ends
        kiln explore questions [<space>]
-       kiln explore keep <question> [--as <page>]    makes the answer a page of the knowledge base
+       kiln explore keep <question> [--as <page>]    makes the answer or trace a page of the knowledge base
        kiln explore correct [<space>] <page> --replaces "<text>" --with "<text>"
        kiln explore forget <question> | --all
        kiln explore model [<space>] [<id>] [--allow-remote]
@@ -41,7 +43,7 @@ const SWITCHES = ["json", "background", "no-model", "yes", "allow-remote", "all"
 const COMMANDS: Record<string, { words: number; options: string[] }> = {
   open: { words: 1, options: ["name", "exclude"] }, list: { words: 0, options: [] }, scan: { words: 1, options: ["background", "no-model"] }, status: { words: 1, options: [] }, map: { words: 2, options: [] },
   hotspots: { words: 1, options: [] }, tests: { words: 1, options: ["setup", "env", "yes"] }, model: { words: 2, options: ["allow-remote"] },
-  ask: { words: 2, options: [] }, questions: { words: 1, options: [] }, keep: { words: 1, options: ["as"] }, correct: { words: 2, options: ["replaces", "with"] }, forget: { words: 1, options: ["all"] }, remove: { words: 1, options: ["keep-knowledge", "yes"] },
+  ask: { words: 2, options: [] }, entries: { words: 2, options: [] }, trace: { words: 2, options: [] }, questions: { words: 1, options: [] }, keep: { words: 1, options: ["as"] }, correct: { words: 2, options: ["replaces", "with"] }, forget: { words: 1, options: ["all"] }, remove: { words: 1, options: ["keep-knowledge", "yes"] },
 };
 const COMMON = ["by", "home", "host-dir", "config-dir", "json"];
 
@@ -74,6 +76,8 @@ export async function exploreCommand(args: string[]): Promise<number> {
     if (sub === "hotspots") return await hot(d, words[0]);
     if (sub === "tests") return await tests(d, words[0]);
     if (sub === "ask") return await askIt(d, words);
+    if (sub === "entries") return await entries(d, words);
+    if (sub === "trace") return await traceIt(d, words);
     if (sub === "questions") return await questions(d, words[0]);
     if (sub === "keep") return await keepIt(d, words[0]);
     if (sub === "correct") return await correctIt(d, words);
@@ -242,7 +246,7 @@ async function model(d: Desk, words: string[]): Promise<number> {
   if (pick.to !== undefined) {
     const leaves = `"${id}" does not run on this machine. If it is allowed for "${s.name}", this leaves the machine:
   what     when a scan describes a module, the text of that module's files, and the first files of the modules it uses, from ${s.repository};
-           when you ask a question, the question, and the parts of the code, its history and its pages that are read for it
+           when you ask a question, the question, and the parts of the code, its history and its pages that are read for it; the same when you follow a trace
            lines in which KILN recognises a secret are taken out; it does not recognise every secret
   to whom  ${pick.to}`;
     if (!d.a.has("allow-remote")) { d.say(`${leaves}\n\nNothing has changed. To allow it, add --allow-remote.`, { space: s.name, allowed: false, model: id, locality: pick.locality, to: pick.to }); return 1; }

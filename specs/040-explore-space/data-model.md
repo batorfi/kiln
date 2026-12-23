@@ -22,7 +22,7 @@ A repository is recognised by its resolved path and its first commit.
 | `structure` | module: `id`, `name`, `root`, `declaredBy` (a file, or `folder`), `language`, `files`, `entryPoints`, `dependsOn[]` of `{module, evidence: {file, line}}`; `unresolved[]` of `{file, line, name, why}`; `notParsed` by language; `unreadable[]` of `{file, why}`; `leftOut[]` of `{path, why}` (data for tests, other people's code) |
 | `definitions` (new) | `{name, kind, file, line, endLine, module}` |
 | `imports` (new) | `{file, line, name, names[], files[], folders[]}`: where each import leads inside the repository |
-| `entries` (new) | `{kind: http, job, event or command, name, file, line, handler}` |
+| `entries` (new) | `{kind: http, job, event or command, name, file, line, endLine, handler, handlerFile}`. `handler` is the name as written, or null when it is written in place; `handlerFile` only where a manifest names the file |
 | `repository` | `period` read; `bulkCommits` left out of pairs (more than 50 files) |
 | `complexity` (new) | file → `{value, lines}` |
 | `tests` | module → `{files, matchedBy}` |
@@ -50,7 +50,7 @@ A kept page's front matter: `type: answer` or `trace`, `commit`, `kept-by`, `kep
 | `citations[]` | `{file, from, to, commit, digest}`, `{commit, subject}`, `{page, from, to}` or `{correction, page, by}`; lines computed by KILN |
 | `state` | `confirmed` or `not confirmed` |
 
-A **trace step** is a claim with `order`, `does` (handles, applies, reads, writes, sends, fails), `target`, and `gapBefore` with its reason.
+A **trace step** is a claim with `step: {does, target}` (`does`: handles, applies, reads, writes, sends, fails) and, when nothing in the code leads to it, `gap` with the reason. The claims stand in the order of the steps. Between them stand the calls that KILN found, as *measured* claims with `leads`. A trace also has `trace: {start, stopped[], boxes[], links[]}`: where it began, why it stopped, and its drawing.
 
 ## 5. Private store (`bench.db`)
 

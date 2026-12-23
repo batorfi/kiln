@@ -16,6 +16,7 @@ import { confirmed, digestOf, openPrivate, questionNamed, type Answer } from "./
 import type { Cited, Claim } from "./claims.ts";
 import { ExploreError } from "./clone.ts";
 import type { Space } from "./space.ts";
+import { drawn } from "./trace.ts";
 
 /** `path:line`, or what else is cited. */
 export const placeOf = (c: Cited): string => ("file" in c ? `${c.file}:${c.from === c.to ? c.from : `${c.from}-${c.to}`}` : "correction" in c ? `corrected by ${c.by}, on the page ${basename(c.page, ".md")}` : "page" in c ? `the page ${c.page}, line ${c.from}` : `commit ${c.commit.slice(0, 8)}: ${c.subject}`);
@@ -39,11 +40,14 @@ function page(s: Space, question: string, a: Answer, o: { by: string; at: string
   const places = a.claims.flatMap((c) => c.citations).filter((c): c is Extract<Cited, { file: string }> => "file" in c), passages = [...new Map(places.map((c) => [`${c.file}:${c.from}-${c.to}`, { file: c.file, from: c.from, to: c.to, digest: c.digest }])).values()];
   const cited = (c: Cited): string => ("page" in c && !("correction" in c) ? `[[${c.page}]], line ${c.from}` : "file" in c ? `\`${placeOf(c)}\`` : inert(placeOf(c)));
   const line = (c: Claim): string => `- ${inert(c.text)} [${c.label}]\n${c.citations.map((x) => `  - ${cited(x)}`).join("\n")}${c.replaces ? `\n  - in place of: ${inert(c.replaces)}` : ""}`;
-  const doubted = a.claims.filter((c) => c.state === "not confirmed"), section = (title: string, lines: string[]): string => (lines.length ? `\n## ${title}\n\n${lines.join("\n")}\n` : "");
-  const body = `# ${inert(question.replace(/\s+/g, " ").trim())}\n\n${a.answer ? `${inert(a.answer)} [inferred]\n` : ""}${section("What it rests on", confirmed(a).map(line))}${section("Not confirmed", doubted.map((c) => `- ${inert(c.text)} (${c.why})`))}${section("Not found", a.unknown.map((u) => `- ${inert(u)}`))}${section("Not looked at", a.notLookedAt.map((u) => `- ${inert(u)}`))}
-Asked about commit ${a.commit}, answered by ${a.model}, kept by ${inert(o.by)} on ${o.at.slice(0, 10)}. KILN found each quotation at its place. Whether it proves the statement is for the reader to judge.
+  const doubted = a.claims.filter((c) => c.state === "not confirmed"), t = a.trace;
+  /** The steps in order, numbered; the calls between them are KILN's own lines. */
+  const steps = (): string[] => { let n = 0; return confirmed(a).map((c) => (c.step ? `${c.gap ? `- *Gap*: ${inert(c.gap)}\n` : ""}${++n}. ${c.step.does ? `**${c.step.does}**${c.step.target ? ` ${inert(c.step.target)}` : ""}: ` : ""}${line(c).slice(2).replace(/\n  - /g, "\n   - ")}` : line(c))); };
+  const section = (title: string, lines: string[]): string => (lines.length ? `\n## ${title}\n\n${lines.join("\n")}\n` : "");
+  const body = `# ${t ? "Trace: " : ""}${inert(question.replace(/\s+/g, " ").trim())}\n\n${a.answer ? `${inert(a.answer)} [inferred]\n` : ""}${t ? `${section("Steps", steps())}${section("Where it stopped", t.stopped.map((x) => `- ${inert(x)}`))}\n## Drawing\n\n${drawn(t)}\n\nA dotted line is a gap: nothing in the code says that one leads to the other.\n` : section("What it rests on", confirmed(a).map(line))}${section("Not confirmed", doubted.map((c) => `- ${inert(c.text)} (${c.why})`))}${section("Not found", a.unknown.map((u) => `- ${inert(u)}`))}${section("Not looked at", a.notLookedAt.map((u) => `- ${inert(u)}`))}
+${t ? "Followed in" : "Asked about"} commit ${a.commit}, answered by ${a.model}, kept by ${inert(o.by)} on ${o.at.slice(0, 10)}. KILN found each quotation at its place. Whether it proves the statement is for the reader to judge.
 `;
-  return labelled(`---\ntype: answer\ncommit: ${a.commit}\nkept-by: ${JSON.stringify(o.by)}\nkept-at: ${o.at}\ndigest: ${o.digest}\n${passages.length ? passageLines(passages) : ""}---\n\n${withholdSecrets(body).text}`, "factory");
+  return labelled(`---\ntype: ${t ? "trace" : "answer"}\ncommit: ${a.commit}\nkept-by: ${JSON.stringify(o.by)}\nkept-at: ${o.at}\ndigest: ${o.digest}\n${passages.length ? passageLines(passages) : ""}---\n\n${withholdSecrets(body).text}`, "factory");
 }
 
 export interface Kept { page: string; already: boolean }
@@ -65,7 +69,7 @@ export async function keep(s: Space, factory: Factory, o: { hostDir: string; by:
       for (const p of paths.filter((x) => x.startsWith("pages/answers/"))) if (new RegExp(`^digest: ${digest}$`, "m").test(/^---\n[\s\S]*?\n---/.exec((await readVaultFile(vault, p)) ?? "")?.[0] ?? "")) path = p;
       const already = path !== undefined;
       if (path === undefined) {
-        const names = new Set(paths.map((p) => basename(p, ".md").toLowerCase())), wanted = titled(o.as ?? q.text); // a link names a page without its folder, so a name is used once
+        const names = new Set(paths.map((p) => basename(p, ".md").toLowerCase())), wanted = titled(o.as ?? (a.trace ? `Trace of ${a.trace.start.kind === "place" ? "" : `${a.trace.start.kind} `}${a.trace.start.name}` : q.text)); // a link names a page without its folder, so a name is used once
         if (o.as !== undefined && names.has(wanted.toLowerCase())) throw new ExploreError(`there is a page "${wanted}" already: give it another name`);
         let name = wanted;
         for (let i = 2; names.has(name.toLowerCase()); i++) name = `${wanted} (${i})`;
@@ -73,13 +77,16 @@ export async function keep(s: Space, factory: Factory, o: { hostDir: string; by:
         await put(vault, path, page(s, q.text, a, { by: o.by, at: new Date().toISOString(), digest }));
       }
       const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n", link = `[[${basename(path, ".md")}]]`;
-      if (!index.includes(link)) await put(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}- ${link}: an answer, kept by ${o.by}\n`);
-      await commitUnitWork(vault, `explore-answer-${digest}`, [path, "index.md"], "an answer was kept");
+      if (!index.includes(link)) await put(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}- ${link}: ${a.trace ? "a trace" : "an answer"}, kept by ${o.by}\n`);
+      await commitUnitWork(vault, `explore-answer-${digest}`, [path, "index.md"], a.trace ? "a trace was kept" : "an answer was kept");
       return { page: path, already };
     });
     const actor = actorFor(o.by), cause = `keep:${digest}`;
+    const what = { page: recorded(kept.page, digest), digest, measured: n("measured"), inferred: n("inferred"), fromAPerson: n("from a person"), notConfirmed: a.claims.length - confirmed(a).length, by: actor };
     refused(await factory.commands.run(cause, "space.keep", {}, async (tx) => {
-      await appendEvent(tx, { type: "explore.answer-kept", subject: `space:${s.name}`, at: Date.now(), actor, cause, data: { page: recorded(kept.page, digest), digest, measured: n("measured"), inferred: n("inferred"), fromAPerson: n("from a person"), notConfirmed: a.claims.length - confirmed(a).length, by: actor } });
+      const about = { subject: `space:${s.name}`, at: Date.now(), actor, cause, data: what };
+      if (a.trace) await appendEvent(tx, { type: "explore.trace-kept", ...about });
+      else await appendEvent(tx, { type: "explore.answer-kept", ...about });
       return { ok: true };
     }));
     store.setExploreKept(q.sessionId, kept.page);

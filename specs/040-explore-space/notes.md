@@ -125,6 +125,33 @@ gemma4:12b on this machine, a space of this repository at commit `1611179`. Each
 
 What the session changed: the ranking of first places; a repeated read is refused after two, and reading ends after ten rounds; JSON with escapes that JSON does not know is read; a quotation may leave out comment marks or have a gap marked with `...`; the role says that mock-ups and sample data prove nothing.
 
+### Phase 5, traces (T044 to T047)
+
+- **KILN follows the calls itself**, without a model, as far as each name can mean one thing only. The model gets that code and says what each step does. What leads to a step is a call that KILN found (*measured*), or a gap, with the model's reason if it gave one.
+- **A step may follow from any earlier step**, not only from the last: after a call, the code goes on in the caller. When the model leaves out functions between two steps, KILN shows the calls that lead there.
+- **A line that begins a function without a name starts there**, not at the long function around it.
+- **`explore.trace-kept` is now emitted.** A kept trace is a page of the type `trace`, in `pages/answers/`, with its drawing.
+- **Commands are also files that begin with `#!`** in JavaScript and TypeScript. The contract's table says so now.
+- **A scan from before this phase** has no list of entry points. They are then looked for when asked, which takes a few seconds.
+- **Limits**: a call on an object that is passed in (`this.service.save()`, `tx.doc()`) is never followed: nobody can tell from the code alone what it is. Dependency injection therefore ends most traces of NestJS and ASP.NET at the service. A router's prefix in another file (`app.use("/api", router)`, `include_router(prefix=…)`) is not added to the path. An event is not joined to the code that sends it. Listeners such as `on("error")` are listed too, and can be many.
+
+- **Without an answer from the model, or without a model**, `trace` shows the calls that KILN found, down to the fourth, and says why there is no more.
+
+#### Three traces with a real model (T048)
+
+gemma4:12b on this machine, this repository at commit `1611179`. Compared with the code by the author. This repository uses none of the web frameworks in the table and has no declared job, so each trace began at a line.
+
+| Start | Path | Where it ended | Time |
+|---|---|---|---|
+| The command `hotspots` | right: eight steps, seven calls found by KILN | in the database library, with the calls it did not follow | 135 s |
+| The web server's request handler | right: secret, check, route, handler. **Not told**: the three error replies (403, 404, 500) | at `handle(req, res)`, which only exists at run time: correct | 152 s |
+| The structure phase of a scan | right: commit, source, structure, facts. The event at the end is listed as not followed | at `run.commit`: correct | 107 s |
+
+- The first two were made with more code in the brief. The third ran out of time twice that way, and worked with less. The first two were not repeated with less.
+- Nothing wrong was *measured*. In a first round two *inferred* sentences were wrong about what a function is for (`at`, `assertBusyTimeout`).
+- The model thinks for 6,000 to 7,500 tokens before it answers. That is most of the time.
+- Traces that begin at a recognised request, job or event were tested with prepared repositories only.
+
 ### Faults found on the way, and fixed
 
 - The baseline ran `npm run test (node --test)`, text in brackets included. No shell accepts that, so **every npm test suite was reported as failing** (`cli/src/baseline-port.ts`).
@@ -136,3 +163,4 @@ What the session changed: the ranking of first places; a repeated read is refuse
 - `checkPageDrift` could not work in a space: it asked the copy for uncommitted work, and a bare repository has none. Found by T035.
 - A secret typed into a question would have become part of the kept page's file name. Found by T034.
 - An owner killed while it made its socket could leave one with mode 755, and every later owner refused it as unsafe. The kill test showed it once, under load. The socket now has mode 600 from the start.
+- The test *the runner works from any working directory* fails when the installed model is busy: it runs the lane's tests, one of which gives the real Ollama ten seconds. Shown by keeping the model busy. It passes alone. Not repaired here.

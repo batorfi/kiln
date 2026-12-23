@@ -1,6 +1,7 @@
 // Pass 2 — Structure (r30, BROWN-11, spec.md FR-021): the modules, what uses what, entry points, public interfaces, config/schema/migration
 // files, and third-party packages with their licences. No model, no network.
 // r43 T017 (FR-011, FR-013, research.md R3): six languages, modules by declared package or by folder, a file and a line for every dependency, and a list of what could not be told.
+import { findEntries, type Entry } from "./entries.ts";
 import { READERS, readerFor } from "./lang/index.ts";
 import { readManifests, type Ecosystem, type Manifests, type Package } from "./lang/manifests.ts";
 import { folderOf, joined, nameOf, normal, under, type CodeIndex, type Definition, type FileFacts } from "./lang/reader.ts";
@@ -234,6 +235,8 @@ export interface Structure {
   structure: StructureResult;
   definitions: DefinitionFact[];
   imports: ImportFact[];
+  /** Where something enters the program. */
+  entries: Entry[];
 }
 export async function readStructure(source: Reader, entries: WalkEntry[]): Promise<Structure> {
   const all = entries.filter((e) => !e.isDir).map((e) => e.relPath);
@@ -337,6 +340,7 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
     },
     definitions: [...facts].flatMap(([file, f]) => f.definitions.map((d) => ({ ...d, file, module: owner(file)?.id ?? "" }))),
     imports,
+    entries: await findEntries({ files: known, facts, packages: manifests.packages, text: index.text }),
   };
 }
 export const runStructure = async (source: Reader, entries: WalkEntry[]): Promise<StructureResult> => (await readStructure(source, entries)).structure;

@@ -102,11 +102,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 **Goal**: A path through the code, with its gaps shown.
 **Independent test**: quickstart 3.
 
-- [ ] T044 [P] [US3] Tests, then `packages/scan/src/entries.ts` and the `entries` fact: the entry points of the contract's table for all six languages, each with its handler.
-- [ ] T045 [P] [US3] `packages/explore/tests/trace.test.ts`: a request, a job and an event with known paths; a call that cannot be resolved; a step that does not follow from the last; a name that matches several (FR-030 to FR-032).
-- [ ] T046 [US3] `packages/explore/src/trace.ts`: the session, checked steps, gaps, where it stopped and why, and the drawing made by KILN (FR-031 to FR-033, R10; depends on T039, T044).
-- [ ] T047 [US3] `packages/cli/src/explore-ask.ts`: `entries` and `trace`, and `keep` for a trace (depends on T042, T046).
-- [ ] T048 [US3] Three traces with a real local model, compared with the code by hand, in `notes.md`.
+- [X] T044 [P] [US3] Tests, then `packages/scan/src/entries.ts` and the `entries` fact: the entry points of the contract's table for all six languages, each with its handler.
+- [X] T045 [P] [US3] `packages/explore/tests/trace.test.ts`: a request, a job and an event with known paths; a call that cannot be resolved; a step that does not follow from the last; a name that matches several (FR-030 to FR-032).
+- [X] T046 [US3] `packages/explore/src/trace.ts`: the session, checked steps, gaps, where it stopped and why, and the drawing made by KILN (FR-031 to FR-033, R10; depends on T039, T044).
+- [X] T047 [US3] `packages/cli/src/explore-ask.ts`: `entries` and `trace`, and `keep` for a trace (depends on T042, T046).
+- [X] T048 [US3] Three traces with a real local model, compared with the code by hand, in `notes.md`.
 
 ## Phase 6: User Story 4 — Start a factory from what was learned (P2)
 

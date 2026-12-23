@@ -33,7 +33,7 @@ export const groupPage = (group: string): string => `maps/${pageName(group)}`;
 const label = (s: string): string => s.replace(/&/g, "&amp;").replace(/"/g, "#quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\r\n`]/g, " ");
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-interface Node { key: string; text: string; shape: "module" | "group" | "store" | "system" }
+interface Node { key: string; text: string; shape: "module" | "group" | "store" | "system" | /** Not a page: nothing opens. */ "step" }
 interface Edge { from: string; to: string; text?: string; dotted?: boolean }
 /** A flowchart. Ids are made here, so that no name in the code can break the drawing. */
 export function drawing(nodes: Node[], edges: Edge[]): string {
