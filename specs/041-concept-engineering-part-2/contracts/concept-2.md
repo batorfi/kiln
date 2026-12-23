@@ -1,0 +1,88 @@
+# Contract: what `kiln concept` and the front door gain
+
+The conventions of r59's [contract](../../039-concept-engineering-part-1/contracts/concept.md) apply. ● needs the factory running, because it uses a model.
+
+## Stage 1
+
+```text
+kiln concept pinned <feature>                             # its versions, newer ones, and what changed
+kiln concept adopt <feature> [<concept>...] --reason <text>   # without names: every newer version
+kiln concept as-is [--area <name>] [--from-space <space>] [--yes]   ●  # shows what it will read and send; then drafts
+kiln concept as-is --measured-only                        # no model
+kiln concept correct <name> <idea> --with <text>
+kiln concept start <name> --departs-from <as-is-name>
+kiln concept start <name> --experience                    # an experience concept
+kiln concept differences [--all]
+kiln concept resolve <difference> revise | propose | accept [--reason <text>]
+kiln concept compare <feature>                         ●  # again, by hand
+kiln roadmap proposals
+kiln roadmap proposal accept | decline <proposal>
+```
+
+- `accept` of a difference needs `--reason`. So does `adopt`.
+- `check` also lists requirements, waiting rows, features in progress and merged features that the change touches.
+- `list` shows *as it is* or *as it should be* for each page.
+- `as-is` on a draft that is open refuses, and names it. After an approval it proposes changes only.
+
+## The brief
+
+`evidence.conceptContext`, apart from `yardstick`:
+
+```json
+{
+  "note": "Background. The work is not measured against it.",
+  "concepts": [{ "id": "offline-capture", "version": 2, "view": "to-be", "status": "approved", "labels": "…", "sentence": "…" }],
+  "requirements": ["CAP-1"],
+  "newer": [{ "id": "offline-capture", "from": 2, "to": 3, "requirements": ["CAP-1"], "changed": "2 ideas changed, 1 added" }],
+  "pinned": true
+}
+```
+
+At the Roadmap gate, `evidence.concepts` gains `changed` and `marked: [{ "rowId": "…", "because": [{ "concept": "…", "version": 3 }] }]`.
+
+`evidence.judgeVerdict` gains `findings: [{ "text": "…", "basis": ["concept"], "restsOnlyOnBackground": true }]`, or `basisNamed: false`.
+
+## `submit-verdict`
+
+Gains, optional:
+
+```json
+"findings": [{ "text": "…", "basis": ["specification" | "design" | "constitution" | "charter" | "design-system" | "concept" | "other"] }]
+```
+
+A malformed list is dropped and the brief says so. The verdict counts all the same.
+
+## The comparison's reply
+
+```json
+{ "differences": [{ "idea": "offline-capture#i4", "source": 2, "quote": "words copied from the code", "why": "one sentence" }] }
+```
+
+| KILN does | Because |
+|---|---|
+| takes the concept's sentence from the page by its id | FR-031 |
+| finds the quotation at the commit, or drops the difference and counts it | FR-031 |
+| ignores any label, line number or resolution in the reply | FR-021, FR-032 |
+
+## Stage 2: routes
+
+All behind the front door's secret. Reads are GET. Writes are POST, need the secret in the header, and act as the bench's owner.
+
+| Route | For |
+|---|---|
+| `/concepts`, `/concepts/page`, `/concepts/versions`, `/concepts/trace` | set, page, versions, from idea to feature and back |
+| `/concepts/draft`, `/concepts/session` | the draft and conversation, for their author |
+| `/concepts/act` | one command of `kiln concept`, with its arguments and `read`: the digest of the draft it was made from |
+
+`/concepts/act` answers 409 with both texts when `read` is no longer the draft. It takes named commands only and never a command line.
+
+The concept-maker's reply gains the proposal `{"op": "picture", "kind": "system" | "flow" | "mockup" | "infographic", "section": "…", "source": "…", "sentence": "…"}`.
+
+## Stage 3
+
+```text
+kiln concept team share <name>... | --all [--yes]         # shows what goes, and refuses restricted content
+kiln concept team use | leave                             # which set this factory reads
+kiln concept team agree <proposal>
+kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model and where it runs first
+```
