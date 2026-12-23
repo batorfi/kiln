@@ -91,6 +91,40 @@ The comparison found two faults, both fixed: a Go variable named `importPath` wa
 
 **Checks after Phase 3**: 2,100 tests, run in four groups at once. Eight names failed that are not in the baseline. Six use the real local model and ran out of time beside the other groups; one counted the network allowlist (23, now 25); one was the test runner's own. All eight pass when run again, the model tests one file at a time. `npm run check`: only `record` fails, as before.
 
+### Phase 4, questions (T033 to T042)
+
+- **KILN looks for the first places itself**, by the question's words: definitions, lines, page and file names, and corrections. A small model gets them with the question. A place counts by how much of the question stands together in it, not by how often a word appears in the file.
+- **A new fact `imports`** says where each import leads. With it *A calls B* is confirmed only when the name can mean one thing. `list.of()` with an unknown `list` is not confirmed, and neither is a name given in an import with `as`.
+- **A wrong source number with a right quotation is accepted**: the citation is where the words are.
+- **A quotation needs two words or a whole line.** "total" would be found anywhere.
+- **A claim that rests on a correction is shown in the person's words**, not the model's. Corrections that share words with the question are shown first, whatever the model replies. A corrected statement is taken out of what a model reads.
+- **Corrections are files in the knowledge base** (`raw/corrections/`), not documents of the store. Every write of a scan page puts them back.
+- **An event calls a kept page `answer:<digest>`.** The page is named after its question, and no event may hold a question.
+- **A question takes its turn like ordinary work**, between two modules of a scan. A private session of r34 waits until nothing else is to be done.
+- **The explorer has one more scope, `history`**: commits by message and changed files. Authors are left out.
+- **The explorer may not have `read-web`**; the configuration check refuses it. In a space it runs on the space's one model. In a factory it would take the strongest, by its kind: nothing had to change in `config-roster.ts`.
+- **A model elsewhere that was allowed before questions existed** may not answer them until a person allows it again. The text that asks now says that questions leave too.
+- **Limits**: a statement can be *inferred* and wrong while its quotation is right. The start page's table still shows a module's old purpose after its page was corrected. Which questions rate people is recognised by words, in English only. Questions count towards the bench's daily figures, but its daily caps do not stop them.
+
+### First session with a real model (T043)
+
+gemma4:12b on this machine, a space of this repository at commit `1611179`. Each answer was compared with the code by the author of the questions, not by a second person.
+
+| Set | Right | Partly | Wrong | "I do not know", or no answer | The two without an answer |
+|---|---|---|---|---|---|
+| Twelve new questions, not used for tuning | 7 | 1 | 1 | 1 | both refused |
+| The first twelve, used for tuning, after the repairs | 8 | 1 | 0 | 1 | one refused; one said that the price is not given, and added a design estimate |
+
+- **The new set counts.** The first places were tuned on the other one. The new set ran before the last repairs (comment marks, quotations in pieces, more time) and was not asked again.
+- **The wrong one**: the size above which a file is not read as code. The answer was 64 MB, the limit for reading a file at all. The limit for code is 2 MB. The quotation was real, and the label was *inferred*.
+- **Partly right**: how a Go import finds its module (the match on the import's name is missing), and what happens to a confirmed plan (that a change is refused is missing).
+- **Wrongly "I do not know"**: a role without a tier. The model's answer was right, but it had left out the comment marks in its quotations. Such quotations are now found.
+- **Still without an answer**: "Which tools may the researcher role use?" The model does not finish its first reply in three minutes. In round 1 it did reply, with a wrong list that was shown as *not confirmed*.
+- **One of the first twelve was answered only when asked again**, after a researcher's reply was given 180 seconds and not 120.
+- No wrong statement was labelled *measured* or *confirmed*. An answer took 16 to 136 seconds in the new set.
+
+What the session changed: the ranking of first places; a repeated read is refused after two, and reading ends after ten rounds; JSON with escapes that JSON does not know is read; a quotation may leave out comment marks or have a gap marked with `...`; the role says that mock-ups and sample data prove nothing.
+
 ### Faults found on the way, and fixed
 
 - The baseline ran `npm run test (node --test)`, text in brackets included. No shell accepts that, so **every npm test suite was reported as failing** (`cli/src/baseline-port.ts`).
@@ -99,3 +133,6 @@ The comparison found two faults, both fixed: a Go variable named `importPath` wa
 - The profile page cited `HEAD` instead of a commit.
 - `kiln scan report` never looked at module pages for drift.
 - `kiln scan start, killed mid-run, ...` failed in the baseline because it waited a fixed 500 ms. It now waits for the task.
+- `checkPageDrift` could not work in a space: it asked the copy for uncommitted work, and a bare repository has none. Found by T035.
+- A secret typed into a question would have become part of the kept page's file name. Found by T034.
+- An owner killed while it made its socket could leave one with mode 755, and every later owner refused it as unsafe. The kill test showed it once, under load. The socket now has mode 600 from the start.

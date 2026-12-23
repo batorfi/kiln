@@ -126,3 +126,19 @@ test("r18 FR-031/research R6: a planner's resolved tier is whatever tiers.yaml s
     loadConfigRoster(fixture("kiln.config-valid"), roster); // restore a known-good cache for any test that runs after this one
   }
 });
+
+test("r43 T043: a researcher's reply gets the time of the strongest tier, whatever tier the role is given", () => {
+  const dir = mkdtempSync(join(tmpdir(), "k43r-"));
+  try {
+    cpSync(fixture("kiln.config-valid"), dir, { recursive: true });
+    cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/explorer.md", import.meta.url)), join(dir, "agents", "explorer.md"));
+    const tiers = readFileSync(join(dir, "tiers.yaml"), "utf8");
+    writeFileSync(join(dir, "tiers.yaml"), `${tiers.trimEnd()}\nexplorer: standard\n`);
+    loadConfigRoster(dir, roster);
+    assert.deepEqual([bindConversationRole("explorer", roster).tier, bindConversationRole("explorer", roster).timeoutMs], ["standard", 180_000]);
+    assert.equal(bindConversationRole("worker", roster).timeoutMs, 120_000);
+  } finally {
+    loadConfigRoster(fixture("kiln.config-valid"), roster);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -16,7 +16,7 @@ kiln explore entries [<space>] [<word>]                                  # what 
 kiln explore trace [<space>] <entry | file:line>                         ●
 kiln explore questions [<space>]                                         # your own
 kiln explore keep <question> [--as <page>]
-kiln explore correct <page> --replaces "text" --with "text"
+kiln explore correct [<space>] <page> --replaces "text" --with "text"
 kiln explore forget <question> | --all
 kiln explore model [<space>] [<id>] [--allow-remote]
 kiln explore remove <space> [--keep-knowledge <dir>] [--yes]

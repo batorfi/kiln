@@ -24,6 +24,8 @@ export interface SessionRun {
   model: string;
   brief: string;
   sources?: SourceReader;
+  /** A person is waiting for it: it takes its turn like ordinary work, and does not wait until everything else is done. */
+  waitedFor?: boolean;
   /** The conversation as the model should see it — older results shortened to fit its context. The full text stays in the private store. */
   shorten?(checkpoint: UnitCheckpoint): UnitCheckpoint;
 }
@@ -131,7 +133,7 @@ export function createBench(deps: BenchDeps): BenchModule {
               const use = await handler.prepare(session, progressAt(sessionId, n));
               if (!holds()) {
                 store.setState(sessionId, "waiting");
-                await sv.lane!.acquire(task.id, { model: use.model, background: true, signal, cause: `task:${task.id}` });
+                await sv.lane!.acquire(task.id, { model: use.model, ...(use.waitedFor ? {} : { background: true }), signal, cause: `task:${task.id}` });
               }
               session = store.setState(sessionId, "running");
               const usage: TurnUsage[] = [];

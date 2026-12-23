@@ -21,6 +21,7 @@ A repository is recognised by its resolved path and its first commit.
 |---|---|
 | `structure` | module: `id`, `name`, `root`, `declaredBy` (a file, or `folder`), `language`, `files`, `entryPoints`, `dependsOn[]` of `{module, evidence: {file, line}}`; `unresolved[]` of `{file, line, name, why}`; `notParsed` by language; `unreadable[]` of `{file, why}`; `leftOut[]` of `{path, why}` (data for tests, other people's code) |
 | `definitions` (new) | `{name, kind, file, line, endLine, module}` |
+| `imports` (new) | `{file, line, name, names[], files[], folders[]}`: where each import leads inside the repository |
 | `entries` (new) | `{kind: http, job, event or command, name, file, line, handler}` |
 | `repository` | `period` read; `bulkCommits` left out of pairs (more than 50 files) |
 | `complexity` (new) | file → `{value, lines}` |
@@ -46,7 +47,7 @@ A kept page's front matter: `type: answer` or `trace`, `commit`, `kept-by`, `kep
 |---|---|
 | `text` | the model's, or KILN's own sentence for a checked fact |
 | `label` | `measured` only for KILN's own; `from a person` only for a correction; else `inferred` |
-| `citations[]` | `{file, from, to, commit, digest}`, a commit, a page or a correction; lines computed by KILN |
+| `citations[]` | `{file, from, to, commit, digest}`, `{commit, subject}`, `{page, from, to}` or `{correction, page, by}`; lines computed by KILN |
 | `state` | `confirmed` or `not confirmed` |
 
 A **trace step** is a claim with `order`, `does` (handles, applies, reads, writes, sends, fails), `target`, and `gapBefore` with its reason.
@@ -66,8 +67,9 @@ Deleting a question also deletes its session, rounds and saved sources. A kept p
 | Document | Fields |
 |---|---|
 | `kiln.space` | name, commit scanned, scan task, model choice |
-| `kiln.correction` | `id`, `page`, `replaces`, `text`, `by`, `at` |
 | `kiln.baseline` | as today |
+
+A **correction** (`id`, `page`, `replaces`, `text`, `by`, `at`) is a file in the knowledge base, `raw/corrections/<id>.md`, and not a document of the store. So it goes with the knowledge when a space is removed or adopted, and the scan finds it without the store.
 
 A space's store holds no roadmap, feature or gate document. The task kinds for them are not registered there.
 
@@ -81,4 +83,4 @@ A space's store holds no roadmap, feature or gate document. The task kinds for t
 | `explore.corrected` | space | page, correction id, by |
 | `explore.adopted` | factory | space, commit, page count, digest, by |
 
-Scan, profile and baseline events stay as they are. No event holds a question, an answer or a correction's text. `codebase.profile-corrected` keeps its existing form, value included.
+Scan, profile and baseline events stay as they are. No event holds a question, an answer or a correction's text. A kept page is named after its question, so an event calls it `answer:<digest>`. `codebase.profile-corrected` keeps its existing form, value included.

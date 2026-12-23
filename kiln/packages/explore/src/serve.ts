@@ -14,7 +14,11 @@ import { readRawScanFact, writeScanPage } from "#scan/pages.ts";
 import { withSource } from "#scan/source.ts";
 import type { StructureResult } from "#scan/structure.ts";
 import { ALL_SCAN_PASS_NAMES, scanKind, type ScanResult } from "#scan/task.ts";
+import { createBench } from "#bench/session-task.ts";
+import { BenchStore } from "#bench/store.ts";
+import { exploreHandler } from "./ask.ts";
 import { ExploreError, bringUp, lookAt } from "./clone.ts";
+import { correct, keep } from "./keep.ts";
 import { forSpace, type SpaceModel } from "./model.ts";
 import { findSpace, updateSpace, type Home, type Space } from "./space.ts";
 
@@ -23,6 +27,9 @@ export interface SpaceDoc { name?: string; commit?: string; scanTask?: number; m
 export type SpaceCommand =
   | { do: "scan"; key: string; noModel?: boolean }
   | { do: "model"; key: string; id: string; locality: "local" | "private" | "remote" }
+  | { do: "ask" | "stop"; /** The private store knows what it is about. */ session: string }
+  | { do: "keep"; question: string; as?: string }
+  | { do: "correct"; page: string; replaces: string; text: string }
   | { do: "baseline"; key: string; commit: string; tests: NonNullable<BaselineDocData["tests"]> };
 export interface ScanStarted { task: number; commit: string; already: boolean; upToDate?: boolean }
 
@@ -30,6 +37,8 @@ export interface Session {
   space: Space;
   /** Does it here, or in the process that has the space open. */
   run(command: SpaceCommand): Promise<Json>;
+  /** The model in use, when this process has the space open with one. */
+  model?: string;
   /** The factory core, when this process has the space open. */
   factory?: Factory;
 }
@@ -40,6 +49,8 @@ export interface ServeOptions {
   hostDir?: string;
   /** Why no more may be spent, when a budget is used up. */
   budgetReached?: () => string | null;
+  /** For what is said to a person. */
+  modelId?: string;
 }
 
 const corrections = async (store: string): Promise<{ field: string; value: string; by: string }[]> =>
@@ -73,7 +84,7 @@ async function nothingNew(s: Space, commit: string, withModel: boolean): Promise
   return !withModel || written >= modules ? (last as unknown as TaskSummary) : undefined;
 }
 
-function commandsOf(space: () => Space, setSpace: (s: Space) => void, factory: () => Factory, model: SpaceModel | undefined): (c: SpaceCommand, by: string) => Promise<Json> {
+function commandsOf(space: () => Space, setSpace: (s: Space) => void, factory: () => Factory, model: SpaceModel | undefined, hostDir: string | undefined): (c: SpaceCommand, by: string) => Promise<Json> {
   const must = <T extends { status: string }>(r: T): Exclude<T, { status: "refused" }> => {
     if (r.status === "refused") throw new ExploreError(`it was refused: ${(r as unknown as { detail?: string; reason: string }).detail ?? (r as unknown as { reason: string }).reason}`);
     return r as Exclude<T, { status: "refused" }>;
@@ -109,6 +120,17 @@ function commandsOf(space: () => Space, setSpace: (s: Space) => void, factory: (
       }));
       return { model: c.id };
     }
+    if (c.do === "ask") {
+      if (!model) throw new ExploreError("the command that has this space open works without a model, so it cannot answer. Ask again when it has finished");
+      const r = await f.bench.start(c.session);
+      if ("refused" in r) throw new ExploreError(`the question could not be asked: ${r.detail}`);
+      return { started: true };
+    }
+    if (c.do === "stop") { await f.bench.cancel(c.session); return { stopped: true }; }
+    if (c.do === "keep" || c.do === "correct") {
+      if (hostDir === undefined) throw new ExploreError("the private store is not open here");
+      return (c.do === "keep" ? await keep(s, f, { ...c, hostDir, by }) : await correct(s, f, { ...c, by })) as unknown as Json;
+    }
     if (c.do === "baseline") {
       const count = (status: string): number => c.tests.filter((t) => t.status === status).length;
       must(await f.commands.run(c.key, "space.baseline", { commit: c.commit }, async (tx) => {
@@ -131,14 +153,18 @@ export async function hold(s: Space, o: ServeOptions): Promise<Holding> {
   const model = made && o.hostDir !== undefined ? forSpace(made, { hostDir: o.hostDir, factoryId, ...(o.budgetReached ? { budgetReached: o.budgetReached } : {}) }) : made;
   let space = s, factory: Factory | undefined;
   const busy = new Set<Promise<unknown>>();
-  const one = commandsOf(() => space, (next) => { space = next; session.space = next; }, () => factory!, model);
+  const one = commandsOf(() => space, (next) => { space = next; session.space = next; }, () => factory!, model, o.hostDir);
+  // Questions need a model. Without one, an interrupted question stays as it is until a command with a model comes.
+  const store = model && o.hostDir !== undefined ? new BenchStore(o.hostDir) : undefined;
+  const bench = store && createBench({ store, handlers: { explore: exploreHandler({ store, space: () => space, model: model!.id, context: model!.context ?? 8192 }) } });
   let last: Promise<unknown> = Promise.resolve(); // one command after another: two scans asked for at once are one
   const run = (c: SpaceCommand, by: string): Promise<Json> => { const p = last.then(() => one(c, by)); last = p.catch(() => {}); return p; };
-  const session: Session = { space, run: (c) => run(c, o.by) };
+  const session: Session = { space, ...(model ? { model: model.id } : {}), run: (c) => run(c, o.by) };
   try {
     factory = await openFactory({
       store: s.store, configDir: s.config, vaultPath: s.knowledge, factoryId,
-      tasks: (sv) => [...(model ? model.lane.kinds(sv) : []), scanKind(sv)],
+      tasks: (sv) => [...(model ? model.lane.kinds(sv) : []), ...(bench ? bench.kinds(sv) : []), scanKind(sv)],
+      ...(bench ? { bench: bench.port } : {}),
       ...(model ? { lane: model.lane.api, workers: model.workers, ...(model.policy ? { policy: model.policy } : {}) } : {}),
       space: { run: (c, by) => { const p = run(c as unknown as SpaceCommand, by); busy.add(p); const over = (): void => { busy.delete(p); }; p.then(over, over); return p; } },
     });
@@ -147,6 +173,7 @@ export async function hold(s: Space, o: ServeOptions): Promise<Holding> {
     session.factory = factory;
   } catch (e) {
     await factory?.close().catch(() => {});
+    store?.close();
     model?.close();
     throw e;
   }
@@ -156,6 +183,7 @@ export async function hold(s: Space, o: ServeOptions): Promise<Holding> {
       while (busy.size > 0) await Promise.allSettled([...busy]); // a command that another process sent is finished first
       await new Promise((r) => setTimeout(r, 0)); // and its answer sent
       await factory!.close();
+      store?.close();
       model?.close();
     },
   };

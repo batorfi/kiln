@@ -1,5 +1,6 @@
 // r34 T011 (data-model.md §1): who can read the private store, and the rules its tables keep.
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -125,3 +126,39 @@ test("one open draft of a concept at a time; a reply counts once; forgetting lea
   clock.at += 31 * 86_400_000;
   assert.equal(s.countSearch(2), true);
 }));
+
+// r43 T037 (data-model.md §5)
+test("a question about a space is private, keeps its answer, and is deleted with everything that was read for it", () => withStore((s) => {
+  const q = s.askExplore({ factoryId: "explore-shop", space: "x1", mode: "ask", text: "purple giraffe?", commit: "abc" });
+  assert.deepEqual([s.session(q.sessionId)!.kind, s.session(q.sessionId)!.question, q.answer, q.keptAs], ["explore", null, null, null]);
+  s.saveRound(q.sessionId, 0, done("{}"), [usage(5, 0.25)]);
+  s.addSource({ sessionId: q.sessionId, type: "code", ref: "code:a.js, lines 1-2", text: "purple giraffe" });
+  s.addRefusal(q.sessionId, "read-source x", "no");
+  s.setExploreAnswer(q.sessionId, "{}");
+  s.setExploreKept(q.sessionId, "pages/answers/a.md");
+  assert.deepEqual(s.exploreQuestions("x1").map((x) => [x.answer, x.keptAs]), [["{}", "pages/answers/a.md"]]);
+  assert.deepEqual(s.exploreQuestions("x2"), []);
+  s.forgetExplore(q.sessionId);
+  assert.deepEqual([s.exploreQuestions("x1"), s.session(q.sessionId), s.sources(q.sessionId), s.round(q.sessionId, 0), s.refusals(q.sessionId)], [[], undefined, [], undefined, []]);
+  assert.equal(s.spentToday().usd, 0.25, "what it cost stays counted");
+  const other = s.createSession({ kind: "research", factoryId: "a", question: "why?" });
+  s.forgetExplore(other.id);
+  assert.ok(s.session(other.id), "only questions about a space can be deleted this way");
+}));
+
+test("a store from before explore spaces opens and keeps what it has", () => {
+  const home = mkdtempSync(join(tmpdir(), "k43bench-"));
+  try {
+    const s = new BenchStore(home), { id } = s.createSession({ kind: "research", factoryId: "a", question: "why?" });
+    s.close();
+    const db = new DatabaseSync(join(home, "bench", "bench.db"));
+    db.exec("DROP TABLE explore_question");
+    db.close();
+    const again = new BenchStore(home);
+    assert.equal(again.session(id)!.question, "why?");
+    assert.equal(again.askExplore({ factoryId: "explore-x", space: "x", mode: "ask", text: "t", commit: "c" }).text, "t");
+    again.close();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

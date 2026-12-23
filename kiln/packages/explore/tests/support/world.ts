@@ -40,7 +40,7 @@ export const MAIN = fileURLToPath(new URL("../../../cli/src/main.ts", import.met
 export const at = (w: World): string[] => ["--host-dir", w.home.hostDir, "--config-dir", join(w.root, "no-config"), "--by", "ana"];
 
 /** A model that is played: `turn` gives its page for a module, or throws. The lane is a real single place. */
-export function played(turn: (module: string, input: TurnInput) => string, o: { sentTo?: string; id?: string } = {}): SpaceModel {
+export function played(turn: (module: string, input: TurnInput) => string, o: { sentTo?: string; id?: string; /** What the explorer replies: text, or anything that is sent as JSON. */ answer?: (input: TurnInput) => unknown } = {}): SpaceModel {
   let holder: unknown, asked: unknown[] = [];
   const queue: (() => void)[] = [];
   return {
@@ -56,6 +56,11 @@ export function played(turn: (module: string, input: TurnInput) => string, o: { 
     },
     workers: {
       runTurn: async (input) => {
+        if (input.role === "explorer") {
+          const said = await o.answer!(input);
+          input.onUsage?.({ requestedModel: input.model, servedModel: input.model, provider: "played", locality: o.sentTo ? "remote" : "local", tokens: { input: 10, output: 5 }, costUsd: 0, ms: 1 });
+          return { kind: "done", result: { label: "explorer", results: [typeof said === "string" ? said : JSON.stringify(said)] } };
+        }
         const module = /module: (\S+)/.exec(input.inputs[0]?.ref ?? "")?.[1] ?? "?";
         writeFileSync(join(input.workspace, "module.md"), turn(module, input));
         input.onUsage?.({ requestedModel: input.model, servedModel: input.model, provider: "played", locality: o.sentTo ? "remote" : "local", tokens: { input: 10, output: 5 }, costUsd: o.sentTo ? 0.5 : 0, ms: 1 });
@@ -64,3 +69,14 @@ export function played(turn: (module: string, input: TurnInput) => string, o: { 
     },
   };
 }
+
+/** The number of the text that has `part` in it, in what the explorer was given. */
+export const sourceWith = (input: TurnInput, part: string): number => Number(/^\[S(\d+)\]/.exec(input.brief.split(/(?=^\[S\d+\] )/m).find((t) => t.startsWith("[S") && t.includes(part)) ?? "")?.[1] ?? 0);
+export const PRICES: Files = {
+  "README.md": "# Shop\n\nTakes orders and says what they cost.\n",
+  "pyproject.toml": '[project]\nname = "shop"\n',
+  "src/orders/__init__.py": "",
+  "src/orders/price.py": '"""Prices."""\nLIMIT = 100\nRATE = 0.1\nAPI_TOKEN = "zebra-9f8e7d6c5b4a39281706f5e4d3c2b1a0"\n\n\ndef apply_discount(total):\n    """Ten percent off, above the limit."""\n    if total > LIMIT:\n        return total * (1 - RATE)\n    return total\n',
+  "src/orders/checkout.py": 'from orders.price import apply_discount\n\n\ndef checkout(lines):\n    total = sum(l.price for l in lines)\n    total = apply_discount(total)\n    return add_tax(total)\n\n\ndef add_tax(total):\n    return total * 1.2\n',
+  "src/orders/legacy.rb": "puts 1\n",
+};

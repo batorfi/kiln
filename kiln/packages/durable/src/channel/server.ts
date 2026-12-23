@@ -7,6 +7,7 @@ import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
 import { userInfo } from "node:os";
+import { isMainThread } from "node:worker_threads";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
 import { ChannelUnsafe, NO_GATES_HERE, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
@@ -187,7 +188,9 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(socketPath, () => resolve());
+    // r43: made with mode 600, not changed to it afterwards. Killed between the two, an owner left a socket that every later one refused as unsafe. The file is made within this call, so nothing else gets the mask.
+    const mask = isMainThread ? process.umask(0o177) : undefined;
+    try { server.listen(socketPath, () => resolve()); } finally { if (mask !== undefined) process.umask(mask); }
   });
   try {
     secureSocketFile(socketPath, uid);

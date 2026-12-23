@@ -142,7 +142,8 @@ export function bindConversationRole(role: string, roster: RoleRoster): { tier: 
   // would silently be `undefined` for one, breaking `withTierTimeout`'s own required-number contract. A custom
   // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
   // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
-  const timeoutMs = TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard;
+  // r43 T043: a researcher reads and weighs before it answers, whatever model it has been given. With `standard` a small model was cut off while it was still thinking.
+  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" ? TIER_TIMEOUTS.strongest : 0);
   return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 

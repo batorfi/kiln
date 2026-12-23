@@ -163,9 +163,10 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
       structure: async (task, run) => {
         const { repoPath, vaultPath } = task.input;
         const commit = await commitOf(task);
-        const { structure: result, definitions } = await withSource(repoPath, sourceOf(task.input, commit), (source) => readStructure(source, source.entries));
+        const { structure: result, definitions, imports } = await withSource(repoPath, sourceOf(task.input, commit), (source) => readStructure(source, source.entries));
         // First: a scan that stops between the two does the phase again, and `structure` is what the next phases wait for.
         await writeRawScanFact(vaultPath, commit, "definitions", JSON.stringify(definitions));
+        await writeRawScanFact(vaultPath, commit, "imports", JSON.stringify(imports));
         await writeRawScanFact(vaultPath, commit, "structure", JSON.stringify(result));
         await run.commit(async (tx) => {
           await appendEvent(tx, { type: "scan.pass-completed", subject: "scan", at: Date.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, data: { pass: "structure", pagesWritten: [] } });

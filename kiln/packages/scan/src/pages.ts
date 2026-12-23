@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { labelled } from "#knowledge/labels.ts";
 import { addRawSource, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
+import { alone, readCorrections, withCorrections } from "./corrections.ts";
 import { GitFailure } from "./git.ts";
 import { filesByFolder } from "./map.ts";
 import { withholdSecrets } from "./secrets.ts";
@@ -53,8 +54,9 @@ export function passageStands(p: Passage, text: string | null): boolean {
  * `page.citedCommit`, so by definition nothing has moved on yet. Never a caller-supplied field: `checkPageDrift`
  * below is the only thing that ever has reason to say otherwise, and it reads the frontmatter back rather than
  * trusting a flag `writeScanPage` itself could get stale the moment the repository's next commit lands. */
+export const passageLines = (passages: Passage[]): string => `drift-by: passages\npassages: ${JSON.stringify(passages.map((p) => `${p.digest} ${p.from}-${p.to} ${p.file}`))}\n`;
 function withFrontmatter(page: ScanPage): string {
-  const drift = page.drift === undefined ? "" : page.drift === "files" ? "drift-by: files\n" : `drift-by: passages\npassages: ${JSON.stringify(page.drift.passages.map((p) => `${p.digest} ${p.from}-${p.to} ${p.file}`))}\n`;
+  const drift = page.drift === undefined ? "" : page.drift === "files" ? "drift-by: files\n" : passageLines(page.drift.passages);
   return `---\ncommit: ${page.citedCommit}\nlabel: ${page.label}\ndrifted: false\n${drift}---\n\n${withholdSecrets(page.body).text}`;
 }
 
@@ -66,7 +68,7 @@ function withFrontmatter(page: ScanPage): string {
 export async function writeScanPage(vaultPath: string, page: ScanPage): Promise<void> {
   await ensureVault(vaultPath);
   await mkdir(dirname(join(vaultPath, page.relativePath)), { recursive: true });
-  await writeVaultFile(vaultPath, page.relativePath, labelled(withFrontmatter(page), "factory"));
+  await alone(vaultPath, async () => writeVaultFile(vaultPath, page.relativePath, withCorrections(labelled(withFrontmatter(page), "factory"), await readCorrections(vaultPath, page.relativePath))));
 }
 
 /** Writes one immutable raw fact under `raw/scan/<commit>/<slug>.md` (`vault.ts`'s own `addRawSource` already
@@ -122,6 +124,9 @@ export function buildModulePage(commit: string, module: ModuleStructure, prose: 
   return { relativePath: modulePagePath(moduleId(module)), citedCommit: commit, label: own ? "measured" : "inferred", body, drift: "files" };
 }
 
+/** Two commits are compared. The folder does not matter, and the copy in an explore space has none. */
+const NOT_ASKED = { changed: 0, untracked: 0 };
+
 export interface DriftStatus {
   drifted: boolean;
   asOfCommit: string;
@@ -151,7 +156,7 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
   try {
     if (by === "passages") {
       const passages = (JSON.parse(/^passages: (\[.*\])$/m.exec(front[1])?.[1] ?? "[]") as string[]).map((p) => /^(\S+) (\d+)-(\d+) ([\s\S]+)$/.exec(p)!);
-      return await withSource(repoPath, { commit: currentCommit }, async (now) => {
+      return await withSource(repoPath, { commit: currentCommit, uncommitted: NOT_ASKED }, async (now) => {
         for (const [, digest, from, to, file] of passages) if (!passageStands({ file, from: Number(from), to: Number(to), digest }, await now.text(file))) return status(`${file} no longer has the cited lines ${from}-${to}`);
         return status();
       });
@@ -160,7 +165,7 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
     const { modules } = JSON.parse(fact ?? '{"modules":[]}') as StructureResult;
     const module = modules.find((m) => modulePagePath(moduleId(m)) === relativePath);
     if (!module) return status("the scan it came from is not in this knowledge base");
-    const at = (commit: string): Promise<Map<string, string>> => withSource(repoPath, { commit }, async (s) => membersOf(module, modules, s.files));
+    const at = (commit: string): Promise<Map<string, string>> => withSource(repoPath, { commit, uncommitted: NOT_ASKED }, async (s) => membersOf(module, modules, s.files));
     const [before, now] = await Promise.all([at(asOfCommit), at(currentCommit)]);
     const changed = [...new Set([...before.keys(), ...now.keys()])].filter((p) => before.get(p) !== now.get(p));
     return status(changed.length === 0 ? undefined : `${changed.length} file(s) of the module changed, such as ${changed[0]}`);

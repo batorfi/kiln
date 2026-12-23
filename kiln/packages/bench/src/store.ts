@@ -9,7 +9,7 @@ import type { Part } from "#durable/concept/documents.ts";
 import type { Citation } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept";
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore";
 export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
@@ -66,6 +66,8 @@ export interface ConceptSuggestion {
   /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
 }
 export interface ConceptMessage { n: number; draftId: string; from: "person" | "concept-maker"; text: string; detail: { question?: { text: string; why: string }; open?: string[]; tooDeep?: string; notes?: string[] }; sessionId: string | null; at: number }
+/** r43 (data-model.md §5): a question about an explore space, and its checked answer. Its author's alone until they keep it. */
+export interface ExploreQuestion { sessionId: string; space: string; mode: "ask" | "trace"; text: string; commit: string; /** JSON, written when it has been checked. */ answer: string | null; keptAs: string | null; askedAt: number }
 export interface RoundRow { turn: TurnResult; usage: TurnUsage[] }
 
 export class BenchStoreError extends Error { override name = "BenchStoreError"; }
@@ -96,6 +98,7 @@ CREATE TABLE IF NOT EXISTS concept_suggestion (draftId TEXT NOT NULL REFERENCES 
 CREATE TABLE IF NOT EXISTS concept_message (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, "from" TEXT NOT NULL, text TEXT NOT NULL, detail TEXT NOT NULL, sessionId TEXT, at INTEGER NOT NULL, PRIMARY KEY (draftId, n));
 CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES session(id), words TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS explore_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), space TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL, "commit" TEXT NOT NULL, answer TEXT, keptAs TEXT, askedAt INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 type Row = Record<string, unknown>;
@@ -157,6 +160,27 @@ export class BenchStore {
       this.#run("UPDATE session SET state = ?, endedAt = ?, stopCode = ?, errorDetail = ? WHERE id = ?", to, NEXT[to].length === 0 ? this.#now() : null, end.stopCode ?? null, end.errorDetail ?? null, id);
       return this.session(id)!;
     });
+  }
+
+  // ── questions about an explore space (r43) ──────────────────────────────────
+  askExplore(q: { factoryId: string; space: string; mode: "ask" | "trace"; text: string; commit: string }): ExploreQuestion {
+    return this.#tx(() => {
+      const s = this.createSession({ kind: "explore", factoryId: q.factoryId });
+      this.#run('INSERT INTO explore_question (sessionId, space, mode, text, "commit", askedAt) VALUES (?, ?, ?, ?, ?, ?)', s.id, q.space, q.mode, q.text, q.commit, this.#now());
+      return this.exploreQuestion(s.id)!;
+    });
+  }
+  exploreQuestion(sessionId: string): ExploreQuestion | undefined { return this.#get("SELECT * FROM explore_question WHERE sessionId = ?", sessionId) as unknown as ExploreQuestion | undefined; }
+  exploreQuestions(space: string): ExploreQuestion[] { return this.#all("SELECT * FROM explore_question WHERE space = ? ORDER BY askedAt, rowid", space) as unknown as ExploreQuestion[]; }
+  setExploreAnswer(sessionId: string, answer: string): void { this.#run("UPDATE explore_question SET answer = ? WHERE sessionId = ?", answer, sessionId); }
+  setExploreKept(sessionId: string, page: string): void { this.#run("UPDATE explore_question SET keptAs = ? WHERE sessionId = ?", page, sessionId); }
+  /** The question, its answer, every reply and everything that was read for it. What it cost stays counted. */
+  forgetExplore(sessionId: string): void {
+    this.#tx(() => {
+      for (const t of ["explore_question", "round", "source", "refusal"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, sessionId);
+      this.#run("DELETE FROM session WHERE id = ? AND kind = 'explore'", sessionId);
+    });
+    this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
 
   // ── plans ───────────────────────────────────────────────────────────────────

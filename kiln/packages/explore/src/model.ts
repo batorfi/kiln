@@ -13,6 +13,8 @@ export interface SpaceModel {
   lane: { api: LaneApi; kinds(s: Services): TaskKind<any, any, any>[] };
   workers: WorkersApi;
   policy?: PolicyApi;
+  /** How many tokens it takes at once. Default: 8,192. */
+  context?: number;
   /** Where it runs, when that is not this machine. */
   sentTo?: string;
   close(): void;

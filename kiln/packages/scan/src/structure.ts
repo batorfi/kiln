@@ -80,6 +80,8 @@ export interface StructureResult {
   testUses?: TestUse[];
 }
 export type DefinitionFact = Definition & { file: string; module: string };
+/** r43 T039: where one import leads inside this repository. With it, a call can be followed to its definition without a model. */
+export interface ImportFact { file: string; line: number; name: string; names?: string[]; files: string[]; folders: string[] }
 
 /** Longer files, and files with longer lines, were made by a program. Reading them as code would say nothing about this repository. */
 export const MAX_CODE = 2 * 1024 * 1024;
@@ -231,6 +233,7 @@ function namedEntries(p: Package, files: ReadonlySet<string>): string[] {
 export interface Structure {
   structure: StructureResult;
   definitions: DefinitionFact[];
+  imports: ImportFact[];
 }
 export async function readStructure(source: Reader, entries: WalkEntry[]): Promise<Structure> {
   const all = entries.filter((e) => !e.isDir).map((e) => e.relPath);
@@ -282,7 +285,7 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
   for (const m of found) for (const u of m.pkg?.uses ?? []) { const to = found.find((o) => o.pkg && o.root === u.path); if (to) { use(m.id, to.id, m.declaredBy, u.line); declared.set(m.id, (declared.get(m.id) ?? new Set()).add(to.id)); } }
   const reachable = (from: string): Set<string> => { const seen = new Set([from]); for (const id of seen) for (const d of declared.get(id) ?? []) seen.add(d); return seen; };
 
-  const unresolved: Unresolved[] = [], externalUses: ExternalUse[] = [], testUses: TestUse[] = [];
+  const imports: ImportFact[] = [], unresolved: Unresolved[] = [], externalUses: ExternalUse[] = [], testUses: TestUse[] = [];
   for (const reader of READERS) {
     const mine = [...facts].filter(([p]) => readerFor(p) === reader);
     if (mine.length === 0) continue;
@@ -293,6 +296,8 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
       const unknown = (line: number, name: string, why: string): void => { const k = `${line} ${name}`; if (!said.has(k)) { said.add(k); unresolved.push({ file, line, name, why }); } };
       for (const imp of f.imports) {
         const results = resolve(imp, file);
+        const toFiles = [...new Set(results.flatMap((r) => ("file" in r ? [r.file] : [])))], toFolders = [...new Set(results.flatMap((r) => ("folder" in r ? [r.folder] : [])))];
+        if (toFiles.length + toFolders.length > 0) imports.push({ file, line: imp.line, name: imp.name, ...(imp.names ? { names: imp.names } : {}), files: toFiles, folders: toFolders });
         const targets = (r: (typeof results)[number]): string | undefined => ("file" in r ? owner(r.file)?.id : "folder" in r ? owner(r.folder)?.id : undefined);
         for (const r of results) {
           if ("unresolved" in r) unknown(imp.line, imp.name, r.unresolved);
@@ -331,6 +336,7 @@ export async function readStructure(source: Reader, entries: WalkEntry[]): Promi
       thirdPartyDependencies: await withLicences(source, manifests), unresolved, notParsed, unreadable, leftOut: [...leftOut].map(([path, why]) => ({ path, why })), externalUses, services, testUses,
     },
     definitions: [...facts].flatMap(([file, f]) => f.definitions.map((d) => ({ ...d, file, module: owner(file)?.id ?? "" }))),
+    imports,
   };
 }
 export const runStructure = async (source: Reader, entries: WalkEntry[]): Promise<StructureResult> => (await readStructure(source, entries)).structure;

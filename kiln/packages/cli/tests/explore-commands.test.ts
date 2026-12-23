@@ -72,7 +72,8 @@ test("a model elsewhere is used only after --allow-remote, which first shows wha
   const space = join(w.home.home, "shop"), allowed = async (): Promise<unknown[]> => (await showRecord(join(space, "store"))).filter((e) => e.type === "explore.model-allowed").map((e) => [e.actor, e.data]);
   const asked = await explore(w, "model", "far-model");
   assert.equal(asked.code, 1);
-  assert.match(asked.out, /what     the text of that module's files/);
+  assert.match(asked.out, /what     when a scan describes a module, the text of that module's files[^\n]*\n +when you ask a question, the question, and the parts of the code/);
+  assert.deepEqual(readConfig(join(space, "config")).tiers.explorer, "standard");
   assert.match(asked.out, /to whom  far; by its own terms: it does not train on what it receives, keeps it for 30 days, in eu/);
   assert.deepEqual(await allowed(), []);
   assert.equal(readConfig(join(space, "config")).factories.get("explore-shop")?.profile, "local-only");
@@ -106,11 +107,12 @@ async function pretendOllama(use: (port: number, seen: { loaded: Set<string>; te
       if (req.url === "/api/generate") { if (body.keep_alive === 0) seen.loaded.delete(body.model); else seen.loaded.add(body.model); return send({ done: true }); }
       const messages = body.messages as { role: string; content: unknown }[], tools = (body.tools ?? []) as { function: { name: string } }[];
       const module = /module: ([\w.-]+)/.exec(JSON.stringify(messages))?.[1] ?? "?", write = tools.some((t) => t.function.name === "write-file");
-      if (write) seen.texts.push(JSON.stringify(messages));
+      if (write || /Question: /.test(JSON.stringify(messages))) seen.texts.push(JSON.stringify(messages));
+      const asked = messages.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n"), place = /\[S(\d+)\] code:packages\/orders\/index\.js/.exec(asked)?.[1];
       const call = tools.length > 0 && !messages.some((m) => m.role === "tool");
       const message = call
         ? { role: "assistant", content: null, tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: write ? "write-file" : tools[0].function.name, arguments: JSON.stringify(write ? { path: "module.md", content: `# ${module}\n\nWritten by a model about ${module}.\n` } : {}) } }] }
-        : { role: "assistant", content: JSON.stringify({ operation: "understand", module, pageWritten: "module.md", openQuestions: [] }) };
+        : { role: "assistant", content: /Question: /.test(asked) ? JSON.stringify({ answer: "It adds up the prices.", claims: [{ text: "Each line counts its price times its count.", source: Number(place), quote: "sum += price(l.name) * l.count;" }, { text: "It rounds.", source: 1, quote: "Math.round(sum)" }, { fact: { kind: "calls", from: "total", to: "price" } }], unknown: ["the currency"] }) : JSON.stringify({ operation: "understand", module, pageWritten: "module.md", openQuestions: [] }) };
       const finish = call ? "tool_calls" : "stop", usage = { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 }, base = { id: "x", created: 1, model: body.model };
       if (!body.stream) return send({ ...base, object: "chat.completion", choices: [{ index: 0, message, finish_reason: finish }], usage });
       res.setHeader("content-type", "text/event-stream");
@@ -138,4 +140,26 @@ test("a model on this machine is checked, writes the pages, is counted, and is o
   assert.deepEqual([...seen.loaded], []);
   assert.ok(seen.texts.length > 0 && seen.texts.every((t) => !t.includes("hunter2")), "a secret in the code is not sent to a model either");
   assert.match(readFileSync(join(w.home.hostDir, "events.jsonl"), "utf8"), /"factory":"explore-shop","row":"explore"/);
+
+  // A question, with the same model.
+  seen.texts.length = 0;
+  const q = await explore(w, "ask", "How is the total of an order worked out?");
+  assert.equal(q.code, 0, q.err + q.out);
+  assert.match(q.out, /It adds up the prices\.\n\n  inferred  Each line counts its price times its count\.\n            packages\/orders\/index\.js:6\n  measured  total, in packages\/orders\/index\.js, calls price, defined at packages\/prices\/index\.js:1\.\n            packages\/orders\/index\.js:6\n\n  not confirmed  It rounds\.   \(the quoted text was not found\)/);
+  assert.match(q.out, /Not found: the currency\.\n.*for you to judge\.\nCommit [0-9a-f]{8}\. Private to you: kiln explore keep q-[0-9a-f]{6}/);
+  assert.ok(seen.texts.length > 0 && seen.texts.every((t) => !t.includes("hunter2")));
+  const [mine] = await json(w, "questions"), at_ = mine.claims[0].citations[0];
+  assert.deepEqual(at_, { file: "packages/orders/index.js", from: 6, to: 6, commit: at_.commit });
+  assert.match((await explore(w, "questions")).out, /How is the total of an order worked out\?\n +\d{4}-\d\d-\d\d, answered/);
+  const k = await json(w, "keep", mine.question, "--as", "Order total");
+  assert.ok(existsSync(k.path) && k.path.endsWith("pages/answers/Order total.md"));
+  const c = await explore(w, "correct", "Order total", "--replaces", "It adds up the prices.", "--with", "It adds up prices and tax.");
+  assert.match(c.out, /Corrected, as said by ana\./, c.err);
+  assert.match(readFileSync(k.path, "utf8"), /\*\*It adds up prices and tax\.\*\* \[from a person\]/);
+  assert.match((await explore(w, "ask", "Who is the worst developer?")).err, /does not rate or compare people/);
+  assert.match((await explore(w, "remove", "shop")).out, /Your 1 private question about it stays in your own store/);
+  assert.match((await explore(w, "forget", mine.question)).out, /Deleted: the question.*The page that was kept stays/);
+  assert.deepEqual(await json(w, "questions"), []);
+  for (const wrong of [["ask"], ["ask", "shop"], ["keep"], ["correct", "x"], ["forget"], ["forget", "q-1234", "--all"]]) assert.equal((await explore(w, ...wrong)).code, 2, wrong.join(" "));
+  assert.deepEqual([...seen.loaded], []);
 })));

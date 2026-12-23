@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, rmSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { flows } from "#contracts/flow/index.ts";
+import { EXPLORER } from "#explore/ask.ts";
 import { ExploreError } from "#explore/clone.ts";
 import type { SpaceModel } from "#explore/model.ts";
 import { factoryIdOf } from "#explore/serve.ts";
@@ -12,12 +13,14 @@ import { checkConfig } from "#record/config/check.ts";
 import { localityOf, modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import { readConfig, writeFactoryFile, writeModelsFile, writeProviderFile, writeTiersFile, type DataHandling, type ModelEntry, type ParsedConfig, type ProviderFile } from "#record/config/read.ts";
 import { spendForHost } from "#server/health/pause-rules.ts";
-import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE, EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { measureMachine } from "#server/setup/machine.ts";
 import { checkModel, installedModelDigest, listInstalledModels, recommendModels } from "#server/setup/models.ts";
 import { createRealWorkers } from "./real-workers.ts";
 
 const ROLE = "codebase-understanding", TIER = "standard";
+/** What a model could take is not what Ollama gives it: it cuts longer texts without a word. So a model on this machine gets what is safe, and one elsewhere no more than makes sense. */
+const MOST_CONTEXT = { here: 8192, elsewhere: 32_768 };
 const OLLAMA = { type: "ollama", endpoint: "http://127.0.0.1:11434", residency: "managed-by-kiln", locality: "local" };
 
 const workshop = (configDir: string): ParsedConfig | null => { try { return readConfig(configDir); } catch { return null; } };
@@ -29,15 +32,16 @@ function write(s: Space, from: ParsedConfig | null, use?: { entry: ModelEntry; l
   rmSync(next, { recursive: true, force: true });
   mkdirSync(join(next, "agents"), { recursive: true, mode: 0o700 });
   writeFileSync(join(next, "agents", `${ROLE}.md`), CODEBASE_UNDERSTANDING_ROLE_TEMPLATE);
+  writeFileSync(join(next, "agents", `${EXPLORER}.md`), EXPLORER_ROLE_TEMPLATE);
   const providers = new Map<string, ProviderFile | typeof OLLAMA>([localProvider(from) ?? ["ollama-local", OLLAMA]]);
   const named = use ? (Array.isArray(use.entry.providers) ? use.entry.providers.map((p) => String((p as { name?: unknown }).name)) : [String(use.entry.provider)]) : [];
   for (const n of named) { const p = from?.providers.get(n) ?? providers.get(n); if (!p) throw new ExploreError(`the provider "${n}" is not in the workshop's configuration`); providers.set(n, p); }
   for (const [n, p] of providers) { const f = p as ProviderFile; writeProviderFile(next, n, { type: f.type, locality: f.locality, endpoint: f.endpoint, residency: f.residency, residencyBudgetBytes: f.residencyBudgetBytes, credentials: f.credentials, ...(f.dataHandling ? { dataHandling: f.dataHandling as DataHandling } : {}) }); }
-  writeTiersFile(next, { [ROLE]: TIER });
+  writeTiersFile(next, { [ROLE]: TIER, [EXPLORER]: TIER }); // a space has one model; in a factory the explorer would take the strongest
   if (use) writeModelsFile(next, [{ ...use.entry, tier: TIER }]);
   // Any piece of the repository can look like a specification or a design to the policy, so all four kinds are named. Lines that look like a secret are taken out.
   const away = use && use.locality !== "local";
-  writeFactoryFile(next, factoryIdOf(s), away ? { profile: "hybrid", egress: { rules: ["source", "spec", "design", "diff"].map((category) => ({ category, locality: use.locality, allow: true, redact: true, roles: [ROLE] })) } } : { profile: "local-only" });
+  writeFactoryFile(next, factoryIdOf(s), away ? { profile: "hybrid", egress: { rules: ["source", "spec", "design", "diff"].map((category) => ({ category, locality: use.locality, allow: true, redact: true, roles: [ROLE, EXPLORER] })) } } : { profile: "local-only" });
   if (use) {
     const checked = checkConfig(next, flows.v2.roster);
     if (!checked.ok) { rmSync(next, { recursive: true, force: true }); throw new ExploreError(`the model "${String(use.entry.id)}" cannot be used here: ${checked.failures.map((f) => f.detail).join("; ")}`); }
@@ -49,7 +53,12 @@ function write(s: Space, from: ParsedConfig | null, use?: { entry: ModelEntry; l
   rmSync(old, { recursive: true, force: true });
 }
 /** Settings without a model. Also after a kill between two renames. */
-export function ensureSettings(s: Space, configDir: string): void { if (!existsSync(join(s.config, "agents", `${ROLE}.md`))) write(s, workshop(configDir)); }
+export function ensureSettings(s: Space, configDir: string): void {
+  if (!existsSync(join(s.config, "agents", `${ROLE}.md`))) return write(s, workshop(configDir));
+  // A space from before questions: the role is added. What may leave the machine is not: a person allows that.
+  const role = join(s.config, "agents", `${EXPLORER}.md`);
+  if (!existsSync(role)) { writeTiersFile(s.config, { [ROLE]: TIER, [EXPLORER]: TIER }); writeFileSync(role, EXPLORER_ROLE_TEMPLATE); }
+}
 
 export interface InUse { id: string; locality: ProviderLocality; to?: string }
 const whereOf = (c: ParsedConfig, m: ModelEntry): string => {
@@ -103,7 +112,7 @@ export function modelFor(o: { configDir: string; hostDir: string; say: (text: st
     ensureSettings(s, o.configDir);
     if (!inUse(s)) {
       const installed = choices(o.configDir).installed;
-      if (installed.length === 0) { o.say("No model is installed on this machine, so the pages will hold only what KILN reads itself. With Ollama and a model installed, scan again to add descriptions."); return undefined; }
+      if (installed.length === 0) { o.say("No model is installed on this machine, so nothing is described or answered by one. With Ollama and a model installed, scan again to add descriptions, and ask."); return undefined; }
       const best = recommendModels(measureMachine({ localOnly: true }), installed);
       for (const id of [...new Set([best.standard, best.strongest, ...installed])].filter((m) => installed.includes(m)).slice(0, 3)) {
         o.say(`Checking the model ${id}, which is installed on this machine…`);
@@ -113,10 +122,11 @@ export function modelFor(o: { configDir: string; hostDir: string; say: (text: st
       }
     }
     const now = inUse(s);
-    if (!now) { o.say("No installed model can be used, so the pages will hold only what KILN reads itself."); return undefined; }
+    if (!now) { o.say("No installed model can be used, so nothing is described or answered by one."); return undefined; }
     o.say(now.to === undefined ? `Using ${now.id}, on this machine.` : `Using ${now.id}, as was allowed for this space. It runs at ${now.to}.`);
+    const window = [...(workshop(s.config)?.models.values() ?? [])].find((m) => String(m.id) === now.id)?.capabilities?.contextWindow;
     const real = createRealWorkers(s.config, { hostDir: o.hostDir, name: factoryIdOf(s), givesWay: true });
-    return { id: now.id, lane: real.lane, workers: real.workers, policy: real.policy, close: () => real.close(), ...(now.to === undefined ? {} : { sentTo: now.to }) };
+    return { id: now.id, lane: real.lane, workers: real.workers, policy: real.policy, close: () => real.close(), ...(typeof window === "number" ? { context: Math.min(window, now.to === undefined ? MOST_CONTEXT.here : MOST_CONTEXT.elsewhere) } : {}), ...(now.to === undefined ? {} : { sentTo: now.to }) };
   };
 }
 

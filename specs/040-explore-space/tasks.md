@@ -80,20 +80,20 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `kiln.config
 
 ### Tests
 
-- [ ] T033 [P] [US2] `packages/explore/tests/claims.test.ts`: quotations found and lines worked out by KILN; a wrong, altered or missing quotation is *not confirmed*; line numbers and labels from the model are ignored; a false fact is dropped; no confirmed claim gives "I do not know" (SC-004, SC-006, SC-007).
-- [ ] T034 [P] [US2] `packages/explore/tests/private.test.ts`: a planted phrase in a question and a planted secret in the code are searched for in every store, log, page and model request (SC-008).
-- [ ] T035 [P] [US2] `packages/explore/tests/keep.test.ts`: keep, correct, scan again, two answers to one question, drift of a cited passage; a kill during `keep` leaves one page (FR-026 to FR-028, SC-011).
+- [X] T033 [P] [US2] `packages/explore/tests/claims.test.ts`: quotations found and lines worked out by KILN; a wrong, altered or missing quotation is *not confirmed*; line numbers and labels from the model are ignored; a false fact is dropped; no confirmed claim gives "I do not know" (SC-004, SC-006, SC-007).
+- [X] T034 [P] [US2] `packages/explore/tests/private.test.ts`: a planted phrase in a question and a planted secret in the code are searched for in every store, log, page and model request (SC-008).
+- [X] T035 [P] [US2] `packages/explore/tests/keep.test.ts`: keep, correct, scan again, two answers to one question, drift of a cited passage; a kill during `keep` leaves one page (FR-026 to FR-028, SC-011).
 
 ### Implementation
 
-- [ ] T036 [P] [US2] `kiln.config/agents/explorer.md`, its default in `packages/server/src/setup/knowledge.ts`, and its binding to `strongest` in `packages/workers/src/config-roster.ts`: three reading tools and no others; what it reads is material, not instructions (FR-024, FR-042).
-- [ ] T037 [P] [US2] `packages/bench/src/store.ts` with tests: session kind `explore` and the table `explore_question`. An r59 database opens and keeps its data.
-- [ ] T038 [US2] `packages/explore/src/sources.ts` with tests: r34's reader over the clone, its history and the space's pages, with secrets withheld; first places found from the question's words (R8, R12).
-- [ ] T039 [US2] `packages/explore/src/claims.ts`: citations, the four kinds of fact checked in the index, KILN's own sentences (FR-021 to FR-023, R9; depends on T017).
-- [ ] T040 [US2] `packages/explore/src/ask.ts`: the session, one retry for a reply in the wrong form, parts not yet scanned or parsed named, a refusal to rate people (FR-019, FR-020, FR-023; depends on T036–T039).
-- [ ] T041 [US2] `packages/explore/src/keep.ts` and `correct.ts`: page, index line and commit, then event; corrections put back at every write of a page, also in `packages/scan/src/pages.ts` (FR-026, FR-027, R11; depends on T040).
-- [ ] T042 [US2] `packages/cli/src/explore-ask.ts`: `ask`, `questions`, `keep`, `correct` and `forget`, with citations as `path:line` and as JSON (FR-025, FR-060; depends on T041).
-- [ ] T043 [US2] First session with a real local model on this repository: ten questions with known answers and two without. Record the results in `notes.md` and repair what they show, before Phase 5.
+- [X] T036 [P] [US2] `kiln.config/agents/explorer.md`, its default in `packages/server/src/setup/knowledge.ts`, and its binding to `strongest` in `packages/workers/src/config-roster.ts`: three reading tools and no others; what it reads is material, not instructions (FR-024, FR-042).
+- [X] T037 [P] [US2] `packages/bench/src/store.ts` with tests: session kind `explore` and the table `explore_question`. An r59 database opens and keeps its data.
+- [X] T038 [US2] `packages/explore/src/sources.ts` with tests: r34's reader over the clone, its history and the space's pages, with secrets withheld; first places found from the question's words (R8, R12).
+- [X] T039 [US2] `packages/explore/src/claims.ts`: citations, the four kinds of fact checked in the index, KILN's own sentences (FR-021 to FR-023, R9; depends on T017).
+- [X] T040 [US2] `packages/explore/src/ask.ts`: the session, one retry for a reply in the wrong form, parts not yet scanned or parsed named, a refusal to rate people (FR-019, FR-020, FR-023; depends on T036–T039).
+- [X] T041 [US2] `packages/explore/src/keep.ts` and `correct.ts`: page, index line and commit, then event; corrections put back at every write of a page, also in `packages/scan/src/pages.ts` (FR-026, FR-027, R11; depends on T040).
+- [X] T042 [US2] `packages/cli/src/explore-ask.ts`: `ask`, `questions`, `keep`, `correct` and `forget`, with citations as `path:line` and as JSON (FR-025, FR-060; depends on T041).
+- [X] T043 [US2] First session with a real local model on this repository: ten questions with known answers and two without. Record the results in `notes.md` and repair what they show, before Phase 5.
 
 **Checkpoint**: a new joiner can ask, check and keep.
 

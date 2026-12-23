@@ -10,8 +10,8 @@ export const exploreEntries: CatalogEntry[] = [
   entry("explore.opened", obj({ space: nonEmpty, commit: nonEmpty, by: nonEmpty })),
   entry("explore.removed", obj({ space: nonEmpty, commit: nonEmpty, by: nonEmpty })),
   entry("explore.model-allowed", obj({ model: nonEmpty, locality: oneOfStr("local", "private", "remote"), by: nonEmpty })),
-  entry("explore.answer-kept", kept, false),
+  entry("explore.answer-kept", kept),
   entry("explore.trace-kept", kept, false),
-  entry("explore.corrected", obj({ page: nonEmpty, correctionId: nonEmpty, by: nonEmpty }), false),
+  entry("explore.corrected", obj({ page: nonEmpty, correctionId: nonEmpty, by: nonEmpty })),
   entry("explore.adopted", obj({ space: nonEmpty, commit: nonEmpty, pages: count, digest: nonEmpty, by: nonEmpty }), false),
 ];

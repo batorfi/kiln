@@ -15,6 +15,7 @@ import { planTests, runTests } from "#explore/tests.ts";
 import { GitFailure } from "#scan/git.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
+import { askedAbout, askIt, correctIt, forget, keepIt, questions } from "./explore-ask.ts";
 import { budgetOf, choices, choose, ensureSettings, inUse, modelFor } from "./explore-model.ts";
 
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
@@ -26,26 +27,32 @@ const USAGE = `usage: kiln explore open <repository> [--name <name>] [--exclude 
        kiln explore map [<space>] [<module>]
        kiln explore hotspots [<space>]
        kiln explore tests [<space>] [--setup <command>] [--env <NAME>]... [--yes]    shows the commands; with --yes, runs them
+       kiln explore ask [<space>] "<question>"    answers from the code, with each place checked. Only you see it, until you keep it
+       kiln explore questions [<space>]
+       kiln explore keep <question> [--as <page>]    makes the answer a page of the knowledge base
+       kiln explore correct [<space>] <page> --replaces "<text>" --with "<text>"
+       kiln explore forget <question> | --all
        kiln explore model [<space>] [<id>] [--allow-remote]
        kiln explore remove <space> [--keep-knowledge <folder>] [--yes]
        all: [--by <person>] [--home <folder>] [--host-dir <folder>] [--config-dir <folder>] [--json]`;
-const VALUES = ["name", "exclude", "setup", "env", "keep-knowledge", "by", "home", "host-dir", "config-dir"];
-const SWITCHES = ["json", "background", "no-model", "yes", "allow-remote"];
+const VALUES = ["name", "exclude", "setup", "env", "keep-knowledge", "as", "replaces", "with", "by", "home", "host-dir", "config-dir"];
+const SWITCHES = ["json", "background", "no-model", "yes", "allow-remote", "all"];
 /** Which options each command knows, and how many words. */
 const COMMANDS: Record<string, { words: number; options: string[] }> = {
   open: { words: 1, options: ["name", "exclude"] }, list: { words: 0, options: [] }, scan: { words: 1, options: ["background", "no-model"] }, status: { words: 1, options: [] }, map: { words: 2, options: [] },
-  hotspots: { words: 1, options: [] }, tests: { words: 1, options: ["setup", "env", "yes"] }, model: { words: 2, options: ["allow-remote"] }, remove: { words: 1, options: ["keep-knowledge", "yes"] },
+  hotspots: { words: 1, options: [] }, tests: { words: 1, options: ["setup", "env", "yes"] }, model: { words: 2, options: ["allow-remote"] },
+  ask: { words: 2, options: [] }, questions: { words: 1, options: [] }, keep: { words: 1, options: ["as"] }, correct: { words: 2, options: ["replaces", "with"] }, forget: { words: 1, options: ["all"] }, remove: { words: 1, options: ["keep-knowledge", "yes"] },
 };
 const COMMON = ["by", "home", "host-dir", "config-dir", "json"];
 
-class Usage extends Error { override name = "Usage"; }
-interface Desk { home: Home; hostDir: string; configDir: string; by: string; a: BenchArgs; say(text: string, data: unknown): void; tell(text: string): void }
+export class Usage extends Error { override name = "Usage"; }
+export interface Desk { home: Home; hostDir: string; configDir: string; by: string; a: BenchArgs; say(text: string, data: unknown): void; tell(text: string): void }
 
 const size = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`);
-const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const lasting = (ms: number): string => (ms < 90_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`);
 const place = (c: Citation): string => `${c.file}:${c.from === c.to ? c.from : `${c.from}-${c.to}`}`;
-const short = (commit: string): string => commit.slice(0, 8);
+export const short = (commit: string): string => commit.slice(0, 8);
 
 export async function exploreCommand(args: string[]): Promise<number> {
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
@@ -66,6 +73,11 @@ export async function exploreCommand(args: string[]): Promise<number> {
     if (sub === "map") return await map(d, words);
     if (sub === "hotspots") return await hot(d, words[0]);
     if (sub === "tests") return await tests(d, words[0]);
+    if (sub === "ask") return await askIt(d, words);
+    if (sub === "questions") return await questions(d, words[0]);
+    if (sub === "keep") return await keepIt(d, words[0]);
+    if (sub === "correct") return await correctIt(d, words);
+    if (sub === "forget") return await forget(d, words[0]);
     if (sub === "model") return await model(d, words);
     return await remove(d, words[0]);
   } catch (e) {
@@ -80,7 +92,7 @@ function ownerOf(configDir: string): string | undefined {
   try { const o = readWorkshopConfig(configDir)?.owner; return typeof o === "string" && o !== "" ? o : undefined; } catch { return undefined; }
 }
 /** The first word may be left out when there is one space: then it belongs to what follows it. */
-async function spaceAnd(d: Desk, words: string[]): Promise<{ s: Space; rest: string | undefined }> {
+export async function spaceAnd(d: Desk, words: string[]): Promise<{ s: Space; rest: string | undefined }> {
   if (words.length === 2) return { s: await findSpace(d.home, words[0]), rest: words[1] };
   if (words.length === 1 && !(await listSpaces(d.home)).some((s) => s.name === words[0])) return { s: await findSpace(d.home), rest: words[0] };
   return { s: await findSpace(d.home, words[0]), rest: undefined };
@@ -228,8 +240,9 @@ async function model(d: Desk, words: string[]): Promise<number> {
   }
   const pick = choose(s, d, id);
   if (pick.to !== undefined) {
-    const leaves = `"${id}" does not run on this machine. If it is allowed for "${s.name}", this leaves the machine when a scan describes a module:
-  what     the text of that module's files, and the first files of the modules it uses, from ${s.repository}
+    const leaves = `"${id}" does not run on this machine. If it is allowed for "${s.name}", this leaves the machine:
+  what     when a scan describes a module, the text of that module's files, and the first files of the modules it uses, from ${s.repository};
+           when you ask a question, the question, and the parts of the code, its history and its pages that are read for it
            lines in which KILN recognises a secret are taken out; it does not recognise every secret
   to whom  ${pick.to}`;
     if (!d.a.has("allow-remote")) { d.say(`${leaves}\n\nNothing has changed. To allow it, add --allow-remote.`, { space: s.name, allowed: false, model: id, locality: pick.locality, to: pick.to }); return 1; }
@@ -246,8 +259,9 @@ async function model(d: Desk, words: string[]): Promise<number> {
 async function remove(d: Desk, name: string | undefined): Promise<number> {
   if (name === undefined) throw new Usage("name the space to remove");
   const s = await findSpace(d.home, name), parts = await contentsOf(s), keep = d.a.one("keep-knowledge");
+  const asked = askedAbout(d, s), stay = asked === 0 ? "" : `\nYour ${count(asked, "private question")} about it ${asked === 1 ? "stays" : "stay"} in your own store. To delete them too: kiln explore forget --all, before or after.`;
   if (!d.a.has("yes")) {
-    d.say(`This deletes the space "${s.name}":\n${parts.map((p) => `  ${p.what}: ${p.path} (${size(p.bytes)})${keep !== undefined && p.path === s.knowledge ? `\n    first copied to ${resolve(keep)}` : ""}`).join("\n")}\n${s.repository} is not touched.\n\nNothing has been deleted. To delete it, add --yes.${keep === undefined ? " To keep the pages, add --keep-knowledge <folder>." : ""}`, { removed: false, space: s.name, parts });
+    d.say(`This deletes the space "${s.name}":\n${parts.map((p) => `  ${p.what}: ${p.path} (${size(p.bytes)})${keep !== undefined && p.path === s.knowledge ? `\n    first copied to ${resolve(keep)}` : ""}`).join("\n")}\n${s.repository} is not touched.${stay}\n\nNothing has been deleted. To delete it, add --yes.${keep === undefined ? " To keep the pages, add --keep-knowledge <folder>." : ""}`, { removed: false, space: s.name, parts });
     return 1;
   }
   await removeSpace(d.home, s, { by: d.by, ...(keep === undefined ? {} : { keepKnowledge: keep }) });
