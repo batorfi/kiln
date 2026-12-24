@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { join, sep, relative } from "node:path";
 import type { SourceReader } from "#durable/types.ts";
-import { pageIsRestricted } from "#knowledge/lint.ts";
+import { restrictedIn, type Restricted } from "#record/config/restricted.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
 import { git, gitOrNull } from "./local-commands.ts";
 import { bodyOf, type Notebook } from "./notebook.ts";
@@ -56,6 +56,9 @@ export function planFiles(d: Pick<SourceDeps, "repoPath" | "isExcluded">, plan: 
 export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent): SourceReader {
   const web = d.web ? makeWeb({ ...d.web, store: d.store }, sessionId, plan) : undefined;
   let files: Set<string> | undefined;
+  /** r56 (R1): a model that does not run on this machine is not given what is restricted, nor told its name. */
+  const elsewhere = plan.locality !== "local", closedIn = new Map<string, Promise<Restricted>>();
+  const isClosed = async (dir: string, file: string): Promise<boolean> => { let r = closedIn.get(dir); if (!r) closedIn.set(dir, (r = restrictedIn(dir))); return (await r).paths.has(`pages/${file.split(sep).join("/")}`); };
   const codeFiles = (): Set<string> => (files ??= new Set(planFiles(d, plan)));
   const vaultOf = (scope: "factory" | "workshop"): string => {
     const dir = d.vaults[scope];
@@ -68,13 +71,15 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
     const files = existsSync(dir) ? readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => relative(dir, join(e.parentPath, e.name))) : [];
     return new Map(files.map((f) => [f.split(sep).at(-1)!.slice(0, -3), f]));
   };
-  const names = (scope: Scope): string[] => {
+  const names = async (scope: Scope): Promise<string[]> => {
     if (scope === "code") {
       if (plan.codePaths.length === 0) throw new SourceError("code is not in the plan");
       return [...codeFiles()].map((p) => `code:${p}`);
     }
     if (scope === "notes") return plan.noteIds.map((n) => `note:${n}`);
-    return [...pagesOf(scope).keys()].map((n) => `${scope}:${n}`).sort();
+    const dir = vaultOf(scope), out: string[] = [];
+    for (const [n, file] of pagesOf(scope)) if (!elsewhere || !(await isClosed(dir, file))) out.push(`${scope}:${n}`);
+    return out.sort();
   };
   async function open(ref: string): Promise<Doc> {
     const at = ref.indexOf(":");
@@ -92,12 +97,14 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
       if (file === undefined) throw new SourceError(`there is no page ${ref}`);
       const path = realpathSync.native(join(dir, "pages", file));
       if (!path.startsWith(realpathSync.native(dir) + sep)) throw new SourceError(`${ref} leads outside the knowledge`);
-      const text = readFileSync(path, "utf8");
-      return { type: "page", text, restricted: await pageIsRestricted(dir, `pages/${file.split(sep).join("/")}`), about: [describePageLabels(readPageLabels(text)), (await d.standing?.(text)) ?? ""].filter(Boolean).join(" · ") };
+      const text = readFileSync(path, "utf8"), restricted = await isClosed(dir, file);
+      if (restricted && elsewhere) throw new SourceError(`${ref} is restricted: it stays on this machine, and this model runs elsewhere`);
+      return { type: "page", text, restricted, about: [describePageLabels(readPageLabels(text)), (await d.standing?.(text)) ?? ""].filter(Boolean).join(" · ") };
     }
     if (kind === "note") {
       if (!plan.noteIds.includes(name)) throw new SourceError(`${ref} is not attached to this question`);
       const { note, text } = d.notebook.read(name);
+      if (note.restricted && elsewhere) throw new SourceError(`${ref} holds restricted knowledge: it stays on this machine, and this model runs elsewhere`);
       checkNotes([note], "used in research"); // it may have been changed since the plan was confirmed
       const own = bodyOf(text);
       const body = note.attachment && own.trim() === "" ? d.notebook.attachmentText(note) : own;
@@ -113,7 +120,7 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
 
   const run = async (tool: string, a: Record<string, unknown>, signal: AbortSignal): Promise<string> => {
     if (tool === "list-sources") {
-      const found = names(a.scope as Scope).filter((n) => typeof a.prefix !== "string" || n.startsWith(a.prefix) || n.slice(n.indexOf(":") + 1).startsWith(a.prefix));
+      const found = (await names(a.scope as Scope)).filter((n) => typeof a.prefix !== "string" || n.startsWith(a.prefix) || n.slice(n.indexOf(":") + 1).startsWith(a.prefix));
       if (found.length === 0) return `nothing here${a.prefix ? " begins with that" : ""}`;
       return found.slice(0, LIST_MAX).join("\n") + (found.length > LIST_MAX ? `\n… and ${found.length - LIST_MAX} more: use a prefix or search-sources` : "");
     }
@@ -129,7 +136,7 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
         }
       };
       if (a.scope === "code") {
-        names("code");
+        await names("code");
         // git finds the lines; only names of the plan are kept
         const out = gitOrNull(d.repoPath, "grep", "-I", "-n", "-i", "-F", "-z", ...words.flatMap((w) => ["-e", w]), plan.commit!) ?? "";
         for (const m of out.matchAll(/^([^\0\n]+)\0(\d+)[\0:](.*)$/gm)) {
@@ -137,7 +144,7 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
           const n = words.filter((w) => m[3].toLowerCase().includes(w)).length;
           if (codeFiles().has(path)) hits.push({ n, line: `code:${path} line ${m[2]}: ${m[3].trim().slice(0, 160)}` });
         }
-      } else for (const ref of names(a.scope as Scope)) { try { look(ref, (await open(ref)).text); } catch { /* it cannot be read: read-source says why */ } }
+      } else for (const ref of await names(a.scope as Scope)) { try { look(ref, (await open(ref)).text); } catch { /* it cannot be read: read-source says why */ } }
       if (hits.length === 0) return "no line contains any of these words";
       hits.sort((x, y) => y.n - x.n);
       return `${hits.slice(0, HITS_MAX).map((h) => h.line).join("\n")}${hits.length > HITS_MAX ? `\n… and ${hits.length - HITS_MAX} more lines` : ""}\n(read-source a name before you cite it)`;

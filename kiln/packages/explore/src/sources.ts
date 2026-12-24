@@ -7,6 +7,7 @@ import type { SourceReader } from "#durable/types.ts";
 import { pages } from "#bench/sources.ts";
 import type { BenchStore, SourceRow } from "#bench/store.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
+import { restrictedIn, type Restricted } from "#record/config/restricted.ts";
 import { readCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
 import { git, GitFailure } from "#scan/git.ts";
 import { readRawScanFact } from "#scan/pages.ts";
@@ -58,9 +59,13 @@ export async function materialOf(s: CodePlace, commit: string): Promise<Material
     return t;
   };
   const folder = join(s.knowledge, "pages");
+  /** r56 (R1): the explorer reads code first, and may run elsewhere: a restricted page is never among its material. */
+  let closed: Promise<Restricted> | undefined, looked = 0;
   const pagesOf = async (): Promise<Map<string, string>> => {
     const found = existsSync(folder) ? await readdir(folder, { withFileTypes: true, recursive: true }) : [];
-    return new Map(found.filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => [e.name.slice(0, -3), `pages/${relative(folder, join(e.parentPath, e.name)).split(sep).join("/")}`]));
+    if (Date.now() - looked > 2000) [closed, looked] = [restrictedIn(s.knowledge), Date.now()]; // one question asks for many pages
+    const { paths } = await closed!;
+    return new Map(found.filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => [e.name.slice(0, -3), `pages/${relative(folder, join(e.parentPath, e.name)).split(sep).join("/")}`] as const).filter(([, p]) => !paths.has(p)));
   };
   const none = (e: unknown): string => { if (e instanceof GitFailure && e.reason.startsWith("Command failed")) return ""; throw e; }; // git says nothing and ends with 1: no line has the word
   return {

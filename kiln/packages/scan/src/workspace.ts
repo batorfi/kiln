@@ -8,6 +8,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readVaultFile } from "#knowledge/vault.ts";
+import { restrictedIn } from "#record/config/restricted.ts";
 import { withholdSecrets } from "./secrets.ts";
 import type { Source } from "./source.ts";
 import { dependencyIds, moduleId, type ModuleStructure, type StructureResult } from "./structure.ts";
@@ -33,7 +34,7 @@ export async function stageModuleWorkspace(source: Source, vaultPath: string, mo
     const entries = dep.entryPoints.length ? dep.entryPoints : dep.files.slice(0, 1);
     for (const relPath of entries) await stageFile(workspace, source, relPath);
     const depPage = await readVaultFile(vaultPath, `pages/codebase/modules/${depName}.md`);
-    if (depPage !== undefined) {
+    if (depPage !== undefined && !(await restrictedIn(vaultPath)).paths.has(`pages/codebase/modules/${depName}.md`)) { // r56 (R1): from here on nobody can tell where it came from
       const dest = join(workspace, ".knowledge", `${depName}.md`);
       await mkdir(dirname(dest), { recursive: true });
       await writeFile(dest, depPage, "utf8");

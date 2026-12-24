@@ -12,6 +12,7 @@ import { renderDifference, type DifferenceWords } from "#knowledge/concepts/diff
 import { parsePage } from "#knowledge/concepts/page.ts";
 import { versionText } from "#knowledge/concepts/set.ts";
 import { pageOfConcept } from "#record/config/concept-paths.ts";
+import { restrictedIn } from "#record/config/restricted.ts";
 import { placeOf } from "#scan/claims-changed.ts";
 import { git } from "#scan/git.ts";
 import { passageOf } from "#scan/pages.ts";
@@ -37,10 +38,12 @@ const ODD_NAME = /[\x00-\x1f\x7f-\x9f\u2028\u2029<>`]/;
 const roomFor = (context: number): number => Math.floor(Math.min(context, MOST_CONTEXT) * CHARS * 0.5);
 
 /** FR-030: the current versions of the concepts that the feature serves, and what as-is pages say of a file it changed. The vision, the brief and the PRD say too much at once to be held against lines. */
-export async function conceptsFor(read: Snapshot, vault: string, pin: ConceptPinDocData, changed: ReadonlySet<string>): Promise<ComparedConcept[]> {
+export async function conceptsFor(read: Snapshot, vault: string, pin: ConceptPinDocData, changed: ReadonlySet<string>, elsewhere = false): Promise<ComparedConcept[]> {
+  const closed = elsewhere ? (await restrictedIn(vault)).paths : undefined; // r56 (R1): such a concept is not compared by a model elsewhere
   const linked = new Set((await readPrd(read, sourceOf(pin))).requirements.filter((r) => r.conceptId !== null && pin.serves?.includes(r.id)).map((r) => r.conceptId!)), out: ComparedConcept[] = [];
   for (const c of await readConcepts(read, sourceOf(pin))) {
     const v = inForce(c), asIs = c.view === "as-is";
+    if (closed?.has(pageOfConcept({ ...c, id: c.conceptId }))) continue;
     if (!v || ["vision", "brief", "prd"].includes(c.part) || (!asIs && !pin.behind?.includes(c.conceptId) && !linked.has(c.conceptId))) continue;
     const text = await versionText(vault, pageOfConcept({ ...c, id: c.conceptId }), v.commit).catch(() => null), page = text === null ? null : parsePage(text);
     if (!page) throw new Error(`version ${v.version} of "${c.conceptId}" could not be read from ${vault}`);
@@ -59,16 +62,16 @@ function grouped(all: ComparedConcept[], room: number): ComparedConcept[][] {
   return out;
 }
 
-export interface CompareDeps { store: BenchStore; factoryId: string; vault: string; code: { /** The repository. */ code: string; /** What a person left out when it was scanned; `.kilnignore` is read beside it. */ exclude(): Promise<string[]> }; read: Snapshot; /** Throws when there is none that may be used. */ model(): string; contextOf(model: string): number;
+export interface CompareDeps { store: BenchStore; factoryId: string; vault: string; code: { /** The repository. */ code: string; /** What a person left out when it was scanned; `.kilnignore` is read beside it. */ exclude(): Promise<string[]> }; read: Snapshot; /** Throws when there is none that may be used. */ model(): string; /** Its model does not run on this machine. */ elsewhere?(): boolean; contextOf(model: string): number;
   /** The record's side, in one commit. */ record(key: string, c: Compared, /** Null: none was asked. */ model: string | null): Promise<void>; write(unit: string, pages: { id: string; text: string }[]): Promise<void>; known(): Promise<Difference[]> }
 
 const materialAt = async (d: Pick<CompareDeps, "code" | "vault">, commit: string): Promise<Material> => materialOf({ code: d.code.code, exclude: await d.code.exclude(), knowledge: d.vault }, commit);
 /** What there is to compare. `unknown`: it cannot be told what the feature built. */
-export async function planComparison(d: Pick<CompareDeps, "code" | "vault" | "read">, feature: string, pin: ConceptPinDocData, context: number): Promise<ComparePlan | { unknown: string }> {
+export async function planComparison(d: Pick<CompareDeps, "code" | "vault" | "read" | "elsewhere">, feature: string, pin: ConceptPinDocData, context: number): Promise<ComparePlan | { unknown: string }> {
   const built = await builtBy(d.code.code, { admitted: pin.admittedHead ?? null, head: pin.merged?.head ?? null, base: pin.merged?.base ?? null }, (f) => !isTestFile(f) && !NO_CODE.test(f) && !ODD_NAME.test(f));
   if ("unknown" in built) return built;
   const commit = pin.merged!.head!, m = await materialAt(d, commit), changed = new Set([...built.files.map((f) => f.file), ...built.deleted]);
-  const concepts = await conceptsFor(d.read, d.vault, pin, changed), room = roomFor(context), groups = grouped(concepts, room * 0.4);
+  const concepts = await conceptsFor(d.read, d.vault, pin, changed, d.elsewhere?.()), room = roomFor(context), groups = grouped(concepts, room * 0.4);
   const most = Math.floor(room * 0.55), pieces: (Passage & { size: number })[] = [];
   for (const f of built.files) {
     if (!m.files.has(f.file)) continue;

@@ -267,7 +267,7 @@ export interface TurnInput {
    * (already unconditionally populated) here. */
   factoryId?: string;
   /** r60 (research.md R2): the part of the concept set this step is given, as text of at most `maxChars`. Asked for just before each request, so the words are never stored; bound by `unit.ts` to the versions the feature is pinned to. */
-  background?: (maxChars: number) => Promise<{ text: string; leftOut: string[] } | undefined>;
+  background?: (maxChars: number, elsewhere: boolean) => Promise<{ text: string; leftOut: string[] } | undefined>;
   /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
   brief?: string;
   /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
@@ -493,7 +493,7 @@ export interface PinnedPage { id: string; part: string; version: number; commit:
 export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Of an as-is page: claims whose code has changed since, in words. */ changed?: string; /** Why there is nothing to show. */ problem?: string }
 /** Reads approved versions of concept pages. Never throws: what cannot be read is named. */
 export interface ConceptsApi {
-  background(want: { pages: PinnedPage[]; requirements: string[] }, maxChars: number): Promise<{ text: string; leftOut: string[] }>;
+  background(want: { pages: PinnedPage[]; requirements: string[] }, maxChars: number, /** r56: the model does not run on this machine, so what is restricted is left out. */ elsewhere: boolean): Promise<{ text: string; leftOut: string[] }>;
   describe(pages: PinnedPage[]): Promise<ConceptText[]>;
   requirements(prd: PinnedPage, ids: string[]): Promise<{ id: string; priority: string; text: string }[]>;
   /** In numbers: "2 ideas changed, 1 added". */

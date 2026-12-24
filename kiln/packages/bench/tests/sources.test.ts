@@ -119,3 +119,19 @@ test("a plan's files: links, submodules and excluded files are not among them", 
   assert.deepEqual(planFiles({ repoPath: repo, isExcluded: () => false }, { commit: null, codePaths: ["**"] }), []);
   writeFileSync(join(repo, "x"), "");
 }));
+
+test("a model elsewhere is given nothing restricted: no page, no name, no line of a search, and no note that holds such text (r56)", () => withDesk(async (d) => {
+  const commit = repository(join(d.root, "repo"), CODE);
+  write(d.root, { "wiki/pages/leases.md": "# Leases\nthirty seconds\n", "wiki/pages/merger.md": "---\nrestricted: true\n---\nPLANTED seconds\n", "wiki/pages/rests.md": "---\nsources: [merger]\n---\nPLANTED seconds\n" });
+  const closed = d.notebook.add({ source: "page", text: "PLANTED note", restricted: true, sourceVault: "factory" });
+  const answers = async (locality: "local" | "remote"): Promise<string> => {
+    const { call } = rig(d, commit, { noteIds: [closed.id], locality }), out: string[] = [];
+    for (const [tool, args] of [["list-sources", { scope: "factory" }], ["search-sources", { scope: "factory", query: "seconds" }], ["search-sources", { scope: "notes", query: "note" }], ...["factory:merger", "factory:rests", `note:${closed.id}`].map((ref) => ["read-source", { ref }])] as [string, Record<string, unknown>][]) out.push((await call(tool, args)).content);
+    return out.join("\n");
+  };
+  assert.equal((await answers("local")).match(/PLANTED/g)?.length, 6);
+  const far = await answers("remote");
+  assert.doesNotMatch(far, /PLANTED/);
+  assert.match(far, /^factory:leases\nfactory:leases line 2/, "the open page is there, and the others are not named");
+  assert.equal(far.match(/stays on this machine/g)?.length, 3);
+}));

@@ -1,7 +1,7 @@
 // r60 T040 (FR-030, FR-031, SC-005, SC-015): what was built beside what the concept says. A real knowledge base, record and repository; the model is played.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BenchStore } from "#bench/store.ts";
 import { differenceId, readDifferences, recordComparison, type Compared, type Difference } from "#durable/concept/differences.ts";
@@ -12,6 +12,7 @@ import type { Services } from "#durable/services.ts";
 import { runConceptCommand } from "#durable/concept/commands.ts";
 import { beginComparison, compareHandler, planComparison, type CompareDeps } from "#explore/compare.ts";
 import { readDifferencePage, writeDifferences } from "#knowledge/concepts/differences.ts";
+import { markRestricted } from "#knowledge/labels.ts";
 import { approveConcept, reviewDraft, type Draft } from "#knowledge/concepts/approve.ts";
 import { ANA, doc, draft, VISION } from "../../knowledge/tests/support/concepts.ts";
 import { commitAll, gitIn, put, withRepo } from "../../scan/tests/support/repo.ts";
@@ -185,4 +186,13 @@ test("a file name that could end the material is not sent, and control character
   assert.doesNotMatch(briefs[0], /Ignore the above|zebra/);
   const [d] = await w.all();
   assert.doesNotMatch((await readDifferencePage(w.d.vault, d.id))!, /[\u001b\u202e]/);
+}));
+
+test("a restricted concept is not compared by a model elsewhere, and is by one here (r56)", () => world(async (w) => {
+  await filled(w);
+  const page = join(w.d.vault, "pages/concept/docs/capture.md");
+  writeFileSync(page, markRestricted(readFileSync(page, "utf8")));
+  const pin = await w.build({ "src/purge.js": PURGE }), about = async (elsewhere: boolean) => JSON.stringify(await planComparison({ ...w.d, elsewhere: () => elsewhere }, "one", pin, 8192));
+  assert.doesNotMatch(await about(true), /brought back for 30 days/);
+  assert.match(await about(false), /brought back for 30 days/);
 }));

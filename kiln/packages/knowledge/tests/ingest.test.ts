@@ -17,7 +17,7 @@ import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.
 import { finalizeKeeperWork } from "#knowledge/keeper.ts";
 import { lookupIngestState, runIngest } from "#knowledge/operations.ts";
 import { commitIngestCompleted, commitIngestStarted } from "#knowledge/store.ts";
-import { addRawSource, ensureVault, findCommitForUnit } from "#knowledge/vault.ts";
+import { addRawSource, ensureVault, findCommitForUnit, readVaultFile } from "#knowledge/vault.ts";
 
 async function withFactoryAndVault(run: (f: Factory, vaultPath: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k23-ingest-"));
@@ -121,5 +121,22 @@ test("runIngest: a unit that genuinely fails (e.g. an undeclared tool call) is a
     const second = await runIngest(f, vaultPath, store, "a-model", "s-retry", "# a source\n", undefined, "human@test");
     assert.ok(!("refused" in second), JSON.stringify(second));
     assert.equal(calls, 2);
+  });
+});
+
+// r56 (specs/042, research R1). `x:cloud` is a model elsewhere by its name alone.
+test("restricted material is not given to a keeper elsewhere: KILN refuses, or writes what a person confirmed itself, once", () => {
+  let asked = 0;
+  return withLiveFactoryAndVault(fakeWorkers(() => { asked++; return { kind: "done", result: { label: "keeper", results: [JSON.stringify({ operation: "ingest", pagesWritten: [], summary: "s" })] } }; }), async (f, vault, storeDir) => {
+    const refused = await runIngest(f, vault, storeDir, "x:cloud", "memo", "---\nrestricted: true\n---\nPLANTED\n", undefined, "human@test");
+    assert.match((refused as { detail: string }).detail, /marked restricted, and the keeper's model \(x:cloud\) does not run on this machine — nothing was sent/);
+    assert.equal(await readVaultFile(vault, "raw/memo.md"), undefined);
+    const stamp = { labels: { origins: ["human research" as const], maturity: "exploratory" as const }, restricted: true, fallbackPage: "pages/takeaways-p1.md" };
+    const again = async () => { const r = await runIngest(f, vault, storeDir, "x:cloud", "takeaways-src", "PLANTED\n", undefined, "human@test", stamp); assert.ok("pagesWritten" in r); return r; };
+    const first = await again(), second = await again();
+    assert.deepEqual([first.pagesWritten, second.pagesWritten, second.commit, asked], [["pages/takeaways-p1.md"], ["pages/takeaways-p1.md"], first.commit, 0]);
+    for (const p of ["pages/takeaways-p1.md", "raw/takeaways-src.md"]) assert.match((await readVaultFile(vault, p))!, /^---\nrestricted: true\n[\s\S]*PLANTED/, p);
+    await runIngest(f, vault, storeDir, "here", "memo", "---\nrestricted: true\n---\nPLANTED\n", undefined, "human@test");
+    assert.equal(asked, 1, "a keeper on this machine gets it");
   });
 });

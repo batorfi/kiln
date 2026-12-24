@@ -121,7 +121,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // actually forwarded from here.
                 factoryId: s.factoryId,
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
-                ...(background && s.concepts ? { background: async (maxChars: number) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars) } : {}),
+                ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
               });
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
               if (turn.kind !== "awaiting-approval") break;

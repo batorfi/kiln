@@ -3,6 +3,7 @@
 import { parseBlocks } from "#knowledge/concepts/blocks.ts";
 import { OUTLINE, sectionsOf } from "#knowledge/concepts/outline.ts";
 import { MAKER } from "#knowledge/concepts/page.ts";
+import { runsElsewhere } from "#workers/conversation.ts";
 import type { ModelChoice } from "../promote.ts";
 import { CHARS_PER_TOKEN, SHARE } from "../research.ts";
 import type { SessionHandler } from "../session-task.ts";
@@ -21,6 +22,13 @@ export interface ConceptDeps extends Author {
   contextOf(model: string): number;
   /** The rest of the set, and the names of other knowledge pages a link may use. */
   others(conceptId: string): Promise<{ concepts: OtherConcept[]; names: string[] }>;
+  /** r56 (R1): its approved page is restricted. */
+  restricted?(conceptId: string): Promise<boolean>;
+}
+/** Its name is what makes the session stop with `egress-blocked`. */
+class StaysHere extends Error { override name = "EgressBlockedError"; }
+export async function mayGo(restricted: ((id: string) => Promise<boolean>) | undefined, id: string, model: string): Promise<void> {
+  if (runsElsewhere(model) && (await restricted?.(id))) throw new StaysHere(`"${id}" is restricted, and ${model} does not run on this machine`);
 }
 export const turnOf = (s: Session): Turn & { draftId: string } => {
   if (s.question === null) throw new Error("this conversation was deleted");
@@ -103,6 +111,7 @@ export function conceptHandler(d: ConceptDeps): SessionHandler {
       const turn = turnOf(session);
       const { model } = d.model();
       const o = readDraft(d, turn.draftId);
+      await mayGo(d.restricted, o.draft.name, model);
       const { concepts } = await d.others(o.draft.name);
       const outlines = [o.draft.part, ...o.draft.also].map((p) => OUTLINE[p]);
       const outline = { title: outlines.map((x) => x.title.toLowerCase()).join(" and "), answers: outlines.map((x) => x.answers).join("; "), sections: sectionsOf([o.draft.part, ...o.draft.also]).map((x) => x.name) };
