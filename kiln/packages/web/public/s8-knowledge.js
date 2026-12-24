@@ -146,6 +146,13 @@
   function seeQuestions() {
     return get("/knowledge/questions").then(function (r) {
       var k = all.keeper, q = h("textarea", { rows: "3", maxlength: "2000", "data-key": "question", value: wanted }), boxes = all.bases.map(function (b) { return h("input", { type: "checkbox", checked: true, value: b.scope }); }), closed = (all.flags.find(function (f) { return f.flag === "restricted"; }) || { yes: 0 }).yes; wanted = "";
+      /** Only the list is built again while something is being answered: what is being typed beside it stays. */
+      var list = h("div"), open_ = function (qs) { return qs.filter(function (x) { return x.state === "running" || x.state === "waiting" || x.state === "planned"; }).length; }, was = "", ran = 0;
+      var show = function (qs) {
+        var now = JSON.stringify(qs), n = open_(qs);
+        if (now !== was) renew(list, [qs.length ? qs.map(function (x) { return h("div", { cls: "page-row" }, linkTo("/question/" + x.id, x.question.length > 140 ? x.question.slice(0, 140) + "…" : x.question, { "data-key": x.id }), h("p", { cls: "meta" }, x.filed ? ["Filed as ", linkTo(hrefOf({ scope: x.filed.scope, name: x.filed.page }), x.filed.page, { "data-key": "filed-" + x.id })] : STATE[x.state] + " · private")); }) : h("p", {}, "You have asked nothing yet.")]);
+        if (n < ran) say("A question has ended."); was = now; ran = n; if (n) again(look, 1500);
+      }, look = function () { get("/knowledge/questions").then(function (n) { show(n.questions); }, function () { again(look, 1500); }); };
       place([header([home()], "Ask", null, two()), tabs("/questions"), h("div", { cls: "wide" }, h("form", { cls: "card", "aria-label": "A question", on: { submit: function (e) {
         e.preventDefault(); var where = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
         if (!q.value.trim()) { say("Say what you want to know."); q.focus(); return; }
@@ -154,7 +161,8 @@
       } } }, field("Your question", q), h("fieldset", { cls: "field" }, h("legend", {}, "KILN reads"), all.bases.map(function (b, n) { return h("label", { cls: "tick" }, boxes[n], b.words); })),
       k.why ? standing("danger", "No model is set that could answer.", dot(k.why)) : h("div", { cls: "standing standing--info" }, h("p", {}, h("strong", {}, k.model + " answers, " + k.place + "."), k.where === "local" ? " Nothing leaves this machine." : " Your question and the pages it reads leave this machine." + (closed ? " " + many(closed, "restricted page") + (closed === 1 ? " does" : " do") + " not." : ""))),
       h("div", { cls: "row row--between" }, h("span", { cls: "side-note" }, "Only you see it until you file the answer."), h("button", { type: "submit", cls: "button button--primary", disabled: Boolean(k.why) }, "Ask"))),
-      card("Your questions", [r.questions.length ? r.questions.map(function (x) { return h("div", { cls: "page-row" }, linkTo("/question/" + x.id, x.question.length > 140 ? x.question.slice(0, 140) + "…" : x.question), h("p", { cls: "meta" }, x.filed ? ["Filed as ", linkTo(hrefOf({ scope: x.filed.scope, name: x.filed.page }), x.filed.page)] : STATE[x.state] + " · private")); }) : h("p", {}, "You have asked nothing yet."), note("Only you see these. Deleting one removes the question and its answer. A filed page stays.")]))]);
+      card("Your questions", [list, note("Only you see these. Deleting one removes the question and its answer. A filed page stays.")]))]);
+      show(r.questions);
     });
   }
   function seeQuestion(id, keep) {

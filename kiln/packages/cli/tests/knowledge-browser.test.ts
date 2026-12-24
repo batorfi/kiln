@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { captureItem, WorkshopStore, writeRawContent } from "#server/feed-store.ts";
 import { filesOf, git, said } from "./support/acts.ts";
 import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
-import { PAGES, SECRET, withWeb, type Web } from "./support/knowledge-web.ts";
+import { ANSWER, PAGES, SECRET, withWeb, type Web } from "./support/knowledge-web.ts";
 
 const none = CHROME ? false : "there is no Chrome on this machine";
 type Open = (at: string, ready?: string) => Promise<void>;
@@ -66,6 +66,15 @@ test("a Feed item is sent whole, a secret is refused with its line, and a restri
   await open("/add"); const sent = x.sent.length; await set(`area.value = "one\\npassword: ${"hunter2Zx".repeat(3)}"; name.value = "keys";`); await press("Add"); await p.until(has("Line 2 looks like a password")); assert.ok(!existsSync(join(x.wiki, "raw/keys.md")));
   await set(`area.value = "The supplier allows one an hour."; name.value = "supplier"; closed.checked = true;`); await press("Add"); await p.until(has("KILN will not send this")); await press("Keep it as a page"); await p.until("location.hash === '#factory/supplier' && " + has("Restricted.")); assert.equal(x.sent.length, sent); assert.deepEqual(p.errors.filter((e) => !/422|favicon/.test(e)), []);
 }, { remote: true }));
+
+// found by hand on 2026-12-24: the answer was there after five seconds, and the list still said "Being answered" after 200
+test("the list of questions says by itself when an answer has come, and leaves what is being typed alone", { skip: none }, () => {
+  let go = (): void => {}; const held = new Promise<void>((r) => { go = r; });
+  return screen(async (p, x, open) => {
+    const id = (await x.act("ask", { text: "How long is a lease?" })).body.done.id; await open("/questions", has("Being answered")); await p.run("document.querySelector('textarea').focus();"); await p.type("half a sent");
+    go(); await x.ended(id); await p.until(has("Answered")); assert.deepEqual(await p.run("return [document.activeElement.tagName, document.activeElement.value];"), ["TEXTAREA", "half a sent"]);
+  }, { answer: async () => { await held; return ANSWER; } });
+});
 
 const HARM = `<img src=x onerror="document.title='run'"> <script>document.title='run'</script> ![x](https://evil.example/a.png) [link](javascript:document.title='run') <iframe src="https://evil.example"></iframe>`;
 test("a harmful page, question or answer does nothing: no request leaves for another place, nothing is run, no markup comes about", { skip: none }, () => screen(async (p, x, open) => {

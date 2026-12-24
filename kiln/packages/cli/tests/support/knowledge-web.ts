@@ -18,7 +18,7 @@ export const PAGES: Record<string, string> = {
   "pages/concept/notes.md": "# Notes\n\nA note is kept.\n", "index.md": "# Index\n\n- [[leases]]\n- [[limits]]\n- [[price]]\n- [[notes]]\n",
 };
 export const ANSWER = JSON.stringify({ operation: "query", answer: "It lasts thirty seconds.", citedPages: ["factory:leases", "factory:made-up"] });
-export async function withWeb(run: (x: Web) => Promise<void>, o: { script?: Script; answer?: (i: TurnInput, n: number) => string; remote?: boolean; roster?: string; pages?: Record<string, string> } = {}): Promise<void> {
+export async function withWeb(run: (x: Web) => Promise<void>, o: { script?: Script; answer?: (i: TurnInput, n: number) => string | Promise<string>; remote?: boolean; roster?: string; pages?: Record<string, string> } = {}): Promise<void> {
   const asked: TurnInput[] = [];
   await withActs(async (r) => {
     put(r.wiki, o.pages ?? PAGES); await commitUnitWork(r.wiki, "u", ["pages", "index.md"], "pages");
@@ -32,5 +32,5 @@ export async function withWeb(run: (x: Web) => Promise<void>, o: { script?: Scri
       ended: async (id: string) => { for (const end = Date.now() + 15_000; ; await new Promise((w) => setTimeout(w, 25))) { const { body } = await x.get(`/knowledge/question?id=${id}`); if (!["planned", "waiting", "running"].includes(body.state)) return body; if (Date.now() > end) throw new Error(`timed out: ${JSON.stringify(body)}`); } },
     });
     try { await run(x); } finally { await s.stop(); }
-  }, { ...(o.remote ? { remote: true } : {}), ...(o.roster ? { roster: o.roster } : {}), script: (i, n) => { if (i.sources) { asked.push(i); return reply(i, [o.answer?.(i, asked.length) ?? ANSWER]); } return (o.script ?? keeper)(i, n); } });
+  }, { ...(o.remote ? { remote: true } : {}), ...(o.roster ? { roster: o.roster } : {}), script: async (i, n) => { if (i.sources) { asked.push(i); return reply(i, [(await o.answer?.(i, asked.length)) ?? ANSWER]); } return (o.script ?? keeper)(i, n); } });
 }
