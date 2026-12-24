@@ -48,3 +48,5 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **The search could begin inside a number**: `v143 MB` would have passed as 43 MB. Fixed, with a test.
 - It repeated the question under *what stays open*. A person has to correct that.
 - In this repository no tier is set for `notebook-keeper`, so it is the strongest, a cloud model. It gets no private material unless the person allows it, and a report is then made from the record alone.
+
+**Whole suite after phase 4**, at `5a6c03e`: 2,569 tests, 13 failures, the same ones as in the baseline.
