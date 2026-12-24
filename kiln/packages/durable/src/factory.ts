@@ -43,8 +43,7 @@ import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
-import { readWorkshopConfig } from "#record/config/read.ts";
-import { roleFor, rosterEntries } from "#record/config/roster.ts";
+import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
@@ -99,7 +98,7 @@ export interface WikiApi {
   lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
-  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
   maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): the ONE place a page ever crosses from a
@@ -276,7 +275,8 @@ export interface Factory {
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
-  wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
+  /** r56: `digest` is what the person was shown of it. */
+  wikiRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   /** r34: needs the Curator role, like every other edit. */
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -286,7 +286,7 @@ export interface Factory {
    * bound `Factory` methods, mirroring `wikiIngest`/`wikiLint`/`wikiRevert` exactly. */
   wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
-  wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
+  wikiWorkshopRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
   /** r53: the Feed's own two factory-needing destinations (see `FeedPort`); `null`/a refusal when no feed
    * port was injected (a factory without one). */
   feedSortPending(model: string | null, workspace: string): Promise<JSON | Refusal>;
@@ -353,15 +353,12 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
   // r39 (PPL-1, FR-010-015, research.md R4): the SAME `move.ts`/`delegation.ts`-own check, against the
   // Curator role, for the wiki's own real EDIT acts (`ingest` adds content, `revert` undoes it; r56: settling a
-  // finding too — `lint`/`findings` stay unchecked). A no-op when `workshop.yaml` does not
+  // finding and starting a check too — reading the findings stays unchecked). A no-op when `workshop.yaml` does not
   // exist yet, the SAME "absent degrades to never acting" discipline every other check here documents.
-  const wikiEditRefusal = (by: string): { refused: "not-authorized"; detail: string } | null => {
-    const workshop = readWorkshopConfig(services.configDir);
-    if (!workshop) return null;
-    const all = rosterEntries(workshop);
-    if (roleFor(all, by, "Curator")) return null;
-    const who = all.filter((e) => roleFor([e], e.person, "Curator")).map((e) => e.person.replace(/^human@/, "")); // r56 (FR-077): and who does
-    return { refused: "not-authorized", detail: `"${by}" does not hold the Curator role on this workshop's own roster${who.length > 0 ? `. These do: ${who.join(", ")}` : ""}` };
+  // r56 (FR-077, KNOW-4): one rule, also for the browser. It says who may, and everybody writes in the workshop's.
+  const wikiEditRefusal = (by: string, vault: "factory" | "workshop" = "factory"): { refused: "not-authorized"; detail: string } | null => {
+    const right = mayWriteKnowledge(services.configDir, vault, by);
+    return right.may ? null : { refused: "not-authorized", detail: sayRight(right) };
   };
   const feedPort = opts.feed;
   const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
@@ -410,38 +407,50 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       return wikiPort ? wikiPort.ingest(factory, vaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "factory", promotion) : Promise.resolve(noWikiPort);
     },
     wikiFile: (answer, by, vault) => {
-      const refusal = vault === "factory" ? wikiEditRefusal(by) : null; // KNOW-4: everybody writes in the workshop's
+      const refusal = wikiEditRefusal(by, vault);
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.file(factory, vault === "workshop" ? workshopVaultPath : vaultPath, answer, by, vault) : Promise.resolve(noWikiPort);
     },
-    wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort)),
+    wikiLint: (by) => {
+      const refusal = wikiEditRefusal(by, "factory");
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort);
+    },
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
     wikiResolveFinding: (findingId, resolvedBy) => {
       const refusal = wikiEditRefusal(resolvedBy);
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort);
     },
-    wikiRevert: (ingestUnit, by) => {
+    wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory", digest) : Promise.resolve(noWikiPort);
     },
     wikiMaturity: (page, to, checkedAgainst, by, vault) => {
-      const refusal = wikiEditRefusal(by);
+      const refusal = wikiEditRefusal(by, vault);
       if (refusal) return Promise.resolve(refusal);
       return wikiPort?.maturity ? wikiPort.maturity(factory, vault === "workshop" ? workshopVaultPath : vaultPath, page, to, checkedAgainst, by, vault) : Promise.resolve(noWikiPort);
     },
-    wikiProposeLearning: (learningId, by) => (wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort)),
+    wikiProposeLearning: (learningId, by) => {
+      const refusal = wikiEditRefusal(by, "workshop"); // it is the workshop's knowledge that gets a page
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.proposeLearning(factory, vaultPath, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, learningId, by) : Promise.resolve(noWikiPort);
+    },
     wikiWorkshopIngest: (sourceSlug, sourceContent, focus, by, promotion) => {
-      const refusal = wikiEditRefusal(by);
+      const refusal = wikiEditRefusal(by, "workshop");
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.ingest(factory, workshopVaultPath, opts.store, services.policy?.resolveModelFor("keeper") ?? null, sourceSlug, sourceContent, focus, by, "workshop", promotion) : Promise.resolve(noWikiPort);
     },
-    wikiWorkshopLint: (by) => (wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort)),
-    wikiWorkshopRevert: (ingestUnit, by) => {
-      const refusal = wikiEditRefusal(by);
+    wikiWorkshopLint: (by) => {
+      const refusal = wikiEditRefusal(by, "workshop");
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort);
+    },
+    wikiWorkshopRevert: (ingestUnit, by, digest) => {
+      const refusal = wikiEditRefusal(by, "workshop");
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest) : Promise.resolve(noWikiPort);
     },
     feedSortPending: (model, workspace) => (feedPort ? feedPort.sortPending(factory, model, workspace) : Promise.resolve(noFeedPort)),
     feedGateEvidence: (gateId, key, itemId, by) => attachFeedEvidence(services, gateId, key, itemId, by),

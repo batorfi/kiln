@@ -14,7 +14,7 @@
 import { arrayOf, contentPair, entry, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
-  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty }, ["unit", "source"])),
+  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document") }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
   entry("wiki.ingest-completed", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull }, ["unit", "pagesWritten"])),
   entry("wiki.page-edited", obj({ page: nonEmpty, by: nonEmpty, commit: nonEmpty }, ["page", "by", "commit"])),
   entry("wiki.reverted", obj({ ingest: nonEmpty, commit: nonEmpty }, ["ingest", "commit"])),

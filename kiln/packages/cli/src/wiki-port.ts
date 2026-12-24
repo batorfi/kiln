@@ -10,6 +10,8 @@ import { routeLabels } from "#knowledge/labels.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
+import { isMarkedRestricted } from "#record/config/restricted.ts";
+import { documentFault } from "#knowledge/document.ts";
 import { ORIGINS, type Origin } from "#record/config/page-labels.ts";
 import { notePromoted } from "#bench/events.ts";
 import { commitWorkshopUpdated } from "#knowledge/store.ts";
@@ -31,7 +33,10 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     const stamp = promotion && {
       labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/takeaways-${promotion.id}.md`,
     };
-    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest") }, vault); // the role was checked by name; the record needs an actor
+    // r56 (FR-063): what a person gives by name, from whichever surface. A promotion was looked at when it was confirmed
+    const fault = promotion ? null : documentFault(sourceSlug, sourceContent);
+    if (fault) return { refused: "invalid-move", detail: fault.detail };
+    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest"), document: true, ...(isMarkedRestricted(sourceContent) ? { restricted: true } : {}) }, vault); // the role was checked by name; the record needs an actor
     if (promotion && !("refused" in result)) await notePromoted(f.commands, promotion, vault, result.pagesWritten, by);
     // r24 (data-model.md §7): a workshop-vault ingest ALSO commits `wiki.workshop-updated` — the SAME single
     // event every workshop-vault op reports itself by, never a second, parallel "ingest completed" shape.
@@ -42,8 +47,8 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   lint: (f, vaultPath, model, by, vault) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
-  revert: async (f, vaultPath, ingestUnit, by, vault) => {
-    const result = await runRevert(f, vaultPath, ingestUnit, by);
+  revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {
+    const result = await runRevert(f, vaultPath, ingestUnit, by, digest);
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, ingestUnit, [], result.commit, by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },

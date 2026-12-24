@@ -1,4 +1,6 @@
 // r56 (FR-030 to FR-032, FR-035, research R4): an answer a person files as a page. KILN writes the page, not the model: it says what was asked, what was answered, which pages it was drawn from, which model wrote it and who filed it.
+import { readdir } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { createHash } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
 import type { FiledAnswer } from "#durable/types.ts";
@@ -35,6 +37,8 @@ export async function whyNotNamed(vault: string, scope: Scope, name: string, tex
   if (!NAME.test(name)) return `"${name.slice(0, 80)}" cannot be the name of a page: use small letters, digits and hyphens, at most 80`;
   if (["index", "log", "agents", "concept-map"].includes(name)) return `"${name}" is a name KILN uses itself`;
   const taken = (await listPages([{ scope, path: vault }])).find((e) => lastName(e.name).toLowerCase() === name);
+  // one file name in the whole knowledge base (its AGENTS.md): or a link to a source would open the page
+  if (!taken && (await readdir(join(vault, "raw"), { recursive: true }).catch(() => [] as string[])).some((p) => p.toLowerCase().endsWith(".md") && basename(p).toLowerCase() === `${name}.md`)) return `there is a source "${name}" already: choose another name`;
   return !taken || (text !== undefined && taken.path === `pages/${name}.md` && taken.text === text) ? null : `there is a page "${name}" already (${taken.path}), and filing never changes one: choose another name`;
 }
 

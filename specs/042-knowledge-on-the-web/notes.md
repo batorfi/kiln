@@ -45,6 +45,23 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **A finding had no kind, and did not say whose page it means.** The workshop's check writes into the same list, with the same paths, so a finding about the workshop's page showed at the factory's page of that name, also in a gate brief. New findings carry `kind` and `scope`. Older ones count as the factory's, and their kind is read from KILN's own words.
 - The second person who settles a finding is told who was first. For findings settled before this row the name is not known, and the message says "somebody".
 
+## Phases 6b to 6d: adding documents, writing pages, upkeep
+
+- **The code is in `cli/src/knowledge-acts.ts`**, not in `knowledge-service.ts`, which only reads. `knowledge-acts.ts` holds what changes something and runs beside the open factory. `wiki-commands.ts` did not have to change: the checks are in the factory and its wiki port, where terminal and screen meet.
+- **Who may write is one rule** (`record/src/config/knowledge-rights.ts`): Curators in the factory's knowledge, everybody in the workshop's (KNOW-4), nobody in the team's. Before, the workshop's needed a Curator for an ingest, a take-back and maturity, and a check needed no role at all. Proposing a learning writes in the workshop's, so everybody may.
+- **A Feed item arrived as one line about it** (T051). It now arrives whole. What cannot arrive (no text, a secret, no right, no running factory) is refused before or taken back, so the item is not shown as sent.
+- **`kiln wiki ingest` and the documents of `kiln init` are checked too**: no secret, at most 1 MB, plain text. A document refused there is written in its log.
+- **The same name in the two knowledge bases counted as one source**, so the second one could not be added. `wiki.ingest-started` now says whose it is, with the model and where it ran. Older events do not say it, and still count for both.
+- **Work is read from the record.** Only documents that a person gave are listed. Ingests from before this row are not. The reason of a failure that came before anything was recorded is known until the factory stops.
+- **After a restart** `KnowledgeActs.resume()` finishes what was begun. Nothing calls it yet: the server has to when it opens the factory (T038).
+- **Taking back** used `git revert`. On a conflict that stopped halfway and left the files in between, and two ingests after one another always meet in `index.md`. Now the result is worked out beside the files. In the two lists the ingest's own lines go. Any other conflict changes nothing and names the pages. A page whose maturity was changed since is such a conflict.
+- **A commit takes only the named files.** Before, whatever a person had staged in the knowledge base went into KILN's next commit.
+- **A page and a source may not share a name.** A test found that a new page, or a filed answer, could take a source's.
+- A document that is kept as a page because no model may read it leaves no source in `raw/`. The page is the document.
+- A new page is not put in `index.md`: a save is one commit of that page only (FR-068). It is found by searching, and flagged as linked from nowhere.
+- **Quickstart 4b by hand in the terminal**, gemma4:12b on this machine, a scratch knowledge base: a planted key refused with its line; the factory killed 12 s into an ingest, asked again, finished once in 57 s; a Feed item of three paragraphs whole in `raw/` after 94 s; the first ingest taken back, the second one kept. Two things about the model, not repaired: it named its page like the source (`harbour`), so a link by that name has two meanings, and it did not add its page to `index.md`, so the page is flagged as linked from nowhere.
+- **Safeguards taken out one at a time**: seventeen, fifteen caught. The other two (a link in place of a file or a folder) are second locks: the listing of pages already leaves links out, and that has a test.
+
 ## T026: the old and the new way, ten questions, a model on this machine
 
 gemma4:12b, 14 documents of `docs/concepts` as a scratch knowledge base. One run each. Nine questions have an answer in the pages, one has none.

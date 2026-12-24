@@ -32,9 +32,10 @@ import {
   commitWorkshopUpdated,
 } from "./store.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
-import { runsElsewhere } from "#workers/conversation.ts";
+import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
+import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
-import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -90,7 +91,7 @@ export type IngestLookup = { kind: "done" } | { kind: "resume"; unit: string } |
  *     but never re-write `raw/<slug>.md` (FR-011 again: the file is already there from the earlier attempt).
  *   - "fresh": no unit has ever started for this source; the ordinary first-time path.
  */
-export async function lookupIngestState(f: Factory, storeDir: string, source: string): Promise<IngestLookup> {
+export async function lookupIngestState(f: Factory, storeDir: string, source: string, scope: "factory" | "workshop" = "factory"): Promise<IngestLookup> {
   let lastUnit: string | null = null;
   let everCompleted = false;
   const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
@@ -98,8 +99,8 @@ export async function lookupIngestState(f: Factory, storeDir: string, source: st
   for (const e of all) if (e.type === "wiki.ingest-completed") completedUnits.add(String((e.data as { unit?: unknown }).unit ?? ""));
   for (const e of all) {
     if (e.type !== "wiki.ingest-started") continue;
-    const d = e.data as { unit?: unknown; source?: unknown };
-    if (String(d.source ?? "") !== source) continue;
+    const d = e.data as { unit?: unknown; source?: unknown; scope?: unknown };
+    if (String(d.source ?? "") !== source || (d.scope ?? scope) !== scope) continue; // r56: the same name in the other knowledge base is another source. Events from before do not say which
     lastUnit = String(d.unit ?? "");
     if (completedUnits.has(lastUnit)) everCompleted = true;
   }
@@ -115,10 +116,12 @@ export interface IngestExtras {
   /** Written by KILN, from the source itself, when the keeper names no page it wrote: what a person confirmed always reaches the vault. Asking again for a source that is done then
    * returns what it led to, instead of refusing — a promotion ended before it heard the answer asks again. */
   fallbackPage?: string;
+  /** r56 (FR-062, FR-065): a person gave it, by name. Other words under the same name are refused, and not left out without a word. */
+  document?: true;
 }
-async function earlierIngest(storeDir: string, source: string): Promise<IngestOutput & { commit: string | null; unit: string }> {
+async function earlierIngest(storeDir: string, source: string, scope: "factory" | "workshop"): Promise<IngestOutput & { commit: string | null; unit: string }> {
   const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
-  const units = all.filter((e) => e.type === "wiki.ingest-started" && (e.data as { source?: unknown }).source === source).map((e) => String((e.data as { unit?: unknown }).unit));
+  const units = all.filter((e) => e.type === "wiki.ingest-started" && (e.data as { source?: unknown }).source === source && ((e.data as { scope?: unknown }).scope ?? scope) === scope).map((e) => String((e.data as { unit?: unknown }).unit));
   const d = all.find((e) => e.type === "wiki.ingest-completed" && units.includes(String((e.data as { unit?: unknown }).unit)))!.data as { unit: string; pagesWritten: string[]; commit: string | null };
   return { operation: "ingest", pagesWritten: d.pagesWritten, summary: "", commit: d.commit, unit: d.unit };
 }
@@ -132,25 +135,29 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  const state = await lookupIngestState(f, storeDir, sourceSlug);
-  if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug);
+  const state = await lookupIngestState(f, storeDir, sourceSlug, scope), started = { scope, model, where: whereRuns(model), ...(stamp?.document ? { kind: "document" as const } : {}) };
+  if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug, scope);
   // r56 (R1): material that may not leave this machine is not given to a keeper elsewhere. What a person confirmed is then written as it is.
   const kept = runsElsewhere(model) && (stamp?.restricted === true || isMarkedRestricted(sourceContent));
   if (kept && !stamp?.fallbackPage) return refuse(`this source is marked restricted, and the keeper's model (${model}) does not run on this machine — nothing was sent. Give the keeper a model on this machine, or write the page by hand`);
   if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
+  if (stamp?.document) {
+    const there = await readVaultFile(vaultPath, `raw/${sourceSlug}.md`);
+    if (there !== undefined && (there !== sourceContent || (state.kind === "fresh" && (await committedVaultFile(vaultPath, `raw/${sourceSlug}.md`)) !== null))) return refuse(`there is a source "${sourceSlug}" already, and a source is never rewritten: choose another name`);
+  }
   let unitId: string;
   let created: TaskCreateOutcome | undefined;
   if (kept) {
     unitId = `kept-${sourceSlug}`;
     if ((await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) !== sourceContent) await addRawSource(vaultPath, sourceSlug, sourceContent);
-    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by, started);
     if (recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`);
   } else if (state.kind === "resume") {
     unitId = state.unit;
     created = { status: "created", id: Number(state.unit) };
   } else {
     // r34: confirmed material asked for again after a kill between these two steps — the very same text is already there
-    const there = state.kind === "fresh" && stamp?.fallbackPage !== undefined && (await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) === sourceContent;
+    const there = state.kind === "fresh" && (stamp?.fallbackPage !== undefined || stamp?.document) && (await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) === sourceContent;
     if (state.kind === "fresh" && !there) await addRawSource(vaultPath, sourceSlug, sourceContent);
     const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
     created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
@@ -159,7 +166,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
       return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
     }
     unitId = String((created as { id: number }).id);
-    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by, started);
     if (stamp?.fallbackPage && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
   const output: IngestOutput = created ? await awaitKeeperOutput<IngestOutput>(f, created) : { operation: "ingest", pagesWritten: [], summary: `ingest: ${sourceSlug}, written by KILN` };
@@ -249,13 +256,13 @@ export async function resolveFinding(f: Factory, findingId: string, resolvedBy: 
   return by === resolvedBy ? { status: "resolved" } : refuse(`${name(by)} has settled this finding already`);
 }
 
-export async function runRevert(f: Factory, vaultPath: string, ingestUnit: string, by: string): Promise<{ commit: string } | WikiRefusal> {
+/** r56 (FR-074): `digest` is what a person was shown of it; then only that is done. */
+export async function runRevert(f: Factory, vaultPath: string, ingestUnit: string, by: string, digest?: string): Promise<{ commit: string } | WikiRefusal> {
   await detectCuratorEdits(f.commands, vaultPath);
-  const original = await findCommitForUnit(vaultPath, ingestUnit);
-  if (!original) return refuse(`no vault commit is known for ingest unit ${ingestUnit}`);
-  const commit = await revertCommit(vaultPath, original);
-  await commitReverted(f.commands, ingestUnit, commit, by);
-  return { commit };
+  const done = await takeBack(vaultPath, ingestUnit, digest);
+  if ("why" in done) return refuse(done.why);
+  await commitReverted(f.commands, ingestUnit, done.commit, by);
+  return done;
 }
 
 /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4, FR-030-032, Clarification 1): `kiln wiki
@@ -272,12 +279,12 @@ export async function proposeLearning(f: Factory, factoryVaultPath: string, work
   }
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   const content = await readVaultFile(factoryVaultPath, learning.factoryPage);
-  if (content === null) return refuse(`${learning.factoryPage} no longer exists in the factory vault`);
+  if (content === undefined) return refuse(`${learning.factoryPage} no longer exists in the factory vault`);
   await commitLearningProposed(f.commands, learningId);
   const focus = "this page was already written for one factory's own wiki and is being proposed to the workshop wiki because it may hold true beyond that one factory — write it (or something very close to it) as a workshop page.";
   // r34 (FR-023, FR-062): what it came from goes with it; how settled it was does not — a model rewrites it on the way.
   const labels = { ...routeLabels("factory"), ...(readPageLabels(content)?.origins ? { origins: readPageLabels(content)!.origins } : {}) };
-  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by, { labels });
+  const result = await runIngest(f, workshopVaultPath, storeDir, model, learningId, content, focus, by, { labels }, "workshop");
   if ("refused" in result) return result;
   await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, by);
   await commitLearningAccepted(f.commands, learningId, by);

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addRawSource, commitUnitWork, ensureVault, headCommitAuthor, readVaultFile, revertCommit, writeVaultFile } from "#knowledge/vault.ts";
+import { addRawSource, commitUnitWork, ensureVault, headCommitAuthor, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
+import { takeBack } from "#knowledge/take-back.ts";
 
 async function withVault(run: (vaultPath: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k23-vault-contract-"));
@@ -45,11 +46,11 @@ test("commitUnitWork with no paths commits nothing and returns null", () => with
   assert.equal(await commitUnitWork(vaultPath, "7", [], "nothing to commit"), null);
 }));
 
-test("revertCommit lands a new forward commit that undoes the named one, never rewriting history", () => withVault(async (vaultPath) => {
+test("taking back an ingest lands a new forward commit that undoes the named one, never rewriting history", () => withVault(async (vaultPath) => {
   await writeVaultFile(vaultPath, "pages/q.md", "# q\n");
   const original = await commitUnitWork(vaultPath, "9", ["pages/q.md"], "ingest: q");
   assert.ok(original);
-  const reverted = await revertCommit(vaultPath, original!);
+  const reverted = ((await takeBack(vaultPath, "9")) as { commit: string }).commit;
   assert.notEqual(reverted, original);
   assert.equal(await readVaultFile(vaultPath, "pages/q.md"), undefined);
 }));

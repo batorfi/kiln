@@ -13,10 +13,10 @@ import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts
 import type { Tx } from "#durable/store.ts";
 import type { FindingKind, WikiFindingDocData } from "#durable/types.ts";
 
-export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string): Promise<CommandOutcome<null>> {
+export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string, about: { scope?: "factory" | "workshop"; model?: string; where?: "local" | "private" | "remote"; kind?: "document" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
   return commands.run(key, "wiki.ingest-started", { unit, source }, async (tx: Tx) => {
-    await appendEvent(tx, { type: "wiki.ingest-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, source } });
+    await appendEvent(tx, { type: "wiki.ingest-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, source, ...about } });
     return null;
   });
 }

@@ -109,21 +109,21 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 **Goal**: What `kiln wiki ingest` does can be started, left alone and looked at again, safely.
 **Independent test**: story 5, with the played model, in the terminal and through the service.
 
-- [ ] T050 [P] [US5] `packages/cli/tests/knowledge-ingest-service.test.ts`: what is said before sending; nothing written without a confirmation; the same files and record as `kiln wiki ingest`; restricted with a keeper elsewhere; a planted secret, too large, no text, a name taken; a failure, a restart and a kill halfway (FR-060 to FR-065, SC-012, SC-013).
-- [ ] T051 [P] [US5] `packages/cli/tests/feed-commands.test.ts`: first show the fault: an item of several paragraphs routed to `knowledge-page` leaves its whole text in `raw/` (FR-066).
-- [ ] T052 [US5] `packages/cli/src/knowledge-service.ts`: start an ingest and answer at once; list work from the record; the check for secrets before anything is stored (depends on T005, T050).
-- [ ] T053 [US5] `packages/cli/src/feed-commands.ts`: hand over the item's text, through the same service (depends on T051, T052).
+- [X] T050 [P] [US5] `packages/cli/tests/knowledge-ingest-service.test.ts`: what is said before sending; nothing written without a confirmation; the same files and record as `kiln wiki ingest`; restricted with a keeper elsewhere; a planted secret, too large, no text, a name taken; a failure, a restart and a kill halfway (FR-060 to FR-065, SC-012, SC-013).
+- [X] T051 [P] [US5] `packages/cli/tests/feed-commands.test.ts`: first show the fault: an item of several paragraphs routed to `knowledge-page` leaves its whole text in `raw/` (FR-066).
+- [X] T052 [US5] `packages/cli/src/knowledge-service.ts`: start an ingest and answer at once; list work from the record; the check for secrets before anything is stored (depends on T005, T050).
+- [X] T053 [US5] `packages/cli/src/feed-commands.ts`: hand over the item's text, through the same service (depends on T051, T052).
 
 ## Phase 6c: User Story 6 — Write or correct a page (P2)
 
-- [ ] T054 [P] [US6] `packages/knowledge/tests/edit-page.test.ts`: a new page and a change; labels; one commit with that page only, while other changes wait on disk; a change made elsewhere; a concept, a source, KILN's own files, a copy, a team page, a name that leads out; a link in place of a file (FR-067 to FR-071, SC-014).
-- [ ] T055 [US6] `packages/knowledge/src/edit-page.ts` and `packages/cli/src/knowledge-service.ts`: source with digest, preview, save (depends on T011, T054).
+- [X] T054 [P] [US6] `packages/knowledge/tests/edit-page.test.ts`: a new page and a change; labels; one commit with that page only, while other changes wait on disk; a change made elsewhere; a concept, a source, KILN's own files, a copy, a team page, a name that leads out; a link in place of a file (FR-067 to FR-071, SC-014).
+- [X] T055 [US6] `packages/knowledge/src/edit-page.ts` and `packages/cli/src/knowledge-service.ts`: source with digest, preview, save (depends on T011, T054).
 
 ## Phase 6d: User Story 7 — Look after the knowledge base (P3)
 
-- [ ] T056 [P] [US7] `packages/cli/tests/knowledge-care.test.ts`: lint, maturity, revert and proposing a learning, each through the service and in the terminal on two copies: the same files and record; what a revert would change; a revert that conflicts changes nothing (FR-072 to FR-075, SC-012).
-- [ ] T057 [P] [US7] `packages/cli/tests/knowledge-rights.test.ts`: every act with and without the role, in the terminal and through the service; the name of who has it is said (FR-077).
-- [ ] T058 [US7] `packages/cli/src/knowledge-service.ts` and `wiki-commands.ts`: these acts and the one place for rights (depends on T033, T056, T057).
+- [X] T056 [P] [US7] `packages/cli/tests/knowledge-care.test.ts`: lint, maturity, revert and proposing a learning, each through the service and in the terminal on two copies: the same files and record; what a revert would change; a revert that conflicts changes nothing (FR-072 to FR-075, SC-012).
+- [X] T057 [P] [US7] `packages/cli/tests/knowledge-rights.test.ts`: every act with and without the role, in the terminal and through the service; the name of who has it is said (FR-077).
+- [X] T058 [US7] `packages/cli/src/knowledge-service.ts` and `wiki-commands.ts`: these acts and the one place for rights (depends on T033, T056, T057).
 
 ## Phase 7: Proof of part A
 

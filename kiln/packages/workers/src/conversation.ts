@@ -347,6 +347,8 @@ const FRAMED = /^=== BACKGROUND: [\s\S]*?\n=== END OF BACKGROUND ===\n\n/;
 /** r56: whether a request to this model leaves this machine. */
 export const runsElsewhere = (model: string): boolean => localityOf(model) === "remote" || bindingOf(() => resolveRemoteBinding(model)) || bindingOf(() => resolvePrivateBinding(model));
 const bindingOf = (look: () => unknown): boolean => { try { return look() !== undefined; } catch { return false; } }; // no configuration is loaded: only Ollama can be asked
+/** And where: on another server of ours, or at a provider. */
+export const whereRuns = (model: string): "local" | "private" | "remote" => (!runsElsewhere(model) ? "local" : bindingOf(() => resolvePrivateBinding(model)) ? "private" : "remote");
 /** Its model, or the one that takes over when that fails, runs elsewhere: either may have written what is about to be saved. */
 const leavesFrom = (input: Pick<TurnInput, "role" | "model">): boolean => { if (runsElsewhere(input.model)) return true; try { const f = resolveFallbackModel(input.role); return f !== undefined && runsElsewhere(f.modelId); } catch { return false; } };
 /** The step as a model elsewhere may see it. The step's own record keeps what was read. */

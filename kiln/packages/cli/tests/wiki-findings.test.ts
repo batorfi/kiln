@@ -32,7 +32,7 @@ test("one finding of each kind, with its page and date, the same ones as the ter
 
 test("settling: only by who may, once, and the page stays as it is", () => withF(async (f, v) => {
   await commitLintFinding(f.commands, "f-1", "pages/note-1.md", "odd", "human@ana", { kind: "form" }); const settle = (id: string, by: string) => kiln(["wiki", "findings", "--store", v.store, "--resolve", id, "--by", by]), page = (): string => execFileSync("git", ["status", "--porcelain"], { cwd: v.factory, encoding: "utf8" }) + execFileSync("git", ["rev-parse", "HEAD"], { cwd: v.factory, encoding: "utf8" }), before = page();
-  const no = await settle("f-1", "human@ben"); assert.equal(no.code, 1); assert.match(json(no).detail, /does not hold the Curator role.*These do: ana/); assert.equal((await settled(v)).length, 0);
+  const no = await settle("f-1", "human@ben"); assert.equal(no.code, 1); assert.match(json(no).detail, /only a Curator writes in this factory.s knowledge: ana/); assert.equal((await settled(v)).length, 0);
   const none = await settle("f-9", "human@ana"); assert.equal(none.code, 1); assert.match(json(none).detail, /there is no finding f-9/); assert.ok(!((await f.wikiFindings()) as unknown as unknown[]).some((x) => (x as { status: string }).status === "resolved")); // an attempt makes none
   assert.equal((await settle("f-1", "human@ana")).code, 0); assert.equal((await settle("f-1", "human@ana")).code, 0); // the same person again changes nothing
   const events = await settled(v); assert.equal(events.length, 1); assert.equal(events[0].actor, "human@ana"); assert.equal(page(), before); assert.deepEqual(await openFindings(openKnowledge({ store: v.store, hostDir: v.host })), []);

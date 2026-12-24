@@ -4,8 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import type { BenchAbout, FindingKind, WikiFindingDocData } from "#durable/types.ts";
 import { describePageLabels, readFront, readPageLabels, type PageLabels } from "#record/config/page-labels.ts";
-import { readWorkshopConfig } from "#record/config/read.ts";
-import { roleFor, rosterEntries } from "#record/config/roster.ts";
+import { mayWriteKnowledge, type Right } from "#record/config/knowledge-rights.ts";
 import { flagsIn, FLAG_WORDS, type Flag, type FlagName } from "#knowledge/flags.ts";
 import { KINDS, listPages, pageNamed, searchIn, type Around, type Base, type Entry, type Kind, type Scope } from "#knowledge/find.ts";
 import { listFindings } from "#knowledge/operations.ts";
@@ -41,15 +40,8 @@ export function openKnowledge(o: { store?: string; configDir?: string; hostDir?:
 /** The same, as the running factory says it is. */
 export const knowledgeAt = (about: Pick<BenchAbout, "vaults" | "hostDir" | "configDir" | "repoPath">, store: string): KnowledgeCtx => ({ bases: basesAt(about.vaults as { factory: string; workshop: string }, about.hostDir, about.configDir), code: about.repoPath, configDir: about.configDir, findings: () => listFindings(store).catch(() => null) });
 
-export type Right = { may: true } | { may: false; why: string; who: string[] };
-/** KNOW-4: Curators write in the factory's knowledge, everybody in the workshop's. In the team's nothing is written from here. Without a workshop there are no roles yet. */
-export function mayWrite(c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right {
-  if (scope === "team") return { may: false, why: "the team's pages are published from a factory: kiln team knowledge publish", who: [] };
-  const workshop = readWorkshopConfig(c.configDir);
-  if (scope === "workshop" || !workshop) return { may: true };
-  const all = rosterEntries(workshop);
-  return roleFor(all, person, "Curator") ? { may: true } : { may: false, why: "only a Curator writes in this factory's knowledge", who: all.filter((e) => roleFor([e], e.person, "Curator")).map((e) => e.person.replace(/^human@/, "")) };
-}
+export type { Right } from "#record/config/knowledge-rights.ts";
+export const mayWrite = (c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right => mayWriteKnowledge(c.configDir, scope, person);
 
 export interface FindingLine { id: string; kind: FindingKind; words: string; text: string; since: number | null; scope: "factory" | "workshop"; page: { path: string; name: string; title: string } | null; /** It names a page that is not there now. */ gone?: string }
 export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", other: "seen by the model that checks" };
