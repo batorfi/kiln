@@ -17,7 +17,9 @@ import { currentConfig, loadConfigRoster } from "#workers/config-roster.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import { modelLocalityOf, providerLocalityOf } from "#record/config/locality.ts";
 import { v2 } from "#contracts/flow/v2.ts";
-import type { PolicyApi, WorkersApi } from "#durable/types.ts";
+import type { HealthApi, PolicyApi, WorkersApi } from "#durable/types.ts";
+import { WorkshopStore } from "#server/feed-store.ts";
+import { createHealthApi, parsePauseRules, rulesWith, type Limits, type PauseRule } from "#server/health/pause-rules.ts";
 
 const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // used only when providers/ollama-local.yaml names no residency_budget_bytes of its own (a 96 GB M-series host measured, r16 research) — a documented code default, not a silent one, same precedent as config-roster.ts's own TIER_TIMEOUTS
 const DEFAULT_PORT = 11434;
@@ -37,9 +39,13 @@ export interface RealWorkers {
   configDir: string;
   /** r43 T027: takes this process's file out of `<host dir>/lane/`. Nothing to do without a host folder. */
   close(): void;
+  /** r45, r33: records what each request cost and says when a limit is reached. Only with a host folder, and not for an explore space, which records its own. */
+  health?: HealthApi;
+  /** The rules by which work waits now, those of the limits included. */
+  pauseRules(): readonly PauseRule[];
 }
 /** r43 T027 (FR-006): the machine's other KILN processes are taken into account. `givesWay`: an explore space, which waits before each reply while a factory has feature or gate work. */
-export interface OnThisMachine { hostDir: string; name: string; givesWay?: boolean }
+export interface OnThisMachine { hostDir: string; name: string; givesWay?: boolean; /** Where a line about each request goes. Default: nowhere. */ log?: (line: string) => void }
 
 /** The ONE allowlist check (research.md R6): a judge binds only to the "strongest" tier (constitution II), so
  * resolving "the model this role runs on" is resolving the single model entry declared for that tier — `null`
@@ -81,6 +87,12 @@ export function onlyHere(residency: Residency, isHere: (model: string) => boolea
     probe: (model) => residency.probe(model),
     reconcile: async (expected) => (expected !== undefined && !isHere(expected) ? null : residency.reconcile(expected)),
   };
+}
+
+/** A factory without a limit of its own has the workshop's. */
+export function limitsIn(c: ParsedConfig, factory: string): Limits {
+  const usd = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined), own = c.factories.get(factory)?.budget as { factory_usd?: unknown; rows?: Record<string, number> } | undefined;
+  return { judgesUsd: usd(c.health?.remoteJudgeBudgetUsd), factoryUsd: usd(own?.factory_usd) ?? usd((c.policies?.budgets as { factory_usd?: unknown } | undefined)?.factory_usd), ...(own?.rows ? { rows: own.rows } : {}) };
 }
 
 /** Built once per `kiln owner` process; never required — `startOwner`'s `lane`/`tasks`/`workers` options stay
@@ -130,7 +142,11 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: On
   const kilnProvider = createKilnProvider(lane.api, gives ? before : undefined);
   // T033's own note: the readiness-capability guarantee (FR-040/041/042) silently does not hold unless something
   // supplies a real `probe` here — this is that something. `residency.probe` is already fresh-every-call (T033).
-  const workers = createWorkers({ kilnProvider, port, probe: async (model) => { if (gives) await before(model); return residency.probe(model); } });
+  const now = (): ParsedConfig => { try { return currentConfig(); } catch { return parsed; } };
+  const limits = (): Limits => limitsIn(now(), machine!.name), rules = (): PauseRule[] => parsePauseRules(now().health);
+  const store = machine && !machine.givesWay ? new WorkshopStore(machine.hostDir) : undefined;
+  const health = store && createHealthApi(machine!.hostDir, store, [], machine!.log ?? (() => {}), undefined, undefined, { factory: machine!.name, limits, rules, isJudge: (role) => now().roles.get(role)?.kind === "judge" });
+  const workers = createWorkers({ kilnProvider, port, ...(health ? { health } : {}), probe: async (model) => { if (gives) await before(model); return residency.probe(model); } });
   const policy: PolicyApi = {
     resolveModelFor: (role) => {
       try {
@@ -140,5 +156,5 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: On
       }
     },
   };
-  return { lane, workers, policy, configDir: dir, close: () => host?.close() };
+  return { lane, workers, policy, configDir: dir, close: () => { host?.close(); store?.close(); }, ...(health ? { health } : {}), pauseRules: () => (store ? rulesWith(rules(), limits()) : rules()) };
 }

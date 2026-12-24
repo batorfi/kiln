@@ -106,7 +106,7 @@ Every request to a remote judge records the model requested, the model actually 
 
 **Judge-context egress (MOD-6, Constitution VIII)**
 
-- **FR-010**: A remote-bound judge's own conversation MUST be restricted to reading only: the diff, the specification, the design document, the files the diff touches, and the direct dependents of those files' own interfaces — computed once, before the conversation starts, never widened mid-conversation.
+- **FR-010**: A remote-bound judge's own conversation MUST be restricted to reading only: the diff, the specification, the design document, the files the diff touches, the direct dependents of those files' own interfaces, and the project's constitution, experience charter and design system as text (added by a person's decision, 2026-12-24) — computed once, before the conversation starts, never widened mid-conversation.
 - **FR-011**: A read attempt outside that allowance MUST be refused by name, never silently returning empty content and never substituting different content.
 - **FR-012**: Every file a remote-bound judge is about to read MUST be scanned for secret-shaped content first (reusing the existing secret-scan matcher); a match MUST refuse the read by name, stating the file is withheld — content already judged secret-shaped MUST NOT be redacted-and-sent in any trimmed or partial form.
 - **FR-013**: A LOCAL judge's own file access MUST be completely unaffected by FR-010/011/012 — the allowance and secret-withholding apply only when the judge role's own resolved model is remote.

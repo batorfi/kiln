@@ -15,7 +15,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
-import type { GateSpec, LaneApi, PolicyApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
+import type { GateSpec, HealthApi, LaneApi, PolicyApi, ReviewApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { EVIDENCE_CAP_DEFAULT } from "#durable/gate/evidence.ts";
 
 function fakeLane(): LaneApi {
@@ -34,12 +34,13 @@ function fakePolicy(resolves: string | null = ALLOWED_MODEL): PolicyApi {
   return { resolveModelFor: () => resolves };
 }
 
-async function withFactory(opts: { policy?: PolicyApi }, run: (f: Factory) => Promise<void>): Promise<void> {
+async function withFactory(opts: { policy?: PolicyApi; review?: ReviewApi; health?: HealthApi; seen?: TurnInput[] }, run: (f: Factory) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k20evidence-"));
   const f = await openFactory({
     store: join(dir, "s"),
     lane: fakeLane(),
-    workers: fakeWorkers((input) => ({ kind: "done", result: { label: input.role, results: ["a real review, gathered on request"] } })),
+    workers: fakeWorkers((input) => { opts.seen?.push(input); return { kind: "done", result: { label: input.role, results: ["a real review, gathered on request"] } }; }),
+    ...(opts.review ? { review: opts.review } : {}), ...(opts.health ? { health: opts.health } : {}),
     policy: "policy" in opts ? opts.policy : fakePolicy(),
   });
   try {
@@ -165,5 +166,23 @@ test("asking about a gate that does not exist is refused by name, never a silent
     const asked = await f.askOpinion("gate:nope:6-review:1", "ask1", ALLOWED_MODEL, "/tmp/ws");
     assert.equal((asked as { status: string }).status, "refused");
     assert.equal((asked as { reason?: string }).reason, "unknown-gate");
+  });
+});
+
+test("a judge that a person asks for is given the same files as the walk's own, and its cost is counted under the feature (r45 FR-010)", async () => {
+  const seen: TurnInput[] = [], review: ReviewApi = { start: async () => null, materialFor: async (feature, workspace, from) => ({ files: ["src/a.ts"], text: `${feature} ${workspace} ${from}` }) };
+  await withFactory({ review, seen }, async (f) => {
+    await f.gates.open("k1", spec("gate:fj:6-review:1", "6-review"));
+    assert.equal((await f.requestEvidence("gate:fj:6-review:1", "ev1", "human@test", ALLOWED_MODEL, "/tmp/ws")).status, "applied");
+    assert.equal(seen[0]!.brief, "fj /tmp/ws null"); assert.deepEqual([...seen[0]!.judgeContextAllowlist!], ["/tmp/ws/src/a.ts"]); assert.equal(seen[0]!.row, "fj");
+  });
+});
+
+test("while a budget holds the feature, no judge runs, not even when a person asks (r45 FR-020)", async () => {
+  const seen: TurnInput[] = [];
+  await withFactory({ seen, health: { shouldHold: () => "pause", reportBrokenGuarantee: () => {} } }, async (f) => {
+    await f.gates.open("k1", spec("gate:fk:6-review:1", "6-review"));
+    const req = await f.requestEvidence("gate:fk:6-review:1", "ev1", "human@test", ALLOWED_MODEL, "/tmp/ws");
+    assert.equal(req.status, "refused"); assert.match((req as { detail?: string }).detail ?? "", /held just now/); assert.equal(seen.length, 0);
   });
 });

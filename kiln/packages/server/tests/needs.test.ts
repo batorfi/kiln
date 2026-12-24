@@ -15,6 +15,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
+import { REMOTE_JUDGE_BUDGET_CONDITION_KEY } from "#server/health/pause-rules.ts";
 import { WorkshopStore } from "#workshop/store.ts";
 import { makeNeedsApi } from "#server/needs.ts";
 import { newReadModel, fold, type ReadModel } from "#server/read-model.ts";
@@ -80,6 +81,18 @@ test("a reached budget signal surfaces as waiting-on-you when health.yaml's own 
       assert.ok(item);
       assert.equal(item!.section, "waiting-on-you");
     });
+  }));
+
+test("a reached budget for judges surfaces, and waits on the person while it pauses the work; the rules are read each time (r45 FR-021)", () =>
+  withHost((hostDir) => {
+    const store = new WorkshopStore(hostDir);
+    raiseSignal(hostDir, store, { domain: "remote-judge", conditionKey: REMOTE_JUDGE_BUDGET_CONDITION_KEY, subject: "budget", headline: "the judges' budget ($5) is reached", severity: "warning", whyItMatters: "w", evidence: {}, clearsWhen: "c", brokenGuarantee: false }, 1000);
+    store.close();
+    let rules: PauseRule[] = [];
+    const api = makeNeedsApi(newReadModel(), hostDir, () => rules), section = async () => (await api.worthKnowing()).find((i) => i.headline.includes("$5"))?.section;
+    const before = section();
+    rules = [{ name: "r", when: REMOTE_JUDGE_BUDGET_CONDITION_KEY, action: "pause" }];
+    return Promise.all([before, section()]).then((s) => assert.deepEqual(s, ["worth-knowing", "waiting-on-you"]));
   }));
 
 test("an egress-blocked signal surfaces too, named and attributed to its own role", () =>

@@ -93,7 +93,7 @@ export interface ChannelClient {
   /** r59: an unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   /** r59: records what changed in the configuration the factory runs with. */
-  configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
+  configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -329,8 +329,8 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       return r.result as JSON | Refusal;
     },
     conceptRecord: async (key, command, by) => answered(await request({ op: "concept.record", key, command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ConceptResult>,
-    configApply: async (by) => {
-      const r = await request({ op: "config.apply", by });
+    configApply: async (by, dir) => {
+      const r = await request({ op: "config.apply", by, ...(dir === undefined ? {} : { dir }) });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as ApplyResult | ApplyRefusal;

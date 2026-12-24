@@ -7,6 +7,8 @@ export { applyConfigChange, type ApplyResult, type ApplyRefusal } from "#durable
 import { applyConfigChange } from "#durable/record/config-apply.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
+import { connect } from "#durable/channel/client.ts";
+import { channelSocketPath } from "#durable/channel/path.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 
@@ -18,6 +20,13 @@ const usage = (why: string): number => {
 /** The repository's own `kiln.config/` — identical resolution to `checks/config.ts`'s/`real-workers.ts`'s own `defaultDir`. */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
+/** Through the factory while it runs, because a second writer beside it breaks it; otherwise by itself. */
+async function applyHere(store: string, dir: string, by: string): ReturnType<typeof applyConfigChange> {
+  const running = await connect(channelSocketPath(store)).catch(() => null);
+  if (!running) return applyConfigChange(store, dir, by);
+  try { return await running.configApply(by, dir); } finally { running.close(); }
+}
+
 export async function configCommand(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
@@ -26,7 +35,7 @@ export async function configCommand(args: string[]): Promise<number> {
   const dir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
   const actor = f.by ?? "system";
 
-  const result = await applyConfigChange(f.store, dir, actor);
+  const result = await applyHere(f.store, dir, actor);
   if ("refused" in result) {
     console.log(`FAIL config — ${result.refused.length} failure${result.refused.length === 1 ? "" : "s"}`);
     for (const r of result.refused) console.log(`  ${r.code}${r.file ? ` ${r.file}` : ""}: ${r.detail}`);
@@ -61,7 +70,7 @@ async function setFactorySettings(name: string | undefined, args: string[], patc
     return 1;
   }
   writeFactoryFile(dir, name, prepared.file);
-  const result = await applyConfigChange(f.store, dir, actor);
+  const result = await applyHere(f.store, dir, actor);
   if ("refused" in result) {
     console.log(`FAIL factory — ${result.refused.length} failure${result.refused.length === 1 ? "" : "s"}`);
     for (const r of result.refused) console.log(`  ${r.code}${r.file ? ` ${r.file}` : ""}: ${r.detail}`);

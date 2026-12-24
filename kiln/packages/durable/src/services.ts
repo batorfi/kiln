@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { BaselineApi, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BaselineApi, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, ReviewApi, TeamApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -26,6 +26,8 @@ export interface Services {
   policy?: PolicyApi;
   /** r27 (research.md R4): the health port, injected by whoever composes the factory (durable cannot import workshop). Absent means the walk's step driver never holds — the same "absent degrades to never acting" discipline `lane`/`workers`/`needs`/`policy` already document for themselves. */
   health?: HealthApi;
+  /** r45 (FR-010): what a judge may read. Absent: it is told nothing, and one on a model elsewhere is refused every file. */
+  review?: ReviewApi;
   /** r38 (data-model.md §9): the team port, injected by whoever composes the factory (durable cannot import
    * team). Lives here, not only on `FactoryOptions` (unlike `roadmap`/`wiki`), because `full-brief.ts`'s own
    * `assembleBrief` reads it directly from `Services` with no `Factory` object in scope (`types.ts`'s own
