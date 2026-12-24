@@ -24,7 +24,8 @@ function reviewAges(configDir: string): { exploratory: number; validated: number
   }
 }
 
-export const realWikiPort: WikiApi = {
+/** `repoPath`: the product's code. Left out: the repository that the settings are in. */
+export const makeWikiPort = (repoPath?: string): WikiApi => ({
   ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault, promotion) => {
     // r34 (research.md R10): material a person confirmed at their bench — labelled with where it came from, and always at least one page.
     if (promotion && !(/^p-[0-9a-f]{10}$/.test(promotion.id) && sourceSlug === `bench/${promotion.id}` && promotion.origins.length > 0 && promotion.origins.every((o) => (ORIGINS as readonly string[]).includes(o)))) return { refused: "invalid-move", detail: "this promotion is not well formed" };
@@ -41,10 +42,10 @@ export const realWikiPort: WikiApi = {
   query: async (f, vaultPath, model, question, featureId, fileAs, by) => {
     const r = await runQuery(f, vaultPath, model, question, featureId, fileAs, by);
     // r60 (FR-024, FR-025): an answer that rests on a concept says which kind of page it is
-    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, await standingAt(vaultPath, p, dirname(f.configDir))] as const)) : [], standing = cited.filter(([, s]) => s !== "");
+    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, await standingAt(vaultPath, p, repoPath ?? dirname(f.configDir))] as const)) : [], standing = cited.filter(([, s]) => s !== "");
     return { ...r, ...(standing.length > 0 ? { standing: Object.fromEntries(standing) } : {}) } as unknown as import("#durable/types.ts").JSON;
   },
-  lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir)) as unknown as Promise<import("#durable/types.ts").JSON>,
+  lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
   revert: async (f, vaultPath, ingestUnit, by, vault) => {
@@ -59,4 +60,5 @@ export const realWikiPort: WikiApi = {
   },
   proposeLearning: (f, factoryVaultPath, workshopVaultPath, storeDir, model, learningId, by) =>
     proposeLearning(f, factoryVaultPath, workshopVaultPath, storeDir, model, learningId, by) as unknown as Promise<import("#durable/types.ts").JSON>,
-};
+});
+export const realWikiPort: WikiApi = makeWikiPort();

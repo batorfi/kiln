@@ -19,6 +19,7 @@ import type { Desk } from "#bench/desk.ts";
 import type { BenchArgs } from "./bench-args.ts";
 import { Usage, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
+import { factoryHome } from "./factory-home.ts";
 
 /** What a concept-maker is told of the rest: each page of the set in one sentence, and which names a link may use. */
 export async function otherConcepts(vault: string, read: Snapshot, conceptId: string): Promise<{ concepts: OtherConcept[]; names: string[] }> {
@@ -38,10 +39,12 @@ export async function withPlace<T>(a: BenchArgs, desk: Desk, configDir: string, 
     const about = client && (await client.bench.about());
     if (about && "refused" in about) throw new Error(about.detail);
     if (about && resolve(about.hostDir) !== resolve(desk.hostDir)) throw new Error(`that factory uses another bench: add --host-dir ${about.hostDir}`);
+    const home = about ? undefined : factoryHome(store); // not running: a factory that `kiln init` made is found from its store
+    if (home && !a.has("config-dir")) configDir = home.configDir;
     const known = about ? [about.factoryId] : [...readConfig(configDir).factories.keys()];
-    const factoryId = a.one("factory") ?? (known.length === 1 ? known[0] : "default");
-    if (!about && !a.has("factory") && known.length > 1) throw new Usage(`which factory is this? name one with --factory: ${known.join(", ")}`);
-    const vault = about?.vaults.factory ?? a.one("vault-path") ?? benchVaults().factory;
+    const factoryId = a.one("factory") ?? home?.factoryId ?? (known.length === 1 ? known[0] : "default");
+    if (!about && !home && !a.has("factory") && known.length > 1) throw new Usage(`which factory is this? name one with --factory: ${known.join(", ")}`);
+    const vault = about?.vaults.factory ?? a.one("vault-path") ?? home?.vault ?? benchVaults().factory;
     const writer = await openConceptWriter(store, client);
     try {
       return await run({ store, factoryId, configDir: about?.configDir ?? configDir, vault, writer, set: { vault, writer }, ...(client ? { client } : {}) });

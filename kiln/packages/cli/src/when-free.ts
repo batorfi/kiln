@@ -2,11 +2,11 @@
 // the worker without a word, and a repository with a README had an empty knowledge base after setup (found 2026-12-24).
 import { StoreOwned } from "#durable/types.ts";
 
-export async function whenFree<T>(open: () => Promise<T>, o: { waitMs: number; everyMs?: number; waiting?: (owner: StoreOwned) => void }): Promise<T> {
+export async function whenFree<T>(open: () => Promise<T>, o: { waitMs: number; everyMs?: number; waiting?: (owner: StoreOwned) => void; /** Left out: whoever has it. */ worthIt?: (owner: StoreOwned) => boolean }): Promise<T> {
   let told = false;
   for (const until = Date.now() + o.waitMs; ; await new Promise((r) => setTimeout(r, o.everyMs ?? 500))) {
     try { return await open(); } catch (e) {
-      if (!(e instanceof StoreOwned) || Date.now() >= until) throw e;
+      if (!(e instanceof StoreOwned) || Date.now() >= until || o.worthIt?.(e) === false) throw e;
       if (!told) o.waiting?.(e);
       told = true;
     }

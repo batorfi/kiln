@@ -198,7 +198,7 @@ export async function runQuery(f: Factory, vaultPath: string, model: string | nu
   return { ...output, citedPages, filedAsPage: fileAs, commit };
 }
 
-export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }): Promise<{ findings: number } | WikiRefusal> {
+export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string): Promise<{ findings: number } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
@@ -215,7 +215,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   }
   // r24 T035-T036 (contracts/drift-and-learnings.md): drift is its own dedicated event (`wiki.page-drifted`)
   // AND a `kiln.wiki-finding` row (data-model.md §5) — never folded into the generic mechanical findings.
-  for (const drift of await checkDrift(vaultPath)) {
+  for (const drift of await checkDrift(vaultPath, codeRoot)) {
     const findingId = randomUUID();
     await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
     await commitLintFinding(f.commands, findingId, drift.page, `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);

@@ -29,7 +29,7 @@ import type { KnowledgeSource } from "#server/setup/knowledge.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { whenFree } from "./when-free.ts";
-import { realWikiPort } from "./wiki-port.ts";
+import { makeWikiPort } from "./wiki-port.ts";
 
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
 const WORKSHOP_SEED_UNIT = "setup-workshop-seed";
@@ -128,7 +128,7 @@ export async function knowledgeIngestWorkerCommand(args: string[]): Promise<numb
     tasks: real.lane.kinds,
     workers: real.workers,
     policy: real.policy,
-    wiki: realWikiPort,
+    wiki: makeWikiPort(f["repo-path"]),
     configDir: f["config-dir"],
     factoryId: f["factory-id"],
     vaultPath: f["wiki-path"],

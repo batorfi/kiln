@@ -598,9 +598,12 @@ export class StoreOwned extends Error {
   readonly pid: number;
   readonly host: string;
   readonly socket: string;
+  /** Its channel does not answer: a short-lived command of KILN's, not a `kiln owner` that serves. */
+  readonly silent: boolean;
   constructor(store: string, pid: number, host: string, socket: string, note = "") {
     super(`the store ${store} is owned by pid ${pid} on ${host} (socket ${socket}); a store has exactly one owner${note ? ` — ${note}` : ""}`);
     this.name = "StoreOwned";
+    this.silent = note !== "";
     this.store = store;
     this.pid = pid;
     this.host = host;

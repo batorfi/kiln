@@ -23,6 +23,7 @@ import { joinDraft, MAKER, type ConceptPage } from "#knowledge/concepts/page.ts"
 import { readConfig } from "#record/config/read.ts";
 import { changedSince } from "#scan/claims-changed.ts";
 import { Usage } from "./bench-client.ts";
+import { factoryHome } from "./factory-home.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { recordFact, type Place } from "./concept-port.ts";
 import { at, chosen, pageAt, WHERE, type Ctx } from "./concept-commands.ts";
@@ -36,7 +37,7 @@ export async function codeOf(p: Place): Promise<Code | undefined> {
   const task = (await withReader(p.store, (r) => r.tasks({ kind: "kiln.scan" }))).filter((t) => t.outcome?.status === "completed").at(-1), input = task?.input as { repoPath?: string; exclude?: string[] } | undefined;
   const [last, came, about] = [await lastScan(p), await adoptedIn(p.store), p.client && (await p.client.bench.about())];
   const commit = last?.commit ?? came?.commit, repo = (about && !("refused" in about) ? about.repoPath : undefined) ?? input?.repoPath;
-  return commit === undefined || repo === undefined ? undefined : { code: resolve(repo), exclude: input?.exclude ?? came?.exclude ?? [], knowledge: p.vault, commit, product: basename(resolve(repo)) };
+  return commit === undefined || repo === undefined ? undefined : { code: resolve(repo), exclude: input?.exclude ?? came?.exclude ?? [], knowledge: p.vault, commit, product: factoryHome(p.store)?.factoryId ?? basename(resolve(repo)) }; // setup's copy of the code is in a folder called "worktree"
 }
 
 /** What a person left out of the last scan, or of the space that this factory was made from. */

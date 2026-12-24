@@ -165,6 +165,8 @@ The first merge was compared 155 seconds after it ended, because the model was b
 
 It works where the settings lie in the product's repository, as KILN's own do. The assumption is older than r60 and also reaches the baseline, code owners, charter and wiki.
 
+**Repaired on 2026-12-24**, see the last section.
+
 ## T053: security review of stage 1
 
 Repaired:
@@ -207,3 +209,19 @@ Found by it, and repaired. None of it comes from r60:
 | `kiln init` bound a cloud judge but gave the factory no permission for it, so KILN refused the configuration it had just written. | Permission is written when the person adds `--profile remote-capable`. Without it setup stops before there is a factory and says what would leave the machine. |
 
 Known, and left: a cloud model that the installed `pi-ai` does not list gets no price from `kiln init`, so a budget cannot count it until somebody adds `cost` to its entry in `models.yaml`.
+
+## After stage 1: a factory for another repository (2026-12-24)
+
+- **`kiln owner` finds a setup-made factory's folders from its store.** `kiln init` keeps store, wiki and worktree together, so `--store` is enough: settings, code, knowledge base, workshop wiki, the registry of worktrees and the factory's name follow from it (`cli/src/factory-home.ts`). The same goes for `kiln concept` while the owner is stopped, and for `kiln skeleton`. Settings inside the product's own repository work as before.
+- **Reference pages, digests and the drift check read KILN's own code**, whatever the product. They read the product's now.
+- **An owner started right after setup** ended with an error, because setup was still reading the first sources. It waits up to ten minutes and says so. It does not wait for another owner.
+- **If the factory's worktree is gone**, the owner does not start.
+- **A planner on a local model has 360 seconds** instead of 180. A cloud planner keeps the time of its tier.
+- **The first roadmap "from the TODOs" had no TODOs.** The planner was told to find them itself, and can read a file but not list or search. Asked much the same with no facts, directly at gemma4:12b, it invented issues and thought until it was cut off at 75 seconds in two of three tries. That, more than the limit, is why *US5* failed: with 360 seconds it failed again. KILN now gives it the list of files and the lines with a TODO (`cli/src/repository-facts.ts`), without what `.kilnignore` names. A roadmap that setup drafted from TODOs before this may hold invented items.
+- **A right answer with something before its JSON was refused**, for example gemma4:12b's `<channel|>`. First roadmaps, proposed rows and the keeper's answers are read by one function now (`contracts/src/object-in.ts`). An answer in words alone is still refused.
+
+Tried with a small made-up shop and DeepSeek: `kiln init`, a scan, `kiln owner --store …`, then `kiln concept as-is`. The map named both modules, and that one uses the other. A question to the wiki was answered from the shop's own knowledge base, but the command reported an error, because the model's reply was not the JSON that KILN asks for. Not looked into.
+
+Not tried: a whole walk to Merge in such a factory, with the rebase and the comparison after it. Only the lookup of the worktree is tested.
+
+Checks: the whole suite gives the baseline's failures and no other; `npm run check` only `agent.try-run`. *US5* with gemma4:12b, the final version of the planner's request and reader: four of four runs passed, 37 to 107 seconds for the whole test. `init-cloud` with DeepSeek: six of six full setups since the reader changed, two of five failed before it; the reason of those two was not seen. The Merge gate test in `walk/full-brief` still fails now and then, when two events fall in one millisecond.
