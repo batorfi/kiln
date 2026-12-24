@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft; the three questions are answered
+**Status**: Draft; the questions are answered and the designs approved, with charter 0.7.0
 
 **Input**: Roadmap row r35 — "The bench, part 2 — spikes in throwaway worktrees with spike reports, propose as feature, the candidate list with evidence and readiness at the Roadmap gate, bench work shared in a team, and the Bench screen in the browser (S17: notebook, research, spikes and candidates together)". PRD requirements BENCH-5, 6, 8, 9, 10, 11 and 12. Proven when a spike's report becomes evidence on a candidate shown at the Roadmap gate, and spike code never merges. Concept: `docs/concepts/the-bench.md` §5, §7, §8 and §9. Depends on r34, which is done. r54 and the release r32 depend on this row.
 
@@ -23,6 +23,7 @@
 
 - Q: What may an agent run in a spike? → A: Every command waits for the person's yes. A yes can cover the same command, word for word, for the rest of that spike (FR-007). Commands run with the person's own rights, and KILN has no sandbox (FR-008).
 - Q: When is a candidate *ready*? → A: When at least one piece of its evidence is measured in a spike or validated, and no assumption on it is marked unproven. It is information and never decides (FR-043).
+- Q: Does a spike that answers *no*, or a page that has drifted or is contradicted, count towards *ready*? → A: No. This narrows the rule above (FR-043), approved with the designs.
 - Q: How much of the team part belongs in this row? → A: All of it: saying who is researching what, sharing results, proposing a candidate to the team roadmap, and handing on a spike. Handing on pushes the spike's branch to the team's repository, after its owner confirms (FR-070 to FR-073).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -210,7 +211,7 @@ Before starting a comparison, an engineer tells the team that they are on it. Wh
 - **FR-040**: Each factory MUST have one list of candidates without an order. A candidate MUST have a name, one sentence, its assumptions, its evidence, where it came from and its state.
 - **FR-041**: A candidate MUST be possible from a note, a research draft, a report, or by itself. Its proposer MUST confirm the exact words that others will see.
 - **FR-042**: Only promoted or shared material MUST count as evidence.
-- **FR-043**: Readiness MUST be worked out from the evidence by a fixed rule, shown with its reason, and never by a model: *unknown* without evidence, *ready* with measured or validated evidence and no unproven assumption, otherwise *thin*.
+- **FR-043**: Readiness MUST be worked out from the evidence by a fixed rule, shown with its reason, and never by a model: *unknown* without evidence, *ready* with measured or validated evidence and no unproven assumption, otherwise *thin*. A report that answers *no*, and a page that has drifted or is contradicted, MUST NOT make a candidate *ready*.
 - **FR-044**: Those who decide for the factory and Curators MUST be able to edit, merge and close. Closing MUST need a reason and keep the candidate.
 - **FR-045**: Time and cost of research and spikes MUST be shown per candidate, as totals without names, for work that its owner linked to it.
 - **FR-046**: Accepting a row MUST remain the only way to the roadmap. *Propose as a feature* MUST make a proposal that waits there (as in r60).

@@ -1,6 +1,6 @@
 # r35 designs: the bench
 
-**Status**: for review. Nothing here is approved yet. `./render.sh` draws the pictures again.
+**Status**: approved by human@batorfi on 2026-12-24, with the five decisions and charter 0.7.0. `./render.sh` draws the pictures again.
 
 | File | Shows | Story |
 |---|---|---|
@@ -21,20 +21,18 @@
 
 Dark: `5-spike-dark`, `11-gate-dark`. Small headings such as "It moved a branch" name a state for the reader of the drawing. They are not on the screen.
 
-## Decisions that need a yes
+## Decisions, approved
 
 1. **Four tabs**: Notes, Research, Spikes, Candidates. The first three are private, the last is the factory's.
 2. **No button is highlighted when a command waits.** "Allow once" and "Refuse" look the same, as the moves at a gate do. A person confirms once per spike that they will read each command.
-3. **A spike that answers *no* never makes a candidate *ready*.** It counts as *thin*, and KILN suggests closing the candidate. This narrows the rule in FR-043, which asks only for measured evidence.
-4. **A page that drifted, or is contradicted, no longer counts towards *ready*.** This narrows FR-043 too.
-5. **The Bench screen gets a new purpose in the charter** (version 0.7.0, below).
+3. **A spike that answers *no* never makes a candidate *ready*.** It counts as *thin*, and KILN suggests closing the candidate. FR-043 says so now.
+4. **A page that drifted, or is contradicted, no longer counts towards *ready*.** This narrows FR-043 too, and it says so now.
+5. **The Bench screen gets a new purpose in the charter** (version 0.7.0).
 
-## The charter, proposed as 0.7.0
+## The charter, 0.7.0
 
 - S17 Bench is no longer "experiments on models and prompts". New: *a person's place between gates: notes, research and spikes that only they see, and the factory's candidates; nothing here decides or moves a gate*. It serves J15.
 - New journey J15 **Work at the bench**: J15.1 keep a note and make it knowledge → J15.2 let KILN research, after seeing its plan → J15.3 try an idea in a spike and allow its commands → J15.4 conclude with a measured report → J15.5 propose a candidate and add evidence → J15.6 share with the team, or hand a spike on. Screens: S17, S2.
 - J9.2, mapping roles to models, stays with S9 and S12, which serve it already. Comparing models by experiment, which only S17 named, would belong to S12. Nothing is built for it in this row.
 - S6 and S7 gain a region: the evidence behind each proposed feature, what was learned, and what speaks against a planned one.
 - S2 may show a waiting command. The decision itself is made on the spike's page.
-
-The approved charter is not changed until a person has said yes.
