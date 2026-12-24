@@ -236,7 +236,7 @@ Both stumbled over the same two sound drafts: one can argue about "sent once" be
 
 ## Phase 14: On the screen
 
-- [ ] T103 Designs in `design/`: the team's set with owners and who revises; a proposal and who is still asked; what goes before sharing; a second opinion beside the draft. Charter 0.4.0 allows approving a version on S21; say if agreeing in a team needs a sentence more.
+- [X] T103 Designs in `design/`: the team's set with owners and who revises; a proposal and who is still asked; what goes before sharing; a second opinion beside the draft. Charter 0.4.0 allows approving a version on S21; say if agreeing in a team needs a sentence more.
 - [ ] T104 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
 - [ ] T105 [US6] [US7] `packages/web/public/s21-concepts.*`, `concept-routes.ts`, `concept-view.ts`: the same as the commands, with the same checks and refusals (depends on T096, T097, T101, T104).
 - [ ] T106 [US6] `packages/durable/src/needs/`: a proposal that needs this person's vote and a review asked of them wait on them; an announcement does not (FR-055).

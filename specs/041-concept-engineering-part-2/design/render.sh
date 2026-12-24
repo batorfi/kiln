@@ -28,3 +28,33 @@ wait
 shot 8-differences.html 8-differences.png 1440,900 &
 shot 8-differences.html#empty 8-differences-empty.png 1440,860 &
 wait
+# stage 3
+shot 9-team.html 9-team.png 1440,1300 &
+shot 9-team.html#own 9-team-own.png 1440,860 &
+shot 9-team.html#nothing 9-team-nothing.png 1440,860 &
+shot 9-team.html#unreachable 9-team-unreachable.png 1440,1460 &
+wait
+shot 10-proposal.html 10-proposal.png 1440,1080 &
+shot 10-proposal.html#signed 10-proposal-signed.png 1440,860 &
+shot 10-proposal.html#owner 10-proposal-owner.png 1440,860 &
+shot 10-proposal.html#changed 10-proposal-changed.png 1440,1180 &
+wait
+shot 10-proposal.html#stopped 10-proposal-stopped.png 1440,860 &
+shot 11-share.html 11-share.png 1440,860 &
+shot 11-share.html#chosen 11-share-chosen.png 1440,980 &
+shot 11-share.html#stopped 11-share-stopped.png 1440,980 &
+wait
+shot 11-share.html#sent 11-share-sent.png 1440,860 &
+shot 12-opinion.html 12-opinion.png 1440,1140 &
+shot 12-opinion.html#before 12-opinion-before.png 1440,900 &
+shot 12-opinion.html#waiting 12-opinion-waiting.png 1440,860 &
+wait
+shot 12-opinion.html#failed 12-opinion-failed.png 1440,860 &
+shot 12-opinion.html#none 12-opinion-none.png 1440,860 &
+shot 12-opinion.html#taken 12-opinion-taken.png 1440,1140 &
+shot 13-approve-team.html 13-approve-team.png 1440,860 &
+wait
+shot 13-approve-team.html#mine 13-approve-team-mine.png 1440,860 &
+shot 13-approve-team.html#moved 13-approve-team-moved.png 1440,860 &
+shot 13-approve-team.html#sent 13-approve-team-sent.png 1440,860 &
+wait

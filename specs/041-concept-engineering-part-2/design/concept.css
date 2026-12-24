@@ -1,4 +1,6 @@
 /* r60 stage 2 design study, begun from r59's: only what kiln/packages/web/public/shared.css does not have yet. Every value is a design-system token. */
+.idea__origin a { display: table; } .plan select { font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); max-width: 100%; } .plan dd + dt, .plan dt { align-self: baseline; } .card details + .side-note { margin-top: var(--space-3) !important; }
+.rule { border-top: 1px solid var(--color-border-default); margin: var(--space-4) 0; }
 .study-note { font-size: .78rem; color: var(--color-text-muted); margin: var(--space-8) 0 0; }
 .session { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-5); align-items: start; }
 .wide { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
