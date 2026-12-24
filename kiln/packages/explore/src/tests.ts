@@ -1,10 +1,10 @@
 // r43 T030 (FR-017, research.md R13): running the repository's own tests, to tell failing ones from flaky ones. Off unless a person says yes: these commands are other people's code, and they run as the person. They run in a second
 // copy, made from the space's own and deleted afterwards, and get a short list of variables: no provider key of KILN's is among them. This is not a sandbox, and KILN says so.
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ALLOWED, environmentFor, runShell } from "#bench/spike/command.ts";
 import { runBaseline, type BaselineOptions, type BaselineResult } from "#durable/tasks/baseline.ts";
 import { git } from "#scan/git.ts";
 import { writeScanPage } from "#scan/pages.ts";
@@ -15,14 +15,6 @@ import { factsOf, baselineOf } from "./look.ts";
 import type { Session } from "./serve.ts";
 import type { Space } from "./space.ts";
 
-/** What a command needs to find its tools. Everything else has to be named. */
-const ALLOWED = ["PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ"];
-export function environmentFor(names: string[], from: NodeJS.ProcessEnv, temporary: string): Record<string, string> {
-  const out: Record<string, string> = { TMPDIR: temporary, CI: "1" };
-  for (const n of [...ALLOWED, ...names]) if (from[n] !== undefined) out[n] = from[n]!;
-  return out;
-}
-
 export interface TestPlan { commit: string; commands: string[]; variables: string[]; setup: string | null }
 export async function planTests(s: Space, o: { setup?: string; env?: string[] }): Promise<TestPlan> {
   const missing = (o.env ?? []).find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n) || process.env[n] === undefined);
@@ -31,18 +23,10 @@ export async function planTests(s: Space, o: { setup?: string; env?: string[] })
   return { commit: f.commit, commands: [...new Set(f.buildCi.testCommands.map(runnable))], variables: [...ALLOWED.filter((n) => process.env[n] !== undefined), "TMPDIR", "CI", ...(o.env ?? [])], setup: o.setup ?? null };
 }
 
-function once(command: string, cwd: string, env: Record<string, string>, signal?: AbortSignal): Promise<string | null> {
-  return new Promise((resolve) => {
-    const p = spawn(command, { cwd, env, shell: true, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-    let tail = "";
-    const keep = (d: Buffer): void => { tail = (tail + d.toString()).slice(-2000); };
-    p.stdout.on("data", keep);
-    p.stderr.on("data", keep);
-    const stop = (): void => { try { process.kill(-p.pid!, "SIGKILL"); } catch { /* it has ended */ } };
-    signal?.addEventListener("abort", stop, { once: true });
-    p.once("error", (e) => resolve(e.message));
-    p.once("close", (code) => { signal?.removeEventListener("abort", stop); resolve(code === 0 ? null : tail.trim() || `it ended with ${code}`); });
-  });
+/** Null when it went well, else the end of what it said. */
+async function once(command: string, cwd: string, env: Record<string, string>, signal?: AbortSignal): Promise<string | null> {
+  const r = await runShell(command, { cwd, env, ...(signal ? { signal } : {}) });
+  return r.exit === 0 ? null : r.why ?? (r.output.slice(-2000).trim() || `it ended with ${r.exit}`);
 }
 
 export async function runTests(x: Session, plan: TestPlan, o: { env?: string[]; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<BaselineResult> {

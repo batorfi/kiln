@@ -6,6 +6,7 @@ import type { CommandApi, PromotionInfo } from "#durable/types.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import type { TurnUsage } from "#durable/types.ts";
 import type { SessionEvent } from "./session-task.ts";
+import type { Answer } from "./spike/records.ts";
 import type { BenchStore, Note, Promotion, Session } from "./store.ts";
 
 /** The type is named here so the record check can see that each is really committed. */
@@ -44,6 +45,12 @@ export function modelUsed(workshopLog: string, session: Session, role: string, u
 
 export function noteCaptured(workshopLog: string, note: Note, by: string, now?: () => number): void {
   appendWorkshopEvent(workshopLog, { type: "bench.note-captured", subject: `note:${note.id}`, actor: actorFor(by), data: { noteId: note.id, source: note.source } }, now);
+}
+
+/** r35: acts at a person's own spike, in the workshop's record. */
+export function spikeEvent(workshopLog: string, spikeId: string, by: string, e: { type: "bench.spike-started"; factory: string; minutes: number } | { type: "bench.spike-extended"; minutes: number } | { type: "bench.spike-concluded"; answer: Answer; minutes: number } | { type: "bench.spike-abandoned"; minutes: number } | { type: "bench.command-decided"; commandId: string; decision: "allowed" | "refused" }, now?: () => number): void {
+  const { type, ...data } = e;
+  appendWorkshopEvent(workshopLog, { type, subject: `bench:${spikeId}`, actor: actorFor(by), data: { spikeId, ...data } }, now);
 }
 
 /** A promotion into the factory's or workshop's knowledge, in the factory that wrote it. Once, however often it is asked for. */

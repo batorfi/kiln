@@ -14,4 +14,10 @@ export const benchEntries: CatalogEntry[] = [
   entry("bench.research-completed", obj({ sessionId: nonEmpty, minutes: amount, usd: amount, sources: count, searches: count }, ["sessionId", "minutes", "usd", "sources"])),
   entry("bench.research-stopped", obj({ sessionId: nonEmpty, stopCode: oneOfStr("cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "cancelled", "internal") })),
   entry("bench.note-promoted", obj({ promotionId: nonEmpty, tier: oneOfStr("factory", "workshop", "team"), pages: arrayOf(nonEmpty), origins: arrayOf(nonEmpty) })),
+  // r35 (FR-080): that a spike was begun, given more time, ended, and that a command was decided. Never the question, a command, its output or the branch's name, which its owner may have chosen.
+  entry("bench.spike-started", obj({ spikeId: nonEmpty, factory: nonEmpty, minutes: count })),
+  entry("bench.spike-extended", obj({ spikeId: nonEmpty, minutes: count })),
+  entry("bench.spike-concluded", obj({ spikeId: nonEmpty, answer: oneOfStr("yes", "no", "partly"), minutes: count })),
+  entry("bench.spike-abandoned", obj({ spikeId: nonEmpty, minutes: count })),
+  entry("bench.command-decided", obj({ spikeId: nonEmpty, commandId: nonEmpty, decision: oneOfStr("allowed", "refused") })),
 ];

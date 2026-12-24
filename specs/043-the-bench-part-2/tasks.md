@@ -20,13 +20,13 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 - [X] T001 Every private session names its longest reply: `packages/bench/src/session-task.ts` (R17).
 - [X] T002 Charter 0.7.0 and the approved designs: `.specify/memory/experience-charter.md`, `specs/043-the-bench-part-2/design/`.
 - [X] T003 Live trial with the local models: one question, three tools, one refusal, in a contained scratch folder. Result in `specs/043-the-bench-part-2/notes.md`: which model can do it, and how long its longest reply was (plan, step 1).
-- [ ] T004 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `notes.md`.
+- [X] T004 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `notes.md`.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 Tests, then `packages/bench/src/store.ts`: tables `spike`, `command`, `measurement`, `bench_link`; session kind `spike` and state `asking` with their transitions; an existing `bench.db` is brought up without loss (data-model).
-- [ ] T006 [P] Tests, then `packages/contracts/src/events/catalog/bench.ts`: the events of the data model, without a field that could hold content (FR-080).
-- [ ] T007 [P] Move running one command from `packages/explore/src/tests.ts` to `packages/bench/src/spike/command.ts`; `explore` imports it. Behaviour and tests of `explore` stay (R4).
+- [X] T005 Tests, then `packages/bench/src/store.ts`: tables `spike`, `command`, `measurement`, `bench_link`; session kind `spike` and state `asking` with their transitions; an existing `bench.db` is brought up without loss (data-model).
+- [X] T006 [P] Tests, then `packages/contracts/src/events/catalog/bench.ts`: the events of the data model, without a field that could hold content (FR-080).
+- [X] T007 [P] Move running one command from `packages/explore/src/tests.ts` to `packages/bench/src/spike/command.ts`; `explore` imports it. Behaviour and tests of `explore` stay (R4).
 
 ## Phase 3: User Story 1 — Try an idea in real code (P1) 🎯 MVP
 
@@ -41,11 +41,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ### Worktree and commands
 
-- [ ] T011 [P] [US1] `packages/bench/tests/spike-worktree.test.ts`: clone and factory worktrees unchanged; hooks not run; the mark on every commit; the branch kept after the worktree goes; no commit yet; uncommitted changes named; a worktree deleted by hand; a person's own edits beside an agent (FR-002, FR-004, FR-023, SC-007).
-- [ ] T012 [P] [US1] `packages/bench/tests/spike-command.test.ts`: variables passed on and KILN's keys not; limits of time and output; children ended; one with its own session named; a moved branch reported; invisible characters shown as codes; a secret in the output (FR-008, FR-009).
-- [ ] T013 [US1] `packages/bench/src/spike/worktree.ts` (depends on T005, T011).
+- [X] T011 [P] [US1] `packages/bench/tests/spike-worktree.test.ts`: clone and factory worktrees unchanged; hooks not run; the mark on every commit; the branch kept after the worktree goes; no commit yet; uncommitted changes named; a worktree deleted by hand; a person's own edits beside an agent (FR-002, FR-004, FR-023, SC-007).
+- [X] T012 [P] [US1] `packages/bench/tests/spike-command.test.ts`: variables passed on and KILN's keys not; limits of time and output; children ended; one with its own session named; a moved branch reported; invisible characters shown as codes; a secret in the output (FR-008, FR-009).
+- [X] T013 [US1] `packages/bench/src/spike/worktree.ts` (depends on T005, T011).
 - [ ] T014 [US1] `packages/bench/src/spike/command.ts`: saved as running before it starts; interrupted after a restart (depends on T007, T012).
-- [ ] T015 [P] [US1] Tests, then `packages/bench/src/spike/clock.ts`: minutes in use, pause, sleep, extending, time up (R8, FR-010).
+- [X] T015 [P] [US1] Tests, then `packages/bench/src/spike/clock.ts`: minutes in use, pause, sleep, extending, time up (R8, FR-010).
 
 ### The agent
 

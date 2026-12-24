@@ -19,3 +19,14 @@ All three changed only their own files, called the tools correctly, went on sens
 - **A no counts for one request, not for the words.** The first version of the script went on refusing the same words, also after the model had done what the person asked and changed the file behind them. The model could not go on. FR-007 now says so.
 - **The same words can run other code.** Two of the models changed the file and asked for the same command again. A yes for the whole spike therefore covers code that nobody has read. The design shows how many files changed since the last yes; that must stay visible for a command that runs under a standing yes too (T014, T016).
 - The role's instructions get three additions (research R16).
+
+## Baseline (T004), 2026-12-24
+
+Whole suite at `e24beea`: 2,491 tests, 13 failures, all older than this row and the same as in the notes of r56. `npm run check` has one failure, `catalog-dead-type: agent.try-run`, also older.
+
+## Phases 2 and 3
+
+- **The guard refuses at the approval of the Merge gate**, not at its opening, and the brief says so as soon as it is read. A reject is always possible. A gate that was settled is not asked again.
+- **The guard compares with the remote's main branch first.** A command in a spike can move the local one, and then the spike's commits would not look new.
+- **The same small change made twice is refused too.** A feature that repeats a spike's commit exactly, such as one line in `.gitignore`, is found by check 3. Forgetting the spike's branch lifts that.
+- **Files over 20 MB** in a spike's folder are not committed, and named. They would stay in the person's repository.

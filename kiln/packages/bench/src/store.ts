@@ -8,15 +8,18 @@ import type { TurnResult, TurnUsage } from "#durable/types.ts";
 import type { Part } from "#durable/concept/documents.ts";
 import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
+import { SPIKE_SCHEMA, SpikeRecords } from "./spike/records.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
-export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
+/** `asking` (r35): it waits for a person, without the lane. */
+export type SessionState = "planned" | "waiting" | "running" | "asking" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
 const NEXT: Record<SessionState, readonly SessionState[]> = {
   planned: ["waiting", "cancelled", "stopped"],
-  waiting: ["running", "cancelled", "stopped"],
-  running: ["waiting", "complete", "cancelled", "stopped"],
+  waiting: ["running", "asking", "cancelled", "stopped"],
+  running: ["waiting", "asking", "complete", "cancelled", "stopped"],
+  asking: ["waiting", "running", "cancelled", "stopped"],
   complete: [], cancelled: [], stopped: [],
 };
 
@@ -116,6 +119,8 @@ export class BenchStore {
   readonly dir: string;
   readonly #db: ReturnType<typeof openGuardedSqlite>;
   readonly #now: () => number;
+  /** r35: spikes, their commands and what was measured. */
+  readonly spikes: SpikeRecords;
 
   constructor(kilnHome: string, opts: { now?: () => number } = {}) {
     this.dir = join(kilnHome, "bench");
@@ -128,7 +133,8 @@ export class BenchStore {
     chmodSync(file, 0o600);
     this.#db = openGuardedSqlite(file);
     this.#db.exec("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;");
-    this.#db.exec(SCHEMA);
+    this.#db.exec(SCHEMA + SPIKE_SCHEMA);
+    this.spikes = new SpikeRecords({ get: (q, ...v) => this.#get(q, ...v), all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), tx: (c) => this.#tx(c), now: this.#now, id: newId, session: (id) => this.session(id), createSession: (n) => this.createSession(n) });
   }
   close(): void { this.#db.close(); }
 
