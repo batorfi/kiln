@@ -6,6 +6,7 @@ import type { RebaseApi } from "#durable/types.ts";
 import { WorkshopStore } from "#workshop/store.ts";
 import { rebaseAt } from "#workshop/rebase.ts";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { join } from "node:path";
 
@@ -51,6 +52,9 @@ export function makeRealRebasePort(hostDir: string, factoryId: string): RebaseAp
       try {
         const worktree = store.getWorktree(factoryId);
         if (!worktree || worktree.removedAt !== null) return null;
+        // The rebase of an opened Merge gate may still run: until it has ended, HEAD is somewhere on the way.
+        const underWay = (await Promise.all(["rebase-merge", "rebase-apply"].map((x) => run("git", ["rev-parse", "--path-format=absolute", "--git-path", x], { cwd: worktree.path })))).map((x) => x.stdout.trim());
+        for (let i = 0; underWay.some((x) => existsSync(x)); i++) { if (i === 50) return null; await new Promise((r) => setTimeout(r, 100)); }
         const at = async (ref: string): Promise<string> => (await run("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: worktree.path })).stdout.trim();
         return { head: await at("HEAD"), base: await baseRefOf(worktree.path).then(at).catch(() => null) };
       } catch {

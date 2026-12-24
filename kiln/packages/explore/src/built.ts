@@ -4,10 +4,11 @@ import { git } from "#scan/git.ts";
 
 export interface Span { head: string | null; admitted: string | null; base: string | null }
 export interface BuiltFile { file: string; /** Lines of the approved commit that this feature wrote, in runs, counted from 1. */ runs: { from: number; to: number }[] }
-export type Built = { commits: string[]; files: BuiltFile[]; deleted: string[] } | { unknown: string };
+/** `more`: files that were not looked at, because there were too many. */
+export type Built = { commits: string[]; files: BuiltFile[]; deleted: string[]; more: number } | { unknown: string };
 
 const ID = /^[0-9a-f]{40,64}$/;
-export async function builtBy(repo: string, s: Span): Promise<Built> {
+export async function builtBy(repo: string, s: Span, wanted: (file: string) => boolean = () => true, most = 400): Promise<Built> {
   if (s.head === null) return { unknown: "it was not recorded which commit was approved: this factory had no worktree then" };
   if (s.admitted === null) return { unknown: "it was not recorded where the feature began" };
   const has = async (c: string): Promise<boolean> => ID.test(c) && (await git(repo, ["cat-file", "-e", `${c}^{commit}`]).then(() => true, () => false));
@@ -16,16 +17,17 @@ export async function builtBy(repo: string, s: Span): Promise<Built> {
   // a base that has the approved commit already would leave nothing
   const base = s.base !== null && (await has(s.base)) && !(await git(repo, ["merge-base", "--is-ancestor", s.head, s.base]).then(() => true, () => false)) ? [`^${s.base}`] : [];
   const commits = (await git(repo, ["log", "--cherry-pick", "--right-only", "--no-merges", "--format=%H", `${s.admitted}...${s.head}`, ...base, "--"])).split("\n").filter(Boolean);
-  if (commits.length === 0) return { commits, files: [], deleted: [] };
+  if (commits.length === 0) return { commits, files: [], deleted: [], more: 0 };
   const names = new Set<string>(), mine = new Set(commits);
   for (const c of commits) for (const n of (await git(repo, ["show", "--format=", "--name-only", "--no-renames", "--root", "-z", c])).split("\0")) if (n.trim() !== "") names.add(n.replace(/^\n/, ""));
   const there = new Set((await git(repo, ["ls-tree", "-r", "-z", "--name-only", s.head])).split("\0")), files: BuiltFile[] = [];
-  for (const file of [...names].filter((n) => there.has(n)).sort()) {
+  const chosen = [...names].filter((n) => there.has(n) && wanted(n)).sort();
+  for (const file of chosen.slice(0, most)) {
     const lines: number[] = [];
-    for (const m of (await git(repo, ["blame", "--incremental", "-w", s.head, "--", file]).catch(() => "")).matchAll(/^([0-9a-f]{40,64}) \d+ (\d+) (\d+)$/gm)) if (mine.has(m[1])) for (let i = 0; i < Number(m[3]); i++) lines.push(Number(m[2]) + i);
+    for (const m of (await git(repo, ["blame", "--incremental", "--no-textconv", "-w", s.head, "--", file]).catch(() => "")).matchAll(/^([0-9a-f]{40,64}) \d+ (\d+) (\d+)$/gm)) if (mine.has(m[1])) for (let i = 0; i < Number(m[3]); i++) lines.push(Number(m[2]) + i);
     const runs: BuiltFile["runs"] = [];
     for (const l of lines.sort((a, b) => a - b)) { const last = runs.at(-1); if (last && l <= last.to + 1) last.to = Math.max(last.to, l); else runs.push({ from: l, to: l }); }
     files.push({ file, runs });
   }
-  return { commits, files, deleted: [...names].filter((n) => !there.has(n)).sort() };
+  return { commits, files, deleted: [...names].filter((n) => !there.has(n)).sort(), more: Math.max(0, chosen.length - most) };
 }

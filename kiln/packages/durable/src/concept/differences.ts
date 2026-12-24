@@ -64,9 +64,10 @@ export async function recordResolution(tx: Tx, r: { difference: string; how: How
   const d = await tx.doc<Partial<Difference>>("kiln.difference", r.difference, {});
   if (!d.id) return no(`there is no difference "${r.difference}"`);
   if (d.state !== "open") { if (d.resolution!.how === r.how && d.resolution!.by === r.by) return d.resolution!.ref ? { ref: d.resolution!.ref } : {}; no(`${d.id} was resolved already: ${d.resolution!.how}, by ${d.resolution!.by}`); }
+  if (r.ref !== undefined && typeof r.ref !== "string") no("name what came of it");
   let ref = r.ref;
   if (r.how === "propose") {
-    if (!r.row || typeof r.row.short !== "string" || r.row.short.trim() === "") return no("say what the feature is to do");
+    if (!r.row || typeof r.row.short !== "string" || typeof r.row.reason !== "string" || r.row.short.trim() === "") return no("say what the feature is to do");
     const read: Snapshot = (name, key) => tx.doc(name, key, {} as never), about = new Set(d.concepts!.map((c) => c.id)), linked = (await readPrd(read)).requirements;
     const id = `row-${sha256Hex(r.difference).slice(0, 10)}`, serves = linked.filter((x) => x.conceptId !== null && about.has(x.conceptId)).map((x) => x.id), served = new Set((await readPin(read, d.feature!))?.serves);
     const narrow = serves.filter((x) => served.has(x)); // the requirements of the feature that was compared, where it names any

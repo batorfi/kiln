@@ -89,8 +89,103 @@ What was decided while building, beyond the plan:
 - **The line in *needs you*** is made in `durable/src/needs/assemble.ts` and not in `server/src/needs.ts`, which cannot see the record.
 - **Revise** puts the sentence, the place in the code and the model's one sentence at the start of the conversation, and never the code itself. If the concept-maker's model runs in the cloud, these go there with the next message.
 
-Not known yet: how often a real model finds a planted contradiction, and how often it reports one that is none. That is T049. All tests of this story use a played model.
+All tests of this story use a played model. What a real one does is under T049, below.
 
 ### Tests
 
 The whole suite after story 3 gave two names that the baseline does not have: the live Ollama test and the test runner's own test. Both ran out of time while six groups ran at once, and both pass alone. Of the slow files, `init-commands` has the one failure it has on the untouched branch. `walk/real-worker-walk` was not run. `npm run check` has the one known failure, `agent.try-run`.
+
+## T049: real local models on planted contradictions (SC-006)
+
+A merge is a small feature of one or two files that is compared with one or two concepts, four or five sentences each. Every feature exists twice: with one changed line that contradicts a sentence, and without. *Found* means that the right sentence and the changed line were named. Everything else that was reported counts as *wrong*, also in a planted merge. This was fixed before the first run.
+
+The first ten features showed two faults of KILN's own question, so they became the ones to tune on, and their figures do not count:
+
+- The answer's field for the code was called "quote". The model found the contradiction and then copied the concept's sentence into it, so KILN dropped it: 0 of 10 found. Renamed to "code", with a clearer sentence: 7 of 10, none wrong.
+- The example in the question was the same as one of the features. It is another one now.
+
+Then ten new features for another product were written, and the question was not changed again:
+
+| Model | Run | Found of 10 | Wrong, in 10 planted | Wrong, in 10 clean |
+|---|---|---|---|---|
+| gemma4:12b | 1 | 5 | 0 | 1 |
+| gemma4:12b | 2 | 4 | 0 | 1 |
+| gemma4:12b | 3 | 4 | 0 | 0 |
+| qwen3.8:27b | 1 | 6 | 3 | 4 |
+| qwen3.8:27b | 2 | 9 | 0 | 3 |
+
+Between the two runs of qwen3.8:27b KILN learned to read an answer that comes after thinking aloud, or twice; in run 1 it had thrown away one right answer for that. One clean merge of run 2 got no usable answer, and is not counted as right.
+
+What this shows:
+
+- Every reported difference had an existing sentence and existing lines. That says nothing about whether it is one.
+- **The small model misses about half.** It found the same three each time (*hold*, *waiting-page*, *leave-library*) and never a condition that had gone missing (*fees*, *sign-in*, *to-everybody*).
+- The larger model finds more and reports more that is none. Read one by one, some were strict readings that a person may want to see, and some were simply wrong.
+- "Nothing new" is no proof that code and concept agree. The command says so.
+
+Limits: 20 small merges, written by the assistant that also wrote the question; one reader; two models. Real merges are larger and mixed.
+
+
+## T050: privacy and interruptions (SC-011, SC-015)
+
+Planted private phrases are in none of the shared places. A process that is really killed during an approval, a comparison or a resolution leaves one version and one difference. Tests: `cli/tests/concept-part-2-privacy.test.ts` and `concept-kill.test.ts`.
+
+## T051: nothing changes for others (SC-013)
+
+The code of r59 (`f501493`) and this code ran the same features, and every brief, event and command output was compared line by line.
+
+- **Without a set**: about 8,900 lines, no difference. The first comparison found one: the Roadmap brief had two empty lists, `changed` and `marked`. They are gone.
+- **With a set from r59**, and a feature that r59's code had admitted: only the new background, the two lists in the Roadmap brief, the words "as it should be" in the lists of concepts, and the event that an ended feature is archived. Task numbers move by a few.
+
+`cli/tests/concept-unchanged.test.ts` keeps the first case.
+
+## T052: the quickstart by hand
+
+With the real `kiln owner` in a full copy of the repository, a new store, and gemma4:12b.
+
+| Step | Result |
+|---|---|
+| 1. a concept revised during a feature | As written: the check names the row and the feature, the brief says a newer version exists, one waiting row is marked, approving works, *adopt* opens no gate. |
+| 2. a judge that names only a concept | Not by hand; the tests cover it with a played judge. |
+| 3. the concept of existing code | On a small example, without a model: space, draft, correction, factory from the space, approval, changed code, second draft. The repository was only read. The try with a model stopped with a reason, because another program was using another model in the same Ollama. |
+| 4. a difference after a merge | Four planted contradictions, four found, and nothing reported for two merges without one. All three decisions left concept, rows and code as they were. A model that could not be reached was listed, and `kiln concept compare` worked later. |
+| 5. interruptions | `kill -9` during a comparison: done after the restart, one difference. |
+
+These merges are simpler than those of T049: one number that differs. They say nothing about how often a model finds a difference.
+
+The first merge was compared 155 seconds after it ended, because the model was busy with a knowledge page. The next ones took 7 to 152 seconds.
+
+**Repaired:** the approval of the Merge gate could ask for the branch's head while the rebase was still under way. It now waits for the rebase, five seconds at most.
+
+**Found, not changed: `kiln owner` and a factory that `kiln init` made for another repository.** The owner takes the folder above the settings for the product's code, KILN's own `knowledge/factory` for its knowledge, and the host folder for the list of worktrees. `kiln init` puts these into the factory's folder and beside the settings. So for such a factory:
+
+- `kiln concept as-is` fails with "not a git repository" while the owner runs (seen). A draft with a model needs the owner, so there is none;
+- a merge is listed as not compared, because no worktree is found (read from the code, not tried);
+- a concept approved while the owner runs goes into another knowledge base than one approved while it is stopped (read from the code, not tried).
+
+It works where the settings lie in the product's repository, as KILN's own do. The assumption is older than r60 and also reaches the baseline, code owners, charter and wiki.
+
+## T053: security review of stage 1
+
+Repaired:
+
+| Found | Now |
+|---|---|
+| The comparison ran `git blame` with the repository's own converters (`textconv`), so a setting could have started a program. | `--no-textconv`; a test plants one. |
+| A file name with a line break or a mark could have ended the material the model reads, and spoken to it. | Such a file is not compared. |
+| Control characters in quoted code reached the page and the terminal. | They are made visible or removed in both. |
+| A merge of thousands of files would have been read whole. | At most 400 files; the rest is counted as not compared. |
+| The reason of a proposed row and the reference in a resolution were not checked for their type. | They are. |
+
+Looked at, and right as it is:
+
+- Only the explorer's model gets code, with secrets withheld, and nothing is sent when that model runs elsewhere and nobody chose it.
+- A difference page and the events hold no code beyond the quoted lines on the page; the events hold names, versions and commits.
+- The model's reply cannot approve, resolve or write a path: KILN takes the sentence and the lines from its own sources.
+
+Known, and left:
+
+- **Revise can carry a model's sentence about local code to a cloud concept-maker**, with the file's name. The person starts it by choosing *revise* and sending a message.
+- Five older readers of a model's answer (`bench` promote, tend, citations and concept reply, `explore/claims.ts`) and the one for the roadmap take everything from the first brace to the last. A model that thinks aloud first gets asked again or its answer is lost. Nothing wrong gets in. Not changed here.
+
+Scope (FR-090 to FR-093): no as-is specification, tour or readiness report, no spike or candidate list, no new gate, judge or move, nothing published to a repository.

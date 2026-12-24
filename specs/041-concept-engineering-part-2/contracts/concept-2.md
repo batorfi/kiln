@@ -68,7 +68,7 @@ A malformed list is dropped and the brief says so. The verdict counts all the sa
 ## The comparison's reply
 
 ```json
-{ "differences": [{ "idea": "offline-capture#i4", "source": 2, "quote": "words copied from the code", "why": "one sentence" }] }
+{ "differences": [{ "idea": "offline-capture#i4", "source": 2, "code": "lines copied from the code", "why": "one sentence" }] }
 ```
 
 | KILN does | Because |

@@ -1,7 +1,7 @@
 // r60 T043 (research.md R11): where a factory's worktree stands, as it is written down at admission and at the Merge gate.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
@@ -20,6 +20,15 @@ test("the head and the base of the factory's own worktree; null when it has none
     try { store.createWorktree("alpha", tree, 1); } finally { store.close(); }
     assert.deepEqual(await port.head!(), { head: head.trim(), base: first.trim() });
     assert.equal(await makeRealRebasePort(host, "beta").head!(), null);
+    // while a rebase is under way the head is on its way: it is waited for
+    const busy = gitIn(tree, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge").trim();
+    mkdirSync(busy);
+    let told = false;
+    const later = port.head!().then((x) => { told = true; return x; });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(told, false);
+    rmSync(busy, { recursive: true });
+    assert.equal((await later)!.head, head.trim());
     rmSync(tree, { recursive: true });
     assert.equal(await port.head!(), null, "the folder was removed");
   } finally { rmSync(root, { recursive: true, force: true }); }

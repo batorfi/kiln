@@ -256,6 +256,11 @@ decides.
 Between Roadmap gates, a bench finding that undermines a queued feature is shown as *worth knowing* and flagged for the
 next Roadmap gate. It never pauses the current feature and never edits the roadmap.
 
+**As built (r60, stage 1).** Two kinds of bench session bring proposals here: shaping the roadmap again from the PRD, and a
+difference between merged code and a concept that a person wants fixed in the code. Each proposed row waits until a person
+accepts or declines it (`kiln roadmap proposals`). The private session itself is not cited. Corrections from other bench
+findings, and the candidate list, are not built (r35).
+
 ### 8.5 Rules
 
 - Nothing on the bench changes a roadmap — only the Roadmap gate, by a human (or the team roadmap's quorum).

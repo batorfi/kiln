@@ -1,7 +1,7 @@
 // r60 T039 (research.md R11): what one feature built, with other people's work around it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { builtBy, type BuiltFile } from "#explore/built.ts";
 import { commitAll, gitIn, put, withRepo } from "../../scan/tests/support/repo.ts";
@@ -50,4 +50,15 @@ test("what cannot be told is said, not guessed", () => withRepo(START, async (re
   assert.match(await why({ head: null }), /not recorded which commit was approved/);
   assert.match(await why({ head: "--output=x" }), /is not in the repository/);
   assert.equal(await why({}), "known");
+}));
+
+test("a converter named in the repository's settings is not run, and a very large merge has a limit that is said", () => withRepo(START, async (repo, first) => {
+  gitIn(repo, "checkout", "-q", "-b", "feature");
+  const trace = join(repo, ".git", "ran");
+  gitIn(repo, "config", "diff.evil.textconv", `sh -c 'touch "${trace}"; cat "$1"' -`);
+  put(repo, { ".gitattributes": "*.js diff=evil\n", ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`m${i}.js`, "x\n"])) });
+  commitAll(repo);
+  const b = await builtBy(repo, { head: at(repo), admitted: first, base: null }, (f) => f.endsWith(".js"), 4);
+  assert.ok(!("unknown" in b));
+  assert.deepEqual([b.files.length, b.more, existsSync(trace)], [4, 2, false]);
 }));

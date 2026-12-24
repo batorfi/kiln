@@ -49,11 +49,12 @@ export async function conceptContext(s: Services, feature: string, gateKey: stri
 
 export interface GateMarks { /** Newer than the last approval at a Roadmap gate, with the version it had then. */ changed: { id: string; from: number; to: number }[]; marked: MarkedRow[] }
 /** FR-004. `events`: the whole record. */
-export async function gateMarks(s: Services, events: readonly Event[], rows: { id?: string; serves?: string[] }[]): Promise<GateMarks> {
+export async function gateMarks(s: Services, events: readonly Event[], rows: { id?: string; serves?: string[] }[]): Promise<Partial<GateMarks>> {
   let since: number | null = null;
   for (const e of events) if (e.type === "gate.settled" && /^gate:[^:]+:gate0:/.test(e.subject) && (e.data as { move?: string }).move === "approve") since = Math.max(since ?? 0, Date.parse(e.time));
   const admitted = new Set((await s.store.docs<{ status?: string }>("kiln.walk")).filter((d) => !["admitting", "not-admitted", undefined].includes(d.value.status)).map((d) => d.key));
   const set = await setNow((name, key) => s.store.snapshot(name, key));
+  if (!set.concepts.some(inForce)) return {}; // SC-013: without a set the brief is what it was
   const at = since;
   const changed = at === null ? [] : set.concepts.flatMap((c) => {
     const to = inForce(c);

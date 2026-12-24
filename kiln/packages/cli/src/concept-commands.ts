@@ -44,6 +44,7 @@ import { VIEW_WORDS } from "#knowledge/concepts/links.ts";
 import { describeStanding, standingOf, type Standing } from "#scan/claims-changed.ts";
 import { asIs, codeOf } from "./concept-as-is.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
+import { printable } from "#scan/secrets.ts";
 import { compare, differences, resolve } from "./concept-compare.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
 
@@ -106,13 +107,13 @@ export async function conceptCommand(args: string[]): Promise<number> {
   try {
     desk = openDesk({ hostDir: a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH, configDir, by: a.one("by"), vaults: benchVaults() });
     const d = desk;
-    const say: Say = (text, data) => console.log(a.has("json") ? JSON.stringify(data) : text);
+    const say: Say = (text, data) => console.log(a.has("json") ? JSON.stringify(data) : printable(text)); // a page can quote somebody's code: nothing in it steers the terminal
     return await withPlace(a, d, configDir, (place) => command.run({ a, desk: d, author: { store: d.store, owner: bare(d.owner) }, place, say, json: a.has("json") }, name ?? "", words), command.model);
   } catch (e) {
     if (e instanceof Usage) return usage(e.message);
     const findings = e instanceof ConceptError ? e.findings : [];
     if (a.has("json")) console.log(JSON.stringify({ error: (e as Error).message, ...(findings.length > 0 ? { findings } : {}) }));
-    else console.error([(e as Error).message, ...findings.filter((f) => f.stops).map((f) => `  ✗ ${f.text}`)].join("\n"));
+    else console.error(printable([(e as Error).message, ...findings.filter((f) => f.stops).map((f) => `  ✗ ${f.text}`)].join("\n")));
     return 1;
   } finally {
     desk?.store.close();

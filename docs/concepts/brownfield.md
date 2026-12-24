@@ -207,6 +207,9 @@ In brownfield, the knowledge is mostly not in documents. The full scan (§5.3) w
 - **Disagreements are findings.** When docs and code disagree, lint records a contradiction with both sides; it is
   resolved by a person, never silently.
 - **Confidence is visible.** A page built only by inference says so. Briefs that cite it show the label.
+- **The concept behind the code (r60).** From the scan, `kiln concept as-is` drafts a map, a vocabulary and one page for each
+  functional area, for people to correct and approve. After each merge KILN compares the new code with what these pages say of
+  the files it changed, and lists differences for a person (`concept-engineering.md` §9.2, §11.4).
 
 ## 7. Changing existing behaviour safely
 

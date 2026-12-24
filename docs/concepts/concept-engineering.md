@@ -1,7 +1,8 @@
 > Status: concept — **on the roadmap** (2026-12-22, human@batorfi): rows **r59** and **r60** in `kiln-v1` (PRD §6.25,
 > M20). The seven decisions below are taken. **r59 is built**: the concept set, the conversation, research, the PRD and the
-> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **r60** adds the Concepts screen,
-> visuals, and keeping concepts current. What is settled and what is open is in §21.
+> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **The first of three stages of r60 is
+> built** too: concepts while features are made, the concept of existing code, and differences after a merge. What exactly,
+> and its limits: §11.4. The Concepts screen, visuals and teams are still to come. What is open is in §21.
 > Type: concept
 >
 > Scope note: this doc describes **Concept Engineering** — how engineers and KILN's strongest reasoning model develop the
@@ -352,6 +353,37 @@ Building teaches things. After each merge the implementation digest is compared 
 differences appear as findings: *the concept says one owner per store; this feature added a second reader*. A person chooses:
 **revise the concept**, **propose a feature** to change the system, or **accept the difference** with a reason. Nothing is
 corrected silently on either side.
+
+### 11.4 What is built, and what it cannot do
+
+**Built** (r60, stage 1), on the command line:
+
+- **A feature keeps its versions.** They are recorded at admission. A brief says when a newer one exists.
+  `kiln concept adopt` takes it, with a reason, for the steps that begin from then on. No settled gate opens again.
+- **Concepts are background** in the briefs and in the text a role gets, always under the sentence that the work is not
+  measured against them. A judge names what each finding rests on. One that names only a concept is marked, and its verdict stands.
+- **The Roadmap brief marks** the waiting rows that a changed concept touches. A roadmap can be shaped again from the PRD;
+  each proposed row waits for a person.
+- **An as-is set** is drafted with `kiln concept as-is`, from a factory's code or an explore space. KILN makes the
+  *measured* sentences itself. A model's are always *inferred*, each with a quotation that KILN found in the code.
+  `kiln concept correct` puts a person's words in their place, and a later draft keeps them.
+- **After a merge** a local job compares what the feature built with the concepts it rests on, and with as-is pages about
+  the files it changed. Nothing waits for it. `kiln concept differences` lists both sides, and `kiln concept resolve` records
+  *revise*, *propose* or *accept*. KILN changes neither the concept nor the code.
+
+**Limits**
+
+- **A small local model misses about half.** In a test with ten planted contradictions, a 12B model found 4 or 5, and a 27B
+  model 6 and 9, with more false reports. "Nothing new" is no proof that code and concept agree.
+- **A real quotation does not prove the sentence.** Of 36 inferred sentences about KILN's own code, about a quarter needed
+  correcting.
+- **The comparison waits for the model.** Other work on the same model goes first or is finished first, so a result can
+  take minutes. A model that cannot be reached is tried again, and the feature is listed as not compared until then.
+- **Large merges are compared in part.** What did not fit is counted and shown. Tests, prose and lock files are not compared.
+- **A feature is compared only if its factory has a worktree**, because KILN needs the approved commit.
+- **The product's settings have to lie in its repository.** For a factory that `kiln init` made for another repository, the
+  running factory looks for code and knowledge in the wrong place. As-is drafts by a model and the comparison do not work there yet.
+- **A judge in the cloud gets no concepts.**
 
 ## 12. In a team
 
