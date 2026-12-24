@@ -1,8 +1,8 @@
 > Status: concept — **on the roadmap** (2026-12-22, human@batorfi): rows **r59** and **r60** in `kiln-v1` (PRD §6.25,
 > M20). The seven decisions below are taken. **r59 is built**: the concept set, the conversation, research, the PRD and the
-> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **Two of three stages of r60 are
-> built** too: concepts while features are made, the concept of existing code, and differences after a merge (§11.4); the
-> Concepts screen (§13) and pictures as text. Teams and the second opinion are still to come. What is open is in §21.
+> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **r60 is built** too:
+> concepts while features are made, the concept of existing code, and differences after a merge (§11.4); the Concepts screen
+> (§13) and pictures as text; one set for a team (§12) and the second opinion (§6.2). What is open is in §21.
 > Type: concept
 >
 > Scope note: this doc describes **Concept Engineering** — how engineers and KILN's strongest reasoning model develop the
@@ -196,6 +196,17 @@ changes words a person wrote**: it proposes the change and gives a reason, as th
 
 Before approval, the engineer may ask for a **second opinion** from a different model. It looks for contradictions, weak
 premises and missing parts. It is advice, not a verdict, and approval never depends on it.
+
+It is built (r60, stage 3): `kiln concept opinion`, and *Ask another model* beside a draft. What to know about it:
+
+- **Before anything is asked**, KILN says which model it would be, where that model runs and which pages it reads. It reads
+  the draft and the approved pages linked with it, never the conversation.
+- **A model that helped with the concept is not offered**, and neither is one in the cloud where the concept-maker may not
+  use it. If no other model is left, KILN says so and asks nobody. It compares names: the same model under two names counts as two.
+- **KILN checks only that the statements a remark names exist.** Whether the remark is right, the person decides. One that is
+  useful becomes a suggestion with one step.
+- **"Nothing to remark" proves nothing.** Two local models were tried with planted contradictions; subtle ones and long
+  concepts were not measured (`specs/041-concept-engineering-part-2/notes.md`).
 
 ### 6.3 Research
 
@@ -396,6 +407,18 @@ corrected silently on either side.
   never as a score.
 - For a new teammate, the set is the first thing to read, and a session can answer questions about it with citations.
 
+It is built (r60, stage 3): `kiln concept team`, and **Team** on the Concepts screen. How signatures and announcements work is in
+`team-space.md` §10. In short:
+
+- **A factory reads its own set or the team's**, never a mixture, and its own comes back with `kiln concept team leave`.
+- **Each member applies their own egress policy.** Nothing restricted goes to the team, so no member's policy has to protect
+  another's text. What the team has may go wherever a member's own concept-maker may send a concept.
+- **Of a draft, the others see that it exists**, who works on it and from which version. The two texts are not merged for
+  anybody: whoever is second compares, and takes in the first one's change.
+- **There is no way to reject.** A proposal that is not agreed within fourteen days lapses.
+- *Needs you* knows of a signature it is asked for only since the last fetch, which opening the Concepts screen or a
+  `kiln concept team` command does.
+
 ## 13. What the person sees
 
 A **Concepts** screen in the front door, beside Roadmap and Knowledge:
@@ -456,6 +479,7 @@ gate, and that should be confirmed when the row is planned.
 | **Concepts that go stale** | drift findings after every merge; versions and review dates |
 | **A concept used as a hidden requirement** | context in every brief; judges do not measure against it; binding things live in the specification or constitution |
 | **Confident research that is wrong** | citations, local copies of sources, labels, and a spike where reading is not enough |
+| **A teammate's page that says more than it shows** | every workshop checks the signatures, the owner and the text itself, and refuses marks that nobody can see |
 | **Product intent leaking** | role-specific policy, a plan before research, secret scan, restricted pages, a full record |
 
 ## 17. What changes elsewhere
@@ -496,7 +520,7 @@ Also in the PRD, §6.25.
 
 ## 19. Where it lands in the program
 
-Two rows, both in `kiln-v1` and both before the release (r32), were added to the roadmap on 2026-12-22 and are queued.
+Two rows, both in `kiln-v1` and both before the release (r32), were added to the roadmap on 2026-12-22. Both are built.
 
 | Row | Delivers | Depends on |
 |---|---|---|
@@ -522,20 +546,22 @@ These are questions for insights, shown with counts, never as targets.
 
 1. ~~**Who owns the vision** of a new factory by default?~~ **Settled by r59**: whoever first approves or shares it, as with
    any concept. Its owner or a Decider approves later versions and can hand it on (`kiln concept owner`).
-2. **How is a team's concept set shared** when members' factories have different egress policies? (r60)
+2. ~~**How is a team's concept set shared** when members' factories have different egress policies?~~ **Settled by r60**: only
+   what is not restricted is shared, and each member's own policy says what their models may read (§12).
 3. ~~Which source of public search?~~ **Decided 2026-12-23** (human@batorfi): a separate one behind KILN's own seam,
    **Parallel Search** on its EU endpoint, proposed as the default and accepted once per workshop
    (`search-providers.md`).
-4. **Which rendering tool** makes images from HTML and SVG? The interface gates have the same question (`ui-flow.md` §14). (r60)
-5. **May an image model** make illustrations, given that its output has no editable source? (r60)
+4. **Which rendering tool** makes images from HTML and SVG? The interface gates have the same question (`ui-flow.md` §14). r60
+   needed none: a picture is text that KILN draws itself (§13). Open for anything beyond the four kinds.
+5. **May an image model** make illustrations, given that its output has no editable source? Not in r60: every picture has a source.
 6. ~~**How long are session transcripts kept**, and may their author delete one?~~ **Settled by r59**: until their author
    deletes them, with `kiln concept forget`. They are in the author's private store only.
 7. ~~**Can an existing PRD or concept be imported**?~~ **Settled by r59**: yes, one file at a time, with
    `kiln concept import`. It becomes a private draft, each idea is labelled *imported* with the file's name, and nothing is
    approved by it. Requirement ids that are unique stay.
 
-**For r60**: the designs in `specs/039-concept-engineering-part-1/design/` show the Concepts screen; naming requirements when
-the roadmap is shaped again; and the questions marked r60 above.
+**Not yet known, after r60**: how much of an as-is set an engineer who knows the product finds right (r60, SC-014), and how the
+approved pages look in Obsidian. Both need a person.
 
 ## 22. Sources
 

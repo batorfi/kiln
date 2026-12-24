@@ -505,8 +505,8 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | CONC-11 | **Context at gates**: briefs cite concepts with version and labels; judges raise no findings against them. | Must |
 | CONC-12 | **Existing codebases**: an as-is set drafted from the scan, *measured* or *inferred*, corrected by people; to-be kept separate. | Must |
 | CONC-13 | **Drift** between concepts and merged code reported after each merge; resolved by a person. | Should |
-| CONC-14 | **Second opinion** from another model on request, as advice. | Should |
-| CONC-15 | **In a team**: shared set, owners, reviews, quorum for the vision and PRD of a shared product. | Should |
+| CONC-14 | **Second opinion** from another model on request, as advice: which model, where it runs and what it reads is shown first; one that helped with the concept is not asked. | Should |
+| CONC-15 | **In a team**: shared set, owners, reviews, quorum for the vision and PRD of a shared product; signed versions that every workshop checks itself; nothing restricted, no draft and no conversation leaves a workshop. | Should |
 | CONC-16 | **Concepts screen** and `kiln concept`. | Must |
 
 ## 7. Non-functional requirements

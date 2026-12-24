@@ -195,7 +195,7 @@ function standing(t: Team, id: string): { inForce: boolean; text: string; asked:
   const p = readProposal(t.repoPath, id), trust = needTrust(t.repoPath);
   if (p && stepsOf(trust, (p.content as ConceptContent).concept).some((x) => x.proposal === id)) return { inForce: true, text: "it is in force in the team", asked: [] };
   const o = checkQuorum(t.repoPath, id);
-  if (o.status === "pending") return { inForce: false, text: `it waits for ${o.asked.join(", ")}; until then the earlier version stays in force`, asked: o.asked };
+  if (o.status === "pending") return { inForce: false, text: `it waits for ${o.asked.join(", ")}; until then ${lastStep(trust, (p!.content as ConceptContent).concept) ? "what was agreed before stays in force" : "the team has no version of it"}`, asked: o.asked };
   if (o.status === "effective") return { inForce: false, text: "it is signed by all who were asked, and in force once it has reached the team", asked: [] };
   return { inForce: false, text: o.status === "expired" ? "it was not agreed within fourteen days: propose it again" : `it cannot come into force: ${o.why}`, asked: [] };
 }

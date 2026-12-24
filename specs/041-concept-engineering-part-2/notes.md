@@ -287,3 +287,22 @@ Known, and left:
 - **Git writes the name and email address of a member's own git settings** into each commit of the team space, as in any repository.
 - A review rule is not applied to a version that was signed before it, when a workshop fetches both at once.
 - A proposal made with stage 3 before this review, whose maker had not signed it, has to be made again. No released KILN could make one.
+
+## T110: the whole suite, and the quickstart of stage 3 by hand (2026-12-24)
+
+- **Whole suite, compared by name with T001**: 2,342 tests, no new failure. `npm run check`: only `agent.try-run`. After that run one sentence of `kiln concept team` changed; its own tests, those of the screens and the check were run again.
+- **The quickstart**, with three workshops, real git repositories, KILN's own commands, and for parts 7 and 8 a running factory:
+
+| Part | Result |
+|---|---|
+| 1. An exchanged key, a changed roadmap and a link in the team space | each is named at both fetches, the agreed state stays in use, and `trust restore` puts it back |
+| 2, 3. A page after an admission; two who publish at once | everything arrives |
+| 4. One concept revised from both sides, a vision and a PRD agreed | the second is told, compares and goes on; the deciders sign. That no gate or running feature changes is an automatic test, not repeated by hand |
+| 5. A restricted page among others | nothing is shared, and the page is named |
+| 6. An owner who was removed | the list says so; the deciders name another |
+| 7. A planted contradiction, two local models | qwen3.8:27b-mlx named both statements in 37 seconds; the approval went on without acting on it, and the page does not mention it |
+| 8. One model, and one in the cloud that may not be used | the cloud model is named with the reason, and after a conversation with the only other one KILN says that nobody is left |
+
+Found by it: for a concept that the team did not have yet, KILN said that "the earlier version stays in force". Repaired.
+
+**Known, and left** (older than r60): `kiln owner` does not know `--vault-path` and does not say so. A factory whose store does not lie as `kiln init` lays it uses KILN's own knowledge base. A trial wrote a page there that way; it was taken out again.

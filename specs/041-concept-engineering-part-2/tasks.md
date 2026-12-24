@@ -244,10 +244,10 @@ Both stumbled over the same two sound drafts: one can argue about "sent once" be
 
 ## Phase 15: Proof and close
 
-- [x] T108 Security review of stage 3: signatures, restricted content, private text in the team space, and a member who means harm. *Nine findings, repaired; see `notes.md`.*
-- [ ] T109 [P] Documents: concept engineering, teams and PRD, with what stays open.
-- [ ] T110 Whole suite compared by name with T001; `npm run check`; quickstart stage 3 by hand.
-- [ ] T111 `specs/ROADMAP.md`: close r60 in the same pull request, with its limits (T056 and SC-014 among them).
+- [X] T108 Security review of stage 3: signatures, restricted content, private text in the team space, and a member who means harm. *Nine findings, repaired; see `notes.md`.*
+- [X] T109 [P] Documents: concept engineering, teams and PRD, with what stays open.
+- [X] T110 Whole suite compared by name with T001; `npm run check`; quickstart stage 3 by hand.
+- [X] T111 `specs/ROADMAP.md`: close r60 in the same pull request, with its limits (T056 and SC-014 among them). *Written with the number the next pull request gets, #43: check it when it is open.*
 - [ ] T112 **Needs the user's yes**: push and open the pull request of stage 3.
 
 ## Dependencies

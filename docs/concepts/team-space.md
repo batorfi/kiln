@@ -247,9 +247,9 @@ A team can keep one concept set (`concept-engineering.md`) in the team space. A 
 - **Every page has an owner.** A new version needs the owner's signature, and the reviews the team's rules ask for. The vision and the PRD need the deciders' quorum. If an owner has left, the deciders name another.
 - **Revisions are announced.** When somebody begins one, the others see the name, and nothing of the draft. Whoever is second takes in the first one's change before theirs can be approved.
 - **Nothing reaches into a workshop.** An agreed version settles no gate and changes no feature in progress: a feature keeps the versions it was admitted with.
-- **Signatures decide, not files.** Each workshop checks every version itself. If the team space cannot be reached, a signed version waits, and the earlier one stays in force.
+- **Signatures decide, not files.** Each workshop checks every version itself: who proposed it, whose page it is, that it is the text that was signed, and that nothing in it is hidden from a reader. If the team space cannot be reached, a signed version waits, and the earlier one stays in force.
 
-Two limits. A version that was signed before a review rule was agreed counts without that review for a workshop that fetches both at once. And what was sent to the team cannot be taken back: the repository keeps it.
+Three limits. Git writes the name and email address of each member's own git settings into the team space's history. A version that was signed before a review rule was agreed counts without that review for a workshop that fetches both at once. And what was sent to the team cannot be taken back: the repository keeps it.
 
 ## 11. Team rules: a floor, not a ceiling
 
