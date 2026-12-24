@@ -846,7 +846,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     async runTurn(input: TurnInput): Promise<TurnResult> {
       let bound: ReturnType<typeof bindConversationRole>;
       try {
-        bound = bindConversationRole(input.role, flows.v2.roster); // throws BEFORE any pi-ai call (constitution II, T015)
+        bound = bindConversationRole(input.role, flows.v2.roster, !resolveRemoteBinding(input.model) && !resolvePrivateBinding(input.model)); // throws BEFORE any pi-ai call (constitution II, T015)
       } catch (e) {
         if (e instanceof TierPolicyError) {
           config.health?.reportBrokenGuarantee({

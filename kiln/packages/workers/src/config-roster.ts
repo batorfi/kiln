@@ -46,6 +46,9 @@ export const TIER_TIMEOUTS: Record<Tier, number> = {
   "per-task": 120_000,
 };
 
+/** A planner reads a lot and answers with a plan. On this machine gemma4:12b needed 60 to more than 180 seconds for a first roadmap (2026-12-24). A model elsewhere keeps the time of its tier. */
+const LOCAL_PLANNER_MS = 360_000;
+
 let current: ParsedConfig | undefined;
 
 /** Parses and validates `dir` as a `kiln.config/`-shaped tree (the exact pass `kiln check config` runs) and
@@ -136,7 +139,7 @@ export function toolsFor(role: string): ToolDecl[] {
 /** The role that describes a module for a scan. */
 const SCAN_ROLE = "codebase-understanding";
 
-export function bindConversationRole(role: string, roster: RoleRoster): { tier: Tier; timeoutMs: number; systemPrompt: string } {
+export function bindConversationRole(role: string, roster: RoleRoster, onThisMachine = false): { tier: Tier; timeoutMs: number; systemPrompt: string } {
   const { roleFile, tier } = entryFor(role);
   const bound = bindRole(role, tier, roster);
   // r33 (found building T026): a factory's own `tier_overrides` (schema.ts's `checkFactory`) accepts ANY
@@ -146,7 +149,7 @@ export function bindConversationRole(role: string, roster: RoleRoster): { tier: 
   // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
   // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
   // r43 T043: a researcher reads and weighs before it answers, whatever model it has been given. With `standard` a small model was cut off while it was still thinking.
-  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
+  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0, roleFile.kind === "planner" && onThisMachine ? LOCAL_PLANNER_MS : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
   return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 
