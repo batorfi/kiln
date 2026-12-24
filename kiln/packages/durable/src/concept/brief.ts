@@ -5,13 +5,17 @@ import type { Services } from "../services.ts";
 import type { ConceptText, JudgeFinding } from "../types.ts";
 import { openDifferences } from "./differences.ts";
 import { inForce, type Snapshot } from "./documents.ts";
-import { markedRows, newerThan, pagesOf, partFor, pinFor, readPin, setNow, type Adoption, type MarkedRow, type Newer, type PinnedVersion } from "./pin.ts";
+import { markedRows, newerThan, pagesOf, partFor, pinFor, readPin, setNow, setOf, type Adoption, type MarkedRow, type Newer, type PinnedVersion } from "./pin.ts";
 
 export const BACKGROUND_NOTE = "Background. The work is not measured against it.";
 export interface ConceptContext {
   note: string;
   /** False: the feature was admitted before versions were recorded, and these are the ones in force now. */
   pinned: boolean;
+  /** r60 stage 3 (FR-070): whose set these versions are of, where it is the team's. */
+  source?: "team";
+  /** The factory reads the other set by now. */
+  otherSetInUse?: true;
   versions: PinnedVersion[];
   /** This gate's part of the set (concept-engineering.md §11.2). Empty at a gate that has none. */
   concepts: (ConceptText & { status: "approved" | "superseded" })[];
@@ -28,10 +32,10 @@ export async function conceptContext(s: Services, feature: string, gateKey: stri
   const own = await readPin(read, feature);
   const pin = own ?? (await pinFor(read, feature, Number.POSITIVE_INFINITY));
   if (!pin) return null;
-  const set = await setNow(read);
+  const set = await setOf(read, pin), otherSet = (await setNow(read)).source !== set.source;
   const part = partFor(gateKey, pin, set.concepts);
   const pages = pagesOf(part.ids.map((id) => pin.versions.find((v) => v.id === id)!), set.concepts);
-  const page = (id: string, version: number) => pagesOf([{ id, version }], set.concepts)[0];
+  const page = (id: string, version: number) => pagesOf([{ id, version, ...(set.source ? { source: set.source } : {}) }], set.concepts)[0];
   const nameOnly = (p: (typeof pages)[number]): ConceptText => ({ id: p.id, version: p.version, view: p.view ?? "to-be", title: p.id, sentence: "", labels: "labels not available", problem: "its text is not available here" });
   const prd = pages.find((p) => p.part === "prd");
   const [texts, requirements, newer] = await Promise.all([
@@ -44,7 +48,7 @@ export async function conceptContext(s: Services, feature: string, gateKey: stri
   ]);
   const current = new Map(set.concepts.map((c) => [c.conceptId, inForce(c)?.version]));
   const differences = gateKey !== "8-docs" ? [] : (await openDifferences(read)).filter((d) => d.concepts.some((c) => part.ids.includes(c.id))).map((d) => ({ id: d.id, concepts: d.concepts.map((c) => c.id), feature: d.feature }));
-  return { note: BACKGROUND_NOTE, pinned: own !== null, versions: pin.versions, concepts: texts.map((t) => ({ ...t, status: current.get(t.id) === t.version ? "approved" as const : "superseded" as const })), requirements, missing: pin.missing, newer, adopted: pin.adopted, ...(differences.length > 0 ? { differences } : {}) };
+  return { note: BACKGROUND_NOTE, pinned: own !== null, ...(set.source ? { source: set.source } : {}), ...(otherSet ? { otherSetInUse: true as const } : {}), versions: pin.versions, concepts: texts.map((t) => ({ ...t, status: current.get(t.id) === t.version ? "approved" as const : "superseded" as const })), requirements, missing: pin.missing, newer, adopted: pin.adopted, ...(differences.length > 0 ? { differences } : {}) };
 }
 
 export interface GateMarks { /** Newer than the last approval at a Roadmap gate, with the version it had then. */ changed: { id: string; from: number; to: number }[]; marked: MarkedRow[] }
@@ -58,7 +62,8 @@ export async function gateMarks(s: Services, events: readonly Event[], rows: { i
   const at = since;
   const changed = at === null ? [] : set.concepts.flatMap((c) => {
     const to = inForce(c);
-    return to && to.approvedAt > at ? [{ id: c.conceptId!, from: c.versions!.filter((v) => v.approvedAt <= at).at(-1)?.version ?? 0, to: to.version }] : [];
+    const other = (set.chosenAt ?? 0) > at;
+    return to && (other || to.approvedAt > at) ? [{ id: c.conceptId!, from: other ? 0 : c.versions!.filter((v) => v.approvedAt <= at).at(-1)?.version ?? 0, to: to.version }] : [];
   });
   return { changed, marked: markedRows(rows, admitted, set, since) };
 }

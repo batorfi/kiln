@@ -17,9 +17,10 @@ import { createBench, type BenchModule } from "#bench/session-task.ts";
 import { asIsHandler } from "#explore/as-is/inferred.ts";
 import { sayStanding } from "#scan/claims-changed.ts";
 import { materialOf } from "#explore/sources.ts";
+import { opinionHandler } from "#bench/concept/opinion.ts";
 import { conceptHandler } from "#bench/concept/session.ts";
 import { bare, MAKER } from "#knowledge/concepts/page.ts";
-import { otherConcepts } from "./concept-port.ts";
+import { approvedPages, otherConcepts } from "./concept-port.ts";
 import { beginComparison, compareHandler, questionOf, type CompareDeps } from "#explore/compare.ts";
 import { recordComparison, readDifferences } from "#durable/concept/differences.ts";
 import { runCommand } from "#durable/commands.ts";
@@ -53,6 +54,8 @@ export async function excluder(repoPath: string): Promise<(path: string) => bool
 /** Knowledge that exists. A factory with none yet has none to read. */
 export const benchVaults = (): { factory: string; workshop: string } => ({ factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH });
 const DEFAULT_CONTEXT = 8192;
+/** A model's context, in tokens, as this configuration says. */
+export const contextIn = (p: ParsedConfig, model: string): number => { const n = [...p.models.values()].find((m) => String(m.id) === model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
 
 export interface RealBench extends BenchModule {
   /** Begins the day's look over the notebook, if one is due. */
@@ -72,7 +75,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const desk = openDesk({ hostDir: o.hostDir, configDir: o.configDir, vaults });
   const { store } = desk;
   const entry = (model: string) => [...config().models.values()].find((m) => String(m.id) === model);
-  const contextOf = (model: string): number => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
+  const contextOf = (model: string): number => contextIn(config(), model);
   const excluded = await excluder(o.repoPath);
   const standing = (text: string): Promise<string> => sayStanding(text, o.repoPath);
   const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
@@ -95,6 +98,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       tend: tendHandler(keeper),
       ask: askHandler(keeper),
       concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
+      opinion: opinionHandler({ store, owner: bare(desk.owner), contextOf, pages: (id) => approvedPages(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
       "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
       compare: compareHandler(comparing),
       research: researchHandler({
@@ -107,7 +111,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "concept" || session.kind === "as-is" ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined;
   const tend = async (): Promise<void> => {

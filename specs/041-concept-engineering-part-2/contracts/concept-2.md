@@ -98,8 +98,30 @@ The concept-maker's reply gains the proposal `{"op": "picture", "kind": "system"
 ## Stage 3
 
 ```text
+kiln team trust                                           # shows deciders, quorum, short keys and a code
+kiln team trust confirm <code> | restore                  # a person confirms what was shown; puts the agreed version back
+kiln team subscribe | publish [--keep mine|theirs]        # a file changed on both sides is a person's decision
+kiln team knowledge check                                 # reports a git repository inside knowledge/, and what to do
+
 kiln concept team share <name>... | --all [--yes]         # shows what goes, and refuses restricted content
 kiln concept team use | leave                             # which set this factory reads
-kiln concept team agree <proposal>
-kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model and where it runs first
+kiln concept team list                                    # owners, who revises what, open proposals and who is still asked
+kiln concept team agree <proposal> [--digest <digest>]    # shows the text and what changes; signs only with the digest it showed
+kiln concept team owner <name> --to <member>              # its owner hands it over; anybody else proposes it to the deciders
+kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model, where it runs and what it reads first
+kiln concept opinion <name> --last | --take <n>           # the last one again; a remark becomes a suggestion
 ```
+
+`approve` in a factory that reads the team's set signs the version and publishes it. If the team space cannot be reached, it answers *signed, not published yet*, and the earlier version stays in force. For the vision and the PRD, and for a page somebody else owns, it opens a proposal with the author's own signature. `start` first fetches, tells who else is revising, and tells the members who began; `drop --draft` and `approve` end that. `share` and `owner` of one's own set point to the team's commands. Accepted versions come in with `kiln team subscribe | publish` and with every `kiln concept` command.
+
+The screen has three more reads. They show what this workshop fetched last, ask no network and change nothing:
+
+| Route | For |
+|---|---|
+| `/concepts/proposal` (`id`) | one proposal: its text, what changes, the signatures, and the digest to sign |
+| `/concepts/shareable` | what this factory could place in the team's set, whole, or why it may not go |
+| `/concepts/opinion` (`name`, `model`) | who may be asked and what that model would read; what the last one said; what is under way |
+
+`/concepts` also says what the team has, and `/concepts/check` whose signatures an approval takes. `/concepts/act` takes `team` with the words of the terminal, `opinion` and `opinion-take`. From the screen, `team share` needs `yes` and the digests that were shown. Only `team` asks the network. A proposal that asks for this person's signature is *waiting on you*; that somebody revises a concept is not.
+
+A fetch answers with what was accepted, and with what was refused and why. What was refused is used nowhere.

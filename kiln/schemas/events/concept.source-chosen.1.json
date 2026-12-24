@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:concept.source-chosen/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "source": {
+   "enum": [
+    "own",
+    "team"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "source",
+  "by"
+ ],
+ "title": "concept.source-chosen (version 1)",
+ "type": "object"
+}

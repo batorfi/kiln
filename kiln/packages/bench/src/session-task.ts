@@ -151,6 +151,7 @@ export function createBench(deps: BenchDeps): BenchModule {
                 if (run.signal.aborted) return;
                 if (turn.kind === "awaiting-approval") throw new Error("a private session asked for a tool that needs approval");
                 if (turn.kind === "continue") turn.checkpoint = { ...turn.checkpoint, toolCalls: [...(before.toolCalls ?? []), ...(turn.checkpoint.toolCalls ?? []).slice(before.toolCalls?.length ?? 0)] }; // the full results, not the shortened ones
+                store.answeredBy(sessionId, use.model);
                 store.saveRound(sessionId, n, turn, usage);
                 saved = { turn, usage };
               } catch (e) {

@@ -9,7 +9,7 @@ import { orderNeeds } from "./order.ts";
 import { waitingOnYou } from "./waiting.ts";
 
 export async function assembleNeeds(s: Services, order: NeedsOrder = "default"): Promise<NeedsYouItem[]> {
-  const waiting = await waitingOnYou(s);
+  const waiting = [...(await waitingOnYou(s)), ...((await s.needs?.waitingOnYou?.()) ?? [])];
   // "suggestions" (data-model.md §6): always present as a section; empty in this row (spec Clarifications) —
   // never a fabricated item.
   const suggestions: NeedsYouItem[] = [];

@@ -14,6 +14,12 @@
       "minLength": 1,
       "type": "string"
      },
+     "source": {
+      "enum": [
+       "team"
+      ],
+      "type": "string"
+     },
      "version": {
       "type": "integer"
      }

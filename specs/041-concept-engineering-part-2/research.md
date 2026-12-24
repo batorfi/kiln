@@ -156,20 +156,69 @@ Anything outside the named part is refused with its line: links, addresses, HTML
 
 ## Stage 3
 
+Refined on 2026-12-24 (T084), after reading the team's code and trying it with real git repositories. R23 and R24 are new.
+
 ### R20. How a team's set reaches a factory
 
-**Decision**: the team space holds signed approvals and pages. When a workshop fetches it, KILN checks signatures and digests, and then records the versions in the factory under keys of their own. Pins, briefs and coverage work on them unchanged. A document says whether the factory reads its own set or the team's; its own set stays untouched. If the team space cannot be reached, the last versions stay.
+**Decision**: the team space holds signed approvals and pages. When a person fetches the team space, KILN checks each version (R23) and records what is new in the factories that read the team's set.
 
-- **Ordinary concepts**: the owner's signed approval, with the reviews that the team's rules ask for.
-- **Vision and PRD**: a proposal of a third kind in `quorum.ts`, beside roadmap and rules.
-- **Announcing a revision**: a small signed file with the concept, the member and the base version.
+- **Kept apart**: the documents `kiln.concept` and `kiln.prd` stand under `team:<id>`. `readConcept`, `readConcepts` and `readPrd` look up which set the factory reads, in that one place, so their 25 or so callers do not change. The factory's own set stays untouched and comes back with `leave`.
+- **Pages** are committed in the factory's vault under `team/concepts/`. A pin says from which set each version came, so a feature that began on one set keeps its text after a change to the other.
+- **When it takes effect**: with the fetch, never by itself. Queued rows and running features see a newer version as they do for the factory's own set (story 1). Putting a requirement off stays each factory's own decision.
+- **An ordinary concept**: its owner approves and signs. A Decider of one workshop has no say over a concept of the team: that right (r59 FR-030) holds for a factory's own set only.
+- **The vision and the PRD**, also the first ones: a proposal of a third kind in `quorum.ts`.
+- **An owner who has left**, or who does not answer: the deciders name another one by a proposal.
+- **Announcing a revision**: a small signed file with the concept, the member and the base version. It ends with the approval, with `drop`, or after 14 days.
+- **If the team space cannot be reached**, the last versions stay. An approval signed meanwhile waits, and says so.
+
+**Not solved**: with both sets in one vault, a link such as `[[vision]]` fits two files in an ordinary editor. KILN itself reads the right one.
 
 ### R21. A defect in the team's knowledge
 
-**Finding**: `team-pin.ts` calls `ensureVault` on the team space's `knowledge/` folder, which creates a git repository inside the team's repository. In a trial, `git add` of a page in it then reported success and staged nothing. Publishing knowledge to the team is therefore likely to stop working after the first admission.
+**Confirmed on 2026-12-24**: `team-pin.ts` calls `ensureVault` on the team space's `knowledge/` folder, which makes a git repository inside the team's. After that, `publish` answers *pushed*, and the team's repository holds a pointer to a commit nobody else has: no page arrives.
 
-**Decision**: a failing test through the real commands first, then the repair, before stage 3 builds on that folder. Existing inner repositories are reported, not deleted by KILN.
+**Decision**: a failing test through the real commands first, then the repair. Existing inner repositories are reported with what to do, never deleted by KILN.
 
 ### R22. The second opinion
 
-**Decision**: a private session of a new kind, `opinion`, under the concept-maker's own rules for what may leave. The model is any configured one that took no part in this draft. It is shown with its location before anything runs. Remarks point at ideas by id, and one taken into the draft is *suggested*. No new role, so no new permission to set.
+**Decision**: a private session of a new kind, `opinion`, under the concept-maker's own rules for what may leave. No new role, so no new permission to set.
+
+- **Which model**: any configured one that took no part in this draft, and to which the concept-maker's drafts may go already. If they may only stay on this machine, only local models are offered. KILN names the others and why they are not.
+- **Took part**: a concept session does not record its model today, so it has to (T100). For older turns the concept-maker's present model counts as having taken part. The same model from two providers counts as one, by its name without the provider. Only names are compared, so KILN can miss one.
+- **What it reads**: the draft and the approved text of the concepts it is linked with, as much as fits. What was left out is named.
+- **What it gives**: at most ten remarks, each a contradiction, a weak premise or a missing part, with the ids of the ideas. A remark on an idea that does not exist is dropped and counted.
+- One taken into the draft is *suggested*. An approval does not mention the opinion.
+
+### R23. What of the team space may be believed
+
+**Finding**: the team's repository can be written by every member. Tried on 2026-12-24 with the code in `main` (r38, r39):
+
+| Tried | What happened |
+|---|---|
+| A member who is no decider writes a proposal that names only themselves as decider, with a quorum of one, and votes | accepted as agreed; that member is now the only decider; no mismatch reported |
+| The content of a proposal is changed after the vote, its digest left | still counts as agreed, and the changed content would be applied |
+| Another member's public key is replaced | accepted, not reported |
+| `roadmap.md` is changed with no proposal | reported once, but used all the same, and not reported again |
+| A request signed by a revoked member | accepted |
+| A symbolic link in `knowledge/` that points outside | copied into the factory's vault, where reading it gives the outside file |
+
+This breaks FR-021 and FR-031 of r38. The cause is one: a workshop checks the team space against what the team space itself says.
+
+**Decision**: each workshop keeps what it has accepted in a file of its own beside the team space (`<host-dir>/team-trust.json`): the members' keys and the roadmap and rules in force.
+
+1. A proposal counts only by the deciders and the quorum **of the accepted state**, not by its own lists. Several changes in one fetch are followed one after another.
+2. A vote signs the proposal's id, its target, the state it builds on and the digest, and KILN computes the digest from the content. An old proposal can therefore not be used again.
+3. A known member's key does not change. Who needs a new key joins under a new name.
+4. All reading goes through the accepted state. What failed a check is not used, and is reported at every fetch until it is gone.
+5. Claims, requests and answers of a revoked member that are new are refused.
+6. Only ordinary files are read or copied, and never through a link.
+
+**At the first fetch** there is nothing to compare with. KILN shows the deciders, the quorum and a short form of each key, and a person confirms them. Workshops that have joined already do this once. Proposals still open in the old form have to be made again.
+
+**What it does not do**: it cannot tell that newer changes are being held back by whoever runs the repository.
+
+### R24. Two members who publish at once
+
+**Finding**: the second gets *conflict*, as intended. Their commit then stays on their machine only: with a git that has no setting for it, the next fetch fails ("divergent branches"), and `publish` answers *nothing pending*. The act never arrives, and nothing says so.
+
+**Decision**: after a conflict KILN fetches, puts its own commit on top, checks again and pushes, up to three times. If both changed one file, both versions are kept and named, and a person decides. A commit that was not pushed counts as pending.

@@ -31,7 +31,7 @@ export interface CheckInput {
 }
 
 /** Control characters, marks of no width, changes of direction, and tags that only a machine reads. Joiners stay: some scripts and emoji need them. */
-const UNSEEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]/u;
+export const UNSEEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]/u;
 const around = (line: string): string => { const at = line.search(UNSEEN); return line.slice(Math.max(0, at - 25), at + 25).replace(new RegExp(UNSEEN, "gu"), "·").trim(); };
 const PLACEHOLDER = /\b(?:TODO|TBD|FIXME|XXX)\b|\blorem ipsum\b|\[(?:insert|your|add|describe|fill)[^\]]*\](?!\()|<(?:insert|your|add|describe|fill)[^>]*>|\?\?\?/i;
 const LONG = 45; // words in one sentence

@@ -257,3 +257,52 @@ Checks: the whole suite gives the baseline's failures and no other; `npm run che
 **What changed against the outline of phases 8 to 10 (T061)**: pictures came before the screen, because the screen draws them; `trace.ts` also goes from a feature back to its code; the screen shows a shared draft; the browser tests drive Chrome over its own debugging port, without a library.
 
 **Checks (T079)**: the whole suite was run twice. The first run found a missing example for `concept.visual-added` and an old count in the network check's test: repaired. The second gave the baseline's names and one more, *the runner works from any working directory*, which ran out of its 60 seconds beside the model; alone it passed twice. `npm run check`: only `agent.try-run`. After the second run changed: the concept-maker's time, how the indentation of a picture's source is read; their own tests pass.
+
+## T108: security review of stage 3 (2026-12-24)
+
+Read as a member who means harm: they have a key of their own, and can write anything into the team's repository, past every command of KILN. Each attack was a test first (`cli/tests/concept-team-harm.test.ts`), and failed against the code as it was.
+
+| Found | Now |
+|---|---|
+| **A proposal could say that somebody else made it.** The others would have been asked to sign "Ann's" version. | It counts only with the signature of the member it names. |
+| A page's *owner* and *approved by* are outside its digest, and nobody was shown them. Both could be false. | They have to be the proposer and the agreed owner. |
+| Marks that nobody can see stopped an approval on one's own machine, but not a page from the team. | They stop it there too. |
+| A person signed after comparing 12 characters of a digest. Whoever writes both texts can look for two that begin alike. | The whole digest. The code that two people compare for the team's state is 32 characters instead of 16. |
+| A text could be exchanged between looking and signing. | The signature is refused when the text is not the one that was shown. |
+| Any page could claim to hold the product brief and take the place of the deciders'. A shared brief could do the same to a vision that holds one. | Only the vision and the brief speak for it. While the agreed vision holds the brief, a brief of its own is not taken in. |
+| One version that a factory refused stopped every other concept from being taken in. | It is named, and the others go on. |
+| Text of a page could end the material a model reads, with a capital letter or a space in the mark, and a title was not looked at. | Neither can. This also covers the concept-maker's own conversations. |
+| **A page marked `restricted` lost the mark when a new version was approved**, and could be shared after that. Older than stage 3. | The mark stays until a person takes it away. |
+
+Looked at, and right as it is:
+
+- Names, ids and paths from the team space are checked before they are used; only plain files are read; a page may not be longer than a shared page may be.
+- Drafts, conversations and opinions are neither in the team space nor in the events. A test plants a text in each.
+- The screen puts text in as text. It cannot send a version without the digest of what it showed.
+- A model whose drafts may not leave the machine is not offered for an opinion, and an opinion changes nothing by itself.
+
+Known, and left:
+
+- **A member can still fill the repository**, with many proposals or announcements. They stand under that member's name; the answer is to revoke them.
+- **Git writes the name and email address of a member's own git settings** into each commit of the team space, as in any repository.
+- A review rule is not applied to a version that was signed before it, when a workshop fetches both at once.
+- A proposal made with stage 3 before this review, whose maker had not signed it, has to be made again. No released KILN could make one.
+
+## T110: the whole suite, and the quickstart of stage 3 by hand (2026-12-24)
+
+- **Whole suite, compared by name with T001**: 2,342 tests, no new failure. `npm run check`: only `agent.try-run`. After that run one sentence of `kiln concept team` changed; its own tests, those of the screens and the check were run again.
+- **The quickstart**, with three workshops, real git repositories, KILN's own commands, and for parts 7 and 8 a running factory:
+
+| Part | Result |
+|---|---|
+| 1. An exchanged key, a changed roadmap and a link in the team space | each is named at both fetches, the agreed state stays in use, and `trust restore` puts it back |
+| 2, 3. A page after an admission; two who publish at once | everything arrives |
+| 4. One concept revised from both sides, a vision and a PRD agreed | the second is told, compares and goes on; the deciders sign. That no gate or running feature changes is an automatic test, not repeated by hand |
+| 5. A restricted page among others | nothing is shared, and the page is named |
+| 6. An owner who was removed | the list says so; the deciders name another |
+| 7. A planted contradiction, two local models | qwen3.8:27b-mlx named both statements in 37 seconds; the approval went on without acting on it, and the page does not mention it |
+| 8. One model, and one in the cloud that may not be used | the cloud model is named with the reason, and after a conversation with the only other one KILN says that nobody is left |
+
+Found by it: for a concept that the team did not have yet, KILN said that "the earlier version stays in force". Repaired.
+
+**Known, and left** (older than r60): `kiln owner` does not know `--vault-path` and does not say so. A factory whose store does not lie as `kiln init` lays it uses KILN's own knowledge base. A trial wrote a page there that way; it was taken out again.

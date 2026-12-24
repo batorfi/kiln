@@ -36,7 +36,7 @@ async function ownFile(vaultPath: string, path: string): Promise<boolean> {
 }
 
 /** `text` marked `restricted: true` in its front matter. */
-function markRestricted(text: string): string {
+export function markRestricted(text: string): string {
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!front) return `---\nrestricted: true\n---\n${text}`;
   const kept = front[1].split(/\r?\n/).filter((l) => !/^restricted\s*:/.test(l));

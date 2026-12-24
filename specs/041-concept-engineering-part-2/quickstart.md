@@ -64,11 +64,19 @@ Ten merges with a planted contradiction and ten without, on a local model. Write
 
 ## Stage 3
 
-1. Publish team knowledge after an admission: it arrives (research R21).
-2. With two workshops: share a set, revise one concept from both, agree a PRD. No gate or running feature changes (SC-012).
-3. Try to share a page with restricted content: refused.
-4. Plant a contradiction, ask for a second opinion, approve without acting on it.
-5. With one model configured: KILN says so and asks nobody.
+**The repairs (phase 11)**
+
+1. Repeat the trials of research R23, each through the real commands: every one is refused and named, also at the second fetch, and the earlier state is still used.
+2. Publish team knowledge after an admission: the page arrives (R21).
+3. Publish from two workshops at once: both acts arrive (R24).
+
+**Stories 6 and 7**
+
+4. With two workshops: share a set, revise one concept from both, agree a PRD. No gate or running feature changes (SC-012).
+5. Try to share a page with restricted content: refused.
+6. Remove a member who owns a concept; name another owner.
+7. Plant a contradiction, ask for a second opinion, approve without acting on it.
+8. With one model configured: KILN says so and asks nobody. With cloud models that the concept-maker may not use: they are named, not offered.
 
 ## With a person (SC-014)
 

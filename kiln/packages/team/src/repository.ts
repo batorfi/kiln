@@ -59,7 +59,9 @@ export interface TeamRoadmapItem {
  * anticipated: a required review, scoped to the paths it names (empty means every feature, the 2026-12-22
  * clarification). Both kinds are quorum-gated exactly alike — `rules.md`'s own read/write functions below
  * handle `TeamRule` as an opaque array element either way. */
-export type TeamRule = { kind: "protected-path"; path: string; owner: string } | { kind: "required-review"; paths: string[]; reviewer?: string };
+export type TeamRule = { kind: "protected-path"; path: string; owner: string } | { kind: "required-review"; paths: string[]; reviewer?: string }
+  /** r60 stage 3 (FR-071): a version of these shared concepts (none named: of every one) needs somebody else's review beside its owner. */
+  | { kind: "concept-review"; concepts: string[]; reviewer?: string };
 
 /** `roadmap.md`'s own fenced JSON head (data-model.md §5) — the ONE place every quorum-gated governance fact
  * lives: `deciders`, `revoked`, and `quorum` itself. A rules change is held to the EXACT same quorum as a
@@ -75,6 +77,8 @@ export interface RoadmapHead {
   items: TeamRoadmapItem[];
   /** r60 stage 3: the fingerprint of each decider's key, agreed together with the decider. A key exchanged in `members/` before a workshop first saw it is found out by this. */
   keys?: Record<string, string>;
+  /** r60 stage 3 (R20): how far each shared concept had come (`headOf`) when this was proposed. A signature does not say when it was given; this is how the deciders say which changes of somebody they revoke had come before. */
+  concepts?: Record<string, string>;
   /** r60 stage 3: the proposal that put this in force. It makes each state different from every earlier one, also when a later change takes one back, so no old proposal fits again. */
   from?: string;
 }
@@ -84,15 +88,19 @@ export interface RulesHead {
   from?: string;
 }
 
+/** r60 stage 3: a version of a shared concept. The page comes with the proposal, so that whoever signs it, signs what they read. */
+export interface ConceptContent { concept: string; version: number; /** Of what the page says, as the concept set counts it. */ digest: string; text: string }
+export interface OwnerContent { concept: string; to: string }
+
 export interface Proposal {
   /** r60 stage 3 (R23). A proposal of the first form carried its own list of deciders and its own quorum, and its votes signed only a digest it stated itself: it counts for nothing any more. */
   form: 2;
   id: string;
   /** `"roadmap"` replaces the whole of `roadmap.md`'s head, the deciders and the quorum among it; `"rules"` replaces the rules. */
-  target: "roadmap" | "rules";
-  /** The digest of the head it replaces: a proposal fits one state only. */
+  target: "roadmap" | "rules" | "concept" | "concept-owner";
+  /** The digest of the head it replaces; for a concept, of the step it follows: a proposal fits one state only. */
   base: string;
-  content: RoadmapHead | RulesHead;
+  content: RoadmapHead | RulesHead | ConceptContent | OwnerContent;
   proposedBy: string;
   proposedAt: string;
 }
@@ -146,7 +154,7 @@ function extractHead(md: string): unknown {
   return JSON.parse(m[1]);
 }
 
-const isRule = (r: unknown): boolean => isObject(r) && (r.kind === "protected-path" ? isText(r.path) && isText(r.owner) : r.kind === "required-review" && isTexts(r.paths) && (r.reviewer === undefined || isText(r.reviewer)));
+const isRule = (r: unknown): boolean => isObject(r) && (r.kind === "protected-path" ? isText(r.path) && isText(r.owner) : r.kind === "required-review" && isTexts(r.paths) && (r.reviewer === undefined || isText(r.reviewer)) || r.kind === "concept-review" && isTexts(r.concepts) && (r.reviewer === undefined || isText(r.reviewer)));
 const isItem = (i: unknown): boolean => isObject(i) && isText(i.id) && isText(i.short) && isTexts(i.deps) && (i.owner === undefined || isText(i.owner));
 /** Why `head` is no usable head, or `undefined` when it is one. */
 export function headProblem(target: "roadmap" | "rules", head: unknown): string | undefined {
@@ -157,11 +165,21 @@ export function headProblem(target: "roadmap" | "rules", head: unknown): string 
   if (!isTexts(head.revoked)) return "its revoked members are not a list";
   if (!Array.isArray(head.items) || !head.items.every(isItem)) return "its items are not all roadmap items";
   if (head.keys !== undefined && !(isObject(head.keys) && Object.values(head.keys).every(isText))) return "its keys are not fingerprints";
+  if (head.concepts !== undefined && !(isObject(head.concepts) && Object.values(head.concepts).every(isText))) return "its concepts are not digests";
   const { revoked, quorum } = head;
   const counted = head.deciders.filter((d) => !revoked.includes(d)).length;
   // FR-032: a majority is the least; more than there are deciders could never be met again
   if (!Number.isInteger(quorum) || (quorum as number) < Math.ceil((counted + 1) / 2) || (quorum as number) > counted) return `a quorum of ${JSON.stringify(quorum)} does not fit ${counted} decider(s): it is at least a majority, and at most all`;
   return undefined;
+}
+
+/** The longest page that is shared: what a proposal holds, every member keeps. */
+export const MOST_PAGE = 500_000;
+export function conceptProblem(target: "concept" | "concept-owner", c: unknown): string | undefined {
+  if (!isObject(c) || !isText(c.concept) || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(c.concept)) return "it names no concept";
+  if (target === "concept-owner") return isName(c.to) ? undefined : "it names no new owner";
+  if (!Number.isInteger(c.version) || (c.version as number) < 1 || !isText(c.digest) || !isText(c.text)) return "it holds no version of a page";
+  return c.text.length > MOST_PAGE ? "its page is longer than a page may be" : undefined;
 }
 
 function readHead(repoPath: string, rel: string): unknown {
@@ -184,14 +202,14 @@ export function readRulesHead(repoPath: string): RulesHead {
 }
 export function writeRulesHead(repoPath: string, head: RulesHead): string {
   const rel = "rules.md";
-  writePlainFile(repoPath, rel, renderHead("The team rules", head, { cols: ["kind", "path", "who"], lines: head.rules.map((r) => (r.kind === "protected-path" ? [r.kind, r.path, r.owner] : [r.kind, r.paths.join(", ") || "every feature", r.reviewer ?? ""])) }));
+  writePlainFile(repoPath, rel, renderHead("The team rules", head, { cols: ["kind", "path", "who"], lines: head.rules.map((r) => (r.kind === "protected-path" ? [r.kind, r.path, r.owner] : r.kind === "concept-review" ? [r.kind, r.concepts.join(", ") || "every concept", r.reviewer ?? "any other member"] : [r.kind, r.paths.join(", ") || "every feature", r.reviewer ?? ""])) }));
   return rel;
 }
 
 /** The proposal as written; one of the first form comes back too, so that it can be named. */
 export function readProposal(repoPath: string, proposalId: string): Proposal | undefined {
   const p = isName(proposalId) ? readJson(repoPath, `proposals/${proposalId}/proposal.json`) : undefined;
-  return p && (p.target === "roadmap" || p.target === "rules") && isObject(p.content) && isText(p.proposedBy) && isText(p.proposedAt) ? (p as unknown as Proposal) : undefined;
+  return p && (["roadmap", "rules"].includes(p.target as string) || (["concept", "concept-owner"].includes(p.target as string) && conceptProblem(p.target as "concept", p.content) === undefined)) && isObject(p.content) && isText(p.proposedBy) && isText(p.proposedAt) ? (p as unknown as Proposal) : undefined;
 }
 
 export function writeProposal(repoPath: string, proposal: Proposal): string {

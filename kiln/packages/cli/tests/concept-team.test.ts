@@ -1,0 +1,135 @@
+// r60 stage 3 (T092, T095–T097; SC-011, SC-012, SC-015): one concept set for a team through the real commands: two workshops with a factory each, one repository between them, and nothing else shared.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openConceptWriter } from "#durable/concept/commands.ts";
+import { readConcept } from "#durable/concept/documents.ts";
+import { showRecord } from "#durable/record/tools.ts";
+import { needTrust } from "#team/trust.ts";
+import { BenchStore } from "#bench/store.ts";
+import { contentDigest, parsePage, renderPage, type ConceptPage } from "#knowledge/concepts/page.ts";
+import { checkPage, takeIn } from "../src/concept-team.ts";
+import { VISION } from "../../knowledge/tests/support/concepts.ts";
+import { page, shared, withShops, type Shop } from "./support/shops.ts";
+
+const eventsOf = (s: Shop): Promise<string[]> => showRecord(s.w.storeDir).then((all) => all.map((e) => e.type));
+/** Everything the team's repository ever held. */
+const allOf = (remote: string): string => execFileSync("git", ["log", "-p", "--all", "--format=%an %s %b"], { cwd: remote, encoding: "utf8", maxBuffer: 1 << 26 });
+
+test("what goes is shown first; the other workshop reads it once its person says so, and its own set comes back when they leave", () => withShops(async ({ ann, ben, remote }) => {
+  await ben.approve("offline", page("Offline", "Ben's own page."));
+  const first = await ann.run("team", "share", "capture");
+  assert.equal(first.code, 1);
+  assert.match(first.stdout, /named in it: ann/);
+  assert.doesNotMatch(allOf(remote), /thirty days/, "nothing went before --yes");
+  assert.match(await ann.ok("team", "share", "capture", "--yes"), /version 1 in the team[\s\S]*still reads its own set/);
+  await ben.team("subscribe");
+  assert.equal((await ben.data("list")).source, "own", "a fetch changes nothing of what a factory reads");
+  assert.match(await ben.ok("team", "use"), /reads the team's set from now on: capture 1/);
+  const now = await ben.data("list");
+  assert.deepEqual([now.source, now.concepts.map((c: any) => [c.name, c.version, c.owner])], ["team", [["capture", 1, "human@ann"]]]);
+  assert.match((await ben.data("show", "capture", "--approved")).text, /thirty days/);
+  await ben.ok("team", "leave");
+  assert.deepEqual((await ben.data("list")).concepts.map((c: any) => c.name), ["offline"]);
+}));
+
+test("a shared page changes with its owner's signature: the others see who revises it, and nothing of the draft", () => withShops(async (t) => {
+  const { ann, ben, remote } = t;
+  await shared(t);
+  const before = await eventsOf(ann);
+  const { path } = await ben.data("start", "capture");
+  const text = readFileSync(path, "utf8");
+  writeFileSync(path, text.replace("thirty days", "PLANTED-DRAFT days"));
+  await ben.data("check", "capture");
+  const bench = new BenchStore(ben.w.host);
+  try { bench.addConceptTurn(bench.openConcept("alpha", "capture")!.id, { task: "talk" }, "PLANTED-TALK"); } finally { bench.close(); }
+  assert.match(await ann.ok("team", "list"), /ben is revising it since/);
+  assert.doesNotMatch(allOf(remote), /PLANTED/);
+  writeFileSync(path, text.replace("thirty days", "sixty days"));
+  const signed = await ben.run("approve", "capture", "--digest", (await ben.data("check", "capture")).digest);
+  assert.match(signed.stdout, /proposal \S+: it waits for ann/, signed.stdout + signed.stderr);
+  assert.equal((await ben.data("list")).concepts[0].version, 1, "nothing is in force yet");
+  const [p] = (await ann.data("team", "list")).proposals;
+  assert.deepEqual([p.concept, p.by, p.asked], ["capture", "ben", ["ann"]]);
+  const seen = await ann.data("team", "agree", p.id);
+  assert.equal(seen.signed, false);
+  const shown = await ann.run("team", "agree", p.id);
+  assert.match(shown.stdout, /It says: as it should be\. Named in it: ann, ben\n {2}i1 {2}from you \(ann\); worded by ann, changed by ben/);
+  assert.match(shown.stdout, /- A note is kept for thirty days\.\n {2}\+ A note is kept for sixty days\./);
+  assert.match(await ann.ok("team", "agree", p.id, "--digest", seen.digest), /in force/);
+  assert.match(await ben.ok("team", "list"), /capture +version 2[\s\S]*/);
+  for (const s of [ann, ben]) assert.deepEqual((await s.data("list")).concepts.map((c: any) => [c.name, c.version, c.yourDraft]), [["capture", 2, false]], s.name);
+  // SC-011: neither the draft on the way nor what was said about it is anywhere but with ben
+  const events = [ann, ben].map((s) => readFileSync(join(s.w.host, "events.jsonl"), "utf8")).join(), vaults = [ann, ben].map((s) => allOf(s.vault)).join();
+  for (const text of [allOf(remote), events, vaults, JSON.stringify(await showRecord(ann.w.storeDir)), JSON.stringify(await showRecord(ben.w.storeDir))]) assert.doesNotMatch(text, /PLANTED/);
+  // SC-012: what ben did reached ann's factory as a version of a page, and as nothing else
+  const after = (await eventsOf(ann)).slice(before.length);
+  assert.ok(after.length > 0 && after.every((x) => ["team.concept-agreed", "command.accepted"].includes(x) || x.startsWith("concept.")), after.join());
+}));
+
+test("a text made from an older version is refused; one that cannot be sent waits, and counts once it has arrived", () => withShops(async (t) => {
+  const { ann, ben, remote } = t;
+  await shared(t);
+  const mine = await ann.data("start", "capture");
+  assert.match((await ben.run("start", "capture")).stdout, /ann is revising "capture" too/);
+  writeFileSync(mine.path, readFileSync(mine.path, "utf8").replace("thirty", "forty"));
+  assert.match((await ann.run("approve", "capture", "--digest", (await ann.data("check", "capture")).digest)).stdout, /Approved: capture, version 2\. The team has it/);
+  const late = await ben.run("approve", "capture", "--digest", (await ben.data("check", "capture")).digest);
+  assert.equal(late.code, 1);
+  assert.match(late.stdout + late.stderr, /at version 2 in the team now/);
+  renameSync(remote, `${remote}.away`);
+  const waits = await ann.revise("capture", (x) => x.replace("forty", "fifty"));
+  assert.equal(waits.code, 1);
+  assert.match(waits.stdout, /Signed, not published yet/);
+  assert.equal((await ann.data("list")).concepts[0].version, 2, "not in force before the team has it");
+  renameSync(`${remote}.away`, remote);
+  await ann.team("publish");
+  assert.deepEqual((await ann.data("list")).concepts.map((c: any) => [c.version, c.yourDraft]), [[3, false]]);
+  await ben.ok("team", "list");
+  assert.match((await ben.data("show", "capture", "--approved")).text, /fifty days/);
+}));
+
+test("a vision needs the deciders; an owner hands a page on; what is restricted or looks like a secret does not go", () => withShops(async (t) => {
+  const { ann, ben } = t;
+  assert.equal((await ann.approve("vision", `${VISION.replace("Building inspectors.", "Building inspectors. [[capture]]")}`)).code, 0);
+  assert.match(await ann.ok("team", "share", "vision", "capture", "--yes"), /vision: sent, proposal \S+: it waits for ben/);
+  const [p] = (await ben.data("team", "list")).proposals;
+  await ben.ok("team", "agree", p.id, "--digest", (await ben.data("team", "agree", p.id)).digest);
+  assert.match(await ben.ok("team", "use"), /capture 1, vision 1/);
+  await ann.ok("team", "use");
+  assert.match(await ann.ok("team", "owner", "capture", "--to", "ben"), /ben's in the team now/);
+  await ben.ok("team", "list");
+  assert.equal((await ben.data("list")).concepts.find((c: any) => c.name === "capture").owner, "human@ben");
+  assert.match((await ann.run("owner", "capture", "--to", "ben")).stderr, /kiln concept team owner capture/);
+  await ann.ok("team", "leave");
+  const own = await ann.approve("prices", page("Prices", "Ten a month. [[capture]]"));
+  assert.equal(own.code, 0, own.stdout + own.stderr);
+  const at = join(ann.vault, "pages", "concept", "docs", "prices.md");
+  writeFileSync(at, readFileSync(at, "utf8").replace("---\n", "---\nrestricted: true\n"));
+  execFileSync("git", ["-c", "user.name=a", "-c", "user.email=a@test", "commit", "-qam", "restricted"], { cwd: ann.vault });
+  const no = await ann.run("team", "share", "prices", "--yes");
+  assert.equal(no.code, 1);
+  assert.match(no.stderr, /prices: it holds something marked restricted/);
+  // the same check for what a member sends and for what anybody sent
+  const page1 = { ...parsePage((await ben.data("show", "capture", "--approved")).text)!, owner: "human@ben" }, as = (p: ConceptPage, more = "") => checkPage({ concept: p.concept, version: p.version, digest: contentDigest(p), text: renderPage(p) + more }, { by: "ann", owner: "ben" });
+  assert.equal(as(page1), undefined);
+  assert.match(as({ ...page1, body: `${page1.body}\n\napi_key = "${"sk-" + "a1B2c3D4".repeat(5)}"` })!, /looks like a secret/);
+  assert.match(as(page1, "\nOne line more.\n")!, /more than a concept page has/);
+}));
+
+test("a stop between the page and the record leaves one commit and one version", () => withShops(async (t) => {
+  const { ann, ben } = t;
+  await ann.ok("team", "share", "capture", "--yes");
+  await ben.team("subscribe");
+  const writer = await openConceptWriter(ben.w.storeDir), trust = needTrust(ben.space);
+  try {
+    const stops = { snapshot: writer.snapshot, record: async () => { throw new Error("stopped here"); } };
+    await assert.rejects(takeIn({ vault: ben.vault, writer: stops }, ben.space, trust, "human@ben"), /stopped here/);
+    assert.ok(existsSync(join(ben.vault, "team", "concepts", "capture.md")));
+    for (const n of [1, 0]) assert.equal((await takeIn({ vault: ben.vault, writer }, ben.space, trust, "human@ben")).taken.length, n);
+    assert.equal((await readConcept(writer.snapshot, "capture", "team"))!.versions.length, 1);
+    assert.equal(execFileSync("git", ["log", "--oneline", "--", "team/concepts/capture.md"], { cwd: ben.vault, encoding: "utf8" }).trim().split("\n").length, 1);
+  } finally { await writer.close(); }
+}));

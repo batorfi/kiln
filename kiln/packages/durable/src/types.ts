@@ -489,7 +489,7 @@ export interface LabelsApi {
   describe(pages: string[]): Promise<Record<string, string>>;
 }
 // ── the concepts port (r60, research.md R2; implemented in packages/knowledge) ──
-export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is" }
+export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is"; /** r60 stage 3 */ source?: "team" }
 export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Of an as-is page: claims whose code has changed since, in words. */ changed?: string; /** Why there is nothing to show. */ problem?: string }
 /** Reads approved versions of concept pages. Never throws: what cannot be read is named. */
 export interface ConceptsApi {
@@ -686,6 +686,8 @@ export interface NeedsYouItem {
   gateId?: GateId;
   /** r60 (FR-055): a concept whose draft somebody shared, to be read and approved. */
   conceptId?: string;
+  /** r60 stage 3 (FR-055): a change of the team's set that this person's signature is asked for. */
+  proposalId?: string;
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert
@@ -699,6 +701,8 @@ export const NEEDS_ORDERS: readonly NeedsOrder[] = ["default", "oldest-first", "
 /** The port `server` injects so "worth knowing" (drawn from r19's read model, which `durable` cannot import) is the SAME object the browser and `kiln needs`/`kiln status` both read — never two independently-folded copies. */
 export interface NeedsApi {
   worthKnowing(): Promise<NeedsYouItem[]>;
+  /** r60 stage 3: what waits on this person outside of the factory's own record: the team's space, which `durable` cannot read. */
+  waitingOnYou?(): Promise<NeedsYouItem[]>;
   workshopStatus(): Promise<JSON>;
 }
 

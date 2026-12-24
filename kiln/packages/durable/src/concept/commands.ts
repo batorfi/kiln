@@ -7,7 +7,7 @@ import { appendEvent } from "../record/append.ts";
 import { withReader } from "../record/tools.ts";
 import { Refuse } from "../commands.ts";
 import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData } from "../types.ts";
-import { partOf, recordApproval, recordDeferral, recordOwner, recordRequirements, recordShared, setPolicy, type ConceptDocData, type Snapshot } from "./documents.ts";
+import { partOf, recordApproval, recordDeferral, readConcept, recordOwner, recordProductBrief, recordRequirements, recordShared, setPolicy, setSource, sourceIn, type ConceptDocData, type SetSource, type Snapshot } from "./documents.ts";
 import { recordResolution, type How } from "./differences.ts";
 import { recordAdoption } from "./pin.ts";
 
@@ -30,6 +30,17 @@ export type ConceptCommand =
   | { kind: "owner"; conceptId: string; to: string }
   /** A codebase that need not have a concept set does not want to be asked again. */
   | { kind: "decline"; conceptId: "" }
+  /** r60 stage 3 (FR-070): which set this factory reads from here on. Neither set changes by it. */
+  | { kind: "source"; conceptId: ""; source: SetSource }
+  /** r60 stage 3 (R20): a version the team agreed, taken in once its signatures and its text were checked and its page is a commit here. It becomes one of the team's set, never of the factory's own. */
+  | {
+      kind: "team-version"; conceptId: string; version: number; digest: string; commit: string; approvedBy: string; agreedAt: number; owner: string; signedBy: string[]; openQuestions: number;
+      view?: "as-is"; experience?: true; departsFrom?: string;
+      prd?: { requirements: { id: string; priority: string; conceptId: string | null }[]; changed: string[] };
+      /** The page is the brief, or holds it as well (then `page` is its concept). */
+      brief?: { hasInterface: boolean; pagePath: string; onPage: boolean };
+    }
+  | { kind: "team-owner"; conceptId: string; to: string }
   /** `reason` null: it is no longer deferred. */
   /** r60 (FR-003): a feature in progress takes newer versions; `ids` empty: every newer one. */
   | { kind: "adopt"; conceptId: ""; feature: string; ids: string[]; reason: string }
@@ -43,13 +54,14 @@ export interface ConceptWriter {
   record(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
 }
 
-const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt", "resolve"];
+const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt", "resolve", "source", "team-version", "team-owner"];
 export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: Key, c: ConceptCommand, by: string, now: () => number = Date.now): Promise<CommandOutcome<ConceptResult>> {
   if (!KINDS.includes(c?.kind) || typeof c.conceptId !== "string" || typeof by !== "string") return refused("invalid-move", { detail: "not a concept command" });
   const at = now();
   const event = { subject: "factory", at, actor: by, cause: key };
   const { conceptId } = c;
   return commands.run(key, `concept.${c.kind}`, c as unknown as Json, async (tx): Promise<ConceptResult> => {
+    if (["share", "approve", "owner"].includes(c.kind) && (await sourceIn(tx)) === "team") throw new Refuse(refused("invalid-move", { detail: "this factory reads the team's set: what changes there is agreed in the team" }));
     switch (c.kind) {
       case "opened":
         await appendEvent(tx, { ...event, type: "concept.session-opened", data: { conceptId, part: partOf(conceptId) } });
@@ -78,6 +90,34 @@ export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: 
         return { adopted: adopted.map(({ id, from, to }) => ({ id, from, to })) };
       }
       case "resolve": return recordResolution(tx, { difference: c.difference, how: c.how, by, at, cause: key, ...(c.ref ? { ref: c.ref } : {}), ...(c.row ? { row: c.row } : {}) });
+      case "source":
+        if (c.source !== "own" && c.source !== "team") throw new Refuse(refused("invalid-move", { detail: "a factory reads its own set or the team's" }));
+        if (await setSource(tx, c.source, by, at)) await appendEvent(tx, { ...event, type: "concept.source-chosen", data: { source: c.source, by } });
+        return {};
+      case "team-owner": {
+        const from = await recordOwner(tx, conceptId, c.to, "team");
+        if (from !== c.to) await appendEvent(tx, { ...event, type: "concept.owner-changed", data: { conceptId, from, to: c.to, by } });
+        return { from };
+      }
+      case "team-version": {
+        const { version, digest, commit } = c, team = { digest, commit, by: c.approvedBy, at, source: "team" as const, agreedAt: c.agreedAt, owner: c.owner };
+        const { repeated, version: now } = await recordApproval(tx, { ...team, conceptId, openQuestions: c.openQuestions, baseVersion: version - 1, ...(c.view ? { view: c.view } : {}), ...(c.experience ? { experience: c.experience } : {}), ...(c.departsFrom ? { departsFrom: c.departsFrom } : {}) });
+        if (repeated) return { version: now };
+        await appendEvent(tx, { ...event, type: "team.concept-agreed", data: { conceptId, version, digest, signedBy: c.signedBy } });
+        if (c.prd) {
+          const { added, retired } = await recordRequirements(tx, c.prd.requirements, "team");
+          const doc = await readConcept((name, key) => tx.doc(name, key, {} as never), "prd", "team"), last = doc?.versions.at(-1);
+          if (last) last.requirements = { added, changed: c.prd.changed, retired };
+        }
+        if (c.brief) {
+          if (c.brief.onPage) {
+            const brief = await readConcept((name, key) => tx.doc(name, key, {} as never), "brief", "team");
+            await recordApproval(tx, { ...team, conceptId: "brief", openQuestions: 0, baseVersion: brief?.version ?? 0, page: conceptId });
+          }
+          await recordProductBrief(tx, "team", { digest, pagePath: c.brief.pagePath, approvedBy: c.approvedBy, origin: "written", hasInterface: c.brief.hasInterface, approvedAt: at });
+        }
+        return { version };
+      }
       case "decline":
         if ((await tx.doc<{ required?: boolean }>("kiln.concept-policy", "policy", {})).required) throw new Refuse(refused("invalid-move", { detail: "a new product needs its vision, brief and PRD before its first feature: this cannot be declined" }));
         await setPolicy(tx, { offerDeclinedBy: by });

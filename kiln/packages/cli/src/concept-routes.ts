@@ -17,17 +17,19 @@ import { recordFact, withPlace } from "./concept-port.ts";
 import { aimOf, bringIn, chosen, mine, type Ctx } from "./concept-service.ts";
 import { dataOf, digestOf, pictureView, seeCheck, seeDraft, seePage, seePrd, seeShared, seeSession, seeSet, seeTrace, seeVersions } from "./concept-view.ts";
 import { confirm } from "./research-commands.ts";
+import { seeOpinion } from "./concept-opinion.ts";
+import { seeProposal, seeShareable } from "./concept-team-view.ts";
 
 type Options = Record<string, string | true>;
 interface Act { command: string; name?: string; words?: string[]; options?: Options; /** Digest of the draft it was made from. */ read?: string }
 /** What a page may ask for, and with which options. What is not here is the terminal's: where a file is, what may leave this machine (`setup`), whose bench it is. */
 const ALLOWED: Record<string, { options?: string[]; /** It changes a draft the person was looking at. */ draft?: true; /** It takes as long as a model does: the answer comes with the next look at the session. */ slow?: true }> = {
-  start: { options: ["note", "concept", "with-brief", "departs-from", "experience"] }, import: { options: ["text", "file"] }, say: { slow: true }, "write-up": { options: ["section"], slow: true }, stop: {},
+  start: { options: ["note", "concept", "with-brief", "departs-from", "experience"] }, import: { options: ["text", "file"] }, say: { slow: true }, "write-up": { options: ["section"], slow: true }, stop: { options: ["opinion"] },
   accept: { draft: true }, drop: { options: ["draft"], draft: true }, correct: { options: ["with"], draft: true }, text: { options: ["text"], draft: true }, picture: { options: ["idea", "suggestion", "source", "sentence"], draft: true },
-  research: { options: ["web"] }, "research-start": { options: ["digest"] }, take: { options: ["section"], draft: true }, check: { options: ["interface"] }, diff: { options: ["confirm"], draft: true }, share: { draft: true }, approve: { options: ["digest", "interface"], draft: true },
+  research: { options: ["web"] }, "research-start": { options: ["digest"] }, take: { options: ["section"], draft: true }, opinion: { options: ["model"], slow: true }, "opinion-take": { draft: true }, team: { options: ["yes", "digest", "to"] }, check: { options: ["interface"] }, diff: { options: ["confirm"], draft: true }, share: { draft: true }, approve: { options: ["digest", "interface"], draft: true },
   owner: { options: ["to"] }, defer: { options: ["reason", "undo"] }, pinned: {}, adopt: { options: ["reason"] }, resolve: { options: ["reason", "concept"] }, compare: { slow: true }, differences: { options: ["all"] }, decline: {}, forget: { options: ["yes"] }, "as-is": { options: ["area", "measured-only", "yes"], slow: true },
 };
-const SWITCH = new Set(["with-brief", "experience", "draft", "confirm", "undo", "all", "yes", "measured-only"]);
+const SWITCH = new Set(["with-brief", "experience", "draft", "confirm", "undo", "all", "yes", "measured-only", "opinion"]);
 
 export interface ConceptRoutesDeps { storeDir: string; hostDir: string; configDir: string }
 class Changed extends Error { readonly text: string; readonly digest: string; constructor(text: string, digest: string) { super("the draft was changed in another place: nothing was saved"); this.text = text; this.digest = digest; } }
@@ -66,6 +68,10 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
   let last: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => { const mineNow = last.then(run, run); last = mineNow.catch(() => {}); return mineNow; };
 
+  /** What the team has now. Asked once at a time, however many pages are open. */
+  let asking: Promise<unknown> | undefined;
+  const fetched = (): Promise<unknown> => (asking ??= as({}, (c) => dataOf(c, "team", "", ["list"])).finally(() => { asking = undefined; }));
+
   async function perform(c: Ctx, act: Act, name: string, words: string[]): Promise<unknown> {
     const o = act.options ?? {}, id = (): string => { const x = c.desk.store.openConcept(c.place.factoryId, name)?.id; if (!x) throw new Absent(`you have no open draft of "${name}"`); return x; };
     if (ALLOWED[act.command].draft && (act.command !== "correct" || c.desk.store.openConcept(c.place.factoryId, name))) {
@@ -95,12 +101,15 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
       return data;
     }
     if (act.command === "stop") {
-      const s = c.desk.store.conceptSessions(id()).find((x) => !["complete", "stopped", "cancelled"].includes(x.state));
+      const s = c.desk.store.conceptSessions(id(), o.opinion ? "opinion" : "concept").find((x) => !["complete", "stopped", "cancelled"].includes(x.state));
       if (!s || !c.place.client) return { stopped: false };
       const r = await c.place.client.bench.cancel(s.id);
       if ("refused" in r) throw new Error(r.detail);
       return { stopped: true };
     }
+    if (act.command === "team" && words[0] === "share" && (o.yes !== true || typeof o.digest !== "string")) throw new Usage("only what was shown goes to the team"); // it cannot be taken back
+    if (act.command === "opinion") return dataOf(c, "opinion", name, [], { ...o, yes: true }); // the page showed which model and what it reads, and the person chose it there
+    if (act.command === "opinion-take") return dataOf(c, "opinion", name, [], { take: words.join(",") });
     if (act.command === "research-start") { let data: unknown; await confirm(c.desk, c.a, name, (_t, x) => { data = x; }); return data; }
     return dataOf(c, act.command, name, words, o);
   }
@@ -114,6 +123,9 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
     look("/concepts/differences", async (c, q) => dataOf(c, "differences", "", [], q.has("all") ? { all: true } : {})),
     look("/concepts/draft", (c, q) => seeDraft(c, nameIn(q))),
     look("/concepts/session", async (c, q) => { const s = await seeSession(c, nameIn(q)), key = nameIn(q); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.get(key) ?? null }; }),
+    look("/concepts/opinion", async (c, q) => { const key = `${nameIn(q)} opinion`, s = await seeOpinion(c, nameIn(q), q.get("model") ?? undefined); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.has(key) }; }),
+    look("/concepts/proposal", async (c, q) => seeProposal(c, q.get("id") ?? "")),
+    look("/concepts/shareable", (c) => seeShareable(c)),
     look("/concepts/check", (c, q) => seeCheck(c, nameIn(q), q.has("interface") ? { interface: q.get("interface")! } : {})),
     { path: "/concepts/picture", method: "POST", handle: async (req, res) => { // drawn while it is typed: it is read, and nothing is kept
       try {
@@ -130,12 +142,13 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
         const words = act.words ?? [], options = act.options ?? {}, name = act.name ?? "";
         if (!Array.isArray(words) || !words.every((w) => typeof w === "string" && w.length <= 20_000) || typeof name !== "string" || typeof options !== "object" || options === null || Array.isArray(options)) throw new Usage("not a request this page makes");
         for (const [k, v] of Object.entries(options)) if (!allowed.options?.includes(k) || (SWITCH.has(k) ? v !== true : typeof v !== "string")) throw new Usage(`"${act.command}" does not take "${k}"`);
-        const own = ["text", "picture", "import", "stop", "research-start"].includes(act.command);
+        const own = ["text", "picture", "import", "stop", "research-start", "opinion-take"].includes(act.command);
         if (own ? !(act.command === "research-start" ? /^[A-Za-z0-9_-]{1,80}$/ : CONCEPT_ID).test(name) || name === "doc" : false) throw new Usage(`"${name}" is not a concept's name`);
         // checked as in the terminal: a name where the command has one, and what it is about where it has none
         const aim = own ? { name, words } : aimOf(act.command, name === "" ? words : [name, ...words], args(options));
         if ("error" in aim) throw new Usage(aim.error);
-        const key = name;
+        const key = act.command === "opinion" ? `${name} opinion` : name;
+        if (act.command === "team" && words[0] === "list" && words.length === 1) return json(res, 200, { done: await fetched() }); // it asks the network: nobody's saving waits for that
         if (!allowed.slow) return json(res, 200, { done: (await inTurn(() => as(options, (c) => perform(c, act, aim.name, aim.words)))) ?? null });
         if (running.has(key)) throw new Error("an answer is on its way already: wait for it, or stop it");
         running.set(key, act.command);

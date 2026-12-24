@@ -44,6 +44,10 @@ export const teamEntries: CatalogEntry[] = [
   entry("team.request-expired", obj({ requestId: nonEmpty })),
   entry("team.request-revoked", obj({ requestId: nonEmpty, by: nonEmpty })),
   entry("team.knowledge-published", obj({ feature: nonEmpty, page: nonEmpty })),
+  // r60 stage 3 (R20): the shared concept set. In a workshop's log: what it sent and what it saw agreed; in a factory's record, `team.concept-agreed` is a version it took in. Never a sentence of a concept.
+  entry("team.concept-shared", obj({ conceptId: nonEmpty, version: int, digest: nonEmpty, by: nonEmpty })),
+  entry("team.concept-revision-announced", obj({ conceptId: nonEmpty, version: { type: "integer", minimum: 0 }, member: nonEmpty })),
+  entry("team.concept-agreed", obj({ conceptId: nonEmpty, version: int, digest: nonEmpty, signedBy: arrayOf(nonEmpty) })),
   // r60 stage 3 (R23): a person took the team's deciders, their quorum and their keys as the ones to go by; `keys` are short forms, in the order of `deciders`
   entry("team.trust-confirmed", obj({ deciders: arrayOf(nonEmpty), quorum: int, keys: arrayOf(nonEmpty) })),
 ];

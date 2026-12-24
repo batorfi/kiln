@@ -525,7 +525,9 @@
     "r43",
     "r59"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/041-concept-engineering-part-2/spec.md",
+   "outcome": "@PR#43"
   }
  ],
  "ordering": [
@@ -633,7 +635,7 @@ is in [`explainers/`](./explainers/README.md).*
 | r33 | Models | **Models beyond the machine** | r45 | MOD-1 (remote), MOD-2…5, HITL-3, CFG-6 (remote) | a hybrid factory's cloud judge sees only what policy allows; a local-only factory reaches nothing beyond loopback |
 | r34 | Bench | **The bench, part 1: notebook and research** | — | BENCH-1…4, BENCH-7 | a notebook entry promoted to knowledge keeps its origin; research results are cited |
 | r59 | Concepts | **Concept Engineering, part 1** | r29, r33, r34 | CONC-1…8, CONC-16 (CLI) | in an empty repository a person and the `concept-maker` produce an approved vision, brief and PRD with every idea's origin shown; the first Roadmap gate admits nothing before that; each public source used is cited and recorded; a `local-only` factory does the same with nothing leaving. *Open after PR #37: the reader's test (SC-014) and the search trial (T062)* |
-| r60 | Concepts | **Concept Engineering, part 2** | r39, r43, r59 | CONC-9…15, CONC-16 (browser) | a concept revised during a feature leaves that feature's pinned version unchanged and flags the affected queued rows; an as-is concept set drafted from a scan labels every claim *measured* or *inferred*; a difference between concept and merged code is resolved only by a person |
+| r60 | Concepts | **Concept Engineering, part 2** | r39, r43, r59 | CONC-9…15, CONC-16 (browser) | a concept revised during a feature leaves that feature's pinned version unchanged and flags the affected queued rows; an as-is concept set drafted from a scan labels every claim *measured* or *inferred*; a difference between concept and merged code is resolved only by a person. *Built in three parts (PR #39, #41, #43; repairs in #40 and #42). Open after PR #43: an engineer who knows a product marks how much of its as-is set is right (T056, SC-014); a small local model misses about half of the differences; nobody tried the screens with a screen reader* |
 | r35 | Bench | **The bench, part 2: spikes and candidates** | r34 | BENCH-5, 6, 8, 9, 10–12 | a spike's report becomes evidence on a candidate shown at the Roadmap gate; spike code never merges |
 | r54 | Workshop | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes* |
 | r36 | Observability | **Observability in full** | r27 | OBS-2, OBS-4, EVT-6, GATE-7 | one trace per feature; insights with counts and sample sizes; time travel to any moment |
@@ -741,7 +743,7 @@ From PRD §14, placed at the row that needs them:
 | **r23** | ~~wiki keeper, review age, code reproduction~~ — **decided 2026-10-21**: dedicated keeper role; 90 days or drift; short excerpts, generated reference pages; workshop wiki pinned per feature (§14.2–4) |
 | **r26** | ~~added gates as arming points; `applies_when` on the diff~~ — **decided 2026-10-21**: Specification only; deterministic diff predicates; judge instruction changes need a try-run from r26 on (§14.12, CFG-7) · ~~several Deciders on one gate~~ — **decided 2026-10-21**: one decision per gate; agreement as required reviews that condition *approve* (§14.7) |
 | **r33** | egress policy language and model-family identity (§14.9) |
-| **r59 / r60** | authority, location, role, reach, release — **decided 2026-12-22** (`concept-engineering.md`). **Decided 2026-12-23** for r59: the vision belongs to the person who creates it; public search is Parallel Search on its EU endpoint, the default once a person accepts it (`search-providers.md`); transcripts stay private until their author deletes them; an existing PRD can be imported as a draft. Still open before r60: team sets under different egress policies, the rendering tool and image models (§21), and the experience-charter amendment for the Concepts screen |
+| **r59 / r60** | authority, location, role, reach, release — **decided 2026-12-22** (`concept-engineering.md`). **Decided 2026-12-23** for r59: the vision belongs to the person who creates it; public search is Parallel Search on its EU endpoint, the default once a person accepts it (`search-providers.md`); transcripts stay private until their author deletes them; an existing PRD can be imported as a draft. **Decided 2026-12-24** for r60: only what is not restricted goes to the team, and each member's own egress policy applies; a picture is text that KILN draws itself, so no rendering tool and no image model; an ordinary concept is approved by its owner alone, the vision and the PRD by the deciders' quorum; the charter is at 0.5.0 |
 | **r35** | research and spike capacity on shared hosts; keeper suggestions off-switch; spike retention (§14.11) |
 | **r37** | workspace moves; workshop failover; container forms; other storage adapters (§14.8 — hosts in several workshops already answered: yes) |
 | **r38** | ~~quorum rules, claim expiry, publishing levels~~ — **decided 2026-10-21**: majority quorum (rules and membership by the same quorum); activity-renewed claims, 7 days / 48 hours; coordination as a floor (§14.10) |

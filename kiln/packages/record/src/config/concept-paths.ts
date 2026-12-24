@@ -10,6 +10,10 @@ export const AS_IS_FOLDER = "pages/concept/as-is/";
 /** The name a link uses: the file's own. Every concept is linked by its id, except the brief, which keeps r29's page. */
 export const linkName = (conceptId: string): string => (conceptId === "brief" ? "product-brief" : conceptId);
 export const conceptPage = (conceptId: string, part: string, view?: "as-is"): string => (view === "as-is" ? `${AS_IS_FOLDER}${conceptId}.md` : part === "brief" ? BRIEF_PAGE : part === "doc" ? `${CONCEPT_FOLDER}docs/${conceptId}.md` : `${CONCEPT_FOLDER}${part}.md`);
+/** r60 stage 3 (R20): the team's versions stand beside the factory's own set, never in its place. */
+export const TEAM_CONCEPT_FOLDER = "team/concepts/";
+/** The page of an approved version, in the set it belongs to. */
+export const pageOfConcept = (c: { id: string; part: string; view?: "as-is"; source?: "team" }): string => (c.source === "team" ? `${TEAM_CONCEPT_FOLDER}${linkName(c.id)}.md` : conceptPage(c.id, c.part, c.view));
 /** A draft of a concept that is also approved has a name of its own: one name never means two pages. */
 export const draftPage = (conceptId: string, approved: boolean): string => `${DRAFT_FOLDER}${linkName(conceptId)}${approved ? "-draft" : ""}.md`;
 
@@ -18,7 +22,7 @@ export function isConceptPath(path: string): boolean {
   const parts: string[] = [];
   for (const p of path.replaceAll("\\", "/").split("/")) { if (p === "" || p === ".") continue; if (p === "..") parts.pop(); else parts.push(p); }
   const clean = parts.join("/").toLowerCase();
-  return clean === BRIEF_PAGE || clean === CONCEPT_FOLDER.slice(0, -1) || clean.startsWith(CONCEPT_FOLDER);
+  return clean === BRIEF_PAGE || clean === CONCEPT_FOLDER.slice(0, -1) || clean.startsWith(CONCEPT_FOLDER) || clean === TEAM_CONCEPT_FOLDER.slice(0, -1) || clean.startsWith(TEAM_CONCEPT_FOLDER);
 }
 /** r60 (R13): where merged code and the concept differ, one page each. */
 export const DIFFERENCE_FOLDER = "pages/concept/differences/";

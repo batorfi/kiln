@@ -1,7 +1,7 @@
 // r60 T069 (contracts/concept-2.md): what the Concepts screen is shown. Data only, with every text as it stands in the page: the screen sets it as text and never as markup. Nothing here changes anything.
 import { actorFor } from "#contracts/events/grammar.ts";
 import type { ConceptPinDocData } from "#durable/concept/pin.ts";
-import { readPin, setNow } from "#durable/concept/pin.ts";
+import { readPin, setNow, setOf, sourceOf } from "#durable/concept/pin.ts";
 import { inForce, readConcept, readConcepts } from "#durable/concept/documents.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
 import { backFrom, forwardFrom, requirementsTraced, type KnownFeature } from "#durable/concept/trace.ts";
@@ -23,6 +23,7 @@ import { notChosen, searchMissing } from "./concept-setup.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { at, COMMANDS, mine, pageAt, WHERE, type Ctx } from "./concept-service.ts";
 import { person } from "./concept-port.ts";
+import { approvalInTeam, seeTeam } from "./concept-team-view.ts";
 import { readConfig } from "#record/config/read.ts";
 
 /** What a command says with `--json`, without a terminal. */
@@ -120,7 +121,7 @@ export async function seeSet(c: Ctx): Promise<object> {
   });
   const lately = records.flatMap((r) => { const v = inForce(r); return v ? [{ name: r.conceptId, version: v.version, by: v.approvedBy, at: v.approvedAt }] : []; }).sort((a, b) => b.at - a.at).slice(0, 5);
   return {
-    factory: c.place.factoryId, you: actorFor(c.desk.owner), decider: person(c.desk, c.place.configDir).decider, concepts: rows, missing, lately, differences: (await openDifferences(read)).length,
+    team: await seeTeam(c), factory: c.place.factoryId, you: actorFor(c.desk.owner), decider: person(c.desk, c.place.configDir).decider, concepts: rows, missing, lately, differences: (await openDifferences(read)).length,
     map: mapOf(rows.filter((r) => linked.some((n) => n.page.conceptId === r.name)).map((r) => ({ name: r.name, title: r.title, draft: r.version === 0, to: r.to, asIs: r.view === "as-is" }))),
   };
 }
@@ -150,12 +151,14 @@ export async function seeVersions(c: Ctx, name: string, from?: number, to?: numb
 }
 
 // ── from an idea to what was built, and back ──
-async function known(c: Ctx) {
+async function known(c: Ctx, feature?: string) {
   const [all, version] = [await allRoadmapRows(c.place.store), await latestPassingVersion(c.place.store)], rows = version ? all.filter((r) => version.rowIds?.includes(r.id ?? "")) : all;
   return withReader(c.place.store, async (r) => {
     const read = c.place.writer.snapshot, walks = (await r.docs<{ status?: string }>("kiln.walk")).filter((d) => d.value.status !== undefined), pins = new Map((await r.docs<ConceptPinDocData>("kiln.concept-pin")).map((d) => [d.key, d.value]));
     const features: KnownFeature[] = await Promise.all(walks.map(async (d) => ({ feature: d.key, status: d.value.status!, pin: await readPin(read, d.key), ...(pins.get(d.key)?.merged ? { merged: pins.get(d.key)!.merged! } : {}) })));
-    return { rows, features, set: await setNow(read) };
+    // r60 stage 3: a feature is traced in the set it began on; seen from a concept, one that began on the other set does not rest on this one
+    const pin = features.find((f) => f.feature === feature)?.pin, set = pin ? await setOf(read, pin) : await setNow(read);
+    return { rows, features: features.map((f) => (f.pin && sourceOf(f.pin) !== (set.source ?? "own") ? { ...f, pin: null } : f)), set };
   });
 }
 /** The files of a merged feature. Empty: they cannot be told, and nothing is guessed. */
@@ -165,7 +168,7 @@ async function filesOf(c: Ctx, f: { base: string | null; head: string | null } |
   return about && !("refused" in about) ? gitLines(about.repoPath, ["diff", "--name-only", f.base, f.head, "--"]).catch(() => []) : [];
 }
 export async function seeTrace(c: Ctx, o: { name?: string; feature?: string }): Promise<object | null> {
-  const { rows, features, set } = await known(c);
+  const { rows, features, set } = await known(c, o.feature);
   if (o.feature !== undefined) { const b = backFrom(o.feature, set, rows, features); return b && { ...b, files: await filesOf(c, b.feature) }; }
   const f = forwardFrom(o.name ?? "", set, rows, features), texts = await requirementTexts(c), seen = [...f.requirements.flatMap((r) => r.rows.flatMap((x) => x.feature ?? [])), ...f.features], files: Record<string, string[]> = {};
   for (const x of seen) files[x.feature] ??= await filesOf(c, x);
@@ -185,11 +188,11 @@ export async function seePrd(c: Ctx): Promise<object> {
 
 // ── the draft and the conversation, for their author ──
 export const digestOf = (o: Pick<OpenDraft, "text">): string => sha256Hex(o.text);
-function suggestionView(s: ConceptSuggestion, o: OpenDraft): object {
+function suggestionView(s: ConceptSuggestion, o: OpenDraft, opinion: boolean): object {
   const idea = (id: string) => { const i = o.ideas.find((x) => x.id === id); return i ? { id, text: i.text, origin: i.origins.map(originText) } : { id, text: "", origin: [] }; }, part = s.text ? partsOf(s.text)[0] : undefined;
   const was = s.ideaId ? partsOf(idea(s.ideaId).text)[0] : undefined;
   return {
-    n: s.n, op: s.op, section: s.section ?? "", ideaId: s.ideaId, text: s.text, reason: s.reason, assumption: s.assumption, yours: s.yours === true, code: s.code ?? null, citations: s.citations.map((x) => x.ref), ...(part?.picture ? { picture: part.picture } : {}),
+    n: s.n, op: s.op, section: s.section ?? "", ideaId: s.ideaId, text: s.text, reason: s.reason, assumption: s.assumption, yours: s.yours === true, opinion, code: s.code ?? null, citations: s.citations.map((x) => x.ref), ...(part?.picture ? { picture: part.picture } : {}),
     ...(s.ideaId ? { was: { ...idea(s.ideaId), ...(was?.picture ? { picture: was.picture } : {}) }, words: pieces(was?.picture?.sentence ?? idea(s.ideaId).text, s.op === "remove" ? "" : (part?.picture?.sentence ?? s.text)), ...(part?.picture && was?.picture ? { lines: pieces(was.picture.source, part.picture.source, "lines") } : {}) } : {}),
     ...(s.op === "compose" ? { paragraphs: s.paragraphs, replaces: Object.keys(s.basis).map(idea) } : {}),
   };
@@ -198,7 +201,7 @@ export async function seeDraft(c: Ctx, name: string): Promise<object | null> {
   if (!c.desk.store.openConcept(c.place.factoryId, name)) return null;
   const o = await mine(c, name), record = await readConcept(c.place.writer.snapshot, name), now = inForce(record)?.version ?? 0;
   return {
-    name, title: parseBlocks(o.text).title, digest: digestOf(o), text: o.text, parts: partsOf(o.text, o.ideas), sections: parseBlocks(o.text).sections.map((s) => s.name).filter((s) => s !== OPEN_QUESTIONS), suggestions: o.suggestions.map((s) => suggestionView(s, o)),
+    name, title: parseBlocks(o.text).title, digest: digestOf(o), text: o.text, parts: partsOf(o.text, o.ideas), sections: parseBlocks(o.text).sections.map((s) => s.name).filter((s) => s !== OPEN_QUESTIONS), suggestions: o.suggestions.map((s) => suggestionView(s, o, s.sessionId !== null && c.desk.store.session(s.sessionId)?.kind === "opinion")),
     baseVersion: o.draft.baseVersion, inForce: now, movedOn: now !== o.draft.baseVersion, path: draftPath(c.desk.store, o.draft), also: o.draft.also, ...o.about, shared: record?.sharedDraft ? { at: record.sharedDraft.at, by: record.sharedDraft.by } : null,
   };
 }
@@ -221,5 +224,5 @@ export async function seeSession(c: Ctx, name: string): Promise<object | null> {
 export async function seeCheck(c: Ctx, name: string, options: Record<string, string | true>): Promise<object | null> {
   if (!c.desk.store.openConcept(c.place.factoryId, name)) return null;
   const r = await dataOf<object>(c, "check", name, [], options), o = await mine(c, name), now = await pageAt(c, name);
-  return { ...r, name, title: parseBlocks(o.text).title, read: digestOf(o), parts: partsOf(o.text, o.ideas), from: now?.version ?? 0, ...changesBetween(now ? joinDraft(now.page) : "", o.text, [...(now?.page.ideas ?? []), ...o.ideas]), needsInterface: o.draft.part === "brief" || o.draft.also.includes("brief"), waiting: o.suggestions.length };
+  return { ...r, inTeam: await approvalInTeam(c, name), name, title: parseBlocks(o.text).title, read: digestOf(o), parts: partsOf(o.text, o.ideas), from: now?.version ?? 0, ...changesBetween(now ? joinDraft(now.page) : "", o.text, [...(now?.page.ideas ?? []), ...o.ideas]), needsInterface: o.draft.part === "brief" || o.draft.also.includes("brief"), waiting: o.suggestions.length };
 }

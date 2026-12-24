@@ -3,7 +3,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { inForce, readConcepts, type Snapshot } from "#durable/concept/documents.ts";
-import { CONCEPT_MAP, conceptPage, draftPage, linkName } from "#record/config/concept-paths.ts";
+import { CONCEPT_MAP, conceptPage, draftPage, linkName, pageOfConcept } from "#record/config/concept-paths.ts";
 import { committedVaultFile, listVaultFiles, readVaultFile, vaultFileAt, writeVaultFile } from "../vault.ts";
 import { parseBlocks } from "./blocks.ts";
 import { indexLines, renderMap, withIndexLines, type SetPage } from "./links.ts";
@@ -26,7 +26,7 @@ export async function loadSet(vault: string, read: Snapshot): Promise<SetPage[]>
       const own = page ?? { title: parseBlocks(text).title || linkName(c.conceptId), body: text.replace(/^---\n[\s\S]*?\n---\n/, "").trim(), oneSentence: "" };
       out.push({ conceptId: c.conceptId, part: c.part, path, status, version: v?.version ?? 0, owner: c.owner, title: own.title, body: own.body, oneSentence: own.oneSentence, ...(view ? { view } : {}), ...(page?.departsFrom ? { departsFrom: page.departsFrom } : {}) });
     };
-    if (v && !v.page) { const path = conceptPage(c.conceptId, c.part, c.view); add(await versionText(vault, path, v.commit), path, "approved"); }
+    if (v && !v.page) { const path = pageOfConcept({ ...c, id: c.conceptId }); add(await versionText(vault, path, v.commit), path, "approved"); }
     if (c.sharedDraft) { const path = draftPage(c.conceptId, v !== undefined); add(await vaultFileAt(vault, c.sharedDraft.commit, path), path, "draft"); }
   }
   return out;

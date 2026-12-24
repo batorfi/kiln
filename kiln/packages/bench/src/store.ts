@@ -9,7 +9,7 @@ import type { Part } from "#durable/concept/documents.ts";
 import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare"; // r60: a page of how the code is, and what differs from it
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion"; // r60: a page of how the code is, what differs from it, and what another model says of a draft
 export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
@@ -66,6 +66,10 @@ export interface ConceptSuggestion {
   /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; /** r60: it was read from the code, and this is how it is known. */ code?: CodeLabel; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
 }
 export interface ConceptMessage { n: number; draftId: string; from: "person" | "concept-maker"; text: string; detail: { question?: { text: string; why: string }; open?: string[]; tooDeep?: string; notes?: string[] }; sessionId: string | null; at: number }
+/** r60 (R22): what another model said of a draft. Its author's alone, and no part of the conversation. */
+export type RemarkKind = "contradiction" | "premise" | "missing";
+export interface Remark { n: number; kind: RemarkKind; /** Of the draft. */ ideas: string[]; /** Of approved pages. */ pages: { page: string; idea: string }[]; why: string; /** How it could read instead. */ instead?: string; section?: string; /** Digests of the ideas' words it was made for. */ basis: Record<string, string> }
+export interface ConceptOpinion { sessionId: string; draftId: string; model: string; /** False: it did not answer in the agreed form. */ usable: boolean; remarks: Remark[]; /** Remarks on what does not exist, or beyond the most KILN keeps. */ dropped: number; read: string[]; leftOut: string[]; inPart: boolean; at: number }
 /** r43 (data-model.md §5): a question about an explore space, and its checked answer. Its author's alone until they keep it. */
 export interface ExploreQuestion { sessionId: string; space: string; mode: "ask" | "trace"; text: string; commit: string; /** JSON, written when it has been checked. */ answer: string | null; keptAs: string | null; askedAt: number }
 export interface RoundRow { turn: TurnResult; usage: TurnUsage[] }
@@ -96,6 +100,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS concept_one_open ON concept_draft (factoryId, 
 CREATE TABLE IF NOT EXISTS concept_idea (draftId TEXT NOT NULL REFERENCES concept_draft(id), id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, id));
 CREATE TABLE IF NOT EXISTS concept_suggestion (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, state TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (draftId, n));
 CREATE TABLE IF NOT EXISTS concept_message (draftId TEXT NOT NULL REFERENCES concept_draft(id), n INTEGER NOT NULL, "from" TEXT NOT NULL, text TEXT NOT NULL, detail TEXT NOT NULL, sessionId TEXT, at INTEGER NOT NULL, PRIMARY KEY (draftId, n));
+CREATE TABLE IF NOT EXISTS concept_opinion (sessionId TEXT PRIMARY KEY REFERENCES session(id), draftId TEXT NOT NULL REFERENCES concept_draft(id), content TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES session(id), words TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS explore_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), space TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL, "commit" TEXT NOT NULL, answer TEXT, keptAs TEXT, askedAt INTEGER NOT NULL);
@@ -401,11 +406,34 @@ export class BenchStore {
       return s;
     });
   }
-  conceptSessions(draftId: string): Session[] { return this.sessions({ kind: "concept" }).filter((s) => s.question !== null && (JSON.parse(s.question) as { draftId?: string }).draftId === draftId); }
+  /** r60 T100: which model answered; a session that was made for one has it already. */
+  answeredBy(id: string, model: string): void { this.#run("UPDATE session SET model = ? WHERE id = ? AND model IS NULL", model, id); }
+  /** The models whose words went into a concept's drafts here. `unknown`: one answered before KILN wrote it down. An opinion's model counts once something of it was taken in. */
+  conceptModels(factoryId: string, name: string): { models: string[]; unknown: boolean } {
+    const all = new Set<string>();
+    for (const d of this.conceptDrafts(factoryId).filter((x) => x.name === name)) {
+      for (const m of JSON.parse((this.#get("SELECT value FROM setting WHERE key = ?", `concept-models:${d.id}`)?.value as string | undefined) ?? "[]") as string[]) all.add(m);
+      for (const s of this.conceptSessions(d.id)) if (s.state === "complete") all.add(s.model ?? "?");
+      const taken = new Set(this.conceptSuggestions(d.id, "accepted").map((s) => s.sessionId));
+      for (const s of this.conceptSessions(d.id, "opinion")) if (taken.has(s.id)) all.add(s.model ?? "?");
+    }
+    return { models: [...all].filter((m) => m !== "?"), unknown: all.has("?") };
+  }
+  beginOpinion(draftId: string, model: string): Session {
+    const draft = this.conceptDraft(draftId);
+    if (!draft) throw new BenchStoreError(`no draft ${draftId}`);
+    return this.createSession({ kind: "opinion", factoryId: draft.factoryId, model, question: JSON.stringify({ draftId }) });
+  }
+  /** Once for a session, however often its step is done. */
+  addOpinion(o: Omit<ConceptOpinion, "at">): void { this.#run("INSERT OR IGNORE INTO concept_opinion (sessionId, draftId, content, at) VALUES (?, ?, ?, ?)", o.sessionId, o.draftId, JSON.stringify(o), this.#now()); }
+  opinions(draftId: string): ConceptOpinion[] { return this.#all("SELECT content, at FROM concept_opinion WHERE draftId = ? ORDER BY rowid", draftId).map((r) => ({ ...(JSON.parse(r.content as string) as ConceptOpinion), at: r.at as number })); }
+  conceptSessions(draftId: string, kind: "concept" | "opinion" = "concept"): Session[] { return this.sessions({ kind }).filter((s) => s.question !== null && (JSON.parse(s.question) as { draftId?: string }).draftId === draftId); }
   /** R14: the conversation and everything that was only ever suggested. What the person took into the draft, whose it was, and the day's costs stay. */
   forgetConversation(draftId: string): { messages: number; suggestions: number } {
-    const sessions = this.conceptSessions(draftId);
+    const sessions = [...this.conceptSessions(draftId), ...this.conceptSessions(draftId, "opinion")], draft = this.conceptDraft(draftId);
     const out = this.#tx(() => {
+      if (draft) { const { models, unknown } = this.conceptModels(draft.factoryId, draft.name); this.#run("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", `concept-models:${draftId}`, JSON.stringify([...models, ...(unknown ? ["?"] : [])])); } // whose words are in the draft stays known: a second opinion is another model's
+      this.#run("DELETE FROM concept_opinion WHERE draftId = ?", draftId);
       for (const s of sessions) {
         this.#run("DELETE FROM round WHERE sessionId = ?", s.id);
         this.#run("UPDATE session SET question = NULL, errorDetail = NULL WHERE id = ?", s.id);

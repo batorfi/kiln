@@ -14,6 +14,7 @@ import { searchMissing } from "./concept-setup.ts";
 import { printable } from "#scan/secrets.ts";
 import { drop } from "#bench/concept/suggestions.ts";
 import { withPlace } from "./concept-port.ts";
+import { catchUp } from "./concept-team.ts";
 import { aimOf, mine, numbered, show, check, take, numbers, write, spoken, turn, modelLine, reviewOf, chosen, type Ctx, type Say } from "./concept-service.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -30,6 +31,7 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept write-up <name> --store <dir> [--section <heading>]   your ideas as finished text, to accept or not
        kiln concept research <name> "question" --store <dir> [--web <address>]... [--path <pattern>]...   shows a plan (the factory must run)
        kiln concept take <name> <research> [<finding>...] --store <dir> [--section <heading>]   shows its findings, or brings some in
+       kiln concept opinion <name> --store <dir> [--model <id>] [--yes] | --last | --take <n>   what another model says of your draft: shown first which and where, then asked (the factory must run)
        kiln concept check <name> --store <dir>
        kiln concept diff <name> --store <dir> [--with <version>] [--confirm]
        kiln concept share <name> --store <dir>                    puts the draft in the shared set, as a draft
@@ -43,12 +45,13 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept differences [<difference>] [--all] --store <dir>   where merged code and the concept say different things
        kiln concept resolve <difference> revise | propose | accept [--reason <text>] [--concept <name>] --store <dir>   you decide; KILN changes neither
        kiln concept compare <feature> --store <dir>               compares a merged feature again (the factory must run)
+       kiln concept team share <name>... | --all [--yes] | use | leave | list | agree <proposal> [--digest <digest>] | owner <name> --to <member> --store <dir>   one set for a team (kiln team init | join)
        kiln concept decline --store <dir>                         do not offer a concept set for this codebase again
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]; a draft in an explore space: --from-space <space> [--home <folder>] in place of --store`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from"];
-const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience"];
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from", "take"];
+const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience", "last"];
 export async function conceptCommand(args: string[]): Promise<number> {
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
   const a = benchArgs(args, { values: VALUES, switches: SWITCHES });
@@ -63,7 +66,11 @@ export async function conceptCommand(args: string[]): Promise<number> {
     desk = openDesk({ hostDir: a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH, configDir, by: a.one("by"), vaults: benchVaults() });
     const d = desk;
     const say: Say = (text, data) => console.log(a.has("json") ? JSON.stringify(data) : printable(text)); // a page can quote somebody's code: nothing in it steers the terminal
-    return await withPlace(a, d, configDir, (place) => command.run({ a, desk: d, author: { store: d.store, owner: bare(d.owner) }, place, say, json: a.has("json") }, name, words), command.model);
+    return await withPlace(a, d, configDir, async (place) => {
+      const c: Ctx = { a, desk: d, author: { store: d.store, owner: bare(d.owner) }, place, say, json: a.has("json") };
+      if (!(sub === "team" && rest[0] === "leave")) for (const line of await catchUp(c)) console.error(printable(line)); // beside what was asked, which may be read by a program
+      return command.run(c, name, words);
+    }, command.model);
   } catch (e) {
     if (e instanceof Usage) return usage(e.message);
     const findings = e instanceof ConceptError ? e.findings : [];

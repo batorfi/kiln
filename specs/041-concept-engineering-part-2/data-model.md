@@ -111,17 +111,28 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 
 ## 7. Private store
 
-`session.kind` gains `as-is`, `compare` (stage 1) and `opinion` (stage 3). A draft may belong to a space; `init --from-space` moves it to the factory. A picture is a suggestion with `op: picture`.
+`session.kind` gains `as-is`, `compare` (stage 1) and `opinion` (stage 3). A draft may belong to a space; `init --from-space` moves it to the factory. A picture is a suggestion with `op: picture`. `concept_opinion` holds the remarks of one opinion by its session, beside the conversation and never in it; `forget` deletes them. `session.model` is written when a model has answered. Which models helped with a draft stays known after `forget`.
 
 ## 8. Team space (stage 3)
 
-| File | Holds |
+| File in the team space | Holds |
 |---|---|
 | `knowledge/concept/<id>/<version>.md` | the page |
-| `knowledge/concept/<id>/<version>.json` | digest, base version, owner, reviews, signature |
-| `concept-revisions/<id>--<member>.json` | who revises, from which version, signed |
+| `proposals/<id>/` | every change of a shared concept, a version or an owner, is a signed proposal; the page's whole text is in it |
+| `knowledge/concept/<id>/<step>.json` | one agreed change: version or owner, the digest of the step before, the proposal, who and when, the page's digest. A copy for who joins later: a workshop goes by the signatures |
+| `concept-revisions/<id>--<member>.json` | who revises, from which version, since when; signed |
 
-`Proposal.target` gains `concept`, with id, version, base version and digest. `TeamRule` gains `concept-review`, with concepts and an optional reviewer.
+`knowledge/concept/` is not copied into a vault with the rest of the team's knowledge: only checked versions get there (R20).
+
+`Proposal` gains `form: 2`, `id` and `base` (digest of what it replaces), all signed. `Proposal.target` gains `concept` (name, version, digest, text) and `concept-owner` (name, member); their `base` is the digest of the step before, so the steps of a concept form a chain. An ordinary concept needs its owner's signature and the reviews of the rules; the first version makes its proposer the owner; the vision and the PRD need the quorum; an owner is changed by the owner alone, or by the quorum. A roadmap proposal that revokes a member names how far each concept had come: what they signed before that counts, and what comes after does not. `TeamRule` gains `concept-review`, with concepts and an optional reviewer.
+
+| On the workshop's machine | Holds |
+|---|---|
+| `<host-dir>/team-trust.json` | accepted keys, roadmap and rules in force, accepted proposals, the steps of each concept, who confirmed the first state and when (R23) |
+| the factory's vault, `team/concepts/<name>.md` | the page of the newest accepted version, one commit a version |
+| the factory's store | `kiln.concept-source` (which set is read); the team's concepts under `team:<id>` |
+
+A pin's versions gain `source: "team"`; absent means the factory's own. `session.model` is filled for concept sessions from T100 on.
 
 ## 9. Events
 
@@ -136,5 +147,6 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 | `roadmap.row-proposed`, `roadmap.row-proposal-decided` | proposalId, from; decision, by |
 | `concept.source-chosen` | source, by |
 | `team.concept-shared`, `team.concept-revision-announced`, `team.concept-agreed` | conceptId, version, digest or member |
+| `team.trust-confirmed` | deciders and quorum, short keys, by |
 
 A comparison that could not run is a state shown on request, not an event for each attempt.

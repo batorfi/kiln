@@ -15,7 +15,7 @@ The concept set stays useful after the first roadmap. The row is built in three 
 7. **Terminal and browser call the same code** (R15).
 8. **KILN computes a picture, the browser draws it.** So a terminal can check it too (R17).
 
-Two existing faults are repaired on the way: shaping the roadmap again cannot work with a real model (R6), and publishing team knowledge probably stops working after the first admission (R21).
+Two existing faults are repaired on the way: shaping the roadmap again cannot work with a real model (R6), and publishing team knowledge stops working after the first admission (R21). Stage 3 found more: the team's signatures do not protect what they should (R23), and of two members who publish at once, one act is lost (R24).
 
 ## Technical Context
 
@@ -105,10 +105,11 @@ kiln/packages/
 
 **Stage 3: stories 6 and 7**
 
-10. The repair in the team's knowledge.
+10. The repair of the team space: what may be believed, publishing, the team's knowledge (R21, R23, R24). Its own pull request, before anything is built on it.
 11. Shared set, reviews, quorum, announcements.
-12. Second opinion.
-13. Final review and documents, pull request, row closed.
+12. Second opinion. It does not depend on 10 and 11.
+13. Designs of the new views, approved by a person; then the screen.
+14. Final review and documents, pull request, row closed.
 
 A real model answers as soon as each part that needs one works, not at the end of its stage.
 

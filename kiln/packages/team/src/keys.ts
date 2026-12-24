@@ -51,7 +51,8 @@ export function fingerprint(publicKeyPem: string): string | null {
   }
 }
 /** What two people read to each other: the first 16 digits of a digest, in fours. */
-export const short = (digest: string): string => digest.slice(0, 16).replace(/(.{4})(?=.)/g, "$1-");
+export const grouped = (hex: string): string => hex.replace(/(.{4})(?=.)/g, "$1-");
+export const short = (digest: string): string => grouped(digest.slice(0, 16));
 /** The public half of a private key. */
 export const publicOf = (privateKeyPem: string): string => createPublicKey(createPrivateKey({ key: privateKeyPem, format: "pem" })).export({ type: "spki", format: "pem" }).toString();
 

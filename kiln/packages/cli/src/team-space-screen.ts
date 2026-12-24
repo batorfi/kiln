@@ -22,6 +22,7 @@ import { WorkshopStore } from "#server/feed-store.ts";
 
 function ruleSentence(rule: TeamRule): string {
   if (rule.kind === "protected-path") return `${rule.path} (owner: ${rule.owner})`;
+  if (rule.kind === "concept-review") return `review of ${rule.concepts.length > 0 ? `the shared concept ${rule.concepts.join(", ")}` : "every shared concept"} by ${rule.reviewer ?? "another member"}`;
   return `required review${rule.paths.length > 0 ? ` for ${rule.paths.join(", ")}` : " for every feature"}${rule.reviewer ? ` (${rule.reviewer})` : ""}`;
 }
 
@@ -82,8 +83,8 @@ export function teamSpaceScreenData(repoPath: string, memberId: string, hostDir:
   }));
 
   const openProposalId = listProposals(repoPath).find((id) => {
-    const outcome = checkQuorum(repoPath, id);
-    return outcome.status === "pending";
+    const outcome = checkQuorum(repoPath, id), target = readProposal(repoPath, id)?.target;
+    return outcome.status === "pending" && (target === "roadmap" || target === "rules"); // a shared concept's belong to the Concepts screen
   });
   const proposal = (() => {
     if (!openProposalId) return null;
