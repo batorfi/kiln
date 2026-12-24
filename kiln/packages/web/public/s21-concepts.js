@@ -146,7 +146,7 @@
   function seeSet() {
     var begin = [linkTo("/start", "Start a concept", { cls: "button button--primary" }), linkTo("/import", "Import a document", { cls: "button button--quiet" })];
     if (set.concepts.length === 0) return place([header(["Concepts"], "There is no concept yet", "A concept says what the product is for, before anything is built."), h("section", { cls: "card", "aria-label": "No concept yet" }, h("div", { cls: "empty" }, h("h2", {}, "Begin with the vision"), h("p", {}, "Why the product exists, for whom, and what it is not. A page is enough. The concept-maker asks questions, suggests wording and disagrees where it should; only you change the text."),
-      h("div", { cls: "row" }, button("Start the vision", "primary", function (e) { begin_(e.currentTarget, "vision", {}); }), linkTo("/import", "Import a document", { cls: "button button--secondary" }), linkTo("/as-is", "Read how the code is today", { cls: "button button--quiet" })), note(set.missing && set.missing.length ? "The first feature needs an approved vision, product brief and PRD." : "")))]);
+      h("div", { cls: "row" }, button("Start the vision", "primary", function (e) { begin_(e.currentTarget, "vision", {}); }), linkTo("/start", "Start with something else", { cls: "button button--secondary" }), linkTo("/import", "Import a document", { cls: "button button--quiet" }), linkTo("/as-is", "Read how the code is today", { cls: "button button--quiet" })), note(set.missing && set.missing.length ? "The first feature needs an approved vision, product brief and PRD." : "")))]);
     var side = h("div", { cls: "stack" }), rows = [], selected = pageOf(chosen) ? chosen : set.concepts[0].name, map = null;
     function select(name, byHand) {
       chosen = name; var c = pageOf(name);

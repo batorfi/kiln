@@ -101,6 +101,10 @@ test("a message is answered while the page looks on; a suggested picture is chan
     const none = await x.act("say", "sync", { words: ["Draw it."] });
     assert.deepEqual([none.status, /setup/.test(none.body.error)], [422, false], "nobody has said yet what may leave this machine; what to type is not told");
     assert.ok((await x.get("/concepts/session?name=sync")).body.notChosen);
+    const told = (await x.get("/concepts/session?name=sync")).body.setup as string;
+    assert.equal(told, `kiln concept setup --store ${x.w.storeDir} --host-dir ${x.w.host} --config-dir ${x.w.config}`);
+    const ran = await kiln([...told.split(" ").slice(1), "--local", "--research", "off", "--yes"]);
+    assert.doesNotMatch(ran.stderr, /another bench|--host-dir|Usage/, "the command that the page shows is whole: it comes to this factory and bench"); // this made-up configuration itself is not one that setup would change
     writeFileSync(factory, chosen);
     assert.equal((await x.act("say", "sync", { words: ["Draw how it fits together."] })).status, 202);
     const s = (await x.get("/concepts/session?name=sync")).body;
