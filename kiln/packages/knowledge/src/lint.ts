@@ -9,6 +9,8 @@ import type { Factory } from "#durable/factory.ts";
 import { contentAt, currentCommit, DEFAULT_CODE_ROOT } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
 import { readPageLabels } from "#record/config/page-labels.ts";
+import { restrictedIn } from "#record/config/restricted.ts";
+import { runsElsewhere } from "#workers/conversation.ts";
 import { committedVaultFile, commitsTouching, lastPageCommits, listUncuratedCommits, listVaultFiles } from "./vault.ts";
 
 export interface MechanicalFinding {
@@ -143,41 +145,13 @@ function parseCodeCitations(text: string): { path: string; commit: string }[] {
   return out;
 }
 
-/** Parses a simple front-matter scalar (`restricted: true`) or a simple string-list (`sources: ["a", "b"]`),
- * the SAME single-line-array convention `parseCodeCitations` above already assumes (data-model.md §2: "no
- * change to the simple front-matter only rule"). */
-function frontMatterOf(text: string): string | null {
-  if (!text.startsWith("---\n")) return null;
-  const end = text.indexOf("\n---", 4);
-  return end === -1 ? null : text.slice(4, end);
-}
-
-function isRestricted(frontMatter: string): boolean {
-  return /^restricted:\s*true\s*$/m.test(frontMatter);
-}
-
-function sourcesOf(frontMatter: string): string[] {
-  const m = /^sources:\s*\[(.*)\]\s*$/m.exec(frontMatter);
-  if (!m) return [];
-  return m[1].split(",").map((s) => s.trim().replace(/^"|"$/g, "")).filter(Boolean);
-}
-
 /** r24 T044-T045 (contracts/drift-and-learnings.md, FR-032, Clarification 1): true when `page` (a path
  * relative to the vault root, e.g. `pages/learning-1.md`) or any page it cites via its own `sources:` front-
  * matter (transitively, by bare slug — a vault-internal reference, unlike `code: [...]`'s self-contained
- * path+commit) is marked `restricted: true` — walked with a `visited` set so a citation cycle can never loop
- * forever. `code: [...]` citations are never walked: they name paths in the REPOSITORY, which carries no
+ * path+commit) is marked `restricted: true` (r56: judged by `restrictedIn`, as for what may leave this machine). `code: [...]` citations are never walked: they name paths in the REPOSITORY, which carries no
  * `restricted` marking of its own — only a vault PAGE can be. */
-export async function pageIsRestricted(vaultPath: string, page: string, visited: Set<string> = new Set()): Promise<boolean> {
-  if (visited.has(page)) return false;
-  visited.add(page);
-  const text = await readFile(join(vaultPath, page), "utf8").catch(() => null);
-  if (text === null) return false;
-  const fm = frontMatterOf(text);
-  if (!fm) return false;
-  if (isRestricted(fm)) return true;
-  for (const cited of sourcesOf(fm)) if (await pageIsRestricted(vaultPath, `pages/${cited}.md`, visited)) return true;
-  return false;
+export async function pageIsRestricted(vaultPath: string, page: string): Promise<boolean> {
+  return (await restrictedIn(vaultPath)).paths.has(page);
 }
 
 /** r24 T035 (contracts/drift-and-learnings.md, research.md R9): for every page citing `code: ["path@commit"]`
@@ -216,7 +190,9 @@ export async function checkCodeGroundedClaims(f: Factory, vaultPath: string, mod
   if (!model) return [];
   const { pages } = await listVaultFiles(vaultPath);
   const findings: MechanicalFinding[] = [];
+  const closed = runsElsewhere(model) ? (await restrictedIn(vaultPath)).paths : undefined; // r56: a page the model may not see is not checked by it
   for (const name of pages) {
+    if (closed?.has(`pages/${name}`)) continue;
     if (!/-(explainer-[^/]+|howto)\.md$/.test(name)) continue;
     const page = `pages/${name}`;
     const created = await scheduleKeeperUnit(f, `wiki-claims:${name}:${Date.now()}`, "lint", model, vaultPath, "wiki-lint", [`read ONLY ${page} — verify every claim in its prose against the code excerpt(s) it already cites inline; report a finding only for a claim its own cited excerpt does not support`]);

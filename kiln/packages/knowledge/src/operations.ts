@@ -33,7 +33,9 @@ import {
   commitSchemaChanged,
   commitWorkshopUpdated,
 } from "./store.ts";
-import { committedLabels, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
+import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
+import { runsElsewhere } from "#workers/conversation.ts";
+import { committedLabels, markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
 import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
@@ -128,15 +130,24 @@ const namesConcept = (name: string): boolean => { const bare = name.replace(/^\[
 const restoring = (vaultPath: string, storeDir: string) => (): Promise<void> => withReader(storeDir, (reader) => restoreConcepts(vaultPath, (name, key) => reader.snapshot(name, key)));
 
 export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
+  if (stamp?.restricted) sourceContent = markRestricted(sourceContent); // r56: the source says it as well, not only the page made from it
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   const state = await lookupIngestState(f, storeDir, sourceSlug);
   if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug);
+  // r56 (R1): material that may not leave this machine is not given to a keeper elsewhere. What a person confirmed is then written as it is.
+  const kept = runsElsewhere(model) && (stamp?.restricted === true || isMarkedRestricted(sourceContent));
+  if (kept && !stamp?.fallbackPage) return refuse(`this source is marked restricted, and the keeper's model (${model}) does not run on this machine — nothing was sent. Give the keeper a model on this machine, or write the page by hand`);
   if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
   let unitId: string;
-  let created: TaskCreateOutcome;
-  if (state.kind === "resume") {
+  let created: TaskCreateOutcome | undefined;
+  if (kept) {
+    unitId = `kept-${sourceSlug}`;
+    if ((await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) !== sourceContent) await addRawSource(vaultPath, sourceSlug, sourceContent);
+    const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
+    if (recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`);
+  } else if (state.kind === "resume") {
     unitId = state.unit;
     created = { status: "created", id: Number(state.unit) };
   } else {
@@ -153,7 +164,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by);
     if (stamp?.fallbackPage && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
-  const output = await awaitKeeperOutput<IngestOutput>(f, created);
+  const output: IngestOutput = created ? await awaitKeeperOutput<IngestOutput>(f, created) : { operation: "ingest", pagesWritten: [], summary: `ingest: ${sourceSlug}, written by KILN` };
   let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
   if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
     pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
@@ -174,7 +185,13 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   return { ...output, pagesWritten, commit, unit: unitId };
 }
 
-export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null } | WikiRefusal> {
+/** r56 (R1): how many pages a keeper elsewhere was not given. Absent when there is none, or it runs here. */
+async function heldBack(vaultPath: string, model: string): Promise<{ heldBack?: number }> {
+  const n = runsElsewhere(model) ? [...(await restrictedIn(vaultPath)).paths].filter((p) => p.startsWith("pages/")).length : 0;
+  return n > 0 ? { heldBack: n } : {};
+}
+
+export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null; heldBack?: number } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await detectCuratorEdits(f.commands, vaultPath);
   if (fileAs && isConceptPath(`pages/${fileAs}.md`)) return refuse(`pages/${fileAs}.md is a place for concepts — only a person's approval writes there (kiln concept)`);
@@ -195,10 +212,10 @@ export async function runQuery(f: Factory, vaultPath: string, model: string | nu
   if (fileAs) commit = await finalizeKeeperWork(vaultPath, unitId, [`pages/${fileAs}.md`], `file answer: ${fileAs}`);
   await commitQueryAnswered(f.commands, unitId, question, String(output?.answer ?? ""), citedPages, featureId ?? null, by);
   if (fileAs && commit) await commitAnswerFiled(f.commands, unitId, fileAs, commit, by);
-  return { ...output, citedPages, filedAsPage: fileAs, commit };
+  return { ...output, citedPages, filedAsPage: fileAs, commit, ...(await heldBack(vaultPath, model)) };
 }
 
-export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string): Promise<{ findings: number } | WikiRefusal> {
+export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string): Promise<{ findings: number; heldBack?: number } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
@@ -243,7 +260,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
     count++;
   }
-  return { findings: count };
+  return { findings: count, ...(await heldBack(vaultPath, model)) };
 }
 
 export async function listFindings(storeDir: string): Promise<WikiFindingDocData[]> {

@@ -8,7 +8,7 @@ import type { Snapshot } from "#durable/concept/documents.ts";
 import { withoutIds } from "#knowledge/concepts/blocks.ts";
 import { MAP_NAME, nameOf, sentenceOf } from "#knowledge/concepts/links.ts";
 import type { SetDeps, Person } from "#knowledge/concepts/approve.ts";
-import { loadSet, namesInVault } from "#knowledge/concepts/set.ts";
+import { namesInVault, openSet } from "#knowledge/concepts/set.ts";
 import { partOf } from "#durable/concept/documents.ts";
 import { factoryIdOf } from "#explore/serve.ts";
 import { findSpace, homeOf, type Space } from "#explore/space.ts";
@@ -23,10 +23,10 @@ import { benchVaults } from "./bench-port.ts";
 import { factoryHome } from "./factory-home.ts";
 
 /** r60 (R22): the approved pages, with their ids, for a second opinion. */
-export const approvedPages = async (vault: string, read: Snapshot, conceptId: string): Promise<OpinionPage[]> => (await loadSet(vault, read)).filter((p) => p.conceptId !== conceptId && p.status === "approved").map((p) => ({ name: nameOf(p), title: p.title, body: p.body }));
+export const approvedPages = async (vault: string, read: Snapshot, conceptId: string): Promise<OpinionPage[]> => (await openSet(vault, read)).filter((p) => p.conceptId !== conceptId && p.status === "approved").map((p) => ({ name: nameOf(p), title: p.title, body: p.body }));
 /** What a concept-maker is told of the rest: each page of the set in one sentence, and which names a link may use. */
 export async function otherConcepts(vault: string, read: Snapshot, conceptId: string): Promise<{ concepts: OtherConcept[]; names: string[] }> {
-  const [set, { names }] = await Promise.all([loadSet(vault, read), namesInVault(vault, conceptId, partOf(conceptId))]);
+  const [set, { names }] = await Promise.all([openSet(vault, read), namesInVault(vault, conceptId, partOf(conceptId))]);
   return { concepts: set.filter((p) => p.conceptId !== conceptId).map((p) => ({ name: nameOf(p), title: p.title, sentence: sentenceOf(p), ...(p.status === "approved" ? { text: withoutIds(p.body) } : {}) })), names: names.filter((n) => n !== MAP_NAME) };
 }
 

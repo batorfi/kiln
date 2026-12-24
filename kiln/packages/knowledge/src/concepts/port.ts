@@ -3,6 +3,7 @@
 import type { ConceptsApi, ConceptText, PinnedPage } from "#durable/types.ts";
 import { pageOfConcept } from "#record/config/concept-paths.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
+import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { parseBlocks, picturesInWords, sameWords, withoutIds } from "./blocks.ts";
 import { sentenceOf, VIEW_WORDS } from "./links.ts";
 import { contentDigest, parsePage, type ConceptPage } from "./page.ts";
@@ -28,14 +29,16 @@ function requirementsOf(r: Read, ids: string[]): string {
 
 /** `changed`: what is to be said of an as-is page whose code has gone on (r60, FR-025). Only a caller that has the code can say it. */
 export const makeConceptsPort = (vault: string, changed?: (page: ConceptPage) => Promise<string>): ConceptsApi => ({
-  async background(want, maxChars) {
+  async background(want, maxChars, elsewhere) {
     const leftOut: string[] = [];
     const parts: string[] = [];
     let room = maxChars;
+    const closed = elsewhere ? (await restrictedIn(vault)).paths : undefined; // r56 (R1)
     const take = (text: string): boolean => { if (text.length + 2 > room) return false; parts.push(text); room -= text.length + 2; return true; };
     for (const p of want.pages) {
       const r = await readVersion(vault, p);
       if (typeof r === "string") { leftOut.push(`${p.id} (${r})`); continue; }
+      if (closed && (closed.has(pageOfConcept(p)) || isMarkedRestricted(r.text))) { leftOut.push(`${p.id} (restricted: it stays on this machine)`); continue; }
       const body = p.part === "prd" ? requirementsOf(r, want.requirements) : withoutIds(picturesInWords(r.page.body));
       if (body === "") continue; // a PRD in which this feature serves nothing
       if (take(`${headOf(p)}\n\n${body}`)) continue;

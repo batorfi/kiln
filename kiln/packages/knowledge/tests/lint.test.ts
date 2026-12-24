@@ -169,3 +169,17 @@ test("checkCodeGroundedClaims never calls a page outside the explainer/how-to na
     await writeVaultFile(vaultPath, "pages/feat1-story.md", "# a story\n");
     assert.deepEqual(await checkCodeGroundedClaims(f, vaultPath, "a-model"), []);
   }));
+
+test("a page that a model elsewhere may not see is not given to it to check (r56)", async () => {
+  const vault = mkdtempSync(join(tmpdir(), "k56-lint-")), asked: string[] = [];
+  try {
+    await ensureVault(vault);
+    await writeVaultFile(vault, "pages/f-howto.md", "# open\n");
+    await writeVaultFile(vault, "pages/g-howto.md", "---\nrestricted: true\n---\n# closed\n");
+    const f = { tasks: { create: async (key: string) => { asked.push(key.split(":")[1]); return { status: "refused" }; } } } as never;
+    await checkCodeGroundedClaims(f, vault, "x:cloud");
+    assert.deepEqual(asked, ["f-howto.md"]);
+    await checkCodeGroundedClaims(f, vault, "here");
+    assert.deepEqual(asked.slice(1).sort(), ["f-howto.md", "g-howto.md"]);
+  } finally { rmSync(vault, { recursive: true, force: true }); }
+});

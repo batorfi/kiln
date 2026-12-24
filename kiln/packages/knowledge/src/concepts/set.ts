@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { inForce, readConcepts, type Snapshot } from "#durable/concept/documents.ts";
 import { CONCEPT_MAP, conceptPage, draftPage, linkName, pageOfConcept } from "#record/config/concept-paths.ts";
+import { restrictedIn } from "#record/config/restricted.ts";
 import { committedVaultFile, listVaultFiles, readVaultFile, vaultFileAt, writeVaultFile } from "../vault.ts";
 import { parseBlocks } from "./blocks.ts";
 import { indexLines, renderMap, withIndexLines, type SetPage } from "./links.ts";
@@ -15,6 +16,8 @@ export const asSetPage = (p: ConceptPage, part: SetPage["part"], path: string, s
 export async function versionText(vault: string, path: string, commit: string): Promise<string | null> {
   return commit ? vaultFileAt(vault, commit, path) : committedVaultFile(vault, path);
 }
+/** r56 (R1): the set as a model may be told of it. A concept can be worked on with a model elsewhere, so what is restricted is not among what it is told, wherever that model runs. */
+export const openSet = async (vault: string, read: Snapshot): Promise<SetPage[]> => { const [set, closed] = await Promise.all([loadSet(vault, read), restrictedIn(vault)]); return set.filter((p) => !closed.paths.has(p.path)); };
 export async function loadSet(vault: string, read: Snapshot): Promise<SetPage[]> {
   const out: SetPage[] = [];
   for (const c of await readConcepts(read)) {

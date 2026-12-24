@@ -140,3 +140,13 @@ test("words and places", () => {
   assert.equal(linesOf(comment, "a role with some at all"), null);
   assert.equal(linesOf("a", " "), null);
 });
+
+test("a restricted page is never among what the explorer may read, and its name is not either (r56)", () => withWorld(CALLS, async (w) => {
+  await scanned(w);
+  const space = await (await import("../src/space.ts")).findSpace(w.home, "shop"), { mkdir, writeFile } = await import("node:fs/promises"), { join } = await import("node:path");
+  await mkdir(join(space.knowledge, "pages"), { recursive: true });
+  await writeFile(join(space.knowledge, "pages/open-page.md"), "# open\n");
+  await writeFile(join(space.knowledge, "pages/closed-page.md"), "---\nrestricted: true\n---\nPLANTED\n");
+  const m = await materialOf(space, space.commit), names = [...(await m.pages()).keys()];
+  assert.deepEqual([names.includes("open-page"), names.includes("closed-page"), await m.page("closed-page")], [true, false, null]);
+}));

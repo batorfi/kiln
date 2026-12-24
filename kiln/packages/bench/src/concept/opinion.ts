@@ -8,7 +8,7 @@ import type { SessionHandler } from "../session-task.ts";
 import type { BenchStore, ConceptOpinion, Remark, RemarkKind, Session } from "../store.ts";
 import { basisOf, DraftError, readDraft, stillFits, type Author, type OpenDraft } from "./draft.ts";
 import { asBlock, line } from "./reply.ts";
-import { draftFor, guard } from "./session.ts";
+import { draftFor, guard, mayGo } from "./session.ts";
 
 export const REMARK_WORDS: Record<RemarkKind, string> = { contradiction: "a contradiction", premise: "a weak premise", missing: "something missing" };
 const MOST = 10;
@@ -99,13 +99,14 @@ export function parseOpinion(answer: string, o: OpenDraft, m: Material): { remar
   return { remarks, dropped };
 }
 
-export interface OpinionDeps extends Author { contextOf(model: string): number; /** The approved pages of the set, without this one. */ pages(conceptId: string): Promise<OpinionPage[]> }
+export interface OpinionDeps extends Author { contextOf(model: string): number; /** The approved pages of the set, without this one. */ pages(conceptId: string): Promise<OpinionPage[]>; /** r56 (R1): its approved page is restricted. */ restricted?(conceptId: string): Promise<boolean> }
 const draftOf = (s: Session): string => { if (s.question === null) throw new Error("this opinion was deleted"); return (JSON.parse(s.question) as { draftId: string }).draftId; };
 export function opinionHandler(d: OpinionDeps): SessionHandler {
   const read = async (s: Session): Promise<{ o: OpenDraft; m: Material }> => { const o = readDraft(d, draftOf(s)); return { o, m: materialFor(o, await d.pages(o.draft.name), roomOf(d.contextOf(s.model!))) }; };
   return {
     async prepare(session, progress) {
       const { o, m } = await read(session);
+      await mayGo(d.restricted, o.draft.name, session.model!);
       return { role: MAKER, model: session.model!, waitedFor: true, brief: opinionBrief(o, m, progress.answers > 0) };
     },
     async finish(session, answer, progress) {
