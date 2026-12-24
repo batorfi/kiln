@@ -167,7 +167,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T077 Security review of stage 2: routes, who acts, private drafts, pictures.
 - [X] T078 [P] Documents: `docs/concepts/concept-engineering.md` and the front door's page.
 - [X] T079 Whole suite compared by name with T001; `npm run check`.
-- [ ] T080 **Needs the user's yes**: push and open the pull request of stage 2.
+- [X] T080 **Needs the user's yes**: push and open the pull request of stage 2.
 
 # Stage 3: stories 6 and 7 (outline)
 
