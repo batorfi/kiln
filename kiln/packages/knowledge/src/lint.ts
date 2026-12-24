@@ -6,7 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
-import { contentAt, currentCommit, DEFAULT_CODE_ROOT } from "./code.ts";
+import { contentAt, currentCommit, DEFAULT_CODE_ROOT, hasCommit } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
 import { readPageLabels } from "#record/config/page-labels.ts";
 import { restrictedIn } from "#record/config/restricted.ts";
@@ -124,6 +124,20 @@ export interface DriftFinding {
   path: string;
   citedCommit: string;
   currentCommit: string;
+  /** r56: the cited commit cannot be read here, so nobody can say whether the code has changed. Until then this was reported as a change. */
+  unknown?: true;
+}
+/** Of one page's text: what it cites as `code: ["path@commit"]` and can no longer be relied on. `head` null: the repository cannot be read. */
+export async function driftOf(page: string, text: string, codeRoot: string, head: string | null): Promise<DriftFinding[]> {
+  const out: DriftFinding[] = [];
+  for (const { path, commit } of parseCodeCitations(text)) {
+    if (head !== null && commit === head) continue;
+    const found = { page, path, citedCommit: commit, currentCommit: head ?? "" };
+    if (head === null || !(await hasCommit(codeRoot, commit))) { out.push({ ...found, unknown: true }); continue; }
+    const [cited, current] = await Promise.all([contentAt(codeRoot, commit, path), contentAt(codeRoot, head, path)]);
+    if (cited !== current) out.push(found);
+  }
+  return out;
 }
 
 /** Parses the simple, single-line `code: ["path@commit", ...]` front-matter array `reference.ts`'s own
@@ -169,11 +183,7 @@ export async function checkDrift(vaultPath: string, codeRoot: string = DEFAULT_C
     const rel = `pages/${name}`;
     const text = await readFile(join(vaultPath, rel), "utf8").catch(() => null);
     if (text === null) continue;
-    for (const { path, commit } of parseCodeCitations(text)) {
-      if (commit === head) continue;
-      const [cited, current] = await Promise.all([contentAt(codeRoot, commit, path), contentAt(codeRoot, head, path)]);
-      if (cited !== current) findings.push({ page: rel, path, citedCommit: commit, currentCommit: head });
-    }
+    findings.push(...(await driftOf(rel, text, codeRoot, head)));
   }
   return findings;
 }

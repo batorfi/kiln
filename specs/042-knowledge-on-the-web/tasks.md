@@ -26,9 +26,9 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 [P] Prepared knowledge bases in `packages/knowledge/tests/support/vaults.ts`: factory, workshop and team; fifty pages; one with each flag; the same name in two bases; broken front matter; no title; a link in place of a file; unreadable characters; one with markup, a script and an address. A maker of 5,000 pages (quickstart 2).
-- [ ] T003 Tests, then `packages/knowledge/src/flags.ts`: `flagsOf(vault, page, {code, findings})` gives `{flag, state, reason}` from `checkDrift`, `checkPageDrift`, `sayStanding`, `checkReviewAges`, `restrictedIn` and the open findings. *Unknown* when code or commit cannot be read; a page that cites no code has no drift flag (R5, FR-010 to FR-012; depends on T001, T002).
-- [ ] T004 Tests, then `packages/cli/src/labels-port.ts`: gate briefs and `kiln wiki` take their judgement from `flagsOf`. For every prepared page the brief and the terminal say the same (FR-013, SC-002; depends on T003).
+- [X] T002 [P] Prepared knowledge bases in `packages/knowledge/tests/support/vaults.ts`: factory, workshop and team; fifty pages; one with each flag; the same name in two bases; broken front matter; no title; a link in place of a file; unreadable characters; one with markup, a script and an address. A maker of 5,000 pages (quickstart 2).
+- [X] T003 Tests, then `packages/knowledge/src/flags.ts`: `flagsOf(vault, page, {code, findings})` gives `{flag, state, reason}` from `checkDrift`, `checkPageDrift`, `sayStanding`, `checkReviewAges`, `restrictedIn` and the open findings. *Unknown* when code or commit cannot be read; a page that cites no code has no drift flag (R5, FR-010 to FR-012; depends on T001, T002).
+- [X] T004 Tests, then `packages/cli/src/labels-port.ts`: gate briefs and `kiln wiki` take their judgement from `flagsOf`. For every prepared page the brief and the terminal say the same (FR-013, SC-002; depends on T003).
 - [ ] T005 `packages/cli/src/knowledge-service.ts`: which knowledge bases are covered and where they are, what the person may do in each, and who has the role they lack. The factory's copies `workshop/` and `team/` are not listed twice (R7, FR-003; depends on T001).
 
 **Checkpoint**: one page has one judgement, wherever it is named.

@@ -17,3 +17,10 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - the REAL tree passes, scans a non-trivial number of files, and the allowlist has r16's, r19's, r23/r24's and r25's loopback-only entries
 - the shipped tree passes, and says how many types, source files and committed types it examined
 - the unmutated data passes in the same harness (a failure above is the fault's, not the harness's)
+
+## Phase 2
+
+- **T003**: `flags.ts` may not import `scan`. What `scan` can tell comes in as `judges`, from `labels-port.ts`.
+- **A commit that cannot be read was reported as a change** by `kiln wiki lint`. It is now *unknown*, in the check and in the flag. The finding is still written, with other words, and no `wiki.page-drifted` event.
+- **Contradicted** is known by the word in an open finding. An ingest now writes "contradiction:" before what the model said, unless it said the word itself. Findings from before may lack it.
+- When the open findings cannot be read, every page asked for says "Contradicted: unknown".

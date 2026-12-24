@@ -24,7 +24,7 @@ function frontOf(text: string): Front {
 const nameOf = (link: string): string => link.trim().replace(/^["']|["']$/g, "").replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim().replace(/\.md$/i, "").split("/").at(-1)!.toLowerCase();
 export const isMarkedRestricted = (text: string): boolean => frontOf(text).restricted;
 
-export interface Restricted { /** Paths inside the knowledge base. */ paths: Set<string>; /** Their names and titles, in small letters. */ names: Set<string> }
+export interface Restricted { /** Paths inside the knowledge base. */ paths: Set<string>; /** Their names and titles, in small letters. */ names: Set<string>; /** Of a page that is not marked itself: the page that closed it. */ because: Map<string, string> }
 const NOTES = new Set(["index.md", "log.md"]);
 /** All that is restricted in a knowledge base, read from its files now. */
 export async function restrictedIn(vault: string): Promise<Restricted> {
@@ -33,14 +33,15 @@ export async function restrictedIn(vault: string): Promise<Restricted> {
   const pages = new Map<string, Front & { text: string }>();
   for (let i = 0; i < paths.length; i += 64) await Promise.all(paths.slice(i, i + 64).map(async (p) => { const text = await readFile(join(vault, p), "utf8").catch(() => null); pages.set(p, text === null ? { restricted: true, sources: [], text: "" } : { ...frontOf(text), text }); }));
   const byName = Map.groupBy(pages.keys(), nameOf), closed = new Set([...pages].filter(([, f]) => f.restricted).map(([p]) => p));
+  const because = new Map<string, string>();
   for (let grew = closed.size > 0; grew; ) {
     grew = false;
-    for (const [p, f] of pages) if (!closed.has(p) && f.sources.some((s) => byName.get(s)?.some((x) => closed.has(x)))) { closed.add(p); grew = true; }
+    for (const [p, f] of pages) if (!closed.has(p)) { const by = f.sources.flatMap((s) => byName.get(s) ?? []).find((x) => closed.has(x)); if (by !== undefined) { closed.add(p); because.set(p, by); grew = true; } }
   }
   // the material a restricted page was made from. It does not close other pages made from it: they were written to be open
-  for (const p of [...closed]) for (const link of [...pages.get(p)!.sources, ...[...pages.get(p)!.text.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => nameOf(m[1]))]) for (const x of byName.get(link) ?? []) if (x.startsWith("raw/")) closed.add(x);
+  for (const p of [...closed]) for (const link of [...pages.get(p)!.sources, ...[...pages.get(p)!.text.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => nameOf(m[1]))]) for (const x of byName.get(link) ?? []) if (x.startsWith("raw/") && !closed.has(x)) { closed.add(x); because.set(x, p); }
   const titles = [...closed].flatMap((p) => { const t = pages.get(p)!.text, h = /^#\s+(.+?)\s*$/m.exec(t)?.[1] ?? /^title:\s*["']?(.+?)["']?\s*$/m.exec(t)?.[1]; return h ? [h.toLowerCase()] : []; });
-  return { paths: closed, names: new Set([...[...closed].map(nameOf), ...titles]) };
+  return { paths: closed, names: new Set([...[...closed].map(nameOf), ...titles]), because };
 }
 
 const real = (abs: string): string => { try { return realpathSync.native(abs); } catch { const up = dirname(abs); return up === abs ? abs : join(real(up), basename(abs)); } };

@@ -5,7 +5,7 @@
 // `roadmap-port.ts`'s own `realRoadmapPort`.
 import { dirname } from "node:path";
 import type { WikiApi } from "#durable/factory.ts";
-import { standingAt } from "./labels-port.ts";
+import { flagWords, standingAt } from "./labels-port.ts";
 import { readConfig } from "#record/config/read.ts";
 import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
@@ -16,7 +16,7 @@ import { notePromoted } from "#bench/events.ts";
 import { commitWorkshopUpdated } from "#knowledge/store.ts";
 
 /** r34 (FR-064): how soon a page is due a fresh look, as the workshop's policy has it now. A configuration that cannot be read is another check's finding: the defaults apply. */
-function reviewAges(configDir: string): { exploratory: number; validated: number } | undefined {
+export function reviewAges(configDir: string): { exploratory: number; validated: number } | undefined {
   try {
     return researchPolicy(readConfig(configDir)).reviewAfterDays;
   } catch {
@@ -24,8 +24,8 @@ function reviewAges(configDir: string): { exploratory: number; validated: number
   }
 }
 
-/** `repoPath`: the product's code. Left out: the repository that the settings are in. */
-export const makeWikiPort = (repoPath?: string): WikiApi => ({
+/** `repoPath`: the product's code. Left out: the repository that the settings are in. `storeDir`: where open findings are; without it no page is called contradicted. */
+export const makeWikiPort = (repoPath?: string, storeDir?: string): WikiApi => ({
   ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault, promotion) => {
     // r34 (research.md R10): material a person confirmed at their bench — labelled with where it came from, and always at least one page.
     if (promotion && !(/^p-[0-9a-f]{10}$/.test(promotion.id) && sourceSlug === `bench/${promotion.id}` && promotion.origins.length > 0 && promotion.origins.every((o) => (ORIGINS as readonly string[]).includes(o)))) return { refused: "invalid-move", detail: "this promotion is not well formed" };
@@ -42,7 +42,8 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   query: async (f, vaultPath, model, question, featureId, fileAs, by) => {
     const r = await runQuery(f, vaultPath, model, question, featureId, fileAs, by);
     // r60 (FR-024, FR-025): an answer that rests on a concept says which kind of page it is
-    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, await standingAt(vaultPath, p, repoPath ?? dirname(f.configDir))] as const)) : [], standing = cited.filter(([, s]) => s !== "");
+    const code = repoPath ?? dirname(f.configDir), flags = "citedPages" in r && Array.isArray(r.citedPages) ? await flagWords(vaultPath, r.citedPages, code, { ...(storeDir ? { findings: () => listFindings(storeDir) } : {}), reviewAfterDays: () => reviewAges(f.configDir) }) : {}; // r56: the same words as in a gate brief
+    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, [await standingAt(vaultPath, p, code), ...flags[p]].filter(Boolean).join("; ")] as const)) : [], standing = cited.filter(([, s]) => s !== "");
     return { ...r, ...(standing.length > 0 ? { standing: Object.fromEntries(standing) } : {}) } as unknown as import("#durable/types.ts").JSON;
   },
   lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath) as unknown as Promise<import("#durable/types.ts").JSON>,

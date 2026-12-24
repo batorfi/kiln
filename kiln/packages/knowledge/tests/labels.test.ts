@@ -10,6 +10,7 @@ import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { LaneApi, WikiFindingDocData } from "#durable/types.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
+import { flagsIn } from "#knowledge/flags.ts";
 import { committedLabels, labelled, pagePaths, routeLabels, stampPages } from "#knowledge/labels.ts";
 import { checkReviewAges, lintMechanical } from "#knowledge/lint.ts";
 import { listFindings, resolveFinding, runIngest, runLint, runQuery, setMaturity } from "#knowledge/operations.ts";
@@ -171,4 +172,12 @@ test("review ages: exploratory before validated, never decided or unlabelled; th
   await runLint(b.f, b.vault, "m", "human@test");
   assert.deepEqual((await open()).map((x) => x.status).sort(), ["open", "open", "resolved"], "one finding for one state of a page; what a person resolved stays so");
   assert.equal(git(b.vault, {}, "rev-parse", "HEAD") + git(b.vault, {}, "status", "--porcelain"), before);
+}));
+
+test("a contradiction that an ingest found is one the flag knows, whatever words the model used (r56 FR-011)", () => withBed(async (b) => {
+  b.keeper.write = { "pages/months.md": "# Months\n\n36.\n" }; b.keeper.answer = { operation: "ingest", pagesWritten: ["pages/months.md"], summary: "s", contradictions: ["[[months]] says 36, [[partitions]] says 24"] };
+  const r = await runIngest(b.f, b.vault, b.store, "ollama:stand-in", "months", "36 months", undefined, "human@ana", { labels: routeLabels("ingest") });
+  assert.ok(!("refused" in r), JSON.stringify(r));
+  const findings = await listFindings(b.store); assert.equal(findings[0].text, "contradiction: [[months]] says 36, [[partitions]] says 24");
+  assert.ok((await flagsIn(b.vault, { code: null, findings }).of("pages/months.md")).some((f) => f.flag === "contradicted"));
 }));

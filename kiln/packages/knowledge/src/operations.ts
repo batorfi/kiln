@@ -180,7 +180,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
-    await commitLintFinding(f.commands, randomUUID(), null, contradiction, by);
+    await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
 }
@@ -234,8 +234,8 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   // AND a `kiln.wiki-finding` row (data-model.md §5) — never folded into the generic mechanical findings.
   for (const drift of await checkDrift(vaultPath, codeRoot)) {
     const findingId = randomUUID();
-    await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
-    await commitLintFinding(f.commands, findingId, drift.page, `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);
+    if (!drift.unknown) await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
+    await commitLintFinding(f.commands, findingId, drift.page, drift.unknown ? `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, and that commit cannot be read here, so it cannot be told whether the code has changed` : `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);
     count++;
   }
   // r34 (FR-064): a page that has had no update for longer than its maturity allows. One finding for one state of a page: the same id again is the same finding, so a resolved one stays resolved.
