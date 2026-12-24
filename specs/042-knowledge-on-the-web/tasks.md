@@ -152,10 +152,10 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 10: Close
 
-- [ ] T044 Security review of the row: text from pages and models, paths, the secret, private questions, restricted pages, and that nothing outside the scope was built (FR-050, FR-051). Findings are repaired and listed in `notes.md`.
+- [X] T044 Security review of the row: text from pages and models, paths, the secret, private questions, restricted pages, and that nothing outside the scope was built (FR-050, FR-051). Findings are repaired and listed in `notes.md`.
 - [ ] T045 **Needs a person, and a yes for a cloud model**: ten questions on a real knowledge base with the configured keeper. The share judged right is reported, whatever it is (SC-011).
 - [ ] T063 **Needs a person**: an engineer who has not used the terminal adds a document and finds its pages (SC-015).
-- [ ] T046 [P] Documents: the guide on the knowledge base, `packages/cli/src/wiki-usage.ts`, PRD notes on WEB-3 and KNOW-1 to KNOW-6, and what stays open.
+- [X] T046 [P] Documents: the guide on the knowledge base, `packages/cli/src/wiki-usage.ts`, PRD notes on WEB-3 and KNOW-1 to KNOW-6, and what stays open.
 - [ ] T047 Whole suite compared by name with T001; `npm run check`; the whole quickstart by hand.
 - [ ] T048 `specs/ROADMAP.md`: close r56 in the same pull request, with its limits.
 - [ ] T049 **Needs the user's yes**: push and open the pull request.

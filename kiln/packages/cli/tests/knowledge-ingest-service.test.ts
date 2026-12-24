@@ -73,4 +73,15 @@ test("stopped halfway: after the next start it is finished once, without a secon
     assert.equal((await r.events("wiki.ingest-completed")).length, 1); assert.equal(git(r.wiki, "log", "--oneline", "--", "raw/leases.md").trim().split("\n").length, 1);
   }, { script: (i, n) => (held ? new Promise((_, stop) => { const s = (i as { signal?: AbortSignal }).signal; s?.addEventListener("abort", () => stop(new Error("stopped"))); }) : keeper(i, n)) });
 });
+// r56 T044 (FR-061)
+test("stopped halfway, and another model is set at the next start: nothing goes to it unasked, and with a new yes it does", () => {
+  let held = true;
+  const o: Parameters<typeof withActs>[1] = { script: (i, n) => (held ? new Promise((_, stop) => { const s = (i as { signal?: AbortSignal }).signal; s?.addEventListener("abort", () => stop(new Error("stopped"))); }) : keeper(i, n)) };
+  return withActs(async (r) => {
+    await add(r, doc()); for (const end = Date.now() + 8000; r.sent.length === 0; await new Promise((s) => setTimeout(s, 20))) if (Date.now() > end) throw new Error("timed out");
+    held = false; o.remote = true; await r.again();
+    assert.deepEqual(await r.acts.resume(), []); const w = (await r.acts.work())[0]; assert.equal(w.state, "failed"); assert.match(w.reason!, /stopped/);
+    assert.equal((await r.acts.plan(doc(), "human@ana")).where, "remote"); await add(r, doc()); assert.equal((await r.done("factory:leases")).state, "done");
+  }, o);
+});
 test("a check with nothing to say", () => withActs(async (r) => { const w = await r.acts.lint("factory", "human@ana"); assert.equal((await r.done(w.id)).state, "done"); }, { script: () => said({ findings: [] }) }));

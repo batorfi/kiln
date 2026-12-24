@@ -89,9 +89,11 @@ export class KnowledgeActs {
   }
   /** After a start: what a person gave and nobody finished. The unit's own work is kept by the factory; its pages were not committed yet. */
   async resume(): Promise<string[]> {
-    const open = (await this.work()).filter((w) => w.what === "ingest" && w.reason === LEFT), begun: string[] = [];
+    // the person confirmed one model (FR-061). When it is another one now, nothing goes to it unasked: the work stays as stopped, and can be begun again
+    const same = (w: Work, role: "keeper" | "wiki-lint"): boolean => { try { const m = this.#d.modelOf(role); return m.model === w.model && m.locality === w.where; } catch { return false; } };
+    const open = (await this.work()).filter((w) => w.what === "ingest" && w.reason === LEFT && same(w, "keeper")), begun: string[] = [];
     for (const w of open) { const text = await readVaultFile(this.#d.vaults[w.scope], `raw/${w.name}.md`); if (text !== undefined) { this.#read(w.scope, w.name, text, undefined, w.by, w); begun.push(w.id); } }
-    for (const w of (await this.work()).filter((x) => x.what === "lint" && x.reason === LEFT)) { try { begun.push((await this.lint(w.scope, w.by)).id); } catch { /* they may not any more, or no model is named: it stays as it is told */ } }
+    for (const w of (await this.work()).filter((x) => x.what === "lint" && x.reason === LEFT && same(x, "wiki-lint"))) { try { begun.push((await this.lint(w.scope, w.by)).id); } catch { /* they may not any more, or no model is named: it stays as it is told */ } }
     return begun;
   }
 

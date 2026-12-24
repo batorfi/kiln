@@ -78,6 +78,25 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **Not as in the designs**: no estimate of the cost before asking, no list of steps while a question is answered, and no count of added lines on the cards of what was added. KILN does not know the first two, and does not record the third.
 - The tests of the screen are skipped, and say so, on a machine without Chrome.
 
+## T044: security review of the row
+
+By the agent that built it; nobody else has reviewed it.
+
+| Looked at | Found |
+|---|---|
+| Text from pages and models | shown as text only. A page, a question and an answer with scripts, pictures and links cause no request and run nothing (`knowledge-browser.test.ts`). The policy of the page allows only KILN's own files |
+| Paths and names | a page is looked up in the listing, never opened by the path that was sent; names of new pages and documents are checked; links on the disk are left out |
+| The secret | every read and change needs it; a change needs it in the header. It leaves the address line when the page opens |
+| Acts | a fixed list with fixed fields; anything else is 400. None of them reaches a gate |
+| Private questions | only in the person's own store; not in the factory's record, events or log |
+| Restricted pages | refused before sending, in the one place that all ways go through |
+| Scope (FR-050, FR-051) | nothing of it was built. Taking an ingest back removes the pages that only it made, as designed |
+
+Two findings, both repaired:
+
+- **After a restart, a document could go to another model than the person had confirmed**, when the settings were changed in between. Restricted ones were stopped, others were not. Now the work stays as "stopped", and the person can begin it again. The same for a check.
+- **"Propose to the workshop" did not say which model reads the learning**, and where it runs. It does now.
+
 ## T026: the old and the new way, ten questions, a model on this machine
 
 gemma4:12b, 14 documents of `docs/concepts` as a scratch knowledge base. One run each. Nine questions have an answer in the pages, one has none.

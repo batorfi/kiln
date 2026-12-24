@@ -12,4 +12,5 @@ export const WIKI_USAGE = `usage: kiln wiki search <words> [--vault factory|work
        kiln wiki revert --ingest <unit-id> --store <dir> --by <actor> [--vault factory|workshop]
        kiln wiki propose --learning <id> --store <dir> --by <actor>
        kiln wiki maturity <page> --to validated --checked-against <code:…|measurement:…|source:…> --store <dir> --by <actor> [--vault factory|workshop]
-       kiln wiki maturity <page> --to exploratory --store <dir> --by <actor> [--vault factory|workshop]`;
+       kiln wiki maturity <page> --to exploratory --store <dir> --by <actor> [--vault factory|workshop]
+The same can be done in the browser, on the Knowledge screen of kiln owner.`;
