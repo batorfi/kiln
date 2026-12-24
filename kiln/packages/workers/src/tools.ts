@@ -8,7 +8,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { isConceptPath } from "#record/config/concept-paths.ts";
-import { TOOL_DECLS, type ReadToolName, type ToolName } from "#contracts/tools.ts";
+import { TOOL_DECLS, type ReadToolName, type SpikeToolName, type ToolName } from "#contracts/tools.ts";
 
 export type { ToolName };
 
@@ -110,17 +110,19 @@ const submitVerdictTool: ToolDecl = {
 };
 
 /** r34 (research.md R5): these have no reach of their own. Whoever runs the session hands in what may be read; without it they refuse. */
-const readOnly = (name: ReadToolName): ToolDecl => ({
+const throughReader = (name: ReadToolName | SpikeToolName): ToolDecl => ({
   name, replaySafe: TOOL_DECLS[name].replaySafe, risky: TOOL_DECLS[name].risky, schema: TOOL_DECLS[name].schema,
-  run: async (args, ctx) => (ctx.sources ? ctx.sources.call(name, args, ctx.signal ?? new AbortController().signal) : { content: `${name}: nothing may be read in this step`, isError: true }),
+  run: async (args, ctx) => (ctx.sources ? ctx.sources.call(name, args, ctx.signal ?? new AbortController().signal) : { content: `${name}: nothing may be read or changed in this step`, isError: true }),
 });
 
 export const TOOLS: Readonly<Record<ToolName, ToolDecl>> = Object.freeze({
   "read-file": readFileTool,
   "write-file": writeFileTool,
   "submit-verdict": submitVerdictTool,
-  "list-sources": readOnly("list-sources"),
-  "read-source": readOnly("read-source"),
-  "search-sources": readOnly("search-sources"),
-  "read-web": readOnly("read-web"),
+  "list-sources": throughReader("list-sources"),
+  "read-source": throughReader("read-source"),
+  "search-sources": throughReader("search-sources"),
+  "read-web": throughReader("read-web"),
+  "change-file": throughReader("change-file"),
+  "run-command": throughReader("run-command"),
 });

@@ -13,7 +13,7 @@ import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
 import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
-import { FINDING_BASES, READ_TOOLS, type FindingBasis } from "#contracts/tools.ts";
+import { FINDING_BASES, READ_TOOLS, SPIKE_TOOLS, type FindingBasis } from "#contracts/tools.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError, withTierTimeout } from "#lane/timeout.ts";
@@ -119,6 +119,10 @@ export interface TurnInput {
   longestReply?: number;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
+  /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
+  acts?: boolean;
+  /** r35: how many replies one conversation may have; 20 when not named. */
+  mostRounds?: number;
 }
 /** r34 — mirrors #durable/types.ts's own `TurnUsage`, structurally. */
 export interface TurnUsage {
@@ -588,7 +592,8 @@ function buildMessages(input: TurnInput): Message[] {
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
   const notice = buildInterruptionNotice(log);
-  if (notice) messages.push(renderInterruptionNotice(notice));
+  if (notice && !input.acts) messages.push( // in a spike a command may well be run again: a person decides each time, and none is ever repeated by itself
+    renderInterruptionNotice(notice));
   const byRound = new Map<number, ToolCallLogEntry[]>();
   for (const e of log) {
     const arr = byRound.get(e.round) ?? [];
@@ -901,7 +906,9 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
       // r56 (R3): a private session can only read, whatever else its role may do elsewhere; and a step that was given nothing to read from is not offered the tools for it
       const reads = (name: string): boolean => (READ_TOOLS as readonly string[]).includes(name), all = toolsFor(input.role);
-      const toolDecls = input.sources ? all.filter((d) => reads(d.name)) : all.some((d) => !reads(d.name)) ? all.filter((d) => !reads(d.name)) : all; // `toolsFor` throws on an undeclared tool name, before any pi-ai call (T008)
+      const acts = (name: string): boolean => (SPIKE_TOOLS as readonly string[]).includes(name); // r35: for a spike's session, and for nothing else
+      const plain = all.filter((d) => !acts(d.name));
+      const toolDecls = input.sources ? all.filter((d) => reads(d.name) || (input.acts === true && acts(d.name))) : plain.some((d) => !reads(d.name)) ? plain.filter((d) => !reads(d.name)) : plain; // `toolsFor` throws on an undeclared tool name, before any pi-ai call (T008)
       const timeoutMs = config.timeoutMsOverride ?? bound.timeoutMs;
       const priorResults = (input.checkpoint.toolCalls ?? []).map((e) => `${e.name}: ${e.result}`);
 
@@ -929,7 +936,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
       // 2) nothing pending: ask the model for a fresh round, bounded so a model that never stops calling tools cannot loop forever.
       const round = (input.checkpoint.round ?? -1) + 1;
-      if (round >= MAX_TOOL_ROUNDS) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT] } };
+      if (round >= (input.mostRounds ?? MAX_TOOL_ROUNDS)) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT] } };
 
       const piTools = toolDecls.map(toPiTool);
       const messages = buildMessages(input);

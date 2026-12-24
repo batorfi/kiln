@@ -8,7 +8,9 @@
 /** r60 (FR-012): what a judge may say a finding rests on. "concept": the background it was told not to judge against. */
 export const FINDING_BASES = ["specification", "design", "constitution", "charter", "design-system", "concept", "other"] as const;
 export type FindingBasis = (typeof FINDING_BASES)[number];
-export type ToolName = "read-file" | "write-file" | "submit-verdict" | ReadToolName;
+export type ToolName = "read-file" | "write-file" | "submit-verdict" | ReadToolName | SpikeToolName;
+/** r35 (research.md R2): what an agent in a spike has besides reading. Offered to that kind of session only, and answered by the bench: the file by its real place, the command after a person's yes. */
+export type SpikeToolName = "change-file" | "run-command";
 /** r34 (research.md R5): the bench's tools. They only read, and only what the person's confirmed plan names. */
 export type ReadToolName = "list-sources" | "read-source" | "search-sources" | "read-web";
 
@@ -65,7 +67,10 @@ export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freez
   "read-source": readTool("read-source", { ref: { type: "string", description: "a name exactly as list-sources or search-sources gave it, such as code:src/lease.ts" }, page: { type: "integer", minimum: 1 } }, ["ref"]),
   "search-sources": readTool("search-sources", { query: { type: "string", description: "words that appear in the text" }, scope }, ["query", "scope"]),
   "read-web": readTool("read-web", { url: { type: "string" }, query: { type: "string" } }, []),
+  "change-file": { name: "change-file", replaySafe: true, risky: false, schema: { type: "object", properties: { path: { type: "string", description: "from the spike's folder, such as src/export.ts" }, content: { type: "string", description: "the whole file as it should be: what was in it is replaced" } }, required: ["path", "content"], additionalProperties: false } },
+  "run-command": { name: "run-command", replaySafe: false, risky: true, schema: { type: "object", properties: { command: { type: "string", description: "one shell command, run in the spike's folder after a person allowed it" }, purpose: { type: "string", description: "in one plain sentence, what you want to learn from it" } }, required: ["command", "purpose"], additionalProperties: false } },
 });
+export const SPIKE_TOOLS: readonly SpikeToolName[] = ["change-file", "run-command"];
 export const READ_TOOLS: readonly ReadToolName[] = ["list-sources", "read-source", "search-sources", "read-web"];
 
 /** Every declared tool name, for a schema validator to check an unknown name against (r17, FR-002). */

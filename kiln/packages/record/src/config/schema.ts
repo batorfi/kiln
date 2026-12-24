@@ -2,7 +2,7 @@
 // already-parsed `ParsedConfig` — required fields, closed shapes, unknown tool names, duplicate/mismatched role
 // names, unsupported provider types, and a hand-edited capabilities block treated as absent, never trusted.
 import { checkFactoryWeb, checkResearchPolicy, checkWebFloor, rolesFault } from "./research-policy.ts";
-import { isKnownTool, READ_TOOLS } from "#contracts/tools.ts";
+import { isKnownTool, READ_TOOLS, SPIKE_TOOLS } from "#contracts/tools.ts";
 import type { FactoryFile, HealthConfigFile, ModelEntry, ParsedConfig, PoliciesFile, ProviderFile, RoleFile, SetupStateFile, TeamConfigFile } from "./read.ts";
 
 export interface Fault {
@@ -13,6 +13,8 @@ export interface Fault {
 
 /** r34 (FR-033): the roles that work with private notes and research. */
 const BENCH_ROLES = new Set(["researcher", "notebook-keeper", "concept-maker", "explorer"]);
+/** r35 (FR-006, FR-007): the one role that works in a person's spike. It reads like the others there, and may also change files and ask to run commands. */
+const SPIKE_ROLE = "spike-engineer";
 const ROLE_KINDS = new Set(["work", "judge", "planner", "keeper", "researcher"]);
 /** r45 (FR-001, data-model.md §1): "anthropic" (the direct-vendor example) and "openrouter" join "ollama". r33
  * (data-model.md §1) adds "openai-compatible" for a `private`-locality, self-hosted endpoint. */
@@ -60,6 +62,8 @@ function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
     for (const t of r.tools) {
       if (typeof t !== "string" || !isKnownTool(t)) {
         faults.push({ code: "unknown-tool", file: r.file, detail: `${r.file}: names tool "${String(t)}", which is not declared in contracts/src/tools.ts` });
+      } else if ((SPIKE_TOOLS as readonly string[]).includes(t) ? stem !== SPIKE_ROLE : stem === SPIKE_ROLE && !(READ_TOOLS as readonly string[]).includes(t)) {
+        faults.push({ code: "spike-tools-only-in-a-spike", file: r.file, detail: `${r.file}: ${SPIKE_TOOLS.join(" and ")} are for "${SPIKE_ROLE}" and no other role, and besides them it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
       } else if (BENCH_ROLES.has(stem) && !(READ_TOOLS as readonly string[]).includes(t)) {
         faults.push({ code: "bench-role-may-only-read", file: r.file, detail: `${r.file}: "${stem}" reads a person's private material, so it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
       } else if (stem === "explorer" && t === "read-web") {

@@ -276,6 +276,10 @@ export interface TurnInput {
   brief?: string;
   /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
   sources?: SourceReader;
+  /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
+  acts?: boolean;
+  /** r35: how many replies one conversation may have; 20 when not named. */
+  mostRounds?: number;
   /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */

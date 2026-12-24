@@ -6,6 +6,7 @@
 //   · the lane is asked for as background work, kept while nobody else waits, and given back after a round as soon as ordinary work does;
 //   · whatever goes wrong inside a round becomes one of the fixed stop codes. An error's own text may quote the session, so it is stored privately and never thrown into the factory.
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { appendEvent, type EventDraft } from "#durable/record/append.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { runCommand } from "#durable/commands.ts";
@@ -33,12 +34,16 @@ export interface SessionRun {
   unthinking?: boolean;
   /** r56: at most so many tokens in one reply, from a model beyond this machine. `LONGEST_REPLY` when a session names none. */
   longestReply?: number;
+  /** r35: a spike's session. It may change files and ask to run commands, through `sources`. */
+  acts?: { mostRounds: number; steerNext(): Promise<string | undefined> };
   /** The conversation as the model should see it — older results shortened to fit its context. The full text stays in the private store. */
   shorten?(checkpoint: UnitCheckpoint): UnitCheckpoint;
 }
 /** One kind of session: how it is prepared, and what is done — privately — with its answer. All of these may run again after a kill. */
 export interface SessionHandler {
-  prepare(session: Session, progress: Progress): SessionRun | Promise<SessionRun>;
+  /** r35: whether the next round may begin. "wait": it needs a person first. Asked again and again, without the lane. "ended": there is nothing left to work on. */
+  ready?(session: Session, round: number, checkpoint: UnitCheckpoint): Promise<"go" | "wait" | "ended">;
+  prepare(session: Session, progress: Progress, round?: number): SessionRun | Promise<SessionRun>;
   /** `"again"` asks for one more answer: the session goes on with what it has read, and `progress.answers` is one higher. */
   finish(session: Session, answer: string, progress: Progress): void | "again" | Promise<void | "again">;
   /** The session ended without an answer: keep what was found so far, if anything. */
@@ -60,6 +65,8 @@ export interface BenchDeps {
   onUsage?(session: Session, usage: TurnUsage): void;
 }
 
+/** How often a session that waits for a person looks whether they answered. */
+const LOOK_MS = 300;
 interface Input { sessionId: string; kind: SessionKind }
 type Checkpoint = { phase: "work"; round: number };
 interface Result { sessionId: string; status: "complete" | "cancelled" | "stopped"; stopCode?: StopCode }
@@ -134,27 +141,43 @@ export function createBench(deps: BenchDeps): BenchModule {
             if (session.state === "planned") session = store.setState(sessionId, "waiting");
             let saved = store.round(sessionId, n);
             if (!saved) {
-              const cap = deps.capReached?.(session);
-              if (cap) throw new Stop(cap);
               const before = lastCheckpoint(sessionId, n);
-              const use = await handler.prepare(session, progressAt(sessionId, n));
-              if (!holds()) {
+              if (handler.ready) {
+                for (let at = await handler.ready(session, n, before); at !== "go"; at = await handler.ready(session, n, before)) {
+                  if (at === "ended") { store.setState(sessionId, "cancelled"); throw new Error("what it worked on has ended"); }
+                  if (store.session(sessionId)!.state !== "asking") store.setState(sessionId, "asking");
+                  await release();
+                  await sleep(LOOK_MS, undefined, { signal });
+                  if (store.session(sessionId)!.state === "cancelled") throw new Error("cancelled");
+                }
+              }
+              const noReply = handler.ready !== undefined && (before.awaitingDecision !== undefined || (before.pending?.length ?? 0) > 0); // a tool's turn: no model is needed, and a command may take long
+              if (before.awaitingDecision) await release();
+              const cap = noReply ? null : deps.capReached?.(session);
+              if (cap) throw new Stop(cap);
+              const use = await handler.prepare(session, progressAt(sessionId, n), n);
+              if (!holds() && !noReply) {
                 store.setState(sessionId, "waiting");
                 await sv.lane!.acquire(task.id, { model: use.model, ...(use.waitedFor ? {} : { background: true }), signal, cause: `task:${task.id}` });
               }
               session = store.setState(sessionId, "running");
               const usage: TurnUsage[] = [];
+              const looking = handler.ready && setInterval(() => { if (store.session(sessionId)?.state === "cancelled") cancel.abort(); }, LOOK_MS); // it can be stopped from the terminal too
               try {
-                const turn = await sv.workers!.runTurn({
+                // a command is decided before its round begins, so `decisionFor` only says that the round may go on: `sources` runs it, or says what the person answered
+                let turn = await sv.workers!.runTurn({
                   unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
                   workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, factoryId: sv.factoryId,
+                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, factoryId: sv.factoryId,
                   onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
                 });
                 if (signal.aborted) throw new Error("aborted");
                 await sv.hooks.at("bench.reply-received");
                 if (run.signal.aborted) return;
-                if (turn.kind === "awaiting-approval") throw new Error("a private session asked for a tool that needs approval");
+                if (turn.kind === "awaiting-approval") {
+                  if (!use.acts) throw new Error("a private session asked for a tool that needs approval");
+                  turn = { kind: "continue", checkpoint: { ...turn.checkpoint, awaitingDecision: turn.call } }; // the reply is saved and paid for; the next round begins with a person's answer
+                }
                 if (turn.kind === "continue") turn.checkpoint = { ...turn.checkpoint, toolCalls: [...(before.toolCalls ?? []), ...(turn.checkpoint.toolCalls ?? []).slice(before.toolCalls?.length ?? 0)] }; // the full results, not the shortened ones
                 store.answeredBy(sessionId, use.model);
                 store.saveRound(sessionId, n, turn, usage);
@@ -162,7 +185,7 @@ export function createBench(deps: BenchDeps): BenchModule {
               } catch (e) {
                 if (!store.round(sessionId, n)) store.addUsage(sessionId, usage); // a reply that failed was still paid for
                 throw e;
-              }
+              } finally { clearInterval(looking); }
               await sv.hooks.at("bench.round-saved");
               if (run.signal.aborted) return;
             }

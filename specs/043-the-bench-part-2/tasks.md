@@ -49,10 +49,10 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ### The agent
 
-- [ ] T016 [US1] `packages/bench/tests/spike-session.test.ts` with a played model: asks and waits without the lane; allowed once; the same words again; an extra space; refused with a reason; the same words asked again after a no, with the earlier no shown; steered; stopped; time up; ended at every kill point; caps (FR-005 to FR-007, FR-011, SC-003, SC-006, SC-008).
-- [ ] T017 [US1] `packages/contracts/src/tools.ts`, `packages/workers/src/conversation.ts`: `change-file` and `run-command` for this kind of session only; every other private session still can only read (R1, R2).
-- [ ] T018 [US1] `packages/bench/src/spike/session.ts`, `packages/bench/src/session-task.ts`: the session that waits for a yes; paths checked by their real place, `.git` and links that lead out refused (depends on T013 to T017).
-- [ ] T019 [US1] `kiln.config/agents/spike-engineer.md`, the tier, and what `kiln init` writes. Without the role only asking an agent is refused (R16).
+- [X] T016 [US1] `packages/bench/tests/spike-session.test.ts` with a played model: asks and waits without the lane; allowed once; the same words again; an extra space; refused with a reason; the same words asked again after a no, with the earlier no shown; steered; stopped; time up; ended at every kill point; caps (FR-005 to FR-007, FR-011, SC-003, SC-006, SC-008).
+- [X] T017 [US1] `packages/contracts/src/tools.ts`, `packages/workers/src/conversation.ts`: `change-file` and `run-command` for this kind of session only; every other private session still can only read (R1, R2).
+- [X] T018 [US1] `packages/bench/src/spike/session.ts`, `packages/bench/src/session-task.ts`: the session that waits for a yes; paths checked by their real place, `.git` and links that lead out refused (depends on T013 to T017).
+- [X] T019 [US1] `kiln.config/agents/spike-engineer.md`, the tier, and what `kiln init` writes. Without the role only asking an agent is refused (R16).
 - [ ] T020 [US1] `packages/cli/src/bench-service.ts`, `spike-commands.ts` and their tests: start, list, show, ask, steer, run, commands, allow, refuse, extend, pause, resume, stop, abandon, branches, forget. `allow` has no `--yes` (contract). Only a person starts, extends, concludes or abandons; others cannot see it (FR-001, FR-003).
 - [ ] T055 [US1] *Ungated* wherever a spike's code or branch is named, no gate and no judge; in a team, whether branch protection backs the guard up, or that KILN cannot tell (FR-021, FR-022).
 

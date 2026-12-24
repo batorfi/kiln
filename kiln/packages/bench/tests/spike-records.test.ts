@@ -10,7 +10,7 @@ import { withLab, type Lab } from "./support/spike.ts";
 const MIN = 60_000;
 const ran = { state: "done" as const, because: null, ms: 12.4, exit: 0, output: "41", outputCut: false, secretFlag: null, busy: false, moved: [], left: [] };
 async function asked(l: Lab, spikeId: string, text: string, round = 0, session?: string): Promise<{ c: Command; session: string }> {
-  const id = session ?? l.store.spikes.addSession(spikeId, "make it fast", "m").id;
+  const id = session ?? l.store.spikes.addSession(spikeId, "make it fast", "m", "local").id;
   return { session: id, c: l.store.spikes.ask({ spikeId, sessionId: id, round, text, purpose: "to see", commit: null, changed: 0, minutes: 10 }) };
 }
 
@@ -62,7 +62,7 @@ test("ended, a spike takes nothing more, and what still waited is withdrawn", ()
   assert.deepEqual(r.waiting().map((w) => w.id), [c.id]);
   assert.equal(r.end(s.id, "abandoned", { because: "too slow" }).because, "too slow");
   assert.equal(r.command(c.id)!.state, "refused"); assert.deepEqual(r.waiting(), []);
-  for (const act of [() => r.extend(s.id, 5), () => r.pause(s.id, true), () => r.addSession(s.id, "t", "m"), () => r.addOwn({ spikeId: s.id, text: "x", commit: null, minutes: 1 }), () => r.end(s.id, "concluded", { answer: "yes" })]) assert.throws(act, /is abandoned/);
+  for (const act of [() => r.extend(s.id, 5), () => r.pause(s.id, true), () => r.addSession(s.id, "t", "m", "local"), () => r.addOwn({ spikeId: s.id, text: "x", commit: null, minutes: 1 }), () => r.end(s.id, "concluded", { answer: "yes" })]) assert.throws(act, /is abandoned/);
 }));
 test("the clock counts minutes in use: not a pause, not sleep, not what came before the spike, and once for two factories", () => withLab(async (l) => {
   const s = await l.begin({ minutes: 3 }), r = l.store.spikes, used = (): number => r.spike(s.id)!.usedSeconds, go = (ms: number): string[] => { l.clock.at += ms; return r.tick().map((x) => x.id); };
@@ -85,7 +85,7 @@ test("time up: no yes and no command until the person gave more time", () => wit
   r.extend(s.id, 5); assert.equal(r.allow(c.id, "x", false).state, "allowed");
 }));
 test("what the person says is heard once, and again when the same round is done again", () => withLab(async (l) => {
-  const s = await l.begin(), r = l.store.spikes, session = r.addSession(s.id, "t", "m").id;
+  const s = await l.begin(), r = l.store.spikes, session = r.addSession(s.id, "t", "m", "local").id;
   r.say(s.id, session, "use a cursor");
   assert.deepEqual(r.hear(session, 3).map((x) => x.text), ["use a cursor"]); assert.deepEqual(r.hear(session, 3).length, 1); assert.deepEqual(r.hear(session, 4), []);
 }));
