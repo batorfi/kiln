@@ -45,7 +45,7 @@ export interface QuestionView extends Omit<Partial<Outcome>, "cited" | "state"> 
 /** `ctx`: with it the cited pages have their flags as they are now. */
 export async function viewOf(store: BenchStore, q: KnowledgeQuestion, ctx?: KnowledgeCtx): Promise<QuestionView> {
   const s = store.session(q.sessionId)!, o = outcomeOf(q), base = { id: shown(q.sessionId), question: q.text, scopes: q.scopes, feature: q.feature, askedAt: q.askedAt, model: s.model ?? "", where: q.place, ...store.spentBy(q.sessionId), filed: q.filed };
-  if (!o || s.state !== "complete") return { ...base, state: s.state as QuestionView["state"], ...(s.state === "stopped" ? { why: `${whyStopped(s.stopCode ?? "internal")}${s.stopCode === "model-unavailable" && s.errorDetail?.includes("the keeper now uses") ? ": the keeper's model was changed since you asked" : ""}` } : {}) };
+  if (!o || s.state !== "complete") return { ...base, state: s.state as QuestionView["state"], ...(s.state === "stopped" ? { why: `${whyStopped(s.stopCode ?? "internal")}${s.stopCode === "model-unavailable" && s.errorDetail?.includes("the keeper now uses") ? ": the keeper's model was changed since you asked" : s.stopCode === "model-unavailable" && s.errorDetail?.includes("not enough credit") ? ": the provider says there is not enough credit" : ""}` } : {}) };
   const all = ctx && o.cited.length > 0 ? (await shelfOf(ctx.bases)).all : [], of = ctx && (await judges(ctx));
   const cited = await Promise.all(o.cited.map(async (c) => { const e = all.find((x) => x.scope === c.scope && x.name === c.page); return { ...c, exists: ctx === undefined || e !== undefined, flags: e && of ? await of(e) : [] }; }));
   return { ...base, ...o, cited };

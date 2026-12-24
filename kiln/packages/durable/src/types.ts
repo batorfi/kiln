@@ -280,6 +280,8 @@ export interface TurnInput {
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */
   unthinking?: boolean;
+  /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
+  longestReply?: number;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }

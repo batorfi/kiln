@@ -91,3 +91,8 @@ for (const point of ["bench.reply-received", "bench.round-saved", "bench.round-c
     try { await until(() => two.store.session(sessionId)!.state === "complete"); assert.equal(JSON.parse(two.store.knowledgeQuestion(sessionId)!.answer!).state, "answered"); assert.equal(asked, point === "bench.reply-received" ? 3 : 2); assert.equal(two.store.knowledgeQuestions().length, 1); } finally { await two.close(); }
   } finally { w.remove(); }
 });
+
+// r56 T045
+test("a provider without credit: the person is told so, and the question has a limit for its reply", () => rig(async (r) => {
+  const x = await r.run("query", "How long?"); assert.equal(x.code, 1); assert.match(x.stdout + x.stderr, /not enough credit/); assert.equal(r.sent[0].longestReply, 8000);
+}, { remote: true, script: () => { throw Object.assign(new Error('"m" failed before it finished its reply: the provider says there is not enough credit'), { name: "ModelUnavailableError" }); } }));

@@ -115,6 +115,8 @@ export interface TurnInput {
   noFallback?: boolean;
   /** r60 T037: a small question with its material in it. A small local model can think about one for longer than it is given time, and then says nothing. Only sent to Ollama, which takes it for every model. */
   unthinking?: boolean;
+  /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
+  longestReply?: number;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -579,6 +581,8 @@ function renderInterruptionNotice(notice: InterruptionNotice): Message {
 }
 
 /** Rebuilds the WHOLE message history from the checkpoint alone — nothing else is trusted (research R4). Grouped by `round` so a round's assistant message carries exactly the tool calls the model made in that one reply, in order. */
+/** KILN's own words for a provider's 402. */
+export const NO_CREDIT = "the provider says there is not enough credit";
 function buildMessages(input: TurnInput): Message[] {
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}`, timestamp: Date.now() }];
@@ -764,7 +768,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              const got = await complete(model, context, { signal, metadata: { requestId }, ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              const got = await complete(model, context, { signal, metadata: { requestId }, ...(input.longestReply && remote ? { maxTokens: input.longestReply } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
               if ((remote || privateBinding) && !input.noFallback && got.stopReason === "error") throw new Error(got.errorMessage ?? "the request failed");
               return got;
@@ -817,7 +821,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     });
     // r34: the provider library reports a failed request as a REPLY with this stop reason, not as an exception (measured against a closed port). Other callers still read it as an
     // empty answer — see specs/038-the-bench-part-1/notes.md.
-    if (input.noFallback && (reply.stopReason === "error" || reply.stopReason === "aborted")) throw new ModelUnavailableError(`"${input.model}" failed before it finished its reply`);
+    if (input.noFallback && (reply.stopReason === "error" || reply.stopReason === "aborted")) throw new ModelUnavailableError(`"${input.model}" failed before it finished its reply${/^402\b/.test(reply.errorMessage ?? "") ? `: ${NO_CREDIT}` : ""}`); // r56: the code alone is read; the provider's text can repeat what was sent
     // r33 (T032, data-model.md §8, research.md R6): EVERY request is recorded — local, private, or remote,
     // judge or not — generalizing r45's own narrower, remote-judge-only recording just below, which stays
     // unchanged alongside this one (two independent mechanisms, never merged).

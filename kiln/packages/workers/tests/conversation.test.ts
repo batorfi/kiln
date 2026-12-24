@@ -539,6 +539,14 @@ test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai mo
     assert.equal(seenModel?.api, "anthropic-messages");
   }));
 
+test("the longest reply is said to a model beyond this machine, and only where a step names one (r56 T045)", () =>
+  withWorkspace(async (workspace) => {
+    const seen: unknown[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, _c, o) => { seen.push((o as { maxTokens?: number }).maxTokens); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } });
+    const remote = { role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" };
+    await workers.runTurn(baseInput({ ...remote, longestReply: 8000 }, workspace)); await workers.runTurn(baseInput(remote, workspace)); await workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b", longestReply: 8000 }, workspace));
+    assert.deepEqual(seen, [8000, undefined, undefined]);
+  }));
+
 test("a worker role (local, standard tier) is unaffected by the loaded remote-judge roster", () =>
   withWorkspace(async (workspace) => {
     let seenModel: Model | undefined;

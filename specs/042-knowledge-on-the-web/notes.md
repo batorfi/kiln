@@ -112,3 +112,20 @@ gemma4:12b, 14 documents of `docs/concepts` as a scratch knowledge base. One run
 - The old way failed mostly on form: the model answered in plain words, and that was an error. The new way asks once more, and then shows the words as unchecked.
 - **Ranking, repaired before the run of ten**: it only counted whether a word stands in a page, and always put the first part of a long page in front. A trial question got a poor answer because of that. Now BM25, and the part with the most to do with the question. The page with the answer went from place 4 at worst to 3.
 - **One misplaced quotation mark** made a right answer "unchecked", twice. It is read now, when answer and pages are whole and nothing with words follows. This was repaired after the run, and the ten were not asked again.
+
+## T045: ten questions with the configured cloud keeper (2026-12-24)
+
+With the user's yes. Gemini 4 Neon through OpenRouter, the same 14 documents of `docs/concepts` in a scratch knowledge base, the same ten questions, one run each.
+
+| | Cloud keeper | gemma4:12b on this machine |
+|---|---|---|
+| Finished as it should | 10 | 9 |
+| Text not accepted as an answer | 0 | 1 |
+| Seconds for a question | 10 to 37 | 33 to 103 |
+| Cost of all ten | $1.93 | nothing |
+
+- The question without an answer in the pages was "not found". No citation had to be removed.
+- **A person has not judged the answers yet**, so SC-011 has no share of right ones, and T045 stays open.
+- **The first tries failed, and it was KILN's fault.** OpenRouter holds back the price of the longest reply that a request allows, until it is over. KILN named no limit, so that was up to 64,000 tokens, about a dollar, for an answer of some cents; with little credit the second request was refused (402). A question now allows 8,000 tokens in one reply, thinking included. Research, opinions and the other sessions of the bench still name no limit.
+- **KILN only said "the model could not be reached".** It now says that the provider reports too little credit. Only the code 402 is read; the provider's own text stays out, because it can repeat what was sent.
+- The ten were asked with a trial copy of KILN that had the limit for every request, before the repair was written in its present form.
