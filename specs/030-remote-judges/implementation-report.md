@@ -85,7 +85,7 @@ r45 was closed with two parts that worked in tests and in nothing else. Both wer
 What stays open:
 
 - A judge gets the files as they are now, not the difference to what they were. Files that use a changed file are given whole, not only their interface.
-- The constitution, the charter and the design system are not on the list of FR-010, though the architecture and design critics are told to judge by them. Adding them is a person's decision.
+- Decided by a person on 2026-12-24: the constitution, the charter and the design system are on the list, as text, because the architecture and design critics judge by them. Pictures are not. A list with rules alone counts as nothing to judge.
 - While a budget is used up the whole feature waits, not only its judges. A budget is compared after each request, so one step can go over it.
 - KILN's own opinion (`kiln gate opinion`) is not held by a budget.
 - T016, T031 as above. T022: this repository has no `health.yaml`, so no budget for judges is set here.

@@ -403,7 +403,7 @@ async function readFileForRemoteJudge(
   }
   const allowlist = input.judgeContextAllowlist ?? new Set<string>();
   if (!allowlist.has(abs)) {
-    return { content: `judge-context egress refused: "${abs}" is outside this judge's allowed context (diff, specification, design, and their direct dependents — FR-010)`, isError: true };
+    return { content: `judge-context egress refused: "${abs}" is outside this judge's allowed context (diff, specification, design, their direct dependents, and the project's rules — FR-010)`, isError: true };
   }
   const result = await decl.run(call.arguments, { workspace: input.workspace });
   if (result.isError) return result;

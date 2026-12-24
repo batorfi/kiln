@@ -1,4 +1,4 @@
-// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, and the files that use those. Until then nobody worked this
+// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
 // out: a judge on a model elsewhere was refused every file, and no judge was told what there is. Worked out once, when the step is made, and never widened while it runs.
 import { lstat } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -13,6 +13,8 @@ import { readStructure } from "#scan/structure.ts";
 
 /** Of each part of the list. What is over is counted and said. */
 export const MOST_FILES = 300;
+/** What the critics judge by: the constitution, the experience charter and the design system, as text. Pictures are not on the list. */
+const RULES = /^\.specify\/memory\/(constitution\.md|experience-charter\.md|design-system\/.+\.(md|json))$/;
 const names = (out: string): string[] => out.split("\0").filter((n) => n !== "");
 /** A name that could be read as another line of the list. */
 const ODD = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/;
@@ -79,6 +81,10 @@ async function materialOf(feature: string, workspace: string, from: string | nul
     for (const f of new Set(imports.filter((i) => i.files.some((x) => touched.has(x))).map((i) => i.file))) if (!touched.has(f) && !spec.includes(f) && (await mayName(f))) using.push(f);
   }
   const parts: [string, string[]][] = [["Specification and design", spec], ["Changed by this feature", changed.filter((f) => !spec.includes(f))], ["Files that use a changed file", using.sort()]];
+  const own = parts.some(([, x]) => x.length > 0); // rules alone are nothing to judge
+  const projectRules: string[] = [];
+  for (const f of files) if (RULES.test(f) && !changed.includes(f) && (await lstat(join(repo, f)).catch(() => null))?.isFile() && (await mayName(f))) projectRules.push(f);
+  parts.push(["The rules of the project, to judge by", projectRules]);
   const allowed = parts.flatMap(([, x]) => x.slice(0, MOST_FILES));
   const text = [
     `You judge the feature "${feature}". These are the files you may read with read-file. Read what your judgement needs; another file may be refused.`,
@@ -86,7 +92,7 @@ async function materialOf(feature: string, workspace: string, from: string | nul
     ...(deleted.length > 0 ? [`Deleted by this feature:\n${deleted.slice(0, MOST_FILES).map((f) => `- ${f}`).join("\n")}`] : []),
     ...(unknown ? [`KILN cannot tell which committed files this feature changed: ${unknown}. Say so in your judgement.`] : []),
     ...(hidden > 0 ? [`${hidden} file(s) are kept from you, because they are restricted or left out by a person. Say that you have not seen them.`] : []),
-    ...(allowed.length === 0 ? ["There is no file to judge. Say so, and do not approve."] : []),
+    ...(!own ? ["There is no file of this feature to judge. Say so, and do not approve."] : []),
   ].join("\n\n");
   return { files: allowed, text };
 }

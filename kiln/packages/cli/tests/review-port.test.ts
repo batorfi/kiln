@@ -33,6 +33,23 @@ test("a judge may read the specification, the changed files and the files that u
   assert.doesNotMatch(m.text, /alone|008-other|secret/);
 }));
 
+const RULES = { ".specify/memory/constitution.md": "# C\n", ".specify/memory/experience-charter.md": "# E\n", ".specify/memory/design-system/tokens/color.json": "{}\n", ".specify/memory/design-system/design-system.md": "# D\n" };
+
+test("a judge may read the rules of the project, but not pictures or other files beside them, nor one that is left out", () => withRepo({ ...BASE, ...RULES, ".specify/memory/experience-charter/samples/s1.svg": "<svg/>\n", ".specify/memory/notes.md": "x", ".kilnignore": ".specify/memory/design-system/tokens/\n" }, async (dir) => {
+  gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing");
+  const from = await reviewPort.start(dir);
+  put(dir, { "src/price.ts": "export const price = 2;\n", ".specify/memory/constitution.md": "# Changed\n" }); symlinkSync("/etc/hosts", join(dir, ".specify/memory/design-system/hosts.md")); commitAll(dir);
+  const m = await reviewPort.materialFor("billing", dir, from);
+  assert.deepEqual(m.files.filter((f) => f.startsWith(".specify/")).sort(), [".specify/memory/constitution.md", ".specify/memory/design-system/design-system.md", ".specify/memory/experience-charter.md"]);
+  assert.match(m.text, /Changed by this feature:\n- \.specify\/memory\/constitution\.md/); // a rule that the feature changes is shown as changed
+  assert.match(m.text, /The rules of the project, to judge by:\n- \.specify\/memory\/design-system\/design-system\.md\n- \.specify\/memory\/experience-charter\.md/);
+}));
+
+test("rules alone are nothing to judge", () => withRepo(RULES, async (dir) => {
+  gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing");
+  assert.match((await reviewPort.materialFor("billing", dir, await reviewPort.start(dir))).text, /There is no file of this feature to judge\. Say so, and do not approve/);
+}));
+
 test("what a rebase brings in from the main branch is not the feature's", () => withRepo(BASE, async (dir) => {
   gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing");
   const from = await reviewPort.start(dir);
