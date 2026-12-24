@@ -132,7 +132,7 @@ In the approved charter S17 is for experiments on models and serves J9.2, as S9 
 
 ## R16 The role
 
-**Decision**: a new role `spike-engineer`, on the same tier as `worker`. Its instructions differ: small steps, say what a command is for, expect a no, and never claim a number.
+**Decision**: a new role `spike-engineer`, on the same tier as `worker`. Its instructions differ: small steps, say what a command is for, expect a no, and never claim a number. The trial of 2026-12-24 (notes.md) adds three things: it is told the folder it works in and that commands start there; it names every point of the question that it did not check; and it always says what stays open.
 
 A factory without this role can still have spikes; only asking an agent is refused, with the reason.
 

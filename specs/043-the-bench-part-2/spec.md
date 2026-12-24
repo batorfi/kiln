@@ -185,7 +185,7 @@ Before starting a comparison, an engineer tells the team that they are on it. Wh
 - **FR-004**: The person MUST be able to work in the worktree with their own tools, alone or beside an agent.
 - **FR-005**: Agent work MUST name its model and where it runs before the first step, take the lane like research (r34 FR-036), be steerable and stoppable, and count into the person's caps on time and spend.
 - **FR-006**: An agent MUST be able to change files only inside the spike's worktree, never its git data.
-- **FR-007**: A command from an agent MUST wait for the person's yes, shown in full with its folder. A yes MAY cover the same command, word for word, for the rest of that spike.
+- **FR-007**: A command from an agent MUST wait for the person's yes, shown in full with its folder. A yes MAY cover the same command, word for word, for the rest of that spike. A no MUST count for that one request only: the same words may be asked again, and KILN MUST then show the earlier no and what has changed since.
 - **FR-008**: Before the first command, KILN MUST say plainly that commands run with the person's rights and without a sandbox. A command MUST NOT be given KILN's own keys for providers.
 - **FR-009**: Every command MUST have a limit on time and output, and stopping it MUST end everything it started, as far as the system allows.
 - **FR-010**: At the end of the time box no new agent step or command MUST start until the person decides. Doing nothing MUST change nothing.

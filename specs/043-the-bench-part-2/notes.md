@@ -1,0 +1,21 @@
+# r35: notes while building
+
+## Can a local model work in a spike? (T003), 2026-12-24
+
+A script outside KILN gave three local models the same small spike: export 100,000 orders in under one second, with the same text as today, shown for 1,000 orders. They had three tools (read a file, write a file whole, ask to run a command). The first command was always refused, with a reason. Commands ran without network and could write only in the scratch folder. One run each.
+
+| Model | Time | Rounds | Commands asked | Longest reply (tokens) | Answer |
+|---|---|---|---|---|---|
+| gemma4:12b | 51 s | 11 | 4 | 658 | right, but checked 10,000 orders instead of 1,000 and did not say so; nothing about what stays open |
+| qwen3.8:27b-mlx | 64 s | 6 | 4 | 1,810 | right and complete, with what stays open |
+| qwen3-coder-next | 78 s | 17 | 10 | 645 | right; first tried a folder that does not exist |
+
+All three changed only their own files, called the tools correctly, went on sensibly after the no, repaired their own faults, and named no number that was not in an output.
+
+**So**: the plan stands, and `LONGEST_REPLY` of 16,000 is far enough. One small task and one run each say that the models can work this way. They say nothing about harder questions.
+
+**What it changed**
+
+- **A no counts for one request, not for the words.** The first version of the script went on refusing the same words, also after the model had done what the person asked and changed the file behind them. The model could not go on. FR-007 now says so.
+- **The same words can run other code.** Two of the models changed the file and asked for the same command again. A yes for the whole spike therefore covers code that nobody has read. The design shows how many files changed since the last yes; that must stay visible for a command that runs under a standing yes too (T014, T016).
+- The role's instructions get three additions (research R16).

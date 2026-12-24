@@ -19,7 +19,7 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 - [X] T001 Every private session names its longest reply: `packages/bench/src/session-task.ts` (R17).
 - [X] T002 Charter 0.7.0 and the approved designs: `.specify/memory/experience-charter.md`, `specs/043-the-bench-part-2/design/`.
-- [ ] T003 Live trial with the local models: one question, three tools, one refusal, in a contained scratch folder. Result in `specs/043-the-bench-part-2/notes.md`: which model can do it, and how long its longest reply was (plan, step 1).
+- [X] T003 Live trial with the local models: one question, three tools, one refusal, in a contained scratch folder. Result in `specs/043-the-bench-part-2/notes.md`: which model can do it, and how long its longest reply was (plan, step 1).
 - [ ] T004 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `notes.md`.
 
 ## Phase 2: Foundational (blocks every story)
@@ -49,7 +49,7 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ### The agent
 
-- [ ] T016 [US1] `packages/bench/tests/spike-session.test.ts` with a played model: asks and waits without the lane; allowed once; the same words again; an extra space; refused with a reason; steered; stopped; time up; ended at every kill point; caps (FR-005 to FR-007, FR-011, SC-003, SC-006, SC-008).
+- [ ] T016 [US1] `packages/bench/tests/spike-session.test.ts` with a played model: asks and waits without the lane; allowed once; the same words again; an extra space; refused with a reason; the same words asked again after a no, with the earlier no shown; steered; stopped; time up; ended at every kill point; caps (FR-005 to FR-007, FR-011, SC-003, SC-006, SC-008).
 - [ ] T017 [US1] `packages/contracts/src/tools.ts`, `packages/workers/src/conversation.ts`: `change-file` and `run-command` for this kind of session only; every other private session still can only read (R1, R2).
 - [ ] T018 [US1] `packages/bench/src/spike/session.ts`, `packages/bench/src/session-task.ts`: the session that waits for a yes; paths checked by their real place, `.git` and links that lead out refused (depends on T013 to T017).
 - [ ] T019 [US1] `kiln.config/agents/spike-engineer.md`, the tier, and what `kiln init` writes. Without the role only asking an agent is refused (R16).
