@@ -158,10 +158,11 @@ async function correct(c: Ctx, name: string, words: string[]): Promise<number> {
   return 0;
 }
 /** FR-044. `imported`: somebody else's words, or older ones, marked as brought in from the file; else the person's own text. */
-async function bringIn(c: Ctx, name: string, file: string, imported: boolean): Promise<number> {
+/** `bytes`: what a browser read from the person's own file. */
+export async function bringIn(c: Ctx, name: string, file: string, imported: boolean, given?: Buffer): Promise<number> {
   await notAsIs(c, name);
   if (c.desk.store.openConcept(c.place.factoryId, name)) throw new DraftError(`you have a draft of "${name}" already: approve it, or give it up with kiln concept drop ${name} --draft`);
-  const bytes = readFileSync(file);
+  const bytes = given ?? readFileSync(file);
   if (bytes.length > 500_000 || bytes.includes(0)) throw new Error(`${file} is not a text KILN can take in (Markdown, up to 500 kB)`);
   const r = importText(bytes.toString("utf8"), partOf(name), await readPrd(c.place.writer.snapshot));
   if (r.text.trim() === "") throw new Error(`${file} is empty`);

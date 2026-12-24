@@ -32,6 +32,7 @@ import { makeRealBaselinePort } from "./baseline-port.ts";
 import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealBench, type RealBench } from "./bench-port.ts";
+import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
@@ -60,7 +61,7 @@ import { teamSpaceScreenData } from "./team-space-screen.ts";
 // all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
 const INDEX_HTML_PATH = fileURLToPath(new URL("../../web/public/index.html", import.meta.url));
 
-// r58 (research.md R1/R2): the 20 screens r57 built, plus their shared stylesheet and data fixtures.
+// r58 (research.md R1/R2): the 20 screens r57 built, and r60's Concepts, plus their shared stylesheet and data fixtures.
 const PUBLIC_DIR = fileURLToPath(new URL("../../web/public/", import.meta.url));
 const STATIC_CONTENT_TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
@@ -74,13 +75,14 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
     .map((entry) => {
       const contents = readFileSync(join(dirPath, entry.name), "utf8");
       const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType }).end(contents); } };
+      const policy = entry.name === "s21-concepts.html" ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
+      return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
     });
 }
 
 /** r58 (research.md R3, data-model.md §2): `index.html` and `s1-workshop-overview.html` are two separately-
  * authored implementations of S1 — this is the one route whose handler is a redirect, never a file read, so
- * following it (from any of the 20 screens' own nav-rail "Factories" link) always lands on the one, real, live
+ * following it (from any of the 21 screens' own nav-rail "Factories" link) always lands on the one, real, live
  * Workshop overview `/` already serves. The file on disk is untouched; opened any other way it still renders
  * its own full, real mock content exactly as r57 left it. */
 function staticFileRoutes(): Route[] {
@@ -554,7 +556,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...staticFileRoutes()], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...staticFileRoutes()], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own

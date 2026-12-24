@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { partOf, type Part } from "#durable/concept/documents.ts";
-import { changeBlock, parseBlocks, sameWords, writeIds, type Block } from "#knowledge/concepts/blocks.ts";
+import { changeBlock, parseBlocks, pictureText, sameWords, writeIds, type Block } from "#knowledge/concepts/blocks.ts";
 import { OUTLINE } from "#knowledge/concepts/outline.ts";
 import { joinDraft, type ConceptPage } from "#knowledge/concepts/page.ts";
 import { sha256, type BenchStore, type ConceptDraft, type ConceptSuggestion } from "../store.ts";
@@ -118,6 +118,23 @@ export function continueFrom(a: Author, id: string, inForce: { version: number; 
   a.store.setConceptBase(id, inForce.version);
 }
 export function giveUp(a: Author, id: string): void { a.store.setConceptState(id, "dropped"); }
+/** r60 (FR-052): the whole text, from the person who read `read`. A draft that says something else by now is left as it is: null. */
+export function rewriteDraft(a: Author, id: string, read: string, text: string): OpenDraft | null {
+  const o = readDraft(a, id);
+  if (o.text !== read) return null;
+  const next = `${text.replace(/\r\n/g, "\n").trimEnd()}\n`, r = reconcile(next, o.ideas, o.draft.lastIdea, a.owner);
+  change(a, o.draft, o.text, r.markdown, r.ideas, r.lastIdea);
+  return readDraft(a, id);
+}
+/** r60 (FR-041): a picture edited as text: its source, its sentence, or both. */
+export function rewritePicture(a: Author, id: string, ideaId: string, source: string, sentence: string): OpenDraft {
+  const o = readDraft(a, id), old = parseBlocks(o.text).blocks.find((b) => b.id === ideaId)?.picture;
+  if (!old) throw new DraftError(`there is no picture ${ideaId} in this draft`);
+  if (/^\s*(?:```|~~~)/m.test(source)) throw new DraftError("a line of the source cannot begin with ```: it would end the picture");
+  const r = reconcile(changeBlock(o.text, ideaId, pictureText(old.fence, source.replace(/\r\n/g, "\n"), sentence)), o.ideas, o.draft.lastIdea, a.owner);
+  change(a, o.draft, o.text, r.markdown, r.ideas, r.lastIdea);
+  return readDraft(a, id);
+}
 /** r60 (FR-023, R9): a person says what is right in place of one sentence. The sentence it replaces stays with theirs, so the same one is not offered again. */
 export function correctIdea(a: Author, id: string, ideaId: string, text: string): OpenDraft {
   const o = readDraft(a, id);

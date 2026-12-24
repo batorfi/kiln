@@ -112,3 +112,11 @@ test("r60: how a picture is written is told only when one is spoken of", () => w
   assert.doesNotMatch(await brief("Inspectors never wait."), /sequenceDiagram/);
   assert.match(await brief("Can you draw how the parts fit together?"), /sequenceDiagram[\s\S]*Nothing else can be drawn/);
 }));
+test("r60 T067: as a small local model wrote them: a kind before the outline, and Participant with a capital", () => withDraft(TEXT, async (d) => {
+  d.read();
+  const o = d.read(), r = parseReply(JSON.stringify({ say: "x", proposals: [
+    { op: "picture", kind: "mockup", section: "How it works", source: "mockup:\nscreen: Record a defect\n  field: Note\n  row:\n    button: Save", sentence: "One field." },
+    { op: "picture", kind: "flow", section: "How it works", source: "sequenceDiagram\nParticipant I as Inspector\nParticipant P as Phone\nI->>P: Record\nNote over P: No signal", sentence: "It is recorded." },
+  ] }), { text: o.text, ideas: o.ideas, open: [], names: [] })!;
+  assert.deepEqual([r.suggestions.length, r.detail.notes], [2, undefined]);
+}));

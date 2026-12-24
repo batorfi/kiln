@@ -106,7 +106,7 @@ function readFlow(dir: Flow["dir"], lines: Line[], first: number): Flow {
 const NAME = "[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*";
 const MESSAGE = new RegExp(`^(${NAME})\\s*(-->>|->>|-->|->)\\s*(${NAME})\\s*:\\s*(.+)$`);
 const NOTE = new RegExp(`^note\\s+(?:(over)\\s+(${NAME})(?:\\s*,\\s*(${NAME}))?|(left|right)\\s+of\\s+(${NAME}))\\s*:\\s*(.+)$`, "i");
-const PERSON = new RegExp(`^(?:participant|actor)\\s+(${NAME})(?:\\s+as\\s+(.+))?$`);
+const PERSON = new RegExp(`^(?:participant|actor)\\s+(${NAME})(?:\\s+as\\s+(.+))?$`, "i"); // as Mermaid reads it: in any case
 function readSequence(lines: Line[], first: number): Sequence {
   const who = new Map<string, string>(), steps: Step[] = [];
   const person = (id: string, at: number): string => { if (!who.has(id)) who.set(id, id); if (who.size > MOST.people) no(at, `there are more than ${MOST.people} who take part: make two pictures`); return id; };

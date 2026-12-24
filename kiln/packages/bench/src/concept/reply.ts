@@ -51,7 +51,7 @@ function pictureIn(p: Record<string, unknown>, names: Set<string>, old?: Picture
   const kind = typeof p.kind === "string" ? KINDS[p.kind.toLowerCase()] : undefined;
   if (p.op !== "picture" && !inText && !(old && (p.op === "change"))) return null;
   // a fence around the source, or in it, would end the picture early
-  const source = typeof p.source === "string" ? p.source.replace(/\r\n/g, "\n").split("\n").filter((l) => !/^\s*(?:```|~~~)/.test(l)).join("\n").replace(/^\n+|\s+$/g, "").slice(0, 8000) : (inText?.source ?? old?.source ?? "");
+  const source = typeof p.source === "string" ? p.source.replace(/\r\n/g, "\n").split("\n").filter((l) => !/^\s*(?:```|~~~)/.test(l)).join("\n").replace(/^\n+|\s+$/g, "").replace(/^(?:mock-?up|infographic|mermaid):?[ \t]*\n+(?=\s*(?:screen|title|flowchart|graph|sequenceDiagram)\b)/i, "").slice(0, 8000) : (inText?.source ?? old?.source ?? "");
   const sentence = asBlock(p.sentence ?? inText?.sentence ?? (inText ? "" : p.text), names).replace(/^\*\*Picture[^*]*\*\*\s*/i, "") || (old?.sentence ?? "");
   const fence = inText?.fence ?? (/^\s*(?:flowchart|graph|sequenceDiagram)\b/.test(source) ? "mermaid" : /^\s*screen:/.test(source) ? "kiln-mockup" : /^\s*title:/.test(source) ? "kiln-infographic" : (old?.fence ?? kind));
   return source === "" || !fence ? "" : pictureText(fence, source, sentence);
