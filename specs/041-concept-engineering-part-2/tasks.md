@@ -15,7 +15,7 @@ description: "Task list for Concept Engineering, part 2 (r60)"
 
 Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or `kiln.config/`. Tests are included because the success criteria are proven by them; within a story they are written first and must fail first.
 
-The row has three stages, each with its own pull request. Stage 1 is worked out in detail. **Stages 2 and 3 are an outline**: T061 and T084 refine them before their code starts, because the designs and stage 1 will change them.
+The row has three stages, each with its own pull request. Stage 1 is worked out in detail. Stages 2 and 3 began as an outline; T061 and T084 refined them before their code.
 
 # Stage 1: stories 1 to 3
 
@@ -169,44 +169,67 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T079 Whole suite compared by name with T001; `npm run check`.
 - [X] T080 **Needs the user's yes**: push and open the pull request of stage 2.
 
-# Stage 3: stories 6 and 7 (outline)
+# Stage 3: stories 6 and 7
 
-## Phase 11: Repair of the team's knowledge
+Refined on 2026-12-24 (T084). **What changed against the outline**: phase 11 was one repair and is six, because the team's signatures do not protect what they should (R23, R24); it can be a pull request of its own. The reading of either set moved to one place before the team's part. Designs come before the screen. The second opinion first needs the model of each session on record.
 
-- [ ] T081 `packages/cli/tests/team-knowledge-publish.test.ts`: publish, admit a feature, publish again, with the real commands. If it does not fail, record that and leave T082 out (R21).
-- [ ] T082 `packages/knowledge/src/team-pin.ts`: no repository inside the team's repository; existing ones are reported, not deleted (depends on T081).
-- [ ] T083 [P] Tests, then `packages/contracts/src/events/catalog/`: the stage 3 events of data-model §9.
-- [ ] T084 Refine phases 12 to 14 after stage 2, and say what changed.
+## Phase 11: Repair of the team space (own pull request, from `main`)
+
+**Goal**: What a workshop believes of the team rests on what it accepted before, not on what the team's repository says of itself.
+**Independent test**: quickstart stage 3, parts 1 to 3.
+
+- [ ] T081 Tests that fail today, through the real commands with two workshops and a real repository, in `packages/cli/tests/team-trust.test.ts` and `team-knowledge-publish.test.ts`: the six trials of R23, publishing after an admission (R21), two publishing at once (R24).
+- [ ] T082 `packages/knowledge/src/team-pin.ts`: no repository inside the team's repository; an existing one is reported; no symbolic link is followed or copied; `knowledge/concept/` is left out (depends on T081).
+- [ ] T083 `packages/team/src/trust.ts` and `subscribe.ts`: the accepted state; a change is followed from it step by step; keys do not change; what failed is reported at every fetch (R23 points 1, 3, 4; depends on T081).
+- [X] T084 Refine phases 12 to 14 after stage 2, and say what changed.
+- [ ] T085 `packages/team/src/quorum.ts` and `repository.ts`: proposals of form 2, votes that sign id, target, base and a computed digest; old votes count for nothing new (R23 point 2; depends on T083).
+- [ ] T086 `packages/cli/src/team-port.ts`, `team-space-screen.ts` and `team-commands.ts`: every reader takes the accepted state; new acts of a revoked member are refused; `kiln team trust` and `knowledge check` (R23 points 4, 5; depends on T083, T085).
+- [ ] T087 `packages/team/src/git.ts` and `publish.ts`: after a conflict fetch, put on top, check, push; a commit not pushed is pending; one file changed twice is a person's decision (R24; depends on T081).
+- [ ] T088 Security review of the repair, the tests of r38 and r39, the whole suite against the baseline, `docs/concepts/team-space.md`, notes.
+- [ ] T089 **Needs the user's yes**: push and open the pull request of the repair.
+
+**Checkpoint**: every trial of R23 is refused. Phase 12 does not begin before.
 
 ## Phase 12: User Story 6 — Share one concept set in a team (P3)
 
 **Goal**: One set for a team, with owners and agreement, and no reach into another workshop.
-**Independent test**: quickstart stage 3, parts 2 and 3.
+**Independent test**: quickstart stage 3, parts 4 to 6.
 
-- [ ] T085 [P] [US6] Two-workshop tests in `packages/team/tests/concepts.test.ts`: signatures, a changed page, two revisions at once, an unreachable team space, a member who has left; no gate or feature changes (SC-012).
-- [ ] T086 [US6] `packages/team/src/concepts.ts`: signed approvals and pages, announcements, and reviews that the rules ask for (FR-071, FR-072; depends on T082, T085).
-- [ ] T087 [US6] `packages/team/src/quorum.ts`: a proposal for a vision or PRD beside roadmap and rules; earlier proposals keep their digests (depends on T085).
-- [ ] T088 [US6] `packages/durable/src/concept/documents.ts` and `pin.ts`: own set or the team's, with keys of their own; pins, briefs and coverage work on both (R20, FR-073; depends on T086).
-- [ ] T089 [US6] `packages/cli/src/concept-service.ts` and commands: `team share`, `use`, `leave`, `agree`; what goes is shown first, restricted content is refused; contributors are named and never counted (FR-070, FR-074, FR-075; depends on T087, T088).
-- [ ] T090 [US6] The same on the screen: which set is read, owners, announcements, proposals (depends on T089).
+- [ ] T090 [P] Tests, then the stage 3 events of data-model §9 with schemas and examples; `emitted: false` until each has a commit site.
+- [ ] T091 [US6] Tests, then `packages/durable/src/concept/documents.ts` and `pin.ts`: own set or the team's in one place, keys of their own, `source` in a pin. A factory without a team reads as before; a feature pinned to one set keeps its text after a change to the other (R20, FR-073, SC-013).
+- [ ] T092 [P] [US6] Two-workshop tests in `packages/team/tests/concepts.test.ts`: signatures, a changed page, two revisions at once, an unreachable team space, an owner who has left; no gate or feature changes (SC-012); planted private phrases are not found (SC-011).
+- [ ] T093 [US6] `packages/team/src/concepts.ts`: signed approvals and pages, announcements, owners, and reviews that the rules ask for (FR-071, FR-072; depends on T092).
+- [ ] T094 [US6] `packages/team/src/quorum.ts`: proposals for a vision, a PRD and a new owner (depends on T085, T092).
+- [ ] T095 [US6] `packages/cli/src/concept-team.ts`: a fetch checks versions, commits their pages under `team/concepts/` and records them, once, also after a stop halfway (SC-015; depends on T091, T093, T094).
+- [ ] T096 [US6] `packages/cli/src/concept-team.ts` and `concept-service.ts`: `team share`, `use`, `leave`, `list`, `agree`, `owner`. What goes is shown first, with links that lead nowhere for others; restricted content and possible secrets are refused; contributors are named and never counted (FR-070, FR-074, FR-075; depends on T095).
+- [ ] T097 [US6] `packages/cli/src/concept-service.ts`: `approve`, `start` and `drop` in a factory that reads the team's set: sign, publish, announce; refuse a text made from an older version (depends on T096).
 
 ## Phase 13: User Story 7 — Ask a different model for a second opinion (P3)
 
 **Goal**: Advice from a model that took no part in the draft.
-**Independent test**: quickstart stage 3, parts 4 and 5.
+**Independent test**: quickstart stage 3, parts 7 and 8. It does not need phases 11 and 12.
 
-- [ ] T091 [P] [US7] `packages/bench/tests/concept-opinion.test.ts`: another model than the draft's, or KILN says there is none; shown with its place before it runs; the rules for what may leave; approval never needs it; private (FR-060, FR-061).
-- [ ] T092 [US7] `packages/bench/src/concept/opinion.ts`: remarks that point at ideas; one taken in is *suggested* (R22; depends on T091).
-- [ ] T093 [US7] `kiln concept opinion` and the same on the screen (depends on T092).
-- [ ] T094 [US7] **With two real models**: a planted contradiction. Record what was found (depends on T093).
+- [ ] T098 [P] [US7] `packages/bench/tests/concept-opinion.test.ts`: another model than the draft's, or KILN says there is none; shown with its place before it runs; the rules for what may leave; an approval never needs or mentions it; private (FR-060, FR-061).
+- [ ] T099 [P] [US7] Tests, then `packages/bench/src/concept/reply.ts` or a file beside it: remarks with ids and a kind, at most ten; an unknown id is dropped and counted.
+- [ ] T100 [US7] `packages/bench/src/store.ts` and `session-task.ts`: a concept session records the model that answered. An older database opens and keeps its data.
+- [ ] T101 [US7] `packages/bench/src/concept/opinion.ts` and `kiln concept opinion` (R22; depends on T098 to T100).
+- [ ] T102 [US7] **With two real local models**: ten drafts with a planted contradiction and ten without. Record what was found and what was reported wrongly (depends on T101). With a cloud model only after the user's yes.
 
-## Phase 14: Proof and close
+## Phase 14: On the screen
 
-- [ ] T095 Security review of stage 3: signatures, restricted content, private text in the team space.
-- [ ] T096 [P] Documents: concept engineering, teams and PRD, with what stays open.
-- [ ] T097 Whole suite compared by name with T001; `npm run check`; quickstart stage 3 by hand.
-- [ ] T098 `specs/ROADMAP.md`: close r60 in the same pull request, with its limits.
-- [ ] T099 **Needs the user's yes**: push and open the pull request of stage 3.
+- [ ] T103 Designs in `design/`: the team's set with owners and who revises; a proposal and who is still asked; what goes before sharing; a second opinion beside the draft. Charter 0.4.0 allows approving a version on S21; say if agreeing in a team needs a sentence more.
+- [ ] T104 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
+- [ ] T105 [US6] [US7] `packages/web/public/s21-concepts.*`, `concept-routes.ts`, `concept-view.ts`: the same as the commands, with the same checks and refusals (depends on T096, T097, T101, T104).
+- [ ] T106 [US6] `packages/durable/src/needs/`: a proposal that needs this person's vote and a review asked of them wait on them; an announcement does not (FR-055).
+- [ ] T107 Browser tests: the new views in light and dark, wide and narrow, by keyboard alone, and with a harmful page from another member.
+
+## Phase 15: Proof and close
+
+- [ ] T108 Security review of stage 3: signatures, restricted content, private text in the team space, and a member who means harm.
+- [ ] T109 [P] Documents: concept engineering, teams and PRD, with what stays open.
+- [ ] T110 Whole suite compared by name with T001; `npm run check`; quickstart stage 3 by hand.
+- [ ] T111 `specs/ROADMAP.md`: close r60 in the same pull request, with its limits (T056 and SC-014 among them).
+- [ ] T112 **Needs the user's yes**: push and open the pull request of stage 3.
 
 ## Dependencies
 
@@ -215,7 +238,8 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - US3 needs the pin (T005), row proposals (T018), the brief (T017) and `Material` (T030).
 - Stage 2 begins after stage 1 is merged. T062–T064 need neither the designs nor the charter, and may begin beside T058.
 - The screen (T071) needs T060, without exception.
-- Stage 3 begins after stage 2 is merged. T081 and T082 could be done at any time.
+- Stage 3 begins after stage 2 is merged. Phase 11 → phase 12 → phase 14. Phase 13 needs neither 11 nor 12, and can run beside them.
+- The team views (T105) need T104, without exception.
 - T056 can come later: nothing depends on it.
 
 ## Parallel opportunities
@@ -223,6 +247,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - Phase 2: T002, T006, T008 and T009 together.
 - US1: T010–T014 together. US2: T023–T026 and T029 together. US3: T038–T041 together.
 - US2's pages (T027, T028) beside its reading of the code (T030–T032).
+- Stage 3: phase 13 beside phase 11. T082, T083 and T087 after T081.
 
 ## Implementation strategy
 

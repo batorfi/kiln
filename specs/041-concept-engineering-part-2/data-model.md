@@ -115,13 +115,21 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 
 ## 8. Team space (stage 3)
 
-| File | Holds |
+| File in the team space | Holds |
 |---|---|
 | `knowledge/concept/<id>/<version>.md` | the page |
-| `knowledge/concept/<id>/<version>.json` | digest, base version, owner, reviews, signature |
-| `concept-revisions/<id>--<member>.json` | who revises, from which version, signed |
+| `knowledge/concept/<id>/<version>.json` | digest, base version, owner, approver, reviews, signature; for the vision and the PRD the proposal's id instead of an owner's signature |
+| `concept-revisions/<id>--<member>.json` | who revises, from which version, since when; signed |
 
-`Proposal.target` gains `concept`, with id, version, base version and digest. `TeamRule` gains `concept-review`, with concepts and an optional reviewer.
+`knowledge/concept/` is not copied into a vault with the rest of the team's knowledge: only checked versions get there (R20).
+
+`Proposal` gains `form: 2`, `id` and `base` (digest of what it replaces), all signed. `Proposal.target` gains `concept` (id, version, base version, digest) and `concept-owner` (id, member). `TeamRule` gains `concept-review`, with concepts and an optional reviewer.
+
+| On the workshop's machine | Holds |
+|---|---|
+| `<host-dir>/team-trust.json` | accepted keys, roadmap and rules in force, accepted proposals, who confirmed the first state and when (R23) |
+
+A pin's versions gain `source: "team"`; absent means the factory's own. `session.model` is filled for concept sessions from T100 on.
 
 ## 9. Events
 
@@ -136,5 +144,6 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 | `roadmap.row-proposed`, `roadmap.row-proposal-decided` | proposalId, from; decision, by |
 | `concept.source-chosen` | source, by |
 | `team.concept-shared`, `team.concept-revision-announced`, `team.concept-agreed` | conceptId, version, digest or member |
+| `team.trust-confirmed` | deciders and quorum, short keys, by |
 
 A comparison that could not run is a state shown on request, not an event for each attempt.

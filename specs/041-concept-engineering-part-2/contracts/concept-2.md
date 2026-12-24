@@ -98,8 +98,18 @@ The concept-maker's reply gains the proposal `{"op": "picture", "kind": "system"
 ## Stage 3
 
 ```text
+kiln team trust [--yes]                                   # shows deciders, quorum and short keys; a person confirms them once
+kiln team knowledge check                                 # reports a git repository inside knowledge/, and what to do
+
 kiln concept team share <name>... | --all [--yes]         # shows what goes, and refuses restricted content
 kiln concept team use | leave                             # which set this factory reads
+kiln concept team list                                    # owners, who revises what, open proposals and who is still asked
 kiln concept team agree <proposal>
-kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model and where it runs first
+kiln concept team owner <name> --to <member>              # its owner hands it over; anybody else proposes it to the deciders
+kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model, where it runs and what it reads first
+kiln concept opinion <name> --take <n>                    # a remark becomes a suggestion
 ```
+
+`approve` in a factory that reads the team's set signs the version and publishes it. If the team space cannot be reached, it answers *signed, not published yet*, and the earlier version stays in force. For the vision and the PRD it opens a proposal, with the author's own vote.
+
+A fetch answers with what was accepted, and with what was refused and why. What was refused is used nowhere.
