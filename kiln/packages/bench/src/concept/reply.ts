@@ -44,6 +44,9 @@ function itemsOf(v: unknown): string[] | null {
 }
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === "string" ? (/i\d+/.exec(x)?.[0] ?? []) : []));
 
+/** Without the indentation that all its lines share: a small model puts an outline one step inwards, below a line that names its kind. */
+const outdent = (text: string): string => { const lines = text.split("\n"), least = Math.min(...lines.filter((l) => l.trim() !== "").map((l) => /^ */.exec(l)![0].length)); return Number.isFinite(least) ? lines.map((l) => l.slice(least)).join("\n") : text; };
+
 const KINDS: Record<string, Fence> = { system: "mermaid", flow: "mermaid", mockup: "kiln-mockup", "mock-up": "kiln-mockup", infographic: "kiln-infographic" };
 /** r60 (FR-040): the picture a proposal holds: in the form that was asked for, or, as small models write it, a fence in the text. Null: it holds none. */
 function pictureIn(p: Record<string, unknown>, names: Set<string>, old?: PictureBlock): string | null {
@@ -51,7 +54,7 @@ function pictureIn(p: Record<string, unknown>, names: Set<string>, old?: Picture
   const kind = typeof p.kind === "string" ? KINDS[p.kind.toLowerCase()] : undefined;
   if (p.op !== "picture" && !inText && !(old && (p.op === "change"))) return null;
   // a fence around the source, or in it, would end the picture early
-  const source = typeof p.source === "string" ? p.source.replace(/\r\n/g, "\n").split("\n").filter((l) => !/^\s*(?:```|~~~)/.test(l)).join("\n").replace(/^\n+|\s+$/g, "").replace(/^(?:mock-?up|infographic|mermaid):?[ \t]*\n+(?=\s*(?:screen|title|flowchart|graph|sequenceDiagram)\b)/i, "").slice(0, 8000) : (inText?.source ?? old?.source ?? "");
+  const source = typeof p.source === "string" ? outdent(p.source.replace(/\r\n/g, "\n").split("\n").filter((l) => !/^\s*(?:```|~~~)/.test(l)).join("\n").replace(/^\n+|\s+$/g, "").replace(/^(?:mock-?up|infographic|mermaid):?[ \t]*\n+(?=\s*(?:screen|title|flowchart|graph|sequenceDiagram)\b)/i, "")).slice(0, 8000) : (inText?.source ?? old?.source ?? "");
   const sentence = asBlock(p.sentence ?? inText?.sentence ?? (inText ? "" : p.text), names).replace(/^\*\*Picture[^*]*\*\*\s*/i, "") || (old?.sentence ?? "");
   const fence = inText?.fence ?? (/^\s*(?:flowchart|graph|sequenceDiagram)\b/.test(source) ? "mermaid" : /^\s*screen:/.test(source) ? "kiln-mockup" : /^\s*title:/.test(source) ? "kiln-infographic" : (old?.fence ?? kind));
   return source === "" || !fence ? "" : pictureText(fence, source, sentence);

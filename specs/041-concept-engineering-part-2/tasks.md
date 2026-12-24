@@ -133,7 +133,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T058 [P] [US4] Designs in `specs/041-concept-engineering-part-2/design/`, with KILN's own stylesheet: set as map and list, session beside draft, page with versions and trace, approval, differences, pictures, and the empty, waiting and failed states.
 - [X] T059 [US4] Proposed text of `.specify/memory/experience-charter.md` 0.4.0: screen S21, its journey, approval of a concept as a permitted decision, editing a source as text (R14). *Proposed in `charter-0.4.0.md`; written into the charter after T060.*
 - [X] T060 [US4] **Needs a person**: approval of T058 and T059. **No screen code before it** (FR-056). *Both approved on 2026-12-24.*
-- [ ] T061 Refine phases 8 to 10 after the approval, and say what changed (depends on T060).
+- [X] T061 Refine phases 8 to 10 after the approval, and say what changed (depends on T060).
 
 ## Phase 8: User Story 5 — Show an idea as a picture (P2)
 
@@ -145,7 +145,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T064 [US5] Tests, then `blocks.ts` and `checks.ts` in `packages/knowledge/src/concepts/`: a source with its sentence is one idea; the three checks; other code blocks stay as they are (FR-041, FR-042; depends on T062).
 - [X] T065 [US5] `packages/bench/src/concept/reply.ts` and `suggestions.ts`, and the concept-maker's role: propose a picture; it enters only by an accept; no image model is offered; `concept.visual-added` (FR-040, FR-046; depends on T064).
 - [X] T066 [US5] `packages/durable/src/walk/full-brief.ts` with tests: mock-ups say *illustrative* everywhere and never count as a design (FR-043; depends on T064).
-- [ ] T067 [US5] **With a real local model**: one picture of each kind; open the approved page in an ordinary editor (FR-045; depends on T065).
+- [X] T067 [US5] **With a real local model**: one picture of each kind; open the approved page in an ordinary editor (FR-045; depends on T065).
 
 ## Phase 9: User Story 4 — Work on concepts in the browser (P2)
 
@@ -158,15 +158,15 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T071 [US4] `packages/web/public/s21-concepts.html`, `.js` and `.css`: set, session and draft, page and versions, approval, PRD and coverage, differences. Text is set, never inserted as markup (R16, FR-050, FR-051; depends on T060, T069, T070).
 - [X] T072 [US4] Pictures on the screen from the scene, each with its sentence and source (depends on T063, T071).
 - [X] T073 [US4] `packages/server/src/needs.ts` and the front door's navigation: only an approval or a review somebody asked for is *waiting on you* (FR-055).
-- [ ] T074 [US4] Update `packages/web/tests/frontend-pages.test.ts` for the 21st screen. Ask the user before adding a well-known accessibility checker, because it is a download (R19).
+- [X] T074 [US4] Update `packages/web/tests/frontend-pages.test.ts` for the 21st screen. Ask the user before adding a well-known accessibility checker, because it is a download (R19).
 - [X] T075 [US4] Tests in an installed Chrome: names and roles, focus, keyboard, contrast; every request of a page with harmful pictures is counted (FR-057, SC-009, SC-010; depends on T072).
 
 ## Phase 10: Proof and pull request of stage 2
 
-- [ ] T076 All of story 4 in the browser with a real model, once with the keyboard alone; compare with `kiln concept list` (SC-008).
+- [X] T076 All of story 4 in the browser with a real model, once with the keyboard alone; compare with `kiln concept list` (SC-008).
 - [X] T077 Security review of stage 2: routes, who acts, private drafts, pictures.
 - [X] T078 [P] Documents: `docs/concepts/concept-engineering.md` and the front door's page.
-- [ ] T079 Whole suite compared by name with T001; `npm run check`.
+- [X] T079 Whole suite compared by name with T001; `npm run check`.
 - [ ] T080 **Needs the user's yes**: push and open the pull request of stage 2.
 
 # Stage 3: stories 6 and 7 (outline)

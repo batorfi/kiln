@@ -246,3 +246,14 @@ Checks: the whole suite gives the baseline's failures and no other; `npm run che
 | gemma4:12b wrote `Participant` with a capital, and a kind before the outline. | Both are read. |
 
 **Security review (T077)**: every change needs the secret in a header, so a cookie alone changes nothing; the page can name 27 commands with their own options and no others, no path and no person; a draft and a conversation are read only as their author; a harmful page was opened in Chrome on three screens: no request left, nothing ran, no element came about.
+
+**With gemma4:12b, on this machine (T067, T076)**
+
+- The whole of it from KILN's overview to an approved page with the keyboard alone: written, asked, accepted, checked, approved. `kiln concept list` said the same as the screen, and no request went elsewhere. The page reads well as plain Markdown, and its picture is ordinary Mermaid. It was read as a file, not opened in Obsidian.
+- **It is slow**: 95 to 190 seconds for an answer with a picture. One was cut off at the limit of 180 seconds, while the test suite ran beside it. The concept-maker has 360 seconds on this machine now, as a planner has.
+- **Of six pictures of the four kinds, two could be drawn as they came** (the system pictures). A flow, two mock-ups and an infographic failed on form only: a capital, a line that names the kind, too much indentation, none at all. KILN reads all four forms now. Each is a test with what the model wrote; the model was not asked again after that.
+- An empty set offered only the vision to begin with, and the terminal command on the page lacked the bench's folder. Both repaired.
+
+**What changed against the outline of phases 8 to 10 (T061)**: pictures came before the screen, because the screen draws them; `trace.ts` also goes from a feature back to its code; the screen shows a shared draft; the browser tests drive Chrome over its own debugging port, without a library.
+
+**Checks (T079)**: the whole suite was run twice. The first run found a missing example for `concept.visual-added` and an old count in the network check's test: repaired. The second gave the baseline's names and one more, *the runner works from any working directory*, which ran out of its 60 seconds beside the model; alone it passed twice. `npm run check`: only `agent.try-run`. After the second run changed: the concept-maker's time, how the indentation of a picture's source is read; their own tests pass.

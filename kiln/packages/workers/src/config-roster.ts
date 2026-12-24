@@ -46,7 +46,8 @@ export const TIER_TIMEOUTS: Record<Tier, number> = {
   "per-task": 120_000,
 };
 
-/** A planner reads a lot and answers with a plan. On this machine gemma4:12b needed 60 to more than 180 seconds for a first roadmap (2026-12-24). A model elsewhere keeps the time of its tier. */
+/** A planner reads a lot and answers with a plan. On this machine gemma4:12b needed 60 to more than 180 seconds for a first roadmap (2026-12-24). A model elsewhere keeps the time of its tier.
+ * The concept-maker too (r60 T076): with a picture to draw, the same model needed 109 to 148 seconds alone on the machine, and more than 180 beside other work. */
 const LOCAL_PLANNER_MS = 360_000;
 
 let current: ParsedConfig | undefined;
@@ -149,7 +150,7 @@ export function bindConversationRole(role: string, roster: RoleRoster, onThisMac
   // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
   // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
   // r43 T043: a researcher reads and weighs before it answers, whatever model it has been given. With `standard` a small model was cut off while it was still thinking.
-  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0, roleFile.kind === "planner" && onThisMachine ? LOCAL_PLANNER_MS : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
+  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0, (roleFile.kind === "planner" || role === "concept-maker") && onThisMachine ? LOCAL_PLANNER_MS : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
   return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 

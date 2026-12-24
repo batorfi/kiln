@@ -137,8 +137,9 @@ function readOutline(form: Outline["form"], lines: string[]): Outline {
     const depth = m[1].length / 2;
     if (!Number.isInteger(depth) || depth > open.length - 1) no(at, "it is indented too far: two spaces for each step inwards");
     open.length = depth + 1;
-    const parent = open[depth], may = holds[parent.kind] ?? [];
-    if (!may.includes(m[2])) no(at, may.length === 0 ? `"${parent.kind}" holds nothing further` : `"${m[2]}" cannot stand ${parent.kind ? `in a "${parent.kind}"` : "here"}: ${may.join(", ")}`);
+    const above = open[depth], may = holds[above.kind] ?? [], before = above.parts.at(-1);
+    const parent = !may.includes(m[2]) && before && holds[before.kind]?.includes(m[2]) ? before : above; // not moved inwards, and it can only belong to the line before it
+    if (!may.includes(m[2]) && parent === above) no(at, may.length === 0 ? `"${parent.kind}" holds nothing further` : `"${m[2]}" cannot stand ${parent.kind ? `in a "${parent.kind}"` : "here"}: ${may.join(", ")}`);
     const part: Part = { kind: m[2], text: m[2] === "row" && !m[3] ? "" : label(m[3] ?? "", at), parts: [] };
     if (++count > MOST.parts) no(at, `there are more than ${MOST.parts} lines: make two pictures`);
     if (parent.kind === "row" && parent.parts.length === 4) no(at, "a row holds four at most");

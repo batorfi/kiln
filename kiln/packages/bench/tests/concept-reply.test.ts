@@ -117,6 +117,8 @@ test("r60 T067: as a small local model wrote them: a kind before the outline, an
   const o = d.read(), r = parseReply(JSON.stringify({ say: "x", proposals: [
     { op: "picture", kind: "mockup", section: "How it works", source: "mockup:\nscreen: Record a defect\n  field: Note\n  row:\n    button: Save", sentence: "One field." },
     { op: "picture", kind: "flow", section: "How it works", source: "sequenceDiagram\nParticipant I as Inspector\nParticipant P as Phone\nI->>P: Record\nNote over P: No signal", sentence: "It is recorded." },
+    { op: "picture", kind: "mockup", section: "How it works", source: "mockup:\n  screen: Record a defect\n    field: Note\n    row:\n      button: Save", sentence: "All one step inwards." },
+    { op: "picture", kind: "infographic", section: "How it works", source: "title: Offline capture\npoint: Record anywhere\ntext: Without a connection.\nsteps: How a note travels\nstep: The phone keeps it.", sentence: "No line inwards." },
   ] }), { text: o.text, ideas: o.ideas, open: [], names: [] })!;
-  assert.deepEqual([r.suggestions.length, r.detail.notes], [2, undefined]);
+  assert.deepEqual([r.suggestions.length, r.detail.notes], [4, undefined]);
 }));

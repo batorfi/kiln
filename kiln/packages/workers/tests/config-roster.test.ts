@@ -141,11 +141,14 @@ test("r43 T043, T055: a researcher's reply, and a module's description, gets the
     cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/explorer.md", import.meta.url)), join(dir, "agents", "explorer.md"));
     const tiers = readFileSync(join(dir, "tiers.yaml"), "utf8");
     cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/codebase-understanding.md", import.meta.url)), join(dir, "agents", "codebase-understanding.md"));
+    cpSync(fileURLToPath(new URL("../../../../kiln.config/agents/concept-maker.md", import.meta.url)), join(dir, "agents", "concept-maker.md"));
     writeFileSync(join(dir, "tiers.yaml"), `${tiers.trimEnd()}\nexplorer: standard\ncodebase-understanding: standard\n`);
     loadConfigRoster(dir, roster);
     assert.deepEqual([bindConversationRole("explorer", roster).tier, bindConversationRole("explorer", roster).timeoutMs], ["standard", 180_000]);
     assert.equal(bindConversationRole("codebase-understanding", roster).timeoutMs, 180_000);
     assert.equal(bindConversationRole("worker", roster).timeoutMs, 120_000);
+    assert.deepEqual([true, false].map((here) => bindConversationRole("concept-maker", roster, here).timeoutMs), [360_000, 180_000], "r60 T076: a small model on this machine needs it to draw a picture");
+    assert.equal(bindConversationRole("explorer", roster, true).timeoutMs, 180_000);
   } finally {
     loadConfigRoster(fixture("kiln.config-valid"), roster);
     rmSync(dir, { recursive: true, force: true });
