@@ -179,6 +179,8 @@ export async function createFirstFactory(opts: {
   checkedModels: CheckedModel[];
   /** r59: written as the factory's own settings. Left out: none are written, and it is local-only until somebody chooses. */
   webChoice?: "off" | "search";
+  /** The person asked for a model beyond this machine and said that this factory may use it: written as its own settings, or the check refuses the judge that setup has just bound. */
+  cloudModels?: boolean;
   now?: () => number;
 }): Promise<FirstFactory> {
   const now = opts.now ?? Date.now;
@@ -212,15 +214,18 @@ export async function createFirstFactory(opts: {
     await writer.close();
   }
 
-  if (opts.webChoice) { // r59 T048 (FR-053, R18): what the workshop's default, or `--profile local-only`, decides for it; a file that is there already is a person's
+  if (opts.webChoice || opts.cloudModels) { // r59 T048 (FR-053, R18): what the workshop's default, or `--profile local-only`, decides for it; a file that is there already is a person's
     const parsed = readConfig(opts.home.configDir);
     if (!parsed.factories.has(factoryId)) {
       if (opts.webChoice === "search") ensureBenchRoles(opts.home.configDir);
-      writeFactoryFile(opts.home.configDir, factoryId, withWebChoice(parsed, undefined, opts.webChoice));
+      const web = opts.webChoice ? withWebChoice(parsed, undefined, opts.webChoice) : { budget: undefined, tierOverrides: undefined };
+      const kept = (web as { egress?: { rules?: unknown[] } }).egress ?? {};
+      const rules = ["diff", "spec", "design", "source"].map((category) => ({ category, locality: "remote", allow: true }));
+      writeFactoryFile(opts.home.configDir, factoryId, opts.cloudModels ? { ...web, profile: "hybrid", egress: { ...kept, rules: [...(kept.rules ?? []), ...rules] } } : (web as ReturnType<typeof withWebChoice>));
     }
   }
   const applied = await applyConfigChange(storePath, opts.home.configDir, opts.actor);
-  if (opts.webChoice && "refused" in applied) throw new Error(`the new factory's settings could not be recorded: ${applied.refused.map((r) => r.detail).join("; ")}`);
+  if ((opts.webChoice || opts.cloudModels) && "refused" in applied) throw new Error(`the new factory's settings could not be recorded: ${applied.refused.map((r) => r.detail).join("; ")}`);
 
   // this step's own `setup.step-completed` commits live from here on (research.md R8: the store already exists)
   flushSetupSteps(opts.home.workshopDir, [{ step: "first_factory", choices: { factoryId, worktreePath, profile: opts.profile } }], opts.actor, now);

@@ -291,7 +291,10 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const owner = ctx.flags["owner"] ?? "owner";
   const name = ctx.flags["factory-name"] ?? "factory";
 
-  const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
+  const beyond = checked.filter((m) => m.pinning).map((m) => m.id);
+  if (beyond.length > 0 && asked !== "remote-capable") throw new Error(`the judge you chose, ${beyond.join(", ")}, is not on this machine, so this factory would send it parts of the code. Say so with --profile remote-capable, or choose a local judge: kiln init --step models without --remote-provider-name`);
+  if (beyond.length > 0) console.log(`note: this factory may send its code, specifications and designs to ${beyond.join(", ")}. Text that looks like a secret is stopped. The rules are in factories/ of this configuration.`);
+  const factory = await createFirstFactory({ home, repoSource, profile, ...(beyond.length > 0 ? { cloudModels: true } : {}), providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
   if (search) console.log("note: this factory may read and search the public web, for the concept-maker and the researcher only: the default of this workshop. Every research shows its plan first. To create one without: --profile local-only");
 
   const adopted = space ? await startFrom(space, factory, ctx.configDir, giverOf(ctx), spacesHome(ctx.flags).hostDir) : undefined; // before the drafts below, which read what a scan has found

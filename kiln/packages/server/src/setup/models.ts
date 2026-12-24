@@ -101,7 +101,7 @@ export interface CheckedModel {
   version: string;
   capabilities: ModelCapabilities;
   /** Beyond this machine: what its entry says of every request, in the form `models.yaml` has for such a model. */
-  pinning?: Pick<ModelEntry, "providers" | "allowFallbacks" | "dataCollection" | "zdr" | "requireParameters">;
+  pinning?: Pick<ModelEntry, "providers" | "allowFallbacks" | "dataCollection" | "zdr" | "requireParameters" | "cost">;
 }
 
 export interface ModelProviderRef {
@@ -157,7 +157,8 @@ export async function checkModel(opts: { id: string; provider: ModelProviderRef;
       const hosts = (provider.hosts ?? []).map((h) => h.trim()).filter(Boolean);
       if (provider.type === "openrouter" && hosts.length === 0) throw new Error("say which hosts may serve it, with --remote-hosts (for example: --remote-hosts anthropic); without that the router chooses who gets your text");
       pinning = { providers: [{ name: provider.name, modelId: id, ...(hosts.length > 0 ? { only: hosts } : {}) }], allowFallbacks: false, dataCollection: "deny", zdr: provider.zdr === true, requireParameters: true };
-      const window = remoteProviderFor(provider.type).getModels().find((m) => m.id === id)?.contextWindow ?? 128_000; // a model newer than the library's list: a size that every current one has
+      const known = remoteProviderFor(provider.type).getModels().find((m) => m.id === id), window = known?.contextWindow ?? 128_000; // newer than the library's list: a size that every current model has
+      if (known) pinning.cost = { input: known.cost.input / 1_000_000, output: known.cost.output / 1_000_000, cached: known.cost.cacheRead / 1_000_000 }; // left out when nobody knows it: a budget cannot count such a model
       capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: id, ...(provider.type === "openrouter" ? { model: openRouterModelFor(id, pinning, window) } : {}) });
     } catch (e) {
       if (e instanceof RemoteModelNotCataloguedError) throw new ModelStepError("model-not-catalogued", e.message);
