@@ -127,7 +127,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 7: Proof of part A
 
-- [ ] T034 Whole suite compared by name with T001; `npm run check`; quickstart 1 to 4 by hand in the terminal, on scratch knowledge bases. Record what was found in `notes.md`.
+- [X] T034 Whole suite compared by name with T001; `npm run check`; quickstart 1 to 4 by hand in the terminal, on scratch knowledge bases. Record what was found in `notes.md`.
 
 # Part B: on the screen
 
