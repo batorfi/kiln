@@ -21,18 +21,18 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 
 ## Phase 1: Setup
 
-- [ ] T001 Run the whole suite in parallel parts and `npm run check` on the untouched branch. Record every failure by test name in `specs/041-concept-engineering-part-2/notes.md`, and name what differs from r43's baseline.
+- [x] T001 Run the whole suite in parallel parts and `npm run check` on the untouched branch. Record every failure by test name in `specs/041-concept-engineering-part-2/notes.md`, and name what differs from r43's baseline.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 [P] `packages/contracts/src/events/catalog/concept.ts`, `roadmap.ts` and the log map: the stage 1 events of data-model §9, `emitted: false` until each has a commit site; regenerate the schemas; examples in `packages/record/tests/support/examples.ts` (FR-080).
-- [ ] T003 Tests, then `packages/durable/src/concept/documents.ts` and `commands.ts`: `view`, `experience`, `departsFrom` and the PRD's `requirements` change, all optional. Records and digests made with r59 read unchanged (data-model §1, FR-082).
-- [ ] T004 Tests, then `packages/durable/src/concept/pin.ts`: `kiln.concept-pin`, and a pure function from a row's `serves` and the approved versions to a pin. It takes the last version approved no later than the Roadmap gate's decision, and names what is missing (R1; depends on T003).
-- [ ] T005 Tests, then `packages/durable/src/walk/walk.ts` and `state.ts`: the pin and `concept.pinned` in the commit that admits a feature; a kill before or after gives one pin; no set, no pin (FR-001; depends on T002, T004).
-- [ ] T006 [P] Tests, then `packages/knowledge/src/concepts/port.ts`: `ConceptsApi`, which turns pinned ids and versions into text and parts per gate (data-model §4). It cuts to a given size and names what it left out. A page whose digest differs from the record is not used, and is named.
-- [ ] T007 Tests, then `packages/durable/src/walk/walk.ts`, `packages/durable/src/types.ts` and `packages/workers/src/conversation.ts`: `background` on a step holds ids and versions only; the text is fetched just before the model is called, goes between markers with the rule "do not raise findings against this", and takes at most a quarter of the context. Test at 8,192 tokens, and search the store for a planted sentence (R2; depends on T005, T006).
-- [ ] T008 [P] Tests, then `submit-verdict` in `packages/workers/src/tools.ts` and its schema: optional `findings` with a basis. A malformed list is dropped and said; the verdict counts all the same (R3).
-- [ ] T009 [P] `packages/bench/src/store.ts` with tests: session kinds `as-is` and `compare`; a draft may belong to a space. An r59 or r43 database opens and keeps its data (data-model §7).
+- [x] T002 [P] `packages/contracts/src/events/catalog/concept.ts`, `roadmap.ts` and the log map: the stage 1 events of data-model §9, `emitted: false` until each has a commit site; regenerate the schemas; examples in `packages/record/tests/support/examples.ts` (FR-080).
+- [x] T003 Tests, then `packages/durable/src/concept/documents.ts` and `commands.ts`: `view`, `experience`, `departsFrom` and the PRD's `requirements` change, all optional. Records and digests made with r59 read unchanged (data-model §1, FR-082).
+- [x] T004 Tests, then `packages/durable/src/concept/pin.ts`: `kiln.concept-pin`, and a pure function from a row's `serves` and the approved versions to a pin. It takes the last version approved no later than the Roadmap gate's decision, and names what is missing (R1; depends on T003).
+- [x] T005 Tests, then `packages/durable/src/walk/walk.ts` and `state.ts`: the pin and `concept.pinned` in the commit that admits a feature; a kill before or after gives one pin; no set, no pin (FR-001; depends on T002, T004).
+- [x] T006 [P] Tests, then `packages/knowledge/src/concepts/port.ts`: `ConceptsApi`, which turns pinned ids and versions into text and parts per gate (data-model §4). It cuts to a given size and names what it left out. A page whose digest differs from the record is not used, and is named.
+- [x] T007 Tests, then `packages/durable/src/walk/walk.ts`, `packages/durable/src/types.ts` and `packages/workers/src/conversation.ts`: `background` on a step holds ids and versions only; the text is fetched just before the model is called, goes between markers with the rule "do not raise findings against this", and takes at most a quarter of the context. Test at 8,192 tokens, and search the store for a planted sentence (R2; depends on T005, T006).
+- [x] T008 [P] Tests, then `submit-verdict` in `packages/workers/src/tools.ts` and its schema: optional `findings` with a basis. A malformed list is dropped and said; the verdict counts all the same (R3).
+- [x] T009 [P] `packages/bench/src/store.ts` with tests: session kinds `as-is` and `compare`; a draft may belong to a space. An r59 or r43 database opens and keeps its data (data-model §7).
 
 **Checkpoint**: a feature's roles get the pinned text as background, and nothing of it is stored.
 
@@ -43,22 +43,22 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 
 ### Tests
 
-- [ ] T010 [P] [US1] `packages/durable/tests/concept-pin-walk.test.ts`: revise at every point of a feature; each later step and brief has the pinned version, and the next brief has the notice (SC-001). Adopting reaches later steps only and opens no settled gate (FR-003).
-- [ ] T011 [P] [US1] `packages/durable/tests/concept-marked-rows.test.ts`: marks against lists made by hand, with changed, added and retired requirements, a new vision, admitted rows, and no earlier approval (SC-002). Approving is never blocked.
-- [ ] T012 [P] [US1] `packages/durable/tests/concept-brief.test.ts`: the parts for each of the six gates; background apart from the yardstick; `stateVersion` unchanged by a concept (FR-010, FR-011, FR-013).
-- [ ] T013 [P] [US1] `packages/durable/tests/concept-only-finding.test.ts`: findings that rest only on a concept are marked; mixed ones are not; no list says so; the verdict is never changed (SC-007).
-- [ ] T014 [P] [US1] `packages/director/tests/reshape.test.ts`: proposals name requirements; unknown or retired ids are refused; a reply in the wrong form changes nothing; only a person's accept makes a row, and it admits nothing (FR-006).
+- [x] T010 [P] [US1] `packages/cli/tests/concept-walk.test.ts`: revise at every point of a feature; each later step and brief has the pinned version, and the next brief has the notice (SC-001). Adopting reaches later steps only and opens no settled gate (FR-003).
+- [x] T011 [P] [US1] `packages/durable/tests/concept/pin.test.ts` and `packages/cli/tests/concept-walk.test.ts`: marks against lists made by hand, with changed, added and retired requirements, a new vision, admitted rows, and no earlier approval (SC-002). Approving is never blocked.
+- [x] T012 [P] [US1] `packages/cli/tests/concept-walk.test.ts`: the parts for each of the six gates; background apart from the yardstick; `stateVersion` unchanged by a concept (FR-010, FR-011, FR-013).
+- [x] T013 [P] [US1] `packages/cli/tests/concept-walk.test.ts`: findings that rest only on a concept are marked; mixed ones are not; no list says so; the verdict is never changed (SC-007).
+- [x] T014 [P] [US1] `packages/director/tests/roadmap/reshape.test.ts`: proposals name requirements; unknown or retired ids are refused; a reply in the wrong form changes nothing; only a person's accept makes a row, and it admits nothing (FR-006).
 
 ### Implementation
 
-- [ ] T015 [US1] `packages/durable/src/concept/pin.ts`: newer versions with what changed, adopting with a reason, and `concept.version-adopted` (FR-002, FR-003; depends on T010).
-- [ ] T016 [US1] `packages/durable/src/concept/pin.ts`: marked rows and what a change touches, from links and pins alone (FR-004, FR-005; depends on T011, T015).
-- [ ] T017 [US1] `packages/durable/src/walk/full-brief.ts`: `conceptContext` for each gate, marks at the Roadmap gate, and findings with their basis (depends on T012, T013, T015, T016).
-- [ ] T018 [US1] `packages/director/src/roadmap/reshape.ts`: `kiln.row-proposal`, asking for JSON and reading it defensively, accept and decline (R6; depends on T002, T014).
-- [ ] T019 [US1] `packages/cli/src/concept-port.ts` and the wiring of the running factory: `ConceptsApi` from the factory's vault (depends on T006, T007).
-- [ ] T020 [US1] `packages/cli/src/concept-commands.ts`, `roadmap-commands.ts` and `brief-text.ts` with tests: `pinned`, `adopt`, `roadmap proposals` and `proposal accept | decline`; `check` lists what is touched; the brief shows background, notice, marks and findings; `kiln roadmap shape` uses `reshape.ts` (depends on T015–T018).
-- [ ] T021 [P] [US1] `kiln.config/agents/` judge roles, and the same defaults for new factories: do not raise findings against a concept; name what each finding rests on (FR-012).
-- [ ] T022 [US1] **With a real local model**: one feature's step with background, one judge that names a basis, one roadmap shaped again. Record what came back in `notes.md` (depends on T019–T021).
+- [x] T015 [US1] `packages/durable/src/concept/pin.ts`: newer versions with what changed, adopting with a reason, and `concept.version-adopted` (FR-002, FR-003; depends on T010).
+- [x] T016 [US1] `packages/durable/src/concept/pin.ts`: marked rows and what a change touches, from links and pins alone (FR-004, FR-005; depends on T011, T015).
+- [x] T017 [US1] `packages/durable/src/walk/full-brief.ts`: `conceptContext` for each gate, marks at the Roadmap gate, and findings with their basis (depends on T012, T013, T015, T016).
+- [x] T018 [US1] `packages/director/src/roadmap/reshape.ts`: `kiln.row-proposal`, asking for JSON and reading it defensively, accept and decline (R6; depends on T002, T014).
+- [x] T019 [US1] `packages/cli/src/concept-port.ts` and the wiring of the running factory: `ConceptsApi` from the factory's vault (depends on T006, T007).
+- [x] T020 [US1] `packages/cli/src/concept-commands.ts`, `roadmap-commands.ts` and `brief-text.ts` with tests: `pinned`, `adopt`, `roadmap proposals` and `proposal accept | decline`; `check` lists what is touched; the brief shows background, notice, marks and findings; `kiln roadmap shape` uses `reshape.ts` (depends on T015–T018).
+- [x] T021 [P] [US1] `kiln.config/agents/` judge roles, and the same defaults for new factories: do not raise findings against a concept; name what each finding rests on (FR-012).
+- [x] T022 [US1] **With a real local model**: one feature's step with background, one judge that names a basis, one roadmap shaped again. Record what came back in `notes.md` (depends on T019–T021).
 
 **Checkpoint**: a concept can be revised at any time, and every feature says which version it is built from.
 

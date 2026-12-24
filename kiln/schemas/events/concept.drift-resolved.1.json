@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:concept.drift-resolved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "differenceId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "how": {
+   "enum": [
+    "revise",
+    "propose",
+    "accept"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "differenceId",
+  "how",
+  "by"
+ ],
+ "title": "concept.drift-resolved (version 1)",
+ "type": "object"
+}

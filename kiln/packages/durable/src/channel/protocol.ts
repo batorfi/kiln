@@ -85,6 +85,7 @@ export type ChannelRequest =
   // r43: a command of an explore space, whose own process has its store open.
   | { id: number; op: "space.run"; command: JSON; by: string }
   // r59: what a person did to the concept set, written by the one process that may write. Names, versions, digests and counts only.
+  | { id: number; op: "roadmap.row-proposal"; proposalId: string; decision: "accept" | "decline"; by: string }
   | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string }
   // r59: records what changed in the factory's own configuration directory. The files are read there; nothing of them travels here.
   | { id: number; op: "config.apply"; by: string };
@@ -96,7 +97,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["space.run", "config.apply", "concept.record", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["space.run", "config.apply", "concept.record", "roadmap.row-proposal", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

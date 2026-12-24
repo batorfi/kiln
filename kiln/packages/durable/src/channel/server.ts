@@ -60,6 +60,7 @@ export interface ChannelHandlers {
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
+  decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -141,6 +142,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.versions.list": return send({ id: req.id, ok: true, result: await handlers.roadmapVersions() });
           case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });
           case "roadmap.version.produce-after-proposal": return send({ id: req.id, ok: true, result: await handlers.produceRoadmapVersionAfterProposal(req.proposalId) });
+          case "roadmap.row-proposal": return send({ id: req.id, ok: true, result: await handlers.decideRowProposal(req.proposalId, req.decision, req.by) });
           case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
           case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });

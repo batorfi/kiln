@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConceptWriter } from "#durable/concept/commands.ts";
-import { inForce, partOf, readConcept, readPrd, type ConceptDocData, type Snapshot } from "#durable/concept/documents.ts";
+import { inForce, partOf, readConcept, readPrd, type ConceptRecord, type Snapshot } from "#durable/concept/documents.ts";
 import type { CommandOutcome } from "#durable/types.ts";
 import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
@@ -98,7 +98,7 @@ function secretIn(text: string): string | null {
   for (const line of withoutIds(text).split("\n")) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return m.pattern; }
   return null;
 }
-function mayChange(record: Required<ConceptDocData> | undefined, who: Person, what: string): void {
+function mayChange(record: ConceptRecord | undefined, who: Person, what: string): void {
   if (record && record.owner !== who.by && !who.decider) throw new ConceptError(`only its owner (${record.owner}) or a Decider can ${what} "${record.conceptId}"`);
 }
 function applied<T>(out: CommandOutcome<T>, what: string): T {

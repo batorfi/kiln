@@ -2,7 +2,7 @@
 // Everything else about a walk is in the row's checkpoint. The helpers work inside a transaction; the seed is the document of a walk that has not started.
 import type { Tx } from "../store.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
-import type { FeatureMoveRecord, GateId, Key } from "../types.ts";
+import type { FeatureMoveRecord, GateId, JudgeFinding, Key } from "../types.ts";
 
 export type WalkStatus = "admitting" | "active" | "left-lane" | "not-admitted" | "done";
 export interface WalkDoc {
@@ -22,7 +22,7 @@ export interface WalkDoc {
    * staleness limit as the field it mirrors: correct for the MVP path (a judged gate's own judge always runs
    * immediately before its own open()), and only ever written when the gate about to open is itself judged
    * — never for a gate with no judge at all, so a stale value can never leak onto an unrelated brief. */
-  lastVerdict?: { verdict: "approve" | "objection"; note?: string } | null;
+  lastVerdict?: { verdict: "approve" | "objection"; note?: string; /** r60 */ findings?: JudgeFinding[] | null } | null;
   /** r26 (FLOW-6): the SAME `WalkState.pinned.flow` (walk/state.ts), mirrored here the moment `pin()` sets
    * it — the only way a reader OUTSIDE the row task (a brief, a judge lookup, a "waiting on you" item,
    * `gate/flow.ts`'s `pinnedFlowOfGate`) sees the feature's own frozen flow, immune to a later edit of the

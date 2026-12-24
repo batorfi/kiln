@@ -17,8 +17,9 @@ import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { pairOf } from "../record/refs.ts";
 import type { Services } from "../services.ts";
+import { backgroundFor, pinFor } from "../concept/pin.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
-import type { Admit, JSON, RoadmapRowDocData, TaskId } from "../types.ts";
+import type { Admit, JSON, RoadmapRowDocData, TaskId, UnitResult } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
 import { proposeFlow } from "./flow-proposal.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
@@ -159,8 +160,16 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   const first = nextAfterGate0(flow, pinned);
   const w = { ...startState(flow, pinned, first), fix: { used: 0, ix: 0, verdicts: [] as ("pass" | "fail")[], personRejected: false } };
 
+  // r60 T005 (FR-001): the concept set as it was when the person decided. Read before the commit: a version approved since is left out by its time.
+  const decidedAt = (await s.store.snapshot<MoveDocData>("kiln.move", adm.gateId))?.record?.decidedAt ?? s.now();
+  const concepts = await pinFor((name, key) => s.store.snapshot(name, key), feature, decidedAt);
+
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
+    if (concepts) {
+      Object.assign(await tx.doc("kiln.concept-pin", feature, {}), plain(concepts));
+      await appendEvent(tx, { type: "concept.pinned", subject: feature, at: s.now(), actor: factoryActor, cause: adm.key, data: { feature, versions: concepts.versions } as unknown as JSON });
+    }
     wd.status = "active";
     wd.pinnedFlow = flow;
     await appendEvent(tx, {
@@ -227,7 +236,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // the ONE place this fact exists (the committed event carries no result data at all). Overwrites whatever
     // was there before; absent for every non-judge or scripted unit, exactly as before this row.
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
-    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note } };
+    const findings = (o.result as UnitResult | undefined)?.findings;
+    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }) } };
   }
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
@@ -246,6 +256,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   // unit is created exactly as before this field existed (byte-identical scripted stand-in).
   const real = task.input.walk.script?.real;
   const realBinding = real?.roles[role];
+  // r60 T007 (FR-001, FR-010): read when the step is made, so a version adopted later reaches the steps after it and never one that runs
+  const background = realBinding ? await backgroundFor((name, key) => s.store.snapshot(name, key), task.input.feature, w.cursor) : undefined;
   await run.commit(async (tx) => {
     const label = `${role}:${w.cursor}:${round}`;
     // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
@@ -257,7 +269,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );

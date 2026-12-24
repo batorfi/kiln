@@ -12,7 +12,7 @@ export const REQUIRED_PARTS = ["vision", "brief", "prd"] as const satisfies read
 export const partOf = (conceptId: string): Part => ((PARTS as readonly string[]).includes(conceptId) && conceptId !== "doc" ? (conceptId as Part) : "doc");
 export const CONCEPT_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
 
-export interface ConceptVersion { /** The concept on whose page this one stands: a brief may share the vision's. */ page?: string; version: number; digest: string; commit: string; approvedBy: string; approvedAt: number }
+export interface ConceptVersion { /** The concept on whose page this one stands: a brief may share the vision's. */ page?: string; version: number; digest: string; commit: string; approvedBy: string; approvedAt: number; /** r60, a PRD: what this version made of the one before. */ requirements?: { added: string[]; changed: string[]; retired: string[] } }
 export interface ConceptDocData {
   conceptId?: string;
   part?: Part;
@@ -21,6 +21,12 @@ export interface ConceptDocData {
   version?: number;
   versions?: ConceptVersion[];
   openQuestions?: number;
+  /** r60 (data-model.md §1). Absent: as it should be. */
+  view?: "as-is";
+  /** r60: about how the product feels to use; the Experience design gate shows it. */
+  experience?: true;
+  /** r60: the as-is concept this one means to change. */
+  departsFrom?: string;
   sharedDraft?: { digest: string; commit: string; by: string; at: number } | null;
 }
 export interface RequirementRecord { id: string; priority: string; conceptId: string | null; state: "active" | "deferred"; reason?: string }
@@ -30,21 +36,23 @@ export interface ConceptPolicyDocData { required?: boolean; offerDeclinedBy?: st
 const INDEX = "_index"; // no concept id begins with "_"
 export type Snapshot = <T extends object>(name: DocName, key: string) => Promise<T | undefined>;
 
-const VISIBLE = (d: ConceptDocData | undefined): d is Required<ConceptDocData> => d?.conceptId !== undefined;
+/** What every recorded concept has; the rest says something only when it is there. */
+export type ConceptRecord = Required<Omit<ConceptDocData, "view" | "experience" | "departsFrom">> & Pick<ConceptDocData, "view" | "experience" | "departsFrom">;
+const VISIBLE = (d: ConceptDocData | undefined): d is ConceptRecord => d?.conceptId !== undefined;
 /** A brief approved before concepts existed is version 1 of the set's brief: nobody is asked for it again. */
 function earlierBrief(b: ProductBriefDocData | undefined): ConceptDocData | undefined {
   if (!b?.digest || !b.approvedBy) return undefined;
   return { conceptId: "brief", part: "brief", owner: b.approvedBy, version: 1, versions: [{ version: 1, digest: b.digest, commit: "", approvedBy: b.approvedBy, approvedAt: b.approvedAt ?? 0 }], openQuestions: 0, sharedDraft: null };
 }
-export async function readConcept(read: Snapshot, conceptId: string): Promise<Required<ConceptDocData> | undefined> {
+export async function readConcept(read: Snapshot, conceptId: string): Promise<ConceptRecord | undefined> {
   const own = await read<ConceptDocData>("kiln.concept", conceptId);
   if (VISIBLE(own)) return own;
   const earlier = conceptId === "brief" ? earlierBrief(await read<ProductBriefDocData>("kiln.product-brief", "brief")) : undefined;
   return VISIBLE(earlier) ? earlier : undefined;
 }
-export async function readConcepts(read: Snapshot): Promise<Required<ConceptDocData>[]> {
+export async function readConcepts(read: Snapshot): Promise<ConceptRecord[]> {
   const ids = new Set((await read<{ ids?: string[] }>("kiln.concept", INDEX))?.ids ?? []);
-  const out: Required<ConceptDocData>[] = [];
+  const out: ConceptRecord[] = [];
   for (const id of ids.add("brief")) { const c = await readConcept(read, id); if (c) out.push(c); }
   return out.sort((a, b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part) || a.conceptId.localeCompare(b.conceptId));
 }
@@ -61,7 +69,7 @@ export async function missingParts(read: Snapshot): Promise<Part[]> {
 }
 
 /** Inside a command. The concept's document, made with `owner` when it is new — for the brief, from what r29 recorded. */
-async function open(tx: Tx, conceptId: string, owner: string): Promise<Required<ConceptDocData>> {
+async function open(tx: Tx, conceptId: string, owner: string): Promise<ConceptRecord> {
   if (!CONCEPT_ID.test(conceptId)) throw new Refuse(refused("invalid-move", { detail: `"${conceptId}" is not a concept's name: use lower-case letters, digits and dashes` }));
   const doc = await tx.doc<ConceptDocData>("kiln.concept", conceptId, {});
   if (doc.conceptId === undefined) {
@@ -70,10 +78,10 @@ async function open(tx: Tx, conceptId: string, owner: string): Promise<Required<
     const index = await tx.doc<{ ids?: string[] }>("kiln.concept", INDEX, {});
     index.ids = [...new Set([...(index.ids ?? []), conceptId])];
   }
-  return doc as Required<ConceptDocData>;
+  return doc as ConceptRecord;
 }
 
-export interface Approval { conceptId: string; digest: string; commit: string; by: string; at: number; openQuestions: number; /** The version the text was made from. */ baseVersion: number; owner?: string; page?: string }
+export type Approval = { conceptId: string; digest: string; commit: string; by: string; at: number; openQuestions: number; /** The version the text was made from. */ baseVersion: number; owner?: string; page?: string } & Pick<ConceptDocData, "view" | "experience" | "departsFrom">
 /** One approval is one version: the same text approved again is the version it already is, and text made from another version is refused. */
 export async function recordApproval(tx: Tx, a: Approval): Promise<{ version: number; repeated: boolean }> {
   const doc = await open(tx, a.conceptId, a.owner ?? a.by);
@@ -83,6 +91,7 @@ export async function recordApproval(tx: Tx, a: Approval): Promise<{ version: nu
   const version = doc.version + 1;
   doc.versions = [...doc.versions, { version, digest: a.digest, commit: a.commit, approvedBy: a.by, approvedAt: a.at, ...(a.page ? { page: a.page } : {}) }];
   doc.version = version;
+  for (const k of ["view", "experience", "departsFrom"] as const) { if (a[k] === undefined) delete doc[k]; else Object.assign(doc, { [k]: a[k] }); }
   doc.openQuestions = a.openQuestions;
   doc.sharedDraft = null;
   return { version, repeated: false };

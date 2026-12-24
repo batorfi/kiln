@@ -6,9 +6,9 @@ Additions to r59's [data model](../039-concept-engineering-part-1/data-model.md)
 
 | Document | Key | Fields |
 |---|---|---|
-| `kiln.concept-pin` | feature | `serves[]`, `versions[]` of `{id, version, source}`, `missing[]`, `admittedHead?`, `at`, `adopted[]` of `{id, from, to, by, at, reason}` |
+| `kiln.concept-pin` | feature | `serves[]`, `versions[]` of `{id, version}` (with `source` from stage 3), `behind[]`, `missing[]`, `admittedHead?`, `at`, `adopted[]` of `{id, from, to, by, at, reason}` |
 | `kiln.difference` | difference id | `fingerprint`, `concepts[]` of `{id, version, ideas[]}`, `places[]` of `{file, from, to, digest}`, `commit`, `feature`, `state`, `resolution?` of `{how, by, at, ref?}` |
-| `kiln.row-proposal` | proposal id | `op` (add, edit), `rowId?`, `short`, `serves[]`, `reason`, `from` (planner, or a difference), `state` (open, accepted, declined), `by?` |
+| `kiln.row-proposal` | proposal id | `op` (add, edit), `rowId?`, `short`, `serves[]`, `reason`, `from` (planner, or a difference), `base?` (what the row said when it was proposed), `state` (open, accepted, declined), `by?` |
 | `kiln.concept-source` | `source` | `own` or `team`, `by`, `at` (stage 3) |
 
 `kiln.concept` gains `view?: "as-is"`, `experience?: true` and `departsFrom?`. A PRD's version gains `requirements: {added, changed, retired}`. Team versions stand under `team:<id>`.
@@ -17,7 +17,7 @@ The reason for adopting and the reason for a proposal are a person's or planner'
 
 **No pin** (admitted before this row): the brief says so and shows the version in force.
 
-**A step** (`kiln.unit`) gains `background?: {gate, versions[]}`.
+**A step** (`kiln.unit`) gains `background?: {gate, versions[], requirements[]}`.
 
 ## 2. A difference's life
 
@@ -50,7 +50,7 @@ Before the first approval nothing is marked.
 | Specification | requirements served |
 | Documentation | their concepts, and open differences |
 
-Workers of these gates get the same text. Other gates show only names and versions, and their roles get nothing.
+Workers and local judges of these gates get the same text. A judge in the cloud gets none: what may be sent to it is decided per file, and a concept is no such file. Other gates show only names and versions, and their roles get nothing.
 
 ## 5. An as-is page
 

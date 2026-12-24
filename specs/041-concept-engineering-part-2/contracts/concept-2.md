@@ -21,6 +21,8 @@ kiln roadmap proposal accept | decline <proposal>
 
 - `accept` of a difference needs `--reason`. So does `adopt`.
 - `check` also lists requirements, waiting rows, features in progress and merged features that the change touches.
+- `roadmap shape` and `roadmap alternative` answer with `{"kind": "proposals", "proposals": […]}` when the planner answers in words, which a real one always does. A proposal is `add` or `edit` of one row. It cannot change a pinned row, or a row that is a feature already.
+- Accepting an `edit` is refused when the row has changed since it was proposed.
 - `list` shows *as it is* or *as it should be* for each page.
 - `as-is` on a draft that is open refuses, and names it. After an approval it proposes changes only.
 
@@ -32,13 +34,18 @@ kiln roadmap proposal accept | decline <proposal>
 {
   "note": "Background. The work is not measured against it.",
   "concepts": [{ "id": "offline-capture", "version": 2, "view": "to-be", "status": "approved", "labels": "…", "sentence": "…" }],
-  "requirements": ["CAP-1"],
+  "versions": [{ "id": "offline-capture", "version": 2 }],
+  "requirements": [{ "id": "CAP-1", "priority": "Must", "text": "…" }],
+  "missing": [],
+  "adopted": [],
   "newer": [{ "id": "offline-capture", "from": 2, "to": 3, "requirements": ["CAP-1"], "changed": "2 ideas changed, 1 added" }],
   "pinned": true
 }
 ```
 
-At the Roadmap gate, `evidence.concepts` gains `changed` and `marked: [{ "rowId": "…", "because": [{ "concept": "…", "version": 3 }] }]`.
+`concepts` and `requirements` hold this gate's part only; `versions` holds all that the feature is built from. `status` is `approved`, or `superseded` once a newer version is approved. `pinned: false` means that the feature was admitted before versions were recorded, and that these are the ones in force now. Without a concept set the key is absent.
+
+At the Roadmap gate, `evidence.concepts` gains `changed` and `marked: [{ "rowId": "…", "because": [{ "concept": "…", "version": 3, "requirements": ["CAP-1"] }] }]`.
 
 `evidence.judgeVerdict` gains `findings: [{ "text": "…", "basis": ["concept"], "restsOnlyOnBackground": true }]`, or `basisNamed: false`.
 

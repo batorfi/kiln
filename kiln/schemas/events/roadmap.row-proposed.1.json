@@ -1,0 +1,31 @@
+{
+ "$id": "kiln:event:roadmap.row-proposed/1",
+ "additionalProperties": false,
+ "properties": {
+  "from": {
+   "enum": [
+    "planner",
+    "difference"
+   ],
+   "type": "string"
+  },
+  "op": {
+   "enum": [
+    "add",
+    "edit"
+   ],
+   "type": "string"
+  },
+  "proposalId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "proposalId",
+  "op",
+  "from"
+ ],
+ "title": "roadmap.row-proposed (version 1)",
+ "type": "object"
+}

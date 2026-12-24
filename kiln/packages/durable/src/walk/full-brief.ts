@@ -19,6 +19,7 @@ import { charterVersionOf, designSystemVersionOf } from "./charter-version.ts";
 import { isPathOutsideTerritory } from "../tasks/territory.ts";
 import type { WalkDoc } from "./doc.ts";
 import { conceptEvidence } from "../concept/coverage.ts";
+import { conceptContext, gateMarks, markFindings } from "../concept/brief.ts";
 import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
 
 const featureOf = (gateId: GateId): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
@@ -289,13 +290,16 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   // this row on purpose; see tasks.md T011). `null` for an unjudged gate, or when no real conversation has
   // produced one yet (most gates today) — never fabricated. Read from `kiln.walk`'s own doc, the one durable
   // mirror of `WalkState.lastVerdict` a stateless brief read can see at all (walk/walk.ts's `open()`).
-  const judgeVerdict = def.judge ? ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.lastVerdict ?? null) : null;
+  const verdictGiven = def.judge ? ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.lastVerdict ?? null) : null;
   // r53 (data-model.md §6, research.md R3): a person's own explicit "from your feed" attachments — a NEW,
   // separate `kiln.feed-evidence` document, never merged into `granted` above (that one is judge-re-run
   // grants; this one is external material a person chose — citable only because they explicitly routed it
   // here, constitution Principle II).
   const fromFeed = (await feedEvidenceOf(s, gateId)) as unknown as JSON;
-  const evidence: Record<string, JSON> = { verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
+  // r60 (FR-010, FR-011): what the feature's part of the concept set says, beside the yardstick and never in it. Absent where there is no set, so such a brief is what it was.
+  const context = g.gateKey === "gate0" || !featureOf(gateId) ? null : await conceptContext(s, feature, g.gateKey as string);
+  const judgeVerdict = context || verdictGiven?.findings ? markFindings(verdictGiven) : verdictGiven;
+  const evidence: Record<string, JSON> = { ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,
@@ -329,7 +333,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     // r59 (FR-065, FR-071–FR-073): what this version of the roadmap leaves out of the PRD. Display only: nothing here can refuse a move.
     const inVersion = version ? new Set(version.rowIds ?? []) : null;
     const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !inVersion || inVersion.has(r.id ?? ""));
-    evidence.concepts = ((await conceptEvidence((name, key) => s.store.snapshot(name, key), rows)) ?? "not yet available") as unknown as JSON;
+    const beside = await conceptEvidence((name, key) => s.store.snapshot(name, key), rows);
+    // r60 (FR-004): which waiting rows a change of the concept reaches since a Roadmap gate was last approved. It marks them, and stops nothing.
+    evidence.concepts = (beside ? { ...beside, ...(await gateMarks(s, await collect(readRecord(fromReader(s.store))), rows)) } : "not yet available") as unknown as JSON;
   }
   if (g.gateKey === "7-verification") {
     // r29 (GREEN-5): the clean-clone result for this feature, if the flow asked for one — evidence the verifier and the person read; the REFUSAL is `gate/clean-clone-guard.ts`'s.

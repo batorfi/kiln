@@ -5,6 +5,7 @@ import type { Applicability, BuiltFacts, FlowDefinition, Target } from "#contrac
 import type { GateKey, MoveKind } from "#contracts/moves.ts";
 import type { RefLocator } from "#contracts/events/grammar.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
+import type { JudgeFinding } from "../types.ts";
 
 /** What admission decided, once, for the life of the feature (spec FR-011, FR-016, FR-032). */
 export interface PinnedState {
@@ -57,7 +58,7 @@ export interface WalkState {
    * around (notes.md): a re-crossed gate with no judge step in between could see a stale value from an
    * earlier round — out of scope for this row's own MVP path, where a judged gate's judge always runs
    * immediately before its own `open()`. */
-  lastVerdict?: { verdict: "approve" | "objection"; note?: string };
+  lastVerdict?: { verdict: "approve" | "objection"; note?: string; findings?: JudgeFinding[] | null };
 }
 
 export const pinsOf = (p: PinnedState): Pins => ({

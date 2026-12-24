@@ -1,6 +1,7 @@
 // Input validation for the three shell kinds, as pure functions (so `tasks.create` can refuse by name before anything is written). The shells are SCRIPTED (research R8): nothing here reads flow
 // data except the roadmap's gate; any new behaviour belongs to r14/r16/r18 and needs a spec line first.
 import type { JSON } from "../types.ts";
+import type { Background } from "../concept/pin.ts";
 import { checkWalk, FEATURE_PATTERN, type WalkInput } from "../walk/input.ts";
 
 export interface UnitSpec {
@@ -23,6 +24,8 @@ export interface UnitSpec {
    * ONCE from `kiln.roadmap-row` at that moment), the SAME "cross the durable/workers boundary as data, never
    * a direct call" discipline `roleVersion` below already follows. Absent means unrestricted (FR-015). */
   territory?: string[];
+  /** r60 (research.md R2): the part of the concept set this step gets — which versions, never their words. */
+  background?: Background;
   /** r17 T051 (research R13/R20): the resolved `agents/<role>.md` version this unit's role binding was
    * created with — threaded in as plain data by whoever created the task (today, `walk/walk.ts`'s own
    * `script.real.roles[name].roleVersion`, resolved against `#workers/config-roster.ts`'s real tree; `durable`

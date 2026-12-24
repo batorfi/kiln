@@ -68,6 +68,7 @@ export interface ChannelClient {
   /** r22 (US4): the version-producing follow-up after a roadmap-row proposal is accepted (research.md R3 — `decideProposal` itself never produces one). */
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   /** r22 (US2): schedules a roadmap-proposal planner step and WAITS for it to settle — no timeout, same as `requestEvidence`. */
+  decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -242,6 +243,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       return r.result as JSON;
     },
     produceRoadmapVersionAfterProposal: async (proposalId) => answered(await request({ op: "roadmap.version.produce-after-proposal", proposalId }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal,
+    decideRowProposal: async (proposalId, decision, by) => answered(await request({ op: "roadmap.row-proposal", proposalId, decision, by }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ChannelClient["decideRowProposal"]>>,
     shapeRoadmap: async (key, model, workspace, tier, sessionId) => {
       const r = await request({ op: "roadmap.shape", key, model, workspace, tier, sessionId }, 0);
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);

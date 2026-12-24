@@ -2,6 +2,7 @@
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
+import type { FindingBasis } from "#contracts/tools.ts";
 import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
@@ -225,9 +226,13 @@ export interface UnitResult {
    * for every other unit, exactly as today. */
   verdict?: "approve" | "objection";
   note?: string;
+  /** r60 (FR-012): what a judge found, each with what it rests on. Null: it gave a list that could not be read. */
+  findings?: JudgeFinding[] | null;
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
+/** r60 T008: `basis` is what the judge itself says a finding rests on — a help for the person who decides, and no control. */
+export interface JudgeFinding { text: string; basis: FindingBasis[] }
 /** A real, explicit, recorded reference a conversation is told about — never the referenced content itself (FR-002). */
 export interface ArtifactRef {
   ref: string;
@@ -261,6 +266,8 @@ export interface TurnInput {
    * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
    * (already unconditionally populated) here. */
   factoryId?: string;
+  /** r60 (research.md R2): the part of the concept set this step is given, as text of at most `maxChars`. Asked for just before each request, so the words are never stored; bound by `unit.ts` to the versions the feature is pinned to. */
+  background?: (maxChars: number) => Promise<{ text: string; leftOut: string[] } | undefined>;
   /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
   brief?: string;
   /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
@@ -315,6 +322,23 @@ export interface TurnUsage {
 export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { kind: "done"; result: UnitResult } | { kind: "awaiting-approval"; checkpoint: UnitCheckpoint; call: { id: string; name: string; arguments: Record<string, unknown> } };
 export interface WorkersApi {
   runTurn(input: TurnInput): Promise<TurnResult>;
+}
+
+/** `kiln.row-proposal` (r60, data-model.md §1): a change to one row that waits for a person. */
+export interface RowProposalDocData {
+  id?: string;
+  op?: "add" | "edit";
+  /** Of the row it changes; of the row it became, once a new one is accepted. */
+  rowId?: string;
+  short?: string;
+  serves?: string[];
+  reason?: string;
+  /** The row's own content when this was proposed. */
+  base?: string;
+  from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string };
+  state?: "open" | "accepted" | "declined";
+  by?: string;
+  at?: number;
 }
 
 // ── r21 (GATE-4/HITL-1/HITL-2/WEB-5): the five new document shapes this row adds (data-model.md §1,3,4,5) ──────────
@@ -458,6 +482,17 @@ export interface CharterApi {
 export interface LabelsApi {
   /** For each page name as it was cited: "human research · exploratory", or "not labelled". Never throws. */
   describe(pages: string[]): Promise<Record<string, string>>;
+}
+// ── the concepts port (r60, research.md R2; implemented in packages/knowledge) ──
+export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is" }
+export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Why there is nothing to show. */ problem?: string }
+/** Reads approved versions of concept pages. Never throws: what cannot be read is named. */
+export interface ConceptsApi {
+  background(want: { pages: PinnedPage[]; requirements: string[] }, maxChars: number): Promise<{ text: string; leftOut: string[] }>;
+  describe(pages: PinnedPage[]): Promise<ConceptText[]>;
+  requirements(prd: PinnedPage, ids: string[]): Promise<{ id: string; priority: string; text: string }[]>;
+  /** In numbers: "2 ideas changed, 1 added". */
+  compare(from: PinnedPage, to: PinnedPage): Promise<string>;
 }
 // ── the clean-clone port (r29, research.md R9; implemented in packages/server from packages/workshop's own `clean-clone.ts`) ──
 export interface CleanCloneApi {

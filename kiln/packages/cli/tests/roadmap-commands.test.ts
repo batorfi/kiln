@@ -167,3 +167,25 @@ test("kiln roadmap proposal accept produces a version as a follow-up (research.m
       log.restore();
     }
   }));
+
+// r60 T020 (FR-006)
+test("kiln roadmap shape gives proposals where a planner answers in words; a person accepts or declines each", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [JSON.stringify({ rows: [{ op: "add", title: "Photos", reason: "asked for", serves: [] }, { op: "add", title: "Billing", reason: "asked for", serves: [] }] })] } })), async (_f, store) => {
+    const log = captureLog();
+    const last = () => JSON.parse(log.lines.at(-1)!);
+    try {
+      assert.equal(await roadmapCommand("shape", ["--store", store, "--key", "k", "--model", "m", "--workspace", "/tmp", "--tier", "strongest", "--session", "s"]), 0);
+      assert.equal(last().kind, "proposals");
+      assert.equal(await roadmapCommand("proposals", ["--store", store]), 0);
+      const [a, b] = last() as { id: string }[];
+      assert.equal(await roadmapCommand("proposal", ["accept", a.id, "--store", store, "--by", "human@ana"]), 0);
+      assert.equal(await roadmapCommand("proposal", ["decline", b.id, "--store", store, "--by", "human@ana"]), 0);
+      assert.equal(await roadmapCommand("proposal", ["accept", b.id, "--store", store, "--by", "human@ana"]), 1);
+      await roadmapCommand("proposals", ["--store", store]);
+      assert.deepEqual(last(), []);
+      await roadmapCommand("proposals", ["--store", store, "--all"]);
+      assert.deepEqual(last().map((p: { short: string; state: string }) => [p.short, p.state]).sort(), [["Billing", "declined"], ["Photos", "accepted"]]);
+      await roadmapCommand("rows", ["--store", store]);
+      assert.deepEqual(last().map((r: { short: string }) => r.short), ["Photos"]);
+    } finally { log.restore(); }
+  }));

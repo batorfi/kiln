@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:concept.compared/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "concepts": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "dropped": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "found": {
+   "minimum": 0,
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "commit",
+  "concepts",
+  "found",
+  "dropped"
+ ],
+ "title": "concept.compared (version 1)",
+ "type": "object"
+}
