@@ -22,7 +22,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 ## Phase 1: Setup
 
 - [x] T000 The repair of R1, restricted pages and models elsewhere, on its own branch `fix-restricted-pages` and pull request #45 (FR-026, SC-006).
-- [ ] T001 When #45 and the repair of the judges (`fix-remote-judges`) are merged: merge `main` into this branch. Run the whole suite in parallel parts and `npm run check`, and record every failure by test name in `specs/042-knowledge-on-the-web/notes.md` as the baseline.
+- [X] T001 When #45 and the repair of the judges (`fix-remote-judges`) are merged: merge `main` into this branch. Run the whole suite in parallel parts and `npm run check`, and record every failure by test name in `specs/042-knowledge-on-the-web/notes.md` as the baseline.
 
 ## Phase 2: Foundational (blocks every story)
 
