@@ -113,7 +113,7 @@ test("a vision needs the deciders; an owner hands a page on; what is restricted 
   assert.equal(no.code, 1);
   assert.match(no.stderr, /prices: it holds something marked restricted/);
   // the same check for what a member sends and for what anybody sent
-  const page1 = parsePage((await ben.data("show", "capture", "--approved")).text)!, as = (p: ConceptPage, more = "") => checkPage({ concept: p.concept, version: p.version, digest: contentDigest(p), text: renderPage(p) + more });
+  const page1 = { ...parsePage((await ben.data("show", "capture", "--approved")).text)!, owner: "human@ben" }, as = (p: ConceptPage, more = "") => checkPage({ concept: p.concept, version: p.version, digest: contentDigest(p), text: renderPage(p) + more }, { by: "ann", owner: "ben" });
   assert.equal(as(page1), undefined);
   assert.match(as({ ...page1, body: `${page1.body}\n\napi_key = "${"sk-" + "a1B2c3D4".repeat(5)}"` })!, /looks like a secret/);
   assert.match(as(page1, "\nOne line more.\n")!, /more than a concept page has/);

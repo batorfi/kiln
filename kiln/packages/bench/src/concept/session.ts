@@ -28,7 +28,8 @@ export const turnOf = (s: Session): Turn & { draftId: string } => {
 };
 
 const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
-const guard = (s: string, tag: string): string => s.replaceAll(`</${tag}`, `<\\/${tag}`);
+/** What stands in the material cannot end it, however the mark is written. */
+export const guard = (s: string, tag: string): string => s.replace(new RegExp(`<(\\s*/\\s*${tag})`, "gi"), "<\\$1");
 /** The draft with its ids. Too long for the model, the sections the person's message does not name are only their headings. */
 export function draftFor(o: OpenDraft, about: string, room: number): string {
   if (o.text.length <= room) return o.text;

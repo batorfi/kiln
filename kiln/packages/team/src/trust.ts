@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { publishedConcepts, writeSteps, type ConceptStep } from "./concepts.ts";
-import { fingerprint, short } from "./keys.ts";
+import { fingerprint, short, grouped } from "./keys.ts";
 import { contentDigest, headProblem, isObject, isText, listMembers, readRoadmapHead, readRulesHead, writeMember, writeRoadmapHead, writeRulesHead, readMember, type RoadmapHead, type RulesHead } from "./repository.ts";
 
 export interface TeamState {
@@ -80,7 +80,7 @@ export function publishedState(repoPath: string): { state: TeamState } | { probl
   }
 }
 /** Changes with anything that is confirmed, so that a person confirms what they were shown and nothing else. */
-export const stateCode = (s: TeamState): string => short(contentDigest({ members: s.members, roadmap: s.roadmap, rules: s.rules, ...(Object.keys(s.concepts ?? {}).length > 0 ? { concepts: s.concepts } : {}) }));
+export const stateCode = (s: TeamState): string => grouped(contentDigest({ members: s.members, roadmap: s.roadmap, rules: s.rules, ...(Object.keys(s.concepts ?? {}).length > 0 ? { concepts: s.concepts } : {}) }).slice(0, 32)); // a member chooses their own key, and could look for two states with one code: twice as long as the code of a key
 /** Whether two states have the same people, roadmap and rules. A concept agreed by votes that came together only here has no file in the team space yet, which is no disagreement. */
 export const sameTeam = (a: TeamState, b: TeamState): boolean => stateCode({ ...a, concepts: undefined }) === stateCode({ ...b, concepts: undefined });
 export const shortKey = (s: TeamState, id: string): string => { const key = own(s.members, id); return key ? short(fingerprint(key) ?? "") : "no key"; };

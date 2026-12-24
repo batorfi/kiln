@@ -8,7 +8,7 @@ import { readLinks, VIEW_WORDS } from "#knowledge/concepts/links.ts";
 import { joinDraft, parsePage } from "#knowledge/concepts/page.ts";
 import { linkName } from "#record/config/concept-paths.ts";
 import { readTeamConfig } from "#record/config/read.ts";
-import { byDeciders, isConceptProposal, lastStep, needsOf, pageText, revisionsNow, stepsOf } from "#team/concepts.ts";
+import { aboutOf, byDeciders, isConceptProposal, lastStep, needsOf, pageText, revisionsNow, stepsOf } from "#team/concepts.ts";
 import { checkQuorum, PROPOSAL_EXPIRY_MS, type QuorumOutcome } from "#team/quorum.ts";
 import { contentDigest, isName, listProposals, listVotes, readProposal, type ConceptContent, type OwnerContent, type Proposal } from "#team/repository.ts";
 import { decidersOf, isRevoked, readTrust, type Trust } from "#team/trust.ts";
@@ -54,11 +54,11 @@ export function seeProposal(c: Ctx, id: string): object | null {
   const signedBy = "signedBy" in o ? o.signedBy : [], asked = o.status === "pending" ? o.asked : [];
   const base = {
     id, target: p.target, ...whatOf(p), by: p.proposedBy, at: p.proposedAt, lapses: new Date(Date.parse(p.proposedAt) + PROPOSAL_EXPIRY_MS).toISOString(), state: done ? "in force" : o.status === "effective" ? "signed" : o.status, why: !done && o.status === "void" ? o.why : null,
-    digest: contentDigest(p.content).slice(0, 12), you: t.member, signed: signedBy.includes(t.member), yours: waitsFor(t.member, p, o, trust), asked, signatures: signedBy.map((m) => ({ member: m, at: votes.get(m)?.votedAt ?? null })),
+    digest: contentDigest(p.content), you: t.member, signed: signedBy.includes(t.member), yours: waitsFor(t.member, p, o, trust), asked, signatures: signedBy.map((m) => ({ member: m, at: votes.get(m)?.votedAt ?? null })),
     /** Of these, any that make the number up. */ quorum: byDeciders(concept) || p.target === "concept-owner" ? { needed: trust.roadmap.quorum, of: decidersOf(trust).length } : null, owner: last?.owner ?? p.proposedBy, ownerLeft: last ? isRevoked(trust, last.owner) : false, inForce: last?.version ?? 0,
   };
   if (p.target === "concept-owner") return base;
-  const content = p.content as ConceptContent, bad = checkPage(content);
+  const content = p.content as ConceptContent, bad = checkPage(content, aboutOf(p, trust));
   if (bad) return { ...base, bad }; // a text that may not be here is not shown either
   const next = parsePage(content.text)!, before = stepsOf(trust, concept).filter((x) => x.version < next.version).at(-1), was = before && pageText(t.repoPath, before), old = was ? parsePage(was) : null;
   return {

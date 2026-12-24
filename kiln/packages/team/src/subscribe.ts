@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { plainKind } from "#durable/plain-path.ts";
 import { acceptedActs } from "./acts.ts";
 import type { Claim } from "./claims.ts";
-import { exchanged, headOf, isConceptProposal, needsOf, publishedStep, stepAfter, stepsOf, withStep, type ConceptStep, type PageCheck } from "./concepts.ts";
+import { aboutOf, exchanged, headOf, isConceptProposal, needsOf, publishedStep, stepAfter, stepsOf, withStep, type ConceptStep, type PageCheck } from "./concepts.ts";
 import { bring, clone, linksIn, pendingFiles, unpushedFiles, type Brought, type Keep } from "./git.ts";
 import { fingerprint } from "./keys.ts";
 import { checkQuorum, headAfter } from "./quorum.ts";
@@ -90,7 +90,7 @@ function conceptsFollower(repoPath: string, t: Trust, end: TeamState, page: Page
         const next = stepsOf(t, concept).length + 1, named = publishedStep(repoPath, concept, next)?.proposal;
         const o = all.length > 1 ? all.find((x) => x.proposal.id === named) : all[0];
         if (!o) { refused.set(concept, `"${concept}" was changed twice from the same version (${all.map((x) => x.proposal.id).join(", ")}): neither is used until one of them is published as the next one`); continue; }
-        const why = o.proposal.target === "concept" ? page(o.proposal.content as ConceptContent) : undefined;
+        const why = o.proposal.target === "concept" ? page(o.proposal.content as ConceptContent, aboutOf(o.proposal, t)) : undefined;
         if (why) { refused.set(concept, `the agreed page of "${concept}" (${o.proposal.id}) is not used: ${why}`); continue; }
         const step = stepAfter(o.proposal, t);
         t.concepts = withStep(t, step);

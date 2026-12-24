@@ -83,10 +83,11 @@ function voidBecause(p: Proposal | undefined, id: string, s: TeamState): string 
 }
 
 /** Signs `memberId`'s vote. Refused for a proposal that cannot take effect, for somebody who is no decider now, and when this workshop knows another key for a new decider than the proposal names. */
-export function vote(repoPath: string, proposalId: string, memberId: string, privateKeyPem: string, now: () => number = Date.now): { voted: true } | { refused: string } {
+export function vote(repoPath: string, proposalId: string, memberId: string, privateKeyPem: string, now: () => number = Date.now, /** Digest of the content the person was shown: a fetch may have put another one in its place since. */ shown?: string): { voted: true } | { refused: string } {
   const trust = needTrust(repoPath);
   const proposal = readProposal(repoPath, proposalId);
   if (!proposal) return { refused: `no open proposal "${proposalId}"` };
+  if (shown !== undefined && contentDigest(proposal.content) !== shown) return { refused: `the text of "${proposalId}" is not the one that was shown: read it again` };
   const why = voidBecause(proposal, proposalId, trust);
   if (why) return { refused: why };
   if (isRevoked(trust, memberId) || !own(trust.members, memberId)) return { refused: `"${memberId}" is not a current, non-revoked member` };
@@ -120,6 +121,8 @@ export function checkQuorum(repoPath: string, proposalId: string, now: () => num
       return key && (!agreed || agreed === fingerprint(key)) && v && Number.isFinite(Date.parse(v.votedAt)) && verify(key, voteText(proposal, v.votedAt), v.signature) ? [{ id, at: Date.parse(v.votedAt) }] : [];
     })
     .sort((a, b) => a.at - b.at);
+  // T108: a proposal says itself who made it, so their signature has to be there. Whether they have been revoked since is another question
+  if (concept) { const by = proposal.proposedBy, key = own(state.members, by), v = votes.get(by); if (!key || !v || !verify(key, voteText(proposal, v.votedAt), v.signature)) return { status: "void", why: `${by} did not sign it, although it says so` }; }
   const opened = Date.parse(proposal.proposedAt);
   const names = signed.map((s) => s.id);
   const enough = (n: number): boolean => (concept ? needsOf(proposal, state, names.slice(0, n)).met : n >= state.roadmap.quorum);

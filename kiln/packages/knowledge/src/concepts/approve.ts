@@ -2,13 +2,15 @@
 // the map are one commit; then the record and its events are one transaction. Both are named after the version and the text, so doing it again after a kill finishes the same version.
 import { kindOf } from "./picture/source.ts";
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConceptWriter } from "#durable/concept/commands.ts";
 import { inForce, partOf, readConcept, viewOf, readPrd, type ConceptRecord, type Snapshot } from "#durable/concept/documents.ts";
 import type { CommandOutcome } from "#durable/types.ts";
 import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
+import { frontmatterField } from "#record/config/frontmatter.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
+import { markRestricted } from "../labels.ts";
 import { commitUnitWork, committedVaultFile, ensureVault } from "../vault.ts";
 import { openQuestions, parseBlocks, withoutIds } from "./blocks.ts";
 import { checkConcept, stopping, type Finding } from "./checks.ts";
@@ -114,9 +116,11 @@ function applied<T>(out: CommandOutcome<T>, what: string): T {
   return out.result;
 }
 /** Writes one page and what is made from the set, and commits exactly these files. */
-async function commitSet(d: SetDeps, unit: string, page: { path: string; text: string }, set: SetPage[], gone: string[], summary: string): Promise<string> {
+async function commitSet(d: SetDeps, unit: string, page: { path: string; text: string }, set: SetPage[], gone: string[], summary: string, approvedAt = page.path): Promise<string> {
   await ensureVault(d.vault);
-  await writePage(d.vault, page.path, page.text);
+  // r60 T108: a person's mark is theirs to take away, and a new version does not
+  const before = await Promise.all([page.path, approvedAt, ...gone].map((p) => readFile(join(d.vault, p), "utf8").catch(() => "")));
+  await writePage(d.vault, page.path, before.some((x) => frontmatterField(x, "restricted") === "true") ? markRestricted(page.text) : page.text);
   const removed: string[] = [];
   for (const path of gone) {
     if (existsSync(join(d.vault, path))) await rm(join(d.vault, path));
@@ -179,7 +183,7 @@ export async function shareDraft(d: SetDeps, draft: Draft, who: Person): Promise
   if (record?.sharedDraft?.digest === digest) return { path, commit: record.sharedDraft.commit, digest };
   const unit = `concept-${draft.conceptId}-draft-${digest.slice(0, 16)}-after-${record?.sharedDraft?.commit.slice(0, 12) ?? `v${record?.version ?? 0}`}`;
   const set = [...review.set.filter((p) => !(p.conceptId === draft.conceptId && p.status === "draft")), asSetPage(page, partOf(draft.conceptId), path, "draft")];
-  const commit = await commitSet(d, unit, { path, text: renderPage(page) }, set, [], `${page.title}: a draft shared by ${who.by}`);
+  const commit = await commitSet(d, unit, { path, text: renderPage(page) }, set, [], `${page.title}: a draft shared by ${who.by}`, conceptPage(draft.conceptId, partOf(draft.conceptId), page.view));
   const key = `concept-shared:${unit}`;
   applied(await d.writer.record(key, { kind: "share", conceptId: draft.conceptId, digest, commit, openQuestions: openQuestions(parseBlocks(draft.markdown)).length, owner: page.owner }, who.by), "the draft was not recorded");
   await d.at?.("recorded");

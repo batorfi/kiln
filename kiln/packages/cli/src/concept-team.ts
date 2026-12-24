@@ -11,7 +11,7 @@ import { openConceptWriter, type ConceptWriter } from "#durable/concept/commands
 import { inForce, readConcept, readConcepts, readSource, type ConceptRecord, type Snapshot } from "#durable/concept/documents.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { secretIn, ConceptError, type Review } from "#knowledge/concepts/approve.ts";
-import { stopping } from "#knowledge/concepts/checks.ts";
+import { stopping, UNSEEN } from "#knowledge/concepts/checks.ts";
 import { openQuestions, parseBlocks, withoutIds } from "#knowledge/concepts/blocks.ts";
 import { readLinks, VIEW_WORDS } from "#knowledge/concepts/links.ts";
 import { bare, contentDigest, originText, parsePage, renderPage, wordingText, type ConceptPage } from "#knowledge/concepts/page.ts";
@@ -23,7 +23,7 @@ import { linkName, pageOfConcept } from "#record/config/concept-paths.ts";
 import { frontmatterField } from "#record/config/frontmatter.ts";
 import { printable } from "#scan/secrets.ts";
 import { readTeamConfig } from "#record/config/read.ts";
-import { announceRevision, byDeciders, endRevision, isConceptProposal, isMyKey, lastStep, pageText, revisionsNow, stepsOf, writeSteps, type PageCheck, type Revision } from "#team/concepts.ts";
+import { aboutOf, announceRevision, byDeciders, endRevision, isConceptProposal, isMyKey, lastStep, pageText, revisionsNow, stepsOf, writeSteps, type PageCheck, type Revision } from "#team/concepts.ts";
 import { TeamGitError } from "#team/git.ts";
 import { defaultPrivateKeyPath, readPrivateKey } from "#team/keys.ts";
 import { publish } from "#team/publish.ts";
@@ -40,10 +40,16 @@ import { conflictText, mismatchText, notPublished, record, recordFound } from ".
 
 // ── a page of the team ──
 /** Refuses what is no concept page, what is marked restricted, and what looks like a secret; and a page that says more than its digest covers, so that nobody signs a text they were not shown. */
-export const checkPage: PageCheck = (c) => {
+export const checkPage: PageCheck = (c, about) => {
+  if (["doc", "index", "concept-map", linkName("brief")].includes(c.concept)) return `"${c.concept}" is the name of another page of KILN`;
   const page = parsePage(c.text);
   if (!page) return "it is not a concept page";
   if (page.concept !== c.concept || page.version !== c.version || page.status !== "approved") return `it says it is ${page.status} version ${page.version} of "${page.concept}"`;
+  // the digest leaves these two out, and whoever signs is not shown them
+  if (page.approvedBy !== actorFor(about.by)) return `it says it was approved by ${page.approvedBy ?? "nobody"}, and ${about.by} brings it`;
+  if (page.owner !== actorFor(about.owner)) return `it names ${page.owner || "nobody"} as its owner, who is ${about.owner}`;
+  if (page.interface !== undefined && c.concept !== "vision" && c.concept !== "brief") return "it speaks for the product brief, which only the vision and the brief can";
+  if (UNSEEN.test(c.text)) return "it holds a character that cannot be seen: what it says is not what a person reads";
   if (contentDigest(page) !== c.digest) return "its text is not the one its digest names";
   if (/^restricted:\s*true\s*$/m.test(/^---\n([\s\S]*?)\n---/.exec(c.text)?.[1] ?? "")) return "it is marked restricted";
   const secret = secretIn(c.text);
@@ -60,19 +66,22 @@ export interface Taken { concept: string; version: number; title: string }
 /** Each agreed version this factory does not have yet, in order. Doing it again after a stop finishes the same version: the commit is named after it, and so is the record. */
 export async function takeIn(t: Target, repoPath: string, trust: Trust, by: string): Promise<{ taken: Taken[]; problems: string[] }> {
   const read = t.writer.snapshot, taken: Taken[] = [], problems: string[] = [];
-  const must = async (out: ReturnType<ConceptWriter["record"]>): Promise<void> => { const r = await out; if (r.status === "refused") throw new Error(r.detail ?? r.reason); };
+  const vision = own(trust.concepts, "vision")?.findLast((x) => x.kind === "version"), withBrief = vision && parsePage(pageText(repoPath, vision) ?? "")?.interface !== undefined;
   // the PRD last: its requirements point at the others
   for (const [concept, steps] of Object.entries(trust.concepts ?? {}).sort(([a], [b]) => Number(a === "prd") - Number(b === "prd") || a.localeCompare(b))) {
-    let before: string | undefined;
+    let before: string | undefined, stopped = false;
+    /** What the factory refuses of one concept holds up no other. */
+    const took = async (out: ReturnType<ConceptWriter["record"]>, what: string): Promise<boolean> => { const r = await out; if (r.status === "refused") { problems.push(`${what} was not taken in: ${r.detail ?? r.reason}`); stopped = true; } return r.status !== "refused"; };
     for (const x of steps.filter((s) => s.kind === "version")) {
       const have = (await readConcept(read, concept, "team"))?.versions.find((v) => v.version === x.version);
       const text = have ? undefined : pageText(repoPath, x);
+      if (!have && concept === "brief" && withBrief) { problems.push(`version ${x.version} of "brief" was not taken in: the deciders agreed a vision that holds the brief`); break; }
       if (have) {
         if (have.digest === x.digest) continue;
         problems.push(`this factory took in another version ${x.version} of "${concept}" from a team before: it keeps that one, and takes in nothing newer of it`);
         break;
       }
-      const why = text === undefined ? "its page is not in the team space" : checkPage({ concept, version: x.version, digest: x.digest, text });
+      const why = text === undefined ? "its page is not in the team space" : checkPage({ concept, version: x.version, digest: x.digest, text }, { by: x.by, owner: x.owner });
       if (why || text === undefined) { problems.push(`version ${x.version} of "${concept}" was not taken in: ${why}`); break; }
       const page = parsePage(text)!, path = pageOfConcept({ id: concept, part: "doc", source: "team" }), unit = `team-concept-${concept}-v${x.version}-${x.digest.slice(0, 16)}`;
       await ensureVault(t.vault);
@@ -81,16 +90,16 @@ export async function takeIn(t: Target, repoPath: string, trust: Trust, by: stri
       if (!commit) throw new Error("the knowledge base did not take the team's page");
       if (concept === "prd") { const old = (await readConcept(read, "prd", "team"))?.versions.at(-1); before = old ? (await versionText(t.vault, path, old.commit)) ?? undefined : undefined; }
       const wanted = concept === "prd" ? readRequirements(page.body) : [], holdsBrief = page.interface !== undefined;
-      await must(t.writer.record(`team-concept:${concept}:${x.version}:${x.digest}`, {
+      if (!(await took(t.writer.record(`team-concept:${concept}:${x.version}:${x.digest}`, {
         kind: "team-version", conceptId: concept, version: x.version, digest: x.digest, commit, approvedBy: actorFor(x.by), agreedAt: Date.parse(x.at) || 0, owner: actorFor(x.owner), signedBy: own(trust.signed, x.proposal) ?? [x.by], openQuestions: openQuestions(parseBlocks(page.body)).length,
         ...(page.view ? { view: page.view } : {}), ...(page.experience ? { experience: page.experience } : {}), ...(page.departsFrom ? { departsFrom: page.departsFrom } : {}),
         ...(concept === "prd" ? { prd: { requirements: wanted.map((r) => ({ id: r.id, priority: r.priority, conceptId: r.link === null ? null : conceptOfLink(r.link) })), changed: compareRequirements(before ? readRequirements(parsePage(before)?.body ?? "") : [], wanted).changed } } : {}),
         ...(holdsBrief ? { brief: { hasInterface: page.interface!, pagePath: path, onPage: concept !== "brief" } } : {}),
-      }, by));
+      }, by), `version ${x.version} of "${concept}"`))) break;
       taken.push({ concept, version: x.version, title: page.title });
     }
     const now = await readConcept(read, concept, "team"), last = steps.at(-1)!;
-    if (now && now.version === last.version && now.owner !== actorFor(last.owner)) await must(t.writer.record(`team-concept-owner:${concept}:${last.proposal}`, { kind: "team-owner", conceptId: concept, to: actorFor(last.owner) }, by));
+    if (!stopped && now && now.version === last.version && now.owner !== actorFor(last.owner)) await took(t.writer.record(`team-concept-owner:${concept}:${last.proposal}`, { kind: "team-owner", conceptId: concept, to: actorFor(last.owner) }, by), `the new owner of "${concept}"`);
   }
   return { taken, problems };
 }
@@ -247,7 +256,7 @@ export async function approveForTeam(c: Ctx, o: OpenDraft, review: Review): Prom
   if (review.movedTo !== undefined) throw new ConceptError(`"${name}" is at version ${review.movedTo} in the team now, and this draft was made from version ${o.draft.baseVersion}: compare them first (kiln concept diff ${name})`);
   if (stopping(review.findings).length > 0) throw new ConceptError("it cannot be approved yet", review.findings);
   const last = lastStep(trust, name), page = { ...review.page, owner: actorFor(last?.owner ?? t.member), approvedBy: actorFor(t.member) }, text = renderPage(page), content: ConceptContent = { concept: name, version: page.version, digest: review.digest, text };
-  const bad = checkPage(content) ?? (text.length > MOST_PAGE ? "it is longer than a shared page may be" : undefined);
+  const bad = checkPage(content, { by: t.member, owner: last?.owner ?? t.member }) ?? (text.length > MOST_PAGE ? "it is longer than a shared page may be" : undefined);
   if (bad) throw new ConceptError(`it cannot go to the team: ${bad}`);
   const mine = listProposals(t.repoPath).find((id) => { const p = readProposal(t.repoPath, id)!; return p.target === "concept" && p.proposedBy === t.member && (p.content as ConceptContent).concept === name && (p.content as ConceptContent).digest === review.digest && ["pending", "effective"].includes(checkQuorum(t.repoPath, id).status); });
   const proposal = mine ?? propose(t, "concept", content), ended = endRevision(t.repoPath, name, t.member);
@@ -283,7 +292,7 @@ export async function toShare(c: Ctx, t: Team, r: ConceptRecord): Promise<{ cont
   if (!old) return { no: "it was approved before concepts had pages of their own: approve it once more here first" };
   // the mark may have come after the approval, or stand on a page this one rests on
   if (frontmatterField(text, "restricted") === "true" || (await pageIsRestricted(c.place.vault, path))) return { no: "it holds something marked restricted" };
-  const page: ConceptPage = { ...old, status: "approved", version: 1, owner: actorFor(t.member) }, content = { concept: r.conceptId, version: 1, digest: contentDigest(page), text: renderPage(page) }, no = checkPage(content);
+  const page: ConceptPage = { ...old, status: "approved", version: 1, owner: actorFor(t.member), approvedBy: actorFor(t.member) }, content = { concept: r.conceptId, version: 1, digest: contentDigest(page), text: renderPage(page) }, no = checkPage(content, { by: t.member, owner: t.member });
   return no ? { no } : { content, page };
 }
 async function share(c: Ctx, names: string[]): Promise<number> {
@@ -397,14 +406,14 @@ async function agree(c: Ctx, words: string[]): Promise<number> {
     return sent.arrived ? 0 : 1;
   }
   if (o.status !== "pending") throw new Error(`"${id}" cannot be signed: ${standing(t, id).text}`);
-  const bad = p.target === "concept" ? checkPage(p.content as ConceptContent) : undefined;
+  const bad = p.target === "concept" ? checkPage(p.content as ConceptContent, aboutOf(p, needTrust(t.repoPath))) : undefined;
   if (bad) throw new Error(`"${id}" cannot be signed: ${bad}`);
-  const code = digestOfContent(p.content).slice(0, 12), given = c.a.one("digest");
+  const code = digestOfContent(p.content), given = c.a.one("digest");
   if (given !== code) {
     c.say(`${changeInWords(t, p)}\n\n${given === undefined ? "This is what you would sign. Nothing was signed." : "The text is not the one you were shown. This is it now; nothing was signed."}\nStill asked: ${o.asked.join(", ")}\nSign exactly this: kiln concept team agree ${id} --digest ${code}`, { proposal: id, signed: false, digest: code, asked: o.asked });
     return 1;
   }
-  refused(vote(t.repoPath, id, t.member, t.key()));
+  refused(vote(t.repoPath, id, t.member, t.key(), undefined, code));
   const sent = unreachable ? { arrived: false as const, why: unreachable } : await send(t, proposalFiles(id, t.member).slice(1), `${t.member} agrees to ${id}`);
   if (!sent.arrived) { c.say(`Signed, not published yet: ${sent.why}\nIt goes out with: kiln team publish --by ${t.by}`, { proposal: id, signed: true, arrived: false }); return 1; }
   const news = await catchUp(c), now = standing(t, id);

@@ -12,8 +12,11 @@ import { decidersOf, isRevoked, needTrust, own, type TeamState } from "./trust.t
 
 export const CONCEPT_DIR = "knowledge/concept";
 export const REVISION_DIR = "concept-revisions";
+/** Who brings a version, and whose concept it is. */
+export interface About { by: string; owner: string }
 /** Whether a page says what its proposal claims, and may be shared; a text says why not. */
-export type PageCheck = (c: ConceptContent) => string | undefined;
+export type PageCheck = (c: ConceptContent, about: About) => string | undefined;
+export const aboutOf = (p: Proposal, s: TeamState): About => ({ by: p.proposedBy, owner: lastStep(s, (p.content as ConceptContent).concept)?.owner ?? p.proposedBy });
 
 /** One agreed change of a concept. All of it follows from the proposal and the step before, so every workshop writes the same. */
 export interface ConceptStep {
