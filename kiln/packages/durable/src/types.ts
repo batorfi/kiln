@@ -266,6 +266,10 @@ export interface TurnInput {
    * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
    * (already unconditionally populated) here. */
   factoryId?: string;
+  /** The feature, or the kind of work when there is none: what the cost of a request is counted under. */
+  row?: string;
+  /** r45 (FR-010): the files a judge on a model elsewhere may read, as absolute paths. */
+  judgeContextAllowlist?: ReadonlySet<string>;
   /** r60 (research.md R2): the part of the concept set this step is given, as text of at most `maxChars`. Asked for just before each request, so the words are never stored; bound by `unit.ts` to the versions the feature is pinned to. */
   background?: (maxChars: number, elsewhere: boolean) => Promise<{ text: string; leftOut: string[] } | undefined>;
   /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
@@ -736,6 +740,15 @@ export interface HealthApi {
    * optional port here documents for itself.
    */
   reportBrokenGuarantee(details: { condition: string; subject: string; headline: string; whyItMatters: string; evidence: unknown; directorAction: string | null }): void;
+}
+
+// ── the review port (r45 FR-010; implemented in packages/cli, which may read the code) ────────────────────────
+export interface ReviewMaterial { /** Relative to the workspace. */ files: string[]; /** What the judge is told: the feature, and those files. */ text: string }
+export interface ReviewApi {
+  /** The commit where a feature begins, or null when the workspace has none. */
+  start(workspace: string): Promise<string | null>;
+  /** What a judge of this feature may read. Never throws. */
+  materialFor(feature: string, workspace: string, from: string | null): Promise<ReviewMaterial>;
 }
 
 // ── the baseline port (r31, BROWN-2, research.md R2; implemented in packages/cli from packages/scan's own

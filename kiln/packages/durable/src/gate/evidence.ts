@@ -8,12 +8,8 @@
 // walk step already uses — a new `kiln.unit` of the gate's own judge role, triggered by a person's explicit
 // request instead of the walk's own automatic progression.
 //
-// Egress ("needing egress is a policy stop", BRIEF-6/HITL-3): structurally UNREACHABLE today, confirmed by
-// reading `cli/src/real-workers.ts`'s own comment — `loadConfigRoster` already runs `checkConfig`, whose
-// schema.ts refuses a non-loopback provider endpoint BEFORE `kiln owner` ever starts; there is no live
-// configuration in which a provider could reach this far and still require egress. Not implemented as a
-// check that could never trigger (no dead code) — documented here instead, same honest-scoping discipline
-// as T037's own finding (tasks.md).
+// Egress ("needing egress is a policy stop", BRIEF-6/HITL-3): a judge can run on a model elsewhere since r33 and r45. What it may
+// read is given with the unit (the `review` port), and the workers check every request against the factory's own egress rules.
 //
 // r27 (research.md R5 condition 3, OBS-5): Health's own side of "disallowed-egress" is already generic and
 // ready — `server/src/health/broken-guarantee.ts`'s `raiseBrokenGuarantee` already accepts this condition,
@@ -25,7 +21,7 @@ import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { refused, type CommandOutcome, type GateId, type JSON, type Key, type TaskId, type UnitResult } from "../types.ts";
 import { gateExists, type EvidenceDocData, type EvidenceGrant, type GateDocData, type MoveDocData } from "./documents.ts";
-import { pinnedFlowOfGate } from "./flow.ts";
+import { featureOfGateId, pinnedFlowOfGate } from "./flow.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
 
 /** A small, visible, policy-named bound (research.md R6: "no arbitrary ceiling... but a real, visible,
@@ -106,6 +102,10 @@ export async function requestEvidence(s: Services, gateId: GateId, key: Key, req
   const allowed = s.policy?.resolveModelFor(role) ?? null;
   if (model !== allowed) return refused("invalid-move", { detail: "model not allowed by policy" });
 
+  const feature = featureOfGateId(gateId);
+  // r45 (FR-020): a reached budget also holds a judgement that a person asks for; the walk itself waits in `tasks/row.ts`
+  if (feature && s.health?.shouldHold(feature)) return refused("invalid-move", { detail: "this feature is held just now, by a budget that is used up or a rule in health.yaml: `kiln needs` says which" });
+  const review = feature && s.review ? await s.review.materialFor(feature, workspace, (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.beganAt ?? null) : undefined;
   const outcome = await runCommand(
     s,
     key,
@@ -115,7 +115,7 @@ export async function requestEvidence(s: Services, gateId: GateId, key: Key, req
       const doc = await tx.doc<EvidenceDocData>("kiln.evidence", gateId, { grants: [] });
       if (doc.grants.length >= EVIDENCE_CAP_DEFAULT) throw new Refuse(refused("invalid-move", { detail: "budget cap reached" }));
       const requestedAt = s.now();
-      const unit = await tx.createTask("kiln.unit", { label: `more evidence: ${role}`, steps: 1, needsLane: true, model, workspace, role, inputs: [] } as unknown as JSON, { kind: "factory" });
+      const unit = await tx.createTask("kiln.unit", { label: `more evidence: ${role}`, steps: 1, needsLane: true, model, workspace, role, inputs: [], ...(feature ? { feature } : {}), ...(review ? { review } : {}) } as unknown as JSON, { kind: "factory" });
       const grant: EvidenceGrant = { requestId: key, requestedBy, requestedAt, cost: { model, estimatedUnits: 1 } };
       doc.grants.push(grant);
       await appendEvent(tx, { type: "gate.evidence-requested", subject: gateId, at: requestedAt, actor: requestedBy, cause: key, data: { requestId: key, model, estimatedUnits: 1 } });

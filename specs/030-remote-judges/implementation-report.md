@@ -73,3 +73,19 @@ This does not replace `quickstart.md`'s full 10-step manual walkthrough, but it 
 - **T034** (quickstart.md's full 10-step manual walkthrough) is still not followed step-by-step, but its core claims were independently verified for real against a live OpenRouter account (§4c) — closing most of the real-cloud-judge verification gap flagged earlier in this row. The budget-pause and served-model-mismatch conditions remain deliberately synthetic-only (§4c explains why a real trigger would prove less, not more).
 - **The test-runner concurrency artifact (§4a)** is not this row's to fix (it is a property of running multiple real-Ollama test files under `node --test`'s default parallelism), but is worth a second look given it could mask a real regression in a future row's own CI run if nobody knows to expect it.
 - Not yet done: pushing the branch, opening a PR, or closing r45 in `specs/ROADMAP.md`.
+
+## 7. Repaired on 2026-12-24
+
+r45 was closed with two parts that worked in tests and in nothing else. Both were found while r56 was specified.
+
+1. **A judge on a model elsewhere could read nothing (FR-010).** The check was there, and nobody worked out the list of files, so an absent list refused every read. No judge, here or elsewhere, was told which feature it judged or which files belong to it. Now `kiln/packages/cli/src/review-port.ts` works out the list when the step is made: the specification folder, what the feature changed since it was admitted, and the files that use a changed file. The judge is told that list; one elsewhere can read only that. It is not widened while the step runs, and a judge that a person asks for gets the same.
+2. **No budget ever stopped anything (FR-020, FR-021, and the factory and feature budgets of r33).** `kiln owner` never made the port that counts. Now it does. A budget pauses the work without a rule in `health.yaml`, is shown in Needs you, survives a restart, and lets go when a person raises it. The budget of a factory or a feature holds only that one.
+3. **Found on the way:** `kiln check config --apply`, `kiln factory set-profile`, the settings in the browser and settings given at admission wrote to the record beside the running factory, after which its next write could fail and it had to be started again. They now go through the factory.
+
+What stays open:
+
+- A judge gets the files as they are now, not the difference to what they were. Files that use a changed file are given whole, not only their interface.
+- The constitution, the charter and the design system are not on the list of FR-010, though the architecture and design critics are told to judge by them. Adding them is a person's decision.
+- While a budget is used up the whole feature waits, not only its judges. A budget is compared after each request, so one step can go over it.
+- KILN's own opinion (`kiln gate opinion`) is not held by a budget.
+- T016, T031 as above. T022: this repository has no `health.yaml`, so no budget for judges is set here.

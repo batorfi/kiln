@@ -14,7 +14,7 @@ import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import { applyConfigChange } from "../record/config-apply.ts";
+import { applyThrough } from "../record/config-apply.ts";
 
 // Equal means equal in EVERY field the record holds (r14: the note, the target and the admission decisions too) — compared as canonical JSON, so key order never matters.
 /** A move's identity for `repeat` / `key-conflict`: every field the record holds, with a note taken as its DIGEST — so a move whose feature was archived (its note text gone, its digest kept) still repeats. */
@@ -166,7 +166,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
           const prepared = prepareFactorySettings(s.configDir, s.factoryId, move.admit.factorySettings);
           if (!prepared.ok) throw new Error(`factorySettings committed on the move but failed to apply: ${prepared.detail}`);
           writeFactoryFile(s.configDir, s.factoryId, prepared.file);
-          const applied = await applyConfigChange(s.storeDir, s.configDir, move.decidedBy);
+          const applied = await applyThrough(s, move.decidedBy);
           if ("refused" in applied) throw new Error(`factorySettings committed on the move but "kiln check config --apply" refused it: ${applied.refused.map((r) => `${r.code}: ${r.detail}`).join("; ")}`);
         }
         return { status: "committed", record: plain(stored as MoveRecord) };
