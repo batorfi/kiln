@@ -133,8 +133,8 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 8: Designs
 
-- [ ] T035 `specs/042-knowledge-on-the-web/design/`: the states of R9 in the approved markup, in light and dark, wide and narrow: hits; a page with each flag; restricted; the question with its model before it is sent; waiting; no answer; unchecked; a citation removed; filing; findings with a page; empty; adding a document, before sending, under way, done and refused; editing, preview and a conflict; a check under way; maturity; taking back; learnings; sending a Feed item. Say whether the charter's regions of S8 change.
-- [ ] T036 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
+- [X] T035 `specs/042-knowledge-on-the-web/design/`: the states of R9 in the approved markup, in light and dark, wide and narrow: hits; a page with each flag; restricted; the question with its model before it is sent; waiting; no answer; unchecked; a citation removed; filing; findings with a page; empty; adding a document, before sending, under way, done and refused; editing, preview and a conflict; a check under way; maturity; taking back; learnings; sending a Feed item. Say whether the charter's regions of S8 change.
+- [X] T036 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
 
 ## Phase 9: The screen
 

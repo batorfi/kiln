@@ -1,6 +1,6 @@
 # r56 designs: Knowledge
 
-**Status**: draft, waits for a person (T036). No screen code before that. `./render.sh` draws the pictures again.
+**Status**: approved by human@batorfi on 2026-12-24, with the five decisions and charter 0.6.0 (T036). `./render.sh` draws the pictures again.
 
 | File | Shows | Story |
 |---|---|---|
@@ -23,7 +23,7 @@
 
 Dark: `3-page-dark`, `6-answer-dark`, `8-add-dark`. Small headings such as "When the name is taken" name a state for the reader of the drawing. They are not on the screen.
 
-## Decisions to approve
+## Decisions, approved
 
 1. **Four tabs**: Pages, Questions, Added, Upkeep. The approved sample had pages, page, answer and findings side by side on one screen; that has no room for the new features.
 2. **An answer that names no existing page cannot be filed.** The spec says only that it is shown as resting on nothing (FR-023).
@@ -33,7 +33,7 @@ Dark: `3-page-dark`, `6-answer-dark`, `8-add-dark`. Small headings such as "When
 
 ## The charter
 
-S8 and J10 would change, as version 0.6.0. S8.R1 to R5 stay, spread over the tabs. New: S8.R6 Added, S8.R7 Write, S8.R8 Upkeep (with R5 in it); J10.5 add a document, J10.6 write or correct a page, J10.7 look after the knowledge. The text is written only after approval.
+S8 and J10 changed, as version 0.6.0. S8.R1 to R5 stay, spread over the tabs. New: S8.R6 Added, S8.R7 Write, S8.R8 Upkeep (with R5 in it); J10.5 add a document, J10.6 write or correct a page, J10.7 look after the knowledge.
 
 ## Found while drawing
 

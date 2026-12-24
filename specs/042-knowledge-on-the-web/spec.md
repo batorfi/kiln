@@ -212,7 +212,7 @@ A Curator starts a check, sees what it found, marks a page validated and says wh
 - **FR-020**: Before a question is sent, the screen MUST say which model answers, where it runs and which knowledge it reads.
 - **FR-021**: Asking MUST go through the existing keeper, its lane, budget and policy. Work on features and gates MUST go first.
 - **FR-022**: KILN MUST check without a model that every cited page exists. A citation that fails MUST be removed and the person told.
-- **FR-023**: An answer with no valid citation MUST be shown as resting on nothing in the knowledge base.
+- **FR-023**: An answer with no valid citation MUST be shown as resting on nothing in the knowledge base, and MUST NOT be filed.
 - **FR-024**: An answer that KILN cannot read MUST be asked for once more. If that fails, its words MUST be shown as unchecked, and never lost.
 - **FR-025**: A question and its answer MUST be private to the person who asked until they file the answer. The record MAY say that a question was asked, by whom and what it cost, and MUST NOT contain its text or the pages. They MUST be able to delete it. Questions recorded before this row stay as they are.
 - **FR-026**: A restricted page MUST NOT be sent to a model outside the machine. When one was held back, the answer MUST say so, without its content.
@@ -242,7 +242,7 @@ A Curator starts a check, sees what it found, marks a page validated and says wh
 - **FR-061**: Before anything is sent or written the screen MUST say the name, the knowledge base, the model and where it runs, and MUST wait for a confirmation.
 - **FR-062**: It MUST be the same ingest as in the terminal, with the same rights, lane, budget and record. The original MUST be kept unchanged.
 - **FR-063**: Text that looks like it holds a secret MUST be refused, naming the line and not the secret.
-- **FR-064**: A person MUST be able to mark a document restricted. A restricted one MUST NOT be sent to a model outside the machine.
+- **FR-064**: A person MUST be able to mark a document restricted. A restricted one MUST NOT be sent to a model outside the machine. When no model may read it, the person MUST be able to keep it as a page, word for word.
 - **FR-065**: The person MUST see their ingests, running and finished, with the pages written or the reason of a failure, also after a restart.
 - **FR-066**: A Feed item that is sent to the knowledge base MUST arrive with its whole text, from the screen and from `kiln feed route`.
 
@@ -252,7 +252,7 @@ A Curator starts a check, sees what it found, marks a page validated and says wh
 - **FR-068**: Saving MUST commit that page only, under the person's name, and MUST be recorded and linted as an edit in an ordinary editor is.
 - **FR-069**: Saving MUST NOT overwrite a change that was made elsewhere since the page was opened.
 - **FR-070**: Concept pages, sources, the pages that KILN keeps itself (`index.md`, `log.md`, `AGENTS.md`), copies of the workshop's and the team's pages MUST NOT be changed here. The screen MUST say where they are.
-- **FR-071**: KILN MUST set the labels of a page. A person's own text MUST be labelled as theirs, and a page that a model wrote and a person changed MUST say both.
+- **FR-071**: KILN MUST set the labels of a page. A person's own text MUST be labelled as theirs, and a page that a model wrote and a person changed MUST say both. A validated page that is changed MUST become exploratory again.
 
 **Look after it (KNOW-3 to KNOW-6)**
 
