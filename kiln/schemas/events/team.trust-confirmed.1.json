@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:team.trust-confirmed/1",
+ "additionalProperties": false,
+ "properties": {
+  "deciders": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "keys": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "quorum": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "deciders",
+  "quorum",
+  "keys"
+ ],
+ "title": "team.trust-confirmed (version 1)",
+ "type": "object"
+}

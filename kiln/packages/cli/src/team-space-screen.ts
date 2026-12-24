@@ -12,10 +12,12 @@
 import { readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { hostname } from "node:os";
-import { isExpired as isClaimExpired, listClaims } from "#team/claims.ts";
+import { acceptedActs } from "#team/acts.ts";
+import { isExpired as isClaimExpired } from "#team/claims.ts";
 import { checkQuorum, defaultQuorum } from "#team/quorum.ts";
-import { isExpired as isRequestExpired, listRequests } from "#team/requests.ts";
-import { listMembers, listProposals, readProposal, readRoadmapHead, readRulesHead, type TeamRule } from "#team/repository.ts";
+import { isExpired as isRequestExpired } from "#team/requests.ts";
+import { listProposals, readProposal, type TeamRule } from "#team/repository.ts";
+import { decidersOf, readTrust } from "#team/trust.ts";
 import { WorkshopStore } from "#server/feed-store.ts";
 
 function ruleSentence(rule: TeamRule): string {
@@ -50,17 +52,22 @@ function thisWorkshopFactories(hostDir: string): string {
  * own factory registry — never a cross-workshop aggregation (no other workshop's own factories/host are
  * reachable from here at all, per this file's own header comment). */
 export function teamSpaceScreenData(repoPath: string, memberId: string, hostDir: string): unknown {
-  const roadmap = readRoadmapHead(repoPath);
-  const rules = readRulesHead(repoPath);
-  const members = listMembers(repoPath);
-  const claims = listClaims(repoPath).filter((c) => !c.releasedAt && !isClaimExpired(c, Date.now()));
-  const requests = listRequests(repoPath).filter((r) => !r.revokedAt && !isRequestExpired(r, Date.now()));
+  // r60 stage 3 (R23): what this workshop has accepted, never what the repository happens to say
+  const trust = readTrust(repoPath);
+  if (!trust) {
+    return { headerPills: [{ kind: "warning", glyph: "?", word: "Not confirmed: run kiln team trust" }], workshops: [], teamRoadmap: [], proposal: null, requestsNote: null, published: [], teamRulesNote: "nothing from the team space is used until its deciders are confirmed here", claims: [], defaultQuorum: 1 };
+  }
+  const { roadmap, rules } = trust;
+  const acts = acceptedActs(repoPath, trust);
+  const claims = acts.claims.filter((c) => !c.releasedAt && !isClaimExpired(c, Date.now()));
+  const requests = acts.requests.filter((r) => !r.revokedAt && !isRequestExpired(r, Date.now()));
 
   const headerPills = [
     existsSyncQuiet(repoPath) ? { kind: "ok", glyph: "✓", word: "Subscribed" } : { kind: "warning", glyph: "?", word: "Not yet subscribed" },
+    ...(trust.notUsed.length > 0 ? [{ kind: "warning", glyph: "!", word: `${trust.notUsed.length} not accepted: run kiln team subscribe` }] : []),
   ];
 
-  const workshops = [...members.keys()].map((id) => ({
+  const workshops = Object.keys(trust.members).map((id) => ({
     name: id,
     factories: id === memberId ? thisWorkshopFactories(hostDir) : "—",
     host: id === memberId ? hostname() : "—",
@@ -112,7 +119,7 @@ export function teamSpaceScreenData(repoPath: string, memberId: string, hostDir:
       glyph: c.kind === "exclusive" ? "ⓘ" : "–",
       word: c.kind === "exclusive" ? "Exclusive" : "Advisory",
     })),
-    defaultQuorum: defaultQuorum(roadmap.deciders.length),
+    defaultQuorum: defaultQuorum(decidersOf(trust).length),
   };
 }
 

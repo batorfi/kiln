@@ -1,10 +1,11 @@
 // `kiln note` (r34 T025, contracts/bench.md): a person's private notebook, from the command line. Capturing needs no running factory and asks nothing. Drafting takeaways needs one
 // (`--store`), and what goes to it is a session's identifier — the notes stay in the private store both read.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writePlainFile } from "#durable/plain-path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
-import { publishFiles } from "#team/git.ts";
+import { publish as publishToTeamSpace } from "#team/publish.ts";
 import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
@@ -250,10 +251,11 @@ function teamTier(desk: Desk): Tiers {
     publishToTeam: async (page, text) => {
       if (!existsSync(join(desk.teamSpace, ".git"))) return { refused: "not-a-member", detail: "this workshop is in no team space (kiln team join)" };
       const file = join("knowledge", page);
-      mkdirSync(dirname(join(desk.teamSpace, file)), { recursive: true });
-      writeFileSync(join(desk.teamSpace, file), text, "utf8");
-      const push = await publishFiles(desk.teamSpace, [file], `${desk.owner} promotes "${page}" to team knowledge`);
-      return push.status === "conflict" ? { refused: "conflict", detail: `the team space changed: run "kiln team subscribe", then confirm again (${push.detail})` } : { pages: [file], commit: null };
+      writePlainFile(desk.teamSpace, file, text);
+      const sent = await publishToTeamSpace(desk.teamSpace, `${desk.owner} promotes "${page}" to team knowledge`, { only: [file] });
+      if (sent.status === "inner-repository") return { refused: "inner-repository", detail: `${sent.folders.join(", ")} is a git repository of its own, so its pages cannot reach the team: "kiln team knowledge check" says what to do` };
+      if (sent.status === "conflict") return { refused: "conflict", detail: `the team space changed the same page: run "kiln team subscribe --keep mine" or "--keep theirs", then confirm again (${sent.detail})` };
+      return sent.status === "pushed" || sent.status === "nothing-pending" ? { pages: [file], commit: null } : { refused: sent.status, detail: "nothing was published" };
     },
   };
 }

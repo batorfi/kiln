@@ -118,6 +118,26 @@ offline work, history, review and conflict handling for free, and needs no serve
 promise. A team space **service** can sit in front of the same repository later, for live presence and faster updates;
 it adds speed, never authority. **Decided:** a git repository first.
 
+**What a workshop believes** (since r60). Every member can write to the repository, so it cannot vouch for itself. Each
+workshop keeps, on its own machine (`team-trust.json` beside its copy), what it has accepted: the members' keys, and the
+roadmap and rules in force.
+
+- **Once, a person confirms** the deciders, the quorum and the keys (`kiln team trust`), after comparing the short keys
+  with a teammate. Until then nothing of the team space is used. A workshop that joined before r60 does this once too.
+- **A change counts** only when the deciders of the state accepted so far agreed to exactly this text, on exactly that
+  state. Proposals made before r60 have to be made again.
+- **A key** that was accepted or agreed does not change; who needs a new one joins under a new name.
+- **Claims, requests and answers** count when the member they speak for signed them. After a member is revoked, nothing
+  new from them counts.
+- **What does not hold is not used**, and is named at every fetch until it is gone. `kiln team trust restore` puts the
+  agreed version back.
+- **Only ordinary files** are read or written, never through a link.
+- **Two who publish at once** both arrive. If both changed one file, a person says which version goes on
+  (`--keep mine` or `--keep theirs`); their own is saved beside the team space.
+
+Two limits. A workshop cannot tell that newer changes are held back by whoever runs the repository. And revoking a member
+does not take away their access to the repository: do that where it is hosted.
+
 **How workshops use it.** Each workshop **subscribes** — pulls the team space, verifies signatures, and turns what it finds
 into events in its own record (`team space.claim_seen`, `team space.request_received`, …). Each workshop **publishes** —
 writes signed files and pushes. Every publish and every pull is recorded on the workshop's side.

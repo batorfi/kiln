@@ -1,138 +1,143 @@
-// `packages/team/src/subscribe.ts` (r38, data-model.md §6, FR-020-022): pulls the team space and decides what
-// of it a workshop may trust — never a direct "git changed, so believe it" read. A `roadmap.md`/`rules.md`
-// change is trusted only when a matching, quorum-`effective` proposal backs its EXACT content (the proposal
-// and its votes, not the file's own bytes, are what a signature actually covers — data-model.md §5); a file
-// that changed with no such backing is a mismatch, named, never turned into a fact. Appends no event itself —
-// `durable` is not reachable from this package (`checks/boundaries.json`); the caller (`cli/src/team-
-// commands.ts`) turns this module's own plain findings into real committed events.
-import { existsSync, readFileSync } from "node:fs";
+// `packages/team/src/subscribe.ts` (r38, data-model.md §6, FR-020-022; r60 stage 3, R23): fetches the team space and decides what of it this workshop goes by. The start is what was accepted before
+// (`trust.ts`); a change counts only when the deciders of that state agreed to it, and several changes in one fetch are followed one after another. What does not follow is not used, and is named at every fetch until it is gone.
+// Appends no event itself: the caller (`cli/src/team-commands.ts`) does.
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { listClaims, verifyClaim, type Claim } from "./claims.ts";
-import { clone, pull } from "./git.ts";
-import { checkQuorum } from "./quorum.ts";
-import { contentDigest, listMembers, listProposals, readProposal, readRoadmapHead, readRulesHead } from "./repository.ts";
-import { listRequests, verifyRequest, type Request } from "./requests.ts";
+import { plainKind } from "#durable/plain-path.ts";
+import { acceptedActs } from "./acts.ts";
+import type { Claim } from "./claims.ts";
+import { bring, clone, linksIn, type Brought, type Keep } from "./git.ts";
+import { fingerprint } from "./keys.ts";
+import { checkQuorum, headAfter } from "./quorum.ts";
+import { contentDigest, listMembers, listProposals, readProposal, readRoadmapHead, readRulesHead, type Proposal, type RoadmapHead, type RulesHead } from "./repository.ts";
+import type { Request } from "./requests.ts";
+import { confirmed, isRevoked, needTrust, own, readTrust, writeTrust, type Trust } from "./trust.ts";
 
-export interface SubscribeResult {
-  firstSubscribe: boolean;
-  roadmapChanged: boolean;
-  rulesChanged: boolean;
-  /** Every member id present after this subscribe that was not present before — reported regardless of
-   * decider status (FR-012: a join request is recorded even though it grants nothing on its own). */
+export interface Found {
+  /** The agreed changes that were followed, in order. */
+  followed: { target: "roadmap" | "rules"; proposalId: string; contentDigest: string; signedBy: string[] }[];
+  /** Members seen for the first time; joining grants nothing by itself (FR-012). */
   newMembers: string[];
-  /** Member ids newly present in `roadmap.md`'s own `revoked` list (only meaningful when `roadmapChanged`,
-   * and only once that change itself verified — see `mismatches`). */
   newlyRevoked: string[];
-  /** A human-named fact that failed to verify — content changed with no quorum-`effective` proposal backing
-   * its exact digest. Never silently accepted as fact alongside a legitimate change (FR-021). */
+  /** What is not used, and why (FR-021). */
   mismatches: string[];
-  /** r39 (TEAM-4, research.md R1): claim files added/updated/removed since the last pull, each verified by
-   * its own `signedBy` member's known public key — never by quorum (a claim is one member's own act). A
-   * claim whose signature fails to verify is reported in `mismatches` instead, never accepted as fact. */
-  claimsChanged: { added: Claim[]; updated: Claim[]; removed: string[] };
-  /** r39 (TEAM-5, research.md R5): request/response files added since the last pull, verified the same way. */
-  requestsChanged: { added: Request[]; removed: string[] };
+  claimsChanged: { added: Claim[]; updated: Claim[] };
+  requestsAdded: Request[];
 }
+export type SubscribeResult =
+  /** Fetched, but nobody here has confirmed who decides in this team, so nothing is used yet. */
+  | { status: "unconfirmed"; saved?: string }
+  | { status: "conflict"; files: string[] }
+  | ({ status: "accepted"; saved?: string } & Found);
 
-function fileDigest(path: string): string | undefined {
-  return existsSync(path) ? contentDigest(readFileSync(path, "utf8")) : undefined;
-}
-
-/** Whether `newContent`'s own exact digest is backed by a proposal this repository's own quorum math already
- * confirms as `effective` — the one thing that makes a changed `roadmap.md`/`rules.md` trustworthy rather than
- * merely present (data-model.md §6). */
-function backedByQuorum(repoPath: string, newContent: unknown): boolean {
-  const digest = contentDigest(newContent);
-  for (const proposalId of listProposals(repoPath)) {
-    const proposal = readProposal(repoPath, proposalId);
-    if (proposal?.contentDigest !== digest) continue;
-    if (checkQuorum(repoPath, proposalId).status === "effective") return true;
-  }
-  return false;
-}
-
-/** Pulls `repoPath` (cloning fresh from `remote` on a genuine first subscribe — FR-022's own "recovers the
- * full current state as a coherent set of events, not a partial diff") and reports what changed, verified. */
-export async function subscribe(remote: string, repoPath: string): Promise<SubscribeResult> {
-  const firstSubscribe = !existsSync(repoPath);
-  const membersBefore = firstSubscribe ? new Set<string>() : new Set(listMembers(repoPath).keys());
-  const roadmapDigestBefore = firstSubscribe ? undefined : fileDigest(join(repoPath, "roadmap.md"));
-  const rulesDigestBefore = firstSubscribe ? undefined : fileDigest(join(repoPath, "rules.md"));
-  const revokedBefore = firstSubscribe ? new Set<string>() : new Set(readRoadmapHead(repoPath).revoked);
-  const claimsBefore = firstSubscribe ? new Map<string, Claim>() : new Map(listClaims(repoPath).map((c) => [c.claimId, c]));
-  const requestIdsBefore = firstSubscribe ? new Set<string>() : new Set(listRequests(repoPath).map((r) => r.requestId));
-
-  if (firstSubscribe) await clone(remote, repoPath);
-  else await pull(repoPath);
-
-  const membersAfter = listMembers(repoPath);
-  const newMembers = [...membersAfter.keys()].filter((id) => !membersBefore.has(id));
-
-  const mismatches: string[] = [];
-  let roadmapChanged = false;
-  let newlyRevoked: string[] = [];
-  const roadmapDigestAfter = fileDigest(join(repoPath, "roadmap.md"));
-  if (roadmapDigestAfter !== roadmapDigestBefore) {
-    const head = readRoadmapHead(repoPath);
-    if (firstSubscribe || backedByQuorum(repoPath, head)) {
-      roadmapChanged = true;
-      newlyRevoked = head.revoked.filter((id) => !revokedBefore.has(id));
-    } else {
-      mismatches.push("roadmap.md changed with no quorum-effective proposal backing its exact content");
+/** Follows the agreed changes from the accepted state on; changes `t`. */
+function follow(repoPath: string, t: Trust, mismatches: string[]): Found["followed"] {
+  const followed: Found["followed"] = [];
+  const ids = listProposals(repoPath);
+  const resultOf = (p: Proposal): string => contentDigest(headAfter(p));
+  // two changes agreed on the same state: the one that what is published now came from goes on
+  const leadsToPublished = (p: Proposal): boolean => {
+    let at: string | undefined = (() => { try { return (p.target === "roadmap" ? readRoadmapHead(repoPath) : readRulesHead(repoPath)).from; } catch { return undefined; } })();
+    for (const seen = new Set<string>(); at !== undefined && !seen.has(at); ) {
+      if (at === p.id) return true;
+      seen.add(at);
+      const base: string | undefined = readProposal(repoPath, at)?.base;
+      at = ids.find((id) => { const q = readProposal(repoPath, id); return q !== undefined && q.target === p.target && resultOf(q) === base; });
     }
-  }
-
-  let rulesChanged = false;
-  const rulesDigestAfter = fileDigest(join(repoPath, "rules.md"));
-  if (rulesDigestAfter !== rulesDigestBefore) {
-    const head = readRulesHead(repoPath);
-    if (firstSubscribe || backedByQuorum(repoPath, head)) rulesChanged = true;
-    else mismatches.push("rules.md changed with no quorum-effective proposal backing its exact content");
-  }
-
-  // r39 (TEAM-4, research.md R1): claims are verified by SIGNATURE, never by quorum — a claim is one
-  // member's own act, not a team-governance change. `firstSubscribe` trusts every claim already present (the
-  // SAME "recovers the full current state as a coherent set" discipline `roadmapChanged`/`rulesChanged`
-  // already apply above), still verifying each one's own signature rather than skipping verification outright.
-  const addedClaims: Claim[] = [];
-  const updatedClaims: Claim[] = [];
-  for (const claim of listClaims(repoPath)) {
-    const prior = claimsBefore.get(claim.claimId);
-    if (prior && prior.signature === claim.signature) continue; // unchanged
-    const signer = membersAfter.get(claim.signedBy);
-    if (!signer || !verifyClaim(claim, signer.publicKeyPem)) {
-      mismatches.push(`claim "${claim.claimId}" changed with a signature that does not verify against known member "${claim.signedBy}"`);
-      continue;
-    }
-    if (prior) updatedClaims.push(claim);
-    else addedClaims.push(claim);
-  }
-  const claimsAfterIds = new Set(listClaims(repoPath).map((c) => c.claimId));
-  const removedClaims = [...claimsBefore.keys()].filter((id) => !claimsAfterIds.has(id));
-
-  // r39 (TEAM-5, research.md R5): requests are verified by signature too, never by quorum.
-  const addedRequests: Request[] = [];
-  for (const request of listRequests(repoPath)) {
-    if (requestIdsBefore.has(request.requestId)) continue; // a revoke updates an existing file in place —
-    // reported only as a mismatch below if its own signature fails, never as "added" twice.
-    const signer = membersAfter.get(request.signedBy);
-    if (!signer || !verifyRequest(request, signer.publicKeyPem)) {
-      mismatches.push(`request "${request.requestId}" changed with a signature that does not verify against known member "${request.signedBy}"`);
-      continue;
-    }
-    addedRequests.push(request);
-  }
-  const requestsAfterIds = new Set(listRequests(repoPath).map((r) => r.requestId));
-  const removedRequests = [...requestIdsBefore].filter((id) => !requestsAfterIds.has(id));
-
-  return {
-    firstSubscribe,
-    roadmapChanged,
-    rulesChanged,
-    newMembers,
-    newlyRevoked,
-    mismatches,
-    claimsChanged: { added: addedClaims, updated: updatedClaims, removed: removedClaims },
-    requestsChanged: { added: addedRequests, removed: removedRequests },
+    return false;
   };
+  for (;;) {
+    const agreed = ids.flatMap((id) => { const o = checkQuorum(repoPath, id, Date.now, t); return o.status === "effective" ? [o] : []; });
+    const pick = (target: Proposal["target"]) => { const of = agreed.filter((o) => o.proposal.target === target); return of.length > 1 ? of.find((o) => leadsToPublished(o.proposal)) : of[0]; };
+    // the rules first: they were agreed by the deciders of now, whom a roadmap change may replace
+    const next = pick("rules") ?? pick("roadmap");
+    if (!next) {
+      if (agreed.length > 0) mismatches.push(`the deciders agreed to more than one change of the same state (${agreed.map((o) => o.proposal.id).join(", ")}): none of them is used until one is published, or a new one is agreed`);
+      return followed;
+    }
+    const p = next.proposal;
+    if (p.target === "roadmap") t.roadmap = headAfter<RoadmapHead>(p);
+    else t.rules = headAfter<RulesHead>(p);
+    followed.push({ target: p.target, proposalId: p.id, contentDigest: contentDigest(p.content), signedBy: next.signedBy });
+    settleKeys(repoPath, t);
+  }
+}
+/** A key the deciders agreed wins over one this workshop happened to see first, when the team space has it. */
+function settleKeys(repoPath: string, t: Trust): void {
+  const members = listMembers(repoPath);
+  for (const [id, agreed] of Object.entries(t.roadmap.keys ?? {})) {
+    const seen = own(t.members, id);
+    const there = members.get(id)?.publicKeyPem;
+    if ((!seen || fingerprint(seen) !== agreed) && there && fingerprint(there) === agreed) t.members[id] = there;
+  }
+}
+
+/** Looks at the working copy as it stands and moves the accepted state on. `me` is this workshop's own member: its own acts are no news. */
+export async function accept(repoPath: string, me: string): Promise<Found> {
+  const t = needTrust(repoPath);
+  const mismatches: string[] = [];
+  const newMembers: string[] = [];
+  const members = listMembers(repoPath);
+  const revokedBefore = t.roadmap.revoked;
+  for (const [id, m] of members) {
+    if (own(t.members, id) !== undefined) continue;
+    const alike = Object.keys(t.members).find((k) => k.toLowerCase() === id.toLowerCase());
+    if (!fingerprint(m.publicKeyPem)) mismatches.push(`the key of the new member "${id}" is no key`);
+    else if (alike) mismatches.push(`the new member "${id}" has the name of "${alike}" in other letters`);
+    else { t.members[id] = m.publicKeyPem; newMembers.push(id); }
+  }
+  const followed = follow(repoPath, t, mismatches);
+  settleKeys(repoPath, t);
+  for (const [id, key] of Object.entries(t.members)) {
+    const m = members.get(id);
+    const agreed = own(t.roadmap.keys, id);
+    if (agreed && agreed !== fingerprint(key)) mismatches.push(`the key of "${id}" is not the one the deciders agreed: nothing they sign counts`);
+    else if (!m) mismatches.push(`the member file of "${id}" is gone or cannot be read: the key accepted before stays in use`);
+    else if (fingerprint(m.publicKeyPem) !== fingerprint(key)) mismatches.push(`the key of "${id}" was exchanged in the team space: the one accepted before stays in use`);
+  }
+  for (const [file, read, inForce] of [["roadmap.md", readRoadmapHead, t.roadmap], ["rules.md", readRulesHead, t.rules]] as const) {
+    let same = false;
+    try { same = contentDigest(read(repoPath)) === contentDigest(inForce); } catch { /* it cannot be read, so it is not what was agreed */ }
+    if (!same) mismatches.push(`${file} is not what the deciders agreed: the last agreed one stays in use`);
+  }
+  if (plainKind(repoPath, "proposals") === "folder") for (const id of readdirSync(join(repoPath, "proposals"))) if (!readProposal(repoPath, id)) mismatches.push(`the proposal ${JSON.stringify(id)} cannot be read`);
+  for (const f of await linksIn(repoPath)) mismatches.push(`${JSON.stringify(f)} is a link: it is never followed`);
+
+  const acts = acceptedActs(repoPath, t);
+  const added = (act: string): boolean => own(t.acts, act) === undefined;
+  const changed = (act: string, signature: string): boolean => !added(act) && own(t.acts, act) !== signature;
+  const theirs = acts.claims.filter((c) => c.workshop !== me);
+  const found: Found = {
+    followed,
+    newMembers,
+    newlyRevoked: t.roadmap.revoked.filter((id) => !revokedBefore.includes(id)),
+    mismatches: [...mismatches, ...acts.refused],
+    claimsChanged: { added: theirs.filter((c) => added(`claim "${c.claimId}"`)), updated: theirs.filter((c) => changed(`claim "${c.claimId}"`, c.signature)) },
+    requestsAdded: acts.requests.filter((r) => r.from !== me && added(`request "${r.requestId}"`)),
+  };
+  writeTrust(repoPath, { ...t, acts: acts.signatures, notUsed: found.mismatches });
+  return found;
+}
+
+/** A person takes the state shown as `code` as the one to go by. */
+export function confirm(repoPath: string, code: string, by: string): Trust | { refused: string } {
+  const t = confirmed(repoPath, code, by);
+  if ("refused" in t) return t;
+  const acts = acceptedActs(repoPath, t);
+  const trust = { ...t, acts: acts.signatures, notUsed: acts.refused };
+  writeTrust(repoPath, trust);
+  return trust;
+}
+
+/** For a publication that had to fetch first (R24): why it must not go on, if so. */
+export const mayStillPublish = (repoPath: string, me: string): string | undefined => (isRevoked(needTrust(repoPath), me) ? `"${me}" was revoked by the team: nothing was published` : undefined);
+
+/** Fetches (the first time: clones) and accepts what holds. */
+export async function subscribe(remote: string, repoPath: string, me: string, keep?: Keep): Promise<SubscribeResult> {
+  if (!existsSync(repoPath)) await clone(remote, repoPath);
+  const brought: Brought = await bring(repoPath, keep);
+  if (brought.status === "conflict") return brought;
+  const saved = brought.saved ? { saved: brought.saved } : {};
+  if (!readTrust(repoPath)) return { status: "unconfirmed", ...saved };
+  return { status: "accepted", ...saved, ...(await accept(repoPath, me)) };
 }
