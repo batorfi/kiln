@@ -127,6 +127,13 @@ test("r18 FR-031/research R6: a planner's resolved tier is whatever tiers.yaml s
   }
 });
 
+test("a planner on this machine gets six minutes; a planner elsewhere, and any other role, keeps the time of its tier", () => {
+  const time = (role: string, here: boolean): number => bindConversationRole(role, roster, here).timeoutMs;
+  assert.equal(time("planner", true), 360_000);
+  assert.ok(time("planner", false) <= 180_000);
+  assert.equal(time("worker", true), time("worker", false));
+});
+
 test("r43 T043, T055: a researcher's reply, and a module's description, gets the time of the strongest tier, whatever tier the role is given", () => {
   const dir = mkdtempSync(join(tmpdir(), "k43r-"));
   try {

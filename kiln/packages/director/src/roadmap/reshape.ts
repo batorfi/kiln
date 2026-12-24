@@ -1,5 +1,6 @@
 // r60 T018 (FR-006, FR-033, research.md R6): changes to rows that somebody proposes and a person decides. A real planner can only answer in words, so it is asked for one JSON object, read as carefully as the first
 // roadmap's; what does not fit is refused whole. A proposal is a document with what it says; the events name it. Accepting one changes a row and makes a version. It admits nothing.
+import { objectIn } from "#contracts/object-in.ts";
 import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { Refuse } from "#durable/commands.ts";
 import { servesProblem } from "#durable/concept/coverage.ts";
@@ -34,11 +35,6 @@ export function reshapeInstruction(rows: Row[], features: ReadonlySet<string>, s
   ].join("\n\n");
 }
 
-/** The JSON object in a reply: alone, in a code fence, or with words around it. */
-function objectIn(text: string): Record<string, unknown> | null {
-  const [a, b] = [text.indexOf("{"), text.lastIndexOf("}")];
-  try { const v: unknown = JSON.parse(text.slice(a, b + 1)); return a !== -1 && typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null; } catch { return null; }
-}
 const said = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 export type Reshaped = { question: string } | { rows: NewProposal[] } | { wrong: string };
 export function readReshape(text: string, rows: Row[], features: ReadonlySet<string>, requirements: string[]): Reshaped {

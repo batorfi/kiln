@@ -15,6 +15,7 @@ import type { CommandApi } from "#durable/types.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
 import { charterTextAt } from "#director/roadmap/versions.ts";
 import { flags, need } from "./cli-flags.ts";
+import { codeOf, factoryHome } from "./factory-home.ts";
 import { actorOf } from "./framing-common.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
 
@@ -42,6 +43,7 @@ async function init(args: string[]): Promise<number> {
   if (!events.some((e) => e.type === "constitution.approved")) return fail("refused: approve the constitution first — the skeleton's conventions page is written against it", 1);
   const hasInterface = (brief.data as { hasInterface?: boolean }).hasInterface === true;
 
+  const repo = codeOf(f.store, f["config-dir"]);
   const flowPath = join(f["config-dir"], "flows", `${FOUNDATION_FLOW}.yaml`);
   const flowExisted = existsSync(flowPath);
   if (!flowExisted) {
@@ -52,7 +54,7 @@ async function init(args: string[]): Promise<number> {
   const writer = await openAdminWriter(f.store);
   let rowResult: unknown;
   try {
-    const outcome = await editRoadmapRow(writer as unknown as CommandApi, f.store, SKELETON_ROW, { short: SKELETON_SHORT, deps: [] }, actorOf(f.by), charterTextAt(dirname(f["config-dir"])));
+    const outcome = await editRoadmapRow(writer as unknown as CommandApi, f.store, SKELETON_ROW, { short: SKELETON_SHORT, deps: [] }, actorOf(f.by), charterTextAt(repo));
     if (outcome.status === "refused") return fail(`the skeleton row was refused: ${JSON.stringify(outcome)}`, 1);
     rowResult = outcome;
   } finally {
@@ -60,7 +62,7 @@ async function init(args: string[]): Promise<number> {
   }
 
   const walk = { flow: FOUNDATION_FLOW, facts: { paths: hasInterface ? ["web/app.tsx"] : [], labels: hasInterface ? ["ui"] : [], journeys: [] } };
-  const out = f.out ?? join(dirname(f["config-dir"]), ".specify", "drafts", "skeleton-walk.json");
+  const out = f.out ?? join(repo, ".specify", "drafts", "skeleton-walk.json");
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(walk, null, 2)}\n`, "utf8");
   console.log(`PASS foundation flow ${flowExisted ? "already present" : "written"} (${flowPath}); skeleton row ${SKELETON_ROW} added; walk input ${out}`);
@@ -76,7 +78,8 @@ async function verify(args: string[]): Promise<number> {
   const bad = need(f, ["store", "host-dir"]);
   if (bad) return fail(bad, 2);
   const feature = f.feature ?? SKELETON_ROW;
-  const ran = await makeCleanClonePort(f["host-dir"], f["factory-id"] ?? "default").run(feature);
+  const home = factoryHome(f.store);
+  const ran = await makeCleanClonePort(home?.configDir ?? f["host-dir"], home?.factoryId ?? f["factory-id"] ?? "default").run(feature);
   const writer = await openAdminWriter(f.store);
   let result: "pass" | "fail";
   try {

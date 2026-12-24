@@ -23,7 +23,9 @@ import { describeStanding, standingOf } from "#scan/claims-changed.ts";
 import { makeRealLabelsPort } from "./labels-port.ts";
 import { makeRealCharterPort } from "./charter-port.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
-import { realWikiPort } from "./wiki-port.ts";
+import { factoryHome } from "./factory-home.ts";
+import { whenFree } from "./when-free.ts";
+import { makeWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
 import { makeRealBaselinePort } from "./baseline-port.ts";
@@ -38,6 +40,7 @@ import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-cons
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
+import { ensureVault } from "#knowledge/vault.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
@@ -568,7 +571,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
-    real = createRealWorkers(f["config-dir"], { hostDir: f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, name: f["factory-id"] ?? "default" }); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
+    const home = factoryHome(f.store), factoryId = f["factory-id"] ?? home?.factoryId ?? "default"; // a factory that `kiln init` made says itself where everything is
+    real = createRealWorkers(f["config-dir"] ?? home?.configDir, { hostDir: f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, name: factoryId }); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     // r20 (DIR-6, research.md R9): built BEFORE `startOwner` and injected as the `needs` port, so the SAME
     // `model` instance `webRoutes` reads below is also what `kiln needs`/`kiln status` see over the channel —
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
@@ -581,20 +585,25 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // is the SAME fixed, host-dir-relative convention `team-commands.ts`'s own `teamSpacePath` uses.
     const teamConfig = readTeamConfig(real.configDir);
     const team = teamConfig ? makeRealTeamPort(join(hostDir, "team-space"), String(teamConfig.memberId)) : undefined;
-    // r31 (BROWN-2): the repository's own root is `configDir`'s own parent (`kiln.config/` lives at the repo
-    // root, the SAME convention `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already assumes).
-    const baseline = makeRealBaselinePort(dirname(real.configDir));
-    const pullRequest = makeRealPullRequestPort(hostDir, f["factory-id"] ?? "default");
-    const rebase = makeRealRebasePort(hostDir, f["factory-id"] ?? "default");
-    const codeOwners = makeRealCodeOwnersPort(dirname(real.configDir));
+    // r31 (BROWN-2): the product's code is the factory's own worktree; without one, the repository that `kiln.config/` is in. The registry that knows the worktree is beside the settings then, not in the host's folder.
+    const repo = home?.repo ?? dirname(real.configDir), vault = home?.vault ?? DEFAULT_FACTORY_VAULT_PATH, workshopVault = home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH;
+    const [treesIn, treeOf] = home ? [home.configDir, home.factoryId] : [hostDir, factoryId];
+    if (home) await ensureVault(home.vault); // setup may have had nothing to read into it
+    const baseline = makeRealBaselinePort(repo);
+    const pullRequest = makeRealPullRequestPort(treesIn, treeOf);
+    const rebase = makeRealRebasePort(treesIn, treeOf);
+    const codeOwners = makeRealCodeOwnersPort(repo);
     // r29 (research.md R4/R9): THIS factory's own charter/design system (never KILN's) and the clean-clone runner.
-    const charter = makeRealCharterPort(dirname(real.configDir));
-    const cleanClone = makeCleanClonePort(hostDir, f["factory-id"] ?? "default");
+    const charter = makeRealCharterPort(repo);
+    const cleanClone = makeCleanClonePort(treesIn, treeOf);
     // r34: the private sessions of whoever owns this workshop's bench.
     const lane = real.lane;
-    const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: dirname(real.configDir), factoryId: f["factory-id"] ?? "default" });
+    const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
-    owner = await startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId: f["factory-id"], roadmap: makeRealRoadmapPort(dirname(real.configDir), { vault: DEFAULT_FACTORY_VAULT_PATH, configDir: real.configDir }), wiki: realWikiPort, feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(DEFAULT_FACTORY_VAULT_PATH, dirname(real.configDir)), concepts: makeConceptsPort(DEFAULT_FACTORY_VAULT_PATH, async (page) => describeStanding(await standingOf(page, dirname(real.configDir)))) });
+    owner = await whenFree(() => startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: makeNeedsApi(model, hostDir), policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+      waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
+      waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
+    });
     // r19 T007: the web front door runs INSIDE this process (research R1) — the same Factory the Unix channel
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
@@ -608,20 +617,20 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // `resolveModel` is a thunk, not a frozen string, so a live `tiers.yaml` edit reaches the very next
     // delivery — the SAME lazy-resolution precedent `durable/src/factory.ts`'s own `wikiIngest` wiring uses.
     const resolveKeeperModel = () => real.policy.resolveModelFor("keeper");
-    owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, DEFAULT_FACTORY_VAULT_PATH, resolveKeeperModel));
-    owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, DEFAULT_FACTORY_VAULT_PATH, resolveKeeperModel));
+    owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo));
+    owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
     // point, no new walk-engine hook.
-    owner.factory.backbone.register(makeWorkshopPinConsumer(DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH));
+    owner.factory.backbone.register(makeWorkshopPinConsumer(vault, workshopVault));
     // r39 (TEAM-7, T041, FR-041): the SAME pin, one tier up — `knowledge/` into the factory vault's own
     // `team/` subdirectory — registered ONLY when this workshop has actually joined a team space (`teamConfig`
     // already read above for the team port itself); guarded so a solo workshop with no team space never gets
     // a stray `team/` directory scaffolded into its own vault.
-    if (teamConfig) owner.factory.backbone.register(makeTeamPinConsumer(DEFAULT_FACTORY_VAULT_PATH, join(hostDir, "team-space", "knowledge")));
+    if (teamConfig) owner.factory.backbone.register(makeTeamPinConsumer(vault, join(hostDir, "team-space", "knowledge")));
     // r24 T032 (research.md R8): the reference page — NO kiln.unit task, NO model call, generated straight
     // from the code at the Merge gate's own gate.settled.
-    owner.factory.backbone.register(makeReferenceConsumer(f.store, DEFAULT_FACTORY_VAULT_PATH));
+    owner.factory.backbone.register(makeReferenceConsumer(f.store, vault, repo));
     owner.factory.backbone.register(privateBench.merged); // r60 T046: what was built beside what the concept says, afterwards and in the background
     // `register` starts the catch-up loop in the background and returns at once — waited out here so the
     // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.

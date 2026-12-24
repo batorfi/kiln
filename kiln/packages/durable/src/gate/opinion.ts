@@ -18,7 +18,7 @@ export interface PlannerOpinion {
   askedAt: number;
 }
 
-const WAIT_MS = 180_000; // the SAME bound gate/evidence.ts uses — a real conversation's own generous timeout, duplicated (durable cannot import workers' TIER_TIMEOUTS).
+const WAIT_MS = 360_000; // as long as a planner on this machine may take: `LOCAL_PLANNER_MS` in workers/config-roster.ts, duplicated (durable cannot import workers).
 
 async function awaitResult(s: Services, unit: TaskId, waitMs: number): Promise<string[] | null> {
   const deadline = Date.now() + waitMs;

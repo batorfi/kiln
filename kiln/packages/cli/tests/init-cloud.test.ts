@@ -45,7 +45,7 @@ test("setup with a cloud judge ends with a first roadmap and a knowledge base, a
     for (const until = Date.now() + 180_000; ; await new Promise((res) => setTimeout(res, 1000))) {
       const events = await withReader(made.storePath, (reader) => collect(readRecord(fromReader(reader))));
       if (events.some((e) => e.type === "wiki.ingest-completed")) break;
-      assert.ok(Date.now() < until, `the README never reached the knowledge base: ${events.filter((e) => /wiki|unit\.failed/.test(e.type)).map((e) => JSON.stringify(e.data)).join("\n")}`);
+      assert.ok(Date.now() < until, `the README never reached the knowledge base: ${events.filter((e) => /wiki|unit\.failed/.test(e.type)).map((e) => JSON.stringify(e.data)).join("\n")}\n${readFileSync(join(made.storePath, "..", "knowledge-ingest.log"), "utf8")}`);
     }
     assert.match(readFileSync(join(made.wikiPath, "index.md"), "utf8"), /\S/);
   } finally { w.end(); }
