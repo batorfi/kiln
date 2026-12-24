@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft, for review. Three questions are open, each with a suggested answer
+**Status**: Draft; the three questions are answered
 
 **Input**: Roadmap row r35 — "The bench, part 2 — spikes in throwaway worktrees with spike reports, propose as feature, the candidate list with evidence and readiness at the Roadmap gate, bench work shared in a team, and the Bench screen in the browser (S17: notebook, research, spikes and candidates together)". PRD requirements BENCH-5, 6, 8, 9, 10, 11 and 12. Proven when a spike's report becomes evidence on a candidate shown at the Roadmap gate, and spike code never merges. Concept: `docs/concepts/the-bench.md` §5, §7, §8 and §9. Depends on r34, which is done. r54 and the release r32 depend on this row.
 
@@ -19,20 +19,11 @@
 
 ## Clarifications
 
-Open, with a suggested answer. The requirements are written as if the suggestions were accepted.
+### Session 2026-12-24
 
-- **Q1: What may an agent run in a spike?** Commands run with the person's own rights on their machine. KILN has no sandbox.
-  - A (suggested): every command waits for the person's yes. A yes can cover the same command, word for word, for the rest of that spike.
-  - B: the person names commands at the start that run without asking; all others wait.
-  - C: agents only write code, and the person runs everything.
-- **Q2: When is a candidate *ready*?** Readiness is information and never decides.
-  - A (suggested): at least one piece of its evidence is measured in a spike or validated, and no assumption on it is marked unproven.
-  - B: as A, but unproven assumptions are only listed and do not count.
-  - C: a person sets it by hand.
-- **Q3: How much of the team part belongs in this row?**
-  - A (suggested): saying who is researching what, sharing results, proposing a candidate to the team roadmap, and handing on a spike. Handing on pushes the spike's branch to the team's repository, after the person confirms it.
-  - B: as A without handing on a spike. No spike code ever leaves the machine.
-  - C: nothing for teams yet. BENCH-9 stays open.
+- Q: What may an agent run in a spike? → A: Every command waits for the person's yes. A yes can cover the same command, word for word, for the rest of that spike (FR-007). Commands run with the person's own rights, and KILN has no sandbox (FR-008).
+- Q: When is a candidate *ready*? → A: When at least one piece of its evidence is measured in a spike or validated, and no assumption on it is marked unproven. It is information and never decides (FR-043).
+- Q: How much of the team part belongs in this row? → A: All of it: saying who is researching what, sharing results, proposing a candidate to the team roadmap, and handing on a spike. Handing on pushes the spike's branch to the team's repository, after its owner confirms (FR-070 to FR-073).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -193,7 +184,7 @@ Before starting a comparison, an engineer tells the team that they are on it. Wh
 - **FR-004**: The person MUST be able to work in the worktree with their own tools, alone or beside an agent.
 - **FR-005**: Agent work MUST name its model and where it runs before the first step, take the lane like research (r34 FR-036), be steerable and stoppable, and count into the person's caps on time and spend.
 - **FR-006**: An agent MUST be able to change files only inside the spike's worktree, never its git data.
-- **FR-007**: A command from an agent MUST wait for the person's yes, shown in full with its folder. A yes MAY cover the same command, word for word, for the rest of that spike. *(Q1)*
+- **FR-007**: A command from an agent MUST wait for the person's yes, shown in full with its folder. A yes MAY cover the same command, word for word, for the rest of that spike.
 - **FR-008**: Before the first command, KILN MUST say plainly that commands run with the person's rights and without a sandbox. A command MUST NOT be given KILN's own keys for providers.
 - **FR-009**: Every command MUST have a limit on time and output, and stopping it MUST end everything it started, as far as the system allows.
 - **FR-010**: At the end of the time box no new agent step or command MUST start until the person decides. Doing nothing MUST change nothing.
@@ -219,7 +210,7 @@ Before starting a comparison, an engineer tells the team that they are on it. Wh
 - **FR-040**: Each factory MUST have one list of candidates without an order. A candidate MUST have a name, one sentence, its assumptions, its evidence, where it came from and its state.
 - **FR-041**: A candidate MUST be possible from a note, a research draft, a report, or by itself. Its proposer MUST confirm the exact words that others will see.
 - **FR-042**: Only promoted or shared material MUST count as evidence.
-- **FR-043**: Readiness MUST be worked out from the evidence by a fixed rule, shown with its reason, and never by a model: *unknown* without evidence, *ready* with measured or validated evidence and no unproven assumption, otherwise *thin*. *(Q2)*
+- **FR-043**: Readiness MUST be worked out from the evidence by a fixed rule, shown with its reason, and never by a model: *unknown* without evidence, *ready* with measured or validated evidence and no unproven assumption, otherwise *thin*.
 - **FR-044**: Those who decide for the factory and Curators MUST be able to edit, merge and close. Closing MUST need a reason and keep the candidate.
 - **FR-045**: Time and cost of research and spikes MUST be shown per candidate, as totals without names, for work that its owner linked to it.
 - **FR-046**: Accepting a row MUST remain the only way to the roadmap. *Propose as a feature* MUST make a proposal that waits there (as in r60).
@@ -244,7 +235,7 @@ Before starting a comparison, an engineer tells the team that they are on it. Wh
 - **FR-065**: Bench work MUST be linkable to a gate, and MUST appear in its brief only once promoted.
 - **FR-066**: Focus MUST hold back everything except judged gates and policy stops, for one person, and MUST show afterwards what was held back.
 
-**In a team (BENCH-9)** *(Q3)*
+**In a team (BENCH-9)**
 
 - **FR-070**: Research claims MUST be advisory, made by choice, and show only the words their owner confirmed.
 - **FR-071**: Sharing MUST show exactly what leaves before it leaves, and MUST follow the team's rules on restricted material and secrets.

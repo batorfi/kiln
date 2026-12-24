@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No open clarifications remain
+- [x] No open clarifications remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Q1 to Q3 wait for a person. The text follows the suggested answers.
+- Three questions were answered on 2026-12-24, as suggested.
 - Branches, worktrees, commits and pull requests are named because the PRD and the row name them.
 - SC-011 needs a person.
