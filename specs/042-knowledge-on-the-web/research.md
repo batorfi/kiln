@@ -10,13 +10,16 @@ It concerns every step that reads the knowledge base with `read-file`: ingest, a
 
 **Private research** has a reader of its own. By its code it hands over a restricted page and only marks it afterwards. The worker did not hold such text back in the trial either; the reader itself was not part of it. The plan a person confirms does say that everything that is read goes to the model, but not that restricted pages are among it.
 
-**Decision**: the worker asks a port, `leaving`, before a request goes to a model that is not on this machine. In a step that works in a knowledge base:
+**Built on 2026-12-24** on the branch `fix-restricted-pages`, wider than first planned: concept pages as background, sessions and opinions about a concept, comparisons, the explorer and the scan had the same gap.
+
+**Decision**: the worker checks before a request goes to a model that is not on this machine. The rule stands in `record`, which the worker may import, so there is no port that a caller could forget to hand in. For a file in a knowledge base:
 
 - `read-file` of a restricted page answers *withheld*, with no part of it. A page counts as restricted when it, or a page it cites, is marked (`pageIsRestricted`, as for promotions).
 - a raw source that a restricted page cites is withheld too: the page was made from it.
 - lines of `index.md` and `log.md` that name a restricted page are left out, because the index holds a sentence about each page.
 - what earlier rounds had read is checked again, so that a change of model during a step leaks nothing.
 - an ingest of restricted material is not begun with such a model. KILN says that a local keeper is needed. For a promotion, KILN writes the page itself, as it does when a keeper names none.
+- such a model cannot write over a restricted page, and index lines it was not shown are kept.
 - private research gets the same through its reader, and its plan says so.
 
 When it cannot be told whether a page is restricted (unreadable front matter), it is withheld.

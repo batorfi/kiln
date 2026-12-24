@@ -70,6 +70,6 @@ restricted: true            # only when a cited page is
 <answer, with [[links]] to the cited pages>
 ```
 
-## Port `leaving`
+## What stays on this machine
 
-`mayLeave(workspace, path) → { yes } | { no: reason }` and `cleaned(workspace, path, text) → text`. Asked only when the model is not on this machine. Absent port and a knowledge base as workspace: nothing leaves.
+`restrictedIn(vault) → { paths, names }` in `record/src/config/restricted.ts`, read from the files each time. Flags (R5) and the reader of a question (R3) use it, so a page has one judgement.

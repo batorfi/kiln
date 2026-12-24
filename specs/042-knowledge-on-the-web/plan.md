@@ -65,9 +65,8 @@ specs/042-knowledge-on-the-web/
 └── tasks.md                               # next step
 
 kiln/packages/
-├── durable/src/types.ts                   # port: what may leave this machine
-├── workers/src/conversation.ts            # asks that port before a request leaves
-├── knowledge/src/leaving.ts               # NEW: which pages, sources and index lines are restricted
+├── record/src/config/restricted.ts        # DONE: which pages, sources and index lines are restricted
+├── workers/src/conversation.ts            # DONE: asks it before a request leaves
 ├── knowledge/src/flags.ts                 # NEW: one judgement about a page
 ├── knowledge/src/find.ts                  # NEW: list and search
 ├── bench/src/knowledge/{reader,question}.ts   # NEW: pages for the keeper; the session, its checks
