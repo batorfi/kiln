@@ -10,8 +10,8 @@
 // handler can call it directly (`durable` imports `record`; `cli` imports `durable` — the reverse direction
 // does not exist) — `kiln check config --apply` (`cli/src/config-commands.ts`) and a factory's own admission
 // now both call this ONE function, never two independently-drifting ways to write a config change.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { checkConfig, walkAllFiles } from "#record/config/check.ts";
 import { digestOf } from "#record/config/blob.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
@@ -20,6 +20,8 @@ import { appendEvent } from "./append.ts";
 import { writeConfigBlob } from "./config-blob.ts";
 import { latestConfigEventsByFile } from "./config-events.ts";
 import { openAdminWriter, type AdminWriter } from "../admin.ts";
+import { runCommand } from "../commands.ts";
+import type { Services } from "../services.ts";
 
 /** The role whose `agents/<role>.md` is `file` — `undefined` for any other path (tiers.yaml, providers/*.yaml, models.yaml, factories/*.yaml). */
 function roleForFile(parsed: ParsedConfig, file: string): { name: string; roleFile: ReturnType<ParsedConfig["roles"]["get"]> } | undefined {
@@ -153,3 +155,8 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
   }
   return { applied };
 }
+
+/** The same, from inside a running factory, with its own writer. */
+export const applyThrough = (s: Services, by: string): Promise<ApplyResult | ApplyRefusal> =>
+  applyConfigChange(s.storeDir, s.configDir, by, undefined, { run: (key, kind, request, effect, actor) => runCommand(s, key, kind, request, effect, actor) });
+export const treeAt = (dir: string): string => { try { return realpathSync.native(dir); } catch { return resolve(dir); } };

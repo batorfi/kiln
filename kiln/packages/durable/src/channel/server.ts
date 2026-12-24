@@ -87,7 +87,7 @@ export interface ChannelHandlers {
   /** r43: present only for an explore space. */
   space?: SpacePort;
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
-  configApply(by: string): Promise<ApplyResult | ApplyRefusal>;
+  configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -155,7 +155,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "feed.sort-pending": return send({ id: req.id, ok: true, result: await handlers.feedSortPending(req.model, req.workspace) });
           case "feed.gate-evidence": return send({ id: req.id, ok: true, result: await handlers.feedGateEvidence(req.gateId, req.key, req.itemId, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
-          case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by) });
+          case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by, req.dir) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
           case "bench.compare": return send({ id: req.id, ok: true, result: typeof req.feature === "string" && handlers.bench.compare ? await handlers.bench.compare(req.feature) : { refused: "invalid-move", detail: "this factory cannot compare a feature with the concept" } });
           case "bench.start": return send({ id: req.id, ok: true, result: await handlers.bench.start(req.sessionId) });

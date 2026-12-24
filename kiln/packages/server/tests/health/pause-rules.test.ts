@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
-import { createHealthApi, EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
+import { type Limits, createHealthApi, EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 
 function withHost<T>(run: (hostDir: string, store: WorkshopStore) => T): T {
@@ -205,4 +205,53 @@ test("reportModelFallback commits a model.fallback-shaped log line, raising no s
     const api = createHealthApi(hostDir, store, []);
     api.reportModelFallback!({ role: "worker", fromTier: "standard", toTier: "cheap", fromModel: "gemma4:12b", toModel: "gemma4:4b", reason: "unreachable" });
     assert.equal(store.listSignals().length, 0);
+  }));
+
+// ── limits read while the factory runs (2026-12-24: until then nothing in `kiln owner` made this port, and a limit stopped nothing) ──
+const live = (hostDir: string, store: WorkshopStore, limits: Limits, factory = "billing", rules: PauseRule[] = []) =>
+  createHealthApi(hostDir, store, [], () => {}, undefined, undefined, { factory, limits: () => limits, rules: () => rules, isJudge: (role) => role === "code-reviewer" });
+const judge = (costUsd: number, over = {}) => record({ role: "code-reviewer", locality: "remote", provider: "openrouter", costUsd, ...over });
+const spend = (api: ReturnType<typeof live>, r: ReturnType<typeof record>) => { api.recordModelRequest!(r); if (r.locality === "remote") api.reportRemoteJudgeRequest!({ role: r.role, requestedModel: r.requestedModel, servedModel: r.servedModel, provider: r.provider, cost: r.costUsd, mismatch: false }); };
+
+test("a reached budget for judges pauses without a rule, counts each cost once, and a restart does not begin again at nothing", () =>
+  withHost((hostDir, store) => {
+    const l: Limits = { judgesUsd: 0.1 }, a = live(hostDir, store, l);
+    spend(a, judge(0.06));
+    assert.equal(a.shouldHold("r61"), null, "0.06 of 0.1: counted twice it would be over");
+    const b = live(hostDir, store, l); // a restart
+    spend(b, judge(0.06));
+    assert.equal(b.shouldHold("r61"), "pause");
+    assert.equal(live(hostDir, store, l).shouldHold("r61"), "pause", "nor does a restart let it go");
+  }));
+
+test("raising a limit lets the work go on, and settles what was said about it", () =>
+  withHost((hostDir, store) => {
+    const l: Limits = { judgesUsd: 0.1 }, a = live(hostDir, store, l);
+    spend(a, judge(0.2)); assert.equal(a.shouldHold("r61"), "pause");
+    l.judgesUsd = 1;
+    assert.equal(a.shouldHold("r61"), null); assert.deepEqual(store.listSignals(), []);
+  }));
+
+test("the judges' budget is one for the whole workshop, and other work on a model elsewhere does not count to it", () =>
+  withHost((hostDir, store) => {
+    const l: Limits = { judgesUsd: 0.1 }, a = live(hostDir, store, l), b = live(hostDir, store, l, "shop");
+    spend(a, judge(5, { role: "researcher" })); assert.equal(a.shouldHold("r61"), null);
+    spend(b, judge(0.06, { factory: "shop" })); spend(a, judge(0.06));
+    assert.equal(a.shouldHold("r61"), "pause"); assert.equal(b.shouldHold("other"), "pause");
+  }));
+
+test("the budget of a factory holds that factory only, and the budget of a feature that feature only", () =>
+  withHost((hostDir, store) => {
+    const a = live(hostDir, store, { factoryUsd: 1, rows: { r61: 0.1 } }), b = live(hostDir, store, { factoryUsd: 1, rows: { r61: 0.1 } }, "shop");
+    spend(a, record({ costUsd: 0.2 }));
+    assert.equal(a.shouldHold("r61"), "pause"); assert.equal(a.shouldHold("r62"), null); assert.equal(b.shouldHold("r62"), null);
+    spend(a, record({ row: "r62", costUsd: 1 }));
+    assert.equal(a.shouldHold("r62"), "pause"); assert.equal(b.shouldHold("r62"), null);
+    assert.equal(a.shouldHold("r62"), "pause", "nor does the look of another factory settle it");
+  }));
+
+test("a rule that a person wrote for a budget goes before KILN's own", () =>
+  withHost((hostDir, store) => {
+    const a = live(hostDir, store, { judgesUsd: 0.1 }, "billing", [{ name: "mine", when: REMOTE_JUDGE_BUDGET_CONDITION_KEY, action: "hold" }]);
+    spend(a, judge(0.2)); assert.equal(a.shouldHold("r61"), "hold");
   }));

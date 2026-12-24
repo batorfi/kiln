@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRealWorkers, onlyHere, ProviderMissingError } from "../src/real-workers.ts";
+import { createRealWorkers, limitsIn, onlyHere, ProviderMissingError } from "../src/real-workers.ts";
 import { ConfigDirectoryMissingError, ConfigInvalidError } from "#workers/config-roster.ts";
 
 const validFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
@@ -100,4 +100,25 @@ test("this repository's keeper runs on the workers' model, a role without a tier
   try {
     assert.deepEqual(["keeper", "wiki-lint", "planner", "code-reviewer", "worker"].map((r) => real.policy.resolveModelFor(r)), ["gemini-4-neon", "claude-opus-5.6", "claude-opus-5.6", "claude-opus-5.6", null]);
   } finally { real.close(); }
+});
+
+test("with a host folder the costs are recorded and a budget from the configuration pauses the work; an explore space and a call without a folder have no such port", () => {
+  withScratch(undefined, (dir) => {
+    writeFileSync(join(dir, "health.yaml"), "remote_judge_budget_usd: 0.1\n");
+    const hostDir = join(dir, "..", "host"), real = createRealWorkers(dir, { hostDir, name: "billing" }), space = createRealWorkers(dir, { hostDir, name: "space", givesWay: true }), bare = createRealWorkers(dir);
+    try {
+      assert.equal(space.health, undefined); assert.equal(bare.health, undefined); assert.deepEqual(bare.pauseRules(), []);
+      assert.deepEqual(real.pauseRules().map((r) => [r.when, r.action]), [["remote-judge-budget-reached", "pause"]]);
+      const cost = 0.2, r = { role: "code-reviewer", requestedModel: "m", servedModel: "m", provider: "p", mismatch: false };
+      real.health!.recordModelRequest!({ ...r, locality: "remote", factory: "billing", row: "x", tokens: { input: 1, output: 1 }, costUsd: cost } as never);
+      real.health!.reportRemoteJudgeRequest!({ ...r, cost } as never);
+      assert.equal(real.health!.shouldHold("x"), "pause");
+      assert.match(readFileSync(join(hostDir, "events.jsonl"), "utf8"), /model\.request-settled/);
+    } finally { real.close(); space.close(); }
+  });
+});
+
+test("a factory without a budget of its own has the workshop's", () => {
+  const c = (own?: unknown) => ({ factories: new Map(own ? [["f", { budget: own }]] : []), policies: { budgets: { factory_usd: 5 } }, health: undefined }) as never;
+  assert.equal(limitsIn(c(), "f").factoryUsd, 5); assert.equal(limitsIn(c({ factory_usd: 2, rows: { a: 1 } }), "f").factoryUsd, 2); assert.deepEqual(limitsIn(c({ rows: { a: 1 } }), "f").rows, { a: 1 });
 });

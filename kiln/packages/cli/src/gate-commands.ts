@@ -26,6 +26,7 @@ import { makeRealCharterPort } from "./charter-port.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { factoryHome, vaultOf } from "./factory-home.ts";
 import { whenFree } from "./when-free.ts";
+import { reviewPort } from "./review-port.ts";
 import { makeWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
@@ -53,7 +54,6 @@ import { findSecretLike } from "#record/config/secrets.ts";
 import { WorkshopStore, captureItem, writeRawContent } from "#server/feed-store.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
-import { applyConfigChange } from "#durable/record/config-apply.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
 import { peopleScreenData } from "./people-screen.ts";
 import { teamSpaceScreenData } from "./team-space-screen.ts";
@@ -117,11 +117,11 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
  * "one seam, not two"). `factoryId` is always THIS running process's own factory (`factory.factoryId`), never
  * a client-supplied value — `kiln owner` is single-factory per process, so there is no other factory a web
  * request against THIS front door could legitimately name. */
-async function applyFactoryPatch(configDir: string, storeDir: string, factoryId: string, patch: FactorySettingsPatch): Promise<{ status: number; body: unknown }> {
-  const prepared = prepareFactorySettings(configDir, factoryId, patch);
+async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch): Promise<{ status: number; body: unknown }> {
+  const { configDir, factoryId } = factory, prepared = prepareFactorySettings(configDir, factoryId, patch);
   if (!prepared.ok) return { status: 400, body: { error: "refused", detail: prepared.detail } };
   writeFactoryFile(configDir, factoryId, prepared.file);
-  const result = await applyConfigChange(storeDir, configDir, WEB_OPERATOR);
+  const result = await factory.configApply(WEB_OPERATOR);
   if ("refused" in result) return { status: 400, body: { error: "refused", detail: result.refused } };
   return { status: 200, body: { applied: result.applied } };
 }
@@ -516,7 +516,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { profile?: unknown };
-        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { profile: b.profile });
+        const result = await applyFactoryPatch(factory, { profile: b.profile });
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -527,7 +527,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { egress?: unknown };
-        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { egress: b.egress });
+        const result = await applyFactoryPatch(factory, { egress: b.egress });
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -538,7 +538,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { budget?: unknown };
-        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { budget: b.budget });
+        const result = await applyFactoryPatch(factory, { budget: b.budget });
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -552,7 +552,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { tierOverrides?: unknown };
-        const result = await applyFactoryPatch(configDir, storeDir, factory.factoryId, { tierOverrides: b.tierOverrides });
+        const result = await applyFactoryPatch(factory, { tierOverrides: b.tierOverrides });
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -577,7 +577,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
     // unit never calls into either (notes.md, found at T004).
     const home = factoryHome(f.store), factoryId = f["factory-id"] ?? home?.factoryId ?? "default"; // a factory that `kiln init` made says itself where everything is
-    real = createRealWorkers(f["config-dir"] ?? home?.configDir, { hostDir: f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, name: factoryId }); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
+    real = createRealWorkers(f["config-dir"] ?? home?.configDir, { hostDir: f["host-dir"] ?? DEFAULT_HOST_STORE_PATH, name: factoryId, log: console.log }); // undefined when --config-dir is absent — falls through to the repository's own kiln.config/ (real-workers.ts's own default)
     // r20 (DIR-6, research.md R9): built BEFORE `startOwner` and injected as the `needs` port, so the SAME
     // `model` instance `webRoutes` reads below is also what `kiln needs`/`kiln status` see over the channel —
     // never two independently-folded copies. Empty until the read-model consumer below is registered and
@@ -606,7 +606,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
-    owner = await whenFree(() => startOwner({ bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });

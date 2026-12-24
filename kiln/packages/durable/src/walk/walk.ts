@@ -22,6 +22,7 @@ import type { NextState, RunningTask, Runtime } from "../store.ts";
 import type { Admit, JSON, RoadmapRowDocData, TaskId, UnitResult, WorktreeHead } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
 import { proposeFlow } from "./flow-proposal.ts";
+import { isJudge } from "#contracts/roles.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
 import { applyFeatureReject, applyMove, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
@@ -165,6 +166,7 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   // r60 T005 (FR-001): the concept set as it was when the person decided. Read before the commit: a version approved since is left out by its time.
   const decidedAt = (await s.store.snapshot<MoveDocData>("kiln.move", adm.gateId))?.record?.decidedAt ?? s.now();
   const concepts = await pinFor((name, key) => s.store.snapshot(name, key), feature, decidedAt);
+  const workspace = walk.script?.real?.workspace, beganAt = workspace ? await s.review?.start(workspace) : undefined;
   const admittedHead = concepts ? (await headOf(s))?.head ?? null : null;
 
   await run.commit(async (tx) => {
@@ -175,6 +177,7 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
     }
     wd.status = "active";
     wd.pinnedFlow = flow;
+    if (beganAt) wd.beganAt = beganAt;
     await appendEvent(tx, {
       type: "walk.admitted", subject: feature, at: s.now(), actor: adm.decidedBy, cause: adm.key,
       data: { gate: adm.gateId, required, cap: pinned.cap, overrideTriage: pinned.overrideTriage, applicability: Object.fromEntries(Object.entries(applic).map(([k, a]) => [k, { applies: a!.applies, why: a!.why }])), skipped: skip, flow: walk.flow, flowDigest: sha256Hex(canonicalJson(flow)) } as unknown as JSON,
@@ -272,6 +275,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   const realBinding = real?.roles[role];
   // r60 T007 (FR-001, FR-010): read when the step is made, so a version adopted later reaches the steps after it and never one that runs
   const background = realBinding ? await backgroundFor((name, key) => s.store.snapshot(name, key), task.input.feature, w.cursor) : undefined;
+  const review = realBinding && s.review && isJudge(realBinding.role, flow.roster) ? await s.review.materialFor(task.input.feature, real!.workspace, (await s.store.snapshot<WalkDoc>("kiln.walk", task.input.feature))?.beganAt ?? null) : undefined;
   await run.commit(async (tx) => {
     const label = `${role}:${w.cursor}:${round}`;
     // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
@@ -283,7 +287,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(review ? { review } : {}), ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );

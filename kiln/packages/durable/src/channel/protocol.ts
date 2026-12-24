@@ -89,7 +89,7 @@ export type ChannelRequest =
   | { id: number; op: "roadmap.row-proposal"; proposalId: string; decision: "accept" | "decline"; by: string }
   | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string }
   // r59: records what changed in the factory's own configuration directory. The files are read there; nothing of them travels here.
-  | { id: number; op: "config.apply"; by: string };
+  | { id: number; op: "config.apply"; by: string; /** Which tree the caller means; another than the factory's own is refused. */ dir?: string };
 export type ChannelResult = JSON | CompareReply | ApplyResult | ApplyRefusal | CommandOutcome<ConceptResult> | { pong: true; ready: boolean; pid: number } | { ready: boolean } | OpenOutcome | Outcome | GateState | TaskCreateOutcome | WalkView | FeatureOutcome | CommandOutcome<ProposalDecisionResult> | GateBriefResult | NeedsYouItem[] | EvidenceCost | CommandOutcome<EvidenceRequestResult> | { status: "asked"; opinion: PlannerOpinion } | ArmOutcome | DisarmOutcome | SteerOutcome | DecideRiskyOutcome | { status: "applied" } | RoadmapRowDocData[] | RoadmapVersionDocData[] | Refusal | JSON | null;
 export type ChannelReply = { id: number | null; ok: true; result: ChannelResult } | { id: number | null; ok: false; error: string };
 

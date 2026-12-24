@@ -29,6 +29,8 @@ export interface WalkDoc {
    * underlying file, instead of re-resolving the live tree by name. Absent before admission pins it (gate0
    * itself has nothing pinned yet) or for a feature admitted before this field existed. */
   pinnedFlow?: FlowDefinition;
+  /** r45 (FR-010): the commit in the workspace where the feature began, so that a judge is given what this feature changed. */
+  beganAt?: string;
 }
 export const WALK_SEED = (feature: string): WalkDoc => ({ feature, status: "admitting", openGateId: null, moves: {}, pending: null });
 export const ENDED: readonly WalkStatus[] = ["left-lane", "not-admitted", "done"];

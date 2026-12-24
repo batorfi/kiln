@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { HealthApi } from "#durable/types.ts";
 import type { HealthConfigFile } from "#record/config/read.ts";
 import type { WorkshopStore } from "#workshop/store.ts";
-import { raiseSignal } from "#workshop/health-telemetry.ts";
+import { raiseSignal, resolveSignal } from "#workshop/health-telemetry.ts";
 import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
 import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
 import { raiseBrokenGuarantee } from "./broken-guarantee.ts";
@@ -40,12 +40,30 @@ export function shouldHoldFor(store: WorkshopStore, rules: readonly PauseRule[])
   return matchingRule(store, rules)?.action ?? null;
 }
 
-/** The real `HealthApi` a factory's `Services.health` needs — host-scoped to `store`/`hostDir`. Not yet
- * reachable from a REAL supervised factory process (T030's own note): `kiln workshop start`'s supervisor never
- * calls `openFactory`, so a supervised factory runs independently and would need new cross-process channel RPC
- * to reach this store at all. Exercised today only by this file's own unit tests and by a factory opened
- * in-process (`openFactory({..., health: createHealthApi(...)})`), the same as `durable/tests/
- * services-health-hook.test.ts` already exercises `shouldHold` with a fake object.
+/** What may be spent, as the configuration says at this moment. */
+export interface Limits { judgesUsd?: number; factoryUsd?: number; rows?: Record<string, number> }
+/** Given: limits are read anew each time, so that a person who raises one is heard while the factory runs, and what judges spent is counted from the record, so that a restart does not begin again at nothing. */
+export interface LiveLimits { factory: string; limits(): Limits; rules(): readonly PauseRule[]; isJudge(role: string): boolean }
+
+/** A limit that a person set stops the work also when nobody wrote a rule for it (r45 FR-020). A rule for the same condition goes first. */
+export function rulesWith(rules: readonly PauseRule[], l: Limits): PauseRule[] {
+  const own = ([[l.judgesUsd, REMOTE_JUDGE_BUDGET_CONDITION_KEY, "the budget for judges"], [l.factoryUsd, FACTORY_BUDGET_CONDITION_KEY, "the budget of the factory"], [l.rows && Object.keys(l.rows).length > 0 ? 1 : undefined, ROW_BUDGET_CONDITION_KEY, "the budget of a feature"]] as const)
+    .filter(([limit, when]) => limit !== undefined && !rules.some((r) => r.when === when));
+  return [...rules, ...own.map(([, when, name]): PauseRule => ({ name, when, action: "pause" }))];
+}
+
+/** What judges on models elsewhere have cost, in every factory of this workshop: their limit is one for all (r45 FR-020). */
+export function judgesSpent(logPath: string, isJudge: (role: string) => boolean): number {
+  let usd = 0;
+  for (const e of readEvents(logPath)) {
+    const d = e.data as { role?: unknown; locality?: unknown; costUsd?: unknown };
+    if (e.type === "model.request-settled" && d.locality === "remote" && typeof d.costUsd === "number" && isJudge(String(d.role))) usd += d.costUsd;
+  }
+  return usd;
+}
+
+/** The real `HealthApi` a factory's `Services.health` needs — host-scoped to `store`/`hostDir`. `kiln owner` has
+ * it since 2026-12-24 (`cli/src/real-workers.ts`); before that only tests did, and a limit stopped nothing.
  *
  * Attribution (Acceptance Scenario US3.7 — "attributed to the director, by the Operator's own rule name"):
  * `shouldHold` itself returns only `"pause" | "hold" | null` (the already-committed `HealthApi` shape, T028) —
@@ -85,7 +103,8 @@ export function spendFor(logPath: string, factory: string, row: string): { facto
     if (e.type !== "model.request-settled") continue;
     const d = e.data as { factory?: unknown; row?: unknown; costUsd?: unknown };
     const cost = typeof d.costUsd === "number" ? d.costUsd : 0;
-    if (d.factory === factory) factoryUsd += cost;
+    if (d.factory !== factory) continue; // two factories of one workshop can both have a row of this name
+    factoryUsd += cost;
     if (d.row === row) rowUsd += cost;
   }
   return { factoryUsd, rowUsd };
@@ -108,13 +127,27 @@ export function createHealthApi(
   // r33 (T033): a factory's own `budget.factoryUsd`/`budget.rows` (already parsed/validated, T034) — absent
   // means no ceiling applies at all, the SAME "never a silently-assumed default" discipline every other
   // optional budget config here already follows.
-  budget?: { factoryUsd?: number; rows?: Record<string, number> },
+  fixed?: { factoryUsd?: number; rows?: Record<string, number> },
+  live?: LiveLimits,
 ): HealthApi {
+  const limits = (): Limits => live?.limits() ?? { judgesUsd: remoteJudgeBudgetUsd, ...fixed };
+  const logPath = join(hostDir, EVENTS_LOG_NAME);
+  /** Whether a limit that was reached still holds this feature. One that has been raised above what was spent is settled by that. */
+  const holds = (s: { id: string; conditionKey: string; subject: string }, feature: string): boolean => {
+    if (!live) return true;
+    const l = limits();
+    if (s.conditionKey === REMOTE_JUDGE_BUDGET_CONDITION_KEY) return l.judgesUsd !== undefined && over(s.id, judgesSpent(logPath, live.isJudge), l.judgesUsd);
+    if (s.conditionKey === FACTORY_BUDGET_CONDITION_KEY) return s.subject === `factory:${live.factory}` && over(s.id, spendFor(logPath, live.factory, feature).factoryUsd, l.factoryUsd);
+    if (s.conditionKey === ROW_BUDGET_CONDITION_KEY) return s.subject === `row:${feature}` && over(s.id, spendFor(logPath, live.factory, feature).rowUsd, l.rows?.[feature]);
+    return true;
+  };
+  const over = (id: string, spent: number, limit: number | undefined): boolean => { if (limit !== undefined && spent >= limit) return true; resolveSignal(hostDir, store, id, Date.now()); return false; };
   let lastLogged: string | null = null;
   let cumulativeCost = 0;
   return {
-    shouldHold: () => {
-      const rule = matchingRule(store, rules);
+    shouldHold: (feature) => {
+      const all = live ? rulesWith(live.rules(), limits()) : rules, open = all.length === 0 ? [] : store.listSignals().filter((s) => all.some((r) => r.when === s.conditionKey) && holds(s, feature));
+      const rule = all.find((r) => open.some((s) => s.conditionKey === r.when)) ?? null;
       const key = rule ? `${rule.name}:${rule.action}` : null;
       if (key !== lastLogged) {
         if (rule) log(`health: "${rule.name}" (director rule, Operator-authored) is ${rule.action === "pause" ? "pausing" : "holding"} — ${rule.when} is currently open`);
@@ -131,7 +164,8 @@ export function createHealthApi(
     // held by the SAME `shouldHold` mechanism above, with no new call site of its own. `workers` never sees
     // the ceiling or the running total — only this host-side implementation does.
     reportRemoteJudgeRequest: (record) => {
-      cumulativeCost += record.cost;
+      cumulativeCost = live ? judgesSpent(logPath, live.isJudge) : cumulativeCost + record.cost; // `recordModelRequest` has written this one already
+      const remoteJudgeBudgetUsd = limits().judgesUsd;
       log(`remote judge request: role "${record.role}" served "${record.servedModel}" via "${record.provider}", cost ${record.cost}, cumulative ${cumulativeCost}${record.mismatch ? " (MISMATCH)" : ""}`);
       if (remoteJudgeBudgetUsd !== undefined && cumulativeCost >= remoteJudgeBudgetUsd) {
         raiseSignal(hostDir, store, {
@@ -154,10 +188,10 @@ export function createHealthApi(
     // already relies on) for WHICHEVER ceiling the request just crossed — independently, since a factory's
     // own ceiling and a row's own ceiling are two separate things (Clarifications).
     recordModelRequest: (record) => {
-      const logPath = join(hostDir, EVENTS_LOG_NAME);
+      const budget = limits();
       appendEvent(logPath, { type: "model.request-settled", subject: `factory:${record.factory}`, actor: "system", data: record }, Date.now);
       log(`model request: role "${record.role}" served "${record.servedModel}" via "${record.provider}" (${record.locality}), cost ${record.costUsd}${record.mismatch ? " (MISMATCH)" : ""}`);
-      if (!budget) return;
+      if (budget.factoryUsd === undefined && !budget.rows) return;
       const spend = spendFor(logPath, record.factory, record.row);
       if (budget.factoryUsd !== undefined && spend.factoryUsd >= budget.factoryUsd) {
         raiseSignal(hostDir, store, {

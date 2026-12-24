@@ -8,12 +8,12 @@ import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import type { NeedsApi, NeedsYouItem } from "#durable/types.ts";
 import { workshopStatusOf, type ReadModel } from "./read-model.ts";
 import { WorkshopStore } from "./feed-store.ts";
-import { EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, type PauseRule } from "./health/pause-rules.ts";
+import { EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, type PauseRule } from "./health/pause-rules.ts";
 
 /** r33 (T036, data-model.md §11, research.md R8): this row's own new health-signal conditions, folded into
- * Needs You — the ONLY four `conditionKey`s this fold recognizes; any other open signal (e.g. r45's own
- * `remote-judge-budget-reached`, or a future one) is left to `kiln health`/S15, never duplicated here. */
-const MODEL_HEALTH_CONDITION_KEYS = new Set([FACTORY_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, EGRESS_BLOCKED_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY]);
+ * Needs You — and r45's `remote-judge-budget-reached` (its FR-021): the ONLY `conditionKey`s this fold recognizes; any
+ * other open signal is left to `kiln health`/S15, never duplicated here. */
+const MODEL_HEALTH_CONDITION_KEYS = new Set([REMOTE_JUDGE_BUDGET_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, EGRESS_BLOCKED_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY]);
 
 /** BRIEF-4's own named-emphasis gates (Roadmap, Merge) — the spec text supports weighting exactly these two,
  * not a general phase-weighting scheme it never describes (data-model.md §6's own "e.g." is non-exhaustive,
@@ -87,7 +87,7 @@ function modelHealthSignalsOf(hostDir: string | undefined, pauseRules: readonly 
   }
 }
 
-export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: readonly PauseRule[] = []): NeedsApi {
+export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: readonly PauseRule[] | (() => readonly PauseRule[]) = []): NeedsApi {
   return {
     async worthKnowing(): Promise<NeedsYouItem[]> {
       const items: NeedsYouItem[] = [];
@@ -111,7 +111,7 @@ export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: rea
         items.push({ section: "waiting-on-you", headline: `${feature} has stopped: the step ${last.label} failed${last.reason ? ` (${last.reason})` : ""}`, blocks: feature, stakes: 2, blockingOthers: false, waitingSince: last.failedAt ?? 0 });
       }
       items.push(...feedSuggestionsOf(hostDir));
-      items.push(...modelHealthSignalsOf(hostDir, pauseRules));
+      items.push(...modelHealthSignalsOf(hostDir, typeof pauseRules === "function" ? pauseRules() : pauseRules));
       return items;
     },
     async workshopStatus() {

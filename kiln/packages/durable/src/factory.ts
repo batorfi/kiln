@@ -4,7 +4,7 @@ import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
 import { startChannel } from "./channel/server.ts";
-import { applyConfigChange } from "./record/config-apply.ts";
+import { applyThrough, treeAt, type ApplyRefusal, type ApplyResult } from "./record/config-apply.ts";
 import { makeCommandApi, runCommand } from "./commands.ts";
 import { openGate } from "./gate/open.ts";
 import { submitMove } from "./gate/move.ts";
@@ -45,7 +45,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import type { SpacePort, BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { ReviewApi, SpacePort, BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -139,6 +139,8 @@ export interface FactoryOptions {
   needs?: NeedsApi;
   /** r27 (research.md R4): the health port, implemented in packages/server, injected here (durable cannot import server) — absent means a broken-guarantee report from inside `lane`/`workers` is simply never recorded. */
   health?: HealthApi;
+  /** r45 (FR-010): the review port, implemented in packages/cli. */
+  review?: ReviewApi;
   /** r20 US6: the policy port (BRIEF-6), implemented in packages/cli from the SAME kiln.config/ `createRealWorkers` already validated, injected here (durable cannot import workers/config-roster.ts). */
   policy?: PolicyApi;
   /** r38 (data-model.md §9): the team port — unlike `roadmap`/`wiki` below, this one is threaded straight
@@ -213,6 +215,8 @@ export interface Factory {
   readonly factoryId: string;
   /** r22 US1: `kiln.config/`'s own directory this factory was opened against (`services.configDir`). */
   readonly configDir: string;
+  /** Records what changed in `configDir` with this factory's own writer. While a factory runs this is the only safe way: a second writer beside it makes its next write fail, and it has to be started again. */
+  configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
   /** Resolves when waiting gates can accept moves again (FR-043). */
   readonly ready: Promise<void>;
   /** Every task parked or faulted that the library reported — must stay empty. */
@@ -302,7 +306,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, review: opts.review, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -368,6 +372,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const factory: Factory = {
     factoryId: services.factoryId,
     configDir: services.configDir,
+    configApply: async (by, dir) => (dir !== undefined && treeAt(dir) !== treeAt(services.configDir) ? { refused: [{ code: "config-dir-differs", detail: `this factory runs with ${services.configDir}, not with ${dir}` }] } : applyThrough(services, by)),
     ready: readyPromise,
     backbone,
     reports: store.reports,
@@ -476,7 +481,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         bench,
         ...(opts.space ? { space: opts.space } : {}),
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
-        configApply: (by) => applyConfigChange(opts.store, services.configDir, by, undefined, { run: (key, kind, request, effect, actor) => runCommand(services, key, kind, request, effect, actor) }),
+        configApply: (by, dir) => factory.configApply(by, dir),
       });
       return channel;
     },

@@ -32,6 +32,7 @@
 // uncaught phase error into the task's own `unit.failed` outcome (unit-events.ts) — never a gate, never a clock
 // (constitution V, FR-008): only this ONE step fails, and the gate it belonged to is left exactly as any other
 // failed step leaves it, waiting for a person.
+import { resolve } from "node:path";
 import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { correlationOfTask } from "../record/runs.ts";
@@ -52,7 +53,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, background } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, background, feature, review } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
@@ -120,6 +121,8 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // this row's own US5: `factoryId` was added to `workers`'s own `TurnInput` in US4 but never
                 // actually forwarded from here.
                 factoryId: s.factoryId,
+                row: feature ?? role,
+                ...(review ? { brief: review.text, judgeContextAllowlist: new Set(review.files.map((f) => resolve(workspace!, f))) } : {}),
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
                 ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
               });
