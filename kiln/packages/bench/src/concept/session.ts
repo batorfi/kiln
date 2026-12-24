@@ -72,9 +72,29 @@ function approvedText(concepts: OtherConcept[], room: number): string[] {
 const FORM = `Answer with one JSON object and nothing else. Leave out what you do not need:
 {"say": "what you tell the person", "question": {"text": "one question", "why": "why the answer matters"},
  "proposals": [{"op": "add", "section": "Principles", "text": "one idea in complete sentences", "reason": "…", "assumption": false},
-  {"op": "change", "idea": "i4", "text": "the new wording", "reason": "…"}, {"op": "remove", "idea": "i9", "reason": "…"}],
+  {"op": "change", "idea": "i4", "text": "the new wording", "reason": "…"}, {"op": "remove", "idea": "i9", "reason": "…"},
+  {"op": "picture", "kind": "system", "section": "How it works", "source": "flowchart TB\\n  a[\"Capture\"] --> b[\"Sync\"]", "sentence": "the same in one sentence", "reason": "…"}],
  "open": ["what is still undecided"], "tooDeep": "what belongs in a note for later instead"}
 The draft changes only when the person accepts a proposal. An open question that should stand on the page is an "add" with the section "Open questions".`;
+/** r60 (FR-040, FR-046): only when the person speaks of one, or the draft has one: it takes room that a small model needs. */
+const PICTURES = `Pictures. Give one only when the person asks for it. It is text that KILN draws; you make no image. Name the building blocks as the pages and the vocabulary name them. To change a picture, give its id as "idea" and the whole new source. The kinds and their sources:
+"system", how parts relate: flowchart TB, then lines such as  a["Capture"] --> b[("Kept on the phone")]  and  b -->|when online| c["Sync"]. Shapes: ["box"], ("round"), {"decision"}, [("store")].
+"flow", who does what in turn: sequenceDiagram, then  participant P as Phone  and  P->>O: Send the note  and  Note over P: No signal.
+"mockup", what a screen could be like: an outline, two spaces for each step inwards:
+screen: Record a defect
+  field: What is wrong?
+  row:
+    button: Save
+    button: Add a photo
+In a screen: heading, text, field, choice, button, picture, list (with item), row. Four screens at most.
+"infographic", the idea on one page:
+title: An inspection never waits
+point: Record anywhere
+  text: Basements have no signal.
+steps: How a note travels
+  step: The phone keeps it
+Nothing else can be drawn: no styles, groups, links, addresses or HTML.`;
+const WANTS_PICTURE = /\b(?:pictures?|draw(?:n|ing)?s?|diagrams?|charts?|sketch(?:es)?|visuals?|visuali[sz]\w*|mock-?\s?ups?|wireframes?|storyboards?|infographics?|illustrat\w*|flows?|screens?|show me)\b/i;
 
 export function conceptHandler(d: ConceptDeps): SessionHandler {
   return {
@@ -103,7 +123,7 @@ export function conceptHandler(d: ConceptDeps): SessionHandler {
         brief: [
           ...head, `<draft>\n${guard(draftFor(o, now, Math.floor(room / 2)), "draft")}\n</draft>\nEach statement ends with its id, such as ^i4.`,
           ...(waiting ? [`You suggested these before, and the person has not answered. Do not repeat them:\n${cut(waiting, 1200)}`] : []),
-          `<conversation>\n${guard(conversationFor(messages, Math.floor(room / 4)), "conversation")}\n</conversation>\nAnswer the person's last message.`, FORM, ...again,
+          `<conversation>\n${guard(conversationFor(messages, Math.floor(room / 4)), "conversation")}\n</conversation>\nAnswer the person's last message.`, ...(WANTS_PICTURE.test(now) || /^```(?:mermaid|kiln-)/m.test(o.text) ? [PICTURES] : []), FORM, ...again,
         ].join("\n\n"),
       };
     },

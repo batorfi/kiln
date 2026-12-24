@@ -26,7 +26,7 @@ import { Usage } from "./bench-client.ts";
 import { factoryHome } from "./factory-home.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { recordFact, type Place } from "./concept-port.ts";
-import { at, chosen, pageAt, WHERE, type Ctx } from "./concept-commands.ts";
+import { at, chosen, pageAt, WHERE, type Ctx } from "./concept-service.ts";
 import { budgetOf, contextOf, inUse, modelFor } from "./explore-model.ts";
 
 export interface Code extends CodePlace { commit: string; product: string }

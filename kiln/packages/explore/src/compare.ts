@@ -7,7 +7,7 @@ import { sha256Hex } from "#durable/canonical.ts";
 import { differenceId, type Compared, type Difference, type DifferenceConcept, type NewDifference } from "#durable/concept/differences.ts";
 import { inForce, readConcepts, readPrd, type Snapshot } from "#durable/concept/documents.ts";
 import type { ConceptPinDocData } from "#durable/concept/pin.ts";
-import { OPEN_QUESTIONS, parseBlocks, sameWords } from "#knowledge/concepts/blocks.ts";
+import { inWords, OPEN_QUESTIONS, parseBlocks, sameWords } from "#knowledge/concepts/blocks.ts";
 import { renderDifference, type DifferenceWords } from "#knowledge/concepts/differences.ts";
 import { parsePage } from "#knowledge/concepts/page.ts";
 import { versionText } from "#knowledge/concepts/set.ts";
@@ -45,7 +45,7 @@ export async function conceptsFor(read: Snapshot, vault: string, pin: ConceptPin
     const text = await versionText(vault, conceptPage(c.conceptId, c.part, c.view), v.commit).catch(() => null), page = text === null ? null : parsePage(text);
     if (!page) throw new Error(`version ${v.version} of "${c.conceptId}" could not be read from ${vault}`);
     const about = new Set(page.ideas.filter((i) => !asIs || i.citations.some((x) => changed.has(placeOf(x.ref)?.file ?? ""))).map((i) => i.id));
-    const sentences = parseBlocks(text!).blocks.flatMap((b) => (b.idea && b.id && about.has(b.id) && b.section !== OPEN_QUESTIONS ? [{ idea: b.id, text: b.text.replace(/\s+/g, " ").trim() }] : []));
+    const sentences = parseBlocks(text!).blocks.flatMap((b) => (b.idea && b.id && about.has(b.id) && b.section !== OPEN_QUESTIONS ? [{ idea: b.id, text: inWords(b).replace(/\s+/g, " ").trim() }] : []));
     if (sentences.length > 0) out.push({ id: c.conceptId, version: v.version, ...(asIs ? { view: "as-is" as const } : {}), sentences });
   }
   return out;

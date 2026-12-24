@@ -20,7 +20,7 @@ export function draft(conceptId: string, markdown: string, over: Partial<Draft> 
   let n = 0;
   const lines = markdown.split("\n");
   const ideas: IdeaRow[] = [];
-  for (const b of parseBlocks(markdown).blocks) if (b.idea) { const id = `i${++n}`; lines[b.to] += ` ^${id}`; ideas.push({ id, origins: [{ kind: "you", by: "ana" }], assumption: false, wording: { by: "ana" }, citations: [], ...over.row }); }
+  for (const b of parseBlocks(markdown).blocks) if (b.idea) { const id = `i${++n}`; if (b.picture?.sentence !== "") lines[b.to] += ` ^${id}`; ideas.push({ id, origins: [{ kind: "you", by: "ana" }], assumption: false, wording: { by: "ana" }, citations: [], ...over.row }); }
   const { row: _row, ...rest } = over;
   return { conceptId, markdown: lines.join("\n"), ideas, lastIdea: n, baseVersion: 0, suggestions: [], ...rest };
 }

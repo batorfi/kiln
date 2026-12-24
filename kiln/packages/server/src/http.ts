@@ -27,8 +27,9 @@ export interface Route {
 export function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (chunk: Buffer) => {
-      data += chunk.toString("utf8");
+    req.setEncoding("utf8"); // a letter of more than one byte may arrive in two chunks
+    req.on("data", (chunk: string) => {
+      data += chunk;
       if (data.length > 1024 * 1024) {
         reject(new Error("body too large"));
         req.destroy();

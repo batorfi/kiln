@@ -160,6 +160,7 @@
     <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge"></span></a></li>
     <li><a class="nav-rail__item" href="s19-feed.html">Feed</a></li>
     <li><a class="nav-rail__item" href="/" aria-current="page">Factories</a></li>
+    <li><a class="nav-rail__item" href="s21-concepts.html">Concepts</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
     <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
     <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
@@ -318,6 +319,7 @@
   "use strict";
   var qs = new URLSearchParams(location.search);
   var secret = qs.get("secret") || "";
+  if (secret) { try { sessionStorage.setItem("kiln_secret", secret); } catch (e) { /* the Concepts screen then only reads */ } } // r60: so that Concepts, opened from here, may change something too
 
   function withSecret(path) {
     var u = new URL(path, location.origin);
@@ -486,7 +488,7 @@
         // open (the live gate rendered in Gate brief below) — never a link to a brief this page has no
         // way to show, and never a fabricated "kind" badge (Gate/Policy stop/Question) the real
         // NeedsYouItem shape (packages/durable/src/types.ts) does not carry.
-        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : "";
+        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : i.conceptId ? '<div class="gate-card__footer"><a class="button button--quiet" href="s21-concepts.html#/c/' + encodeURIComponent(i.conceptId) + '/shared">Read the draft</a></div>' : "";
         return '<div class="card gate-card">' +
           '<div class="gate-card__top">' + statusPill("wait", "●", "Waiting for you") +
           '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +

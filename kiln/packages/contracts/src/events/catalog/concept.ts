@@ -18,6 +18,7 @@ export const conceptEntries: CatalogEntry[] = [
   // r60 (data-model.md §9): which versions a feature is built from, and where the concept and the code disagree. Places in the code, quotations and reasons are never here.
   entry("concept.pinned", obj({ feature: nonEmpty, versions: arrayOf(pinned) })),
   entry("concept.version-adopted", obj({ feature: nonEmpty, conceptId: nonEmpty, from: count, to: int, by: nonEmpty })),
+  entry("concept.visual-added", obj({ conceptId: nonEmpty, version: int, kind: oneOfStr("system", "flow", "mockup", "infographic") })),
   entry("concept.compared", obj({ feature: nonEmpty, commit: nonEmpty, concepts: count, found: count, dropped: count })),
   entry("concept.drift-found", obj({ differenceId: nonEmpty, feature: nonEmpty, commit: nonEmpty, concepts: arrayOf(pinned) })),
   entry("concept.drift-resolved", obj({ differenceId: nonEmpty, how: oneOfStr("revise", "propose", "accept"), by: nonEmpty })),

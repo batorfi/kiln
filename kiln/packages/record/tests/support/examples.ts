@@ -89,6 +89,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "concept.session-opened": { conceptId: "offline-capture", part: "doc" },
   "concept.draft-shared": { conceptId: "offline-capture", digest: "ab12cd34" },
   "concept.suggestion-accepted": { conceptId: "offline-capture", count: 2 },
+  "concept.visual-added": { conceptId: "offline-capture", version: 2, kind: "flow" },
   "concept.approved": { conceptId: "offline-capture", part: "doc", version: 2, digest: "ab12cd34", commit: "0f1e2d3c", by: "human@ana", ideas: { you: 6, research: 1, suggested: 1, imported: 0 } },
   "concept.superseded": { conceptId: "offline-capture", version: 1, supersededBy: 2 },
   "concept.owner-changed": { conceptId: "offline-capture", from: "human@ana", to: "human@ben", by: "human@ana" },

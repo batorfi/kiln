@@ -75,3 +75,8 @@ test("r59 T061: a page that holds the vision and the brief is asked for each thi
   assert.deepEqual(stops(page("Who it is for", "What we believe", ...OUTLINE.brief.sections.filter((n) => n !== "Users")), ["brief"]), ['the product brief needs a section "Users": rename "Who it is for", which says the same']);
   assert.equal(stops(page("What we believe", ...OUTLINE.brief.sections)).length, 3);
 });
+
+test("r60 T077: what nobody can see stops it, and its line is named; letters of every script and joined emoji do not", () => {
+  for (const c of ["\u202e", "\u200b", "\u0007", "\u{e0041}", "\ufeff"]) { const r = check(GOOD.replace("nothing is lost", `nothing ${c}is lost`)); assert.deepEqual(r.stops, ["unseen"], c.codePointAt(0)!.toString(16)); assert.match(r.text, /in line \d+: ".*·/); }
+  assert.deepEqual(check(GOOD.replace("nothing is lost", "semmi sem veszik el: ő, ű, é, 日本, عربي, 👩\u200d🔧")).stops, []);
+});

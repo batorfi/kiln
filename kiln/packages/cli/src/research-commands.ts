@@ -88,7 +88,7 @@ const plan = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =
     return 0;
   });
 
-const confirm = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =>
+export const confirm = (desk: Desk, a: BenchArgs, id: string, say: Say): Promise<number> =>
   withFactory(a, desk, async (c, about) => {
     const d = await depsFor(desk, about, askedBy(desk, id));
     const v = showPlan(d, id);

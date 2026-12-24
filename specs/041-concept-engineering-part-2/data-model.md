@@ -106,6 +106,7 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 |---|---|
 | the source cannot be drawn | yes, with the line |
 | no sentence | yes |
+| a mock-up whose sentence does not say that it is illustrative | yes |
 | a building block that the set does not name | no, listed |
 
 ## 7. Private store

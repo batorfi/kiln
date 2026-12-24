@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:concept.visual-added/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "system",
+    "flow",
+    "mockup",
+    "infographic"
+   ],
+   "type": "string"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "version",
+  "kind"
+ ],
+ "title": "concept.visual-added (version 1)",
+ "type": "object"
+}

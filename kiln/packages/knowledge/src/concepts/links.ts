@@ -3,7 +3,7 @@
 import type { Part } from "#durable/concept/documents.ts";
 import { linkName } from "#record/config/concept-paths.ts";
 import { labelled } from "../labels.ts";
-import { parseBlocks, sameWords } from "./blocks.ts";
+import { inWords, parseBlocks, sameWords } from "./blocks.ts";
 
 export interface Link { name: string; /** The one idea it points at. */ idea: string | null }
 export const MAP_NAME = "concept-map";
@@ -36,7 +36,7 @@ export const nameOf = (p: Pick<SetPage, "path">): string => p.path.split("/").at
 /** The page's own sentence, or the first of its text. */
 export function sentenceOf(p: Pick<SetPage, "body" | "oneSentence">): string {
   if (p.oneSentence) return p.oneSentence;
-  const first = (parseBlocks(p.body).blocks[0]?.text ?? "").replace(/\s+/g, " ");
+  const [b] = parseBlocks(p.body).blocks, first = (b ? inWords(b) : "").replace(/\s+/g, " ");
   return /^.*?[.!?](?=\s|$)/.exec(first)?.[0] ?? first;
 }
 const targets = (p: SetPage): string[] => [...new Set(readLinks(p.body).map((l) => l.name))].filter((n) => n !== nameOf(p)).sort();

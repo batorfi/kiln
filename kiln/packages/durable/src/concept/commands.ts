@@ -20,6 +20,8 @@ export type ConceptCommand =
       /** r60: said on the page itself, and repeated in the record so that nobody has to read the page for it. */
       view?: "as-is"; experience?: true; departsFrom?: string;
       ideas: { you: number; research: number; suggested: number; imported: number; /** r60, an as-is page: read from the code. */ readFromCode?: number };
+      /** r60 (FR-080): the kinds of the pictures this version adds. */
+      pictures?: ("system" | "flow" | "mockup" | "infographic")[];
       /** A brief: what r29's own record of it needs. */
       brief?: { /** It stands on the vision's page: it is approved as a part of its own, from this version. */ sharedFrom?: number; pagePath: string; origin: "drafted" | "written"; hasInterface: boolean };
       /** A PRD: its requirements, and which of them say something else than before. */
@@ -85,6 +87,7 @@ export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: 
         if (repeated) return { version };
         await appendEvent(tx, { ...event, type: "concept.approved", data: { conceptId, part: partOf(conceptId), version, digest: c.digest, commit: c.commit, by, ideas: c.ideas } });
         if (version > 1) await appendEvent(tx, { ...event, type: "concept.superseded", data: { conceptId, version: version - 1, supersededBy: version } });
+        for (const kind of c.pictures ?? []) await appendEvent(tx, { ...event, type: "concept.visual-added", data: { conceptId, version, kind } });
         if (c.prd) {
           const { added, retired } = await recordRequirements(tx, c.prd.requirements);
           const now = (await tx.doc<ConceptDocData>("kiln.concept", "prd", {})).versions?.at(-1);

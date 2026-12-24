@@ -684,6 +684,8 @@ export interface NeedsYouItem {
   waitingSince: number;
   /** Present for "waiting-on-you" items — links to the gate's own brief. */
   gateId?: GateId;
+  /** r60 (FR-055): a concept whose draft somebody shared, to be read and approved. */
+  conceptId?: string;
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

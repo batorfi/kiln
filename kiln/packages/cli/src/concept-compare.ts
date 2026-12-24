@@ -11,14 +11,14 @@ import type { Reader } from "#durable/store.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { beginComparison, compareHandler, questionOf, sentenceDigest, type CompareDeps } from "#explore/compare.ts";
 import { EXPLORER } from "#explore/ask.ts";
-import { parseBlocks } from "#knowledge/concepts/blocks.ts";
+import { inWords, parseBlocks } from "#knowledge/concepts/blocks.ts";
 import { readDifferencePage, withDecision, wordsOn, writeDifferences } from "#knowledge/concepts/differences.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import { changedSince } from "#scan/claims-changed.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { recordFact } from "./concept-port.ts";
-import { at, pageAt, type Ctx } from "./concept-commands.ts";
+import { at, pageAt, type Ctx } from "./concept-service.ts";
 import { shortId } from "./brief-text.ts";
 
 const ACTIVE = ["planned", "waiting", "running"], TRIES = 3, HOUR = 3_600_000;
@@ -78,7 +78,7 @@ async function outOfDate(c: Ctx, all: Difference[], merged: MergedFeature[]): Pr
     if (d.state !== "open") continue;
     const says: string[] = [];
     for (const x of d.concepts) {
-      const now = await pageAt(c, x.id).catch(() => undefined), ideas = now && new Map(parseBlocks(now.text).blocks.map((b) => [b.id, sentenceDigest(b.text)]));
+      const now = await pageAt(c, x.id).catch(() => undefined), ideas = now && new Map(parseBlocks(now.text).blocks.map((b) => [b.id, sentenceDigest(inWords(b))]));
       if (ideas && now.version !== x.version && x.ideas.some((i) => ideas.get(i.id) !== i.digest)) says.push(`${x.id} has changed since`);
     }
     if (stateOf && (await stateOf(d.places.map((p) => ({ ref: `${p.file}:${p.from}-${p.to}`, at: d.commit })))) === "changed") says.push("the code has changed since");

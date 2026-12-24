@@ -83,11 +83,15 @@ All behind the front door's secret. Reads are GET. Writes are POST, need the sec
 
 | Route | For |
 |---|---|
-| `/concepts`, `/concepts/page`, `/concepts/versions`, `/concepts/trace` | set, page, versions, from idea to feature and back |
+| `/concepts`, `/concepts/page`, `/concepts/versions`, `/concepts/trace` | set, page (`shared=1`: a draft that somebody shared), versions, from idea to feature and back (`name` or `feature`) |
+| `/concepts/prd`, `/concepts/differences`, `/concepts/check` | requirements and their coverage; where code and concept disagree; the checks and what an approval would change |
 | `/concepts/draft`, `/concepts/session` | the draft and conversation, for their author |
 | `/concepts/act` | one command of `kiln concept`, with its arguments and `read`: the digest of the draft it was made from |
+| `/concepts/picture` (POST) | a picture drawn while its source is typed; nothing is kept |
 
-`/concepts/act` answers 409 with both texts when `read` is no longer the draft. It takes named commands only and never a command line.
+`/concepts/act` answers 409 with both texts when `read` is no longer the draft. It takes named commands only and never a command line. Beside those of the terminal it has `text` (the whole draft), `picture` (a source and its sentence), `import` with the text of the file, `research-start` and `stop`. `setup` is not among them: what may leave the machine is chosen in the terminal. `say`, `write-up`, `compare` and `as-is` can answer 202: they go on, and `/concepts/session` tells what came of it.
+
+Only a draft that somebody shared is *waiting on you* in `kiln needs` and on the front door.
 
 The concept-maker's reply gains the proposal `{"op": "picture", "kind": "system" | "flow" | "mockup" | "infographic", "section": "…", "source": "…", "sentence": "…"}`.
 

@@ -1,9 +1,14 @@
 // r59 T007 (research.md R3): a concept's text as blocks — paragraphs, list items, requirements — each with a permanent id at its end (`^i7`), which a link can point at. Pure: text in, text out.
 // Headings, tables, code, the scope line, open questions and the page's last sentence are not key ideas and carry no id.
+import { sayPicture } from "./picture/scene.ts";
+import { FENCES, readPicture, type Fence } from "./picture/source.ts";
+
 export interface Block {
   id: string | null;
   text: string;
   kind: "paragraph" | "item";
+  /** r60 (R18): a source and its sentence are one idea. `text` holds both, as they stand in the page. */
+  picture?: PictureBlock;
   /** The heading it stands under; "" before the first. */
   section: string;
   idea: boolean;
@@ -11,6 +16,8 @@ export interface Block {
   from: number;
   to: number;
 }
+/** `line`: where the source begins in the page, from 0. */
+export interface PictureBlock { fence: Fence; source: string; sentence: string; line: number; /** A mock-up that does not say in the page that it is only an illustration. */ unmarked?: true }
 export interface Parsed { title: string; blocks: Block[]; sections: { name: string; line: number }[]; oneSentence: string }
 
 export const MAP_LINE = "*Part of the [[concept-map]].*";
@@ -19,6 +26,11 @@ export const SOURCES = "Sources and origins";
 const ID = /[ \t]+\^(i\d+)[ \t]*$/;
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const ONE = /^\*\*In one sentence:?\*\*:?\s*/i;
+const PICTURE = /^\*\*Picture(?: \(illustrative mock-up\))?:\*\*\s*/i;
+const isPicture = (info: string): info is Fence => (FENCES as readonly string[]).includes(info);
+/** A picture as it stands in a page. A mock-up says that it is only an illustration, in every editor (FR-043). */
+export const pictureText = (fence: Fence, source: string, sentence: string): string => `\`\`\`${fence}\n${source.replace(/\s+$/, "")}\n\`\`\`\n**Picture${fence === "kiln-mockup" ? " (illustrative mock-up)" : ""}:** ${sentence.replace(/\s+/g, " ").trim()}`;
+const PICTURE_TEXT = new RegExp(`^\\s*\`\`\`(?:${FENCES.join("|")})\\s`);
 const NOT_IDEAS = new Set([OPEN_QUESTIONS, SOURCES].map((s) => s.toLowerCase()));
 const FRONT = /^---\n[\s\S]*?\n---(?:\n|$)/;
 
@@ -31,7 +43,20 @@ export const parseBlocks = (markdown: string): Parsed => {
   while (i < lines.length) {
     const line = lines[i];
     const fence = /^\s*(```|~~~)/.exec(line);
-    if (fence) { i++; while (i < lines.length && !lines[i].trim().startsWith(fence[1])) i++; i++; continue; }
+    if (fence) {
+      const from = i, info = line.trim().slice(3).trim();
+      i++; while (i < lines.length && !lines[i].trim().startsWith(fence[1])) i++;
+      const closes = i, end = Math.min(i, lines.length - 1); i++; // `closes`: the closing line, or past the page when it was never closed
+      if (!isPicture(info)) continue; // any other code is no idea of its own
+      let at = i; while (at < lines.length && lines[at].trim() === "") at++; // an editor may put an empty line between them
+      const said = at < lines.length && PICTURE.test(lines[at]);
+      let to = end;
+      if (said) { for (i = at + 1; i < lines.length && lines[i].trim() !== "" && !/^(#{1,6}\s|\s*\||\s*(```|~~~))/.test(lines[i]) && !ID.test(lines[i - 1]); i++); to = i - 1; }
+      const id = said ? (ID.exec(lines[to])?.[1] ?? null) : null, sentence = said ? lines.slice(at, to + 1).join(" ").replace(ID, "").replace(PICTURE, "").trim() : "";
+      const source = lines.slice(from + 1, closes).join("\n");
+      out.blocks.push({ id, text: pictureText(info, source, sentence), kind: "paragraph", section, idea: !NOT_IDEAS.has(section.toLowerCase()), picture: { fence: info, source, sentence, line: from + 1, ...(said && info === "kiln-mockup" && !/^\*\*Picture \(illustrative/i.test(lines[at]) ? { unmarked: true as const } : {}) }, from, to });
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (heading) {
       if (heading[1] === "#" && out.title === "") out.title = heading[2];
@@ -55,13 +80,25 @@ export const parseBlocks = (markdown: string): Parsed => {
 /** `markdown` with each given block's id written, replaced or (null) taken away. */
 export function writeIds(markdown: string, ids: Map<Block, string | null>): string {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  for (const [b, id] of ids) lines[b.to] = lines[b.to].replace(ID, "").replace(/[ \t]+$/, "") + (id ? ` ^${id}` : "");
+  for (const [b, id] of ids) if (!b.picture || b.picture.sentence) lines[b.to] = lines[b.to].replace(ID, "").replace(/[ \t]+$/, "") + (id ? ` ^${id}` : ""); // without a sentence there is no line that could carry an id
+  return lines.join("\n");
+}
+/** For a model and a brief: each picture as its sentence and what it shows, with the mark of a mock-up first, so that no cut can lose it (FR-043). */
+export function picturesInWords(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  for (const b of parseBlocks(markdown).blocks.toReversed()) {
+    if (!b.picture) continue;
+    const { fence, source, sentence } = b.picture, read = readPicture(fence, source);
+    lines.splice(b.from, b.to - b.from + 1, `(${fence === "kiln-mockup" ? "Illustrative mock-up, not an approved design" : "Picture"}: ${sentence}${"picture" in read ? ` It shows: ${sayPicture(read.picture).map((l) => l.trim()).join("; ")}` : ""})`);
+  }
   return lines.join("\n");
 }
 /** What a person reads: no ids. */
 export const withoutIds = (markdown: string): string => markdown.split("\n").map((l) => l.replace(ID, "")).join("\n");
-/** Only spacing, punctuation and emphasis differ: the same words. */
-export const sameWords = (text: string): string => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** What an idea says in words: of a picture, its sentence. */
+export const inWords = (b: Pick<Block, "text" | "picture">): string => b.picture?.sentence ?? b.text;
+/** Only spacing, punctuation and emphasis differ: the same words. In a picture's source every sign counts: an arrow is one. */
+export const sameWords = (text: string): string => PICTURE_TEXT.test(text) ? text.normalize("NFC").replace(/\s+/g, " ").trim() : text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 const section = (p: Parsed, name: string): { name: string; line: number } | undefined => p.sections.find((s) => s.name.toLowerCase() === name.toLowerCase());
 export const openQuestions = (p: Parsed): string[] => p.blocks.filter((b) => b.section.toLowerCase() === OPEN_QUESTIONS.toLowerCase()).map((b) => b.text);

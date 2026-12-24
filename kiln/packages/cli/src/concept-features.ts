@@ -13,7 +13,7 @@ import { describeStanding, standingOf } from "#scan/claims-changed.ts";
 import { codeOf } from "./concept-as-is.ts";
 import { Usage } from "./bench-client.ts";
 import { describeContext, shortId } from "./brief-text.ts";
-import type { Ctx } from "./concept-commands.ts";
+import type { Ctx } from "./concept-service.ts";
 
 const rowsNow = async (store: string): Promise<RoadmapRowDocData[]> => {
   const [all, version] = [await withReader(store, async (r) => (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value)), await latestPassingVersion(store)];

@@ -3,6 +3,7 @@
 // non-terminal), never a second, independently-derived notion of "which gates are open".
 import { gateExists, type GateDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
+import { readConcepts, type Snapshot } from "../concept/documents.ts";
 import type { Services } from "../services.ts";
 import type { NeedsYouItem } from "../types.ts";
 
@@ -37,5 +38,8 @@ export async function waitingOnYou(s: Services): Promise<NeedsYouItem[]> {
       gateId,
     });
   }
+  // r60 (FR-055): of concepts, only a draft that somebody shared waits for a person. A private draft, a suggestion, an open question and a difference never do. It holds nobody up, so it stands below the gates.
+  for (const c of await readConcepts(((name: never, key: string) => s.store.snapshot(name, key)) as Snapshot))
+    if (c.sharedDraft) items.push({ section: "waiting-on-you", headline: `Read and approve a concept: ${c.conceptId}, shared as a draft by ${c.sharedDraft.by.replace(/^human@/, "")}`, blocks: null, stakes: 0, blockingOthers: false, waitingSince: c.sharedDraft.at, conceptId: c.conceptId });
   return items;
 }
