@@ -38,3 +38,9 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **Filing goes through the running factory**, because one process owns the record.
 - The tests of filing are in `cli/tests/wiki-query.test.ts` and `knowledge/tests/file-answer.test.ts`; there is no `wiki-file.test.ts`.
 - **Safeguards taken out one at a time**, on a copy: eleven, all caught by a test. One was not at first: the list of pages for a model elsewhere could have named restricted ones. It has a test now.
+
+## Phase 6: findings
+
+- **Settling needed no role**, and an id that does not exist was "settled": it made an empty finding and an event. Both are repaired in the one place that the terminal and the screen use. A refusal for want of the role now names who has it.
+- **A finding had no kind, and did not say whose page it means.** The workshop's check writes into the same list, with the same paths, so a finding about the workshop's page showed at the factory's page of that name, also in a gate brief. New findings carry `kind` and `scope`. Older ones count as the factory's, and their kind is read from KILN's own words.
+- The second person who settles a finding is told who was first. For findings settled before this row the name is not known, and the message says "somebody".

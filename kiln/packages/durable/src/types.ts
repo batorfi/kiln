@@ -553,7 +553,11 @@ export interface WikiFindingDocData {
   openedAt?: number;
   resolvedAt?: number;
   resolvedBy?: string;
+  /** r56 (FR-033): what kind of finding it is, and whose knowledge the page is in. Findings from before have neither: they were the factory's, and their words tell the kind. */
+  kind?: FindingKind;
+  scope?: "factory" | "workshop";
 }
+export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "other";
 /** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
 export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly

@@ -17,7 +17,7 @@ export const judgesFor = (vaultPath: string, code: string): Judges => ({
 export interface LabelSources { findings?: () => Promise<WikiFindingDocData[]>; reviewAfterDays?: () => FlagSources["reviewAfterDays"] }
 /** r56 (FR-013): of each page, its flags in words. What a concept says of its code is in `standingAt` already. */
 export async function flagWords(vaultPath: string, pages: readonly string[], repoPath?: string, src: LabelSources = {}): Promise<Record<string, string[]>> {
-  const { of } = flagsIn(vaultPath, { code: repoPath ?? null, ...(src.findings ? { findings: await src.findings().catch(() => null) } : {}), reviewAfterDays: src.reviewAfterDays?.(), ...(repoPath ? { judges: judgesFor(vaultPath, repoPath) } : {}) });
+  const { of } = flagsIn(vaultPath, { code: repoPath ?? null, ...(src.findings ? { findings: await src.findings().then((all) => all.filter((f) => f.scope !== "workshop"), () => null) } : {}), reviewAfterDays: src.reviewAfterDays?.(), ...(repoPath ? { judges: judgesFor(vaultPath, repoPath) } : {}) });
   return Object.fromEntries(await Promise.all(pages.map(async (p) => [p, (await of(p)).filter((f) => !(isConceptPath(p) && f.flag === "drifted")).map(sayFlag)] as const)));
 }
 export const makeRealLabelsPort = (vaultPath: string, repoPath?: string, src: LabelSources = {}): LabelsApi => ({

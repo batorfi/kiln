@@ -31,7 +31,7 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     const stamp = promotion && {
       labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/takeaways-${promotion.id}.md`,
     };
-    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest") }); // the role was checked by name; the record needs an actor
+    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest") }, vault); // the role was checked by name; the record needs an actor
     if (promotion && !("refused" in result)) await notePromoted(f.commands, promotion, vault, result.pagesWritten, by);
     // r24 (data-model.md §7): a workshop-vault ingest ALSO commits `wiki.workshop-updated` — the SAME single
     // event every workshop-vault op reports itself by, never a second, parallel "ingest completed" shape.
@@ -39,7 +39,7 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },
   file: async (f, vaultPath, answer, by, vault) => (await fileAnswer(f, vaultPath, vault, answer, by)) as unknown as import("#durable/types.ts").JSON,
-  lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath) as unknown as Promise<import("#durable/types.ts").JSON>,
+  lint: (f, vaultPath, model, by, vault) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
   revert: async (f, vaultPath, ingestUnit, by, vault) => {

@@ -101,8 +101,8 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 **Goal**: A finding leads to its page and can be settled by a person who may.
 **Independent test**: quickstart 4, part 4.
 
-- [ ] T032 [P] [US4] `packages/cli/tests/wiki-findings.test.ts`: one finding of each kind with its page and date, as in `kiln wiki findings`; settling needs the right and records the name; the page is unchanged; the second person who settles is told (FR-033 to FR-035).
-- [ ] T033 [US4] `packages/cli/src/knowledge-service.ts`: list and settle, with the role check in one place for terminal and browser (depends on T005, T032).
+- [X] T032 [P] [US4] `packages/cli/tests/wiki-findings.test.ts`: one finding of each kind with its page and date, as in `kiln wiki findings`; settling needs the right and records the name; the page is unchanged; the second person who settles is told (FR-033 to FR-035).
+- [X] T033 [US4] `packages/cli/src/knowledge-service.ts`: list and settle, with the role check in one place for terminal and browser (depends on T005, T032).
 
 ## Phase 6b: User Story 5 — Give KILN a document (P1)
 

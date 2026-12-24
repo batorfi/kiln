@@ -352,14 +352,16 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const workshopVaultPath = opts.workshopVaultPath ?? DEFAULT_WORKSHOP_VAULT_PATH;
   const noWikiPort = { refused: "invalid-move", detail: "no wiki port is configured for this factory" } as const;
   // r39 (PPL-1, FR-010-015, research.md R4): the SAME `move.ts`/`delegation.ts`-own check, against the
-  // Curator role, for the wiki's own two real EDIT acts (`ingest` adds content, `revert` undoes it — 
-  // `lint`/`findings`/`resolveFinding` stay read-only, unchecked). A no-op when `workshop.yaml` does not
+  // Curator role, for the wiki's own real EDIT acts (`ingest` adds content, `revert` undoes it; r56: settling a
+  // finding too — `lint`/`findings` stay unchecked). A no-op when `workshop.yaml` does not
   // exist yet, the SAME "absent degrades to never acting" discipline every other check here documents.
   const wikiEditRefusal = (by: string): { refused: "not-authorized"; detail: string } | null => {
     const workshop = readWorkshopConfig(services.configDir);
     if (!workshop) return null;
-    if (roleFor(rosterEntries(workshop), by, "Curator")) return null;
-    return { refused: "not-authorized", detail: `"${by}" does not hold the Curator role on this workshop's own roster` };
+    const all = rosterEntries(workshop);
+    if (roleFor(all, by, "Curator")) return null;
+    const who = all.filter((e) => roleFor([e], e.person, "Curator")).map((e) => e.person.replace(/^human@/, "")); // r56 (FR-077): and who does
+    return { refused: "not-authorized", detail: `"${by}" does not hold the Curator role on this workshop's own roster${who.length > 0 ? `. These do: ${who.join(", ")}` : ""}` };
   };
   const feedPort = opts.feed;
   const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
@@ -414,7 +416,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     },
     wikiLint: (by) => (wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort)),
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
-    wikiResolveFinding: (findingId, resolvedBy) => (wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort)),
+    wikiResolveFinding: (findingId, resolvedBy) => {
+      const refusal = wikiEditRefusal(resolvedBy);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort);
+    },
     wikiRevert: (ingestUnit, by) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);

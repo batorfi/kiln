@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import type { BenchAbout, WikiFindingDocData } from "#durable/types.ts";
+import type { BenchAbout, FindingKind, WikiFindingDocData } from "#durable/types.ts";
 import { describePageLabels, readFront, readPageLabels, type PageLabels } from "#record/config/page-labels.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
@@ -51,9 +51,25 @@ export function mayWrite(c: Pick<KnowledgeCtx, "configDir">, scope: Scope, perso
   return roleFor(all, person, "Curator") ? { may: true } : { may: false, why: "only a Curator writes in this factory's knowledge", who: all.filter((e) => roleFor([e], e.person, "Curator")).map((e) => e.person.replace(/^human@/, "")) };
 }
 
-/** Findings are the factory's: its own check wrote them, and their pages are named by path. */
+export interface FindingLine { id: string; kind: FindingKind; words: string; text: string; since: number | null; scope: "factory" | "workshop"; page: { path: string; name: string; title: string } | null; /** It names a page that is not there now. */ gone?: string }
+export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", other: "seen by the model that checks" };
+/** Findings from before r56 say their kind only in KILN's own words. */
+const kindOf = (f: WikiFindingDocData): FindingKind => f.kind ?? (/contradict/i.test(f.text ?? "") ? "contradiction" : / cites `.*` at [0-9a-f]{7,}/.test(f.text ?? "") ? "drift" : f.id?.startsWith("review-") ? "due" : "other");
+/** FR-033: the open ones, the oldest first. Null when they cannot be read, which is not the same as none. */
+export async function openFindings(c: KnowledgeCtx): Promise<FindingLine[] | null> {
+  const found = await c.findings();
+  if (!found) return found === undefined ? [] : null;
+  const pages = await listPages(c.bases);
+  return found.filter((f) => f.status === "open" && f.id).map((f): FindingLine => {
+    const scope = f.scope ?? "factory", kind = kindOf(f), e = f.page ? pages.find((x) => x.scope === scope && (x.path === f.page || x.name === f.page)) : undefined;
+    return { id: f.id!, kind, words: FINDING_WORDS[kind], text: f.text ?? "", since: f.openedAt ?? null, scope, page: e ? { path: e.path, name: e.name, title: e.title } : null, ...(f.page && !e ? { gone: f.page } : {}) };
+  }).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id.localeCompare(b.id));
+}
+
+/** The pages of a finding are named by path, so it must say whose they are: the factory's, unless it says the workshop's. */
+const about = (scope: Scope, all: WikiFindingDocData[] | null): WikiFindingDocData[] | null => all && all.filter((f) => (f.scope ?? "factory") === scope);
 export async function judges(c: KnowledgeCtx): Promise<(e: Pick<Entry, "scope" | "path">) => Promise<Flag[]>> {
-  const findings = await c.findings(), of = new Map(c.bases.map((b) => [b.scope, flagsIn(b.path, { code: c.code, reviewAfterDays: reviewAges(c.configDir), judges: judgesFor(b.path, c.code), linked: b.scope !== "team", ...(b.scope === "factory" && findings !== undefined ? { findings } : {}) })]));
+  const findings = await c.findings(), of = new Map(c.bases.map((b) => [b.scope, flagsIn(b.path, { code: c.code, reviewAfterDays: reviewAges(c.configDir), judges: judgesFor(b.path, c.code), linked: b.scope !== "team", ...(b.scope !== "team" && findings !== undefined ? { findings: about(b.scope, findings) } : {}) })]));
   return (e) => of.get(e.scope)!.of(e.path);
 }
 const eight = async <T, R>(all: readonly T[], f: (x: T) => Promise<R>): Promise<R[]> => { const out: R[] = []; for (let i = 0; i < all.length; i += 8) out.push(...(await Promise.all(all.slice(i, i + 8).map(f)))); return out; };
@@ -87,7 +103,7 @@ const strings = (x: unknown): string[] => (Array.isArray(x) ? x.flat(3) : [x]).f
 export async function pageView(c: KnowledgeCtx, scope: string, name: string): Promise<PageView | null> {
   const all = await listPages(c.bases), e = pageNamed(all, scope, name);
   if (!e) return null;
-  const base = c.bases.find((b) => b.scope === e.scope)!, parts = pageParts(e.text), front = readFront(e.text), of = await judges(c), findings = e.scope === "factory" ? ((await c.findings()) ?? []) : [];
+  const base = c.bases.find((b) => b.scope === e.scope)!, parts = pageParts(e.text), front = readFront(e.text), of = await judges(c), findings = about(e.scope, (await c.findings()) ?? null) ?? [];
   // a name means the page beside it first, then one of the other knowledge bases
   const found = (to: string, from: Scope): Entry | undefined => { const same = all.filter((x) => last(x.name) === last(to)); return same.find((x) => x.scope === from) ?? same[0]; };
   const links = linksIn(parts).map((to): LinkTo => { const x = found(to, e.scope); return x ? { to, exists: true, scope: x.scope, name: x.name, title: x.title } : { to, exists: false }; });

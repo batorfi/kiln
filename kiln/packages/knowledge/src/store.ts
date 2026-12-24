@@ -8,9 +8,10 @@
 // "store-error", never surfaced by `director/src/store.ts`'s own effects, which always return a value).
 import { appendEvent } from "#durable/record/append.ts";
 import { pairOf } from "#durable/record/refs.ts";
-import type { CommandApi, CommandOutcome } from "#durable/types.ts";
+import { Refuse } from "#durable/commands.ts";
+import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts";
 import type { Tx } from "#durable/store.ts";
-import type { WikiFindingDocData } from "#durable/types.ts";
+import type { FindingKind, WikiFindingDocData } from "#durable/types.ts";
 
 export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
@@ -56,7 +57,7 @@ export async function commitAnswerFiled(commands: CommandApi, data: { unit: stri
 /** `text` is written into the `kiln.wiki-finding` document this ALSO creates, in the SAME commit — the one
  * place this row keeps lint's open/resolved state (research.md R5) and, via `textRef`, the only place
  * `wiki.lint-finding`'s own text lives (CONTENT_KEYS/FR-006). */
-export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string): Promise<CommandOutcome<null>> {
+export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string, about: { kind?: FindingKind; scope?: "factory" | "workshop" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-lint-finding:${findingId}`;
   return commands.run(key, "wiki.lint-finding", { findingId, page }, async (tx: Tx) => {
     await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {}).then((doc) => {
@@ -65,6 +66,8 @@ export async function commitLintFinding(commands: CommandApi, findingId: string,
       doc.text = text;
       doc.status = "open";
       doc.openedAt = Date.now();
+      if (about.kind) doc.kind = about.kind;
+      if (about.scope) doc.scope = about.scope;
     });
     const pair = pairOf("text", { kind: "wiki-finding", id: findingId }, text);
     await appendEvent(tx, { type: "wiki.lint-finding", subject: `wiki-finding:${findingId}`, at: Date.now(), actor: by, cause: key, data: { findingId, page, ...pair } });
@@ -81,16 +84,18 @@ export async function commitMaturityChanged(commands: CommandApi, page: string, 
   });
 }
 
-export async function commitFindingResolved(commands: CommandApi, findingId: string, resolvedBy: string): Promise<CommandOutcome<null>> {
+/** The result names the person who settled it, also for whoever tries it later. A finding that is not there refuses, and nothing is kept of the attempt: a later check may write one with this id. */
+export async function commitFindingResolved(commands: CommandApi, findingId: string, resolvedBy: string): Promise<CommandOutcome<{ by: string } | null>> {
   const key = `wiki-finding-resolved:${findingId}`;
-  return commands.run(key, "wiki.finding-resolved", { findingId, resolvedBy }, async (tx: Tx) => {
-    await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {}).then((doc) => {
-      doc.status = "resolved";
-      doc.resolvedAt = Date.now();
-      doc.resolvedBy = resolvedBy;
-    });
+  return commands.run(key, "wiki.finding-resolved", { findingId }, async (tx: Tx) => {
+    const doc = await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {});
+    if (!doc.id) throw new Refuse(refused("invalid-move", { detail: "no such finding" }));
+    if (doc.status === "resolved") return { by: doc.resolvedBy ?? resolvedBy };
+    doc.status = "resolved";
+    doc.resolvedAt = Date.now();
+    doc.resolvedBy = resolvedBy;
     await appendEvent(tx, { type: "wiki.finding-resolved", subject: `wiki-finding:${findingId}`, at: Date.now(), actor: resolvedBy, cause: key, data: { findingId, resolvedBy } });
-    return null;
+    return { by: resolvedBy };
   });
 }
 

@@ -127,7 +127,7 @@ async function earlierIngest(storeDir: string, source: string): Promise<IngestOu
 const namesConcept = (name: string): boolean => { const bare = name.replace(/^\[\[(.*?)(\|.*)?\]\]$/, "$1"); return [bare, `${bare}.md`, `pages/${bare}`, `pages/${bare}.md`].some(isConceptPath); };
 const restoring = (vaultPath: string, storeDir: string) => (): Promise<void> => withReader(storeDir, (reader) => restoreConcepts(vaultPath, (name, key) => reader.snapshot(name, key)));
 
-export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
+export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras, scope: "factory" | "workshop" = "factory"): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (stamp?.restricted) sourceContent = markRestricted(sourceContent); // r56: the source says it as well, not only the page made from it
   if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
@@ -178,7 +178,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
-    await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by); // r56: the flag is known by this word
+    await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by, { kind: "contradiction", scope }); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
 }
@@ -189,13 +189,13 @@ async function heldBack(vaultPath: string, model: string): Promise<{ heldBack?: 
   return n > 0 ? { heldBack: n } : {};
 }
 
-export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string): Promise<{ findings: number; heldBack?: number } | WikiRefusal> {
+export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string, scope: "factory" | "workshop" = "factory"): Promise<{ findings: number; heldBack?: number } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   let count = 0;
   for (const finding of await lintMechanical(vaultPath)) {
-    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
+    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "form", scope });
     count++;
   }
   // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
@@ -209,20 +209,20 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   for (const drift of await checkDrift(vaultPath, codeRoot)) {
     const findingId = randomUUID();
     if (!drift.unknown) await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
-    await commitLintFinding(f.commands, findingId, drift.page, drift.unknown ? `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, and that commit cannot be read here, so it cannot be told whether the code has changed` : `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by);
+    await commitLintFinding(f.commands, findingId, drift.page, drift.unknown ? `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, and that commit cannot be read here, so it cannot be told whether the code has changed` : `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by, { kind: "drift", scope });
     count++;
   }
   // r34 (FR-064): a page that has had no update for longer than its maturity allows. One finding for one state of a page: the same id again is the same finding, so a resolved one stays resolved.
   for (const due of await checkReviewAges(vaultPath, reviewAfterDays)) {
     const findingId = `review-${createHash("sha256").update(`${due.commit}\n${due.page}`).digest("hex").slice(0, 24)}`;
-    if ((await commitLintFinding(f.commands, findingId, due.page, due.text, by)).status === "applied") count++;
+    if ((await commitLintFinding(f.commands, findingId, due.page, due.text, by, { kind: "due", scope })).status === "applied") count++;
   }
   // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
   // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
   for (const claim of await checkCodeGroundedClaims(f, vaultPath, model)) {
     const findingId = randomUUID();
     await commitConformanceFailed(f.commands, "code-grounded-claims", claim.page ?? "", findingId);
-    await commitLintFinding(f.commands, findingId, claim.page ?? null, claim.text, by);
+    await commitLintFinding(f.commands, findingId, claim.page ?? null, claim.text, by, { kind: "claim", scope });
     count++;
   }
   const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
@@ -231,7 +231,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   const findings = Array.isArray(output?.findings) ? output.findings : [];
   for (const finding of findings) {
     if (!finding || typeof finding.text !== "string") continue;
-    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by);
+    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: /contradict/i.test(finding.text) ? "contradiction" : "other", scope });
     count++;
   }
   return { findings: count, ...(await heldBack(vaultPath, model)) };
@@ -241,10 +241,12 @@ export async function listFindings(storeDir: string): Promise<WikiFindingDocData
   return withReader(storeDir, async (reader) => (await reader.docs<WikiFindingDocData>("kiln.wiki-finding")).map((d) => d.value));
 }
 
+/** r56 (FR-034, FR-035): settled once, by one person. A finding that does not exist is not made by settling it, and the second person is told who was first. */
 export async function resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<{ status: "resolved" } | WikiRefusal> {
-  const outcome = await commitFindingResolved(f.commands, findingId, resolvedBy);
-  if (outcome.status === "refused") return refuse(`could not resolve finding ${findingId}: ${JSON.stringify(outcome)}`);
-  return { status: "resolved" };
+  const outcome = await commitFindingResolved(f.commands, findingId, resolvedBy), name = (by: string | undefined): string => (by ?? "somebody").replace(/^human@/, "");
+  if (outcome.status === "refused") return refuse(outcome.reason === "key-conflict" ? "somebody has settled this finding already" : outcome.reason === "invalid-move" ? `there is no finding ${findingId}` : `the finding could not be settled: ${outcome.detail ?? outcome.reason}`); // the first: settled before r56, by another person
+  const by = outcome.result?.by ?? resolvedBy;
+  return by === resolvedBy ? { status: "resolved" } : refuse(`${name(by)} has settled this finding already`);
 }
 
 export async function runRevert(f: Factory, vaultPath: string, ingestUnit: string, by: string): Promise<{ commit: string } | WikiRefusal> {
