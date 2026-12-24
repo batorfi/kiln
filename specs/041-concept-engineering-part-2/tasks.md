@@ -186,7 +186,7 @@ Refined on 2026-12-24 (T084). **What changed against the outline**: phase 11 was
 - [X] T086 `packages/cli/src/team-port.ts`, `team-space-screen.ts` and `team-commands.ts`: every reader takes the accepted state; new acts of a revoked member are refused; `kiln team trust` and `knowledge check` (R23 points 4, 5; depends on T083, T085).
 - [X] T087 `packages/team/src/git.ts` and `publish.ts`: after a conflict fetch, put on top, check, push; a commit not pushed is pending; one file changed twice is a person's decision (R24; depends on T081).
 - [X] T088 Security review of the repair, the tests of r38 and r39, the whole suite against the baseline, `docs/concepts/team-space.md`, notes.
-- [ ] T089 **Needs the user's yes**: push and open the pull request of the repair.
+- [X] T089 Pushed and merged as pull request #42 (2026-12-24).
 
 **Built on the branch `fix-team-trust`** (2026-12-24). Different from the plan, or found on the way:
 
