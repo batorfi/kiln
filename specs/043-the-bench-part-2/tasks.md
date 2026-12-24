@@ -35,9 +35,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ### The guard, before any spike can be started
 
-- [ ] T008 [US1] `packages/workshop/tests/spike-guard.test.ts`: the branch itself, a merge of it, a cherry-picked commit, a squashed spike, one commit of several, a clean branch, a check that cannot run, 100 kept branches in under two seconds (FR-020, SC-002).
-- [ ] T009 [US1] `packages/workshop/src/spike-guard.ts`: ancestry, mark, same change (R6; depends on T008).
-- [ ] T010 [US1] `packages/workshop/src/pull-request.ts` and the opening of the Merge gate ask it and refuse with the reason. Taking any one check away makes a test fail (depends on T009).
+- [X] T008 [US1] `packages/workshop/tests/spike-guard.test.ts`: the branch itself, a merge of it, a cherry-picked commit, a squashed spike, one commit of several, a clean branch, a check that cannot run, 100 kept branches in under two seconds (FR-020, SC-002).
+- [X] T009 [US1] `packages/workshop/src/spike-guard.ts`: ancestry, mark, same change (R6; depends on T008).
+- [X] T010 [US1] `packages/workshop/src/pull-request.ts` and the opening of the Merge gate ask it and refuse with the reason. Taking any one check away makes a test fail (depends on T009).
 
 ### Worktree and commands
 

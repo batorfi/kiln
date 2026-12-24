@@ -417,6 +417,8 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     // "a doc for the real data, an event for the fact" split `kiln.baseline`/`baseline.refreshed` already use.
     const pr = await s.store.snapshot<PullRequestDocData>("kiln.pull-request", feature);
     evidence.pullRequest = (pr ? { url: pr.url, openedAt: pr.openedAt } : "not yet available") as unknown as JSON;
+    const spike = await s.pullRequest?.spikeCode?.(feature); // r35 (FR-020): said when the gate is read, not only when it refuses
+    if (spike) evidence.spikeCode = spike;
     evidence.teammateEdits = (pr && s.pullRequest ? await s.pullRequest.teammateEdits(feature, pr.url) : []) as unknown as JSON;
     // r39 (TEAM-6, FR-030-033, research.md R7/R8): real once a pull request has actually been opened AND the
     // `PullRequestApi` port is wired — "not yet available" (the honest r31 default) otherwise, the SAME

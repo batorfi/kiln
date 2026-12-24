@@ -119,6 +119,9 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     if (cleanClone) return refused("invalid-move", { detail: cleanClone });
     const concepts = await conceptRefusal(s, g, move.kind);
     if (concepts) return refused("invalid-move", { detail: concepts });
+    // r35 (FR-020): a branch with code from a spike is not merged. Not asked again for a gate that was settled: a repeat gets the answer it had.
+    const spike = g.gateKey === "9-pr" && move.kind === "approve" && !ended?.record ? await s.pullRequest?.spikeCode?.(featureOfGateId(gateId) ?? "") : null;
+    if (spike) return refused("invalid-move", { detail: spike });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
     move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };

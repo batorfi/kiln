@@ -8,6 +8,7 @@
 // reuse here).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { spikeRefusal } from "./spike-guard.ts";
 
 const run = promisify(execFile);
 
@@ -37,6 +38,8 @@ export type PullRequestResult =
  * today's direct-commit behavior in that case (no event, no second mechanism). */
 export async function openPullRequest(worktreeDir: string, opts: OpenPullRequestOptions): Promise<PullRequestResult> {
   if (!(await hasRealRemote(worktreeDir))) return { status: "no-remote" };
+  const spike = await spikeRefusal(worktreeDir, opts.base); // r35 (FR-020)
+  if (spike) return { status: "failed", failureReason: spike };
   try {
     const args = ["pr", "create", "--title", opts.title, "--body", opts.body, ...(opts.base ? ["--base", opts.base] : [])];
     const { stdout } = await run("gh", args, { cwd: worktreeDir });

@@ -787,6 +787,8 @@ export interface PullRequestApi {
    * mechanism). Absent means the Merge gate's own approve never attempts this at all — the SAME "absent
    * degrades to never acting" discipline every other optional port documents for itself. */
   open(feature: string): Promise<{ status: "opened"; url: string } | { status: "no-remote" } | { status: "failed"; failureReason: string }>;
+  /** r35 (FR-020): why `feature` may not be merged because its branch holds code from a spike, or null. A check that cannot run is a reason too. Absent: nothing looks. */
+  spikeCode?(feature: string): Promise<string | null>;
   /** A teammate's own direct edit to `feature`'s open pull request (identified by `prUrl`, read from the
    * `kiln.pull-request` doc) — recorded with its real author (FR-025). An empty array when there is none, or
    * when the port is absent. */

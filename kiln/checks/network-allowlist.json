@@ -37,6 +37,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/workshop/src/spike-guard.ts",
+      "reason": "r35 (FR-020, research.md R6): shells to the system's own `git` binary, read-only (rev-list, log, diff-tree, patch-id, for-each-ref), against the local repository only; no remote is contacted, no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/workshop/src/pull-request.ts",
       "reason": "r31 (BROWN-5, research.md R3): the SAME precedent as team/src/git.ts below — shells to the system's own `git`/`gh` binaries (remote check, pr create/view) against a remote git's own config, never a URL this file parses, constructs, or compares; no npm dependency, no URL literal anywhere in the file.",
       "loopbackOnly": true

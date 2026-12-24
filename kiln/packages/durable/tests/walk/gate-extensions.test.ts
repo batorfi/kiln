@@ -277,3 +277,24 @@ test("a feature-level move waiting to be consumed refuses the opening of the nex
   // a gate opened WITHOUT `walk` is unaffected by the pending move
   assert.equal((await f.gates.open("o2", { gateId: "gate:other:gate0:1", gateKey: "gate0", flow: "v2", brief: BRIEF, openedBy: "factory" })).status, "opened");
 }));
+
+test("r35: the Merge gate is not approved while the branch holds a spike's code; a reject is, and what was settled before stays settled", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k35-gate-")), G = "gate:f:9-pr:1";
+  let why: string | null = "this branch holds code from a spike";
+  const asked: string[] = [], none = async () => [];
+  const f = await openFactory({ store: join(dir, "s"), pullRequest: { spikeCode: async (feature) => { asked.push(feature); return why; }, open: async () => ({ status: "no-remote" }), teammateEdits: none, requiredChecks: none, postReview: async () => ({ status: "posted" }), queuePosition: async () => "no-queue" } });
+  try {
+    await f.ready;
+    await open(f, G, { gateKey: "9-pr", returnsTo: [] });
+    refusedWith(await f.gates.submit(G, "k", mv()), "invalid-move", /code from a spike/);
+    await untouched(f, G);
+    why = null;
+    assert.equal((await f.gates.submit(G, "k", mv())).status, "committed");
+    why = "a spike was found later";
+    assert.notEqual((await f.gates.submit(G, "k", mv())).status, "refused", "the same move again gets the answer it had");
+    assert.deepEqual(asked, ["f", "f"]);
+    why = "this branch holds code from a spike";
+    const H = "gate:g:9-pr:1"; await open(f, H, { gateKey: "9-pr", returnsTo: [] });
+    assert.equal((await f.gates.submit(H, "k", mv({ kind: "reject", note: "it came from a spike" }))).status, "committed");
+  } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+});
