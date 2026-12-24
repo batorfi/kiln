@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft; the three questions are answered
+**Status**: Draft; the three questions are answered. Widened on 2026-12-24: everything KILN does with knowledge is on the web
 
 **Input**: Roadmap row r56 — "Knowledge on the web — the Knowledge screen in the browser (S8): search, read and ask the factory wiki and the workshop wiki". PRD requirements WEB-3 (Should) and KNOW-1 to KNOW-6 (read). Proven when the Knowledge screen answers a question with citations and an honest "restricted" or "drifted" flag, and the vault, not the browser, stays the source of truth. Charter: screen S8 and journey J10. Depends on r24, which is done. The release r32 depends on this row.
 
@@ -13,6 +13,8 @@
 - The knowledge base is written and used from the terminal (`kiln wiki`): ingest, ask, lint, findings, revert, maturity. It opens in Obsidian and Zed.
 - The Knowledge screen exists as approved markup with sample data (r57). Nothing on it is real.
 - There is no search, neither in the terminal nor on the screen.
+
+The Feed can send a note to the knowledge base (`kiln feed route --destination knowledge-page`), and hands over one line about it instead of its text. Read in the code on 2026-12-24, not tried yet.
 
 Four faults in asking were found by reading the code for this specification. A screen would show them to everybody:
 
@@ -25,9 +27,13 @@ Four faults in asking were found by reading the code for this specification. A s
 
 ### Session 2026-12-24
 
-- Q: May a person file an answer and settle a finding on the screen? → A: Yes, these two and nothing else (FR-030 to FR-035).
+- Q: May a person file an answer and settle a finding on the screen? → A: Yes, these two and nothing else (FR-030 to FR-035). **Replaced the same day**, see below.
 - Q: Who sees a question that was asked? → A: Only the person who asked, until they file the answer. This holds for `kiln wiki query` too (FR-025).
 - Q: Whose knowledge does the screen cover? → A: The factory's, the workshop's and the team's together, each page marked with where it is from (FR-003).
+
+### Session 2026-12-24, later
+
+- Q: Can an engineer add knowledge on the web? → A: "I want all knowledge features available on the web." This replaces the first answer above. The screen gets everything that `kiln wiki` does (ingest, lint, revert, maturity, proposing a learning), writing a page, and sending a Feed item to the knowledge base (FR-060 to FR-079).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -105,7 +111,63 @@ A Curator opens the findings: a page whose code has changed, two pages that cont
 
 ---
 
+### User Story 5 - Give KILN a document (Priority: P1)
+
+A database engineer has a page of notes on how the billing tables are partitioned. They choose **Add knowledge**, paste the text or pick the file, and say what matters in it and whose knowledge it is. The screen says which model will read it and where that runs. They confirm. Some minutes later the pages KILN wrote stand there, each a click away, with the original beside them. One is wrong, so they take the whole thing back.
+
+**Why this priority**: Knowledge that only people with a terminal can add stays small. The user asked for it.
+
+**Independent Test**: Add a pasted text, a file, one marked restricted, one with a planted password, one that is too large and one that is there already, with a played model that also fails halfway. Compare the knowledge base with `kiln wiki ingest` of the same text.
+
+**Acceptance Scenarios**:
+
+1. **Given** a text or a text file, **When** the person adds it, **Then** they see before it is sent: its name, the knowledge base, the model and where it runs. Nothing is written or sent until they confirm.
+2. **Given** an ingest under way, **When** the person leaves and comes back, **Then** they see what became of it.
+3. **Given** a finished ingest, **When** it is shown, **Then** the original and every page written from it can be opened, and the person can take it back.
+4. **Given** a text marked restricted and a keeper in the cloud, **When** it is added, **Then** nothing is sent, and the person can write it as a page instead.
+5. **Given** a text that holds what looks like a password or a key, **When** it is added, **Then** it is refused and the place is named, without showing the secret.
+6. **Given** a note in the Feed, **When** it is sent to the knowledge base, **Then** its whole text arrives, not a line about it.
+
+---
+
+### User Story 6 - Write or correct a page (Priority: P2)
+
+The engineer knows better than the page. They choose **Edit**, change the text, look at how it will read, and save. The page says who changed it. A new page works the same way.
+
+**Why this priority**: What an expert knows is often in no document. It needs story 1.
+
+**Independent Test**: Write a page, change it, change it in an ordinary editor while it is open on the screen, and try a concept page, a source and a page of the team.
+
+**Acceptance Scenarios**:
+
+1. **Given** a page that the person may change, **When** they save, **Then** it is committed under their name, and shown as theirs.
+2. **Given** a page that changed on disk meanwhile, **When** they save, **Then** nothing is overwritten, and they see both texts.
+3. **Given** a concept page, a source in `raw/` or a team page, **When** it is opened, **Then** it cannot be changed here, and the screen says where it can.
+4. **Given** text that was not saved, **When** the person leaves the page, **Then** it is still there when they come back in the same tab.
+
+---
+
+### User Story 7 - Look after the knowledge base (Priority: P3)
+
+A Curator starts a check, sees what it found, marks a page validated and says what it was checked against, takes back an ingest that went wrong, and proposes a learning for the workshop.
+
+**Why this priority**: It is done seldom and by few. All of it exists in the terminal.
+
+**Independent Test**: Do each act once on the screen and once in the terminal, on two copies of one knowledge base, and compare files and record.
+
+**Acceptance Scenarios**:
+
+1. **Given** a knowledge base, **When** a person starts a check, **Then** they see that it runs, with which model, and afterwards its new findings.
+2. **Given** a page, **When** it is marked validated, **Then** the person must say what it was checked against, as in the terminal.
+3. **Given** an ingest, **When** it is taken back, **Then** the person first sees which pages go or change back.
+4. **Given** a recorded learning, **When** it is proposed, **Then** it goes to the workshop's knowledge, or the screen says that it rests on a restricted page and stays.
+
+---
+
 ### Edge Cases
+
+- **A file that is no text**, such as a PDF or a picture: it is refused, and the screen says what works.
+- **An ingest that later pages build on**: when taking it back is not possible without a conflict, nothing changes, and the person is told.
 
 - **An empty knowledge base**: the screen says how pages come about, and the command.
 - **Thousands of pages, or one that is very long**: the list and the search stay usable, and what is cut is said.
@@ -174,10 +236,37 @@ A Curator opens the findings: a page whose code has changed, two pages that cont
 - **FR-043**: The screen MUST follow the experience charter and the design system, work with the keyboard alone, in light and dark, and on a narrow window. It MUST use the charter's word, *Knowledge*.
 - **FR-044**: No sample data MUST be left on the screen.
 
+**Add a document (KNOW-1, KNOW-2)**
+
+- **FR-060**: A person MUST be able to add pasted text or one text file (Markdown or plain, at most 1 MB) to the factory's or the workshop's knowledge, with a name and an optional focus.
+- **FR-061**: Before anything is sent or written the screen MUST say the name, the knowledge base, the model and where it runs, and MUST wait for a confirmation.
+- **FR-062**: It MUST be the same ingest as in the terminal, with the same rights, lane, budget and record. The original MUST be kept unchanged.
+- **FR-063**: Text that looks like it holds a secret MUST be refused, naming the line and not the secret.
+- **FR-064**: A person MUST be able to mark a document restricted. A restricted one MUST NOT be sent to a model outside the machine.
+- **FR-065**: The person MUST see their ingests, running and finished, with the pages written or the reason of a failure, also after a restart.
+- **FR-066**: A Feed item that is sent to the knowledge base MUST arrive with its whole text, from the screen and from `kiln feed route`.
+
+**Write a page (KNOW-4)**
+
+- **FR-067**: A person with the right to MUST be able to write a new page and to change one, as Markdown, and see how it will read before saving.
+- **FR-068**: Saving MUST commit that page only, under the person's name, and MUST be recorded and linted as an edit in an ordinary editor is.
+- **FR-069**: Saving MUST NOT overwrite a change that was made elsewhere since the page was opened.
+- **FR-070**: Concept pages, sources, the pages that KILN keeps itself (`index.md`, `log.md`, `AGENTS.md`), copies of the workshop's and the team's pages MUST NOT be changed here. The screen MUST say where they are.
+- **FR-071**: KILN MUST set the labels of a page. A person's own text MUST be labelled as theirs, and a page that a model wrote and a person changed MUST say both.
+
+**Look after it (KNOW-3 to KNOW-6)**
+
+- **FR-072**: A person MUST be able to start the check (`lint`), see that it runs and with which model, and see what it found.
+- **FR-073**: A person MUST be able to change a page's maturity by the rules of the terminal: *validated* names what it was checked against, and *decided* is never given here.
+- **FR-074**: A person MUST be able to take back an ingest, after seeing what changes by it.
+- **FR-075**: Recorded learnings MUST be listed, and a person MUST be able to propose one for the workshop.
+- **FR-076**: Every command of `kiln wiki` MUST have its place on the screen, and a test MUST fail when a new one has none.
+- **FR-077**: Each of these acts MUST use the code that the terminal uses, need the role that KNOW-4 names, and record the person's name. A person without the role MUST be told who has it. This holds for the terminal too.
+
 **Scope boundaries**
 
-- **FR-050**: This row MUST NOT build an editor for pages, ingest from the browser, lint from the browser, revert, or a change of maturity. The screen names the command.
-- **FR-051**: This row MUST NOT build the *Feed KILN* button's work (r53, r54), a graph of pages, charts of how knowledge is used (r36), or the editor's side (r44).
+- **FR-050**: This row MUST NOT build an editor that shows formatting while one types, reading of PDFs, pictures or databases, deletion of pages, or changes to the team's knowledge.
+- **FR-051**: This row MUST NOT build the rest of the Feed (r54), a graph of pages, charts of how knowledge is used (r36), or the editor's side (r44).
 - **FR-052**: The screen MUST NOT be able to move, settle or influence a gate.
 
 ### Key Entities
@@ -201,16 +290,20 @@ A Curator opens the findings: a page whose code has changed, two pages that cont
 - **SC-006**: With a cloud keeper and planted text in restricted pages, that text is found 0 times in what is sent.
 - **SC-007**: The planted text of private questions is found 0 times in the record, in events and in the knowledge base.
 - **SC-008**: Search and reading cause 0 requests to other machines, also for a page that tries to.
-- **SC-009**: After every use of the screen except filing, the files of all knowledge bases are unchanged.
-- **SC-010**: A person finds a page, reads it, asks, files the answer and settles a finding with the keyboard alone.
+- **SC-009**: Reading, searching, asking and settling leave the files of all knowledge bases unchanged. Every other act changes only the pages it showed before.
+- **SC-010**: A person finds a page, reads it, asks, files the answer, settles a finding, adds a document and corrects a page with the keyboard alone.
 - **SC-011**: Of ten questions on a real knowledge base, asked with the configured keeper, the share judged right by somebody who knows it is reported, not assumed.
+- **SC-012**: Every act of stories 5 to 7 leaves the same files and the same record as its command in the terminal.
+- **SC-013**: Of planted secrets in added documents, 0 reach the knowledge base, the record or a model.
+- **SC-014**: Of changes made on disk while a page was open on the screen, 0 are overwritten.
+- **SC-015**: An engineer who has never used the terminal adds a document and finds its pages without help.
 
 ## Assumptions
 
 1. **The approved markup of S8 is the starting point** (r57), as decided for every screen. What the sample data does not show (search hits, waiting, a restricted page, no answer) needs designs. They are drawn before building and shown for approval.
 2. **The experience charter needs a small addition** if the regions of S8 change. A person approves it.
 3. **One factory at a time.** The screen shows the factory whose front door is open, as the Concepts screen does.
-4. **Rights are those that exist**: Curators write in the factory's knowledge, everybody in the workshop's (KNOW-4), members in the team's. In the team's nothing is filed from the screen in this row: publishing there is a step of its own.
+4. **Rights are those that exist**: Curators write in the factory's knowledge, everybody in the workshop's (KNOW-4), members in the team's. In the team's nothing is written from the screen in this row: publishing there is a step of its own.
 5. **Everybody who can open the front door may read restricted pages**, as they can read the files. *Restricted* is about what leaves the machine or goes to others.
 6. **Search is by words, not by meaning.** One by meaning would need a model of its own. It can be a later row.
 7. **The keeper stays as it is configured.** On this workshop that is a cloud model since 2026-12-24, so FR-020 and FR-026 matter here from the first day.

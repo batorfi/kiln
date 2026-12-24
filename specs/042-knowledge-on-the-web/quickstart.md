@@ -39,6 +39,17 @@ A played model: cites a page that does not exist; cites one it did not open; ans
 4. Settle a finding on the screen; `kiln wiki findings` no longer lists it, and the page is unchanged.
 5. All of it with the keyboard, in light and dark, and on a narrow window.
 
+## 4b. Add, write and look after (SC-012 to SC-015)
+
+1. Two copies of one scratch knowledge base. Add the same document on the screen and with `kiln wiki ingest`: the same files and record. Again with a file marked restricted and a keeper elsewhere: nothing is sent.
+2. A document with a planted key: refused, the line named, the key nowhere in the knowledge base, the record or a request.
+3. Kill the owner during an ingest and start it again: the screen says what became of it, and the pages are there once.
+4. Take it back: first the list of what changes, then the files as before.
+5. Open a page for editing, change it in an ordinary editor, save on the screen: nothing is overwritten, and both texts are shown.
+6. Check, maturity and a learning on the screen and in the terminal: the same files and record.
+7. A note of several paragraphs in the Feed, sent to the knowledge base: its whole text is in `raw/`.
+8. A person who has not used the terminal adds a document and finds its pages.
+
 ## 5. With a real model (SC-011)
 
 Ten questions on a real knowledge base, with the configured keeper, the old way and the new. A person who knows the knowledge judges them. Report the numbers, also when they are poor. With a cloud model only after that person's yes.

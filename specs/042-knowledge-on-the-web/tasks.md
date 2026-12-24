@@ -11,7 +11,7 @@ description: "Task list for Knowledge on the web (r56)"
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: can run in parallel (different files, no unfinished dependency)
-- **[Story]**: US1–US4
+- **[Story]**: US1–US7. T050 to T063 came with the wider scope of 2026-12-24 and stand where they belong
 
 Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or `kiln.config/`. Tests are included because the success criteria are proven by them; within a story they are written first and must fail first.
 
@@ -22,7 +22,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 ## Phase 1: Setup
 
 - [x] T000 The repair of R1, restricted pages and models elsewhere, on its own branch `fix-restricted-pages` and pull request #45 (FR-026, SC-006).
-- [ ] T001 When #45 is merged: merge `main` into this branch. Run the whole suite in parallel parts and `npm run check`, and record every failure by test name in `specs/042-knowledge-on-the-web/notes.md` as the baseline.
+- [ ] T001 When #45 and the repair of the judges (`fix-remote-judges`) are merged: merge `main` into this branch. Run the whole suite in parallel parts and `npm run check`, and record every failure by test name in `specs/042-knowledge-on-the-web/notes.md` as the baseline.
 
 ## Phase 2: Foundational (blocks every story)
 
@@ -104,6 +104,27 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 - [ ] T032 [P] [US4] `packages/cli/tests/wiki-findings.test.ts`: one finding of each kind with its page and date, as in `kiln wiki findings`; settling needs the right and records the name; the page is unchanged; the second person who settles is told (FR-033 to FR-035).
 - [ ] T033 [US4] `packages/cli/src/knowledge-service.ts`: list and settle, with the role check in one place for terminal and browser (depends on T005, T032).
 
+## Phase 6b: User Story 5 — Give KILN a document (P1)
+
+**Goal**: What `kiln wiki ingest` does can be started, left alone and looked at again, safely.
+**Independent test**: story 5, with the played model, in the terminal and through the service.
+
+- [ ] T050 [P] [US5] `packages/cli/tests/knowledge-ingest-service.test.ts`: what is said before sending; nothing written without a confirmation; the same files and record as `kiln wiki ingest`; restricted with a keeper elsewhere; a planted secret, too large, no text, a name taken; a failure, a restart and a kill halfway (FR-060 to FR-065, SC-012, SC-013).
+- [ ] T051 [P] [US5] `packages/cli/tests/feed-commands.test.ts`: first show the fault: an item of several paragraphs routed to `knowledge-page` leaves its whole text in `raw/` (FR-066).
+- [ ] T052 [US5] `packages/cli/src/knowledge-service.ts`: start an ingest and answer at once; list work from the record; the check for secrets before anything is stored (depends on T005, T050).
+- [ ] T053 [US5] `packages/cli/src/feed-commands.ts`: hand over the item's text, through the same service (depends on T051, T052).
+
+## Phase 6c: User Story 6 — Write or correct a page (P2)
+
+- [ ] T054 [P] [US6] `packages/knowledge/tests/edit-page.test.ts`: a new page and a change; labels; one commit with that page only, while other changes wait on disk; a change made elsewhere; a concept, a source, KILN's own files, a copy, a team page, a name that leads out; a link in place of a file (FR-067 to FR-071, SC-014).
+- [ ] T055 [US6] `packages/knowledge/src/edit-page.ts` and `packages/cli/src/knowledge-service.ts`: source with digest, preview, save (depends on T011, T054).
+
+## Phase 6d: User Story 7 — Look after the knowledge base (P3)
+
+- [ ] T056 [P] [US7] `packages/cli/tests/knowledge-care.test.ts`: lint, maturity, revert and proposing a learning, each through the service and in the terminal on two copies: the same files and record; what a revert would change; a revert that conflicts changes nothing (FR-072 to FR-075, SC-012).
+- [ ] T057 [P] [US7] `packages/cli/tests/knowledge-rights.test.ts`: every act with and without the role, in the terminal and through the service; the name of who has it is said (FR-077).
+- [ ] T058 [US7] `packages/cli/src/knowledge-service.ts` and `wiki-commands.ts`: these acts and the one place for rights (depends on T033, T056, T057).
+
 ## Phase 7: Proof of part A
 
 - [ ] T034 Whole suite compared by name with T001; `npm run check`; quickstart 1 to 4 by hand in the terminal, on scratch knowledge bases. Record what was found in `notes.md`.
@@ -112,7 +133,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 8: Designs
 
-- [ ] T035 `specs/042-knowledge-on-the-web/design/`: the states of R9 in the approved markup, in light and dark, wide and narrow: hits; a page with each flag; restricted; the question with its model before it is sent; waiting; no answer; unchecked; a citation removed; filing; findings with a page; empty. Say whether the charter's regions of S8 change.
+- [ ] T035 `specs/042-knowledge-on-the-web/design/`: the states of R9 in the approved markup, in light and dark, wide and narrow: hits; a page with each flag; restricted; the question with its model before it is sent; waiting; no answer; unchecked; a citation removed; filing; findings with a page; empty; adding a document, before sending, under way, done and refused; editing, preview and a conflict; a check under way; maturity; taking back; learnings; sending a Feed item. Say whether the charter's regions of S8 change.
 - [ ] T036 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
 
 ## Phase 9: The screen
@@ -122,13 +143,18 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 - [ ] T039 [US2] The same files: ask, waiting, stop, come back, the answer in each of its states, own questions and deleting one (depends on T038).
 - [ ] T040 [US3] The same files: the draft, its name, confirm, and who may file (depends on T039).
 - [ ] T041 [US4] The same files: findings, and settling one (depends on T038).
+- [ ] T059 [US5] The same files, and `s19-feed.html`: add a document by pasting or choosing a file, confirm, the work and its pages; send a Feed item to the knowledge base (depends on T038, T052, T053).
+- [ ] T060 [US6] The same files: write, change, preview, save and conflict; text that was not saved stays in the tab (depends on T038, T055).
+- [ ] T061 [US7] The same files: check, maturity, take back, learnings (depends on T041, T058).
+- [ ] T062 `packages/cli/tests/knowledge-routes.test.ts`: every command in `wiki-usage.ts` has an act or a route, and fails when a new one has none (FR-076; depends on T059 to T061).
 - [ ] T042 [P] Links to a page's address from the Concepts screen and gate briefs, where they name a page (FR-005; depends on T038).
-- [ ] T043 `packages/cli/tests/knowledge-browser.test.ts`: all stories with the keyboard alone, in light and dark, wide and narrow; a page that tries to run a script or fetch an address causes no request; a page changed on disk is shown after a reload; the files are unchanged after everything but filing (FR-040, FR-043, SC-008 to SC-010; depends on T038–T041).
+- [ ] T043 `packages/cli/tests/knowledge-browser.test.ts`: all stories with the keyboard alone, in light and dark, wide and narrow; a page that tries to run a script or fetch an address causes no request; a page changed on disk is shown after a reload; the files are unchanged after everything but filing (FR-040, FR-043, SC-008 to SC-010, SC-012, SC-014; depends on T038–T041, T059–T061).
 
 ## Phase 10: Close
 
 - [ ] T044 Security review of the row: text from pages and models, paths, the secret, private questions, restricted pages, and that nothing outside the scope was built (FR-050, FR-051). Findings are repaired and listed in `notes.md`.
 - [ ] T045 **Needs a person, and a yes for a cloud model**: ten questions on a real knowledge base with the configured keeper. The share judged right is reported, whatever it is (SC-011).
+- [ ] T063 **Needs a person**: an engineer who has not used the terminal adds a document and finds its pages (SC-015).
 - [ ] T046 [P] Documents: the guide on the knowledge base, `packages/cli/src/wiki-usage.ts`, PRD notes on WEB-3 and KNOW-1 to KNOW-6, and what stays open.
 - [ ] T047 Whole suite compared by name with T001; `npm run check`; the whole quickstart by hand.
 - [ ] T048 `specs/ROADMAP.md`: close r56 in the same pull request, with its limits.
@@ -137,7 +163,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 ## Dependencies
 
 - T001 waits for the merge of #45. Phase 2 → stories.
-- US1 needs phase 2 only. US2 needs `find.ts` (T010). US3 needs an answer (T023). US4 needs T005 only and can run beside US1 or US2.
+- US1 needs phase 2 only. US2 needs `find.ts` (T010). US3 needs an answer (T023). US4 needs T005 only and can run beside US1 or US2. US5 needs T005 only. US6 needs T011. US7 needs US4.
 - Designs (T035) need no code and can be drawn beside phases 4 to 6.
 - The screen (T038–T043) needs T036, without exception.
 - T045 can come later than the pull request; it is then named as open.
@@ -153,4 +179,4 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 1. **First useful version**: phases 1 to 3. Knowledge can be searched in the terminal, and one page has one judgement.
 2. **The repair of asking**: phase 4. T026 shows early whether the new way answers worse than the old.
 3. **Stop at T036** until a person has approved the designs.
-4. **One pull request** at the end. If part B waits long for approval, part A can be merged on its own.
+4. **One pull request** at the end. If part B waits long for approval, part A can be merged on its own. Stories 6 and 7 can follow in a second one.

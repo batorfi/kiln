@@ -37,6 +37,16 @@ planned → waiting → running → complete
                  ↘ cancelled   ↘ stopped (reason)
 ```
 
+## Work: an ingest or a check
+
+`{ id, what: ingest | lint, scope, name, by, model, where, state: waiting | running | done | failed, pages, findings, reason, reverted }`
+
+Read from the record and the unit's own state each time. Nothing new is stored, and the text of a document is only in `raw/`.
+
+## A person's own page
+
+The labels of a page with the origin *person* and who wrote it. When a person changes a page that a model wrote, the origin of the model stays beside it, and a *validated* page goes back to *exploratory*, because what was checked has changed. Recorded as `wiki.page-edited`, as an edit in an ordinary editor.
+
 ## Page, as it is sent to a surface
 
 `scope, name, title, kind, path, blocks, links {to, exists}, cites, sources, labels, reviewed, flags, findings`

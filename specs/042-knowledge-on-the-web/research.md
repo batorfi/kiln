@@ -102,4 +102,4 @@ The brief's list "questions asked for this feature" is built from `wiki.query-an
 
 ## R9. Designs that are missing
 
-The approved sample shows one page and one good answer. To be drawn: search hits; a page with each flag; restricted; the question before it is sent, with its model; waiting; no answer; unchecked; a citation removed; filing; the findings with a page; empty; narrow. Colour is never the only sign.
+The approved sample shows one page and one good answer. To be drawn: search hits; a page with each flag; restricted; the question before it is sent, with its model; waiting; no answer; unchecked; a citation removed; filing; the findings with a page; empty; narrow. Since the wider scope of 2026-12-24 also: adding a document before, during and after; a document that is refused; editing, preview and conflict; a check; maturity; taking back; learnings; a Feed item. Colour is never the only sign.

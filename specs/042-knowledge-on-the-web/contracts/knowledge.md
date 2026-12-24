@@ -17,7 +17,8 @@ kiln wiki forget <question>
 - With a model that is not on this machine, a question from a terminal goes out after that line; nothing is asked. Restricted pages are never sent.
 - `query --file-as` shows the page and asks before it writes; `--yes` answers that, and is needed without a terminal.
 - `--feature` without `--file-as` is taken, and says that the brief will list the answer once it is filed.
-- `ingest`, `lint`, `findings`, `revert`, `propose` and `maturity` stay as they are.
+- `ingest`, `lint`, `findings`, `revert`, `propose` and `maturity` keep their form. They now check the role (FR-077), and `ingest` refuses text that looks like it holds a secret.
+- `kiln feed route --destination knowledge-page` hands over the whole text of the item.
 
 Exit codes: 0 done, also for *not found* and *unchecked*; 1 refused or failed; 2 wrong use.
 
@@ -35,6 +36,10 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/knowledge/questions` | the person's own, newest first |
 | `/knowledge/question?id=<id>` | one, with its state and outcome |
 | `/knowledge/findings` | open findings |
+| `/knowledge/work` | ingests and checks, running and finished, with their pages or their reason |
+| `/knowledge/revert?id=<ingest>` | what taking it back would change |
+| `/knowledge/learnings` | recorded learnings and what became of them |
+| `/knowledge/source?in=<base>&name=<page>` | the Markdown of a page and its digest, for editing |
 
 `POST /knowledge/act` takes `{ command, … }`:
 
@@ -46,6 +51,16 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `draft` | `id`, `in`, `name` | the page as it would be, and its digest; writes nothing |
 | `file` | `id`, `in`, `name`, `digest` | writes that page; 409 when it would now be another |
 | `settle` | `finding` | |
+| `ingest` | `in`, `name`, `text`, `focus`, `restricted`, `confirmed` | without `confirmed`: what would be sent, and to which model. With it: starts, answers with its id at once |
+| `lint` | `in` | starts, answers with its id at once |
+| `revert` | `id`, `digest` | takes back an ingest; 409 when it would now change something else |
+| `maturity` | `in`, `name`, `to`, `against` | |
+| `propose` | `learning` | |
+| `preview` | `text` | the blocks as they would be shown; writes nothing |
+| `save` | `in`, `name`, `text`, `digest` | writes one page; 409 with the present text when it has changed. No `digest`: a new page, 409 when the name is taken |
+| `from-feed` | `item`, `in`, `name`, `confirmed` | an ingest of the item's whole text |
+
+The text of a page or a document is at most 1 MB; more is 413. A text with something like a secret is 422, with the line and never the secret.
 
 Anything else is 400. A name that is not in the listing is 404. A person without the role gets 403, with who has it.
 

@@ -4,7 +4,7 @@
 
 ## Summary
 
-The Knowledge screen gets real data, and asking gets honest. Seven design points carry the row:
+The Knowledge screen gets real data, and asking gets honest. On 2026-12-24 the row was widened: all knowledge features are on the web (stories 5 to 7). Nine design points carry the row:
 
 1. **Restricted pages are kept from cloud models where a request is made**, not by each caller. This is a fault today, proven by trying (research R1). It is repaired first, on its own.
 2. **A question becomes a private session**, like a question in an explore space (R2). That gives privacy, stopping, waiting and surviving a restart without new machinery.
@@ -13,6 +13,8 @@ The Knowledge screen gets real data, and asking gets honest. Seven design points
 5. **One function judges a page's flags**, for the screen, the terminal and the brief (R5).
 6. **Search reads the files each time.** 5,000 pages took 0.21 to 0.23 seconds in a trial, so no index is kept (R6).
 7. **Terminal and browser call the same code**, as on the Concepts screen (R7).
+8. **The browser starts the ingest, lint, revert and learning that exist**, and does not get its own. What is new is that they run on their own and can be looked at again: today the terminal waits for them.
+9. **A page is saved only over the text it was opened with.** Its digest goes with it, as with a filed answer.
 
 ## Technical Context
 
@@ -20,7 +22,7 @@ The Knowledge screen gets real data, and asking gets honest. Seven design points
 
 **Primary Dependencies**: None new.
 
-**Storage**: Private: one new session kind and one table in `bench.db`. Factory record: `wiki.query-answered` loses its content (R8). Knowledge bases: only filed answers.
+**Storage**: Private: one new session kind and one table in `bench.db`. Factory record: `wiki.query-answered` loses its content (R8). Knowledge bases: filed answers, and what ingest, revert, maturity and a person's own edits write.
 
 **Testing**: `node:test` with a played model and prepared knowledge bases; kill points; a browser test with an installed Chrome; a live run with the configured keeper.
 
@@ -32,7 +34,7 @@ The Knowledge screen gets real data, and asking gets honest. Seven design points
 
 **Constraints**: No text of a question, an answer or a restricted page in events, errors or logs. No request to another machine from the screen.
 
-**Scale/Scope**: 37 requirements, 4 stories, 1 screen, no new role.
+**Scale/Scope**: 55 requirements, 7 stories, 1 screen and one act on the Feed screen, no new role.
 
 ## Constitution Check
 
@@ -47,7 +49,7 @@ The Knowledge screen gets real data, and asking gets honest. Seven design points
 | VII. Everything is recorded | PASS, to be read closely | That a question was asked, by whom, with which model and cost is recorded; its text is not. A filed answer is recorded in full, as a page. The same rule holds for the bench and explore spaces. |
 | VIII. Local by default | PASS, repaired | R1 closes a way by which a restricted page could leave. |
 | IX. One committed state | PASS | The screen reads files and record and holds nothing. |
-| X. Knowledge is context | PASS | No route of this row reaches a gate. |
+| X. Knowledge is context | PASS | No route of this row reaches a gate. More people can now write what a model reads later; a page says who wrote it, and is material, not an instruction. |
 | XI. Portable factory | PASS | Private questions stay on the machine, as other sessions do. |
 | XII. Sovereign workshops | PASS | Team knowledge is read only. |
 
@@ -72,6 +74,7 @@ kiln/packages/
 ├── bench/src/knowledge/{reader,question}.ts   # NEW: pages for the keeper; the session, its checks
 ├── bench/src/store.ts                     # session kind "knowledge", its table
 ├── cli/src/knowledge-service.ts           # NEW: shared by terminal and browser
+├── knowledge/src/edit-page.ts             # NEW: a person's own page: digest, labels, commit
 ├── cli/src/knowledge-routes.ts            # NEW
 ├── cli/src/{wiki-commands,wiki-usage}.ts  # search; ask, questions, file, forget
 ├── cli/src/labels-port.ts                 # the brief uses flags.ts
@@ -90,10 +93,14 @@ kiln/packages/
 6. The screen: story 1, then 2, 3 and 4.
 7. Accessibility, a security review, the live run (SC-011), documents, pull request.
 
+Stories 5 to 7 follow the same order: the shared service and the terminal after step 4 (rights, secrets, Feed text), their designs with step 5, the screen after story 4.
+
 Steps 2 to 4 are useful in the terminal without the screen.
 
 ## Risks
 
+- **The row is about half as large again.** Stories 1 and 2 stay first. If it grows too long, stories 6 and 7 can be a pull request of their own.
+- **Rights are not checked in the terminal for every act today.** FR-077 adds the check, so somebody without the role can lose an act they had.
 - **The keeper's instructions change** (version 7): it answers from texts it is handed. Quality may change with it. Step 3 therefore ends with the live comparison of the old and the new way on the same questions.
 - **Scripts that read the outcome of `kiln wiki query`**: the fields stay, some are added. What goes is the wrong refusal "no page in the wiki supports an answer" for a reply that could not be read.
 - **A gate brief lists what was asked for its feature.** It will list filed answers only (R8). This is the one visible loss.
