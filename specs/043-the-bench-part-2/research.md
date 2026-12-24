@@ -128,7 +128,7 @@ A colleague's spike is code from somebody else. Commands wait for a yes there to
 
 ## R15 The screen and the charter
 
-S17 serves J9.2, comparing models, in the approved charter. This row proposes: S17 becomes the bench with a new journey J15, and J9.2 goes to S12 Agents, where trying a role change belongs. Decided by a person with the designs.
+In the approved charter S17 is for experiments on models and serves J9.2, as S9 and S12 do. This row proposes: S17 becomes the bench with a new journey J15, J9.2 stays with S9 and S12, and experiments would belong to S12. Decided by a person with the designs.
 
 ## R16 The role
 

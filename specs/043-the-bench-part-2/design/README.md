@@ -33,7 +33,7 @@ Dark: `5-spike-dark`, `11-gate-dark`. Small headings such as "It moved a branch"
 
 - S17 Bench is no longer "experiments on models and prompts". New: *a person's place between gates: notes, research and spikes that only they see, and the factory's candidates; nothing here decides or moves a gate*. It serves J15.
 - New journey J15 **Work at the bench**: J15.1 keep a note and make it knowledge → J15.2 let KILN research, after seeing its plan → J15.3 try an idea in a spike and allow its commands → J15.4 conclude with a measured report → J15.5 propose a candidate and add evidence → J15.6 share with the team, or hand a spike on. Screens: S17, S2.
-- J9.2, comparing models, moves from S17 to S12 Agents. Nothing is built for it in this row.
+- J9.2, mapping roles to models, stays with S9 and S12, which serve it already. Comparing models by experiment, which only S17 named, would belong to S12. Nothing is built for it in this row.
 - S6 and S7 gain a region: the evidence behind each proposed feature, what was learned, and what speaks against a planned one.
 - S2 may show a waiting command. The decision itself is made on the spike's page.
 
