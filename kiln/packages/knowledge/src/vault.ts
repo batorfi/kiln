@@ -115,12 +115,12 @@ export async function listVaultFiles(vaultPath: string): Promise<{ raw: string[]
  * step 3, Edge Case). `unitId` lands in the commit's own trailer, the join key `--grep` resumability and
  * `wiki.page-edited` detection both read back (research.md R4, R7). Idempotent: if a commit for `unitId`
  * already exists, this is a no-op that returns that commit's hash instead of creating a second one. */
-export async function commitUnitWork(vaultPath: string, unitId: string, paths: string[], summary: string): Promise<string | null> {
+export async function commitUnitWork(vaultPath: string, unitId: string, paths: string[], summary: string, o: { evenIfSame?: boolean } = {}): Promise<string | null> {
   if (paths.length === 0) return null;
   const existing = await findCommitForUnit(vaultPath, unitId);
   if (existing) return existing;
   await git(vaultPath, ["add", ...paths]);
-  await git(vaultPath, ["commit", "-q", "-m", `${summary}\n\nkiln-unit: ${unitId}`]);
+  await git(vaultPath, ["commit", "-q", ...(o.evenIfSame ? ["--allow-empty"] : []), "-m", `${summary}\n\nkiln-unit: ${unitId}`]);
   return (await findCommitForUnit(vaultPath, unitId)) ?? null;
 }
 

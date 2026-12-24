@@ -2,7 +2,7 @@
 // and verified with nothing but Node's own built-in `node:crypto` Ed25519 support — no new npm dependency.
 // A private key never crosses this module's own boundary as anything but a PEM string the CALLER already
 // holds (generated here, then handed back once) — this module never persists one anywhere itself.
-import { generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify, createPrivateKey, createPublicKey } from "node:crypto";
+import { createHash, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify, createPrivateKey, createPublicKey } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,6 +41,19 @@ export function verify(publicKeyPem: string, data: string, signatureBase64: stri
     return false;
   }
 }
+
+/** The sha256 of the key itself, whatever its text looks like; `null` when it is no key. */
+export function fingerprint(publicKeyPem: string): string | null {
+  try {
+    return createHash("sha256").update(createPublicKey({ key: publicKeyPem, format: "pem" }).export({ type: "spki", format: "der" })).digest("hex");
+  } catch {
+    return null;
+  }
+}
+/** What two people read to each other: the first 16 digits of a digest, in fours. */
+export const short = (digest: string): string => digest.slice(0, 16).replace(/(.{4})(?=.)/g, "$1-");
+/** The public half of a private key. */
+export const publicOf = (privateKeyPem: string): string => createPublicKey(createPrivateKey({ key: privateKeyPem, format: "pem" })).export({ type: "spki", format: "pem" }).toString();
 
 /** Research.md R6: a member's own private key lives OUTSIDE `kiln.config/` (itself a git-tracked repository)
  * entirely, under the OS user's own local configuration directory, never committed anywhere — a fixed,

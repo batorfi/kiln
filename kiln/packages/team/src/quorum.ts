@@ -1,113 +1,125 @@
-// `packages/team/src/quorum.ts` (r38, data-model.md §5, FR-030-037): propose/vote/count/expire — the team
-// roadmap's and team rules' own change mechanism. Pure logic over `repository.ts`'s own read/write; no git, no
-// signing of its own (the caller already holds a signature when it calls `vote`, having produced it via
-// `keys.ts`). A proposal takes effect the MOMENT enough current, non-revoked deciders' signatures exist — this
-// module decides that moment; it never schedules or waits for one.
-import {
-  contentDigest, listMembers, listVotes, readProposal, readRoadmapHead, readRulesHead, writeProposal, writeRoadmapHead, writeRulesHead, writeVote,
-  type Proposal, type RoadmapHead, type RulesHead,
-} from "./repository.ts";
-import { sign, verify } from "./keys.ts";
+// `packages/team/src/quorum.ts` (r38, data-model.md §5, FR-030-037; r60 stage 3, R23): propose, vote, count, expire: how the team roadmap and the team rules change. No git here. A proposal takes effect the
+// moment enough current deciders have signed it. Who the deciders are, how many it takes, and what the proposal replaces is read from the state this workshop has accepted (`trust.ts`), never from the proposal itself.
+import { canonicalJson } from "#durable/canonical.ts";
+import { contentDigest, headProblem, listVotes, readProposal, writeProposal, writeRoadmapHead, writeRulesHead, writeVote, type Proposal, type RoadmapHead, type RulesHead } from "./repository.ts";
+import { fingerprint, publicOf, sign, verify } from "./keys.ts";
+import { decidersOf, isRevoked, needTrust, own, writeTrust, type TeamState } from "./trust.ts";
 
 export const PROPOSAL_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** The majority-of-N default (FR-032) — never settable lower by any team; a proposal to raise it above a
- * majority is an ordinary roadmap-head edit like any other, checked no differently by this module. */
+/** The majority-of-N default (FR-032), and the least a team may set. */
 export function defaultQuorum(deciderCount: number): number {
   return Math.ceil((deciderCount + 1) / 2);
 }
 
-export interface ProposeResult {
-  proposalId: string;
+/** What a proposal to change `target` has to build on. */
+export const baseOf = (s: TeamState, target: Proposal["target"]): string => contentDigest(target === "roadmap" ? s.roadmap : s.rules);
+
+/** What a vote signs (R23): everything that makes the proposal this one and no other. The digest is computed from the content here, so content changed after the vote no longer fits the signature. */
+export function voteText(p: Proposal, votedAt: string): string {
+  return canonicalJson({ form: 2, id: p.id, target: p.target, base: p.base, digest: contentDigest(p.content), proposedBy: p.proposedBy, proposedAt: p.proposedAt, votedAt });
 }
 
-/** Records a new proposal — naming exactly what would change and who proposed it (FR-030) — refusing a
- * proposer who is not, at this exact moment, a current decider. `now` is injectable for tests (expiry math). */
-export function propose(repoPath: string, target: "roadmap" | "rules", content: RoadmapHead | RulesHead, proposedBy: string, now: () => number = Date.now): ProposeResult | { refused: string } {
-  const roadmap = readRoadmapHead(repoPath);
-  if (!roadmap.deciders.includes(proposedBy) || roadmap.revoked.includes(proposedBy)) {
-    return { refused: `"${proposedBy}" is not a current roadmap decider — only a current decider may propose a ${target} change` };
+/** Records a new proposal (FR-030), refused unless its proposer is a decider now. The fingerprint of each new decider's key is added, so that the vote is on the key as well as on the name. */
+export function propose(repoPath: string, target: "roadmap" | "rules", content: RoadmapHead | RulesHead, proposedBy: string, now: () => number = Date.now): { proposalId: string } | { refused: string } {
+  const trust = needTrust(repoPath);
+  if (!decidersOf(trust).includes(proposedBy)) return { refused: `"${proposedBy}" is not a current roadmap decider — only a current decider may propose a ${target} change` };
+  const problem = headProblem(target, content);
+  if (problem) return { refused: problem };
+  const { from: _from, ...rest } = content;
+  let next: RoadmapHead | RulesHead = rest as RulesHead;
+  if (target === "roadmap") {
+    const head = rest as RoadmapHead;
+    const keys: Record<string, string> = { ...trust.roadmap.keys };
+    for (const id of head.deciders) {
+      const key = own(trust.members, id);
+      if (!key) return { refused: `"${id}" is not a known member: they join first, and this workshop fetches ("kiln team subscribe")` };
+      if (!own(keys, id)) keys[id] = fingerprint(key)!;
+    }
+    next = { ...head, keys };
   }
-  const proposalId = `p-${now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const proposal: Proposal = {
-    target,
-    content,
-    contentDigest: contentDigest(content),
-    proposedBy,
-    proposedAt: new Date(now()).toISOString(),
-    eligibleDeciders: roadmap.deciders,
-    requiredQuorum: roadmap.quorum,
-  };
-  writeProposal(repoPath, proposalId, proposal);
-  return { proposalId };
-}
-
-/** Signs and records `memberId`'s own vote on `proposalId` — the signature is over the proposal's own exact
- * `contentDigest` (FR-034: a later edit to the content invalidates every signature already cast on the prior
- * one, since the digest itself would then differ and `checkQuorum` below only ever counts a signature that
- * still verifies against the CURRENT digest). Refuses a vote from someone who is not a current member. */
-export function vote(repoPath: string, proposalId: string, memberId: string, privateKeyPem: string, now: () => number = Date.now): { voted: true } | { refused: string } {
-  const proposal = readProposal(repoPath, proposalId);
-  if (!proposal) return { refused: `no open proposal "${proposalId}"` };
-  const member = listMembers(repoPath).get(memberId);
-  const revoked = readRoadmapHead(repoPath).revoked.includes(memberId);
-  if (!member || revoked) return { refused: `"${memberId}" is not a current, non-revoked member` };
-  const signature = sign(privateKeyPem, proposal.contentDigest);
-  writeVote(repoPath, proposalId, memberId, { signature, votedAt: new Date(now()).toISOString() });
-  return { voted: true };
+  const id = `p-${now()}-${Math.random().toString(36).slice(2, 8)}`;
+  writeProposal(repoPath, { form: 2, id, target, base: baseOf(trust, target), content: next, proposedBy, proposedAt: new Date(now()).toISOString() });
+  return { proposalId: id };
 }
 
 export type QuorumOutcome =
   | { status: "effective"; proposal: Proposal; signedBy: string[] }
   | { status: "pending"; signedBy: string[]; needed: number }
-  | { status: "expired" };
+  | { status: "expired" }
+  /** It is in force already, or it can never be. */
+  | { status: "void"; why: string };
 
-/** The one place a proposal's own fate is decided (FR-031, FR-033): counts only signatures that (a) come
- * from a member who was a decider WHEN THIS PROPOSAL OPENED (`proposal.eligibleDeciders`, a snapshot — never
- * `roadmap.md`'s own current `deciders`, which may already equal the proposal's own CONTENT by the time this
- * runs again later, e.g. `subscribe.ts`'s own re-verification after the content has already landed on disk;
- * reading current `deciders` there would be circular) and is not revoked RIGHT NOW (`roadmap.revoked` IS read
- * live — spec.md US4 Scenario 6 — revocation is deliberately the one thing a snapshot must not freeze) and
- * (b) still verifies against the proposal's own CURRENT `contentDigest` (FR-034). The quorum threshold is the
- * SAME snapshot's own `requiredQuorum` — "the quorum in effect before the change" (FR-031) by construction,
- * including for a proposal that would itself change that very field. */
-export function checkQuorum(repoPath: string, proposalId: string, now: () => number = Date.now): QuorumOutcome {
-  const proposal = readProposal(repoPath, proposalId);
-  if (!proposal) throw new Error(`no proposal "${proposalId}"`);
-  const revoked = readRoadmapHead(repoPath).revoked;
-  const members = listMembers(repoPath);
-  const votes = listVotes(repoPath, proposalId);
-  const validSigners = proposal.eligibleDeciders
-    .map((id) => {
-      const m = members.get(id);
-      const v = votes.get(id);
-      if (!m || revoked.includes(id) || v === undefined || !verify(m.publicKeyPem, proposal.contentDigest, v.signature)) return undefined;
-      return { id, votedAt: v.votedAt };
-    })
-    .filter((x): x is { id: string; votedAt: string } => x !== undefined)
-    .sort((a, b) => Date.parse(a.votedAt) - Date.parse(b.votedAt));
-
-  // FR-033: once fourteen days have passed with quorum not yet reached, the proposal is DONE, permanently —
-  // this row tells "reached before the mark" from "only reached after" by the actual vote that completed the
-  // threshold, not by whatever the signature count happens to be at the moment of THIS call, so a vote that
-  // only arrives after the mark can never retroactively make an already-expired proposal effective.
-  if (validSigners.length >= proposal.requiredQuorum) {
-    const reachedAt = Date.parse(validSigners[proposal.requiredQuorum - 1].votedAt);
-    if (reachedAt - Date.parse(proposal.proposedAt) < PROPOSAL_EXPIRY_MS) {
-      return { status: "effective", proposal, signedBy: validSigners.map((s) => s.id) };
-    }
-    return { status: "expired" };
+/** Why nobody can vote on this proposal, whoever signed it. */
+function voidBecause(p: Proposal | undefined, id: string, s: TeamState): string | undefined {
+  if (!p) return "it cannot be read";
+  if (p.form !== 2) return "it was made by an earlier KILN, whose votes could be moved to another text: it has to be proposed again";
+  if (p.id !== id) return "it is filed under another proposal's name";
+  if ((p.target === "roadmap" ? s.roadmap : s.rules).from === id) return "it is in force already";
+  if (p.base !== baseOf(s, p.target)) return `the team ${p.target} has changed since it was proposed: it has to be proposed again`;
+  const problem = headProblem(p.target, p.content);
+  if (problem) return problem;
+  if (p.target === "roadmap") {
+    const next = p.content as RoadmapHead;
+    if (next.deciders.some((d) => !own(next.keys, d))) return "it names a decider without their key";
+    if (Object.entries(s.roadmap.keys ?? {}).some(([m, k]) => own(next.keys, m) !== k)) return "it changes an agreed key: who needs a new key joins under a new name";
   }
-  const age = now() - Date.parse(proposal.proposedAt);
-  if (age >= PROPOSAL_EXPIRY_MS) return { status: "expired" };
-  return { status: "pending", signedBy: validSigners.map((s) => s.id), needed: proposal.requiredQuorum };
+  return undefined;
 }
 
-/** Applies an `"effective"` outcome's own content as `roadmap.md`'s or `rules.md`'s new state — the caller's
- * own job to have confirmed `checkQuorum` actually returned `"effective"` first; this function trusts its
- * argument rather than re-deriving it, so it can be called exactly once, right after the check that decided
- * it, with no second read racing a concurrent change in between. */
+/** Signs `memberId`'s vote. Refused for a proposal that cannot take effect, for somebody who is no decider now, and when this workshop knows another key for a new decider than the proposal names. */
+export function vote(repoPath: string, proposalId: string, memberId: string, privateKeyPem: string, now: () => number = Date.now): { voted: true } | { refused: string } {
+  const trust = needTrust(repoPath);
+  const proposal = readProposal(repoPath, proposalId);
+  if (!proposal) return { refused: `no open proposal "${proposalId}"` };
+  const why = voidBecause(proposal, proposalId, trust);
+  if (why) return { refused: why };
+  if (isRevoked(trust, memberId) || !own(trust.members, memberId)) return { refused: `"${memberId}" is not a current, non-revoked member` };
+  if (!decidersOf(trust).includes(memberId)) return { refused: `"${memberId}" is not a current decider` };
+  if (fingerprint(publicOf(privateKeyPem)) !== fingerprint(own(trust.members, memberId)!)) return { refused: `the key on this machine is not the one the team knows for "${memberId}"` };
+  if (proposal.target === "roadmap") {
+    for (const [id, key] of Object.entries((proposal.content as RoadmapHead).keys ?? {})) {
+      const seen = own(trust.members, id);
+      if (seen && fingerprint(seen) !== key) return { refused: `the proposal names another key for "${id}" than this workshop knows: ask them which one is theirs` };
+    }
+  }
+  const votedAt = new Date(now()).toISOString();
+  writeVote(repoPath, proposalId, memberId, { signature: sign(privateKeyPem, voteText(proposal, votedAt)), votedAt });
+  return { voted: true };
+}
+
+/** The one place a proposal's fate is decided (FR-031, FR-033): only a vote of somebody who is a decider in `state` counts, signed with their accepted key over exactly this proposal, and the quorum is
+ * `state`'s, which is the one in force before the change. `state` is what this workshop has accepted, unless a fetch is following several changes one after another. */
+export function checkQuorum(repoPath: string, proposalId: string, now: () => number = Date.now, state: TeamState = needTrust(repoPath)): QuorumOutcome {
+  const proposal = readProposal(repoPath, proposalId);
+  const why = voidBecause(proposal, proposalId, state);
+  if (why || !proposal) return { status: "void", why: why ?? "it cannot be read" };
+  const votes = listVotes(repoPath, proposalId);
+  const signed = decidersOf(state)
+    .flatMap((id) => {
+      const key = own(state.members, id);
+      const agreed = own(state.roadmap.keys, id);
+      const v = votes.get(id);
+      return key && (!agreed || agreed === fingerprint(key)) && v && Number.isFinite(Date.parse(v.votedAt)) && verify(key, voteText(proposal, v.votedAt), v.signature) ? [{ id, at: Date.parse(v.votedAt) }] : [];
+    })
+    .sort((a, b) => a.at - b.at);
+  const needed = state.roadmap.quorum;
+  const opened = Date.parse(proposal.proposedAt);
+  // FR-033: what counts is the vote that completed the quorum, not the count today: one that came after the fourteen days never revives a proposal
+  if (signed.length >= needed) return signed[needed - 1].at - opened < PROPOSAL_EXPIRY_MS ? { status: "effective", proposal, signedBy: signed.map((s) => s.id) } : { status: "expired" };
+  if (!(now() - opened < PROPOSAL_EXPIRY_MS)) return { status: "expired" };
+  return { status: "pending", signedBy: signed.map((s) => s.id), needed };
+}
+
+/** The head an agreed proposal puts in force. */
+export const headAfter = <T extends RoadmapHead | RulesHead>(p: Proposal): T => ({ ...p.content, from: p.id }) as T;
+
+/** Puts an `"effective"` outcome in force here: in what this workshop has accepted, and in the file the next publish sends. The caller has just had it from `checkQuorum`. */
 export function apply(repoPath: string, outcome: { status: "effective"; proposal: Proposal; signedBy: string[] }): { file: string } {
-  if (outcome.proposal.target === "roadmap") return { file: writeRoadmapHead(repoPath, outcome.proposal.content as RoadmapHead) };
-  return { file: writeRulesHead(repoPath, outcome.proposal.content as RulesHead) };
+  const trust = needTrust(repoPath);
+  if (outcome.proposal.target === "roadmap") trust.roadmap = headAfter(outcome.proposal);
+  else trust.rules = headAfter(outcome.proposal);
+  const file = outcome.proposal.target === "roadmap" ? writeRoadmapHead(repoPath, trust.roadmap) : writeRulesHead(repoPath, trust.rules);
+  writeTrust(repoPath, trust);
+  return { file };
 }

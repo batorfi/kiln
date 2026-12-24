@@ -2,7 +2,8 @@
 //
 // The source of a note is an open text value: a later row adds its own (the Feed's "keep as a note", a browser) by calling `Notebook.add` with another name.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, extname, relative } from "node:path";
+import { basename, dirname, extname, join, relative } from "node:path";
+import { plainKind } from "#durable/plain-path.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { BriefDocData, UnitResult, WikiFindingDocData } from "#durable/types.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
@@ -121,7 +122,8 @@ export async function captureItem(notebook: Notebook, item: string, places: Item
     const [vault, page] = [m[1] as "factory" | "workshop" | "team", m[2]];
     const dir = places.vaults[vault];
     const path = vault === "team" ? `${page}.md` : `pages/${page}.md`;
-    const text = dir ? await readVaultFile(dir, path) : undefined;
+    // the team's folder can be written by others, so nothing in it is followed out of it
+    const text = dir && (vault !== "team" || plainKind(dirname(dir), join(basename(dir), path)) === "file") ? await readVaultFile(dir, path) : undefined;
     if (dir === undefined || text === undefined) throw new CaptureError(`there is no page "${page}" in the ${vault} knowledge`);
     return notebook.add({ source: "kiln-item", text, fields: { item: `page:${vault}/${page}` }, sourceVault: vault, restricted: await pageIsRestricted(dir, path) });
   }

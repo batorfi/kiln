@@ -3,11 +3,11 @@
 // vote), never by quorum (a claim is one workshop's own fact about its own work, not a team-governance
 // change). Staleness/expiry is computed LIVE, here, never written to disk — the same "compute live, write
 // nothing" discipline `quorum.ts`'s own `PROPOSAL_EXPIRY_MS` already uses for proposals.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { canonicalJson } from "#durable/canonical.ts";
 import type { JSON as JsonValue } from "#durable/types.ts";
+import { writePlainFile } from "#durable/plain-path.ts";
 import { sign, verify } from "./keys.ts";
+import { isName, isText, isTexts, namesIn, readJson } from "./repository.ts";
 
 export interface Claim {
   claimId: string;
@@ -27,34 +27,25 @@ export const ADVISORY_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 export const ADVISORY_EXPIRE_MS = 7 * 24 * 60 * 60 * 1000;
 const EXCLUSIVE_EXPIRE_MS = 48 * 60 * 60 * 1000;
 
-function claimsDir(repoPath: string): string {
-  return join(repoPath, "claims");
-}
-
 function signableContent(claim: Omit<Claim, "signature">): string {
   return canonicalJson(claim as unknown as JsonValue);
 }
 
+/** The claim filed under this id; `undefined` when there is none or it has not the shape of one. Who signed it is not looked at here (`acts.ts`). */
 export function readClaim(repoPath: string, claimId: string): Claim | undefined {
-  const p = join(claimsDir(repoPath), `${claimId}.json`);
-  if (!existsSync(p)) return undefined;
-  return JSON.parse(readFileSync(p, "utf8")) as Claim;
+  const c = isName(claimId) ? readJson(repoPath, `claims/${claimId}.json`) : undefined;
+  return c && c.claimId === claimId && isText(c.itemId) && isText(c.workshop) && isTexts(c.paths) && (c.kind === "advisory" || c.kind === "exclusive") && isText(c.createdAt) && isText(c.renewedAt) && (c.releasedAt === undefined || isText(c.releasedAt)) && isText(c.signedBy) && isText(c.signature) ? (c as unknown as Claim) : undefined;
 }
 
-/** Every claim this team space's own working copy currently holds, released ones included — callers that
- * need "still active" filter by `releasedAt`/`isExpired` themselves (data-model.md §1's own lifecycle). */
+/** Every claim as filed, released ones included. What a workshop may go by is `acts.ts`'s `acceptedActs`. */
 export function listClaims(repoPath: string): Claim[] {
-  const dir = claimsDir(repoPath);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as Claim);
+  return namesIn(repoPath, "claims", ".json").flatMap((id) => readClaim(repoPath, id) ?? []);
 }
 
 function writeClaim(repoPath: string, claim: Claim): string {
-  mkdirSync(claimsDir(repoPath), { recursive: true });
-  const rel = join("claims", `${claim.claimId}.json`);
-  writeFileSync(join(repoPath, rel), JSON.stringify(claim, null, 2) + "\n", "utf8");
+  if (!isName(claim.claimId)) throw new Error(`"${claim.claimId}" cannot be a claim's id: use letters, digits and . _ @ + -`);
+  const rel = `claims/${claim.claimId}.json`;
+  writePlainFile(repoPath, rel, JSON.stringify(claim, null, 2) + "\n");
   return rel;
 }
 
@@ -69,10 +60,10 @@ export function verifyClaim(claim: Claim, publicKeyPem: string): boolean {
 /** FR-001: creates a brand-new claim for `itemId`, paths empty until the Work plan gate refines it. Refused
  * when this exact `claimId` already exists, or when another workshop already holds a still-active claim on
  * the SAME `itemId` (the duplicate-adoption case; path overlap itself is checked at `refineClaim`, since this
- * claim carries no paths yet). */
-export function makeClaim(repoPath: string, claimId: string, itemId: string, workshop: string, privateKeyPem: string, now: () => number = Date.now): { claimId: string; file: string } | { refused: string } {
+ * claim carries no paths yet). `claims` are the ones to go by: the caller passes the accepted ones, so that a forged claim holds nobody up. */
+export function makeClaim(repoPath: string, claimId: string, itemId: string, workshop: string, privateKeyPem: string, now: () => number = Date.now, claims: Claim[] = listClaims(repoPath)): { claimId: string; file: string } | { refused: string } {
   if (readClaim(repoPath, claimId)) return { refused: `a claim with id "${claimId}" already exists` };
-  const duplicate = listClaims(repoPath).find((c) => c.itemId === itemId && c.workshop !== workshop && !c.releasedAt && !isExpired(c, now()));
+  const duplicate = claims.find((c) => c.itemId === itemId && c.workshop !== workshop && !c.releasedAt && !isExpired(c, now()));
   if (duplicate) return { refused: `"${itemId}" is already claimed by workshop "${duplicate.workshop}" (claim "${duplicate.claimId}")` };
   const nowIso = new Date(now()).toISOString();
   const base: Omit<Claim, "signature"> = { claimId, itemId, workshop, paths: [], kind: "advisory", createdAt: nowIso, renewedAt: nowIso, signedBy: workshop };
@@ -100,7 +91,7 @@ export function refineClaim(repoPath: string, claimId: string, paths: string[], 
 export function releaseClaim(repoPath: string, claimId: string, privateKeyPem: string, now: () => number = Date.now): { claimId: string; file: string } | { refused: string } {
   const existing = readClaim(repoPath, claimId);
   if (!existing) return { refused: `no claim "${claimId}"` };
-  if (existing.releasedAt) return { claimId, file: join("claims", `${claimId}.json`) }; // idempotent repeat
+  if (existing.releasedAt) return { claimId, file: `claims/${claimId}.json` }; // idempotent repeat
   const nowIso = new Date(now()).toISOString();
   const { signature: _old, ...rest } = existing;
   const base: Omit<Claim, "signature"> = { ...rest, releasedAt: nowIso };

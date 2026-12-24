@@ -161,6 +161,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.response-signed": { requestId: "r1", by: "mira", decision: "approve" },
   "team.request-expired": { requestId: "r1" },
   "team.request-revoked": { requestId: "r1", by: "zsolt" },
+  "team.trust-confirmed": { deciders: ["zsolt", "mira"], quorum: 2, keys: ["1a2b-3c4d-5e6f-7a8b", "9c0d-1e2f-3a4b-5c6d"] },
   "team.knowledge-published": { feature: "f1", page: "feature-story.md" },
   "setup.step-completed": { step: "machine", choicesRef: "kiln.config/setup.yaml", choicesDigest: D64 },
   "factory.created": { factoryId: "demo", name: "Demo", profile: "local-only", providerRef: null },

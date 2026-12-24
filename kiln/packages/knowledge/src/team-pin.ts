@@ -4,11 +4,13 @@
 // copy, idempotent via the SAME `commitUnitWork`/`findCommitForUnit` git-trailer check `workshop-pin.ts` uses.
 // The SAME known limitation `workshop-pin.ts`'s own header documents (one working copy per vault, correct
 // only because today's scheduling never runs two features' steps concurrently) applies here unchanged.
-import { cp, mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+// r60 stage 3 (R21, R23): no git repository is made in the team's folder any more (it kept every page from reaching the team), and only ordinary files are copied: a link would have read a file of this
+// machine into the vault. `knowledge/concept/` holds signed versions, which come in by their own way once they are checked, never with this copy.
+import { cp, lstat, mkdir, rm } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import type { Event } from "#contracts/events/types.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit } from "./vault.ts";
+import { commitUnitWork, findCommitForUnit } from "./vault.ts";
 
 const ADMISSION_GATE_KEY = "gate0";
 const gateKeyOf = (gateId: string): string | undefined => /^gate:[^:]+:([^:]+):/.exec(gateId)?.[1];
@@ -25,12 +27,19 @@ export function makeTeamPinConsumer(vaultPath: string, teamKnowledgePath: string
         if (gateKeyOf(gateId) !== ADMISSION_GATE_KEY) continue;
         const unitId = `team-pin:${gateId}`;
         if (await findCommitForUnit(vaultPath, unitId)) continue; // already pinned for this admission (effect-mode redelivery)
-        await ensureVault(teamKnowledgePath); // the team space's own knowledge/ may never have been used yet — pin an empty, scaffolded one rather than fail
         const dest = join(vaultPath, "team");
         await rm(dest, { recursive: true, force: true });
         await mkdir(dest, { recursive: true });
-        await cp(teamKnowledgePath, dest, { recursive: true, filter: (src) => !src.split(/[\\/]/).includes(".git") });
-        await commitUnitWork(vaultPath, unitId, ["team"], `wiki: pin the team's own knowledge at ${gateId}'s admission`);
+        const kindOf = (p: string) => lstat(p).catch(() => null);
+        if ((await kindOf(teamKnowledgePath))?.isDirectory()) {
+          await cp(teamKnowledgePath, dest, { recursive: true, filter: async (src) => {
+            const parts = relative(teamKnowledgePath, src).split(sep);
+            const s = await kindOf(src);
+            return !parts.includes(".git") && parts[0] !== "concept" && (s?.isDirectory() === true || s?.isFile() === true);
+          } });
+        }
+        // also when nothing changed since the last admission, or the team has no page yet: the commit says that this admission has its copy
+        await commitUnitWork(vaultPath, unitId, ["team"], `wiki: pin the team's own knowledge at ${gateId}'s admission`, { evenIfSame: true });
       }
     },
   };
