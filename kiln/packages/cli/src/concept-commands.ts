@@ -31,6 +31,7 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept write-up <name> --store <dir> [--section <heading>]   your ideas as finished text, to accept or not
        kiln concept research <name> "question" --store <dir> [--web <address>]... [--path <pattern>]...   shows a plan (the factory must run)
        kiln concept take <name> <research> [<finding>...] --store <dir> [--section <heading>]   shows its findings, or brings some in
+       kiln concept opinion <name> --store <dir> [--model <id>] [--yes] | --last | --take <n>   what another model says of your draft: shown first which and where, then asked (the factory must run)
        kiln concept check <name> --store <dir>
        kiln concept diff <name> --store <dir> [--with <version>] [--confirm]
        kiln concept share <name> --store <dir>                    puts the draft in the shared set, as a draft
@@ -49,8 +50,8 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]; a draft in an explore space: --from-space <space> [--home <folder>] in place of --store`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from"];
-const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience"];
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from", "take"];
+const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience", "last"];
 export async function conceptCommand(args: string[]): Promise<number> {
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
   const a = benchArgs(args, { values: VALUES, switches: SWITCHES });

@@ -219,10 +219,10 @@ Built 2026-12-24, and simpler than planned: every change of a shared concept is 
 **Goal**: Advice from a model that took no part in the draft.
 **Independent test**: quickstart stage 3, parts 7 and 8. It does not need phases 11 and 12.
 
-- [ ] T098 [P] [US7] `packages/bench/tests/concept-opinion.test.ts`: another model than the draft's, or KILN says there is none; shown with its place before it runs; the rules for what may leave; an approval never needs or mentions it; private (FR-060, FR-061).
-- [ ] T099 [P] [US7] Tests, then `packages/bench/src/concept/reply.ts` or a file beside it: remarks with ids and a kind, at most ten; an unknown id is dropped and counted.
-- [ ] T100 [US7] `packages/bench/src/store.ts` and `session-task.ts`: a concept session records the model that answered. An older database opens and keeps its data.
-- [ ] T101 [US7] `packages/bench/src/concept/opinion.ts` and `kiln concept opinion` (R22; depends on T098 to T100).
+- [X] T098 [P] [US7] `packages/bench/tests/concept-opinion.test.ts`: another model than the draft's, or KILN says there is none; shown with its place before it runs; the rules for what may leave; an approval never needs or mentions it; private (FR-060, FR-061).
+- [X] T099 [P] [US7] Tests, then `packages/bench/src/concept/reply.ts` or a file beside it: remarks with ids and a kind, at most ten; an unknown id is dropped and counted.
+- [X] T100 [US7] `packages/bench/src/store.ts` and `session-task.ts`: a concept session records the model that answered. An older database opens and keeps its data.
+- [X] T101 [US7] `packages/bench/src/concept/opinion.ts` and `kiln concept opinion` (R22; depends on T098 to T100).
 - [ ] T102 [US7] **With two real local models**: ten drafts with a planted contradiction and ten without. Record what was found and what was reported wrongly (depends on T101). With a cloud model only after the user's yes.
 
 ## Phase 14: On the screen

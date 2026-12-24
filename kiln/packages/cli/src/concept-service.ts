@@ -43,6 +43,7 @@ import { describeStanding, standingOf, type Standing } from "#scan/claims-change
 import { asIs, codeOf } from "./concept-as-is.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
 import { compare, differences, resolve } from "./concept-compare.ts";
+import { opinion } from "./concept-opinion.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
 import { alsoRevising, announce, approveForTeam, endAnnounced, notInTeam, readsTeam, refresh, teamSet } from "./concept-team.ts";
 
@@ -54,7 +55,7 @@ type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 /** By name, for the terminal and the browser alike (R15). A conversation line by line is the terminal's own (`talk`, in concept-commands.ts). */
 export const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
   setup: { run: setup, name: "optional" }, team: { run: teamSet, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
-  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
+  "write-up": { run: writeUp, model: true }, opinion: { run: opinion }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 /** What a command is about. `import` names a file, and the concept with --as; some commands are about something else than one concept. */
@@ -291,24 +292,30 @@ export function modelLine(c: Ctx): string {
   return `The concept-maker runs on ${m.model}, ${WHERE[m.locality]}.`;
 }
 const ENDED = ["complete", "stopped", "cancelled"];
-/** One turn: the session is private, the factory hears its number. */
-export async function turn(c: Ctx, o: OpenDraft, t: Turn, said?: string, progress = true): Promise<{ message: ConceptMessage; suggestions: Set<number> }> {
-  const { store } = c.desk;
-  const session = store.addConceptTurn(o.draft.id, t, said);
-  const started = await c.place.client!.bench.start(session.id);
+/** Begins a session and waits for its end. The session is private, the factory hears its number. */
+export async function ran(c: Ctx, id: string, progress = true): Promise<void> {
+  const { store } = c.desk, { client, store: at } = c.place;
+  if (!client) throw new Error(`the factory at ${at} is not running (start it with: kiln owner --store ${at})`);
+  const started = await client.bench.start(id);
   if ("refused" in started) throw new Error(started.detail);
   let told = false;
   const since = Date.now();
-  while (!ENDED.includes(store.session(session.id)!.state)) {
+  while (!ENDED.includes(store.session(id)!.state)) {
     await new Promise((r) => setTimeout(r, 150));
-    if (progress && !told && !c.json && Date.now() - since > 2000 && store.session(session.id)!.state === "waiting") {
+    if (progress && !told && !c.json && Date.now() - since > 2000 && store.session(id)!.state === "waiting") {
       told = true;
-      const s = await c.place.client!.bench.status(session.id);
+      const s = await client.bench.status(id);
       if ("waitingFor" in s && s.waitingFor) console.log(`(waiting: ${s.waitingFor})`);
     }
   }
-  const end = store.session(session.id)!;
-  if (end.state !== "complete") throw new Error(`no answer: ${whyStopped(end.stopCode ?? "cancelled")}${end.errorDetail ? ` (${end.errorDetail.split("\n")[0]})` : ""}. ${said === undefined ? "" : "What you wrote is kept."}`.trim());
+  const end = store.session(id)!;
+  if (end.state !== "complete") throw new Error(`no answer: ${whyStopped(end.stopCode ?? "cancelled")}${end.errorDetail ? ` (${end.errorDetail.split("\n")[0]})` : ""}.`);
+}
+/** One turn of the conversation. */
+export async function turn(c: Ctx, o: OpenDraft, t: Turn, said?: string, progress = true): Promise<{ message: ConceptMessage; suggestions: Set<number> }> {
+  const { store } = c.desk;
+  const session = store.addConceptTurn(o.draft.id, t, said);
+  try { await ran(c, session.id, progress); } catch (e) { throw said === undefined ? e : new Error(`${(e as Error).message} What you wrote is kept.`); }
   const message = store.conceptMessages(o.draft.id).find((m) => m.sessionId === session.id && m.from === MAKER)!;
   return { message, suggestions: new Set(store.conceptSuggestions(o.draft.id).filter((s) => s.sessionId === session.id).map((s) => s.n)) };
 }
@@ -550,8 +557,8 @@ async function forget(c: Ctx, name: string): Promise<number> {
   const drafts = store.conceptDrafts(c.place.factoryId).filter((d) => d.name === name);
   if (drafts.length === 0) throw new DraftError(`you have never worked on "${name}" here`);
   const messages = drafts.reduce((n, d) => n + store.conceptMessages(d.id).length, 0);
-  const suggestions = drafts.reduce((n, d) => n + store.conceptSuggestions(d.id).length, 0);
-  const what = `${messages} message${messages === 1 ? "" : "s"} and ${suggestions} suggestion${suggestions === 1 ? "" : "s"} about "${name}"`;
+  const suggestions = drafts.reduce((n, d) => n + store.conceptSuggestions(d.id).length, 0), opinions = drafts.reduce((n, d) => n + store.opinions(d.id).length, 0);
+  const what = `${messages} message${messages === 1 ? "" : "s"} and ${suggestions} suggestion${suggestions === 1 ? "" : "s"} about "${name}"${opinions > 0 ? `, and ${opinions} second opinion${opinions === 1 ? "" : "s"}` : ""}`;
   if (!c.a.has("yes")) {
     c.say(`This would delete ${what}, for good. Your draft, whose ideas are in it, and every shared page stay.\nTo do it: kiln concept forget ${name} --yes ${at(c)}`, { messages, suggestions, deleted: false });
     return 1;

@@ -109,7 +109,7 @@ kiln concept team list                                    # owners, who revises 
 kiln concept team agree <proposal> [--digest <digest>]    # shows the text and what changes; signs only with the digest it showed
 kiln concept team owner <name> --to <member>              # its owner hands it over; anybody else proposes it to the deciders
 kiln concept opinion <name> [--model <id>] [--yes]     ●  # shows the model, where it runs and what it reads first
-kiln concept opinion <name> --take <n>                    # a remark becomes a suggestion
+kiln concept opinion <name> --last | --take <n>           # the last one again; a remark becomes a suggestion
 ```
 
 `approve` in a factory that reads the team's set signs the version and publishes it. If the team space cannot be reached, it answers *signed, not published yet*, and the earlier version stays in force. For the vision and the PRD, and for a page somebody else owns, it opens a proposal with the author's own signature. `start` first fetches, tells who else is revising, and tells the members who began; `drop --draft` and `approve` end that. `share` and `owner` of one's own set point to the team's commands. Accepted versions come in with `kiln team subscribe | publish` and with every `kiln concept` command.

@@ -23,9 +23,9 @@ export interface ReplyContext {
 const MANY = 20;
 
 const said = (v: unknown, max = 4000): string => (typeof v === "string" ? inert(v).trim().slice(0, max) : "");
-const line = (v: unknown, max = 500): string => said(v, max).replace(/\s+/g, " ");
+export const line = (v: unknown, max = 500): string => said(v, max).replace(/\s+/g, " ");
 /** One paragraph or one list item, whatever it was sent as: it cannot bring a heading, a table, an id or a second block with it. */
-function asBlock(v: unknown, names: Set<string>): string {
+export function asBlock(v: unknown, names: Set<string>): string {
   const text = line(v, 3000).replace(/(?:\s*\^i\d+)+(?=\s|$)/g, "").replace(/^(?:#{1,6}|\||>|```|~~~)\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
   return text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)((?:\|[^\]]*)?)\]\]/g, (all, name: string, _at, shown: string) => (names.has(name.trim()) ? all : (shown.slice(1) || name).trim()));
 }

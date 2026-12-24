@@ -111,7 +111,7 @@ A mock-up says **Picture (illustrative mock-up):**. Its fence is `kiln-mockup`, 
 
 ## 7. Private store
 
-`session.kind` gains `as-is`, `compare` (stage 1) and `opinion` (stage 3). A draft may belong to a space; `init --from-space` moves it to the factory. A picture is a suggestion with `op: picture`.
+`session.kind` gains `as-is`, `compare` (stage 1) and `opinion` (stage 3). A draft may belong to a space; `init --from-space` moves it to the factory. A picture is a suggestion with `op: picture`. `concept_opinion` holds the remarks of one opinion by its session, beside the conversation and never in it; `forget` deletes them. `session.model` is written when a model has answered. Which models helped with a draft stays known after `forget`.
 
 ## 8. Team space (stage 3)
 

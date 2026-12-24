@@ -14,6 +14,7 @@ import { factoryIdOf } from "#explore/serve.ts";
 import { findSpace, homeOf, type Space } from "#explore/space.ts";
 import { readConfig, readWorkshopConfig } from "#record/config/read.ts";
 import { rosterEntries } from "#record/config/roster.ts";
+import type { OpinionPage } from "#bench/concept/opinion.ts";
 import type { OtherConcept } from "#bench/concept/session.ts";
 import type { Desk } from "#bench/desk.ts";
 import type { BenchArgs } from "./bench-args.ts";
@@ -21,6 +22,8 @@ import { Usage, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
 import { factoryHome } from "./factory-home.ts";
 
+/** r60 (R22): the approved pages, with their ids, for a second opinion. */
+export const approvedPages = async (vault: string, read: Snapshot, conceptId: string): Promise<OpinionPage[]> => (await loadSet(vault, read)).filter((p) => p.conceptId !== conceptId && p.status === "approved").map((p) => ({ name: nameOf(p), title: p.title, body: p.body }));
 /** What a concept-maker is told of the rest: each page of the set in one sentence, and which names a link may use. */
 export async function otherConcepts(vault: string, read: Snapshot, conceptId: string): Promise<{ concepts: OtherConcept[]; names: string[] }> {
   const [set, { names }] = await Promise.all([loadSet(vault, read), namesInVault(vault, conceptId, partOf(conceptId))]);
