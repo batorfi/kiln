@@ -32,6 +32,13 @@ test("a value is measured when it stands in the output of the named run: as a wh
   assert.throws(() => measure(d.store, d.s.id, { name: "x", value: "41", command: "c-0000000000" }), /no command of/);
 }));
 
+test("a number inside a longer word or number is none: no part of a version, a run's id or a date is taken for a value", () => withSpike(async (d) => {
+  const id = d.ran("lib v143 MB\nbuild x41 ms\non 2026-12-24\nat 1.243 s\n");
+  for (const [v, u] of [["43", "MB"], ["143", "MB"], ["3", "MB"], ["1", "ms"], ["41", "ms"], ["243", "s"], ["3", "s"], ["12", undefined], ["24", undefined]] as const) assert.throws(() => measure(d.store, d.s.id, { name: "x", value: v, unit: u, command: id }), /does not stand/, `${v} ${u}`);
+  const text = textOf(d, (await writeReport(d, end(d), draft({ summary: "The run c-fae37a3977 and c-9c218d32e8 failed." }), "Drafted by m from what the spike recorded.")).id);
+  assert.match(text, /The run c-fae37a3977 and c-9c218d32e8 failed\./);
+}));
+
 test("a keeper that invents, changes and rounds a number gets none of them labelled", () => withSpike(async (d) => {
   const id = d.ran("start 41.7 ms\npeak 143 MB\n");
   const note = await writeReport(d, end(d), draft({
@@ -44,6 +51,15 @@ test("a keeper that invents, changes and rounds a number gets none of them label
   for (const r of bad) { assert.match(r, /\*not measured\*/); assert.doesNotMatch(r, /spike-measured/); }
   assert.match(text, /41\.7 ms \[M1\], which is 3 times \(not measured\) faster than the 900 ms \(not measured\) of today, for 100,000 rows\./);
   assert.equal(d.store.spikes.must(d.s.id).reportNote, note.id);
+}));
+
+test("a figure in a sentence that only stands in an output leads to that run; a small number without a unit does not", () => withSpike(async (d) => {
+  const id = d.ran("rows 100000, 7.5 ms\n"), other = d.ran("rows 100000, 7.7 ms\n3 files\n"), secret = d.ran("8.1 ms\n", { secret: "x" }), s = end(d);
+  const text = textOf(d, (await writeReport(d, s, draft({ summary: "Between 7.5 and 7.7 ms, 3 times faster, once 8.1 ms and never 7.6 ms." }), "Drafted by m from what the spike recorded.")).id);
+  assert.ok(text.includes(`Between 7.5 [${id}] and 7.7 ms [${other}], 3 times (not measured) faster, once 8.1 ms (not measured) and never 7.6 ms (not measured).`), text);
+  assert.equal(checkReport(d.store, s, text).text, text);
+  assert.match(checkReport(d.store, s, text.replace("7.7 ms [", "7.9 ms [")).text, /7\.9 ms \(not measured\)/);
+  assert.ok(!text.split("| Run |")[0]!.includes(secret));
 }));
 
 test("several runs: the middle and the range; a busy machine and one that nobody could tell are said", () => withSpike(async (d) => {

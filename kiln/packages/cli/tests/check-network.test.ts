@@ -34,7 +34,8 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   // r39 adds packages/cli/src/team-space-screen.ts, bringing the real total to 20.
   // r34 adds packages/bench/src/local-commands.ts (git and the transcriber), bringing it to 22, and packages/bench/src/web.ts (the web, by policy), to 23.
   // r43 adds packages/explore/src/tests.ts and packages/cli/src/explore-commands.ts, to 25.
-  assert.match(r.stdout, /note: allowlist: 26 entries/);
+  // r35 adds the spike's command.ts and worktree.ts and workshop/src/spike-guard.ts; explore/src/tests.ts starts nothing itself any more: 28.
+  assert.match(r.stdout, /note: allowlist: 28 entries/);
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {

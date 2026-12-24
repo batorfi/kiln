@@ -169,6 +169,19 @@ test("a report without a model, without a factory; and when the model gives noth
   assert.equal(done.code, 0, done.text); assert.match(done.text, /No model drafted it/); assert.equal(r.seen.length, 2);
 }));
 
+test("a conclusion that was interrupted goes on: the folder goes, the report is written, and it is told to others once", () => room(async (r) => {
+  const id = await r.begin(), { folder, branch } = r.store.spikes.must(id);
+  writeFileSync(join(folder!, "last.txt"), "kept\n"); runGit(folder!, "add", "-A"); runGit(folder!, "commit", "-q", "-m", "mine");
+  r.store.spikes.end(id, "concluded", { answer: "yes" }); // and here KILN was closed
+  assert.match((await r.spike("report", id)).text, /has no report yet: kiln spike conclude/);
+  assert.match((await r.spike("list")).text, /no spike is open/); assert.match((await r.spike("show", id)).text, /Report +none yet/);
+  assert.equal(existsSync(folder!), false, "a look is enough for the folder");
+  const done = await r.json("conclude", id, "--answer", "yes", "--no-model"); assert.match(done.text, /\*\*Yes\.\*\*/);
+  assert.equal((await r.json("conclude", id, "--answer", "yes", "--no-model")).note, done.note);
+  assert.equal(readFileSync(join(r.w.host, "events.jsonl"), "utf8").split("bench.spike-concluded").length, 2);
+  assert.equal(runGit(r.w.repo, "show", `${branch}:last.txt`), "kept");
+}));
+
 test("abandon says what is too large for the branch; the kept branches are listed, and one is deleted only after a yes", () => room(async (r) => {
   const id = await r.begin(), { folder, branch } = r.store.spikes.must(id);
   writeFileSync(join(folder!, "big.bin"), Buffer.alloc(21 * 1024 * 1024)); writeFileSync(join(folder!, "small.txt"), "kept\n");

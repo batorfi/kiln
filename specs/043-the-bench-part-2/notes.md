@@ -38,3 +38,13 @@ Whole suite at `e24beea`: 2,491 tests, 13 failures, all older than this row and 
 - **A note cannot call itself *spike-measured*** in its own header. Only a checked report, or a page captured from knowledge that has the label, brings that origin.
 - **A figure from the question** that has no unit, such as the 100,000 of "100,000 rows", is not marked as *not measured*. With a unit it is: "under 100 ms" is a wish, not a result.
 - **Found on the way, older than this row (r56)**: promoting a restricted note while the keeper runs elsewhere failed, because the record refuses the slash in the name of its source. Fixed, with a test. The record also no longer names a model for a page that no model wrote.
+
+### The report with a real local model, 2026-12-25
+
+A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which the first two ran out of the time that the script gave them.
+
+- **It thought for 92 seconds** (5,156 tokens) about a small report, and needed 7 seconds (254 tokens) without thinking first, with a draft as good. The session now asks for no thinking, as the comparison of r60 does. This has an effect on local models only.
+- **"Between 7.5 and 7.7 ms" was marked *not measured***, though both stand in an output. A figure with a unit that only stands in an output now leads to that run.
+- **The search could begin inside a number**: `v143 MB` would have passed as 43 MB. Fixed, with a test.
+- It repeated the question under *what stays open*. A person has to correct that.
+- In this repository no tier is set for `notebook-keeper`, so it is the strongest, a cloud model. It gets no private material unless the person allows it, and a report is then made from the record alone.

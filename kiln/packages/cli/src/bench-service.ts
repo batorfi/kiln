@@ -3,6 +3,7 @@
 import { existsSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { readEvents } from "#durable/record/simple-log.ts";
 import type { BenchAbout, BenchPort } from "#durable/types.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import type { Desk } from "#bench/desk.ts";
@@ -149,6 +150,8 @@ export async function abandon(desk: Desk, id: string, because: string | undefine
   return spikes.must(id);
 }
 
+/** Whether the workshop's record has this already: KILN may have been closed between an act and its event. */
+const told = (desk: Desk, id: string, type: string): boolean => readEvents(desk.workshopLog).some((e) => e.type === type && e.subject === `bench:${id}`);
 /** FR-030, FR-031: ends it with an answer. What is there is committed, the folder goes and the branch stays. The report comes after it; asked again, a conclusion that was interrupted goes on. */
 export async function conclude(desk: Desk, id: string, answer: string | undefined): Promise<Spike> {
   const { spikes } = desk.store, was = spikes.must(id);
@@ -158,9 +161,10 @@ export async function conclude(desk: Desk, id: string, answer: string | undefine
     if (!isLive(was)) throw new SpikeError(`${id} is ${was.state}`);
     await stopWork(desk, id);
     await keepWork(was);
-    const s = spikes.end(id, "concluded", { answer: answer as Answer });
-    spikeEvent(desk.workshopLog, id, desk.owner, { type: "bench.spike-concluded", found: answer as Answer, minutes: Math.round(s.usedSeconds / 60) });
+    spikes.end(id, "concluded", { answer: answer as Answer });
   }
+  const s = spikes.must(id);
+  if (!s.reportNote && !told(desk, id, "bench.spike-concluded")) spikeEvent(desk.workshopLog, id, desk.owner, { type: "bench.spike-concluded", found: s.answer!, minutes: Math.round(s.usedSeconds / 60) });
   await tidy(desk, spikes.must(id));
   return spikes.must(id);
 }
