@@ -28,7 +28,7 @@ const bodyDigest = (d: KeeperDeps, id: string): string => sha256(bodyOf(d.notebo
 function everything(d: KeeperDeps, notes: Note[], model: string): PlanContent {
   return {
     commit: null, codePaths: [], vaults: (["factory", "workshop"] as const).filter((v) => d.vaults[v] && existsSync(join(d.vaults[v]!, "pages"))), noteIds: notes.filter(readable).map((n) => n.id),
-    web: { allowed: false, addresses: [], hosts: [], maxPages: 0, linkDepth: 0 }, role: "notebook-keeper", model, locality: "local", estimate: {}, leaves: [],
+    web: { allowed: false, addresses: [], hosts: [], maxPages: 0, linkDepth: 0 }, role: "notebook-keeper", model, locality: d.model().locality, estimate: {}, leaves: [],
   };
 }
 const scopes = (p: PlanContent): string => [...p.vaults.map((v) => `"${v}": the ${v}'s knowledge pages`), ...(p.noteIds.length > 0 ? ['"notes": this person\'s notes'] : [])].map((s) => `- ${s}`).join("\n");
@@ -44,7 +44,8 @@ export function beginTending(d: KeeperDeps, factoryId: string): Session | undefi
 /** The notes of a session that can still be read, as they are now. One that was deleted or flagged since is left out. */
 function given(d: KeeperDeps, session: Session): { id: string; body: string }[] {
   const ids = JSON.parse(session.question ?? "[]") as string[];
-  const here = new Map(d.notebook.list().filter(readable).map((n) => [n.id, n]));
+  const away = d.model().locality !== "local"; // r56 (R1): the owner may let their notes go to a model elsewhere, but not what a knowledge base keeps here
+  const here = new Map(d.notebook.list().filter((n) => readable(n) && !(away && n.restricted)).map((n) => [n.id, n]));
   return ids.filter((id) => here.has(id)).map((id) => ({ id, body: bodyOf(d.notebook.read(id).text) }));
 }
 const TEND = `For each note, look with search-sources for knowledge pages and other notes about the same subject, and read what you find before you judge it. Then name only what is worth this person's time:

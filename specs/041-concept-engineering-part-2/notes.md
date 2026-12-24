@@ -308,3 +308,16 @@ Found by it: for a concept that the team did not have yet, KILN said that "the e
 **Known, and left** (older than r60): `kiln owner` does not know `--vault-path` and does not say so. A factory whose store does not lie as `kiln init` lays it uses KILN's own knowledge base. A trial wrote a page there that way; it was taken out again.
 
 **Repaired after r60**: the owner takes `--vault-path`, refuses an option it does not know, and says at its start which knowledge base it uses. The workshop's knowledge base still has no option of its own there.
+
+### A restricted page went to a model elsewhere (2026-12-24, branch `fix-restricted-pages`)
+
+Found while planning r56. A page marked `restricted: true` was kept out of promotions and of what a team shares, but a keeper whose model runs in the cloud got its text. Tried with this repository's own configuration and a played connection: the planted sentence stood in the request. No page of this repository's knowledge base is restricted, so none was sent from here.
+
+- **The rule is in one place**, `record/src/config/restricted.ts`, and the worker asks it before every request that leaves the machine: for what an earlier round read, and for a fallback model too. Held back are a restricted page, a page that names one among its `sources:`, the raw source it was made from, and the lines of `index.md` and `log.md` that name it.
+- A model elsewhere cannot write over a restricted page, and lines it was not shown stay in the index.
+- Ingest: such a keeper is not given restricted material. KILN refuses, or writes what a person confirmed itself.
+- Private research, the notebook keeper, a restricted concept as background, a session or second opinion about one, and comparisons after a merge follow the same rule.
+- The explorer, the scan's neighbour pages and the list of other concepts leave such pages out wherever the model runs.
+- The mark is now read as a person may write it: `yes`, `"true"`, a list of sources over several lines, Windows line ends. Before, promotions passed over these forms. A page whose properties do not end counts as restricted.
+
+**What it cannot do**: a page that repeats restricted text without naming its source is not recognised. Raw sources of earlier promotions are not marked; they are held back only when the restricted page names them. A person's own words in a question are sent as they are.

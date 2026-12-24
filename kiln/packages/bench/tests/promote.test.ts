@@ -168,3 +168,14 @@ test("ended at any step while writing, confirming again leaves one page and one 
   }
   assert.equal(readdirSync(join(vault, "raw/bench")).length, 3);
 }));
+
+test("notes with restricted knowledge do not go to a keeper elsewhere, also where its owner lets other notes go (r56)", () => withBed(async (bed) => {
+  let asked = 0;
+  const { d, f } = await rig(bed, { model: () => ({ model: "far", locality: "remote" }), takeaways: () => { asked++; return "{}"; } });
+  bed.bench.setSetting("remoteKeeper", "on");
+  const note = d.notebook.add({ source: "kiln-item", text: "the plan", sourceVault: "factory", restricted: true });
+  const { session } = beginPromotion(d, [note.id], "factory", "alpha");
+  await f.bench.start(session.id);
+  await until("it has ended", () => bed.bench.session(session.id)!.state === "stopped");
+  assert.deepEqual([asked, bed.bench.session(session.id)!.stopCode], [0, "egress-blocked"]);
+}));

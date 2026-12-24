@@ -48,7 +48,7 @@ function content(d: PlanDeps, w: PlanWishes, commit: string | null): PlanContent
     commit, codePaths: commit ? codePaths : [], vaults: (["factory", "workshop"] as const).filter((v) => d.vaults[v]), noteIds: [...new Set(w.noteIds)],
     web,
     role: "researcher", ...(d.askedBy ? { askedBy: d.askedBy } : {}), model: d.model.model, locality: d.model.locality, estimate: estimateFor(d.store, d.model),
-    leaves: [...(d.model.locality === "local" ? [] : [`the question, the attached notes and everything that is read, to ${d.model.model} (not on this machine)`]), ...webLeaves(web)],
+    leaves: [...(d.model.locality === "local" ? [] : [`the question, the attached notes and everything that is read, to ${d.model.model} (not on this machine), except what is marked restricted`]), ...webLeaves(web)],
   };
 }
 const NO_WEB: PlanContent["web"] = { allowed: false, addresses: [], hosts: [], maxPages: 0, linkDepth: 0 };

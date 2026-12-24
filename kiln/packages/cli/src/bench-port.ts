@@ -1,7 +1,9 @@
 // `cli/src/bench-port.ts` (r34 T024): the running factory's side of the bench — the private sessions it can run, on which model. Built here because `cli` alone may reach `bench`,
 // `workers` and the configuration together; handed to `openFactory` as `bench` and `tasks`, exactly like the other real ports.
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
+import { isConceptPath, linkName } from "#record/config/concept-paths.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
+import { restrictedIn } from "#record/config/restricted.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import { currentConfig } from "#workers/config-roster.ts";
 import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts";
@@ -83,7 +85,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const services = (): NonNullable<typeof factory> => factory!;
   // r60 T046 (R11, R12): the factory's own repository, its own knowledge, and the explorer's model
   const comparing: CompareDeps = {
-    store, factoryId: o.factoryId, vault: vaults.factory, code: { code: o.repoPath, exclude: () => leftOutIn(services().storeDir) }, contextOf, model: () => explorerModel(config(), o.factoryId),
+    store, factoryId: o.factoryId, vault: vaults.factory, code: { code: o.repoPath, exclude: () => leftOutIn(services().storeDir) }, contextOf, model: () => explorerModel(config(), o.factoryId), elsewhere: () => benchModelFor(config(), o.factoryId, "explorer").locality !== "local",
     read: (name, key) => services().store.snapshot(name, key), known: () => readDifferences((name, key) => services().store.snapshot(name, key)),
     write: (unit, pages) => writeDifferences(vaults.factory, unit, pages, `concept: ${pages.length} difference${pages.length === 1 ? "" : "s"} found`),
     async record(key, c, model) {
@@ -91,14 +93,15 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       if (out.status === "refused") throw new Error(out.detail ?? out.reason);
     },
   };
+  const closed = async (id: string): Promise<boolean> => [...(await restrictedIn(vaults.factory)).paths].some((p) => isConceptPath(p) && p.endsWith(`/${linkName(id)}.md`));
   const module = createBench({
     store,
     handlers: {
       takeaways: takeawaysHandler({ ...desk, model: keeper.model }),
       tend: tendHandler(keeper),
       ask: askHandler(keeper),
-      concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
-      opinion: opinionHandler({ store, owner: bare(desk.owner), contextOf, pages: (id) => approvedPages(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
+      concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id), restricted: closed }),
+      opinion: opinionHandler({ store, owner: bare(desk.owner), contextOf, pages: (id) => approvedPages(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id), restricted: closed }),
       "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
       compare: compareHandler(comparing),
       research: researchHandler({

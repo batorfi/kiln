@@ -44,6 +44,7 @@ test("a question and its answer are in the private store only, and a secret of t
   assert.throws(() => openPrivate(w.home.hostDir, "bob"), /are ana's, and nobody else/);
   // Kept, it is a page: with the question, and still without a secret.
   const k = (await withSpace(w.home, "shop", { by: "ana" }, (x) => x.run({ do: "keep", question: q.id }))) as { page: string };
-  assert.deepEqual(holding(w.home.home, PHRASE), ["shop/knowledge/.git/index", "shop/knowledge/index.md", `shop/knowledge/${k.page}`], "in the page, its index line and git's list of names, not in the record");
+  // git packs a folder's list of names, but about once in 250 times that makes it no smaller, and then the page's name can be read there too
+  assert.deepEqual(holding(w.home.home, PHRASE).filter((p) => !p.startsWith("shop/knowledge/.git/objects/")), ["shop/knowledge/.git/index", "shop/knowledge/index.md", `shop/knowledge/${k.page}`], "in the page, its index line and git's list of names, not in the record");
   assert.deepEqual(holding(w.home.home, OWN), []);
 }));

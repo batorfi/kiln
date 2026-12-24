@@ -50,3 +50,10 @@ test("a condition said after the words that were kept is not lost", () => {
   assert.ok(!saidBefore("A record leaves the phone after one day.", ["A record leaves the phone after one day only if the office confirmed it."]));
   assert.ok(!saidBefore("A record leaves the phone after one day.", ["A record leaves the phone after one day, unless the office is closed."]));
 });
+
+test("a restricted concept is worked on with a model on this machine only (r56)", () => withDraft(TEXT, async (d) => {
+  const h = (model: string) => conceptHandler({ ...d.a, model: () => ({ model, locality: "local" }), contextOf: () => 8192, others: async () => ({ concepts: [], names: [] }), restricted: async () => true });
+  const s = d.a.store.addConceptTurn(d.id, { task: "talk" }, "Go on.");
+  await assert.rejects(async () => h("x:cloud").prepare(s, { answers: 0, reads: 0 }), { name: "EgressBlockedError" });
+  assert.ok((await h("m").prepare(s, { answers: 0, reads: 0 })).brief.length > 0);
+}));
