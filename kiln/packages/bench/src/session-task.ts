@@ -85,6 +85,9 @@ export interface BenchModule {
   kinds(services: Services): TaskKind<any, any, any>[];
 }
 
+/** Whether some step holds the lane now. */
+export const modelInUse = async (sv: Services): Promise<boolean> => Boolean((await sv.store.snapshot<{ lease?: unknown }>("kiln.lane", "main"))?.lease);
+
 /** For a session that is given all it needs in its question, such as drafting takeaways. */
 const NOTHING: SourceReader = { call: async () => ({ content: "nothing more can be read in this step: answer with what you were given", isError: true }) };
 
@@ -253,7 +256,7 @@ export function createBench(deps: BenchDeps): BenchModule {
   }
   const port: BenchPort = {
     async about() {
-      return deps.about ? { factoryId: services().factoryId, ...deps.about } : refuse("this factory's bench was not told where it is");
+      return deps.about ? { factoryId: services().factoryId, ...deps.about, modelInUse: await modelInUse(services()) } : refuse("this factory's bench was not told where it is");
     },
     async start(sessionId) {
       const sv = services();

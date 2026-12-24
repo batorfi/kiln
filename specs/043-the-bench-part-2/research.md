@@ -66,7 +66,7 @@ If the check itself cannot run, KILN refuses and says why.
 
 ## R7 What counts as measured
 
-**Decision**: two sources. KILN's own: duration, exit code, size of a named file or folder. And a value in the output of a run: whoever names it gives the run and the exact text, and KILN looks for that text as a whole number or word. `--times <n>` repeats a run; KILN works out the median and shows the range.
+**Decision**: two sources. KILN's own: duration and exit code. (The size of a file is measured with a command that prints it, such as `wc -c`; KILN has no way of its own for that.) And a value in the output of a run: whoever names it gives the run and the exact text, and KILN looks for that text as a whole number or word. `--times <n>` repeats a run; KILN works out the median and shows the range.
 
 **Why**: a model that writes a report invents or rounds numbers. Matching the text finds that.
 

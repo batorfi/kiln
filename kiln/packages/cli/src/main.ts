@@ -61,6 +61,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   // r34 (BENCH-1): a person's private notebook.
   if (command === "note") return import("./note-commands.ts").then((m) => m.noteCommand(rest));
   if (command === "research") return import("./research-commands.ts").then((m) => m.researchCommand(rest)); // r34 (BENCH-4)
+  if (command === "spike") return import("./spike-commands.ts").then((m) => m.spikeCommand(rest)); // r35 (BENCH-5)
   if (command === "concept") return import("./concept-commands.ts").then((m) => m.conceptCommand(rest)); // r59
   if (command === "explore") return import("./explore-commands.ts").then((m) => m.exploreCommand(rest)); // r43
   if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));

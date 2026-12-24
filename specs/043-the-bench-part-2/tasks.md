@@ -44,7 +44,7 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 - [X] T011 [P] [US1] `packages/bench/tests/spike-worktree.test.ts`: clone and factory worktrees unchanged; hooks not run; the mark on every commit; the branch kept after the worktree goes; no commit yet; uncommitted changes named; a worktree deleted by hand; a person's own edits beside an agent (FR-002, FR-004, FR-023, SC-007).
 - [X] T012 [P] [US1] `packages/bench/tests/spike-command.test.ts`: variables passed on and KILN's keys not; limits of time and output; children ended; one with its own session named; a moved branch reported; invisible characters shown as codes; a secret in the output (FR-008, FR-009).
 - [X] T013 [US1] `packages/bench/src/spike/worktree.ts` (depends on T005, T011).
-- [ ] T014 [US1] `packages/bench/src/spike/command.ts`: saved as running before it starts; interrupted after a restart (depends on T007, T012).
+- [X] T014 [US1] `packages/bench/src/spike/command.ts`: saved as running before it starts; interrupted after a restart (depends on T007, T012).
 - [X] T015 [P] [US1] Tests, then `packages/bench/src/spike/clock.ts`: minutes in use, pause, sleep, extending, time up (R8, FR-010).
 
 ### The agent
@@ -53,18 +53,18 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 - [X] T017 [US1] `packages/contracts/src/tools.ts`, `packages/workers/src/conversation.ts`: `change-file` and `run-command` for this kind of session only; every other private session still can only read (R1, R2).
 - [X] T018 [US1] `packages/bench/src/spike/session.ts`, `packages/bench/src/session-task.ts`: the session that waits for a yes; paths checked by their real place, `.git` and links that lead out refused (depends on T013 to T017).
 - [X] T019 [US1] `kiln.config/agents/spike-engineer.md`, the tier, and what `kiln init` writes. Without the role only asking an agent is refused (R16).
-- [ ] T020 [US1] `packages/cli/src/bench-service.ts`, `spike-commands.ts` and their tests: start, list, show, ask, steer, run, commands, allow, refuse, extend, pause, resume, stop, abandon, branches, forget. `allow` has no `--yes` (contract). Only a person starts, extends, concludes or abandons; others cannot see it (FR-001, FR-003).
-- [ ] T055 [US1] *Ungated* wherever a spike's code or branch is named, no gate and no judge; in a team, whether branch protection backs the guard up, or that KILN cannot tell (FR-021, FR-022).
+- [X] T020 [US1] `packages/cli/src/bench-service.ts`, `spike-commands.ts` and their tests: start, list, show, ask, steer, run, commands, allow, refuse, extend, pause, resume, stop, abandon, branches, forget. `allow` has no `--yes` (contract). Only a person starts, extends, concludes or abandons; others cannot see it (FR-001, FR-003).
+- [X] T055 [US1] *Ungated* wherever a spike's code or branch is named, no gate and no judge; in a team, whether branch protection backs the guard up, or that KILN cannot tell (FR-021, FR-022).
 
 **Checkpoint**: quickstart 2, 3 and 6 pass in the terminal.
 
 ## Phase 4: User Story 2 — End with a report that was measured (P1)
 
-- [ ] T021 [P] [US2] `packages/bench/tests/spike-report.test.ts`: invented, changed and rounded numbers; repeats with middle and range; a busy machine; an edited value; a report without a model; an output with a secret left out (FR-030 to FR-034, SC-004).
-- [ ] T022 [US2] `packages/bench/src/spike/report.ts`: draft, check, note in the notebook (depends on T021).
-- [ ] T023 [US2] `packages/bench/src/promote.ts`: *spike-measured* as an origin of a promoted report; maturity *exploratory*.
-- [ ] T024 [US2] `kiln spike measure`, `conclude`, `--times`; the worktree goes, the branch stays, uncommitted work is committed first.
-- [ ] T025 [US1] [US2] Privacy: a phrase planted in question, command, output and draft is in no event, record, brief or log (SC-005).
+- [X] T021 [P] [US2] `packages/bench/tests/spike-report.test.ts`: invented, changed and rounded numbers; repeats with middle and range; a busy machine; an edited value; a report without a model; an output with a secret left out (FR-030 to FR-034, SC-004).
+- [X] T022 [US2] `packages/bench/src/spike/report.ts`: draft, check, note in the notebook (depends on T021).
+- [X] T023 [US2] `packages/bench/src/promote.ts`: *spike-measured* as an origin of a promoted report; maturity *exploratory*.
+- [X] T024 [US2] `kiln spike measure`, `conclude`, `--times`; the worktree goes, the branch stays, uncommitted work is committed first.
+- [X] T025 [US1] [US2] Privacy: a phrase planted in question, command, output and draft is in no event, record, brief or log (SC-005).
 
 **Checkpoint**: a first pull request is possible here.
 

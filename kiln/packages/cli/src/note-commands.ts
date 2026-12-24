@@ -218,6 +218,7 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
   if (tier === "team" && !existsSync(desk.teamSpace)) throw new Error("this workshop is in no team space (kiln team join)");
   return withFactory(a, desk, async (c, { factoryId }) => {
     const { promotion, session } = beginPromotion(desk, noteIds, tier as Tier, factoryId);
+    if (!session) return drafted(desk, a, promotion.id, tier, say); // r35: the report of a spike
     const started = await c.bench.start(session.id);
     if ("refused" in started) {
       cancelPromotion(store, promotion.id);
@@ -229,10 +230,13 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
       cancelPromotion(store, promotion.id);
       throw new Error(`no takeaways were drafted (${s.stopCode ?? s.state})${s.errorDetail ? `: ${s.errorDetail.split("\n")[0]}` : ""}`);
     }
-    const p = store.promotion(promotion.id)!;
-    say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });
-    return 0;
+    return drafted(desk, a, promotion.id, tier, say);
   });
+}
+function drafted({ store }: Desk, a: BenchArgs, id: string, tier: string, say: Say): number {
+  const p = store.promotion(id)!;
+  say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });
+  return 0;
 }
 
 const notHere = async () => ({ refused: "invalid-move", detail: "not a tier of this route" });

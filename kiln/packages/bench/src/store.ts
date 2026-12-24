@@ -10,7 +10,7 @@ import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 import { SPIKE_SCHEMA, SpikeRecords } from "./spike/records.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike" | "report"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
 /** `asking` (r35): it waits for a person, without the lane. */
 export type SessionState = "planned" | "waiting" | "running" | "asking" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;

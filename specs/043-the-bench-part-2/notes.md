@@ -30,3 +30,11 @@ Whole suite at `e24beea`: 2,491 tests, 13 failures, all older than this row and 
 - **The guard compares with the remote's main branch first.** A command in a spike can move the local one, and then the spike's commits would not look new.
 - **The same small change made twice is refused too.** A feature that repeats a spike's commit exactly, such as one line in `.gitignore`, is found by check 3. Forgetting the spike's branch lifts that.
 - **Files over 20 MB** in a spike's folder are not committed, and named. They would stay in the person's repository.
+
+## Phase 4
+
+- **The label is worked out each time, not kept in the text.** `kiln spike report` and a promotion look every figure up again. The file in the notebook still shows the label as it was written until then.
+- **A report becomes a page as it is.** The keeper would word it anew and could change a figure behind the label, so no model is asked. It is promoted by itself, not together with other notes.
+- **A note cannot call itself *spike-measured*** in its own header. Only a checked report, or a page captured from knowledge that has the label, brings that origin.
+- **A figure from the question** that has no unit, such as the 100,000 of "100,000 rows", is not marked as *not measured*. With a unit it is: "under 100 ms" is a wish, not a result.
+- **Found on the way, older than this row (r56)**: promoting a restricted note while the keeper runs elsewhere failed, because the record refuses the slash in the name of its source. Fixed, with a test. The record also no longer names a model for a page that no model wrote.

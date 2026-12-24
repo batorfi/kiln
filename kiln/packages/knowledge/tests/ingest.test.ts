@@ -136,6 +136,12 @@ test("restricted material is not given to a keeper elsewhere: KILN refuses, or w
     const first = await again(), second = await again();
     assert.deepEqual([first.pagesWritten, second.pagesWritten, second.commit, asked], [["pages/takeaways-p1.md"], ["pages/takeaways-p1.md"], first.commit, 0]);
     for (const p of ["pages/takeaways-p1.md", "raw/takeaways-src.md"]) assert.match((await readVaultFile(vault, p))!, /^---\nrestricted: true\n[\s\S]*PLANTED/, p);
+    // r35: a promotion's source has a slash in its name, and was refused by the record
+    const promoted = await runIngest(f, vault, storeDir, "x:cloud", "bench/p-0123456789", "PLANTED\n", undefined, "human@test", { ...stamp, fallbackPage: "pages/takeaways-p2.md" });
+    assert.deepEqual([(promoted as { pagesWritten?: string[] }).pagesWritten, asked], [["pages/takeaways-p2.md"], 0]);
+    const report = await runIngest(f, vault, storeDir, null, "bench/p-1123456789", "# A report\n\n41 ms\n", undefined, "human@test", { labels: stamp.labels, fallbackPage: "pages/spike-report-p3.md", asWritten: true });
+    assert.deepEqual([(report as { pagesWritten?: string[] }).pagesWritten, asked], [["pages/spike-report-p3.md"], 0], "a report is written as it is, by no model");
+    assert.match((await readVaultFile(vault, "index.md"))!, /- \[\[spike-report-p3\]\]: A report/);
     await runIngest(f, vault, storeDir, "here", "memo", "---\nrestricted: true\n---\nPLANTED\n", undefined, "human@test");
     assert.equal(asked, 1, "a keeper on this machine gets it");
   });

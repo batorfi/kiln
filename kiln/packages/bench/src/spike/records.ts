@@ -87,6 +87,9 @@ export class SpikeRecords {
       return this.spike(id)!;
     });
   }
+  setReport(id: string, noteId: string): void { this.#db.run("UPDATE spike SET reportNote = ? WHERE id = ?", noteId, id); }
+  /** The spike whose report this note is. */
+  reportedIn(noteId: string): Spike | undefined { return this.#spike(this.#db.get("SELECT * FROM spike WHERE reportNote = ?", noteId)); }
   setFolderGone(id: string): void { this.#db.run("UPDATE spike SET folder = NULL WHERE id = ?", id); }
   setWarned(id: string): void { this.#db.run("UPDATE spike SET warnedAt = COALESCE(warnedAt, ?) WHERE id = ?", this.#db.now(), id); }
   #mustLive(id: string): Spike { const s = this.must(id); if (!isLive(s)) throw new SpikeError(`spike ${id} is ${s.state}`); return s; }
@@ -205,7 +208,8 @@ export class SpikeRecords {
   // ── what was measured ──
   /** Measured again under the same name, the later one counts. */
   measure(m: Omit<Measurement, "id">): Measurement {
-    this.#mustLive(m.spikeId);
+    const s = this.must(m.spikeId);
+    if (!isLive(s) && s.state !== "concluded") throw new SpikeError(`spike ${s.id} is ${s.state}`);
     const id = this.#db.id("m");
     this.#db.run("INSERT INTO spike_measurement (id, spikeId, name, content) VALUES (?, ?, ?, ?) ON CONFLICT (spikeId, name) DO UPDATE SET content = excluded.content", id, m.spikeId, m.name, JSON.stringify(m));
     return this.measurements(m.spikeId).find((x) => x.name === m.name)!;

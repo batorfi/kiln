@@ -27,7 +27,7 @@ const KILN_FOLDER = "KILN";
 const NOTE_FILE = /(?:^|\/)\d{4}-\d{2}-\d{2}-(n-[0-9a-f]{10})\.md$/;
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 /** Front matter KILN writes itself: a commit identifier or a long path is not a secret. */
-const KILN_LINE = /^(?:captured|from|file|lines|commit|uncommitted|address|item|attachment|vault|restricted|promoted-to|origins|maturity|role|model|complete):.*$/gm;
+const KILN_LINE = /^(?:captured|from|file|lines|commit|uncommitted|address|item|attachment|vault|restricted|promoted-to|origins|maturity|spike|answer|role|model|complete):.*$/gm;
 
 export const secretIn = (text: string): string | null => {
   const front = FRONT.exec(text);

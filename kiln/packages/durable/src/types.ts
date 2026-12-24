@@ -303,6 +303,8 @@ export interface PromotionInfo {
   origins: string[];
   /** How the page names where it came from: that a private note exists, and whose. */
   promotedFrom: string[];
+  /** r35: a report whose figures were checked. KILN writes the page as it is: a model would word it anew. */
+  asWritten?: boolean;
   restricted?: boolean;
 }
 export interface BenchPort {
@@ -315,7 +317,7 @@ export interface BenchPort {
   compare?(feature: string): Promise<CompareReply | BenchRefusal>;
 }
 export interface CompareReply { session?: string; why?: string }
-export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
+export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r35: whether a step of this factory uses the model now. */ modelInUse?: boolean }
 export type BenchReply = { sessionId: string; status: string; stopCode?: string; /** Why it has not started. */ waitingFor?: string };
 export type BenchRefusal = { refused: "invalid-move"; detail: string };
 /** r34: what one model reply cost. `costUsd` is 0 for a local model. */

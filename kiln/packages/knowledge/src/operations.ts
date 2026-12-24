@@ -117,6 +117,8 @@ export interface IngestExtras {
   /** Written by KILN, from the source itself, when the keeper names no page it wrote: what a person confirmed always reaches the vault. Asking again for a source that is done then
    * returns what it led to, instead of refusing — a promotion ended before it heard the answer asks again. */
   fallbackPage?: string;
+  /** r35: no keeper is asked. `fallbackPage` is written from the source as it is, and named in the index. */
+  asWritten?: boolean;
   /** r56 (FR-062, FR-065): a person gave it, by name. Other words under the same name are refused, and not left out without a word. */
   document?: true;
 }
@@ -133,13 +135,13 @@ const restoring = (vaultPath: string, storeDir: string) => (): Promise<void> => 
 
 export async function runIngest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, stamp?: Stamp & IngestExtras, scope: "factory" | "workshop" = "factory"): Promise<IngestOutput & { commit: string | null; unit: string } | WikiRefusal> {
   if (stamp?.restricted) sourceContent = markRestricted(sourceContent); // r56: the source says it as well, not only the page made from it
-  if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
+  if (!model && !stamp?.asWritten) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  const state = await lookupIngestState(f, storeDir, sourceSlug, scope), started = { scope, model, where: whereRuns(model), ...(stamp?.document ? { kind: "document" as const } : {}) };
+  const state = await lookupIngestState(f, storeDir, sourceSlug, scope), started = { scope, ...(model && !stamp?.asWritten ? { model, where: whereRuns(model) } : {}), ...(stamp?.document ? { kind: "document" as const } : {}) };
   if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug, scope);
   // r56 (R1): material that may not leave this machine is not given to a keeper elsewhere. What a person confirmed is then written as it is.
-  const kept = runsElsewhere(model) && (stamp?.restricted === true || isMarkedRestricted(sourceContent));
+  const kept = stamp?.asWritten === true || (runsElsewhere(model!) && (stamp?.restricted === true || isMarkedRestricted(sourceContent)));
   if (kept && !stamp?.fallbackPage) return refuse(`this source is marked restricted, and the keeper's model (${model}) does not run on this machine — nothing was sent. Give the keeper a model on this machine, or write the page by hand`);
   if (state.kind === "done") return refuse(`raw/${sourceSlug}.md was already ingested — a source is never re-ingested (FR-011)`);
   if (stamp?.document) {
@@ -149,7 +151,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   let unitId: string;
   let created: TaskCreateOutcome | undefined;
   if (kept) {
-    unitId = `kept-${sourceSlug}`;
+    unitId = `kept-${sourceSlug.replaceAll("/", "-")}`; // the record's names have no slash, and a promotion's source has one
     if ((await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) !== sourceContent) await addRawSource(vaultPath, sourceSlug, sourceContent);
     const recorded = await commitIngestStarted(f.commands, unitId, sourceSlug, by, started);
     if (recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`);
@@ -161,7 +163,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     const there = state.kind === "fresh" && (stamp?.fallbackPage !== undefined || stamp?.document) && (await readVaultFile(vaultPath, `raw/${sourceSlug}.md`)) === sourceContent;
     if (state.kind === "fresh" && !there) await addRawSource(vaultPath, sourceSlug, sourceContent);
     const inputs = [`new source just added at raw/${sourceSlug}.md — read it, then index.md, before writing anything`, ...(focus ? [`focus: ${focus}`] : [])];
-    created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model, vaultPath, "keeper", inputs);
+    created = await scheduleKeeperUnit(f, `wiki-ingest:${randomUUID()}`, "ingest", model!, vaultPath, "keeper", inputs);
     if (created.status === "refused") {
       if (stamp?.fallbackPage && state.kind === "fresh") await removeUncommittedSource(vaultPath, sourceSlug); // its owner may now change the text and confirm again
       return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
@@ -177,18 +179,24 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
       await writeVaultFile(vaultPath, stamp.fallbackPage, sourceContent);
       pagesWritten = [stamp.fallbackPage];
+      if (stamp.asWritten) await nameInIndex(vaultPath, stamp.fallbackPage, sourceContent);
     }
     await stampPages(vaultPath, pagesWritten, stamp);
   } else if (stamp) {
     pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
   }
-  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten])];
+  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, ...(stamp?.asWritten ? ["index.md"] : [])])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by, { kind: "contradiction", scope }); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
+}
+
+async function nameInIndex(vaultPath: string, page: string, text: string): Promise<void> {
+  const name = page.replace(/^pages\//, "").replace(/\.md$/, ""), index = (await readVaultFile(vaultPath, "index.md")) ?? "# Index\n";
+  if (!index.includes(`[[${name}]]`)) await writeVaultFile(vaultPath, "index.md", `${index.replace(/\n*$/, "\n")}${/\n[-*] [^\n]*\n*$/.test(index) ? "" : "\n"}- [[${name}]]: ${/^# (.*)$/m.exec(text)?.[1] ?? name}\n`);
 }
 
 /** r56 (R1): how many pages a keeper elsewhere was not given. Absent when there is none, or it runs here. */

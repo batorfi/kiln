@@ -14,10 +14,12 @@ kiln spike run <spike> [--times <n>] [--limit <minutes>] [--env <NAME>] -- <comm
 kiln spike commands <spike>
 kiln spike allow <command> [--again]             ●   --again: the same words, for the rest of this spike
 kiln spike refuse <command> [--because "<text>"] ●
-kiln spike measure <spike> "<name>" <value> [--unit <unit>] --from <command>
+kiln spike measure <spike> "<name>" <value> [--unit <unit>] --from <command>    # <value>: as it stands in the output, or time, or exit
+kiln spike clear <command>                       # its output holds no secret
 kiln spike extend <spike> --minutes <n>          ●
 kiln spike pause|resume|stop <spike>
-kiln spike conclude <spike> --answer yes|no|partly [--no-model]   ●
+kiln spike conclude <spike> --answer yes|no|partly [--no-model]   ● without --no-model
+kiln spike report <spike>                        # with every figure looked up again
 kiln spike abandon <spike> --because "<text>"    ●
 kiln spike branches                              # kept ones, with age and size
 kiln spike forget <spike>                        # deletes its branch; asks first
