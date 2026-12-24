@@ -1,6 +1,6 @@
 # Proposed amendment: KILN Experience Charter 0.5.0
 
-**Status**: proposed on 2026-12-24 with the designs 9 to 13 in [design/](design/) (T103). A person approves both, or neither (T104). Until then version 0.4.0 stands and no screen of stage 3 is built.
+**Status**: approved by human@batorfi on 2026-12-24 with the designs 9 to 13 in [design/](design/) (T103, T104), and written into the charter the same day.
 
 **Why**: version 0.4.0 allows two decisions on S21: approving a version of a concept, and settling a difference. In a team there are three more: placing concepts in the team's set, choosing which set this factory reads, and naming an owner in place of one who has left. Signing a version that somebody else proposed is an approval, and the charter does not say so.
 
