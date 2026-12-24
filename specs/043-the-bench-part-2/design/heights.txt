@@ -1,0 +1,18 @@
+1-notes 1060
+2-note 900
+3-research 1180
+4-spikes 960
+4b-start 1000
+5-spike 1240
+5b-commands 1330
+6-time-up 820
+7-report 1330
+8-candidates 1080
+8b-propose 1000
+9-candidate 1180
+11-gate 1300
+11b-first-gate 860
+12-needs-you 900
+13-team 1120
+14-empty 820
+15-narrow 1700 1690

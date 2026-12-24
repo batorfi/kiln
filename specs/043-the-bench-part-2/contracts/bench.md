@@ -1,0 +1,86 @@
+# Contract: spikes, candidates and the Bench screen
+
+● needs the factory running.
+
+## Terminal
+
+```text
+kiln spike start "<question>" --judged-by "<how the answer is recognised>" [--minutes 90] [--name <branch>] [--for <candidate>]   ●
+kiln spike list [--all]
+kiln spike show <spike>
+kiln spike ask <spike> "<task>" [--yes]          ●   an agent works on it
+kiln spike steer <spike> "<text>"                ●
+kiln spike run <spike> [--times <n>] [--limit <minutes>] [--env <NAME>] -- <command>
+kiln spike commands <spike>
+kiln spike allow <command> [--again]             ●   --again: the same words, for the rest of this spike
+kiln spike refuse <command> [--because "<text>"] ●
+kiln spike measure <spike> "<name>" <value> [--unit <unit>] --from <command>
+kiln spike extend <spike> --minutes <n>          ●
+kiln spike pause|resume|stop <spike>
+kiln spike conclude <spike> --answer yes|no|partly [--no-model]   ●
+kiln spike abandon <spike> --because "<text>"    ●
+kiln spike branches                              # kept ones, with age and size
+kiln spike forget <spike>                        # deletes its branch; asks first
+
+kiln candidate list [--all]
+kiln candidate show <candidate>
+kiln candidate propose [--from <note|spike>] --name "…" --sentence "…" [--assumes "…"]…   ●
+kiln candidate evidence <candidate> --page <page> | --shared <id>   ●
+kiln candidate edit|merge|close|reopen …         ●   close and reopen need --because
+kiln candidate to-roadmap <candidate>            ●   a proposed row that waits for a person
+kiln candidate to-team <candidate>               ●
+
+kiln roadmap correction flag <row> --page <page> --because "…"   ●
+kiln roadmap correction settle <correction> --because "…"        ●
+
+kiln note link <note|session|spike> --gate <feature>:<gate> | --candidate <candidate>
+kiln note settings --focus on|off
+kiln team research say|end · kiln team share <note|spike> · kiln spike hand-on <spike> --to <member>
+```
+
+- `start` prints the worktree's folder. The person can open it in any editor.
+- `ask` says first which model works and where it runs.
+- `run` is the person's own command, so it needs no yes. It is recorded like an agent's.
+- `allow` without `--again` covers one run. Before the first yes in a spike, KILN prints what a command can do and asks for a plain confirmation.
+- `conclude --no-model` makes the report from the record alone.
+- Whatever leaves (`propose`, `share`, `hand-on`, `to-team`) prints exactly what others will see, and asks. `--yes` answers that and is needed without a terminal. **`allow` has no `--yes`.**
+
+Exit codes: 0 done; 1 refused or failed; 2 wrong use.
+
+## What a waiting command shows
+
+```text
+The agent wants to run a command in spike sp-3f9a21c07e.
+
+  node export.mjs --rows 100000
+
+In       the spike's own folder, on commit 9be04c2
+What for "to measure how long an export of 100,000 rows takes" (the agent's words)
+Changed  2 files since you last allowed a command
+Limits   10 minutes, 1 MB of output
+
+It runs as you. It can read and change your files and use the network. KILN cannot prevent that.
+```
+
+The command is printed whole. Characters that do not print are shown as their codes, so that nothing can hide in it.
+
+## Front door
+
+All need the page's secret. Reads are GET and never cause a model call.
+
+| Route | Answers |
+|---|---|
+| `/bench` | the person's notes, research and spikes in short, candidates, waiting commands, focus |
+| `/bench/note?id=`, `/bench/research?id=`, `/bench/spike?id=` | one, whole |
+| `/bench/command?id=` | one command with its output |
+| `/bench/candidate?id=` | one, with evidence and readiness |
+| `/bench/branches` | kept spike branches |
+| `/roadmap/evidence` | per row: candidate, evidence, assumptions, readiness; what was learned; corrections |
+
+`POST /bench/act` takes `{ command, … }` with the names of the terminal. What leaves the bench takes two steps: the first answers with what others will see and its digest, the second carries that digest. 409 when it would now be something else.
+
+`allow` carries the command's id and the digest of its words as shown. 409 when they do not match.
+
+## The guard
+
+`spikeCommitsIn(repository, branch, base)` answers `{ found: [{ commit, how: "same commit" | "marked" | "same change" }] }` or fails. `openPullRequest` and the opening of a Merge gate ask it. A finding or a failure refuses.
