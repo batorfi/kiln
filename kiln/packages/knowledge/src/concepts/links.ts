@@ -25,7 +25,12 @@ export interface SetPage {
   conceptId: string; part: Part; path: string; status: "approved" | "draft"; version: number; owner: string; title: string;
   /** The person's text: no front matter, no table of origins. */
   body: string; oneSentence: string;
+  /** r60. Absent: as it should be. */
+  view?: "as-is";
+  /** The as-is page it means to change. */
+  departsFrom?: string;
 }
+export const VIEW_WORDS = { "to-be": "as it should be", "as-is": "as it is" } as const;
 /** The last part of a page's path is the name others link to. */
 export const nameOf = (p: Pick<SetPage, "path">): string => p.path.split("/").at(-1)!.replace(/\.md$/, "");
 /** The page's own sentence, or the first of its text. */
@@ -39,21 +44,24 @@ export interface Neighbours { page: SetPage; to: string[]; from: string[] }
 /** Each page with its links in both directions: vision, brief and PRD first, then the docs by name. */
 export function neighbours(set: SetPage[]): Neighbours[] {
   const order: Part[] = ["vision", "brief", "prd", "map", "vocabulary", "decisions", "doc"];
-  const pages = [...set].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part) || (nameOf(a) < nameOf(b) ? -1 : 1));
+  const pages = [...set].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part) || Number(a.view === "as-is") - Number(b.view === "as-is") || (nameOf(a) < nameOf(b) ? -1 : 1));
   return pages.map((page) => ({ page, to: targets(page), from: pages.filter((p) => targets(p).includes(nameOf(page))).map(nameOf).sort() }));
 }
 export const linkedFrom = (set: SetPage[], conceptId: string): string[] => set.filter((p) => p.conceptId !== conceptId && targets(p).includes(linkName(conceptId))).map(nameOf).sort();
 
 const list = (names: string[]): string => (names.length > 0 ? names.map((n) => `[[${n}]]`).join(", ") : "nothing yet");
 const about = (p: SetPage): string => (p.status === "draft" ? "Draft, not approved." : `Approved, version ${p.version}.`);
+/** Said of every page once a set has both kinds. A set that is all as it should be reads as it did before there were two. */
+const saying = (set: SetPage[]) => (p: SetPage): string => (set.some((x) => x.view) ? ` *${VIEW_WORDS[p.view ?? "to-be"]}*${p.departsFrom ? `, and departs from [[${p.departsFrom}]]` : ""}.` : "");
 export function renderMap(set: SetPage[]): string {
-  const parts = neighbours(set).map(({ page, to, from }) => `## ${page.title}\n\n[[${nameOf(page)}]] · ${about(page)} ${sentenceOf(page)}\n\n- Links to: ${list(to)}\n- Linked from: ${list(from)}\n`);
+  const view = saying(set);
+  const parts = neighbours(set).map(({ page, to, from }) => `## ${page.title}\n\n[[${nameOf(page)}]] ·${view(page)} ${about(page)} ${sentenceOf(page)}\n\n- Links to: ${list(to)}\n- Linked from: ${list(from)}\n`);
   return labelled(`---\ntype: concept-map\n---\n# Concept map\n\n*Every page of the concept set, and how they are linked. KILN writes this page again after each approval: a change made here is lost.*\n\n${parts.join("\n") || "There is no concept yet.\n"}`, "approved");
 }
 
 const HEADING = "## Concepts";
 const mapLine = `- [[${MAP_NAME}]] — every concept and how they are linked (pages/concept/concept-map.md)`;
-export const indexLines = (set: SetPage[]): string[] => (set.length === 0 ? [] : [mapLine, ...neighbours(set).map(({ page }) => `- [[${nameOf(page)}]] — ${page.title}${page.status === "draft" ? " (draft)" : ""}: ${sentenceOf(page)} (${page.path})`)]);
+export const indexLines = (set: SetPage[]): string[] => (set.length === 0 ? [] : [mapLine, ...neighbours(set).map(({ page }) => `- [[${nameOf(page)}]] — ${page.title}${page.view ? ` (${VIEW_WORDS[page.view]})` : ""}${page.status === "draft" ? " (draft)" : ""}: ${sentenceOf(page)} (${page.path})`)]);
 /** `index.md` with exactly these lines for the concept set, and every other line as it was. */
 export function withIndexLines(index: string, lines: string[]): string {
   const ours = /^\s*[-*]\s+\[\[[^\]]+\]\].*\(pages\/(?:concept\/[^)]*|product-brief\.md)\)\s*$/;
@@ -72,5 +80,5 @@ export function withIndexLines(index: string, lines: string[]): string {
 export function findMentions(text: string, others: Pick<SetPage, "conceptId" | "part" | "title">[]): string[] {
   const linked = new Set(readLinks(text).map((l) => l.name));
   const words = ` ${sameWords(withoutCode(text).replace(LINK, " "))} `;
-  return others.filter((o) => o.part === "doc" && !linked.has(o.conceptId) && [o.conceptId, o.title].some((n) => sameWords(n).length > 3 && words.includes(` ${sameWords(n)} `))).map((o) => o.conceptId).sort();
+  return others.filter((o) => o.part === "doc" && !o.conceptId.startsWith("as-is-") && !linked.has(o.conceptId) && [o.conceptId, o.title].some((n) => sameWords(n).length > 3 && words.includes(` ${sameWords(n)} `))).map((o) => o.conceptId).sort();
 }

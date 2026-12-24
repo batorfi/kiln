@@ -176,6 +176,8 @@ point; nothing is redone.
 - **`correct`**: a person's correction wins, and stays through later scans.
 - **`tests`**: runs the repository's own tests, only after `--yes`. This is not a sandbox.
 - **`kiln init --from-space`**: a factory starts with the space's knowledge, and nothing finished is scanned again.
+- **An as-is concept set** can be drafted in a space (`kiln concept as-is --from-space`, r60). The draft goes with the space
+  into a factory. It explains the shape and the reasons; it is no as-is *specification* (§6.1), which is still r46.
 
 **Limits**
 

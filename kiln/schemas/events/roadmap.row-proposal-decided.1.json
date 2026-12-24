@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:roadmap.row-proposal-decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decision": {
+   "enum": [
+    "accept",
+    "decline"
+   ],
+   "type": "string"
+  },
+  "proposalId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "proposalId",
+  "decision",
+  "by"
+ ],
+ "title": "roadmap.row-proposal-decided (version 1)",
+ "type": "object"
+}

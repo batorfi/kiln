@@ -1,0 +1,9 @@
+# One key for models of several makers. Which hosts may serve a model, no fallback and no data collection are said for
+# each model in models.yaml, and go out with every request. The key itself is never here: it is read from the environment.
+type: openrouter
+locality: remote
+credentials: "env:OPENROUTER_API_KEY"
+# No host may train on the text ("dataCollection: deny" in models.yaml). Retention is the longest known: Google may keep
+# prompts its safety filters flag for up to 90 days (OpenRouter's ZDR page, read 2026-12-24). Anthropic's own host is not on
+# OpenRouter's zero-retention list, and how long it keeps prompts was not found there.
+data_handling: { training: false, retention_days: 90, region: global }

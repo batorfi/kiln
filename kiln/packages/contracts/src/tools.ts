@@ -5,6 +5,9 @@
 // imports, so both `workers` (which adds the real `run()` behind each name) and `record` (which only needs to know a name
 // is real, and whether it is replay-safe) can reach this one declaration without cycling. Mirrors `contracts/src/roles.ts`'s
 // own existing role as the one place a cross-layer fact lives (`isJudge`/`bindRole`/`TierPolicyError`).
+/** r60 (FR-012): what a judge may say a finding rests on. "concept": the background it was told not to judge against. */
+export const FINDING_BASES = ["specification", "design", "constitution", "charter", "design-system", "concept", "other"] as const;
+export type FindingBasis = (typeof FINDING_BASES)[number];
 export type ToolName = "read-file" | "write-file" | "submit-verdict" | ReadToolName;
 /** r34 (research.md R5): the bench's tools. They only read, and only what the person's confirmed plan names. */
 export type ReadToolName = "list-sources" | "read-source" | "search-sources" | "read-web";
@@ -53,7 +56,7 @@ export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freez
     risky: false,
     schema: {
       type: "object",
-      properties: { verdict: { type: "string", enum: ["approve", "objection"] }, note: { type: "string" } },
+      properties: { verdict: { type: "string", enum: ["approve", "objection"] }, note: { type: "string" }, findings: { type: "array", description: "what you found, one entry each, with everything it rests on", items: { type: "object", properties: { text: { type: "string" }, basis: { type: "array", items: { type: "string", enum: [...FINDING_BASES] } } }, required: ["text", "basis"], additionalProperties: false } } },
       required: ["verdict"],
       additionalProperties: false,
     },

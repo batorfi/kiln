@@ -65,7 +65,7 @@ test("blank page, two messages, suggestions, a write-up, checks, approval: one p
   assert.match(ok(await c("diff", "offline-capture")).stdout, /changed:\n {2}- An inspector can record a defect without[\s\S]*\+ .*with no signal/);
   ok(await c("approve", "offline-capture", "--digest", digestIn(ok(await c("check", "offline-capture")))));
   assert.match(ok(await c("show", "offline-capture", "--version", "1")).stdout, /without a connection/);
-  assert.match(ok(await c("list")).stdout, /offline-capture +approved, version 2 +human@zsolt/);
+  assert.match(ok(await c("list")).stdout, /offline-capture +approved, version 2 +as it should be +human@zsolt/);
   assert.match(ok(await c("map")).stdout, /offline-capture {2}Offline capture[\s\S]*links to: {4}nothing yet/);
 }));
 

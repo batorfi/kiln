@@ -121,3 +121,16 @@ test("the new fold integrates alongside r20's own existing settled-gate items, d
       assert.ok(items.some((i) => i.gateId === "gate0"), "the existing settled-gate fold is still present, unchanged");
     });
   }));
+
+test("a feature that stopped on a failed step waits on a person, with the reason, until a later step starts", async () => {
+  const model = newReadModel();
+  const step = (type: string, unit: number, extra: object = {}) => fold(model, { type, subject: `unit:${unit}`, time: "2026-12-24T10:00:00.000Z", correlation: "run:billing", data: { unit, label: "author:2-architecture:1", owner: "task:1", ...extra } } as never);
+  step("unit.started", 5);
+  assert.deepEqual(await makeNeedsApi(model).worthKnowing(), []);
+  step("unit.failed", 5, { reason: "the model did not answer" });
+  const [item, ...others] = await makeNeedsApi(model).worthKnowing();
+  assert.deepEqual(others, []);
+  assert.deepEqual([item.section, item.blocks, item.headline], ["waiting-on-you", "billing", "billing has stopped: the step author:2-architecture:1 failed (the model did not answer)"]);
+  step("unit.started", 6);
+  assert.deepEqual(await makeNeedsApi(model).worthKnowing(), []);
+});

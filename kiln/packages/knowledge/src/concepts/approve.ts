@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConceptWriter } from "#durable/concept/commands.ts";
-import { inForce, partOf, readConcept, readPrd, type ConceptDocData, type Snapshot } from "#durable/concept/documents.ts";
+import { inForce, partOf, readConcept, viewOf, readPrd, type ConceptRecord, type Snapshot } from "#durable/concept/documents.ts";
 import type { CommandOutcome } from "#durable/types.ts";
 import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
@@ -40,6 +40,12 @@ export interface Draft {
   also?: "brief"[];
   /** A brief: whether the product has an interface. A person says so. */
   interface?: boolean;
+  /** r60, an as-is draft: the commit that was read. The page has its first 12 characters: the whole of it looks like a secret to the check. */
+  commit?: string;
+  /** r60: the as-is concept this one means to change. */
+  departsFrom?: string;
+  /** r60: about how the product feels to use. */
+  experience?: true;
 }
 /** Who wrote a brief that `kiln brief draft` made. */
 export const PLANNER = "planner";
@@ -62,11 +68,11 @@ const day = (ms: number): string => { const d = new Date(ms); return `${d.getFul
 const now = (d: SetDeps): number => (d.now ?? Date.now)();
 const readerOf = (d: SetDeps): Snapshot => (name, key) => d.writer.snapshot(name, key);
 
-function pageOf(draft: Draft, status: ConceptPage["status"], owner: string, version: number, approved?: { by: string; at: string }): ConceptPage {
+function pageOf(draft: Draft, status: ConceptPage["status"], owner: string, version: number, view: "as-is" | undefined, approved?: { by: string; at: string }): ConceptPage {
   const { title, body, oneSentence } = splitDraft(draft.markdown);
   const here = new Set(parseBlocks(draft.markdown).blocks.filter((b) => b.idea).map((b) => b.id));
   const ideas = draft.ideas.filter((i) => !i.removed && here.has(i.id)).map(({ id, origins, assumption, wording, citations }) => ({ id, origins, assumption, wording, citations }));
-  return { concept: draft.conceptId, status, owner, version, ...(approved ? { approvedBy: approved.by, approvedAt: approved.at } : {}), lastIdea: draft.lastIdea, ...(draft.interface === undefined ? {} : { interface: draft.interface }), title, body, ideas, oneSentence };
+  return { concept: draft.conceptId, status, owner, version, ...(approved ? { approvedBy: approved.by, approvedAt: approved.at } : {}), lastIdea: draft.lastIdea, ...(view ? { view } : {}), ...(view && draft.commit ? { commit: draft.commit.slice(0, 12) } : {}), ...(draft.departsFrom ? { departsFrom: draft.departsFrom } : {}), ...(draft.experience ? { experience: draft.experience } : {}), ...(draft.interface === undefined ? {} : { interface: draft.interface }), title, body, ideas, oneSentence };
 }
 
 /** What `kiln concept check` shows, and what an approval checks again. Changes nothing. */
@@ -74,11 +80,12 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
   const read = readerOf(d);
   const part = partOf(draft.conceptId);
   const withBrief = draft.also?.includes("brief") ?? false;
-  const [record, set, names] = await Promise.all([readConcept(read, draft.conceptId), loadSet(d.vault, read), namesInVault(d.vault, draft.conceptId, part)]);
+  const record = await readConcept(read, draft.conceptId), view = viewOf(draft.conceptId, record);
+  const [set, names] = await Promise.all([loadSet(d.vault, read), namesInVault(d.vault, draft.conceptId, part, view)]);
   const others = set.filter((p) => p.conceptId !== draft.conceptId);
-  const page = pageOf(draft, "approved", record?.owner ?? by, (record?.version ?? 0) + 1, { by, at: day(now(d)) });
+  const page = pageOf(draft, "approved", record?.owner ?? by, (record?.version ?? 0) + 1, view, { by, at: day(now(d)) });
   const known = new Set(set.map((p) => p.path.split("/").at(-1)!.replace(/\.md$/, "")));
-  const findings = checkConcept({ conceptId: draft.conceptId, part, also: draft.also, markdown: draft.markdown, ideas: draft.ideas, suggestions: draft.suggestions, others, otherPages: names.names.filter((n) => !known.has(n)), ...(names.takenBy ? { nameTaken: names.takenBy } : {}) });
+  const findings = checkConcept({ conceptId: draft.conceptId, part, also: draft.also, markdown: draft.markdown, ideas: draft.ideas, ...(view ? { view } : {}), ...(draft.departsFrom ? { departsFrom: draft.departsFrom } : {}), suggestions: draft.suggestions, others, otherPages: names.names.filter((n) => !known.has(n)), ...(names.takenBy ? { nameTaken: names.takenBy } : {}) });
   const brief = part === "vision" || part === "brief" ? inForce(await readConcept(read, "brief")) : undefined;
   if (withBrief && brief && !brief.page) findings.unshift({ code: "own-page", stops: true, text: "the brief is approved on a page of its own: begin the vision without --with-brief" });
   if (part === "brief" && brief?.page) findings.unshift({ code: "own-page", stops: true, text: `the brief stands on the ${brief.page}'s page: change it there (kiln concept start ${brief.page})` });
@@ -98,7 +105,7 @@ function secretIn(text: string): string | null {
   for (const line of withoutIds(text).split("\n")) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return m.pattern; }
   return null;
 }
-function mayChange(record: Required<ConceptDocData> | undefined, who: Person, what: string): void {
+function mayChange(record: ConceptRecord | undefined, who: Person, what: string): void {
   if (record && record.owner !== who.by && !who.decider) throw new ConceptError(`only its owner (${record.owner}) or a Decider can ${what} "${record.conceptId}"`);
 }
 function applied<T>(out: CommandOutcome<T>, what: string): T {
@@ -126,8 +133,8 @@ export interface Approved { version: number; repeated: boolean; path: string; co
 /** `digest`: of the text the person was shown. Any other text is refused. */
 export async function approveConcept(d: SetDeps, draft: Draft, who: Person, digest: string): Promise<Approved> {
   const part = partOf(draft.conceptId);
-  const path = conceptPage(draft.conceptId, part);
   const review = await reviewDraft(d, draft, who.by);
+  const path = conceptPage(draft.conceptId, part, review.page.view);
   if (digest.length < 8 || !review.digest.startsWith(digest)) throw new ConceptError("the text is not the one you were shown", review.findings);
   const record = await readConcept(readerOf(d), draft.conceptId);
   mayChange(record, who, "approve");
@@ -145,8 +152,8 @@ export async function approveConcept(d: SetDeps, draft: Draft, who: Person, dige
   const count = (kind: OriginKind): number => page.ideas.filter((i) => i.origins.some((o) => o.kind === kind)).length;
   const key = `concept-approved:${draft.conceptId}:${version}:${review.digest}`;
   const out = await d.writer.record(key, {
-    kind: "approve", conceptId: draft.conceptId, digest: review.digest, commit, openQuestions: openQuestions(parseBlocks(draft.markdown)).length, owner: page.owner, baseVersion: draft.baseVersion,
-    ideas: { you: count("you"), research: count("research"), suggested: count("suggested"), imported: count("imported") },
+    kind: "approve", conceptId: draft.conceptId, ...(page.view ? { view: page.view } : {}), ...(page.departsFrom ? { departsFrom: page.departsFrom } : {}), ...(page.experience ? { experience: page.experience } : {}), digest: review.digest, commit, openQuestions: openQuestions(parseBlocks(draft.markdown)).length, owner: page.owner, baseVersion: draft.baseVersion,
+    ideas: { you: count("you"), research: count("research"), suggested: count("suggested"), imported: count("imported"), ...(page.view ? { readFromCode: count("code") } : {}) },
     ...(part === "brief" || draft.also?.includes("brief") ? { brief: { ...(part === "brief" ? {} : { sharedFrom: (await readConcept(readerOf(d), "brief"))?.version ?? 0 }), pagePath: path, origin: page.ideas.some((i) => i.wording.by === MAKER || i.wording.by === PLANNER) ? "drafted" as const : "written" as const, hasInterface: draft.interface! } } : {}),
     ...(part === "prd" ? { prd: { requirements: readRequirements(draft.markdown).map((r) => ({ id: r.id, priority: r.priority, conceptId: conceptOf(r.link) })), changed: review.requirements!.changed } } : {}),
   }, who.by);
@@ -162,7 +169,7 @@ export async function shareDraft(d: SetDeps, draft: Draft, who: Person): Promise
   mayChange(record, who, "share a draft of");
   const no = review.findings.filter((f) => ["name-taken", "empty", "no-title", "no-origin", "secret"].includes(f.code));
   if (no.length > 0) throw new ConceptError("it cannot be shared yet", no);
-  const page = pageOf(draft, "draft", record?.owner ?? who.by, record?.version ?? 0);
+  const page = pageOf(draft, "draft", record?.owner ?? who.by, record?.version ?? 0, viewOf(draft.conceptId, record));
   const digest = contentDigest(page);
   const path = draftPage(draft.conceptId, inForce(record) !== undefined);
   if (record?.sharedDraft?.digest === digest) return { path, commit: record.sharedDraft.commit, digest };

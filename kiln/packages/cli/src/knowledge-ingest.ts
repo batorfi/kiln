@@ -15,9 +15,10 @@
 // (`models.ts`'s `pullModel`): a genuinely DETACHED, unref'd child process does the real ingest, independent
 // of `kiln init`'s own lifetime — `kiln init` itself only ever writes the starter schema and spawns it.
 import { spawn } from "node:child_process";
+import { closeSync, openSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { labelled } from "#knowledge/labels.ts";
@@ -27,6 +28,7 @@ import type { CheckedModel } from "#server/setup/models.ts";
 import type { KnowledgeSource } from "#server/setup/knowledge.ts";
 import { flags, need } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
+import { whenFree } from "./when-free.ts";
 import { realWikiPort } from "./wiki-port.ts";
 
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
@@ -91,7 +93,9 @@ export async function startKnowledgeIngest(opts: {
     "--sources-file", sourcesFile,
     "--by", opts.by,
   ];
-  const child = spawn(process.execPath, [MAIN, ...args], { stdio: "ignore", detached: true });
+  const log = openSync(join(dirname(opts.storePath), "knowledge-ingest.log"), "a"); // nobody watches this process: what went wrong is read here
+  const child = spawn(process.execPath, [MAIN, ...args], { stdio: ["ignore", log, log], detached: true });
+  closeSync(log);
   child.on("error", () => {});
   child.unref();
   return { pid: child.pid };
@@ -118,7 +122,7 @@ export async function knowledgeIngestWorkerCommand(args: string[]): Promise<numb
   }
   const ticked: KnowledgeSource[] = JSON.parse(await readFile(f["sources-file"], "utf8"));
   const real = createRealWorkers(f["config-dir"]);
-  const factory: Factory = await openFactory({
+  const factory: Factory = await whenFree(() => openFactory({
     store: f.store,
     lane: real.lane.api,
     tasks: real.lane.kinds,
@@ -128,15 +132,17 @@ export async function knowledgeIngestWorkerCommand(args: string[]): Promise<numb
     configDir: f["config-dir"],
     factoryId: f["factory-id"],
     vaultPath: f["wiki-path"],
-  });
+  }), { waitMs: 30 * 60_000 }); // the roadmap step has it first
   try {
     await factory.ready;
     for (const source of ticked) {
       try {
         const content = await readFile(join(f["repo-path"], source.path), "utf8");
         const slug = source.path.replace(/\.[^/.]+$/, "").replace(/[^a-z0-9/-]+/gi, "-");
-        await factory.wikiIngest(slug, content, undefined, f.by);
-      } catch {
+        const done = await factory.wikiIngest(slug, content, undefined, f.by);
+        console.log(`${source.path}: ${JSON.stringify(done).slice(0, 500)}`);
+      } catch (e) {
+        console.error(`${source.path}: ${(e as Error).name}: ${(e as Error).message}`);
         // this source's own failure is this source's own problem — every other ticked source still runs
       }
     }

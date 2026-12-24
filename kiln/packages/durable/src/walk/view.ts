@@ -2,7 +2,7 @@
 import type { Services } from "../services.ts";
 import type { GateDocData, BriefDocData, MoveDocData } from "../gate/documents.ts";
 import type { JSON, MoveKind } from "../types.ts";
-import { ENDED, walkExists, type WalkDoc, type WalkStatus } from "./doc.ts";
+import { OVER, walkExists, type WalkDoc, type WalkStatus } from "./doc.ts";
 import { collect, fromReader, interimView, readRun } from "../record/read.ts";
 
 export interface OpenGateView {
@@ -55,7 +55,7 @@ export async function readWalk(s: Services, feature: string): Promise<WalkView> 
 }
 
 /** True when `v` is something the caller waiting `after` a gate should be told: a different open gate, or the end of the walk. */
-export const changed = (v: WalkView, after: string | undefined): boolean => (v.openGate ? v.openGate.gateId !== after : (ENDED as readonly string[]).includes(v.status));
+export const changed = (v: WalkView, after: string | undefined): boolean => (v.openGate ? v.openGate.gateId !== after : (OVER as readonly string[]).includes(v.status));
 
 /**
  * `feature next`: re-reads the store until something changed. The waiter is armed BEFORE each read (no change is lost) and holds no timer (constitution IX). `signal` ends the wait when the caller

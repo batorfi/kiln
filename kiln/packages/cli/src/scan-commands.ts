@@ -208,9 +208,15 @@ async function startCommand(args: string[]): Promise<number> {
     return 0;
   }
 
+  // r60 (FR-023): the code goes on, and is read again. One that was cut off goes on; one that read this very commit is not repeated.
+  const wanted = { repoPath: f["repo-path"], vaultPath: f["vault-path"], model: f.model }, before = await withReader(f.store, (r) => r.tasks({ kind: "kiln.scan" })), last = before.at(-1);
+  const had = last?.input as typeof wanted | undefined, asBefore = had !== undefined && had.repoPath === wanted.repoPath && had.vaultPath === wanted.vaultPath && had.model === wanted.model;
+  const running = last !== undefined && last.status !== "terminal", read = last?.outcome?.status === "completed" ? (last.outcome as unknown as { result: ScanResult }).result.commit : undefined;
+  const same = running || (asBefore && read !== undefined && read === (await currentCommit(f["repo-path"]))), nth = same ? before.length - 1 : before.length, numbered = (key: string): string => (nth === 0 ? key : `${key}:${nth + 1}`);
+
   const startWriter = await openAdminWriter(f.store);
   try {
-    const outcome = await startWriter.run("scan-start", "scan.start", {}, async (tx) => {
+    const outcome = await startWriter.run(numbered("scan-start"), "scan.start", {}, async (tx) => {
       await appendEvent(tx, { type: "scan.started", subject: "scan", at: Date.now(), actor: "system", cause: "scan-start", data: { scope: estimate.scope } });
       return { ok: true };
     });
@@ -230,7 +236,7 @@ async function startCommand(args: string[]): Promise<number> {
   });
   try {
     await factory.ready;
-    const created = await factory.tasks.create("kiln-scan", "kiln.scan", { repoPath: f["repo-path"], vaultPath: f["vault-path"], model: f.model, ...(came ? { commit: came.commit, factsHere: true, exclude: came.exclude } : {}) }, { kind: "factory" });
+    const created = same ? { status: "repeat" as const, id: last!.id } : await factory.tasks.create(numbered("kiln-scan"), "kiln.scan", { repoPath: f["repo-path"], vaultPath: f["vault-path"], model: f.model, ...(came ? { commit: came.commit, factsHere: true, exclude: came.exclude } : {}) }, { kind: "factory" });
     if (created.status === "refused") {
       console.error(`could not start the scan: ${created.reason}`);
       return 1;

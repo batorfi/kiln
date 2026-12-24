@@ -68,6 +68,28 @@ export function remoteProviderFor(type: RemoteProviderType): Provider<"anthropic
   return type === "anthropic" ? anthropicProvider() : openrouterProvider();
 }
 
+export class RemotePinningError extends Error {
+  override name = "RemotePinningError";
+}
+
+/** What a remote-pinned entry of `models.yaml` says about one request, as OpenRouter's `provider` object. Built from the file each time and never softened: an entry without a host list is refused here as well as by
+ * the configuration check, because without `only` the router chooses who gets the text. */
+export function openRouterRouting(entry: { providers?: unknown; zdr?: unknown; requireParameters?: unknown }): { only: string[]; allow_fallbacks: false; data_collection: "deny"; require_parameters: boolean; zdr?: true } {
+  const only = (Array.isArray(entry.providers) ? (entry.providers[0] as { only?: unknown } | undefined)?.only : undefined) as unknown;
+  if (!Array.isArray(only) || only.length === 0 || !only.every((x) => typeof x === "string" && x.trim() !== "")) throw new RemotePinningError('an OpenRouter model needs "only": the hosts that may serve it');
+  return { only: only as string[], allow_fallbacks: false, data_collection: "deny", require_parameters: entry.requireParameters !== false, ...(entry.zdr === true ? { zdr: true as const } : {}) };
+}
+/** A model behind OpenRouter, described by KILN's own configuration and not by the library's list, which is as old as the library. Always the chat-completions interface: the only one that carries the routing above, and
+ * OpenRouter serves every model through it, Claude included. `cost`: dollars for one token, as in `models.yaml`. */
+export function openRouterModelFor(vendorModelId: string, entry: { providers?: unknown; zdr?: unknown; requireParameters?: unknown; cost?: unknown }, contextWindow: number, baseUrl = openrouterProvider().baseUrl!): Model<"openai-completions"> {
+  const c = (typeof entry.cost === "object" && entry.cost !== null ? entry.cost : {}) as { input?: number; output?: number; cached?: number }, perMillion = (n = 0): number => n * 1_000_000;
+  return {
+    id: vendorModelId, name: vendorModelId, api: "openai-completions", provider: "openrouter", baseUrl, input: ["text"], reasoning: false, contextWindow, maxTokens: Math.min(contextWindow, 64_000),
+    cost: { input: perMillion(c.input), output: perMillion(c.output), cacheRead: perMillion(c.cached), cacheWrite: perMillion(c.input) },
+    compat: { openRouterRouting: openRouterRouting(entry) },
+  };
+}
+
 export interface RemoteCapabilities {
   toolCalling: boolean;
   streaming: boolean;
@@ -89,10 +111,10 @@ export class RemoteModelNotCataloguedError extends Error {
  * registered provider's own static pi-ai catalog entry — declared by the vendor, not discovered by a request,
  * mirroring Ollama's own "declared by the model" precedent for the same field.
  */
-export async function probeRemoteModel(opts: { providerType: RemoteProviderType; vendorModelId: string; signal?: AbortSignal }): Promise<RemoteCapabilities> {
+export async function probeRemoteModel(opts: { providerType: RemoteProviderType; vendorModelId: string; /** For OpenRouter: the described model. */ model?: Model<"openai-completions">; signal?: AbortSignal }): Promise<RemoteCapabilities> {
   const models = createModels();
   models.setProvider(remoteProviderFor(opts.providerType));
-  const model = models.getModel(opts.providerType, opts.vendorModelId);
+  const model = opts.model ?? models.getModel(opts.providerType, opts.vendorModelId);
   if (!model) {
     throw new RemoteModelNotCataloguedError(`"${opts.vendorModelId}" is not in the installed pi-ai catalog for provider "${opts.providerType}" — a remote judge needs a model this row's installed pi-ai version already knows about`);
   }
@@ -101,7 +123,8 @@ export async function probeRemoteModel(opts: { providerType: RemoteProviderType;
     messages: [{ role: "user", content: "Call the probe tool with value 1.", timestamp: Date.now() }],
     tools: [{ name: "probe_tool", description: "a readiness probe", parameters: { type: "object", properties: { value: { type: "number" } }, required: ["value"] } }],
   };
-  const reply = await models.complete(model, context, { signal: opts.signal ?? new AbortController().signal });
+  const reply = await models.complete(model, context, { signal: opts.signal ?? new AbortController().signal, maxTokens: 2000 }); // the router holds back the price of the longest answer allowed: a check must not need dollars of credit
+  if (reply.stopReason === "error" || reply.stopReason === "aborted") throw new Error(reply.errorMessage ?? "the request failed"); // the library gives a failure as a reply
   const toolCalling = reply.content.some((c) => (c as { type?: string }).type === "toolCall");
   return { toolCalling, streaming: true, usageAccounting: reply.usage !== undefined, contextWindow: model.contextWindow };
 }

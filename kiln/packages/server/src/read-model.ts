@@ -19,6 +19,9 @@ export interface StepEntry {
   unit: string;
   label: string;
   status: "running" | "settled" | "failed" | "aborted";
+  /** A failed step only: why, and when (ms epoch). */
+  reason?: string;
+  failedAt?: number;
 }
 
 export interface FeatureHistory {
@@ -135,6 +138,7 @@ export function fold(model: ReadModel, e: Event): void {
       if (model.factory.runningStep?.unit === unit) model.factory.runningStep = null;
       if (feature) {
         const step = featureOf(model, feature).steps.find((s) => s.unit === unit);
+        if (step && e.type === "unit.failed") Object.assign(step, { reason: (data as { reason?: string }).reason, failedAt: Date.parse(e.time) });
         if (step) step.status = e.type === "unit.settled" ? "settled" : e.type === "unit.failed" ? "failed" : "aborted";
       }
       break;

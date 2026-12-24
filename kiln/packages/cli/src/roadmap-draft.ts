@@ -16,10 +16,13 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { acceptFirstRoadmap, proposeFirstRoadmap, type FirstRoadmapDraft, type FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
 import { setForRoadmap } from "./framing-common.ts";
 import { createRealWorkers } from "./real-workers.ts";
+import { whenFree } from "./when-free.ts";
 
 async function withRealFactory<T>(opts: { store: string; configDir: string; factoryId: string }, run: (f: Factory) => Promise<T>): Promise<T> {
   const real = createRealWorkers(opts.configDir);
-  const f = await openFactory({ store: opts.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, policy: real.policy, configDir: opts.configDir, factoryId: opts.factoryId });
+  const f = await whenFree(() => openFactory({ store: opts.store, lane: real.lane.api, tasks: real.lane.kinds, workers: real.workers, policy: real.policy, configDir: opts.configDir, factoryId: opts.factoryId }), {
+    waitMs: 10 * 60_000, waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably reading its first sources; the roadmap waits for it`),
+  });
   try {
     await f.ready;
     return await run(f);

@@ -22,6 +22,9 @@ export interface CheckInput {
   others: SetPage[];
   /** Every other page of the vault by name, with nothing known of its ideas. */
   otherPages: string[];
+  /** r60: how the code is, and not how it should be. */
+  view?: "as-is";
+  departsFrom?: string;
   /** The path of another page that already has this name. */
   nameTaken?: string;
 }
@@ -116,6 +119,7 @@ export function checkConcept(c: CheckInput): Finding[] {
   for (const b of live) {
     const row = b.id ? rows.get(b.id) : undefined;
     if (!row || row.origins.length === 0) { stop("no-origin", `it is not known where this came from: "${shorten(b.text)}"`); continue; }
+    if (row.origins.some((o) => o.kind === "code") && row.citations.length === 0) stop("no-citation", `${row.id} is said to be read from the code, but no place is named`);
     if (row.origins.some((o) => o.kind === "research") && row.citations.length === 0) stop("no-citation", `${row.id} is from research, but its source is not named`);
     if (row.assumption && row.citations.length === 0) show("assumption", `${row.id} is an assumption without a source: "${shorten(b.text)}"`);
   }
@@ -123,14 +127,15 @@ export function checkConcept(c: CheckInput): Finding[] {
   const open = openQuestions(p);
   if (open.length > 0) show("open-questions", `${open.length} open question${open.length === 1 ? "" : "s"}: ${open.map((q) => `"${shorten(q)}"`).join(", ")}`);
 
-  const vocabulary = c.others.find((o) => o.part === "vocabulary");
+  const vocabulary = c.others.find((o) => o.part === "vocabulary" && !o.view); // the words the product should use, not the ones the code happens to
   const text = p.blocks.map((b) => b.text).join("\n");
   for (const t of vocabulary && c.part !== "vocabulary" ? readTerms(vocabulary.body) : []) {
     for (const a of t.avoid) if (uses(text, a)) show("vocabulary", `it says "${a}"; the vocabulary's word is "${t.term}"`);
     // only a term with capitals of its own ("GitHub"), not one that merely begins a line
     if (/\p{Lu}/u.test(t.term.slice(1)) && uses(text, t.term) && !text.includes(t.term)) show("vocabulary", `"${t.term}" is written differently here`);
   }
-  for (const w of writing(p, c.part)) show("writing", w);
+  if (c.departsFrom && !c.others.some((o) => o.conceptId === c.departsFrom && o.view === "as-is")) stop("departs-from", `it departs from "${c.departsFrom}", and there is no such page of how the product is`);
+  if (c.view !== "as-is") for (const w of writing(p, c.part)) show("writing", w); // what KILN reads from code is a list of facts, and is not judged as prose
   return out;
 }
 export const stopping = (findings: Finding[]): Finding[] => findings.filter((f) => f.stops);

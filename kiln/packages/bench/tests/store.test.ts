@@ -162,3 +162,14 @@ test("a store from before explore spaces opens and keeps what it has", () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// r60 T009 (data-model.md §7)
+test("drafts made in an explore space go to the factory it becomes, with their conversations; one already open there stays", () => withStore((s) => {
+  const make = (factoryId: string, name: string) => s.addConceptDraft({ factoryId, part: "concept", name, baseVersion: 0, lastIdea: 0, also: [], path: (id) => `concepts/${id}.md` });
+  const [a, b, there] = [make("explore-shop", "stock"), make("explore-shop", "orders"), make("shop", "orders")];
+  const turn = s.addConceptTurn(a.id, { task: "talk" }, "hello");
+  assert.deepEqual(s.moveConcepts("explore-shop", "shop"), { moved: ["stock"], stayed: ["orders"] });
+  assert.deepEqual([s.openConcept("shop", "stock")!.id, s.openConcept("shop", "orders")!.id, s.openConcept("explore-shop", "orders")!.id], [a.id, there.id, b.id]);
+  assert.deepEqual([s.session(turn.id)!.factoryId, s.conceptMessages(a.id).length], ["shop", 1]);
+  assert.deepEqual(["as-is", "compare"].map((kind) => s.createSession({ kind: kind as "as-is", factoryId: "shop" }).kind), ["as-is", "compare"]);
+}));

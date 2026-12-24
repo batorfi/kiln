@@ -20,7 +20,7 @@ import type { Space } from "./space.ts";
 
 export interface Facts { commit: string; structure: StructureResult; repository: RepositoryResult; buildCi: BuildCiResult; inventory: InventoryResult; complexity: ComplexityFact }
 interface LastScan { commit: string; result: ScanResult }
-export async function lastScan(s: Space): Promise<LastScan | null> {
+export async function lastScan(s: Pick<Space, "store">): Promise<LastScan | null> {
   if (!existsSync(s.store)) return null;
   const done = (await withReader(s.store, (r) => r.tasks({ kind: "kiln.scan" }))).filter((t) => t.outcome?.status === "completed").at(-1);
   if (!done) return null;

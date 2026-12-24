@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { probeLiveModel, skipOption, liveModel } from "../../../../tests/live-gate.ts";
 import { readConfig } from "#record/config/read.ts";
+import { validateShape } from "#record/config/schema.ts";
 import {
   checkCapabilityForRole,
   checkModel,
@@ -106,4 +107,20 @@ test("registerRemoteProvider writes a pointer, never a raw credential, in the sh
 
 test("checkModel against an unregistered remote model id is refused before any network call (FR-022, same precedent as provider.test.ts)", async () => {
   await assert.rejects(() => checkModel({ id: "claude-does-not-exist", provider: { name: "my-anthropic", type: "anthropic" } }), { name: "ModelStepError", code: "model-not-catalogued" });
+});
+
+test("setup refuses an OpenRouter model without named hosts, before any network call", async () => {
+  for (const hosts of [undefined, [], [" "]]) await assert.rejects(() => checkModel({ id: "anthropic/claude-opus-5.6", provider: { name: "or", type: "openrouter", ...(hosts ? { hosts } : {}) } }), /--remote-hosts/);
+});
+
+test("what setup writes for an OpenRouter model passes the configuration check's rules for such a model", () => {
+  const w = world();
+  try {
+    registerRemoteProvider(w.dir, { name: "or", type: "openrouter", credentials: "OPENROUTER_API_KEY", dataHandling: { training: false, retentionDays: 90, region: "global" } });
+    const id = "anthropic/claude-opus-5.6";
+    writeModelBindings(w.dir, [{ id, provider: "or", family: "claude", version: id, capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 1000, checkedAt: "2026-12-24T00:00:00Z", checkedVersion: id }, pinning: { providers: [{ name: "or", modelId: id, only: ["anthropic"] }], allowFallbacks: false, dataCollection: "deny", zdr: false, requireParameters: true } }], [{ role: "judge", modelId: id, tier: "strongest" }]);
+    assert.deepEqual(validateShape(readConfig(w.dir)).filter((f) => f.code.startsWith("model-") || f.code.startsWith("provider-")), []);
+  } finally {
+    w.cleanup();
+  }
 });

@@ -51,6 +51,17 @@ export async function probeLiveModel(): Promise<LiveModelStatus> {
   return { available: true, reason: "", model, baseUrl };
 }
 
+/** Real work in a test (a conversation, a whole walk) goes to a cloud model when this machine has the key, because small local models are not good enough to say much about KILN (decided by human@batorfi, 2026-12-24).
+ * Without the key, or with `KILN_LIVE_MODEL` set, it is Ollama as before. Tests of Ollama itself keep to `probeLiveModel`. The model is an entry of this repository's own `kiln.config/models.yaml`; `KILN_LIVE_CLOUD_MODEL` names another. */
+export function cloudModel(): string | undefined {
+  if (!process.env.OPENROUTER_API_KEY?.trim() || process.env[LIVE_MODEL_ENV]?.trim()) return undefined;
+  return process.env.KILN_LIVE_CLOUD_MODEL?.trim() || "deepseek-v4.1-flash";
+}
+export async function probeWorkModel(): Promise<LiveModelStatus & { cloud: boolean }> {
+  const model = cloudModel();
+  return model ? { available: true, reason: "", model, baseUrl: "https://openrouter.ai/api/v1", cloud: true } : { ...(await probeLiveModel()), cloud: false };
+}
+
 /** Spread into node:test's options: `test("…", skipOption(await probeLiveModel()), async () => {…})`. */
 export function skipOption(status: LiveModelStatus): { skip: string | false } {
   return { skip: status.available ? false : `live-model tier: ${status.reason}` };

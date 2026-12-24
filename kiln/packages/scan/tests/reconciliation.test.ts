@@ -27,6 +27,14 @@ test("runReconciliation flags a doc's claim that disagrees with what passes 2/4 
   assert.ok(result.contradictions.some((c) => c.docClaim.includes('"nonexistent"') && c.actualFinding.includes("pass 2 found no module named")), "the doc names a module pass 2 never found");
 }));
 
+test("both sides have their place: the line of the document, and the line of package.json that names every script (r60 T029)", () => withRepo(async (repoPath) => {
+  writeFileSync(join(repoPath, "CONTRIBUTING.md"), "# Work\n\nRun `npm run lint-everything` before you push.\nCode lives under `packages/nonexistent`.\n");
+  writeFileSync(join(repoPath, "package.json"), '{\n  "name": "x",\n  "scripts": { "build": "tsc" }\n}\n');
+  const buildCi: BuildCiResult = { buildCommands: ["npm run build"], testCommands: [], ciConfig: [], conventions: { codeOwners: [] }, testCoverage: [] };
+  const { contradictions } = await runReconciliation(onDisk(repoPath), [{ relPath: "CONTRIBUTING.md", isDir: false }], buildCi, []);
+  assert.deepEqual(contradictions.map((c) => [c.line, c.actual]), [[3, { file: "package.json", line: 3 }], [4, undefined]]);
+}));
+
 test("a person's own profile correction that disagrees with what the full scan later measures is shown as a contradiction, never silently preferred or overwritten (FR-003, Edge Cases)", () => withRepo(async (repoPath) => {
   const files: WalkEntry[] = [];
   const buildCi: BuildCiResult = { buildCommands: ["npm run build"], testCommands: ["npm run test"], ciConfig: [], conventions: { codeOwners: [] }, testCoverage: [] };

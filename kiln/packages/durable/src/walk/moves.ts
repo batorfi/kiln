@@ -13,7 +13,7 @@ import { isActor } from "#contracts/events/grammar.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { KEY_MAX, refused, type FeatureMove, type FeatureMoveRecord, type FeatureOutcome, type Key } from "../types.ts";
-import { ENDED, walkDoc, walkExists, type WalkDoc } from "./doc.ts";
+import { OVER, walkDoc, walkExists, type WalkDoc } from "./doc.ts";
 import { pinsOf, type WalkState } from "./state.ts";
 
 // a note is compared as its digest, so a feature-level move of an ARCHIVED feature (note text gone, digest kept) still repeats
@@ -57,7 +57,7 @@ export async function submitFeatureMove(s: Services, feature: string, key: Key, 
       if (!walkExists(wd)) return refused("unknown-gate", { detail: `no walk "${feature}"` });
       const prior = wd.moves?.[key];
       if (prior) return sameMove(prior.move, move) ? { status: "repeat", record: plain(prior) } : refused("key-conflict", { original: key });
-      if ((ENDED as readonly string[]).includes(wd.status)) return refused("stale", { detail: `the walk has ended (${wd.status})` });
+      if ((OVER as readonly string[]).includes(wd.status)) return refused("stale", { detail: `the walk has ended (${wd.status})` });
       if (wd.status === "admitting") return refused("stale", { detail: "the feature is not admitted yet: only the Roadmap gate decides before then" });
       if (wd.pending) return refused(attempt === 0 ? "stale" : "lost-race", { winner: wd.pending.key, detail: "another feature-level move is waiting for the walk" });
 

@@ -14,9 +14,19 @@ import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
 import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
 import { createBench, type BenchModule } from "#bench/session-task.ts";
+import { asIsHandler } from "#explore/as-is/inferred.ts";
+import { sayStanding } from "#scan/claims-changed.ts";
+import { materialOf } from "#explore/sources.ts";
 import { conceptHandler } from "#bench/concept/session.ts";
 import { bare, MAKER } from "#knowledge/concepts/page.ts";
 import { otherConcepts } from "./concept-port.ts";
+import { beginComparison, compareHandler, questionOf, type CompareDeps } from "#explore/compare.ts";
+import { recordComparison, readDifferences } from "#durable/concept/differences.ts";
+import { runCommand } from "#durable/commands.ts";
+import type { Consumer } from "#durable/record/consumer.ts";
+import { writeDifferences } from "#knowledge/concepts/differences.ts";
+import { leftOutIn } from "./concept-as-is.ts";
+import { compareDue, explorerModel, mergedIn } from "./concept-compare.ts";
 
 /** Its name becomes the session's stop code. */
 class NoModel extends Error { override name = "ModelUnavailableError"; }
@@ -47,7 +57,11 @@ const DEFAULT_CONTEXT = 8192;
 export interface RealBench extends BenchModule {
   /** Begins the day's look over the notebook, if one is due. */
   tend(): Promise<void>;
-  /** From now until `close`: `tend` at once, then every hour. */
+  /** r60 T046: begins the comparisons that are due. */
+  compareMerged(): Promise<void>;
+  /** Told of a merge; it only looks, and never holds the merge up. */
+  merged: Consumer;
+  /** From now until `close`: `tend` and `compareMerged` at once, then every hour. */
   startTending(): void;
   close(): void;
 }
@@ -60,8 +74,20 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const entry = (model: string) => [...config().models.values()].find((m) => String(m.id) === model);
   const contextOf = (model: string): number => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
   const excluded = await excluder(o.repoPath);
-  const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
+  const standing = (text: string): Promise<string> => sayStanding(text, o.repoPath);
+  const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
   let factory: Parameters<BenchModule["kinds"]>[0] | undefined; // its record says which concepts are in force
+  const services = (): NonNullable<typeof factory> => factory!;
+  // r60 T046 (R11, R12): the factory's own repository, its own knowledge, and the explorer's model
+  const comparing: CompareDeps = {
+    store, factoryId: o.factoryId, vault: vaults.factory, code: { code: o.repoPath, exclude: () => leftOutIn(services().storeDir) }, contextOf, model: () => explorerModel(config(), o.factoryId),
+    read: (name, key) => services().store.snapshot(name, key), known: () => readDifferences((name, key) => services().store.snapshot(name, key)),
+    write: (unit, pages) => writeDifferences(vaults.factory, unit, pages, `concept: ${pages.length} difference${pages.length === 1 ? "" : "s"} found`),
+    async record(key, c, model) {
+      const actor = model === null ? "factory" : `role:explorer@${model}`, out = await runCommand(services(), key, "concept.compare", { feature: c.feature, commit: c.commit }, async (tx) => ({ found: await recordComparison(tx, c, { at: services().now(), actor, cause: key }) }), actor);
+      if (out.status === "refused") throw new Error(out.detail ?? out.reason);
+    },
+  };
   const module = createBench({
     store,
     handlers: {
@@ -69,8 +95,10 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       tend: tendHandler(keeper),
       ask: askHandler(keeper),
       concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
+      "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
+      compare: compareHandler(comparing),
       research: researchHandler({
-        ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded,
+        ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
         web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
         localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
         contextOf,
@@ -79,7 +107,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "concept" ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "concept" || session.kind === "as-is" ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined;
   const tend = async (): Promise<void> => {
@@ -87,6 +115,27 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     const session = beginTending(keeper, o.factoryId);
     if (session) await module.port.start(session.id);
   };
+  let looking: Promise<void> = Promise.resolve(); // one look after another: two at once would begin the same comparison twice
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => { const mine = looking.then(run); looking = mine.then(() => {}, () => {}); return mine; };
+  const compareMerged = (): Promise<void> => inTurn(async () => {
+    if (!factory || capReached(store, researchPolicy(config()).caps)) return;
+    await compareDue(comparing, await mergedIn(factory.store), (id) => module.port.start(id));
+  });
+  const lookAtMerges = (): void => void compareMerged().catch(() => { /* it stays due: listed by `kiln concept differences`, and looked at again */ });
+  const port: BenchModule["port"] = {
+    ...module.port,
+    compare: (feature) => inTurn(async () => {
+      const m = (await mergedIn(services().store)).find((x) => x.feature === feature);
+      if (!m) return { refused: "invalid-move", detail: `"${feature}" was not merged, or was admitted without a concept set` };
+      const active = store.sessions({ factoryId: o.factoryId, kind: "compare" }).find((s) => ["planned", "waiting", "running"].includes(s.state) && questionOf(s)?.feature === feature);
+      const b = active ? { session: active.id } : await beginComparison(comparing, feature, m.pin, true);
+      if ("nothing" in b) return {};
+      if ("why" in b) return { why: b.why };
+      const started = await module.port.start(b.session);
+      return "refused" in started ? started : { session: b.session };
+    }),
+  };
+  const merged: Consumer = { name: "concept-compare", version: 1, mode: "effect", async deliver(batch) { if (batch.some((e) => e.type === "walk.completed")) lookAtMerges(); } };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { timer ??= setInterval(look, HOUR).unref(); look(); }, close: () => { clearInterval(timer); store.close(); } };
+  return { ...module, port, merged, compareMerged, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); store.close(); } };
 }

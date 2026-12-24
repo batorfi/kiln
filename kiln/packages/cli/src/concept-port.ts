@@ -10,6 +10,8 @@ import { MAP_NAME, nameOf, sentenceOf } from "#knowledge/concepts/links.ts";
 import type { SetDeps, Person } from "#knowledge/concepts/approve.ts";
 import { loadSet, namesInVault } from "#knowledge/concepts/set.ts";
 import { partOf } from "#durable/concept/documents.ts";
+import { factoryIdOf } from "#explore/serve.ts";
+import { findSpace, homeOf, type Space } from "#explore/space.ts";
 import { readConfig, readWorkshopConfig } from "#record/config/read.ts";
 import { rosterEntries } from "#record/config/roster.ts";
 import type { OtherConcept } from "#bench/concept/session.ts";
@@ -24,9 +26,10 @@ export async function otherConcepts(vault: string, read: Snapshot, conceptId: st
   return { concepts: set.filter((p) => p.conceptId !== conceptId).map((p) => ({ name: nameOf(p), title: p.title, sentence: sentenceOf(p), ...(p.status === "approved" ? { text: withoutIds(p.body) } : {}) })), names: names.filter((n) => n !== MAP_NAME) };
 }
 
-export interface Place { store: string; factoryId: string; configDir: string; vault: string; writer: ConceptWriter; set: SetDeps; client?: Client }
+export interface Place { /** r60: an explore space. A draft is worked on there, and nothing is approved. */ space?: Space; store: string; factoryId: string; configDir: string; vault: string; writer: ConceptWriter; set: SetDeps; client?: Client }
 /** The factory a command is about. One that runs says itself where its knowledge is; without a model to ask, it need not run. */
 export async function withPlace<T>(a: BenchArgs, desk: Desk, configDir: string, run: (p: Place) => Promise<T>, needsModel = false): Promise<T> {
+  if (a.has("from-space")) return inSpace(a, desk, configDir, run, needsModel);
   const store = a.one("store");
   if (!store) throw new Usage("name the factory with --store <dir>");
   let client: Client | undefined;
@@ -49,6 +52,14 @@ export async function withPlace<T>(a: BenchArgs, desk: Desk, configDir: string, 
     client?.close();
   }
 }
+/** r60 (R10): the same commands for a draft in a space. Its record is read; what a factory records of a draft begins with the factory. */
+async function inSpace<T>(a: BenchArgs, desk: Desk, configDir: string, run: (p: Place) => Promise<T>, needsModel: boolean): Promise<T> {
+  if (a.has("store")) throw new Usage("name a factory with --store, or an explore space with --from-space");
+  if (needsModel) throw new Error("a conversation needs a factory. Make one from this space first; your drafts go with it: kiln init --from-space " + a.one("from-space"));
+  const space = await findSpace(homeOf(desk.hostDir, a.one("home")), a.one("from-space")), nothing: Snapshot = async () => undefined;
+  const writer = { snapshot: nothing, record: async () => ({ status: "refused" as const, reason: "invalid-move", detail: `"${space.name}" is an explore space: a page is shared and approved in a factory. Make one from it, and your drafts go with it: kiln init --from-space ${space.name}` }) } as unknown as ConceptWriter;
+  return run({ space, store: space.store, factoryId: factoryIdOf(space), configDir, vault: space.knowledge, writer, set: { vault: space.knowledge, writer } });
+}
 /** Who acts. FR-030: a Decider of this workshop may also approve what is another's. */
 export const person = (desk: Desk, configDir: string): Person => personOf(actorFor(desk.owner), configDir);
 export function personOf(by: string, configDir: string): Person {
@@ -57,6 +68,7 @@ export function personOf(by: string, configDir: string): Person {
 
 /** The only things the factory's record hears of private work on a concept: its name, its kind and a number. */
 export async function recordFact(p: Place, by: string, key: string, fact: Extract<ConceptCommand, { kind: "opened" | "accepted" }>): Promise<void> {
+  if (p.space) return;
   const out = await p.writer.record(key, fact, by);
   if (out.status === "refused") throw new Error(`it could not be recorded: ${out.detail ?? out.reason}`);
 }

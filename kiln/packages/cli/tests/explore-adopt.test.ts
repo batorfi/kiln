@@ -209,3 +209,19 @@ test("killed at many moments of starting from a space, and done again: one copy,
   assert.equal(gitIn(f.wiki, "log", "--format=%s").split("what the explore space").length, 2, "one commit");
   assert.deepEqual((await types(f.store)).filter((t) => t === "explore.adopted" || t === "baseline.refreshed").sort(), ["baseline.refreshed", "explore.adopted"]);
 }));
+
+test("drafts of how the code is, begun in the space, go on in the factory with a person's words in them (r60 T035, R10)", () => withWorld(CODE, async (w) => {
+  await explored(w);
+  const s = await setup(w), concept = (place: string[], ...args: string[]): Promise<Ran> => kiln(["concept", ...args, ...place, "--host-dir", w.home.hostDir, "--config-dir", s.config], s.env);
+  const inSpace = ["--from-space", "shop"], drafted = await concept(inSpace, "as-is", "--measured-only");
+  assert.equal(drafted.code, 0, drafted.stdout + drafted.stderr);
+  assert.equal((await concept(inSpace, "correct", "as-is-map", "i1", "--with", "Orders are what the shop lives on.")).code, 0);
+  const said = await made(s, "--from-space", "shop"), f = s.factory();
+  assert.match(said.stdout, /Your drafts go on in the factory: as-is-map/);
+  const here = ["--store", f.store, "--factory", "shop", "--vault-path", f.wiki], shown = await concept(here, "show", "as-is-map");
+  assert.match(shown.stdout, /Orders are what the shop lives on\.[\s\S]*i1 {2}from you \(bea\), in place of/, shown.stderr);
+  const digest = /--digest ([0-9a-f]+)/.exec((await concept(here, "check", "as-is-map")).stdout)![1], done = await concept(here, "approve", "as-is-map", "--digest", digest);
+  assert.match(done.stdout, /Approved: as-is-map, version 1/, done.stderr);
+  assert.match((await concept(here, "list")).stdout, /as-is-map +approved, version 1 +as it is/);
+  assert.doesNotMatch((await concept(here, "list")).stdout, /Still needed/, "an existing product is not asked for a PRD");
+}));

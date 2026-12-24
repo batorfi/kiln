@@ -5,24 +5,164 @@
 - id: gemma4:12b
   provider: ollama-local
   family: gemma
-  version: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
-  tier: strongest
+  version: "sha256:4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c"
+  tier: local
   capabilities:
     toolCalling: true
     streaming: true
     usageAccounting: true
-    contextWindow: 8192
-    checkedAt: "2026-11-30T10:00:00.000Z"
-    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
-- id: gemma4:4b
+    contextWindow: 262144
+    checkedAt: "2026-12-24T07:35:35Z"
+    checkedVersion: "sha256:4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c"
+
+# More models on this machine (2026-12-24), each checked with a real tool call. None is in use: a role gets one when its tier here is the one tiers.yaml names. Not listed, because they need more than this machine's
+# 96 GB of memory: qwen3.8-flash-next:125b-mlx (105 GB) and laguna-s-2.1:mxfp8 (136 GB).
+# 19 GB
+- id: gemma4:31b-mlx
   provider: ollama-local
   family: gemma
-  version: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
-  tier: standard
+  version: "sha256:a22a363052da770302019d5afab29bd967f9318e4377bddd297421189ea09d7d"
+  tier: local-judge
   capabilities:
     toolCalling: true
     streaming: true
     usageAccounting: true
-    contextWindow: 8192
-    checkedAt: "2026-11-30T10:00:00.000Z"
-    checkedVersion: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+    contextWindow: 262144
+    checkedAt: "2026-12-24T07:35:35Z"
+    checkedVersion: "sha256:a22a363052da770302019d5afab29bd967f9318e4377bddd297421189ea09d7d"
+# 18 GB; another maker than the judge above
+- id: qwen3.8:27b-mlx
+  provider: ollama-local
+  family: qwen
+  version: "sha256:5642e97495e1a088883805981563dcdc4a040c2f53388b7a41d1f24d3622cf7e"
+  tier: local-worker
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 262144
+    checkedAt: "2026-12-24T07:35:35Z"
+    checkedVersion: "sha256:5642e97495e1a088883805981563dcdc4a040c2f53388b7a41d1f24d3622cf7e"
+# 52 GB: alone in the 64 GB KILN keeps for models; made for code
+- id: qwen3-coder-next:latest
+  provider: ollama-local
+  family: qwen
+  version: "sha256:ca06e9e4087c714d44355bf954099187890e63084b4a632b8e9956c4b9492074"
+  tier: local-coder
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 262144
+    checkedAt: "2026-12-24T07:35:35Z"
+    checkedVersion: "sha256:ca06e9e4087c714d44355bf954099187890e63084b4a632b8e9956c4b9492074"
+# 19 GB
+- id: muse-glimmer:30b-mlx
+  provider: ollama-local
+  family: muse
+  version: "sha256:015fa21845bead56096c2f8773aff7a2047063507fe82897e662ad544c5b2fa6"
+  tier: local-alternative
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 131072
+    checkedAt: "2026-12-24T07:35:35Z"
+    checkedVersion: "sha256:015fa21845bead56096c2f8773aff7a2047063507fe82897e662ad544c5b2fa6"
+
+# Models beyond this machine, through OpenRouter (2026-12-24). Prices are dollars for one token. A role gets the model of its tier (tiers.yaml).
+# judges; no zero-retention host
+- id: claude-opus-5.6
+  providers:
+    - { name: openrouter, modelId: "anthropic/claude-opus-5.6", only: [anthropic] }
+  family: claude
+  version: "anthropic/claude-opus-5.6-20261221"
+  tier: strongest
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: false
+  requireParameters: true
+  cost: { input: 0.000004, output: 0.00002, cached: 0.0000002 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1000000
+    checkedAt: "2026-12-24T07:21:55Z"
+    checkedVersion: "anthropic/claude-opus-5.6-20261221"
+# workers; the host may keep prompts for safety checks, never for training
+- id: gemini-4-neon
+  providers:
+    - { name: openrouter, modelId: "google/gemini-4-neon", only: [google-vertex] }
+  family: gemini
+  version: "google/gemini-4-neon-20261118"
+  tier: standard
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: true
+  requireParameters: true
+  cost: { input: 0.000003, output: 0.000015, cached: 0.00000015 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1048576
+    checkedAt: "2026-12-24T07:21:55Z"
+    checkedVersion: "google/gemini-4-neon-20261118"
+# development tests
+- id: deepseek-v4.1-flash
+  providers:
+    - { name: openrouter, modelId: "deepseek/deepseek-v4.1-flash-1214", only: [fireworks, together, baseten] }
+  family: deepseek
+  version: "deepseek/deepseek-v4.1-flash-20261214"
+  tier: cheap
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: true
+  requireParameters: true
+  cost: { input: 0.00000002, output: 0.0000001, cached: 0.000000018 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1048576
+    checkedAt: "2026-12-24T07:21:55Z"
+    checkedVersion: "deepseek/deepseek-v4.1-flash-20261214"
+# not in use: another judge; its hosts may keep prompts for safety checks
+- id: gpt-6.3-astra
+  providers:
+    - { name: openrouter, modelId: "openai/gpt-6.3-astra", only: [openai, azure] }
+  family: gpt
+  version: "openai/gpt-6.3-astra-20261211"
+  tier: alternative-judge
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: true
+  requireParameters: true
+  cost: { input: 0.000008, output: 0.00004, cached: 0.0000004 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1050000
+    checkedAt: "2026-12-24T07:21:55Z"
+    checkedVersion: "openai/gpt-6.3-astra-20261211"
+# not in use: a cheaper worker
+- id: claude-sonnet-5.6
+  providers:
+    - { name: openrouter, modelId: "anthropic/claude-sonnet-5.6", only: [google-vertex, amazon-bedrock] }
+  family: claude
+  version: "anthropic/claude-sonnet-5.6-20261221"
+  tier: alternative-worker
+  allowFallbacks: false
+  dataCollection: deny
+  zdr: true
+  requireParameters: true
+  cost: { input: 0.000002, output: 0.00001, cached: 0.0000001 }
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1000000
+    checkedAt: "2026-12-24T07:21:55Z"
+    checkedVersion: "anthropic/claude-sonnet-5.6-20261221"

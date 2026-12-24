@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+import { probeWorkModel, skipOption } from "../../../tests/live-gate.ts";
 import { drive, kiln as driveKiln } from "../../../tests/walk/drive.ts";
 import { kiln, json } from "./support/kiln.ts";
 import { startKilnOwner } from "./support/kiln.ts";
@@ -17,7 +17,7 @@ import { startKilnOwner } from "./support/kiln.ts";
 const fxPath = fileURLToPath(new URL("../../../fixtures/walk-real-worker.json", import.meta.url));
 
 test("a real kiln owner process acquires a lane lease and settles a unit with a real conversation's result", async (t) => {
-  const status = await probeLiveModel();
+  const status = await probeWorkModel();
   const skip = skipOption(status).skip;
   if (skip) { t.skip(skip); return; }
 
@@ -30,6 +30,7 @@ test("a real kiln owner process acquires a lane lease and settles a unit with a 
   // the committed fixture's workspace is a relative placeholder for the quickstart demo; this test points it at a real tmpdir
   const fixture = JSON.parse(readFileSync(fxPath, "utf8"));
   fixture.script.real.workspace = workspace;
+  for (const r of Object.values(fixture.script.real.roles) as { model: string }[]) r.model = status.model;
   const walkPath = join(dir, "walk.json");
   writeFileSync(walkPath, JSON.stringify(fixture));
 
@@ -51,7 +52,7 @@ test("a real kiln owner process acquires a lane lease and settles a unit with a 
 
   const acquired = events.find((e: any) => e.type === "lane.acquired");
   assert.ok(acquired, `no lane.acquired in the record — a real role unit never reached the lane at all\n${JSON.stringify(events, null, 2)}`);
-  assert.equal(acquired.data.model, "gemma4:12b", "the lane must have acquired for the real role's own model, not undefined or a placeholder");
+  assert.equal(acquired.data.model, status.model, "the lane must have acquired for the real role's own model, not undefined or a placeholder");
 
   const settled = events.find((e: any) => e.type === "unit.settled");
   assert.ok(settled, `no unit.settled in the record — the real conversation never completed\n${JSON.stringify(events, null, 2)}`);

@@ -1,0 +1,46 @@
+{
+ "$id": "kiln:event:concept.drift-found/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "concepts": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "version"
+    ],
+    "type": "object"
+   },
+   "type": "array"
+  },
+  "differenceId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "differenceId",
+  "feature",
+  "commit",
+  "concepts"
+ ],
+ "title": "concept.drift-found (version 1)",
+ "type": "object"
+}

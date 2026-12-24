@@ -6,10 +6,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import type { TurnResult, TurnUsage } from "#durable/types.ts";
 import type { Part } from "#durable/concept/documents.ts";
-import type { Citation } from "#knowledge/concepts/page.ts";
+import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore";
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare"; // r60: a page of how the code is, and what differs from it
 export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
@@ -63,7 +63,7 @@ export interface ConceptDraft { id: string; factoryId: string; part: Part; name:
 export type SuggestionOp = "add" | "change" | "remove" | "compose";
 export interface ConceptSuggestion {
   n: number; draftId: string; op: SuggestionOp; ideaId: string | null; section: string | null; text: string; paragraphs: { text: string; ideas: string[] }[]; reason: string; assumption: boolean; /** KILN found the person's own words in it (`said.ts`). */ yours?: boolean;
-  /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
+  /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; /** r60: it was read from the code, and this is how it is known. */ code?: CodeLabel; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
 }
 export interface ConceptMessage { n: number; draftId: string; from: "person" | "concept-maker"; text: string; detail: { question?: { text: string; why: string }; open?: string[]; tooDeep?: string; notes?: string[] }; sessionId: string | null; at: number }
 /** r43 (data-model.md §5): a question about an explore space, and its checked answer. Its author's alone until they keep it. */
@@ -342,6 +342,19 @@ export class BenchStore {
   conceptDrafts(factoryId: string, state?: DraftState): ConceptDraft[] { return this.#all("SELECT * FROM concept_draft WHERE factoryId = ? ORDER BY rowid", factoryId).map((r) => this.#draft(r)!).filter((d) => !state || d.state === state); }
   /** The one draft of a concept being worked on. */
   openConcept(factoryId: string, name: string): ConceptDraft | undefined { return this.#draft(this.#get("SELECT * FROM concept_draft WHERE factoryId = ? AND name = ? AND state = 'open'", factoryId, name)); }
+  /** r60 T009: drafts made in an explore space (their place is the space) go to the factory it becomes, with their conversations. One whose name is being worked on there already stays, and is named. */
+  moveConcepts(from: string, to: string): { moved: string[]; stayed: string[] } {
+    return this.#tx(() => {
+      const [moved, stayed]: [string[], string[]] = [[], []];
+      for (const d of this.conceptDrafts(from)) {
+        if (d.state === "open" && this.openConcept(to, d.name)) { stayed.push(d.name); continue; }
+        for (const s of this.conceptSessions(d.id)) this.#run("UPDATE session SET factoryId = ? WHERE id = ?", to, s.id);
+        this.#run("UPDATE concept_draft SET factoryId = ? WHERE id = ?", to, d.id);
+        moved.push(d.name);
+      }
+      return { moved, stayed };
+    });
+  }
   setConceptState(id: string, state: DraftState): void { this.#run("UPDATE concept_draft SET state = ? WHERE id = ?", state, id); }
   setConceptBase(id: string, baseVersion: number): void { this.#run("UPDATE concept_draft SET baseVersion = ? WHERE id = ?", baseVersion, id); }
   ideas(draftId: string): Idea[] { return this.#all("SELECT content FROM concept_idea WHERE draftId = ? ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)", draftId).map((r) => JSON.parse(r.content as string) as Idea); }
@@ -376,6 +389,8 @@ export class BenchStore {
   #message(draftId: string, from: ConceptMessage["from"], text: string, detail: ConceptMessage["detail"], sessionId: string | null): void {
     this.#run('INSERT INTO concept_message (draftId, n, "from", text, detail, sessionId, at) VALUES (?, (SELECT COALESCE(MAX(n), 0) + 1 FROM concept_message WHERE draftId = ?), ?, ?, ?, ?, ?)', draftId, draftId, from, text, JSON.stringify(detail), sessionId, this.#now());
   }
+  /** r60 (FR-032): what a conversation begins with, when a person came from somewhere. */
+  addConceptOpening(draftId: string, text: string): void { this.#tx(() => this.#message(draftId, "concept-maker", text, {}, null)); }
   /** One turn of a conversation: a session, and what the person said to begin it. */
   addConceptTurn(draftId: string, turn: object, said?: string): Session {
     const draft = this.conceptDraft(draftId);

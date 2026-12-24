@@ -45,7 +45,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
-import type { SpacePort, BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { SpacePort, BenchPort, BenchRefusal, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -67,6 +67,8 @@ const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", i
  * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
 export interface RoadmapApi {
   editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  /** r60: optional, as a port written before it has none; the command is then refused. */
+  decideRowProposal?(commands: CommandApi, storeDir: string, proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   rows(storeDir: string): Promise<RoadmapRowDocData[]>;
   versions(storeDir: string): Promise<RoadmapVersionDocData[]>;
   diff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
@@ -163,6 +165,8 @@ export interface FactoryOptions {
   charter?: CharterApi;
   /** r34: see `Services.labels`. */
   labels?: LabelsApi;
+  /** r60: see `Services.concepts`. */
+  concepts?: ConceptsApi;
   /** r29: the clean-clone runner, threaded onto `services.cleanClone` the same way. */
   cleanClone?: CleanCloneApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
@@ -256,6 +260,7 @@ export interface Factory {
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
+  decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -297,7 +302,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -388,6 +393,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     roadmapDiff: (a, b) => (roadmapPort ? roadmapPort.diff(a, b) : ([] as unknown as JSON)),
     editRoadmapRow: (rowId, patch, by) => (roadmapPort ? roadmapPort.editRow(commands, opts.store, rowId, patch, by) : Promise.resolve(noRoadmapPort)),
     produceRoadmapVersionAfterProposal: (proposalId) => (roadmapPort ? roadmapPort.produceVersionAfterProposal(commands, opts.store, proposalId) : Promise.resolve(noRoadmapPort)),
+    decideRowProposal: (id, decision, by) => (roadmapPort?.decideRowProposal ? roadmapPort.decideRowProposal(commands, opts.store, id, decision, by) : Promise.resolve(noRoadmapPort)),
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
     askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
     alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
@@ -449,6 +455,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         roadmapVersions: factory.roadmapVersions,
         roadmapDiff: factory.roadmapDiff,
         produceRoadmapVersionAfterProposal: factory.produceRoadmapVersionAfterProposal,
+        decideRowProposal: factory.decideRowProposal,
         shapeRoadmap: factory.shapeRoadmap,
         askRoadmap: factory.askRoadmap,
         alternativeRoadmap: factory.alternativeRoadmap,

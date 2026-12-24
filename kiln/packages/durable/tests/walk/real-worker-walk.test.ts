@@ -1,7 +1,7 @@
 // r16 T038 (US6, the row's own acceptance line, SC-001): the small-interface walk fixture (fixtures/walk-real-worker.json) reaches
 // Merge with every worker/judge step a real pi-ai conversation, a person deciding every gate — 0 steps use the old `stepMs`
 // stand-in. In-process (the CLI proof that the SAME wiring also works from the real `kiln owner` binary is T037's own
-// owner-wiring.test.ts). Live-model tier (T005): skips by name, never silently, when Ollama or the pinned model is unreachable.
+// owner-wiring.test.ts). Real work: a cloud model when this machine has the key, else Ollama; skips by name, never silently, when there is neither.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -14,17 +14,20 @@ import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane } from "#lane/lane-task.ts";
 import { createResidency } from "#lane/residency.ts";
 import { createWorkers } from "#workers/conversation.ts";
-import { probeLiveModel, skipOption } from "../../../../tests/live-gate.ts";
+import { loadConfigRoster } from "#workers/config-roster.ts";
+import { v2 } from "#contracts/flow/v2.ts";
+import { probeWorkModel, skipOption } from "../../../../tests/live-gate.ts";
 import { approveAll, drive, rowOf } from "./support.ts";
 
 const fxPath = fileURLToPath(new URL("../../../../fixtures/walk-real-worker.json", import.meta.url));
 
-async function withRealFactory(run: (f: Factory, workspace: string) => Promise<void>): Promise<void> {
+async function withRealFactory(cloud: boolean, run: (f: Factory, workspace: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k16-real-walk-"));
   const workspace = join(dir, "ws");
   mkdirSync(workspace, { recursive: true });
+  loadConfigRoster(fileURLToPath(new URL("../../../../../kiln.config", import.meta.url)), v2.roster); // the roles, and where a cloud model is
   const residency = createResidency({ budgetBytes: 64 * 1024 * 1024 * 1024 });
-  const lane = createLane({ residency, budgetBytes: 64 * 1024 * 1024 * 1024 });
+  const lane = createLane({ ...(cloud ? {} : { residency }), budgetBytes: 64 * 1024 * 1024 * 1024 });
   const kilnProvider = createKilnProvider(lane.api);
   const workers = createWorkers({ kilnProvider, probe: (model) => residency.probe(model) });
   const f = await openFactory({ store: join(dir, "s"), lane: lane.api, tasks: lane.kinds, workers });
@@ -38,13 +41,14 @@ async function withRealFactory(run: (f: Factory, workspace: string) => Promise<v
 }
 
 test("the small-interface walk, with every author/judge step a real conversation, reaches Merge — 0 steps use the stepMs stand-in (SC-001)", { timeout: 10 * 60_000 }, async (t) => {
-  const status = await probeLiveModel();
+  const status = await probeWorkModel();
   const skip = skipOption(status).skip;
   if (skip) { t.skip(skip); return; }
 
-  await withRealFactory(async (f, workspace) => {
+  await withRealFactory(status.cloud, async (f, workspace) => {
     const fixture = JSON.parse(readFileSync(fxPath, "utf8")) as WalkInput;
     fixture.script!.real!.workspace = workspace;
+    for (const r of Object.values(fixture.script!.real!.roles)) r.model = status.model;
 
     const admitted = await f.walks.admit("k1", "demo", fixture);
     assert.equal(admitted.status, "created");
@@ -85,6 +89,6 @@ test("the small-interface walk, with every author/judge step a real conversation
     }
     const lanEvents = i.outbox.filter((e) => e.type === "lane.acquired");
     assert.ok(lanEvents.length > 0, "no lane.acquired at all — no unit ever reached the lane for real");
-    assert.ok(lanEvents.every((e) => (e.data as { model?: string }).model === "gemma4:12b"));
+    assert.ok(lanEvents.every((e) => (e.data as { model?: string }).model === status.model));
   });
 });

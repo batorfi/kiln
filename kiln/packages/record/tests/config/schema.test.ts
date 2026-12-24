@@ -100,24 +100,16 @@ test("model-providers-invalid: more than 2 providers, or an empty list, is refus
   assert.ok(validateShape(withEmpty).some((f) => f.code === "model-providers-invalid"));
 });
 
-test("provider-pinning-not-deliverable: an OpenRouter-routed anthropic/* model carries no pinning passthrough (research.md R3)", () => {
+test("an OpenRouter model names the hosts that may serve it, Claude's as well as others", () => {
   const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
-  const withOpenRouter = { ...parsed, providers: new Map(parsed.providers), models: new Map(parsed.models) };
-  withOpenRouter.providers.set("openrouter-main", { type: "openrouter", endpoint: undefined, residency: undefined, file: "providers/openrouter-main.yaml" });
-  const remote = withOpenRouter.models.get("judge-remote-strongest")!;
-  withOpenRouter.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "openrouter-main", modelId: "anthropic/claude-opus-5.5" }] });
-  const faults = validateShape(withOpenRouter);
-  assert.ok(faults.some((f) => f.code === "provider-pinning-not-deliverable" && /anthropic-messages/.test(f.detail)));
-});
-
-test("provider-pinning-not-deliverable does not fire for a non-anthropic OpenRouter model", () => {
-  const parsed = readConfig(fixture("kiln.config-valid-remote-judge"));
-  const withOpenRouter = { ...parsed, providers: new Map(parsed.providers), models: new Map(parsed.models) };
-  withOpenRouter.providers.set("openrouter-main", { type: "openrouter", endpoint: undefined, residency: undefined, file: "providers/openrouter-main.yaml" });
-  const remote = withOpenRouter.models.get("judge-remote-strongest")!;
-  withOpenRouter.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "openrouter-main", modelId: "openai/gpt-5" }] });
-  const faults = validateShape(withOpenRouter);
-  assert.ok(!faults.some((f) => f.code === "provider-pinning-not-deliverable"));
+  const with_ = { ...parsed, providers: new Map(parsed.providers), models: new Map(parsed.models) };
+  with_.providers.set("openrouter-main", { type: "openrouter", endpoint: undefined, residency: undefined, file: "providers/openrouter-main.yaml" } as never);
+  const remote = with_.models.get("judge-remote-strongest")!;
+  const codes = (modelId: string, only?: unknown): string[] => { with_.models.set("judge-remote-strongest", { ...remote, providers: [{ name: "openrouter-main", modelId, ...(only === undefined ? {} : { only }) }] }); return validateShape(with_).map((f) => f.code).filter((c) => c.startsWith("model-")); };
+  for (const id of ["anthropic/claude-opus-5.6", "openai/gpt-6.3-astra"]) {
+    assert.deepEqual(codes(id, ["anthropic"]), []);
+    for (const bad of [undefined, [], "anthropic", [""], [1]]) assert.deepEqual(codes(id, bad), ["model-hosts-not-pinned"], JSON.stringify(bad));
+  }
 });
 
 for (const [field, badValue, code] of [

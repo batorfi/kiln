@@ -11,6 +11,10 @@ export interface Contradiction {
   source: string;
   docClaim: string;
   actualFinding: string;
+  /** r60 (FR-022): where the document says it. Absent in facts of earlier scans, and of a person's correction. */
+  line?: number;
+  /** r60: where the code shows otherwise, when one place does. */
+  actual?: { file: string; line: number };
 }
 export interface ReconciliationResult {
   contradictions: Contradiction[];
@@ -45,19 +49,22 @@ export async function runReconciliation(source: Reader, files: WalkEntry[], buil
   // r43 T017: a module may be deep in the repository, and a text may name it by its page, its package or a folder above it. None of these is a contradiction.
   const realModuleNames = new Set(modules.flatMap((m) => [moduleId(m), m.name, ...moduleRoot(m).split("/")]));
   const contradictions: Contradiction[] = [];
+  const manifest = await source.text("package.json"), at = manifest?.split("\n").findIndex((l) => /"scripts"\s*:/.test(l)) ?? -1; // the place that names every script there is
+  const scripts = manifest === null || at === -1 ? undefined : { file: "package.json", line: at + 1 };
 
   for (const doc of guidance) {
     const text = (await source.text(doc.path)) ?? "";
+    const lineAt = (index: number): number => text.slice(0, index).split("\n").length;
     for (const m of text.matchAll(SCRIPT_MENTION_RE)) {
       const name = m[1];
       if (!realScriptNames.has(name)) {
-        contradictions.push({ source: doc.path, docClaim: `mentions \`npm run ${name}\``, actualFinding: `pass 4 found no script named "${name}" in package.json` });
+        contradictions.push({ source: doc.path, docClaim: `mentions \`npm run ${name}\``, actualFinding: `pass 4 found no script named "${name}" in package.json`, line: lineAt(m.index), ...(scripts ? { actual: scripts } : {}) });
       }
     }
     for (const m of text.matchAll(MODULE_MENTION_RE)) {
       const name = m[1];
       if (!realModuleNames.has(name)) {
-        contradictions.push({ source: doc.path, docClaim: `mentions module "${name}"`, actualFinding: `pass 2 found no module named "${name}"` });
+        contradictions.push({ source: doc.path, docClaim: `mentions module "${name}"`, actualFinding: `pass 2 found no module named "${name}"`, line: lineAt(m.index) });
       }
     }
   }

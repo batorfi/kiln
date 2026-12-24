@@ -2,7 +2,7 @@
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
-import type { BenchAbout, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
+import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
 import net from "node:net";
 import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
@@ -68,6 +68,7 @@ export interface ChannelClient {
   /** r22 (US4): the version-producing follow-up after a roadmap-row proposal is accepted (research.md R3 — `decideProposal` itself never produces one). */
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   /** r22 (US2): schedules a roadmap-proposal planner step and WAITS for it to settle — no timeout, same as `requestEvidence`. */
+  decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -86,7 +87,7 @@ export interface ChannelClient {
   feedSortPending(workspace: string, model?: string): Promise<JSON | Refusal>;
   feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
   /** r34: private sessions, by identifier only. */
-  bench: BenchPort;
+  bench: Required<BenchPort>;
   /** r43: a command of an explore space. Throws with the space's own reason when it refuses. */
   space(command: JSON, by: string): Promise<JSON>;
   /** r59: an unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
@@ -156,6 +157,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
     if (!r.ok) throw new ChannelError("bad-request", r.error);
     return r.result as BenchReply | BenchRefusal;
+  };
+  const benchCompare = async (feature: string): Promise<CompareReply | BenchRefusal> => {
+    const r = await request({ op: "bench.compare", feature });
+    if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+    if (!r.ok) throw new ChannelError("bad-request", r.error);
+    return r.result as CompareReply | BenchRefusal;
   };
   const benchAbout = async (): Promise<BenchAbout | BenchRefusal> => {
     const r = await request({ op: "bench.about" });
@@ -242,6 +249,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       return r.result as JSON;
     },
     produceRoadmapVersionAfterProposal: async (proposalId) => answered(await request({ op: "roadmap.version.produce-after-proposal", proposalId }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal,
+    decideRowProposal: async (proposalId, decision, by) => answered(await request({ op: "roadmap.row-proposal", proposalId, decision, by }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ChannelClient["decideRowProposal"]>>,
     shapeRoadmap: async (key, model, workspace, tier, sessionId) => {
       const r = await request({ op: "roadmap.shape", key, model, workspace, tier, sessionId }, 0);
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
@@ -333,7 +341,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON;
     },
-    bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout },
+    bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout, compare: benchCompare },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

@@ -17,8 +17,9 @@ import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { pairOf } from "../record/refs.ts";
 import type { Services } from "../services.ts";
+import { backgroundFor, pinFor, type ConceptPinDocData } from "../concept/pin.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
-import type { Admit, JSON, RoadmapRowDocData, TaskId } from "../types.ts";
+import type { Admit, JSON, RoadmapRowDocData, TaskId, UnitResult, WorktreeHead } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
 import { proposeFlow } from "./flow-proposal.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
@@ -78,6 +79,8 @@ function flowFor(w: WalkState, walk: WalkInput, configDir: string | undefined): 
 }
 const done = (r: WalkResult): NextState<any, WalkResult> => ({ status: "terminal", outcome: { status: "completed", result: r } });
 const factoryActor = "factory";
+/** Where the worktree is now. A gate never fails, or waits long, because that cannot be read. */
+const headOf = async (s: Services): Promise<WorktreeHead | null> => (await s.rebase?.head?.().catch(() => null)) ?? null;
 
 /** One of the reducers' intents as an event: its facts, plus a reference and a digest for each text it names. */
 async function emit(tx: Tx, s: Services, feature: string, e: OutboxIntent): Promise<number> {
@@ -159,8 +162,17 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   const first = nextAfterGate0(flow, pinned);
   const w = { ...startState(flow, pinned, first), fix: { used: 0, ix: 0, verdicts: [] as ("pass" | "fail")[], personRejected: false } };
 
+  // r60 T005 (FR-001): the concept set as it was when the person decided. Read before the commit: a version approved since is left out by its time.
+  const decidedAt = (await s.store.snapshot<MoveDocData>("kiln.move", adm.gateId))?.record?.decidedAt ?? s.now();
+  const concepts = await pinFor((name, key) => s.store.snapshot(name, key), feature, decidedAt);
+  const admittedHead = concepts ? (await headOf(s))?.head ?? null : null;
+
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
+    if (concepts) {
+      Object.assign(await tx.doc("kiln.concept-pin", feature, {}), plain({ ...concepts, admittedHead }));
+      await appendEvent(tx, { type: "concept.pinned", subject: feature, at: s.now(), actor: factoryActor, cause: adm.key, data: { feature, versions: concepts.versions } as unknown as JSON });
+    }
     wd.status = "active";
     wd.pinnedFlow = flow;
     await appendEvent(tx, {
@@ -220,14 +232,26 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   if (unitId !== undefined) {
     const [o] = await run.outcomes([unitId]);
     if (o.status !== "completed") {
-      await run.commit(() => ({ status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}` } }));
+      const why = o.status === "failed" ? o.message : (o.reason ?? "");
+      await run.commit(async (tx) => {
+        // the walk ends here and no gate opens, so the record has to say it: without this event a person waits for a gate that never comes (an aborted unit has written its own)
+        if (o.status === "failed") {
+          const label = ((await tx.task(unitId))?.input as { label?: string } | undefined)?.label ?? `step:${w.cursor}`;
+          await appendUnitEvent(tx, s, "unit.failed", { unit: unitId, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${unitId}`, correlation: `run:${task.input.feature}`, reason: why });
+        }
+        const wd = await walkDoc(tx, task.input.feature);
+        Object.assign(wd, { status: "failed", openGateId: null });
+        return { status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}${why ? `: ${why}` : ""}` } };
+      });
+      s.watch.notify(task.input.feature);
       return;
     }
     // r21 (GATE-4, research.md R1): a real judge unit's own structured verdict, captured the moment it settles —
     // the ONE place this fact exists (the committed event carries no result data at all). Overwrites whatever
     // was there before; absent for every non-judge or scripted unit, exactly as before this row.
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
-    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note } };
+    const findings = (o.result as UnitResult | undefined)?.findings;
+    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }) } };
   }
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
@@ -246,6 +270,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   // unit is created exactly as before this field existed (byte-identical scripted stand-in).
   const real = task.input.walk.script?.real;
   const realBinding = real?.roles[role];
+  // r60 T007 (FR-001, FR-010): read when the step is made, so a version adopted later reaches the steps after it and never one that runs
+  const background = realBinding ? await backgroundFor((name, key) => s.store.snapshot(name, key), task.input.feature, w.cursor) : undefined;
   await run.commit(async (tx) => {
     const label = `${role}:${w.cursor}:${round}`;
     // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
@@ -257,7 +283,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );
@@ -349,6 +375,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
   if (!rec && !doc?.withdrawn) throw new Error(`the gate ${gateId} ended without a move: nothing settles a gate but a person's committed move`);
   const gate = w.cursor;
   const round = w.rounds[gate]!;
+  const merging = gate === "9-pr" && rec?.move.kind === "approve" && (await s.store.snapshot<ConceptPinDocData>("kiln.concept-pin", feature))?.versions !== undefined, approved = merging ? await headOf(s) : null;
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
     wd.openGateId = null;
@@ -381,6 +408,8 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
       // end — the SAME "a task created alongside the decision that needs it" pattern as `kiln.archive` below.
       if (gate === "9-pr" && rec?.move.kind === "approve") {
         await tx.createTask("kiln.pull-request-open", { feature } as never, { kind: "factory" });
+        // r60 T043 (research.md R11): which commit was approved. What was built is compared with the concept afterwards, and nothing waits for that.
+        if (merging) (await tx.doc<ConceptPinDocData>("kiln.concept-pin", feature, {})).merged = { head: approved?.head ?? null, base: approved?.base ?? null, at: s.now() };
         // r39 (TEAM-6, research.md R7): created unconditionally, the SAME "a task created alongside the
         // decision that needs it" pattern as `kiln.pull-request-open` right above — the task's own `run`
         // phase (never this commit) decides whether there is anything real to mirror.

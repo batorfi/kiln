@@ -1,0 +1,36 @@
+{
+ "$id": "kiln:event:concept.pinned/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "versions": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "version"
+    ],
+    "type": "object"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "feature",
+  "versions"
+ ],
+ "title": "concept.pinned (version 1)",
+ "type": "object"
+}

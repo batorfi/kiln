@@ -11,7 +11,7 @@
 import { giveWay, openHostLane } from "#lane/giving-way.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
-import { createResidency } from "#lane/residency.ts";
+import { createResidency, type Residency } from "#lane/residency.ts";
 import { createWorkers } from "#workers/conversation.ts";
 import { currentConfig, loadConfigRoster } from "#workers/config-roster.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
@@ -57,9 +57,11 @@ function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
   // silently defaults to "strongest" — the SAME default `workers/src/config-roster.ts`'s own `entryFor`
   // already applies for the conversation itself; found here too (a planner's model was always typed
   // explicitly via `--model` until this row's keeper needed this port to resolve one on its own).
-  const tier = parsed.tiers[role] ?? (["planner", "keeper", "researcher"].includes(parsed.roles.get(role)?.kind ?? "") ? "strongest" : undefined);
-  if (tier !== "strongest") return null;
-  const model = [...parsed.models.values()].find((m) => m.tier === "strongest");
+  // Such a role judges nothing, so tiers.yaml may give it another tier, and then it runs on that tier's model. Before 2026-12-24 that was no model at all, and the knowledge base silently stood still.
+  const free = ["planner", "keeper", "researcher"].includes(String(parsed.roles.get(role)?.kind ?? ""));
+  const tier = parsed.tiers[role] ?? (free ? "strongest" : undefined);
+  if (tier === undefined || (tier !== "strongest" && !free)) return null;
+  const model = [...parsed.models.values()].find((m) => m.tier === tier);
   return model ? String(model.id) : null;
 }
 
@@ -68,6 +70,17 @@ function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
  * still pass), so this is this file's own, equally-named, refusal. */
 export class ProviderMissingError extends Error {
   override name = "ProviderMissingError";
+}
+
+/** Only a model on this machine is loaded and unloaded. For a cloud or team model the lane still gives out its turns, but there is nothing to ask Ollama: it does not have the model, and a step refused for that would never
+ * run (found 2026-12-24, with the first cloud models in a real configuration). `isHere` is asked each time, because the configuration can change while the factory runs. */
+export function onlyHere(residency: Residency, isHere: (model: string) => boolean): Residency {
+  return {
+    load: async (model, o) => (isHere(model) ? residency.load(model, o) : { loaded: false }),
+    unload: async (model) => (isHere(model) ? residency.unload(model) : { unloaded: false }),
+    probe: (model) => residency.probe(model),
+    reconcile: async (expected) => (expected !== undefined && !isHere(expected) ? null : residency.reconcile(expected)),
+  };
 }
 
 /** Built once per `kiln owner` process; never required — `startOwner`'s `lane`/`tasks`/`workers` options stay
@@ -98,7 +111,13 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: On
   const budgetBytes = typeof provider.residencyBudgetBytes === "number" ? provider.residencyBudgetBytes : DEFAULT_BUDGET_BYTES;
   const host = machine ? openHostLane(machine.hostDir, machine.name) : undefined;
   const residency = createResidency({ port, budgetBytes, ...(host ? { host } : {}) });
-  const made = createLane({ residency, budgetBytes, ...(host && !machine!.givesWay ? { onWork: (busy) => host.work(busy) } : {}) });
+  const isHere = (model: string): boolean => {
+    let config = parsed;
+    try { config = currentConfig(); } catch { /* the tree does not parse just now: what it said at the start */ }
+    const entry = config.models.get(model);
+    return !entry || (modelLocalityOf(config, entry) ?? "local") === "local"; // a model it does not know is Ollama's to refuse
+  };
+  const made = createLane({ residency: onlyHere(residency, isHere), budgetBytes, ...(host && !machine!.givesWay ? { onWork: (busy) => host.work(busy) } : {}) });
   // While it waits, a space gives its memory back, unless the factory uses the same model.
   const before = async (model: string, signal?: AbortSignal): Promise<void> => {
     const entry = [...parsed.models.values()].find((m) => m.id === model);

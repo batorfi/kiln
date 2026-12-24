@@ -1,0 +1,34 @@
+{
+ "$id": "kiln:event:concept.version-adopted/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "from": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "to": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "conceptId",
+  "from",
+  "to",
+  "by"
+ ],
+ "title": "concept.version-adopted (version 1)",
+ "type": "object"
+}

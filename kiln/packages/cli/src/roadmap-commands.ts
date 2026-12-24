@@ -6,6 +6,7 @@
 import { readRoadmapBrief, writeRoadmapBriefFromYamlText } from "#record/config/roadmap-brief.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+import { rowProposals } from "#director/roadmap/reshape.ts";
 import { ROADMAP_USAGE } from "./roadmap-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 
@@ -168,6 +169,28 @@ async function versionDiff(a: string | undefined, rest: string[]): Promise<numbe
   return "error" in (result as object) ? 1 : 0;
 }
 
+/** r60 T020 (FR-006): what a planner or a difference proposes for single rows. */
+async function proposals(args: string[]): Promise<number> {
+  const all = args.includes("--all");
+  const f = flags(args.filter((a) => a !== "--all"));
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store"]);
+  if (bad) return usage(bad);
+  console.log(JSON.stringify((await rowProposals(f.store)).filter((p) => all || p.state === "open")));
+  return 0;
+}
+async function rowProposal(decision: "accept" | "decline", id: string | undefined, args: string[]): Promise<number> {
+  if (id === undefined) return usage(`"${decision}" needs a proposal id`);
+  const f = flags(args);
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store", "by"]);
+  if (bad) return usage(bad);
+  const r = await withClient(f.store, (c) => c.decideRowProposal(id, decision, f.by));
+  if (typeof r === "number") return r;
+  console.log(JSON.stringify(r));
+  return "refused" in r || r.status === "refused" ? 1 : 0;
+}
+
 async function proposalDecide(sub: "accept" | "reject", proposalId: string | undefined, args: string[]): Promise<number> {
   if (proposalId === undefined) return usage(`"${sub}" needs a proposal id`);
   const f = flags(args);
@@ -212,8 +235,10 @@ export async function roadmapCommand(sub: string | undefined, args: string[]): P
     if (action === "diff") return versionDiff(rest[0], rest.slice(1));
     return usage(`unknown "roadmap version" action "${String(action)}"`);
   }
+  if (sub === "proposals") return proposals(args);
   if (sub === "proposal") {
     const [action, id, ...rest] = args;
+    if (action === "decline" || (action === "accept" && !rest.includes("--draft"))) return rowProposal(action, id, rest);
     if (action === "accept" || action === "reject") return proposalDecide(action, id, rest);
     return usage(`unknown "roadmap proposal" action "${String(action)}"`);
   }
