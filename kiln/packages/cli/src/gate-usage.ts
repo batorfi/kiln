@@ -1,7 +1,7 @@
 // The usage text of the owner and gate commands. Kept apart from gate-commands.ts so that `kiln check` can print it without loading the durable package (and, through it, the library).
 export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <actor>] [--config-dir <dir>]  (r17: a real round trip, commits model.checked)
        kiln check config --apply --store <dir> [--by <actor>] [--config-dir <dir>]  (r17: commits config.changed/agent.version-changed for every file changed since the record's last word on it)
-       kiln owner --store <dir> [--config-dir <dir>]  (r17: check a kiln.config/-shaped tree other than the repository root's)
+       kiln owner --store <dir> [--config-dir <dir>] [--host-dir <dir>] [--factory-id <name>] [--vault-path <dir>]  (for a factory that kiln init made, --store is enough. For another, --vault-path says where its knowledge base is: without it, the one beside KILN itself)
        kiln gate open  --store <dir> --key <k> --gate <id> --gate-key <g> --flow v1|v2 --brief <file.json> [--by <who>] [--returns-to <target,…>]
        kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>]
        kiln gate state --store <dir> --gate <id>
