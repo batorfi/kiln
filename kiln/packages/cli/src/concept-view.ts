@@ -39,8 +39,9 @@ export function pictureView({ fence, source, sentence }: Pick<PictureBlock, "fen
   const read = readPicture(fence, source), base = { kind: kindOf(fence, source), source, sentence, illustrative: fence === "kiln-mockup" };
   return "fault" in read ? { ...base, words: [], fault: read.fault } : { ...base, words: sayPicture(read.picture), scene: makeScene(read.picture) };
 }
-export interface Part { kind: "heading" | "paragraph" | "item" | "table" | "code" | "said"; text: string; section: string; id?: string; origin?: string[]; assumption?: true; picture?: PictureView; /** In a table: its rows. */ rows?: string[][] }
-type Origins = { id: string; origins: IdeaOrigin[]; assumption: boolean; wording?: { by: string; acceptedBy?: string }; citations?: { ref: string }[]; removed?: boolean }[];
+export interface Part { kind: "heading" | "paragraph" | "item" | "table" | "code" | "said"; text: string; section: string; id?: string; origin?: string[]; /** Who worded it, when that is another than its origin says (FR-024). */ worded?: string; assumption?: true; picture?: PictureView; /** In a table: its rows. */ rows?: string[][] }
+type Origins = { id: string; origins: IdeaOrigin[]; assumption: boolean; wording?: { by: string; acceptedBy?: string; changedBy?: string; writtenUp?: boolean }; citations?: { ref: string }[]; removed?: boolean }[];
+const wordedBy = (w: Origins[number]["wording"]): { worded?: string } => { const s = [...(w?.writtenUp ? [`written up by ${w.by}`] : []), ...(w?.changedBy ? [`reworded by ${w.changedBy.replace(/^human@/, "")}`] : [])]; return s.length > 0 ? { worded: s.join(", ") } : {}; };
 /** Everything a page holds, in its order: what is no idea is shown too, so that nobody approves what they did not see. */
 export function partsOf(markdown: string, ideas: Origins = []): Part[] {
   const text = markdown.replace(/\r\n/g, "\n"), lines = text.split("\n"), { blocks } = parseBlocks(text), known = new Map(ideas.map((i) => [i.id, i])), at = new Map(blocks.map((b) => [b.from, b]));
@@ -51,7 +52,7 @@ export function partsOf(markdown: string, ideas: Origins = []): Part[] {
     const b = at.get(i), line = lines[i], heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (b) {
       const idea = b.id ? known.get(b.id) : undefined;
-      out.push({ kind: b.kind, text: b.text, section: b.section, ...(b.id ? { id: b.id } : {}), ...(idea ? { origin: idea.origins.map(originText), ...(idea.assumption ? { assumption: true as const } : {}) } : {}), ...(b.picture ? { picture: pictureView(b.picture) } : {}) });
+      out.push({ kind: b.kind, text: b.text, section: b.section, ...(b.id ? { id: b.id } : {}), ...(idea ? { origin: idea.origins.map(originText), ...wordedBy(idea.wording), ...(idea.assumption ? { assumption: true as const } : {}) } : {}), ...(b.picture ? { picture: pictureView(b.picture) } : {}) });
       i = b.to + 1;
     } else if (heading) { if (heading[1].length > 1) { section = heading[2]; out.push({ kind: "heading", text: section, section }); } i++; }
     else if (line.trim() === "" || line.trim() === MAP_LINE) i++;
@@ -80,11 +81,11 @@ export function pieces(was: string, now: string, by: "words" | "lines" = "words"
   while (i < a.length || j < b.length) if (i < a.length && j < b.length && a[i] === b[j]) { add("same", a[i]); i++; j++; } else if (j >= b.length || (i < a.length && n[i + 1][j] >= n[i][j + 1])) add("gone", a[i++]); else add("new", b[j++]);
   return out;
 }
-export interface Change { what: "new" | "changed" | "gone"; id?: string; section: string; origin?: string[]; /** Of a text, or of the sentence of a picture. */ words: Piece[]; /** Of a picture's source. */ lines?: Piece[]; picture?: PictureView }
+export interface Change { what: "new" | "changed" | "gone"; id?: string; section: string; origin?: string[]; worded?: string; /** Of a text, or of the sentence of a picture. */ words: Piece[]; /** Of a picture's source. */ lines?: Piece[]; picture?: PictureView }
 export function changesBetween(was: string, now: string, ideas: Origins = []): { changes: Change[]; same: number } {
   const [a, b] = [was, now].map((t) => partsOf(t, ideas).filter((p) => p.kind !== "heading" && p.section !== SOURCES)), key = (p: Part): string => p.id ?? `${p.kind}:${sameWords(p.text || JSON.stringify(p.rows))}`;
   const before = new Map(a.map((p) => [key(p), p])), after = new Set(b.map(key)), words = (p: Part): string => p.picture?.sentence ?? (p.rows ? p.rows.map((r) => r.join(" | ")).join("\n") : p.text);
-  const told = (p: Part) => ({ ...(p.id ? { id: p.id } : {}), section: p.section, ...(p.origin ? { origin: p.origin } : {}), ...(p.picture ? { picture: p.picture } : {}) });
+  const told = (p: Part) => ({ ...(p.id ? { id: p.id } : {}), section: p.section, ...(p.origin ? { origin: p.origin } : {}), ...(p.worded ? { worded: p.worded } : {}), ...(p.picture ? { picture: p.picture } : {}) });
   const changes: Change[] = b.flatMap((p): Change[] => {
     const old = before.get(key(p));
     if (!old) return [{ what: "new", ...told(p), words: [{ t: "new", text: words(p) }] }];
@@ -111,13 +112,13 @@ function mapOf(pages: { name: string; title: string; draft: boolean; to: string[
 }
 export async function seeSet(c: Ctx): Promise<object> {
   const { concepts, missing } = await dataOf<{ concepts: Listed[]; missing: string[] }>(c, "list"), read = c.place.writer.snapshot;
-  const linked = neighbours(await loadSet(c.place.vault, read)), idOf = new Map(linked.map((n) => [nameOf(n.page), n.page.conceptId]));
+  const records = await readConcepts(read), linked = neighbours(await loadSet(c.place.vault, read)), idOf = new Map(linked.map((n) => [nameOf(n.page), n.page.conceptId]));
   const rows = concepts.map((r) => {
     const n = linked.find((x) => x.page.conceptId === r.name), d = r.yourDraft ? c.desk.store.openConcept(c.place.factoryId, r.name) : undefined;
     const own = d && !n ? (() => { try { return parseBlocks(readDraft(c.author, d.id).text).title; } catch { return ""; } })() : undefined;
-    return { ...r, title: n?.page.title || own || r.name, sentence: n ? sentenceOf(n.page) : "", departsFrom: n?.page.departsFrom ?? null, suggestions: d ? c.desk.store.conceptSuggestions(d.id, "open").length : 0, to: (n?.to ?? []).map((x) => idOf.get(x) ?? x), from: (n?.from ?? []).map((x) => idOf.get(x) ?? x) };
+    return { ...r, shared: records.some((x) => x.conceptId === r.name && x.sharedDraft), title: n?.page.title || own || r.name, sentence: n ? sentenceOf(n.page) : "", departsFrom: n?.page.departsFrom ?? null, suggestions: d ? c.desk.store.conceptSuggestions(d.id, "open").length : 0, to: (n?.to ?? []).map((x) => idOf.get(x) ?? x), from: (n?.from ?? []).map((x) => idOf.get(x) ?? x) };
   });
-  const lately = (await readConcepts(read)).flatMap((r) => { const v = inForce(r); return v ? [{ name: r.conceptId, version: v.version, by: v.approvedBy, at: v.approvedAt }] : []; }).sort((a, b) => b.at - a.at).slice(0, 5);
+  const lately = records.flatMap((r) => { const v = inForce(r); return v ? [{ name: r.conceptId, version: v.version, by: v.approvedBy, at: v.approvedAt }] : []; }).sort((a, b) => b.at - a.at).slice(0, 5);
   return {
     factory: c.place.factoryId, you: actorFor(c.desk.owner), decider: person(c.desk, c.place.configDir).decider, concepts: rows, missing, lately, differences: (await openDifferences(read)).length,
     map: mapOf(rows.filter((r) => linked.some((n) => n.page.conceptId === r.name)).map((r) => ({ name: r.name, title: r.title, draft: r.version === 0, to: r.to, asIs: r.view === "as-is" }))),
@@ -134,6 +135,12 @@ export async function seePage(c: Ctx, name: string, version?: number): Promise<o
     parts: partsOf(p.page.body, p.page.ideas), oneSentence: p.page.oneSentence, to: (n?.to ?? []).map(idOf), from: (n?.from ?? []).map(idOf), standing: listed ?? null,
     versions: record.versions.map((x) => ({ version: x.version, by: x.approvedBy, at: x.approvedAt })).reverse(), yourDraft: c.desk.store.openConcept(c.place.factoryId, name) !== undefined,
   };
+}
+/** A draft that somebody shared: its text as it was shared, for whoever is to read it. */
+export async function seeShared(c: Ctx, name: string): Promise<object | null> {
+  const record = await readConcept(c.place.writer.snapshot, name), page = (await loadSet(c.place.vault, c.place.writer.snapshot)).find((p) => p.conceptId === name && p.status === "draft");
+  if (!record?.sharedDraft || !page) return null;
+  return { name, title: page.title, shared: { by: record.sharedDraft.by, at: record.sharedDraft.at }, inForce: inForce(record)?.version ?? 0, owner: record.owner, parts: partsOf(page.body), oneSentence: page.oneSentence, yourDraft: c.desk.store.openConcept(c.place.factoryId, name) !== undefined };
 }
 export async function seeVersions(c: Ctx, name: string, from?: number, to?: number): Promise<object | null> {
   const record = await readConcept(c.place.writer.snapshot, name), newer = to ?? record?.version ?? 0, older = from ?? newer - 1;

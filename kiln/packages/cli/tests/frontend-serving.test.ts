@@ -86,6 +86,13 @@ test("US1: every screen besides S1, shared.css, and every data/*.js fixture is r
       assert.equal(refused.status, 403, `${screen} with no secret must be refused like any other route`);
     }
 
+    // r60 (R16): what this screen shows was written by people and models; the browser may take scripts, styles and data from this server only
+    const s21 = await rawGet(port, `/s21-concepts.html?secret=${secret}`);
+    for (const only of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "frame-ancestors 'none'"]) assert.ok(String(s21.headers["content-security-policy"]).includes(only), only);
+    assert.doesNotMatch(String(s21.headers["content-security-policy"]), /unsafe|https?:|\*/);
+    assert.equal(s21.headers["referrer-policy"], "no-referrer");
+    assert.equal((await rawGet(port, "/concepts", { cookie: `kiln_secret=${secret}` })).status, 200, "its routes are the owner's");
+
     const css = await rawGet(port, `/shared.css?secret=${secret}`);
     assert.equal(css.status, 200);
     assert.equal(css.body, readFileSync(join(PUBLIC_DIR, "shared.css"), "utf8"));

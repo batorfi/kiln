@@ -1,4 +1,4 @@
-// T002 (tasks.md, Phase 2 Foundational): static-text-scan checks over all 20 screens this row builds
+// T002 (tasks.md, Phase 2 Foundational): static-text-scan checks over all 21 screens
 // (r57), the same discipline design-system.test.ts already uses for index.html, scoped here to the
 // public/ package's own screen set and its data/ fixture layer (quickstart.md, contracts/data-source-module.md).
 import { test } from "node:test";
@@ -27,13 +27,13 @@ test("T002a: every href to a screen page resolves to a file that exists under pu
       assert.ok(existing.has(target), `${file}: dead link to ${target}`);
     }
   }
-  assert.ok(screenFiles.length === 20, `expected 20 screen files, found ${screenFiles.length}`);
+  assert.ok(screenFiles.length === 21, `expected 21 screen files, found ${screenFiles.length}`);
 });
 
 // r53 (FR-014, contracts/data-source-module.md "the swap a later row makes"): S19 Feed is the first screen
 // a later row swaps to real data — named, narrow exclusions here, never a blanket loosening of T002b/c for
 // every screen. r33 swapped S9 Models & policy; r39 swaps S10 Team space and S18 People the same way.
-const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html", "s9-models-and-policy.html", "s10-team-space.html", "s18-people.html"]);
+const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html", "s9-models-and-policy.html", "s10-team-space.html", "s18-people.html", "s21-concepts.html"]);
 
 test("T002b: no screen or data/*.js file calls a live backend", () => {
   const forbidden = [/fetch\(/, /XMLHttpRequest/, /import\(/, /type="module"/];
@@ -88,4 +88,14 @@ test("T002d: shared.css defines no raw hex color outside its own token-consuming
     /#[0-9a-fA-F]{3}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{8}\b/,
     "a raw hex color literal remains outside shared.css's own token blocks"
   );
+});
+
+// r60 T074 (FR-055, contracts/concept-2.md): this screen shows what a model and other people wrote.
+test("s21: nothing in it is run, fetched from elsewhere or put in as markup; every screen leads to it", () => {
+  const html = readFileSync(`${publicDir}s21-concepts.html`, "utf8"), js = readFileSync(`${publicDir}s21-concepts.js`, "utf8");
+  assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc="s21-concepts\.js")/i);
+  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
+  assert.equal(js.match(/\bfetch\(/g)!.length, 2, "one place that reads and one that changes");
+  assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
+  for (const f of [...screenFiles, "index.html"]) if (f !== "s11-first-run.html") assert.match(readFileSync(publicDir + f, "utf8"), /class="nav-rail__item" href="s21-concepts\.html"/, f);
 });

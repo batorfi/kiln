@@ -127,6 +127,11 @@
       "egress": "policy",
       "policy": "factories/<name>.yaml: egress.web",
       "test": "packages/bench/tests/web.test.ts"
+    },
+    {
+      "path": "packages/web/public/s21-concepts.js",
+      "reason": "r60 (FR-050, contracts/concept-2.md): the Concepts screen, run by the browser and not by KILN. It asks the front door that served it, by paths that begin with '/', as the other screens do in their own markup. Its content policy (connect-src 'self') has the browser refuse any other address; both are tested.",
+      "loopbackOnly": true
     }
   ]
 }

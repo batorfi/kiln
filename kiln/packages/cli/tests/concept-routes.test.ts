@@ -117,7 +117,7 @@ test("a message is answered while the page looks on; a suggested picture is chan
     const after = (await x.get("/concepts/draft?name=sync")).body, pic = after.parts.find((y: Any) => y.picture);
     assert.deepEqual([after.suggestions.length, pic.id, pic.picture.words, pic.picture.sentence, pic.origin], [0, e.body.done.idea, ["Capture → Send"], "First the one.", ["suggested, accepted by zsolt"]]);
     assert.equal((await x.act("picture", "sync", { options: { idea: pic.id, source: "a\n```\n# b", sentence: "x" }, read: after.digest })).status, 422);
-    assert.equal((await x.get("/concepts/session?name=sync")).body.running, null);
+    await until(async () => (await x.get("/concepts/session?name=sync")).body.running === null);
     assert.equal((await x.act("forget", "sync", { options: { yes: true } })).status, 200);
     assert.deepEqual((await x.get("/concepts/session?name=sync")).body.messages, []);
   } finally { go(); } }, async (i) => { await wait; return reply(i, [JSON.stringify({ say: "Here.", proposals: [{ op: "picture", kind: "system", source: SOURCE, sentence: "First one, then the other.", section: "How it works" }] })]); });
@@ -144,6 +144,7 @@ test("from an idea to its requirement, row and feature, and back; the PRD with w
   const d = (await x.get("/concepts/draft?name=sync")).body;
   await x.act("text", "sync", { options: { text: d.text.replace("sent later. ^i1", "sent when there is a signal. ^i1") }, read: d.digest });
   const c = (await x.get("/concepts/check?name=sync")).body;
+  assert.equal((await x.get("/concepts/draft?name=sync")).body.parts[0].worded, undefined, "one's own words, changed by oneself");
   assert.deepEqual([c.changes.map((y: Any) => [y.what, y.id]), c.touches.inProgress, c.touches.requirements], [[["changed", "i1"]], ["one"], ["SYNC-1", "SYNC-2"]]);
   await approve(x, "sync");
   const v = (await x.get("/concepts/versions?name=sync")).body;
@@ -161,4 +162,18 @@ test("everything a page holds is shown, what is no idea too; what changed is tol
   const p = (s: string) => `# T\n\n\`\`\`mermaid\n${s}\n\`\`\`\n**Picture:** Same. ^i1\n`;
   const { changes, same } = changesBetween(p("flowchart TB\n  a --> b"), p("flowchart TB\n  a --> c"));
   assert.deepEqual([changes[0].lines, changes[0].words, same], [[{ t: "same", text: "flowchart TB" }, { t: "gone", text: "  a --> b" }, { t: "new", text: "  a --> c" }], [{ t: "same", text: "Same." }], 0]);
+  assert.deepEqual(partsOf("# T\n\nOne. ^i1\n", [{ id: "i1", origins: [{ kind: "you", by: "human@ana" }], assumption: false, wording: { by: "human@ana", changedBy: "human@zsolt" } }]).map((y) => [y.origin, y.worded]), [[["from you (ana)"], "reworded by zsolt"]], "whose idea it is, and who worded it");
 });
+
+test("a draft that somebody shared waits for a person and can be read; what is private waits for nobody", () => web(async (x) => {
+  const waiting = async () => (await x.f.needs()).filter((n) => n.conceptId !== undefined);
+  await write(x, "sync", PAGE);
+  assert.deepEqual([await waiting(), (await x.get("/concepts/page?name=sync&shared=1")).status], [[], 404]);
+  assert.equal((await x.act("share", "sync", { read: await x.digest("sync") })).status, 200);
+  assert.deepEqual((await waiting()).map((n) => [n.section, n.conceptId, n.headline, n.stakes]), [["waiting-on-you", "sync", "Read and approve a concept: sync, shared as a draft by zsolt", 0]]);
+  const d = (await x.get("/concepts/page?name=sync&shared=1")).body;
+  assert.deepEqual([d.title, d.shared.by, d.inForce, d.parts[0].text], ["Sync", "human@zsolt", 0, "Records are sent later."]);
+  assert.equal((await x.get("/concepts")).body.concepts[0].shared, true);
+  await approve(x, "sync");
+  assert.deepEqual([await waiting(), (await x.get("/concepts")).body.concepts[0].shared], [[], false]);
+}));

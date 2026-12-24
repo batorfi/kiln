@@ -15,7 +15,7 @@ import type { BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { recordFact, withPlace } from "./concept-port.ts";
 import { aimOf, bringIn, chosen, mine, type Ctx } from "./concept-service.ts";
-import { dataOf, digestOf, pictureView, seeCheck, seeDraft, seePage, seePrd, seeSession, seeSet, seeTrace, seeVersions } from "./concept-view.ts";
+import { dataOf, digestOf, pictureView, seeCheck, seeDraft, seePage, seePrd, seeShared, seeSession, seeSet, seeTrace, seeVersions } from "./concept-view.ts";
 import { confirm } from "./research-commands.ts";
 
 type Options = Record<string, string | true>;
@@ -107,7 +107,7 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
 
   return [
     look("/concepts", (c) => seeSet(c)),
-    look("/concepts/page", (c, q) => seePage(c, nameIn(q), number(q, "version"))),
+    look("/concepts/page", (c, q) => (q.has("shared") ? seeShared(c, nameIn(q)) : seePage(c, nameIn(q), number(q, "version")))),
     look("/concepts/versions", (c, q) => seeVersions(c, nameIn(q), number(q, "from"), number(q, "to"))),
     look("/concepts/trace", (c, q) => (q.has("feature") ? seeTrace(c, { feature: q.get("feature")! }) : seeTrace(c, { name: nameIn(q) }))),
     look("/concepts/prd", (c) => seePrd(c)),

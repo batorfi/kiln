@@ -153,11 +153,11 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 **Independent test**: quickstart stage 2, parts 2, 3 and 6.
 
 - [X] T068 [US4] Move the logic of `packages/cli/src/concept-commands.ts` to `concept-service.ts`. The commands' tests stay unchanged and pass before anything else is built on it (R15).
-- [ ] T069 [US4] Tests, then `packages/cli/src/concept-routes.ts` and `packages/server/src/http.ts`: the routes of the contract, named commands only, the secret, the digest check with both texts, and the content policy (FR-052, FR-053; depends on T068).
-- [ ] T070 [US4] Tests, then `packages/durable/src/concept/trace.ts`: from an idea to rows, features and code, and back (FR-054).
-- [ ] T071 [US4] `packages/web/public/s21-concepts.html`, `.js` and `.css`: set, session and draft, page and versions, approval, PRD and coverage, differences. Text is set, never inserted as markup (R16, FR-050, FR-051; depends on T060, T069, T070).
-- [ ] T072 [US4] Pictures on the screen from the scene, each with its sentence and source (depends on T063, T071).
-- [ ] T073 [US4] `packages/server/src/needs.ts` and the front door's navigation: only an approval or a review somebody asked for is *waiting on you* (FR-055).
+- [X] T069 [US4] Tests, then `packages/cli/src/concept-routes.ts` and `packages/server/src/http.ts`: the routes of the contract, named commands only, the secret, the digest check with both texts, and the content policy (FR-052, FR-053; depends on T068).
+- [X] T070 [US4] Tests, then `packages/durable/src/concept/trace.ts`: from an idea to rows, features and code, and back (FR-054).
+- [X] T071 [US4] `packages/web/public/s21-concepts.html`, `.js` and `.css`: set, session and draft, page and versions, approval, PRD and coverage, differences. Text is set, never inserted as markup (R16, FR-050, FR-051; depends on T060, T069, T070).
+- [X] T072 [US4] Pictures on the screen from the scene, each with its sentence and source (depends on T063, T071).
+- [X] T073 [US4] `packages/server/src/needs.ts` and the front door's navigation: only an approval or a review somebody asked for is *waiting on you* (FR-055).
 - [ ] T074 [US4] Update `packages/web/tests/frontend-pages.test.ts` for the 21st screen. Ask the user before adding a well-known accessibility checker, because it is a download (R19).
 - [ ] T075 [US4] Tests in an installed Chrome: names and roles, focus, keyboard, contrast; every request of a page with harmful pictures is counted (FR-057, SC-009, SC-010; depends on T072).
 

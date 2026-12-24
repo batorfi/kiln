@@ -85,7 +85,7 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
  * following it (from any of the 21 screens' own nav-rail "Factories" link) always lands on the one, real, live
  * Workshop overview `/` already serves. The file on disk is untouched; opened any other way it still renders
  * its own full, real mock content exactly as r57 left it. */
-function staticFileRoutes(): Route[] {
+export function staticFileRoutes(): Route[] {
   const routes = [...staticRoutesForDir(PUBLIC_DIR, "/", new Set(["index.html"])), ...staticRoutesForDir(join(PUBLIC_DIR, "data"), "/data/")].filter((r) => r.path !== "/s1-workshop-overview.html");
   routes.push({ path: "/s1-workshop-overview.html", handle: (_req, res) => { res.writeHead(302, { location: "/" }).end(); } });
   return routes;
