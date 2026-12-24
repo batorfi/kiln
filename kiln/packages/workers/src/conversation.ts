@@ -823,10 +823,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     return reply;
   }
 
-  /** Runs a call to a declared tool. An undeclared one ends the step — except in a private session (r34), which can only read: there "read_source" is taken as `read-source`, and any other
+  /** Runs a call to a declared tool. "read_file" is taken as `read-file` in every step: it can only reach a tool the role has. An undeclared one ends the step — except in a private session (r34), which can only read: there any other
    * name goes back to the model as an error, because small models misspell names and nothing it calls can do harm. The round limit still ends a model that never gets it right. */
   async function resolveCall(decls: ReturnType<typeof toolsFor>, call: { id: string; name: string; arguments: Record<string, unknown> }, input: TurnInput, round: number) {
-    const spelled = input.sources ? call.name.toLowerCase().replaceAll("_", "-") : call.name;
+    const spelled = call.name.toLowerCase().replaceAll("_", "-");
     const decl = decls.find((d) => d.name === call.name) ?? decls.find((d) => d.name === spelled);
     if (decl) return executeOrPause(decl, { ...call, name: decl.name }, input, round);
     if (!input.sources) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);

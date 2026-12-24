@@ -9,6 +9,9 @@
    "minLength": 1,
    "type": "string"
   },
+  "reason": {
+   "type": "string"
+  },
   "unit": {
    "type": "integer"
   }

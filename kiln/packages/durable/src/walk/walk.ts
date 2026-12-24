@@ -229,7 +229,18 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   if (unitId !== undefined) {
     const [o] = await run.outcomes([unitId]);
     if (o.status !== "completed") {
-      await run.commit(() => ({ status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}` } }));
+      const why = o.status === "failed" ? o.message : (o.reason ?? "");
+      await run.commit(async (tx) => {
+        // the walk ends here and no gate opens, so the record has to say it: without this event a person waits for a gate that never comes (an aborted unit has written its own)
+        if (o.status === "failed") {
+          const label = ((await tx.task(unitId))?.input as { label?: string } | undefined)?.label ?? `step:${w.cursor}`;
+          await appendUnitEvent(tx, s, "unit.failed", { unit: unitId, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${unitId}`, correlation: `run:${task.input.feature}`, reason: why });
+        }
+        const wd = await walkDoc(tx, task.input.feature);
+        Object.assign(wd, { status: "failed", openGateId: null });
+        return { status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}${why ? `: ${why}` : ""}` } };
+      });
+      s.watch.notify(task.input.feature);
       return;
     }
     // r21 (GATE-4, research.md R1): a real judge unit's own structured verdict, captured the moment it settles —

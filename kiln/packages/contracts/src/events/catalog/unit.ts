@@ -3,6 +3,8 @@ import { contentPair, entry, int, intOrNull, nonEmpty, obj, str, type CatalogEnt
 import type { Event, Ctx } from "../types.ts";
 
 const unit = obj({ unit: int, label: str, owner: nonEmpty });
+// A step that failed, and why. No event of this type was ever written before the reason was added, so version 1 could take it. Records of the first shape would still read: the reason is optional.
+const unitFailed = obj({ unit: int, label: str, owner: nonEmpty, reason: str }, ["unit", "label", "owner"]);
 
 // r21 (HITL-1, data-model.md §3, contracts/steering.md): the steering message's own text is never embedded
 // directly in the event — a ref+digest pair, the SAME convention a corrective move's `note` already uses.
@@ -32,7 +34,8 @@ const unitStarted: CatalogEntry = {
 };
 
 export const unitEntries: CatalogEntry[] = [
-  ...["unit.queued", "unit.settled", "unit.failed", "unit.aborted"].map((t) => entry(t, unit, t !== "unit.failed")), // unit.failed is catalogued, not emitted: the library writes a failed unit's end, outside any commit of ours
+  ...["unit.queued", "unit.settled", "unit.aborted"].map((t) => entry(t, unit)),
+  entry("unit.failed", unitFailed), // written by the walk when it sees the step's end: the library ends a failed unit itself, outside any commit of ours
   unitStarted,
   entry("unit.steered", unitSteered),
 ];

@@ -4,7 +4,7 @@ import type { Tx } from "../store.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
 import type { FeatureMoveRecord, GateId, JudgeFinding, Key } from "../types.ts";
 
-export type WalkStatus = "admitting" | "active" | "left-lane" | "not-admitted" | "done";
+export type WalkStatus = "admitting" | "active" | "left-lane" | "not-admitted" | "done" | /** a step failed: the walk is over and no gate opens */ "failed";
 export interface WalkDoc {
   feature?: string;
   status?: WalkStatus;
@@ -32,6 +32,8 @@ export interface WalkDoc {
 }
 export const WALK_SEED = (feature: string): WalkDoc => ({ feature, status: "admitting", openGateId: null, moves: {}, pending: null });
 export const ENDED: readonly WalkStatus[] = ["left-lane", "not-admitted", "done"];
+/** Nothing more comes from this walk. A failed one is not in `ENDED`, so it is never archived by itself: a person still has to look at it. */
+export const OVER: readonly WalkStatus[] = [...ENDED, "failed"];
 
 /** The walk document inside a commit, created from its seed if the feature has none. */
 export const walkDoc = (tx: Tx, feature: string): Promise<WalkDoc> => tx.doc<WalkDoc>("kiln.walk", feature, WALK_SEED(feature));

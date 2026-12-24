@@ -898,7 +898,7 @@ test("a work role's configured fallback fires once on primary failure, retries a
 
 // ── r34: found with a real local model, which called "read_source" ──
 
-test("in a private session a misspelled tool name is understood or handed back; any other step still ends on it", () =>
+test("a tool spelled with an underscore is understood in every step; an unknown name is handed back in a private session and ends any other step", () =>
   withWorkspace(async (workspace) => {
     loadConfigRoster(fileURLToPath(new URL("../../../../kiln.config", import.meta.url)), v2.roster); // the fixture has no researcher
     const asked: string[] = [];
@@ -910,7 +910,11 @@ test("in a private session a misspelled tool name is understood or handed back; 
     assert.equal(unknown.isError, true);
     assert.match(unknown.result, /no tool "run_command".*read-source/);
     assert.deepEqual(asked, ["read-source"], "an unknown name runs nothing");
-    await assert.rejects(turn("read_source", {}), { name: "UnknownToolCallError" });
+    await assert.rejects(turn("run_command", {}), { name: "UnknownToolCallError" });
+    const worker = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply("read_file", { path: "a.txt" }) });
+    assert.equal(last(await worker.runTurn(baseInput({ role: "worker" }, workspace))).name, "read-file");
+    const judge = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply("write_file", { path: "a.txt", content: "x" }) });
+    await assert.rejects(judge.runTurn(baseInput({ role: "verifier" }, workspace)), { name: "UnknownToolCallError" }, "the spelling never gives a role a tool it does not have");
   }));
 
 // r59 T003 (R9): a rule that names roles is for those roles only.

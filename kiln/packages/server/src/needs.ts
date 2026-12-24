@@ -105,6 +105,11 @@ export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: rea
           });
         }
       }
+      for (const { feature, steps } of model.features.values()) {
+        const last = steps.at(-1); // a feature does one step at a time: one that failed ended the walk, unless another started after it
+        if (last?.status !== "failed") continue;
+        items.push({ section: "waiting-on-you", headline: `${feature} has stopped: the step ${last.label} failed${last.reason ? ` (${last.reason})` : ""}`, blocks: feature, stakes: 2, blockingOthers: false, waitingSince: last.failedAt ?? 0 });
+      }
       items.push(...feedSuggestionsOf(hostDir));
       items.push(...modelHealthSignalsOf(hostDir, pauseRules));
       return items;
