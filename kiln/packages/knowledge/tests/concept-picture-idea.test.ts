@@ -76,3 +76,12 @@ test("an approved page keeps its picture, and a change to the source is a change
   const concepts = await readConcepts(p.writer.snapshot), [one, two] = [1, 2].map((version) => pagesOf([{ id: "capture", version }], concepts)[0]);
   assert.equal(await makeConceptsPort(p.vault).compare(one, two), "1 idea changed");
 }));
+test("T066: what is handed on says first that a mock-up is only an illustration, and that it was added is recorded without a word of it", () => withVault(async (p) => {
+  const mock = pictureText("kiln-mockup", "screen: Save\n  button: Go", "One button.");
+  await approve(p, draft("capture", `${PAGE.trimEnd()}\n`.replace("Then a person looks at it.", mock)));
+  const concepts = await readConcepts(p.writer.snapshot), pages = pagesOf([{ id: "capture", version: 1 }], concepts);
+  const { text } = await makeConceptsPort(p.vault).background({ pages, requirements: [] }, 10_000);
+  assert.match(text, /\(Illustrative mock-up, not an approved design: One button\. It shows: screen: Save; button: Go\)/);
+  assert.match(text, /\(Picture: A note is captured first and synchronised later\. It shows: Capture → Sync\)/);
+  assert.doesNotMatch(text, /```/);
+}));

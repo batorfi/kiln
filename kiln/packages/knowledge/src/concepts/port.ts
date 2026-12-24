@@ -3,7 +3,7 @@
 import type { ConceptsApi, ConceptText, PinnedPage } from "#durable/types.ts";
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
-import { parseBlocks, sameWords, withoutIds } from "./blocks.ts";
+import { parseBlocks, picturesInWords, sameWords, withoutIds } from "./blocks.ts";
 import { sentenceOf, VIEW_WORDS } from "./links.ts";
 import { contentDigest, parsePage, type ConceptPage } from "./page.ts";
 import { requirementBlocks, readRequirements } from "./prd.ts";
@@ -36,7 +36,7 @@ export const makeConceptsPort = (vault: string, changed?: (page: ConceptPage) =>
     for (const p of want.pages) {
       const r = await readVersion(vault, p);
       if (typeof r === "string") { leftOut.push(`${p.id} (${r})`); continue; }
-      const body = p.part === "prd" ? requirementsOf(r, want.requirements) : withoutIds(r.page.body);
+      const body = p.part === "prd" ? requirementsOf(r, want.requirements) : withoutIds(picturesInWords(r.page.body));
       if (body === "") continue; // a PRD in which this feature serves nothing
       if (take(`${headOf(p)}\n\n${body}`)) continue;
       // in short: the page's own sentence; a PRD has no shorter form that would be true

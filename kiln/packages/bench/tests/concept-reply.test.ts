@@ -85,3 +85,30 @@ test("r59 T061: a list in one proposal becomes a suggestion for each item, as a 
   assert.equal(texts("- One goal [[vision]].\n- Another goal [[vision]].").length, 2);
   assert.equal(texts("An inspector records a defect\nand goes on.").length, 1);
 });
+
+test("r60: a picture is a suggestion like any other, in whatever way a model writes it", () => withDraft(TEXT, async (d) => {
+  d.read();
+  const source = 'flowchart TB\n  a["Capture"] --> b["Sync"]', page = "```mermaid\n" + source + "\n```\n**Picture:** First one, then the other.";
+  const c = () => { const o = d.read(); return { text: o.text, ideas: o.ideas, open: [], names: [] }; };
+  const of = (...proposals: object[]) => parseReply(JSON.stringify({ say: "x", proposals }), c())!;
+  for (const p of [{ op: "picture", kind: "system", source, sentence: "First one, then the other." }, { op: "picture", source: "```mermaid\n" + source + "\n```", sentence: "First one, then the other. ^i9" }, { op: "add", text: page }]) {
+    const { suggestions: [s], detail } = of({ section: "How it works", ...p });
+    assert.deepEqual([s.op, s.section, s.text, detail.notes], ["add", "How it works", page, undefined]);
+  }
+  const bad = of({ op: "picture", source: "flowchart TB\n  a --> b\n  click a x", sentence: "x" }, { op: "picture", kind: "flow" });
+  assert.match(bad.detail.notes!.join("\n"), /cannot be drawn yet\. Line 3 of the source: a box cannot be clicked[\s\S]*without a source was left out/);
+  assert.equal(bad.suggestions.length, 1);
+  // accepted, then changed by its id, then left alone by a write-up
+  const s = d.a.store.addConceptSuggestions(d.id, [{ ...of({ op: "picture", source, sentence: "First one, then the other.", section: "How it works" }).suggestions[0], sessionId: null as never }]);
+  const { accept } = await import("#bench/concept/suggestions.ts");
+  const at = accept(d.a, d.id, s).draft, id = at.ideas.findLast((i) => !i.removed)!.id;
+  assert.match(at.text, new RegExp(`\\*\\*Picture:\\*\\* First one, then the other\\. \\^${id}\\n`));
+  const again = of({ op: "picture", idea: id, source: source.replace("-->", "-.->") }, { op: "change", idea: id, text: "Both at once." }, { op: "compose", section: "How it works", paragraphs: [{ text: "Prose.", ideas: [id] }] });
+  assert.deepEqual(again.suggestions.map((x) => [x.op, x.ideaId, x.text.includes("-.->"), Object.keys(x.basis)]), [["change", id, true, [id]], ["change", id, false, [id]], ["compose", null, false, []]]);
+  assert.match(again.suggestions[1].text, /^```mermaid[\s\S]*\*\*Picture:\*\* Both at once\.$/);
+}));
+test("r60: how a picture is written is told only when one is spoken of", () => withDraft(TEXT, async (d) => {
+  const brief = async (text: string) => (await conceptHandler(deps(d)).prepare(say(d, text), NONE)).brief;
+  assert.doesNotMatch(await brief("Inspectors never wait."), /sequenceDiagram/);
+  assert.match(await brief("Can you draw how the parts fit together?"), /sequenceDiagram[\s\S]*Nothing else can be drawn/);
+}));

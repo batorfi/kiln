@@ -1,12 +1,13 @@
 // r59 T019 (FR-009, FR-019, FR-024, research.md R19): from ideas to prose — one section at a time, because small models have little room, and the opening last, when there is something to open.
-import { IN_ONE_SENTENCE, OPEN_QUESTIONS, parseBlocks, SOURCES } from "#knowledge/concepts/blocks.ts";
+import { inWords, IN_ONE_SENTENCE, OPEN_QUESTIONS, parseBlocks, SOURCES } from "#knowledge/concepts/blocks.ts";
 import { sectionsOf } from "#knowledge/concepts/outline.ts";
 import { originText } from "#knowledge/concepts/page.ts";
 import type { OpenDraft } from "./draft.ts";
 import type { Idea } from "./ideas.ts";
 
 export interface WriteUpTurn { task: "write-up"; /** The section; "" is the opening. */ section: string }
-const live = (o: OpenDraft): Idea[] => o.ideas.filter((i) => !i.removed);
+/** r60: a picture stays where it is; only its sentence is told, among the rest. */
+const live = (o: OpenDraft): Idea[] => { const pictures = new Set(parseBlocks(o.text).blocks.filter((b) => b.picture).map((b) => b.id)); return o.ideas.filter((i) => !i.removed && !pictures.has(i.id)); };
 
 /** What to write, in this order. One section when it is named. */
 export function sectionsToWrite(o: OpenDraft, named?: string): WriteUpTurn[] {
@@ -33,10 +34,10 @@ export function writeUpTask(o: OpenDraft, turn: WriteUpTurn, room: number, said:
   const others = [...Map.groupBy(parseBlocks(o.text).blocks.filter((b) => b.section !== turn.section && ![OPEN_QUESTIONS, SOURCES].includes(b.section)), (b) => b.section)];
   const outline = { sections: sectionsOf([o.draft.part, ...o.draft.also]).map((x) => x.name) };
   const arrange = turn.section === "" && others.length === 0 && mine.length > 2;
-  const whole = turn.section === "" || others.reduce((n, [, bs]) => n + bs.reduce((m, b) => m + b.text.length, 0), 0) < room / 2; // what is said elsewhere can only be left out by a model that sees it
+  const whole = turn.section === "" || others.reduce((n, [, bs]) => n + bs.reduce((m, b) => m + inWords(b).length, 0), 0) < room / 2; // what is said elsewhere can only be left out by a model that sees it
   // a section just written up, though not accepted yet, is what the page will say: without it, each section of one run would tell the same story again
   const proposed = new Map(o.suggestions.filter((s) => s.op === "compose" && (s.section ?? "") !== turn.section).map((s) => [(s.section ?? "").toLowerCase(), s.paragraphs.map((p) => `${p.text}${p.ideas.length > 0 ? ` (carries ${p.ideas.join(", ")})` : ""}`).join(" / ")]));
-  const rest = others.map(([name, bs]) => `${name || "The opening"}: ${proposed.get(name.toLowerCase()) ?? bs.map((b) => `${b.id ?? ""} ${whole ? b.text.replace(/\s+/g, " ") : firstSentence(b.text)}`.trim()).join(" / ")}`).join("\n").slice(0, Math.max(400, Math.floor(room / 2)));
+  const rest = others.map(([name, bs]) => `${name || "The opening"}: ${proposed.get(name.toLowerCase()) ?? bs.map((b) => `${b.id ?? ""} ${whole ? inWords(b).replace(/\s+/g, " ") : firstSentence(inWords(b))}`.trim()).join(" / ")}`).join("\n").slice(0, Math.max(400, Math.floor(room / 2)));
   // sections that do not exist yet, for ideas that stand before the first heading and are not the opening's
   const missing = arrange || turn.section !== "" ? [] : outline.sections.filter((s) => s !== "How it connects" && !others.some(([name]) => name.toLowerCase() === s.toLowerCase()));
   const words = said.length > 0 ? [...said].reverse().join("\n").slice(0, Math.floor(room / 6)) : "";

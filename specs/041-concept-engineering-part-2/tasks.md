@@ -143,8 +143,8 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T062 [P] [US5] Tests, then `packages/knowledge/src/concepts/picture/source.ts`: the named part of Mermaid and the two outlines; everything else is refused with its line; harmful sources (FR-044, SC-010).
 - [X] T063 [US5] Tests, then `packages/knowledge/src/concepts/picture/scene.ts`: boxes, lines and text with positions; the same source gives the same scene; no overlapping text (R17; depends on T062).
 - [X] T064 [US5] Tests, then `blocks.ts` and `checks.ts` in `packages/knowledge/src/concepts/`: a source with its sentence is one idea; the three checks; other code blocks stay as they are (FR-041, FR-042; depends on T062).
-- [ ] T065 [US5] `packages/bench/src/concept/reply.ts` and `suggestions.ts`, and the concept-maker's role: propose a picture; it enters only by an accept; no image model is offered; `concept.visual-added` (FR-040, FR-046; depends on T064).
-- [ ] T066 [US5] `packages/durable/src/walk/full-brief.ts` with tests: mock-ups say *illustrative* everywhere and never count as a design (FR-043; depends on T064).
+- [X] T065 [US5] `packages/bench/src/concept/reply.ts` and `suggestions.ts`, and the concept-maker's role: propose a picture; it enters only by an accept; no image model is offered; `concept.visual-added` (FR-040, FR-046; depends on T064).
+- [X] T066 [US5] `packages/durable/src/walk/full-brief.ts` with tests: mock-ups say *illustrative* everywhere and never count as a design (FR-043; depends on T064).
 - [ ] T067 [US5] **With a real local model**: one picture of each kind; open the approved page in an ordinary editor (FR-045; depends on T065).
 
 ## Phase 9: User Story 4 — Work on concepts in the browser (P2)
@@ -152,7 +152,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 **Goal**: Everything `kiln concept` does, on a screen, with the same checks.
 **Independent test**: quickstart stage 2, parts 2, 3 and 6.
 
-- [ ] T068 [US4] Move the logic of `packages/cli/src/concept-commands.ts` to `concept-service.ts`. The commands' tests stay unchanged and pass before anything else is built on it (R15).
+- [X] T068 [US4] Move the logic of `packages/cli/src/concept-commands.ts` to `concept-service.ts`. The commands' tests stay unchanged and pass before anything else is built on it (R15).
 - [ ] T069 [US4] Tests, then `packages/cli/src/concept-routes.ts` and `packages/server/src/http.ts`: the routes of the contract, named commands only, the secret, the digest check with both texts, and the content policy (FR-052, FR-053; depends on T068).
 - [ ] T070 [US4] Tests, then `packages/durable/src/concept/trace.ts`: from an idea to rows, features and code, and back (FR-054).
 - [ ] T071 [US4] `packages/web/public/s21-concepts.html`, `.js` and `.css`: set, session and draft, page and versions, approval, PRD and coverage, differences. Text is set, never inserted as markup (R16, FR-050, FR-051; depends on T060, T069, T070).

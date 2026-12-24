@@ -1,6 +1,7 @@
 // r59 T018 (contracts/concept.md, FR-012, FR-013, FR-021, FR-022, research.md R2): the concept-maker's reply, read by KILN. Whatever it holds, all that can come of it is something to read and open
 // suggestions. It cannot say whose an idea is: a claimed origin, author or source is not even looked at.
-import { sameWords } from "#knowledge/concepts/blocks.ts";
+import { parseBlocks, pictureText, sameWords, type PictureBlock } from "#knowledge/concepts/blocks.ts";
+import { readPicture, type Fence } from "#knowledge/concepts/picture/source.ts";
 import { inert } from "../citations.ts";
 import type { ConceptMessage, ConceptSuggestion } from "../store.ts";
 import { basisOf } from "./draft.ts";
@@ -43,6 +44,18 @@ function itemsOf(v: unknown): string[] | null {
 }
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === "string" ? (/i\d+/.exec(x)?.[0] ?? []) : []));
 
+const KINDS: Record<string, Fence> = { system: "mermaid", flow: "mermaid", mockup: "kiln-mockup", "mock-up": "kiln-mockup", infographic: "kiln-infographic" };
+/** r60 (FR-040): the picture a proposal holds: in the form that was asked for, or, as small models write it, a fence in the text. Null: it holds none. */
+function pictureIn(p: Record<string, unknown>, names: Set<string>, old?: PictureBlock): string | null {
+  const inText = typeof p.text === "string" && p.text.includes("```") ? parseBlocks(p.text).blocks.find((b) => b.picture)?.picture : undefined;
+  const kind = typeof p.kind === "string" ? KINDS[p.kind.toLowerCase()] : undefined;
+  if (p.op !== "picture" && !inText && !(old && (p.op === "change"))) return null;
+  // a fence around the source, or in it, would end the picture early
+  const source = typeof p.source === "string" ? p.source.replace(/\r\n/g, "\n").split("\n").filter((l) => !/^\s*(?:```|~~~)/.test(l)).join("\n").replace(/^\n+|\s+$/g, "").slice(0, 8000) : (inText?.source ?? old?.source ?? "");
+  const sentence = asBlock(p.sentence ?? inText?.sentence ?? (inText ? "" : p.text), names).replace(/^\*\*Picture[^*]*\*\*\s*/i, "") || (old?.sentence ?? "");
+  const fence = inText?.fence ?? (/^\s*(?:flowchart|graph|sequenceDiagram)\b/.test(source) ? "mermaid" : /^\s*screen:/.test(source) ? "kiln-mockup" : /^\s*title:/.test(source) ? "kiln-infographic" : (old?.fence ?? kind));
+  return source === "" || !fence ? "" : pictureText(fence, source, sentence);
+}
 /** Null: it was not in the agreed form. */
 export function parseReply(answer: string, c: ReplyContext): Reply | null {
   let r: Record<string, unknown> | null;
@@ -53,18 +66,27 @@ export function parseReply(answer: string, c: ReplyContext): Reply | null {
   if (say === "" && proposals.length === 0) return null;
   const names = new Set(c.names);
   const live = c.ideas.filter((i) => !i.removed);
+  const pictures = new Map(parseBlocks(c.text).blocks.flatMap((b) => (b.picture && b.id ? [[b.id, b.picture] as const] : [])));
   const notes: string[] = [];
   const suggestions: NewSuggestion[] = [];
   const claimed = new Set<string>();
   for (const raw of proposals.slice(0, MANY)) {
     const p = object(raw);
     if (!p) continue;
-    const op = p.op;
+    const changed = p.op === "change" || p.op === "picture" ? pictures.get(ids(p.idea)[0]) : undefined;
+    const picture = pictureIn(p, names, changed);
+    if (picture === "") { notes.push("a picture without a source was left out"); continue; }
+    if (picture !== null) {
+      const x = parseBlocks(picture).blocks[0].picture!, read = readPicture(x.fence, x.source);
+      if ("fault" in read) notes.push(`its picture cannot be drawn yet. Line ${read.fault.line} of the source: ${read.fault.text}`);
+      if (!x.sentence) notes.push("its picture has no sentence that says the same: a page with it cannot be approved");
+    }
+    const op = p.op === "picture" ? (changed ? "change" : "add") : p.op;
     const section = line(c.writing && op === "compose" ? c.writing : p.section, 80).replace(/^#+\s*/, "");
     const base = { section: /^(the )?(opening|beginning|introduction)$/i.test(section) ? "" : section, ideaId: null, text: "", paragraphs: [], reason: line(p.reason), assumption: p.assumption === true, basis: {}, citations: [] };
     let s: NewSuggestion | undefined;
     if (op === "add") {
-      const text = asBlock(p.text, names);
+      const text = picture ?? asBlock(p.text, names);
       if (text === "") continue;
       if (live.some((i) => sameWords(i.text) === sameWords(text))) continue; // the draft says so already
       s = { ...base, op, text };
@@ -72,7 +94,7 @@ export function parseReply(answer: string, c: ReplyContext): Reply | null {
       const id = ids(p.idea)[0];
       const idea = live.find((i) => i.id === id);
       if (!idea) { notes.push(`a suggestion about ${id ?? "an idea it did not name"} was left out: there is no such idea in the draft`); continue; }
-      const text = op === "change" ? asBlock(p.text, names) : "";
+      const text = op === "change" ? (picture ?? asBlock(p.text, names)) : "";
       if (op === "change" && (text === "" || text === idea.text)) continue;
       s = { ...base, op, section: null, ideaId: idea.id, text, basis: basisOf(live, [idea.id]) };
     } else if (op === "compose") {
@@ -91,7 +113,7 @@ export function parseReply(answer: string, c: ReplyContext): Reply | null {
       if (unknown.length > 0) notes.push(`it named ideas that are not in the draft: ${[...new Set(unknown)].join(", ")}`);
       // it takes the place of the ideas it carries that stand in the section it writes; one is replaced once
       const from = (c.writing ?? base.section).toLowerCase();
-      const replaces = [...new Set(paragraphs.flatMap((x) => x.ideas))].filter((id) => !claimed.has(id) && live.find((i) => i.id === id)!.section.toLowerCase() === from);
+      const replaces = [...new Set(paragraphs.flatMap((x) => x.ideas))].filter((id) => !claimed.has(id) && !pictures.has(id) && live.find((i) => i.id === id)!.section.toLowerCase() === from);
       for (const id of replaces) claimed.add(id);
       s = { ...base, op, paragraphs, basis: basisOf(live, replaces) };
     }

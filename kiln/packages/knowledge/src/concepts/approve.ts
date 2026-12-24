@@ -1,5 +1,6 @@
 // r59 T021 (FR-003, FR-008, FR-016, FR-030–FR-034, research.md R5, R20): what a person does to the concept set — share a draft, approve a version, hand a concept on. The page, its line in the index and
 // the map are one commit; then the record and its events are one transaction. Both are named after the version and the text, so doing it again after a kill finishes the same version.
+import { kindOf } from "./picture/source.ts";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -150,10 +151,13 @@ export async function approveConcept(d: SetDeps, draft: Draft, who: Person, dige
 
   const conceptOf = (link: string | null): string | null => (link === null ? null : (review.set.find((p) => p.path.split("/").at(-1) === `${link}.md`)?.conceptId ?? null));
   const count = (kind: OriginKind): number => page.ideas.filter((i) => i.origins.some((o) => o.kind === kind)).length;
+  const had = new Set(parseBlocks(review.set.find((p) => p.conceptId === draft.conceptId && p.status === "approved")?.body ?? "").blocks.filter((b) => b.picture).map((b) => b.id));
+  const pictures = parseBlocks(draft.markdown).blocks.flatMap((b) => (b.picture && !had.has(b.id) ? [kindOf(b.picture.fence, b.picture.source)] : []));
   const key = `concept-approved:${draft.conceptId}:${version}:${review.digest}`;
   const out = await d.writer.record(key, {
     kind: "approve", conceptId: draft.conceptId, ...(page.view ? { view: page.view } : {}), ...(page.departsFrom ? { departsFrom: page.departsFrom } : {}), ...(page.experience ? { experience: page.experience } : {}), digest: review.digest, commit, openQuestions: openQuestions(parseBlocks(draft.markdown)).length, owner: page.owner, baseVersion: draft.baseVersion,
     ideas: { you: count("you"), research: count("research"), suggested: count("suggested"), imported: count("imported"), ...(page.view ? { readFromCode: count("code") } : {}) },
+    ...(pictures.length > 0 ? { pictures } : {}),
     ...(part === "brief" || draft.also?.includes("brief") ? { brief: { ...(part === "brief" ? {} : { sharedFrom: (await readConcept(readerOf(d), "brief"))?.version ?? 0 }), pagePath: path, origin: page.ideas.some((i) => i.wording.by === MAKER || i.wording.by === PLANNER) ? "drafted" as const : "written" as const, hasInterface: draft.interface! } } : {}),
     ...(part === "prd" ? { prd: { requirements: readRequirements(draft.markdown).map((r) => ({ id: r.id, priority: r.priority, conceptId: conceptOf(r.link) })), changed: review.requirements!.changed } } : {}),
   }, who.by);

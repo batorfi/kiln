@@ -1,6 +1,7 @@
 // r59 T007 (research.md R3): a concept's text as blocks — paragraphs, list items, requirements — each with a permanent id at its end (`^i7`), which a link can point at. Pure: text in, text out.
 // Headings, tables, code, the scope line, open questions and the page's last sentence are not key ideas and carry no id.
-import { FENCES, type Fence } from "./picture/source.ts";
+import { sayPicture } from "./picture/scene.ts";
+import { FENCES, readPicture, type Fence } from "./picture/source.ts";
 
 export interface Block {
   id: string | null;
@@ -80,6 +81,16 @@ export const parseBlocks = (markdown: string): Parsed => {
 export function writeIds(markdown: string, ids: Map<Block, string | null>): string {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   for (const [b, id] of ids) if (!b.picture || b.picture.sentence) lines[b.to] = lines[b.to].replace(ID, "").replace(/[ \t]+$/, "") + (id ? ` ^${id}` : ""); // without a sentence there is no line that could carry an id
+  return lines.join("\n");
+}
+/** For a model and a brief: each picture as its sentence and what it shows, with the mark of a mock-up first, so that no cut can lose it (FR-043). */
+export function picturesInWords(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  for (const b of parseBlocks(markdown).blocks.toReversed()) {
+    if (!b.picture) continue;
+    const { fence, source, sentence } = b.picture, read = readPicture(fence, source);
+    lines.splice(b.from, b.to - b.from + 1, `(${fence === "kiln-mockup" ? "Illustrative mock-up, not an approved design" : "Picture"}: ${sentence}${"picture" in read ? ` It shows: ${sayPicture(read.picture).map((l) => l.trim()).join("; ")}` : ""})`);
+  }
   return lines.join("\n");
 }
 /** What a person reads: no ids. */

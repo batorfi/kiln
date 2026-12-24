@@ -152,5 +152,7 @@ function readOutline(form: Outline["form"], lines: string[]): Outline {
   return { form, parts: root.parts };
 }
 
+/** What a person calls it (FR-040). */
+export const kindOf = (fence: Fence, source: string): "system" | "flow" | "mockup" | "infographic" => (fence === "kiln-mockup" ? "mockup" : fence === "kiln-infographic" ? "infographic" : /^\s*sequenceDiagram\b/m.test(source) ? "flow" : "system");
 /** The building blocks it names, as a person reads them. An outline names none. */
 export const namesIn = (p: Picture): string[] => [...new Set(p.form === "flow" ? p.nodes.filter((n) => n.shape !== "decision").map((n) => n.label) : p.form === "sequence" ? p.who.map((w) => w.label) : [])];
