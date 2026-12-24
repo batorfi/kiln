@@ -223,7 +223,16 @@ Built 2026-12-24, and simpler than planned: every change of a shared concept is 
 - [X] T099 [P] [US7] Tests, then `packages/bench/src/concept/reply.ts` or a file beside it: remarks with ids and a kind, at most ten; an unknown id is dropped and counted.
 - [X] T100 [US7] `packages/bench/src/store.ts` and `session-task.ts`: a concept session records the model that answered. An older database opens and keeps its data.
 - [X] T101 [US7] `packages/bench/src/concept/opinion.ts` and `kiln concept opinion` (R22; depends on T098 to T100).
-- [ ] T102 [US7] **With two real local models**: ten drafts with a planted contradiction and ten without. Record what was found and what was reported wrongly (depends on T101). With a cloud model only after the user's yes.
+- [X] T102 [US7] **With two real local models**: ten drafts with a planted contradiction and ten without. Record what was found and what was reported wrongly (depends on T101). With a cloud model only after the user's yes.
+
+Measured 2026-12-24 (T102), with KILN's own prompt, lane and checks and no cloud model: ten short drafts, each sound and with one planted contradiction, five of them against an approved page.
+
+| Model | Planted, found | Sound drafts with a doubtful contradiction | Remarks on ideas that do not exist | Seconds for one, median (longest) |
+|---|---|---|---|---|
+| `qwen3.8:27b-mlx` | 10 of 10 | 2 of 10 | 0 | 42 (63) |
+| `gemma4:31b-mlx` | 10 of 10 | 2 of 10 | 0 | 63 (124) |
+
+Both stumbled over the same two sound drafts: one can argue about "sent once" beside "tries again", and about names that leave an export before they have to be deleted. Both also took a hidden reporter for a hidden moderator, in one planted draft. The plants are plain and the drafts short, and the one who built this wrote them: subtler contradictions and long concepts were not measured. Whether the premises and missing parts they named are worth reading is a person's to judge.
 
 ## Phase 14: On the screen
 
