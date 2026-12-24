@@ -1,0 +1,70 @@
+# Contract: the Knowledge screen and `kiln wiki`
+
+● needs the factory running, because it uses a model.
+
+## Terminal
+
+```text
+kiln wiki search <words> [--vault factory|workshop|team] [--json]
+kiln wiki query <question> [--vault …] [--feature <id>] [--file-as <page>] [--yes]   ●
+kiln wiki questions [<question>]           # yours, with their answers
+kiln wiki file <question> --as <page> [--vault factory|workshop] [--feature <id>]
+kiln wiki stop <question>                  ●
+kiln wiki forget <question>
+```
+
+- `query` says before it sends which model answers and where it runs. It covers all knowledge bases unless `--vault` names one.
+- With a model that is not on this machine, a question from a terminal goes out after that line; nothing is asked. Restricted pages are never sent.
+- `query --file-as` shows the page and asks before it writes; `--yes` answers that, and is needed without a terminal.
+- `--feature` without `--file-as` is taken, and says that the brief will list the answer once it is filed.
+- `ingest`, `lint`, `findings`, `revert`, `propose` and `maturity` stay as they are.
+
+Exit codes: 0 done, also for *not found* and *unchecked*; 1 refused or failed; 2 wrong use.
+
+`query --json` keeps `answer`, `citedPages`, `filedAsPage` and `commit`, and gains `state`, `removed`, `heldBack`, `read`, `missing`, `model` and `where`.
+
+## Front door
+
+All need the page's secret. Reads are GET and never cause a model call.
+
+| Route | Answers |
+|---|---|
+| `/knowledge` | pages by kind, counts of flags, the keeper's model and where it runs, what the person may do |
+| `/knowledge/page?in=<base>&name=<page>` | one page |
+| `/knowledge/search?q=<words>&in=<base>` | hits, and the number of all |
+| `/knowledge/questions` | the person's own, newest first |
+| `/knowledge/question?id=<id>` | one, with its state and outcome |
+| `/knowledge/findings` | open findings |
+
+`POST /knowledge/act` takes `{ command, … }`:
+
+| Command | Takes | Effect |
+|---|---|---|
+| `ask` | `text`, `in[]` | starts a session, answers with its id at once |
+| `stop` | `id` | |
+| `forget` | `id` | |
+| `draft` | `id`, `in`, `name` | the page as it would be, and its digest; writes nothing |
+| `file` | `id`, `in`, `name`, `digest` | writes that page; 409 when it would now be another |
+| `settle` | `finding` | |
+
+Anything else is 400. A name that is not in the listing is 404. A person without the role gets 403, with who has it.
+
+The words of a search are in the address of a request to this machine. They are not logged and are not put into the browser's address line.
+
+The screen's own address is `s8-knowledge.html#<base>/<page>`.
+
+## The keeper's reply to a question
+
+```json
+{ "operation": "query", "answer": "…", "citedPages": ["factory:retry-policy"], "missing": "…" }
+```
+
+## Words on the screen
+
+| State | Words |
+|---|---|
+| not found | "The knowledge base does not answer this." and the pages that were read |
+| unchecked | "The model's reply was not in the form KILN can check. These are its words." |
+| citation removed | "KILN removed 1 citation: the page does not exist." |
+| held back | "2 restricted pages were not sent to <model>. The answer may be incomplete." |
+| no flag | nothing. Never "up to date" or "correct" |

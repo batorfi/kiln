@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Three questions are open for the reviewer, each with a suggested answer that the text already follows.
+- Three questions were answered on 2026-12-24, as suggested.
 - `kiln wiki` is named because the PRD and the row name it.
-- The plan must first confirm by trying it that a restricted page can reach a cloud keeper today (fault 4).
+- Fault 4 (a restricted page can reach a cloud keeper) was confirmed by trying it on 2026-12-24.
 - SC-011 needs a live model and a person.

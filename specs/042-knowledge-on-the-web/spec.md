@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft, for review
+**Status**: Draft; the three questions are answered
 
 **Input**: Roadmap row r56 — "Knowledge on the web — the Knowledge screen in the browser (S8): search, read and ask the factory wiki and the workshop wiki". PRD requirements WEB-3 (Should) and KNOW-1 to KNOW-6 (read). Proven when the Knowledge screen answers a question with citations and an honest "restricted" or "drifted" flag, and the vault, not the browser, stays the source of truth. Charter: screen S8 and journey J10. Depends on r24, which is done. The release r32 depends on this row.
 
@@ -19,15 +19,15 @@ Four faults in asking were found by reading the code for this specification. A s
 1. An answer names the pages it rests on, and nobody checks that those pages exist.
 2. An answer in plain words, without the form KILN asks for, ends as an error, and the text is lost. Seen in r60.
 3. A question and the names of its pages go into the factory's record, where everybody who may read the record sees them.
-4. No check was found that keeps a restricted page from a keeper whose model runs in the cloud. This was read, not tried: the plan has to confirm it first.
+4. Nothing keeps a restricted page from a keeper whose model runs in the cloud. Tried and confirmed on 2026-12-24 with a played connection (research R1). It is repaired first, on its own.
 
-## Questions for the reviewer
+## Clarifications
 
-The text below is written to the suggested answers. Another answer changes the requirements named.
+### Session 2026-12-24
 
-1. **May a person file an answer and settle a finding on the screen?** The row says "read-only". The charter's journey J10 has both steps, and the terminal can do both. *Suggested: yes, these two and nothing else* (FR-030 to FR-035).
-2. **Who sees a question that was asked?** *Suggested: only the person who asked, until they file the answer*, as in an explore space (r43). The record then says that a question was asked, not which. This also changes `kiln wiki query` (FR-025).
-3. **Whose knowledge does the screen cover?** *Suggested: the factory's, the workshop's and the team's where there is one, together, each hit marked with where it is from.* An explore space's knowledge would not be covered (FR-003).
+- Q: May a person file an answer and settle a finding on the screen? → A: Yes, these two and nothing else (FR-030 to FR-035).
+- Q: Who sees a question that was asked? → A: Only the person who asked, until they file the answer. This holds for `kiln wiki query` too (FR-025).
+- Q: Whose knowledge does the screen cover? → A: The factory's, the workshop's and the team's together, each page marked with where it is from (FR-003).
 
 ## User Scenarios & Testing *(mandatory)*
 
