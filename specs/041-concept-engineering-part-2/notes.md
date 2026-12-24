@@ -189,3 +189,21 @@ Known, and left:
 - Five older readers of a model's answer (`bench` promote, tend, citations and concept reply, `explore/claims.ts`) and the one for the roadmap take everything from the first brace to the last. A model that thinks aloud first gets asked again or its answer is lost. Nothing wrong gets in. Not changed here.
 
 Scope (FR-090 to FR-093): no as-is specification, tour or readiness report, no spike or candidate list, no new gate, judge or move, nothing published to a repository.
+
+## T055: the whole suite, the slow files, and setup with a cloud model
+
+- **Whole suite, compared by name with T001:** no new failure. `npm run check` has its one known failure, `agent.try-run`.
+- **`setup/models`, `model-commands`, `knowledge-ingest`:** all pass.
+- **`init-commands`:** one test comes and goes, *US5 … experience charter and design system*. gemma4:12b sometimes needs more than the 180 seconds a planner has. It is not r60: the planner's request is the same, byte for byte, on the untouched branch, where one run passed in 141 seconds. Five runs with r60 on 2026-12-24: three passed (120, 167 and 209 seconds for the whole test), two failed; the error, read in one of them, was that limit. *Binds a judge*, a failure of the baseline, also comes and goes.
+- **`walk/real-worker-walk`:** never loaded a configuration, so it could not run, before r60 either. Repaired. With DeepSeek V4.1 Flash it goes through ten gates to Merge in 142 seconds. Not run to the end with a local model.
+
+Since 2026-12-24 the tests that do real work use DeepSeek when the machine has the key. `init-cloud.test.ts` runs a whole `kiln init` that way, in about 40 seconds. Tests of Ollama and of the plain, local `kiln init` stay local.
+
+Found by it, and repaired. None of it comes from r60:
+
+| Found | Now |
+|---|---|
+| **After `kiln init` for a repository with a README, the knowledge base could stay empty.** The roadmap step and the worker that reads the first sources need the same store; the worker came second and ended without a word. Local models too. | The second waits. The worker writes `knowledge-ingest.log` in the factory's folder. |
+| `kiln init` bound a cloud judge but gave the factory no permission for it, so KILN refused the configuration it had just written. | Permission is written when the person adds `--profile remote-capable`. Without it setup stops before there is a factory and says what would leave the machine. |
+
+Known, and left: a cloud model that the installed `pi-ai` does not list gets no price from `kiln init`, so a budget cannot count it until somebody adds `cost` to its entry in `models.yaml`.

@@ -122,7 +122,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [x] T052 Run quickstart stage 1 by hand, in a scratch home, as a person would. Record what happened.
 - [x] T053 Security review of stage 1: text in the store and events, code leaving the machine, instructions inside code or pages, paths, protected pages. Check too that nothing outside the row's scope was built (FR-090 to FR-093). Findings and fixes in `notes.md`.
 - [x] T054 [P] `docs/concepts/concept-engineering.md`, `the-bench.md`, `code-exploration.md`, `brownfield.md`, and the command help: what stage 1 built, and its limits.
-- [ ] T055 `emitted: true` for each event with a commit site; whole suite compared by name with T001; `npm run check`. Every new failure is fixed or reported with its cause.
+- [x] T055 `emitted: true` for each event with a commit site; whole suite compared by name with T001; `npm run check`. Every new failure is fixed or reported with its cause.
 - [ ] T056 **Needs a person**: an engineer who knows an existing product marks each claim of its as-is set right or wrong (SC-014).
 - [ ] T057 **Needs the user's yes**: push the branch and open the pull request of stage 1.
 
