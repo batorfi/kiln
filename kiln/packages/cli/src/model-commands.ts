@@ -9,7 +9,7 @@
 import { readConfig } from "#record/config/read.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { createResidency } from "#lane/residency.ts";
-import { probePrivateModel, probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
+import { probePrivateModel, openRouterModelFor, probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { openAdminWriter } from "#durable/admin.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
@@ -67,8 +67,11 @@ export async function modelCheckCommand(args: string[]): Promise<number> {
         throw new ModelCheckError("model-provider-unsupported", `model "${id}"'s provider "${providerName}" has type "${String(provider.type)}" — a remote-pinned entry needs "anthropic" or "openrouter"`);
       }
       try {
-        capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: primary.modelId });
+        const window = model.capabilities?.contextWindow;
+        if (provider.type === "openrouter" && typeof window !== "number") throw new ModelCheckError("model-context-window-missing", `model "${id}" has no declared "capabilities.contextWindow"`);
+        capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: primary.modelId, ...(provider.type === "openrouter" ? { model: openRouterModelFor(primary.modelId, model, window as number) } : {}) });
       } catch (e) {
+        if (e instanceof ModelCheckError) throw e;
         if (e instanceof RemoteModelNotCataloguedError) throw new ModelCheckError("model-not-catalogued", e.message);
         throw new ModelCheckError("model-unreachable", `model "${id}" (provider "${providerName}") is unreachable: ${(e as Error).message}`);
       }

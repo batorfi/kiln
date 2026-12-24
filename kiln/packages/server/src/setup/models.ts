@@ -12,7 +12,7 @@ import type { HostLane } from "#lane/giving-way.ts";
 import { createResidency } from "#lane/residency.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { writeModelsFile, writeProviderFile, writeTiersFile, type ModelCapabilities, type ModelEntry } from "#record/config/read.ts";
-import { probePrivateModel, probeRemoteModel, RemoteModelNotCataloguedError } from "#workers/provider.ts";
+import { openRouterModelFor, probePrivateModel, probeRemoteModel, remoteProviderFor, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import type { MachineReport } from "./machine.ts";
 
 export class ModelStepError extends Error {
@@ -100,9 +100,15 @@ export interface CheckedModel {
   family: string;
   version: string;
   capabilities: ModelCapabilities;
+  /** Beyond this machine: what its entry says of every request, in the form `models.yaml` has for such a model. */
+  pinning?: Pick<ModelEntry, "providers" | "allowFallbacks" | "dataCollection" | "zdr" | "requireParameters">;
 }
 
 export interface ModelProviderRef {
+  /** OpenRouter: the hosts that may serve the model. */
+  hosts?: string[];
+  /** Only hosts that keep nothing. */
+  zdr?: boolean;
   name: string;
   type: string;
   endpoint?: string;
@@ -115,6 +121,7 @@ export interface ModelProviderRef {
  * reused rather than reimplemented so setup and `kiln check model` can never drift apart. */
 export async function checkModel(opts: { id: string; provider: ModelProviderRef; /** r43: the machine's other KILN processes, whose models stay loaded. */ host?: HostLane }): Promise<CheckedModel> {
   const { id, provider } = opts;
+  let pinning: CheckedModel["pinning"];
   let capabilities: Omit<ModelCapabilities, "checkedAt" | "checkedVersion">;
   if (provider.type === "ollama") {
     if (localityOf(id) === "remote") {
@@ -147,7 +154,11 @@ export async function checkModel(opts: { id: string; provider: ModelProviderRef;
     }
   } else if (provider.type === "anthropic" || provider.type === "openrouter") {
     try {
-      capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: id });
+      const hosts = (provider.hosts ?? []).map((h) => h.trim()).filter(Boolean);
+      if (provider.type === "openrouter" && hosts.length === 0) throw new Error("say which hosts may serve it, with --remote-hosts (for example: --remote-hosts anthropic); without that the router chooses who gets your text");
+      pinning = { providers: [{ name: provider.name, modelId: id, ...(hosts.length > 0 ? { only: hosts } : {}) }], allowFallbacks: false, dataCollection: "deny", zdr: provider.zdr === true, requireParameters: true };
+      const window = remoteProviderFor(provider.type).getModels().find((m) => m.id === id)?.contextWindow ?? 128_000; // a model newer than the library's list: a size that every current one has
+      capabilities = await probeRemoteModel({ providerType: provider.type, vendorModelId: id, ...(provider.type === "openrouter" ? { model: openRouterModelFor(id, pinning, window) } : {}) });
     } catch (e) {
       if (e instanceof RemoteModelNotCataloguedError) throw new ModelStepError("model-not-catalogued", e.message);
       throw new ModelStepError("model-unreachable", `model "${id}" (provider "${provider.name}") is unreachable: ${(e as Error).message}`);
@@ -156,7 +167,7 @@ export async function checkModel(opts: { id: string; provider: ModelProviderRef;
     throw new ModelStepError("model-provider-unsupported", `provider "${provider.name}" has unsupported type "${provider.type}"`);
   }
   const version = provider.type === "ollama" ? (installedModelDigest(id) ?? id) : id;
-  return { id, provider: provider.name, family: id.split(/[:@]/)[0] ?? id, version, capabilities: { ...capabilities, checkedAt: new Date().toISOString(), checkedVersion: version } };
+  return { id, provider: provider.name, family: id.split(/[:@]/)[0] ?? id, version, capabilities: { ...capabilities, checkedAt: new Date().toISOString(), checkedVersion: version }, ...(pinning ? { pinning } : {}) };
 }
 
 /** FR-022: a role needing tool calling and streaming refuses a model missing either, by name — the two
@@ -211,7 +222,7 @@ function ensureDefaultRoleFiles(configDir: string, bindings: Binding[]): void {
 /** FR-024: writes the resulting bindings through the SAME `models.yaml`/`tiers.yaml` shape `kiln check
  * config` already validates — never a parallel config-write mechanism. */
 export function writeModelBindings(configDir: string, checked: CheckedModel[], bindings: Binding[]): void {
-  const entries: ModelEntry[] = checked.map((m) => ({ id: m.id, provider: m.provider, family: m.family, version: m.version, tier: bindings.find((b) => b.modelId === m.id)?.tier, capabilities: m.capabilities }));
+  const entries: ModelEntry[] = checked.map((m) => ({ id: m.id, ...(m.pinning ?? { provider: m.provider }), family: m.family, version: m.version, tier: bindings.find((b) => b.modelId === m.id)?.tier, capabilities: m.capabilities }));
   writeModelsFile(configDir, entries);
   const tiers: Record<string, string> = {};
   for (const b of bindings) tiers[b.role] = b.tier;

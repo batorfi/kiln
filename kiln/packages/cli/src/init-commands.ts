@@ -170,7 +170,7 @@ async function runModelsStep(ctx: StepContext): Promise<Record<string, unknown>>
       dataHandling: { training: ctx.flags["remote-data-training"] === "true", retentionDays: Number(ctx.flags["remote-data-retention-days"] ?? "0"), region: ctx.flags["remote-data-region"] ?? "" },
     });
     try {
-      const checkedModel = await checkModel({ id: modelId, provider: { name: remoteName, type: remoteType } });
+      const checkedModel = await checkModel({ id: modelId, provider: { name: remoteName, type: remoteType, hosts: ctx.flags["remote-hosts"]?.split(","), zdr: ctx.flags["remote-zdr"] === "true" } });
       checkCapabilityForRole("judge", checkedModel.capabilities);
       checked.push(checkedModel);
       bindings.push({ role: "judge", modelId, tier: "strongest" });

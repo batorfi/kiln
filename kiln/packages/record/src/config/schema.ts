@@ -32,17 +32,6 @@ const FIXED_LOCALITY_TYPES: Record<string, string> = { ollama: "local", anthropi
 /** r33 (data-model.md §3): a factory's own profile — "local-only" is the default (absent file or absent key). */
 const FACTORY_PROFILES = new Set(["local-only", "hybrid", "remote-first"]);
 
-/** r45 (research.md R3): every OpenRouter model whose own pi-ai catalog entry resolves to the `anthropic-messages`
- * API shape is, confirmed by direct inspection of `providers/data/openrouter.json`, an `anthropic/...`-prefixed
- * id — and every one of that catalog's `anthropic/...` ids uses that shape. `record` cannot import `@earendil-
- * works/pi-ai` itself (`checks/boundaries.json`'s own `pi-ai-workers` external is pinned `onlyIn: ["workers"]`),
- * so this is a small, duplicated, record-owned fact — not a reach into pi-ai's own catalog — and is only as
- * robust as that one real prefix convention: a future OpenRouter catalog change naming a different org prefix
- * for an `anthropic-messages`-shaped model would not be caught here. */
-function openRouterModelNeedsAnthropicMessages(modelId: string): boolean {
-  return modelId.startsWith("anthropic/");
-}
-
 /** Loopback test matching this codebase's own canonical definition (`checks/loopback.ts`'s `isLoopbackHost` —
  * copied, not imported: `record` cannot import `checks/`, boundaries.json). Found during code review (R24):
  * the previous literal-only set (just "127.0.0.1") refused a genuinely loopback endpoint like 127.0.0.2,
@@ -190,12 +179,9 @@ function checkRemotePinning(id: string, m: ModelEntry, providers: Map<string, Pr
       continue;
     }
     const provider = providers.get(e.name)!;
-    if (provider.type === "openrouter" && openRouterModelNeedsAnthropicMessages(e.modelId)) {
-      faults.push({
-        code: "provider-pinning-not-deliverable",
-        file: m.file,
-        detail: `${m.file}: model "${id}"'s OpenRouter model "${e.modelId}" resolves to the anthropic-messages API shape, which carries no pinning passthrough (research.md R3) — bind it through a direct "anthropic" provider entry instead`,
-      });
+    // The router's own providers: without them it chooses who gets the text (r45, FR-002).
+    if (provider.type === "openrouter" && (!Array.isArray(e.only) || e.only.length === 0 || !e.only.every((x) => typeof x === "string" && x.trim() !== ""))) {
+      faults.push({ code: "model-hosts-not-pinned", file: m.file, detail: `${m.file}: model "${id}" goes through OpenRouter and has no "only": name the hosts that may serve it, such as only: [anthropic]` });
     }
   }
   if (m.allowFallbacks !== false) {

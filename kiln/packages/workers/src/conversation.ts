@@ -19,9 +19,9 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError, withTierTimeout } from "#lane/timeout.ts";
 import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
 import type { FactoryFile } from "#record/config/read.ts";
-import { createOllamaProvider, createPrivateProvider, modelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
+import { createOllamaProvider, createPrivateProvider, modelFor, openRouterModelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, isJudge, TierPolicyError, toolsFor } from "./config-roster.ts";
-import { resolveInWorkspace, TOOLS, type SourceReader, type ToolName } from "./tools.ts";
+import { resolveInWorkspace, TOOLS, WorkspaceEscapeError, type SourceReader, type ToolName } from "./tools.ts";
 
 export type TaskId = number;
 export interface ArtifactRef {
@@ -529,10 +529,13 @@ async function executeOrPause(
   let res: { content: string; isError: boolean };
   if (!allowed) {
     res = { content: "refused by a person before it ran", isError: true };
-  } else if (call.name === "read-file" && isRemoteJudge(input)) {
-    res = await readFileForRemoteJudge(decl, call, input);
   } else {
-    res = await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
+    try {
+      res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
+    } catch (e) {
+      if (!(e instanceof WorkspaceEscapeError)) throw e;
+      res = { content: `refused: ${e.message}`, isError: true }; // nothing was read or written; the model is told and can go on, instead of losing its whole step to one wrong path (2026-12-24)
+    }
   }
   return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
@@ -646,7 +649,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       // already confirmed, offline, by `checkJudgeTier`'s static gate before this role was ever bindable
       // (record/src/config/judge-tier.ts) — there is nothing fresh to re-probe per round the way Ollama's
       // residency needs.
-      const found = models.getModel(remote.piProviderId, remote.vendorModelId);
+      const entry = currentConfig().models.get(input.model)!, window = entry.capabilities?.contextWindow;
+      const found = remote.piProviderId === "openrouter" ? openRouterModelFor(remote.vendorModelId, entry, typeof window === "number" ? window : defaultContextWindow) : models.getModel(remote.piProviderId, remote.vendorModelId);
       if (!found) {
         throw new RemoteModelNotCataloguedError(
           `"${remote.vendorModelId}" is not in the installed pi-ai catalog for provider "${remote.piProviderId}" — a remote judge needs a model this row's installed pi-ai version already knows about`,
@@ -725,7 +729,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              return await complete(model, context, { signal, metadata: { requestId }, ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              const got = await complete(model, context, { signal, metadata: { requestId }, ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
+              if ((remote || privateBinding) && !input.noFallback && got.stopReason === "error") throw new Error(got.errorMessage ?? "the request failed");
+              return got;
             } catch (e) {
               // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
               // step, named why, through the existing uncaught-error path — never a fallback, never a retry

@@ -21,7 +21,7 @@ import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
-import { liveModel, probeLiveModel, skipOption } from "../../../tests/live-gate.ts";
+import { probeWorkModel, skipOption } from "../../../tests/live-gate.ts";
 
 // r17 T028: `bindConversationRole`/`toolsFor` now resolve against a real, checked `kiln.config/` tree instead of
 // `roster.ts`'s own hardcoded PROVISIONAL_ROSTER — every test below needs one loaded once, up front, before any
@@ -578,6 +578,22 @@ test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachab
 
 // ── r45 US2 (data-model.md §4, research.md R7, FR-010/011/012): judge-context egress ─────────────────────────
 
+test("a remote judge's request that comes back as a failed reply fails the step with its reason, and is never an empty review", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => ({ ...textReply(""), content: [], stopReason: "error", errorMessage: "402: no credit" }) as never });
+    await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /402: no credit/.test(e.message));
+  }));
+
+test("a path outside the workspace is refused to the model, which goes on with its step", () =>
+  withWorkspace(async (workspace) => {
+    let n = 0;
+    const seen: string[] = [];
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { seen.push(JSON.stringify(c.messages)); return n++ === 0 ? toolCallReply("read-file", { path: "../secret.md" }, "call-1") : textReply("went on"); } });
+    const { result } = await runToCompletion(workers, baseInput({ role: "worker", model: "gemma4:4b" }, workspace));
+    assert.equal(result.results.at(-1), "went on");
+    assert.match(seen.at(-1)!, /refused: .*resolves outside the workspace/);
+  }));
+
 test("a remote judge's read-file OUTSIDE the allowlist is refused, named why, before the file is ever read", () =>
   withWorkspace(async (workspace) => {
     writeFileSync(join(workspace, "out-of-scope.md"), "should never be read by a remote judge");
@@ -710,18 +726,22 @@ test("a LOCAL request never calls reportRemoteJudgeRequest at all", () =>
     assert.equal(reports.length, 0);
   }));
 
-const liveStatus = await probeLiveModel();
+const liveStatus = await probeWorkModel();
 
-test("LIVE: a real worker turn against the installed Ollama, through the real provider, the real KILN provider and a real tool call, end to end", skipOption(liveStatus), () =>
+test("LIVE: a real worker turn against a cloud model or the installed Ollama, through the real provider, the real KILN provider and a real tool call, end to end", skipOption(liveStatus), () =>
   withWorkspace(async (workspace) => {
     writeFileSync(join(workspace, "notes.md"), "hello from a real live test");
+    loadConfigRoster(fileURLToPath(new URL("../../../../kiln.config", import.meta.url)), v2.roster); // where the cloud model is described
+    try {
     const workers = createWorkers({ kilnProvider: createKilnProvider(trivialLane()) }); // no `complete` override: this is the real pi-ai path
     const { result } = await runToCompletion(
       workers,
-      baseInput({ role: "worker", model: liveModel(), inputs: [{ ref: "notes.md" }] }, workspace),
+      baseInput({ role: "worker", model: liveStatus.model, factoryId: "default", inputs: [{ ref: "notes.md" }] }, workspace),
       8, // a real local model may take a few rounds; still bounded so a runaway fails the test instead of hanging
     );
     assert.ok(result.results.length > 0, "a real run must produce at least the model's own text or a tool's result");
+    assert.ok(result.results.some((r) => r.trim() !== ""), "and not an empty one: a failed request reads like that");
+    } finally { loadConfigRoster(fileURLToPath(new URL("../../../fixtures/kiln.config-valid-remote-judge", import.meta.url)), v2.roster); }
   }));
 
 // ── r33 (T026, data-model.md §1/§6, research.md R1): a worker role resolved to a `private` model entry — the

@@ -1,0 +1,10 @@
+# This repository's own factory works with cloud models (decided by human@batorfi, 2026-12-24). Everywhere else KILN stays
+# local by default. A request that holds something like a secret is stopped, whatever these rules say.
+profile: hybrid
+egress:
+  rules:
+    - { category: diff, locality: remote, allow: true }
+    - { category: spec, locality: remote, allow: true }
+    - { category: design, locality: remote, allow: true }
+    - { category: source, locality: remote, allow: true }
+  cross_family_judging: true

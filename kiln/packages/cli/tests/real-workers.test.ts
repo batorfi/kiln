@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRealWorkers, ProviderMissingError } from "../src/real-workers.ts";
+import { createRealWorkers, onlyHere, ProviderMissingError } from "../src/real-workers.ts";
 import { ConfigDirectoryMissingError, ConfigInvalidError } from "#workers/config-roster.ts";
 
 const validFixture = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url));
@@ -83,4 +83,21 @@ test("valid values construct without throwing", () => {
     assert.ok(real.lane);
     assert.ok(real.workers);
   });
+});
+
+test("only a model on this machine is asked of Ollama: a cloud model gets its turn without being loaded, unloaded or compared", async () => {
+  const asked: string[] = [];
+  const fake = { load: async (m: string) => { asked.push(`load ${m}`); return { loaded: true }; }, unload: async (m: string) => { asked.push(`unload ${m}`); return { unloaded: true }; }, probe: async () => { throw new Error("not here"); }, reconcile: async (m?: string) => { asked.push(`reconcile ${m}`); return null; } };
+  const r = onlyHere(fake as never, (m) => m !== "cloudy");
+  assert.deepEqual([await r.reconcile("cloudy"), await r.load("cloudy"), await r.unload("cloudy")], [null, { loaded: false }, { unloaded: false }]);
+  assert.deepEqual(asked, []);
+  await r.reconcile("local"); await r.load("local"); await r.unload("local"); await r.reconcile();
+  assert.deepEqual(asked, ["reconcile local", "load local", "unload local", "reconcile undefined"]);
+});
+
+test("this repository's keeper runs on the workers' model, a role without a tier on the judges', and a worker is no judge's stand-in", () => {
+  const real = createRealWorkers(new URL("../../../../kiln.config/", import.meta.url).pathname);
+  try {
+    assert.deepEqual(["keeper", "wiki-lint", "planner", "code-reviewer", "worker"].map((r) => real.policy.resolveModelFor(r)), ["gemini-4-neon", "claude-opus-5.6", "claude-opus-5.6", "claude-opus-5.6", null]);
+  } finally { real.close(); }
 });

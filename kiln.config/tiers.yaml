@@ -4,3 +4,4 @@ code-reviewer: strongest
 ui-reviewer: strongest
 verifier: strongest
 worker: standard
+keeper: standard # it works often, and judges nothing (human@batorfi, 2026-12-24)
