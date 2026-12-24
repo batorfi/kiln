@@ -178,15 +178,23 @@ Refined on 2026-12-24 (T084). **What changed against the outline**: phase 11 was
 **Goal**: What a workshop believes of the team rests on what it accepted before, not on what the team's repository says of itself.
 **Independent test**: quickstart stage 3, parts 1 to 3.
 
-- [ ] T081 Tests that fail today, through the real commands with two workshops and a real repository, in `packages/cli/tests/team-trust.test.ts` and `team-knowledge-publish.test.ts`: the six trials of R23, publishing after an admission (R21), two publishing at once (R24).
-- [ ] T082 `packages/knowledge/src/team-pin.ts`: no repository inside the team's repository; an existing one is reported; no symbolic link is followed or copied; `knowledge/concept/` is left out (depends on T081).
-- [ ] T083 `packages/team/src/trust.ts` and `subscribe.ts`: the accepted state; a change is followed from it step by step; keys do not change; what failed is reported at every fetch (R23 points 1, 3, 4; depends on T081).
+- [X] T081 Tests that fail today, through the real commands with two workshops and a real repository, in `packages/cli/tests/team-trust.test.ts` and `team-knowledge-publish.test.ts`: the six trials of R23, publishing after an admission (R21), two publishing at once (R24).
+- [X] T082 `packages/knowledge/src/team-pin.ts`: no repository inside the team's repository; an existing one is reported; no symbolic link is followed or copied; `knowledge/concept/` is left out (depends on T081).
+- [X] T083 `packages/team/src/trust.ts` and `subscribe.ts`: the accepted state; a change is followed from it step by step; keys do not change; what failed is reported at every fetch (R23 points 1, 3, 4; depends on T081).
 - [X] T084 Refine phases 12 to 14 after stage 2, and say what changed.
-- [ ] T085 `packages/team/src/quorum.ts` and `repository.ts`: proposals of form 2, votes that sign id, target, base and a computed digest; old votes count for nothing new (R23 point 2; depends on T083).
-- [ ] T086 `packages/cli/src/team-port.ts`, `team-space-screen.ts` and `team-commands.ts`: every reader takes the accepted state; new acts of a revoked member are refused; `kiln team trust` and `knowledge check` (R23 points 4, 5; depends on T083, T085).
-- [ ] T087 `packages/team/src/git.ts` and `publish.ts`: after a conflict fetch, put on top, check, push; a commit not pushed is pending; one file changed twice is a person's decision (R24; depends on T081).
-- [ ] T088 Security review of the repair, the tests of r38 and r39, the whole suite against the baseline, `docs/concepts/team-space.md`, notes.
+- [X] T085 `packages/team/src/quorum.ts` and `repository.ts`: proposals of form 2, votes that sign id, target, base and a computed digest; old votes count for nothing new (R23 point 2; depends on T083).
+- [X] T086 `packages/cli/src/team-port.ts`, `team-space-screen.ts` and `team-commands.ts`: every reader takes the accepted state; new acts of a revoked member are refused; `kiln team trust` and `knowledge check` (R23 points 4, 5; depends on T083, T085).
+- [X] T087 `packages/team/src/git.ts` and `publish.ts`: after a conflict fetch, put on top, check, push; a commit not pushed is pending; one file changed twice is a person's decision (R24; depends on T081).
+- [X] T088 Security review of the repair, the tests of r38 and r39, the whole suite against the baseline, `docs/concepts/team-space.md`, notes.
 - [ ] T089 **Needs the user's yes**: push and open the pull request of the repair.
+
+**Built on the branch `fix-team-trust`** (2026-12-24). Different from the plan, or found on the way:
+
+- The deciders agree on a new decider's key together with the name (`keys` in the roadmap head), so a key exchanged before a workshop first saw it is found out. `from` in the head names the proposal that put it in force, so no old proposal fits a later state.
+- Answers to requests were never checked, a grant from any workshop counted at one's own gates, a required review could be given by anybody to anybody, and a rule without paths was for no feature instead of every one. All four are repaired.
+- KILN would have written through a link in the team space. Links are now kept as text (`core.symlinks=false`), and every read and write is held to ordinary files.
+- `kiln team trust` shows a code, and `kiln team trust confirm <code>` confirms exactly what was shown; there is no `--yes`. `trust restore` puts the agreed version back, `--keep mine|theirs` decides about a file changed on both sides.
+- The tests of T081 are in `packages/cli/tests/team-trust.test.ts` and `packages/team/tests/{trust,git,roadmap-quorum}.test.ts`; there is no separate `team-knowledge-publish.test.ts`.
 
 **Checkpoint**: every trial of R23 is refused. Phase 12 does not begin before.
 

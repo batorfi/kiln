@@ -98,7 +98,9 @@ The concept-maker's reply gains the proposal `{"op": "picture", "kind": "system"
 ## Stage 3
 
 ```text
-kiln team trust [--yes]                                   # shows deciders, quorum and short keys; a person confirms them once
+kiln team trust                                           # shows deciders, quorum, short keys and a code
+kiln team trust confirm <code> | restore                  # a person confirms what was shown; puts the agreed version back
+kiln team subscribe | publish [--keep mine|theirs]        # a file changed on both sides is a person's decision
 kiln team knowledge check                                 # reports a git repository inside knowledge/, and what to do
 
 kiln concept team share <name>... | --all [--yes]         # shows what goes, and refuses restricted content
