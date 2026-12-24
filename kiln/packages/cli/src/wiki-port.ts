@@ -3,7 +3,9 @@
 // (checks/boundaries.json T002), unlike `durable` itself, which cannot reach `knowledge` directly. Injected
 // into `openFactory({ wiki: realWikiPort })` wherever `kiln owner` actually starts, exactly like
 // `roadmap-port.ts`'s own `realRoadmapPort`.
+import { dirname } from "node:path";
 import type { WikiApi } from "#durable/factory.ts";
+import { standingAt } from "./labels-port.ts";
 import { readConfig } from "#record/config/read.ts";
 import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
@@ -36,7 +38,12 @@ export const realWikiPort: WikiApi = {
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, promotion ? actorFor(by) : by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },
-  query: (f, vaultPath, model, question, featureId, fileAs, by) => runQuery(f, vaultPath, model, question, featureId, fileAs, by) as unknown as Promise<import("#durable/types.ts").JSON>,
+  query: async (f, vaultPath, model, question, featureId, fileAs, by) => {
+    const r = await runQuery(f, vaultPath, model, question, featureId, fileAs, by);
+    // r60 (FR-024, FR-025): an answer that rests on a concept says which kind of page it is
+    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, await standingAt(vaultPath, p, dirname(f.configDir))] as const)) : [], standing = cited.filter(([, s]) => s !== "");
+    return { ...r, ...(standing.length > 0 ? { standing: Object.fromEntries(standing) } : {}) } as unknown as import("#durable/types.ts").JSON;
+  },
   lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir)) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,

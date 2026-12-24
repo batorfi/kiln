@@ -2,6 +2,7 @@
 // one: the pages are in the knowledge base, drafts and conversations in their author's private store. What is in force is the approved version's own commit, not the file on disk.
 import { Refuse } from "../commands.ts";
 import type { DocName, Tx } from "../store.ts";
+import { AS_IS } from "#record/config/concept-paths.ts";
 import { refused, type ProductBriefDocData } from "../types.ts";
 
 export const PARTS = ["vision", "brief", "prd", "doc", "map", "vocabulary", "decisions"] as const;
@@ -9,7 +10,9 @@ export type Part = (typeof PARTS)[number];
 /** What a new product needs before its first feature (FR-060). */
 export const REQUIRED_PARTS = ["vision", "brief", "prd"] as const satisfies readonly Part[];
 /** The parts there is one of: each is a concept named after itself. */
-export const partOf = (conceptId: string): Part => ((PARTS as readonly string[]).includes(conceptId) && conceptId !== "doc" ? (conceptId as Part) : "doc");
+export const partOf = (conceptId: string): Part => (conceptId === "as-is-map" ? "map" : conceptId === "as-is-vocabulary" ? "vocabulary" : (PARTS as readonly string[]).includes(conceptId) && conceptId !== "doc" ? (conceptId as Part) : "doc");
+/** r60 (R7): what a concept is about — today, or what should be. One that was recorded before the name meant anything keeps what it was. */
+export const viewOf = (conceptId: string, record?: Pick<ConceptDocData, "view" | "version">): "as-is" | undefined => (record?.version ? record.view : conceptId.startsWith(AS_IS) ? "as-is" : undefined);
 export const CONCEPT_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
 
 export interface ConceptVersion { /** The concept on whose page this one stands: a brief may share the vision's. */ page?: string; version: number; digest: string; commit: string; approvedBy: string; approvedAt: number; /** r60, a PRD: what this version made of the one before. */ requirements?: { added: string[]; changed: string[]; retired: string[] } }

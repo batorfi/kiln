@@ -56,6 +56,8 @@ import type { FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { adopt, assertReady, assertSameRepository, spacesFor, type Adopted } from "#explore/adopt.ts";
 import { ExploreError } from "#explore/clone.ts";
+import { factoryIdOf } from "#explore/serve.ts";
+import { BenchStore } from "#bench/store.ts";
 import { NEWER } from "#scan/pages.ts";
 import { printable } from "#scan/secrets.ts";
 import { findSpace, homeOf, type Home, type Space } from "#explore/space.ts";
@@ -241,14 +243,23 @@ async function repositoryOf(space: Space, f: Record<string, string>): Promise<Re
   }
   return { kind, pathOrUrl };
 }
-async function startFrom(space: Space, factory: FirstFactory, configDir: string, by: string): Promise<Adopted> {
+async function startFrom(space: Space, factory: FirstFactory, configDir: string, by: string, hostDir: string): Promise<Adopted> {
   const a = await adopt(space, { store: factory.storePath, vault: factory.wikiPath, repository: factory.worktreePath }, { by }), n = (k: number, one: string): string => `${k} ${one}${k === 1 ? "" : "s"}`;
   const list = (title: string, lines: string[]): string => (lines.length === 0 ? "" : `\n${title}\n${lines.slice(0, 20).map((l) => `  ${l}`).join("\n")}${lines.length > 20 ? `\n  and ${lines.length - 20} more` : ""}`);
   const whole = a.drifted.filter((d) => d.why === NEWER), exact = a.drifted.filter((d) => d.why !== NEWER);
   console.log(printable(`from the space "${a.space}", as it read commit ${a.commit.slice(0, 8)}: ${n(a.pages, "page")}, ${a.answers} of them kept answers and traces; ${n(a.corrections, "correction")}; ${n(a.facts, "fact")} of its scans${a.baseline === "copied" ? "; the results of its test run" : a.baseline === "none" ? "" : ". The factory has a test run of its own, which stays"}.${list("Not copied, because this factory's knowledge has something else under the name:", a.inUse)}${list("Marked as drifted, because the code has changed since:", [...exact.map((d) => `${d.page}: ${d.why}`), ...(whole.length ? [`${n(whole.length, "page")} about the whole repository, which has newer commits`] : [])])}
 The scan counts as done at that commit.${a.drifted.length ? ` To read the code as it is now: kiln scan start --store ${factory.storePath} --repo-path ${factory.worktreePath} --vault-path ${factory.wikiPath} --config-dir ${configDir} --factory-id ${factory.factoryId} --model <model>` : ""}
-The space stays as it is. What setup and the gates ask of a person is still to be decided.`));
+${draftsFrom(space, factory, hostDir)}The space stays as it is. What setup and the gates ask of a person is still to be decided.`));
   return a;
+}
+/** r60 (R10): drafts about how the code is, begun in the space by whoever has this bench. */
+function draftsFrom(space: Space, factory: FirstFactory, hostDir: string): string {
+  if (!existsSync(`${hostDir}/bench/bench.db`)) return "";
+  const store = new BenchStore(hostDir);
+  try {
+    const { moved, stayed } = store.moveConcepts(factoryIdOf(space), factory.factoryId);
+    return `${moved.length > 0 ? `Your drafts go on in the factory: ${moved.join(", ")}. See one: kiln concept show ${moved[0]} --store ${factory.storePath}\n` : ""}${stayed.length > 0 ? `These stay in the space, because you have a draft of the same name here: ${stayed.join(", ")}\n` : ""}`;
+  } finally { store.close(); }
 }
 /** FR-050: said once, when a factory has been made without it. It never stops setup. */
 async function offerSpaces(factory: FirstFactory, ctx: StepContext): Promise<void> {
@@ -283,7 +294,7 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const factory = await createFirstFactory({ home, repoSource, profile, providerRef: ctx.flags["provider-ref"], name, actor: actorOf(owner), checkedModels: checked, ...(search ? { webChoice: "search" as const } : asked === "local-only" ? { webChoice: "off" as const } : {}) });
   if (search) console.log("note: this factory may read and search the public web, for the concept-maker and the researcher only: the default of this workshop. Every research shows its plan first. To create one without: --profile local-only");
 
-  const adopted = space ? await startFrom(space, factory, ctx.configDir, giverOf(ctx)) : undefined; // before the drafts below, which read what a scan has found
+  const adopted = space ? await startFrom(space, factory, ctx.configDir, giverOf(ctx), spacesHome(ctx.flags).hostDir) : undefined; // before the drafts below, which read what a scan has found
   if (!space) await offerSpaces(factory, ctx);
 
   const speckit = inspectSpecKit(factory.worktreePath);
@@ -497,7 +508,7 @@ export async function initCommand(args: string[]): Promise<number> {
       try {
         const space = await findSpace(spacesHome(f), f["from-space"]), made = state.steps.first_factory as { status?: string; choices?: Record<string, unknown> & { factory?: FirstFactory } } | undefined;
         if (made?.status === "done" && made.choices?.factory) { // the factory is there already: it is given what the space has
-          made.choices.adopted = await startFrom(space, made.choices.factory, configDir, giverOf({ configDir, flags: f }));
+          made.choices.adopted = await startFrom(space, made.choices.factory, configDir, giverOf({ configDir, flags: f }), spacesHome(f).hostDir);
           writeSetupState(configDir, state);
         } else await repositoryOf(space, f);
       } catch (e) {

@@ -9,6 +9,8 @@ import { withReader } from "#durable/record/tools.ts";
 import type { Services } from "#durable/services.ts";
 import type { RoadmapRowDocData } from "#durable/types.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
+import { describeStanding, standingOf } from "#scan/claims-changed.ts";
+import { codeOf } from "./concept-as-is.ts";
 import { Usage } from "./bench-client.ts";
 import { describeContext, shortId } from "./brief-text.ts";
 import type { Ctx } from "./concept-commands.ts";
@@ -51,7 +53,8 @@ export async function pinned(c: Ctx, _name: string, words: string[]): Promise<nu
   if (words.length > 1) throw new Usage(`"${words[1]}" was not expected`);
   const { store, vault } = c.place;
   const feature = await featureNamed(store, words);
-  const context = await withReader(store, (r) => conceptContext({ store: r, concepts: makeConceptsPort(vault) } as unknown as Services, feature, ""));
+  const code = await codeOf(c.place).catch(() => undefined);
+  const context = await withReader(store, (r) => conceptContext({ store: r, concepts: makeConceptsPort(vault, code && (async (page) => describeStanding(await standingOf(page, code.code)))) } as unknown as Services, feature, ""));
   c.say(context ? describeContext(context, feature) : `"${feature}" was admitted without a concept set.`, context);
   return 0;
 }

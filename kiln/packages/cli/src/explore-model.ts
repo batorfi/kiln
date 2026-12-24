@@ -106,6 +106,11 @@ export function choose(s: Space, o: { configDir: string; hostDir: string }, id: 
   return { id, locality, take: async () => { const why = await takeLocal(s, o, id); if (why !== null) throw new ExploreError(`the model "${id}" cannot be used: ${why}`); } };
 }
 
+/** How much its model can be given at once. */
+export function contextOf(s: Space): number | undefined {
+  const now = inUse(s), window = now && [...(workshop(s.config)?.models.values() ?? [])].find((m) => String(m.id) === now.id)?.capabilities?.contextWindow;
+  return now && typeof window === "number" ? Math.min(window, now.to === undefined ? MOST_CONTEXT.here : MOST_CONTEXT.elsewhere) : undefined;
+}
 /** The model of a space, chosen now if it has none. `undefined`: there is none on this machine, and `say` was told. */
 export function modelFor(o: { configDir: string; hostDir: string; say: (text: string) => void }): (s: Space) => Promise<SpaceModel | undefined> {
   return async (s) => {
@@ -124,9 +129,9 @@ export function modelFor(o: { configDir: string; hostDir: string; say: (text: st
     const now = inUse(s);
     if (!now) { o.say("No installed model can be used, so nothing is described or answered by one."); return undefined; }
     o.say(now.to === undefined ? `Using ${now.id}, on this machine.` : `Using ${now.id}, as was allowed for this space. It runs at ${now.to}.`);
-    const window = [...(workshop(s.config)?.models.values() ?? [])].find((m) => String(m.id) === now.id)?.capabilities?.contextWindow;
+    const context = contextOf(s);
     const real = createRealWorkers(s.config, { hostDir: o.hostDir, name: factoryIdOf(s), givesWay: true });
-    return { id: now.id, lane: real.lane, workers: real.workers, policy: real.policy, close: () => real.close(), ...(typeof window === "number" ? { context: Math.min(window, now.to === undefined ? MOST_CONTEXT.here : MOST_CONTEXT.elsewhere) } : {}), ...(now.to === undefined ? {} : { sentTo: now.to }) };
+    return { id: now.id, lane: real.lane, workers: real.workers, policy: real.policy, close: () => real.close(), ...(context === undefined ? {} : { context }), ...(now.to === undefined ? {} : { sentTo: now.to }) };
   };
 }
 

@@ -5,7 +5,7 @@ import { sectionsOf } from "#knowledge/concepts/outline.ts";
 import { MAKER, originText, type Citation, type IdeaOrigin } from "#knowledge/concepts/page.ts";
 import type { ConceptSuggestion } from "../store.ts";
 import { change, DraftError, readDraft, stillFits, type Author, type OpenDraft } from "./draft.ts";
-import type { Idea } from "./ideas.ts";
+import { fromCode, reworded, type Idea } from "./ideas.ts";
 
 const once = <T>(xs: T[], key: (x: T) => string): T[] => [...new Map(xs.map((x) => [key(x), x])).values()];
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -28,14 +28,14 @@ export function applySuggestion(at: { text: string; ideas: Idea[]; lastIdea: num
       const id = `i${++lastIdea}`;
       const kind = isItem(s.text) || (part === "prd" && same(section, "Requirements")) ? "item" : "paragraph"; // a requirement is a list item
       text = addBlock(text, section, plain(s.text), kind, id, order);
-      ideas.set(id, { id, text: plain(s.text), section, origins: [suggested], assumption: s.assumption, wording, citations: s.citations, removed: false });
+      ideas.set(id, { id, text: plain(s.text), section, origins: [suggested], assumption: s.assumption, wording, citations: s.citations, ...(s.code ? fromCode(s.code, by) : {}), removed: false });
     }
   } else if (s.op === "compose") {
     const blocks: NewBlock[] = [];
     for (const p of s.paragraphs) {
       const from = p.ideas.flatMap((id) => ideas.get(id) ?? []); // also one that another accepted section has replaced: whose it was is still known
       const id = `i${++lastIdea}`;
-      const origins = from.length > 0 ? once(from.flatMap((i) => i.origins), originText) : [suggested];
+      const origins = from.length > 0 ? once(reworded(from.flatMap((i) => i.origins), by), originText) : [suggested];
       blocks.push({ id, text: plain(p.text), kind: isItem(p.text) ? "item" : "paragraph" });
       ideas.set(id, { id, text: plain(p.text), section, origins, assumption: from.some((i) => i.assumption), wording: { ...wording, writtenUp: true }, citations: once(from.flatMap((i) => i.citations), (c: Citation) => JSON.stringify(c)), removed: false });
     }
@@ -45,7 +45,7 @@ export function applySuggestion(at: { text: string; ideas: Idea[]; lastIdea: num
   } else {
     const idea = ideas.get(s.ideaId!)!;
     text = changeBlock(text, idea.id, s.op === "remove" ? null : plain(s.text));
-    ideas.set(idea.id, s.op === "remove" ? { ...idea, removed: true } : { ...idea, text: plain(s.text), origins: once([...idea.origins, suggested], originText), assumption: idea.assumption || s.assumption, wording, citations: once([...idea.citations, ...s.citations], (c) => JSON.stringify(c)) });
+    ideas.set(idea.id, s.op === "remove" ? { ...idea, removed: true } : s.code ? { ...idea, text: plain(s.text), ...fromCode(s.code, by), assumption: false, citations: s.citations } : { ...idea, text: plain(s.text), origins: once([...reworded(idea.origins, by), suggested], originText), assumption: idea.assumption || s.assumption, wording, citations: once([...idea.citations, ...s.citations], (c) => JSON.stringify(c)) });
   }
   return { text, ideas: [...ideas.values()], lastIdea };
 }
@@ -82,10 +82,11 @@ export function describeSuggestion(s: ConceptSuggestion, ideas: Idea[]): string 
   const where = s.section ? `under "${s.section}"` : "at the beginning";
   const why = s.reason ? `\n  why: ${s.reason}` : "";
   const own = s.yours ? "\n  you said this yourself: it will be marked as from you" : "";
+  const read = s.code ? `\n  read from the code, ${s.code}: ${s.citations.map((c) => c.ref).join(", ")}` : "";
   const guess = s.assumption ? "\n  this is an assumption: it has no source" : "";
-  if (s.op === "add") return `${s.n}. add ${where}:\n  + ${s.text}${own}${guess}${why}`;
+  if (s.op === "add") return `${s.n}. add ${where}:\n  + ${s.text}${own}${read}${guess}${why}`;
   if (s.op === "remove") return `${s.n}. take out ${s.ideaId}:\n  - ${of(s.ideaId!)?.text ?? ""}${why}`;
-  if (s.op === "change") return `${s.n}. change ${s.ideaId}:\n  - ${of(s.ideaId!)?.text ?? ""}\n  + ${s.text}${own}${guess}${why}`;
+  if (s.op === "change") return `${s.n}. change ${s.ideaId}:\n  - ${of(s.ideaId!)?.text ?? ""}\n  + ${s.text}${own}${read}${guess}${why}`;
   const used = new Set(s.paragraphs.flatMap((p) => p.ideas));
   const replaced = Object.keys(s.basis);
   const beside = ideas.filter((i) => !i.removed && same(i.section, s.section ?? "") && !used.has(i.id));

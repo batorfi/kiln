@@ -35,6 +35,8 @@ export interface SourceDeps {
   vaults: Partial<Record<"factory" | "workshop", string>>;
   /** `.gitignore` and `.kilnignore`. */
   isExcluded(path: string): boolean;
+  /** r60 (FR-024, FR-025): of a page's text, whether it says how the product is or should be, and whether its code has gone on. */
+  standing?(text: string): Promise<string>;
   /** Absent: this caller cannot read the web at all. */
   web?: WebDeps;
 }
@@ -91,7 +93,7 @@ export function makeSources(d: SourceDeps, sessionId: string, plan: PlanContent)
       const path = realpathSync.native(join(dir, "pages", file));
       if (!path.startsWith(realpathSync.native(dir) + sep)) throw new SourceError(`${ref} leads outside the knowledge`);
       const text = readFileSync(path, "utf8");
-      return { type: "page", text, restricted: await pageIsRestricted(dir, `pages/${file.split(sep).join("/")}`), about: describePageLabels(readPageLabels(text)) };
+      return { type: "page", text, restricted: await pageIsRestricted(dir, `pages/${file.split(sep).join("/")}`), about: [describePageLabels(readPageLabels(text)), (await d.standing?.(text)) ?? ""].filter(Boolean).join(" · ") };
     }
     if (kind === "note") {
       if (!plan.noteIds.includes(name)) throw new SourceError(`${ref} is not attached to this question`);

@@ -16,7 +16,10 @@ import type { StructureResult } from "#scan/structure.ts";
 import { ALL_SCAN_PASS_NAMES, scanKind, type ScanResult } from "#scan/task.ts";
 import { createBench } from "#bench/session-task.ts";
 import { BenchStore } from "#bench/store.ts";
+import { asIsHandler } from "./as-is/inferred.ts";
 import { exploreHandler } from "./ask.ts";
+import { EXPLORER } from "./ask.ts";
+import { materialOf } from "./sources.ts";
 import { ExploreError, bringUp, lookAt } from "./clone.ts";
 import { correct, keep } from "./keep.ts";
 import { forSpace, type SpaceModel } from "./model.ts";
@@ -156,7 +159,7 @@ export async function hold(s: Space, o: ServeOptions): Promise<Holding> {
   const one = commandsOf(() => space, (next) => { space = next; session.space = next; }, () => factory!, model, o.hostDir);
   // Questions need a model. Without one, an interrupted question stays as it is until a command with a model comes.
   const store = model && o.hostDir !== undefined ? new BenchStore(o.hostDir) : undefined;
-  const bench = store && createBench({ store, handlers: { explore: exploreHandler({ store, space: () => space, model: model!.id, context: model!.context ?? 8192 }) } });
+  const bench = store && createBench({ store, handlers: { explore: exploreHandler({ store, space: () => space, model: model!.id, context: model!.context ?? 8192 }), "as-is": asIsHandler({ store, role: EXPLORER, material: (commit) => materialOf(space, commit), model: () => model!.id, contextOf: () => model!.context ?? 8192 }) } });
   let last: Promise<unknown> = Promise.resolve(); // one command after another: two scans asked for at once are one
   const run = (c: SpaceCommand, by: string): Promise<Json> => { const p = last.then(() => one(c, by)); last = p.catch(() => {}); return p; };
   const session: Session = { space, ...(model ? { model: model.id } : {}), run: (c) => run(c, o.by) };

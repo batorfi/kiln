@@ -15,12 +15,13 @@ import { withSource } from "#scan/source.ts";
 import type { Entry } from "#scan/entries.ts";
 import type { DefinitionFact, ImportFact, StructureResult } from "#scan/structure.ts";
 import { isTestFile } from "#scan/tests.ts";
-import type { Space } from "./space.ts";
 
 const FILE_MAX = 1024 * 1024, LIST_MAX = 100, HITS_MAX = 20, PART = 4000;
 class NotThere extends Error { override name = "SourceError"; }
 
-/** One commit of a space, ready to be read. */
+/** Where code and what is known about it are: an explore space, or a factory with the repository it works in (r60, R8). It is only read. */
+export interface CodePlace { code: string; exclude: string[]; knowledge: string }
+/** One commit of such a place, ready to be read. */
 export interface Material {
   commit: string;
   files: ReadonlySet<string>;
@@ -32,6 +33,8 @@ export interface Material {
   structure: StructureResult | null;
   definitions: DefinitionFact[];
   imports: ImportFact[];
+  /** Another fact of the scan of this commit, by its name. */
+  fact<T>(slug: string): Promise<T | null>;
   /** Null: the scan of this commit was made before KILN looked for them. */
   entries: Entry[] | null;
   /** Name to path in the knowledge base. */
@@ -43,7 +46,7 @@ export interface Material {
   grep(words: string[]): Promise<{ file: string; line: number }[]>;
 }
 
-export async function materialOf(s: Space, commit: string): Promise<Material> {
+export async function materialOf(s: CodePlace, commit: string): Promise<Material> {
   const files = new Set(await withSource(s.code, { commit, exclude: s.exclude, uncommitted: { changed: 0, untracked: 0 } }, async (x) => x.files.map((f) => f.relPath)));
   const fact = async <T>(slug: string): Promise<T | null> => { const t = await readRawScanFact(s.knowledge, commit, slug); return t === undefined ? null : (JSON.parse(t) as T); };
   const [structure, definitions, imports, entries] = await Promise.all([fact<StructureResult>("structure"), fact<DefinitionFact[]>("definitions"), fact<ImportFact[]>("imports"), fact<Entry[]>("entries")]);
@@ -61,7 +64,7 @@ export async function materialOf(s: Space, commit: string): Promise<Material> {
   };
   const none = (e: unknown): string => { if (e instanceof GitFailure && e.reason.startsWith("Command failed")) return ""; throw e; }; // git says nothing and ends with 1: no line has the word
   return {
-    commit, files, exact, structure, definitions: definitions ?? [], imports: imports ?? [], entries,
+    commit, files, exact, fact, structure, definitions: definitions ?? [], imports: imports ?? [], entries,
     text: async (path) => { const t = await exact(path); return t === null ? null : withholdSecrets(t, path).text; },
     pages: pagesOf,
     page: async (name) => {

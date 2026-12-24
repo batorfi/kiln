@@ -7,7 +7,8 @@ The conventions of r59's [contract](../../039-concept-engineering-part-1/contrac
 ```text
 kiln concept pinned <feature>                             # its versions, newer ones, and what changed
 kiln concept adopt <feature> [<concept>...] --reason <text>   # without names: every newer version
-kiln concept as-is [--area <name>] [--from-space <space>] [--yes]   ●  # shows what it will read and send; then drafts
+kiln concept as-is [--area <name>] [--yes]             ●  # shows what it will read and send; then drafts
+kiln concept as-is --from-space <space> [--area <name>]   # the same in an explore space, in place of --store
 kiln concept as-is --measured-only                        # no model
 kiln concept correct <name> <idea> --with <text>
 kiln concept start <name> --departs-from <as-is-name>
@@ -24,6 +25,11 @@ kiln roadmap proposal accept | decline <proposal>
 - `roadmap shape` and `roadmap alternative` answer with `{"kind": "proposals", "proposals": […]}` when the planner answers in words, which a real one always does. A proposal is `add` or `edit` of one row. It cannot change a pinned row, or a row that is a feature already.
 - Accepting an `edit` is refused when the row has changed since it was proposed.
 - `list` shows *as it is* or *as it should be* for each page.
+- `--from-space <space>` in place of `--store` works on a draft in a space: `as-is`, `show`, `edit`, `correct`, `accept`, `drop`, `check` and `list`. `share` and `approve` refuse there. `kiln init --from-space` moves the drafts to the new factory.
+- With a model in the cloud, `as-is` sends nothing without `--yes`: it lists the files and the model, and ends with 1. A local model needs no yes.
+- `as-is` for the whole product drafts `as-is-map` and `as-is-vocabulary`. With `--area` it drafts `as-is-<name>`: an area of the map, a module or a folder.
+- A new name that begins with `as-is-` can only come from `as-is`.
+- `show`, `list`, `pinned`, briefs and wiki answers name the ideas whose code has changed since it was read, or say that it cannot be told.
 - `as-is` on a draft that is open refuses, and names it. After an approval it proposes changes only.
 
 ## The brief

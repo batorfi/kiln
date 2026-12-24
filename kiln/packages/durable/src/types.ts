@@ -274,6 +274,8 @@ export interface TurnInput {
   sources?: SourceReader;
   /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
   noFallback?: boolean;
+  /** r60: a local model answers without thinking first. Other models are asked as always. */
+  unthinking?: boolean;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -485,7 +487,7 @@ export interface LabelsApi {
 }
 // ── the concepts port (r60, research.md R2; implemented in packages/knowledge) ──
 export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is" }
-export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Why there is nothing to show. */ problem?: string }
+export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Of an as-is page: claims whose code has changed since, in words. */ changed?: string; /** Why there is nothing to show. */ problem?: string }
 /** Reads approved versions of concept pages. Never throws: what cannot be read is named. */
 export interface ConceptsApi {
   background(want: { pages: PinnedPage[]; requirements: string[] }, maxChars: number): Promise<{ text: string; leftOut: string[] }>;

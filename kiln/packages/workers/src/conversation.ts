@@ -111,6 +111,8 @@ export interface TurnInput {
   sources?: SourceReader;
   /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
   noFallback?: boolean;
+  /** r60 T037: a small question with its material in it. A small local model can think about one for longer than it is given time, and then says nothing. Only sent to Ollama, which takes it for every model. */
+  unthinking?: boolean;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -594,7 +596,7 @@ export interface WorkersConfig {
    * guards, the real `requestThroughLane` lease logic, and the real tool-execution loop around it. Absent in
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
-  complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown> }) => Promise<AssistantMessage>;
+  complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown>; onPayload?: (payload: unknown) => unknown }) => Promise<AssistantMessage>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
@@ -723,7 +725,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              return await complete(model, context, { signal, metadata: { requestId } });
+              return await complete(model, context, { signal, metadata: { requestId }, ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
             } catch (e) {
               // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
               // step, named why, through the existing uncaught-error path — never a fallback, never a retry

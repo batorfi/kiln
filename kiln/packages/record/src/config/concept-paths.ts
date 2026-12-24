@@ -3,10 +3,13 @@ export const CONCEPT_FOLDER = "pages/concept/";
 export const CONCEPT_MAP = "pages/concept/concept-map.md";
 export const BRIEF_PAGE = "pages/product-brief.md";
 export const DRAFT_FOLDER = "pages/concept/drafts/";
+/** r60 (R7): how the code is today. The name of the concept says it, so a link, an answer and a brief say it too. */
+export const AS_IS = "as-is-";
+export const AS_IS_FOLDER = "pages/concept/as-is/";
 
 /** The name a link uses: the file's own. Every concept is linked by its id, except the brief, which keeps r29's page. */
 export const linkName = (conceptId: string): string => (conceptId === "brief" ? "product-brief" : conceptId);
-export const conceptPage = (conceptId: string, part: string): string => (part === "brief" ? BRIEF_PAGE : part === "doc" ? `${CONCEPT_FOLDER}docs/${conceptId}.md` : `${CONCEPT_FOLDER}${part}.md`);
+export const conceptPage = (conceptId: string, part: string, view?: "as-is"): string => (view === "as-is" ? `${AS_IS_FOLDER}${conceptId}.md` : part === "brief" ? BRIEF_PAGE : part === "doc" ? `${CONCEPT_FOLDER}docs/${conceptId}.md` : `${CONCEPT_FOLDER}${part}.md`);
 /** A draft of a concept that is also approved has a name of its own: one name never means two pages. */
 export const draftPage = (conceptId: string, approved: boolean): string => `${DRAFT_FOLDER}${linkName(conceptId)}${approved ? "-draft" : ""}.md`;
 

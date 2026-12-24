@@ -36,3 +36,44 @@ The whole suite after story 1 gave two names that the baseline does not have. Bo
 ### Found, and not changed
 
 - The test *Merge gate (9-pr): the end-to-end story* fails now and then: 3 of 12 times on the untouched branch, and 3 of 12 with these changes. It compares two times that can be the same millisecond.
+
+## Stage 1, story 2 (T023–T037)
+
+### Decided while building
+
+- **The privacy test (T026) is in `cli/tests/concept-as-is.test.ts`**, because the yes is given on the command line. It covers that nothing is sent without `--yes`, that secrets are withheld, and that a local-only factory is never offered a cloud model.
+- **`kiln scan start` reads the code again when there is a new commit.** It had a fixed key, so every later scan answered with the first result. A scan of the same commit is still not repeated, and one that was cut off goes on.
+- **A refused sentence is matched before it is left out.** Otherwise a refused change would have made the old sentence look gone.
+- **These sessions ask a local model not to think first** (`unthinking`, sent to Ollama as `reasoning_effort: none`). No other kind of session does.
+- **Areas are named in a step of their own**, from one sentence for each module. A sentence about a module has to rest on that module's own files.
+- **An answer belongs to the wording of its question.** When KILN asks in other words, it asks again.
+
+### With a real model (T037): gemma4:12b, on KILN's own code, commit 3ad93c49
+
+The measured sentences: what `uses` says of the 15 packages is the same as a separate count of their imports. The other measured sentences were not counted a second time.
+
+| Try | Result |
+|---|---|
+| 1. ten or more modules at once | Too slow: no answer in 180 seconds for the second part. |
+| 2. six modules, then four, two, one | Too slow again, once for a single module. The model thought for up to 9,700 tokens. |
+| 3. without thinking | The whole product in 3 minutes 25 seconds, the area `durable` in 1 minute 11 seconds. Nothing ran out of time. |
+
+| Page (third try) | Kept, inferred | Left out by KILN |
+|---|---|---|
+| map | 6 areas with 12 of 23 modules | 4 |
+| vocabulary | 19 | 6 |
+| `durable` | 11 | 1 |
+
+All 36 kept statements were read against their quotations, by the assistant that built this and not by a person. About a quarter need a person's correction. The quotation is really in the code each time, but the sentence says something else or too little:
+
+- *Constitution* rests on the headings of the charter.
+- *Session* names a kind "takeoff", which is "takeaways" in the code.
+- *Factory* is "a component that requests and holds a lease", and *record* and *plan* are as narrow.
+- `server` is described by one of its files, as a scan of the repository.
+- In `durable`, "observe these points" does not say which points, and two sentences call something valid that the code only calls present.
+
+So the quotation check stops what is made up, and does not show that a sentence follows from its quotation. The label *inferred* has to be taken at its word. Half of the modules have no sentence about their purpose; they are in the measured part. One run, one small model: a stronger one was not tried.
+
+### Tests
+
+The whole suite after story 2 gives no name that the baseline does not have. An earlier run gave five, while a model was reading code on the same machine; all five pass alone. Of the slow files, `init-commands` has the one failure it has on the untouched branch. `walk/real-worker-walk` was not run.

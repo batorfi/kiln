@@ -10,7 +10,7 @@ export const conceptEntries: CatalogEntry[] = [
   entry("concept.session-opened", obj({ conceptId: nonEmpty, part })),
   entry("concept.draft-shared", obj({ conceptId: nonEmpty, digest: nonEmpty })),
   entry("concept.suggestion-accepted", obj({ conceptId: nonEmpty, count })),
-  entry("concept.approved", obj({ conceptId: nonEmpty, part, version: int, digest: nonEmpty, commit: nonEmpty, by: nonEmpty, ideas: obj({ you: count, research: count, suggested: count, imported: count }) })),
+  entry("concept.approved", obj({ conceptId: nonEmpty, part, version: int, digest: nonEmpty, commit: nonEmpty, by: nonEmpty, ideas: obj({ you: count, research: count, suggested: count, imported: count, readFromCode: count }, ["you", "research", "suggested", "imported"]) })),
   entry("concept.superseded", obj({ conceptId: nonEmpty, version: int, supersededBy: int })),
   entry("concept.owner-changed", obj({ conceptId: nonEmpty, from: nonEmpty, to: nonEmpty, by: nonEmpty })),
   entry("prd.approved", obj({ version: int, digest: nonEmpty, requirements: count, by: nonEmpty })),

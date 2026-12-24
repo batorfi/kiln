@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import type { TurnResult, TurnUsage } from "#durable/types.ts";
 import type { Part } from "#durable/concept/documents.ts";
-import type { Citation } from "#knowledge/concepts/page.ts";
+import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 
 export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare"; // r60: a page of how the code is, and what differs from it
@@ -63,7 +63,7 @@ export interface ConceptDraft { id: string; factoryId: string; part: Part; name:
 export type SuggestionOp = "add" | "change" | "remove" | "compose";
 export interface ConceptSuggestion {
   n: number; draftId: string; op: SuggestionOp; ideaId: string | null; section: string | null; text: string; paragraphs: { text: string; ideas: string[] }[]; reason: string; assumption: boolean; /** KILN found the person's own words in it (`said.ts`). */ yours?: boolean;
-  /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
+  /** Digests of the ideas' words it was made for: changed since, it is outdated. */ basis: Record<string, string>; /** A finding taken in: what it rests on. */ citations: Citation[]; /** r60: it was read from the code, and this is how it is known. */ code?: CodeLabel; sessionId: string | null; state: "open" | "accepted" | "dropped" | "outdated";
 }
 export interface ConceptMessage { n: number; draftId: string; from: "person" | "concept-maker"; text: string; detail: { question?: { text: string; why: string }; open?: string[]; tooDeep?: string; notes?: string[] }; sessionId: string | null; at: number }
 /** r43 (data-model.md §5): a question about an explore space, and its checked answer. Its author's alone until they keep it. */

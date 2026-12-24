@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { createInterface } from "node:readline";
-import { CONCEPT_ID, inForce, missingParts, partOf, readConcept, readConcepts, readPrd } from "#durable/concept/documents.ts";
+import { CONCEPT_ID, inForce, missingParts, partOf, readConcept, readConcepts, readPrd, viewOf } from "#durable/concept/documents.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { conceptEvidence } from "#durable/concept/coverage.ts";
 import { allRoadmapRows, latestPassingVersion } from "#director/roadmap/versions.ts";
@@ -15,11 +15,11 @@ import { type Finding } from "#knowledge/concepts/checks.ts";
 import { nameOf, neighbours, sentenceOf } from "#knowledge/concepts/links.ts";
 import { bare, MAKER, originText, parsePage, type Citation, type ConceptPage } from "#knowledge/concepts/page.ts";
 import { loadSet, versionText } from "#knowledge/concepts/set.ts";
-import { conceptPage } from "#record/config/concept-paths.ts";
+import { AS_IS, conceptPage } from "#record/config/concept-paths.ts";
 import { readConfig } from "#record/config/read.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
-import { continueFrom, DraftError, draftPath, giveUp, readDraft, startDraft, type Author, type Beginning, type OpenDraft } from "#bench/concept/draft.ts";
+import { continueFrom, correctIdea, DraftError, draftPath, giveUp, readDraft, setAbout, startDraft, type Author, type Beginning, type OpenDraft } from "#bench/concept/draft.ts";
 import { inert } from "#bench/citations.ts";
 import { importText } from "#bench/concept/import.ts";
 import { numberDraft } from "#bench/concept/requirements.ts";
@@ -40,11 +40,16 @@ import { benchModelFor, benchVaults } from "./bench-port.ts";
 import { depsFor } from "./research-commands.ts";
 import { conceptSetup, notChosen, searchMissing } from "./concept-setup.ts";
 import { person, recordFact, withPlace, type Place } from "./concept-port.ts";
+import { VIEW_WORDS } from "#knowledge/concepts/links.ts";
+import { describeStanding, standingOf, type Standing } from "#scan/claims-changed.ts";
+import { asIs, codeOf } from "./concept-as-is.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] [--research off|named|search] [--this-factory-only] [--yes]     what may leave this machine
-       kiln concept start <name> --store <dir> [--from <file> | --note <id> | --concept <name>] [--with-brief]     vision, brief, prd, map, vocabulary, decisions, or a name of your own
+       kiln concept as-is --store <dir> | --from-space <space> [--area <name>] [--measured-only] [--yes]     what the code is today, as a draft (the factory must run, unless --measured-only)
+       kiln concept correct <name> <idea> --with <text> --store <dir>     your words in place of one sentence; it is not offered again
+       kiln concept start <name> --store <dir> [--from <file> | --note <id> | --concept <name>] [--with-brief] [--departs-from <as-is page>] [--experience]     vision, brief, prd, map, vocabulary, decisions, or a name of your own
        kiln concept talk <name> --store <dir>                     a conversation (the factory must run)
        kiln concept say <name> "text" --store <dir>               one message (the factory must run)
        kiln concept show <name> --store <dir> [--approved | --version <n>]
@@ -67,16 +72,16 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept decline --store <dir>                         do not offer a concept set for this codebase again
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
-       all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason"];
-const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo"];
+       all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]; a draft in an explore space: --from-space <space> [--home <folder>] in place of --store`;
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from"];
+const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience"];
 type ConceptMessage = ReturnType<Desk["store"]["conceptMessages"]>[number];
 type Say = (text: string, data: unknown) => void;
 export interface Ctx { a: BenchArgs; desk: Desk; author: Author; place: Place; say: Say; json: boolean }
 type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
-  setup: { run: setup, name: "optional" }, start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
+  setup: { run: setup, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
   "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
@@ -86,7 +91,7 @@ export async function conceptCommand(args: string[]): Promise<number> {
   if ("error" in a) return usage(a.error);
   const [sub, first, ...others] = a.words;
   // `import` names a file, and the concept with --as
-  const [name, words] = sub === "defer" || sub === "pinned" || sub === "adopt" ? [undefined, [first, ...others].filter((w) => w !== undefined)] : sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
+  const [name, words] = sub === "defer" || sub === "pinned" || sub === "adopt" || sub === "as-is" ? [undefined, [first, ...others].filter((w) => w !== undefined)] : sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
   const command = sub === undefined ? undefined : COMMANDS[sub];
   if (!command) return usage(sub ? `unknown subcommand "${sub}"` : "a subcommand is required");
   if (name === undefined && command.name !== "optional") return usage(sub === "import" ? "say what it is: --as prd, vision, brief, or a name of your own" : "name the concept");
@@ -110,7 +115,7 @@ export async function conceptCommand(args: string[]): Promise<number> {
 }
 
 // ── the draft ──
-const at = (c: Ctx): string => `--store ${c.a.one("store")}`;
+export const at = (c: Ctx): string => (c.place.space ? `--from-space ${c.place.space.name}${c.a.has("home") ? ` --home ${c.a.one("home")}` : ""}` : `--store ${c.a.one("store")}`);
 async function mine(c: Ctx, name: string): Promise<OpenDraft> {
   const d = c.desk.store.openConcept(c.place.factoryId, name);
   if (!d) throw new DraftError(`you have no open draft of "${name}". Begin one: kiln concept start ${name} ${at(c)}`);
@@ -118,11 +123,11 @@ async function mine(c: Ctx, name: string): Promise<OpenDraft> {
 }
 /** A PRD's new requirements have their numbers before anybody reads or approves them. */
 const numbered = async (c: Ctx, id: string): Promise<OpenDraft> => numberDraft(c.author, id, await readPrd(c.place.writer.snapshot));
-const pageAt = async (c: Ctx, name: string, version?: number): Promise<{ page: ConceptPage; text: string; version: number } | undefined> => {
+export const pageAt = async (c: Ctx, name: string, version?: number): Promise<{ page: ConceptPage; text: string; version: number } | undefined> => {
   const record = await readConcept(c.place.writer.snapshot, name);
   const v = version === undefined ? inForce(record) : record?.versions.find((x) => x.version === version);
   if (!record || !v) return undefined;
-  const text = await versionText(c.place.vault, conceptPage(name, record.part), v.commit);
+  const text = await versionText(c.place.vault, conceptPage(name, record.part, record.view), v.commit);
   if (text === null) throw new Error(`version ${v.version} of "${name}" is not in the knowledge base at ${c.place.vault}`);
   const page = parsePage(text) ?? { concept: name, status: "approved" as const, owner: record.owner, version: v.version, lastIdea: 0, title: parseBlocks(text).title, body: text.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^\s*#\s.*\n/, "").trim(), ideas: [], oneSentence: "" };
   return { page, text, version: v.version };
@@ -138,6 +143,13 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
   if (words.length > 0) throw new Usage(`"${words[0]}" was not expected`);
   if (["note", "concept", "from"].filter((x) => c.a.has(x)).length > 1) throw new Usage("start from one thing: a file, a note or a concept");
   if (c.a.has("with-brief") && name !== "vision") throw new Usage("--with-brief is for the vision: kiln concept start vision --with-brief");
+  await notAsIs(c, name);
+  const departs = c.a.one("departs-from");
+  if (departs !== undefined) {
+    const from = await readConcept(c.place.writer.snapshot, departs);
+    if (from?.view !== "as-is" || !inForce(from)) throw new Error(`"${departs}" is not an approved page of how the product is. See them: kiln concept list ${at(c)}`);
+    if (name.startsWith(AS_IS)) throw new Usage("a page of how the product is departs from none");
+  }
   const onPage = inForce(await readConcept(c.place.writer.snapshot, name))?.page;
   if (onPage) throw new Error(`the ${name} stands on the ${onPage}'s page: kiln concept start ${onPage} ${at(c)}`);
   const file = c.a.one("from");
@@ -158,7 +170,9 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
     from = { page: { ...o.page, version: 0 } };
   }
   from.also = await alsoHolds(c, name);
+  from.about = { ...(departs === undefined ? {} : { departsFrom: departs }), ...(c.a.has("experience") ? { experience: true } : {}) };
   const { draft, resumed } = startDraft(c.author, c.place.factoryId, name, from);
+  if (resumed && Object.keys(from.about).length > 0) setAbout(c.desk.store, draft.draft.id, from.about);
   if (!resumed) await recordFact(c.place, actorFor(c.desk.owner), `concept-session:${draft.draft.id}`, { kind: "opened", conceptId: name });
   const path = draftPath(c.desk.store, draft.draft);
   c.say([
@@ -169,8 +183,30 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
   return 0;
 }
 
+/** r60 (R7): such a page is read from the code, and not begun by hand. */
+async function notAsIs(c: Ctx, name: string): Promise<void> {
+  if (viewOf(name, await readConcept(c.place.writer.snapshot, name)) === "as-is" && !inForce(await readConcept(c.place.writer.snapshot, name))) throw new Error(`a name that begins with "${AS_IS}" is for a page of how the code is today, which KILN reads for you: kiln concept as-is ${at(c)}. For how it should be, take another name`);
+}
+/** r60 (FR-023). A page in force gets a draft of its next version. */
+async function correct(c: Ctx, name: string, words: string[]): Promise<number> {
+  const [idea, ...more] = words, text = c.a.one("with");
+  if (idea === undefined || more.length > 0) throw new Usage(`name one idea, for example i3. See them: kiln concept show ${name}`);
+  if (text === undefined) throw new Usage('say what is right: --with "<text>"');
+  let id = c.desk.store.openConcept(c.place.factoryId, name)?.id;
+  if (id === undefined) {
+    const current = await pageAt(c, name);
+    if (!current) await mine(c, name); // says how to begin one
+    if (!current!.page.ideas.some((i) => i.id === idea)) throw new DraftError(`there is no idea ${idea} in "${name}"`);
+    id = startDraft(c.author, c.place.factoryId, name, { page: { ...current!.page, version: current!.version }, also: await alsoHolds(c, name) }).draft.draft.id;
+    await recordFact(c.place, actorFor(c.desk.owner), `concept-session:${id}`, { kind: "opened", conceptId: name });
+  }
+  const o = correctIdea(c.author, id, idea, text), now = o.ideas.find((i) => i.id === idea)!;
+  c.say(`In your draft of "${name}" now, as from you:\n  ${idea}  ${now.text}\n${now.origins.some((x) => x.replaces !== undefined) ? "The sentence it replaces stays with it, so KILN will not offer that one again.\n" : ""}Check it and approve it: kiln concept check ${name} ${at(c)}`, { idea: now, path: draftPath(c.desk.store, o.draft) });
+  return 0;
+}
 /** FR-044. `imported`: somebody else's words, or older ones, marked as brought in from the file; else the person's own text. */
 async function bringIn(c: Ctx, name: string, file: string, imported: boolean): Promise<number> {
+  await notAsIs(c, name);
   if (c.desk.store.openConcept(c.place.factoryId, name)) throw new DraftError(`you have a draft of "${name}" already: approve it, or give it up with kiln concept drop ${name} --draft`);
   const bytes = readFileSync(file);
   if (bytes.length > 500_000 || bytes.includes(0)) throw new Error(`${file} is not a text KILN can take in (Markdown, up to 500 kB)`);
@@ -208,22 +244,29 @@ function showSuggestions(c: Ctx, o: OpenDraft, only?: Set<number>): string {
   c.desk.store.setSetting(key, JSON.stringify([...new Set([...(JSON.parse(c.desk.store.setting(key) ?? "[]") as number[]), ...shown.map((s) => s.n)])]));
   return shown.map((s) => describeSuggestion(s, o.ideas)).join("\n\n");
 }
+/** r60 (FR-025): of an as-is page, the ideas whose code has gone on. */
+async function standingHere(c: Ctx, page: Pick<ConceptPage, "view" | "ideas">): Promise<Standing | undefined> {
+  const code = page.view === "as-is" ? await codeOf(c.place) : undefined;
+  return code && standingOf(page, code.code);
+}
 async function show(c: Ctx, name: string): Promise<number> {
   if (c.a.has("approved") || c.a.has("version")) {
     const n = c.a.one("version");
     if (n !== undefined && !/^\d+$/.test(n)) throw new Usage("--version is a number");
     const p = await pageAt(c, name, n === undefined ? undefined : Number(n));
     if (!p) throw new Error(n === undefined ? `"${name}" has no approved version` : `"${name}" has no version ${n}`);
-    c.say(p.text, { version: p.version, text: p.text });
+    const standing = await standingHere(c, p.page), said = standing && describeStanding(standing);
+    c.say(`${p.text}${said ? `\nSince it was read, ${said}. Read the code again: kiln concept as-is ${at(c)}` : ""}`, { version: p.version, view: p.page.view ?? "to-be", ...(standing ?? {}), text: p.text });
     return 0;
   }
   const o = await mine(c, name);
   const suggestions = showSuggestions(c, o);
-  const ideas = o.ideas.filter((i) => !i.removed);
+  const ideas = o.ideas.filter((i) => !i.removed), view = viewOf(name, await readConcept(c.place.writer.snapshot, name)), standing = await standingHere(c, { view, ideas }), since = standing && describeStanding(standing);
   c.say([
+    `(${VIEW_WORDS[view ?? "to-be"]}${o.about.commit ? `, read at commit ${o.about.commit.slice(0, 8)}` : ""}${o.about.departsFrom ? `; departs from ${o.about.departsFrom}` : ""}${o.about.experience ? "; an experience concept" : ""})${since ? `\nSince it was read, ${since}.` : ""}`, "",
     o.text.trimEnd(), "", "── where the ideas come from ──", ...ideas.map((i) => `${i.id}  ${i.origins.map(originText).join("; ")}${i.assumption ? "; assumption" : ""}`),
     ...(suggestions ? ["", "── suggestions, not in the draft ──", suggestions, "", `Take them in: kiln concept accept ${name} <number>... ${at(c)}`] : []), "", `Your file: ${draftPath(c.desk.store, o.draft)}`,
-  ].join("\n"), { id: o.draft.id, path: draftPath(c.desk.store, o.draft), text: o.text, ideas, suggestions: o.suggestions });
+  ].join("\n"), { id: o.draft.id, path: draftPath(c.desk.store, o.draft), view: view ?? "to-be", ...o.about, ...(standing ?? {}), text: o.text, ideas, suggestions: o.suggestions });
   return 0;
 }
 async function edit(c: Ctx, name: string): Promise<number> {
@@ -281,11 +324,11 @@ async function setup(c: Ctx): Promise<number> {
   return conceptSetup({ factoryId, store, configDir, by: person(c.desk, configDir).by, model: c.a.one("model"), local: c.a.has("local"), research: c.a.one("research"), thisFactoryOnly: c.a.has("this-factory-only"), yes: c.a.has("yes"), at: at(c), ...(client ? { client } : {}) }, c.say);
 }
 /** FR-050: no session before a person has said what may leave. */
-function chosen(c: Ctx): void {
+export function chosen(c: Ctx): void {
   const why = notChosen(c.place.configDir, c.place.factoryId, at(c));
   if (why) throw new Error(why);
 }
-const WHERE = { local: "on this machine", private: "on your own network", remote: "in the cloud: what you write is sent there" };
+export const WHERE = { local: "on this machine", private: "on your own network", remote: "in the cloud: what you write is sent there" };
 function modelLine(c: Ctx): string {
   const m = benchModelFor(readConfig(c.place.configDir), c.place.factoryId, MAKER);
   return `The concept-maker runs on ${m.model}, ${WHERE[m.locality]}.`;
@@ -459,7 +502,7 @@ async function takeIn(c: Ctx, name: string, words: string[]): Promise<number> {
 function toApprove(c: Ctx, o: OpenDraft): Draft {
   const i = c.a.one("interface");
   if (i !== undefined && i !== "true" && i !== "false") throw new Usage("--interface is true or false");
-  return { conceptId: o.draft.name, markdown: o.text, ideas: o.ideas, lastIdea: o.draft.lastIdea, baseVersion: o.draft.baseVersion, suggestions: o.suggestions.map((s) => s.n), ...(o.draft.also.includes("brief") ? { also: ["brief" as const] } : {}), ...(i === undefined ? {} : { interface: i === "true" }) };
+  return { conceptId: o.draft.name, markdown: o.text, ideas: o.ideas, lastIdea: o.draft.lastIdea, baseVersion: o.draft.baseVersion, suggestions: o.suggestions.map((s) => s.n), ...o.about, ...(o.draft.also.includes("brief") ? { also: ["brief" as const] } : {}), ...(i === undefined ? {} : { interface: i === "true" }) };
 }
 const reviewOf = (c: Ctx, o: OpenDraft): Promise<Review> => reviewDraft(c.place.set, toApprove(c, o), actorFor(c.desk.owner));
 const lines = (fs: Finding[], mark: string): string[] => fs.map((f) => `  ${mark} ${f.text}`);
@@ -543,11 +586,15 @@ async function list(c: Ctx): Promise<number> {
   const read = c.place.writer.snapshot;
   const [records, missing] = [await readConcepts(read), await missingParts(read)];
   const drafts = c.desk.store.conceptDrafts(c.place.factoryId, "open");
-  const rows = records.map((r) => ({ name: r.conceptId, status: inForce(r) ? "approved" : "draft, shared", version: r.version, owner: r.owner, openQuestions: r.openQuestions, yourDraft: drafts.some((d) => d.name === r.conceptId), ...(inForce(r)?.page ? { page: inForce(r)!.page } : {}) }));
-  const own = drafts.filter((d) => !records.some((r) => r.conceptId === d.name)).map((d) => ({ name: d.name, status: "draft, yours alone", version: 0, owner: actorFor(c.desk.owner), openQuestions: openQuestions(parseBlocks(readDraft(c.author, d.id).text)).length, yourDraft: true }));
+  const rows = records.map((r) => ({ name: r.conceptId, status: inForce(r) ? "approved" : "draft, shared", version: r.version, view: r.view ?? "to-be", owner: r.owner, openQuestions: r.openQuestions, yourDraft: drafts.some((d) => d.name === r.conceptId), ...(inForce(r)?.page ? { page: inForce(r)!.page } : {}) }));
+  const own = drafts.filter((d) => !records.some((r) => r.conceptId === d.name)).map((d) => ({ name: d.name, status: "draft, yours alone", version: 0, view: viewOf(d.name) ?? "to-be" as const, owner: actorFor(c.desk.owner), openQuestions: openQuestions(parseBlocks(readDraft(c.author, d.id).text)).length, yourDraft: true }));
+  for (const r of rows) if (r.view === "as-is" && r.version > 0) { // what has gone on since is said beside the page, which stays as it is
+    const p = await pageAt(c, r.name), standing = p && (await standingHere(c, p.page));
+    if (standing) Object.assign(r, { changed: describeStanding(standing) });
+  }
   const all = [...rows, ...own];
   c.say([
-    ...(all.length > 0 ? all.map((r) => `${r.name.padEnd(24)}  ${(r.version ? `${r.status}, version ${r.version}` : r.status).padEnd(22)}  ${r.owner}${r.openQuestions ? `  ${r.openQuestions} open question${r.openQuestions === 1 ? "" : "s"}` : ""}${r.yourDraft && r.version ? "  (you have a draft)" : ""}${"page" in r ? `  (on the ${r.page}'s page)` : ""}`) : ["no concept yet. Begin with: kiln concept start vision"]),
+    ...(all.length > 0 ? all.map((r) => `${r.name.padEnd(24)}  ${(r.version ? `${r.status}, version ${r.version}` : r.status).padEnd(22)}  ${VIEW_WORDS[r.view].padEnd(15)}  ${r.owner}${"changed" in r && r.changed ? `  (${r.changed})` : ""}${r.openQuestions ? `  ${r.openQuestions} open question${r.openQuestions === 1 ? "" : "s"}` : ""}${r.yourDraft && r.version ? "  (you have a draft)" : ""}${"page" in r ? `  (on the ${r.page}'s page)` : ""}`) : ["no concept yet. Begin with: kiln concept start vision"]),
     ...(missing.length > 0 ? [`Still needed before the first feature: ${missing.join(", ")}`] : []),
   ].join("\n"), { concepts: all, missing });
   return 0;
@@ -556,7 +603,7 @@ async function map(c: Ctx, name: string): Promise<number> {
   const all = neighbours(await loadSet(c.place.vault, c.place.writer.snapshot));
   const some = name ? all.filter((n) => n.page.conceptId === name) : all;
   if (name && some.length === 0) throw new Error(`"${name}" is not in the shared set`);
-  c.say(some.map(({ page, to, from }) => `${nameOf(page)}  ${page.title}${page.status === "draft" ? " (draft)" : ""}\n  ${sentenceOf(page)}\n  links to:    ${to.join(", ") || "nothing yet"}\n  linked from: ${from.join(", ") || "nothing yet"}`).join("\n\n") || "no concept is shared yet", some.map(({ page, to, from }) => ({ name: nameOf(page), title: page.title, status: page.status, path: page.path, to, from })));
+  c.say(some.map(({ page, to, from }) => `${nameOf(page)}  ${page.title} (${VIEW_WORDS[page.view ?? "to-be"]}${page.departsFrom ? `, departs from ${page.departsFrom}` : ""})${page.status === "draft" ? " (draft)" : ""}\n  ${sentenceOf(page)}\n  links to:    ${to.join(", ") || "nothing yet"}\n  linked from: ${from.join(", ") || "nothing yet"}`).join("\n\n") || "no concept is shared yet", some.map(({ page, to, from }) => ({ name: nameOf(page), title: page.title, status: page.status, path: page.path, to, from })));
   return 0;
 }
 /** FR-071–FR-073. The same comparison as the Roadmap gate's, with the open questions themselves: here the pages can be read. */

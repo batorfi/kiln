@@ -4,16 +4,15 @@ import type { ConceptsApi, ConceptText, PinnedPage } from "#durable/types.ts";
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
 import { parseBlocks, sameWords, withoutIds } from "./blocks.ts";
-import { sentenceOf } from "./links.ts";
+import { sentenceOf, VIEW_WORDS } from "./links.ts";
 import { contentDigest, parsePage, type ConceptPage } from "./page.ts";
 import { requirementBlocks, readRequirements } from "./prd.ts";
 import { versionText } from "./set.ts";
 
-export const VIEW_WORDS = { "to-be": "as it should be", "as-is": "as it is" } as const;
 interface Read { page: ConceptPage; text: string }
 
 async function readVersion(vault: string, p: PinnedPage): Promise<Read | string> {
-  const text = await versionText(vault, conceptPage(p.id, p.part), p.commit).catch(() => null);
+  const text = await versionText(vault, conceptPage(p.id, p.part, p.view), p.commit).catch(() => null);
   const page = text === null ? null : parsePage(text);
   if (text === null || !page) return "its approved text could not be read";
   return contentDigest(page) === p.digest ? { page, text } : "its text is not the one that was approved";
@@ -27,7 +26,8 @@ function requirementsOf(r: Read, ids: string[]): string {
   return found.map((b) => `- ${b.text.replace(/\s+/g, " ")}`).join("\n");
 }
 
-export const makeConceptsPort = (vault: string): ConceptsApi => ({
+/** `changed`: what is to be said of an as-is page whose code has gone on (r60, FR-025). Only a caller that has the code can say it. */
+export const makeConceptsPort = (vault: string, changed?: (page: ConceptPage) => Promise<string>): ConceptsApi => ({
   async background(want, maxChars) {
     const leftOut: string[] = [];
     const parts: string[] = [];
@@ -49,7 +49,8 @@ export const makeConceptsPort = (vault: string): ConceptsApi => ({
       const base = { id: p.id, version: p.version, view: p.view ?? "to-be" } as const;
       const r = await readVersion(vault, p);
       if (typeof r === "string") return { ...base, title: p.id, sentence: "", labels: "labels not available", problem: r };
-      return { ...base, title: r.page.title, sentence: oneLine(r), labels: describePageLabels(readPageLabels(r.text)) };
+      const since = r.page.view ? await changed?.(r.page).catch(() => "") : undefined;
+      return { ...base, title: r.page.title, sentence: oneLine(r), labels: describePageLabels(readPageLabels(r.text)), ...(since ? { changed: since } : {}) };
     }));
   },
   async requirements(prd, ids) {

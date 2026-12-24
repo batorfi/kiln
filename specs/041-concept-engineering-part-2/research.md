@@ -76,7 +76,7 @@ Whether a claim's code has changed is found by comparing the cited lines at the 
 
 ### R10. From an explore space
 
-**Decision**: a draft can be made and worked on in a space. Approving needs a factory, because its record says what is in force. `init --from-space` moves open drafts to the new factory.
+**Decision**: a draft can be made and worked on in a space, with `--from-space` where a factory is named otherwise. The space's own model reads the code. Approving needs a factory, because its record says what is in force. `init --from-space` moves open drafts to the new factory.
 
 ### R11. Which commit and files a merge has
 

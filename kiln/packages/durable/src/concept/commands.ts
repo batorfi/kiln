@@ -18,7 +18,7 @@ export type ConceptCommand =
       kind: "approve"; conceptId: string; digest: string; commit: string; openQuestions: number; owner: string; baseVersion: number;
       /** r60: said on the page itself, and repeated in the record so that nobody has to read the page for it. */
       view?: "as-is"; experience?: true; departsFrom?: string;
-      ideas: { you: number; research: number; suggested: number; imported: number };
+      ideas: { you: number; research: number; suggested: number; imported: number; /** r60, an as-is page: read from the code. */ readFromCode?: number };
       /** A brief: what r29's own record of it needs. */
       brief?: { /** It stands on the vision's page: it is approved as a part of its own, from this version. */ sharedFrom?: number; pagePath: string; origin: "drafted" | "written"; hasInterface: boolean };
       /** A PRD: its requirements, and which of them say something else than before. */

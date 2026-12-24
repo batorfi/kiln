@@ -82,7 +82,11 @@ It retries a failed charge three times. ^i2
 |---|---|
 | read from the code | factory-produced |
 
-Paths: `pages/concept/as-is/map.md`, `vocabulary.md`, `areas/<name>.md`. The link name is always the id. `workers` protects these paths and `pages/concept/differences/` as it does the rest of `pages/concept/`.
+Paths: `pages/concept/as-is/<id>.md`, such as `as-is-map.md`, `as-is-vocabulary.md` and `as-is-payments.md`. A link finds a page by its file name, so the file name is always the id.
+
+- `commit` holds the first 12 characters. It is not part of the digest: reading the same text at another commit is no new text. `view`, `departs-from` and `experience` are in the digest when they are there, so the digests of older versions stay as they are.
+- A correction keeps the sentence of the code, not of an earlier correction. It has no citation, because no place in the code speaks for a person's words.
+- When a model rewords a measured sentence, it becomes *inferred*. `workers` protects these paths and `pages/concept/differences/` as it does the rest of `pages/concept/`.
 
 ## 6. Pictures (stage 2)
 

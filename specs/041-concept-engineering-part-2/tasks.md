@@ -69,24 +69,24 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 
 ### Tests
 
-- [ ] T023 [P] [US2] `packages/knowledge/tests/concept-as-is-page.test.ts`: as-is pages read and write back unchanged; the example of data-model §5; as-is and to-be map in one set; r59's pages are to-be without a change (R7).
-- [ ] T024 [P] [US2] `packages/explore/tests/as-is-draft.test.ts`: on a repository whose structure is known, every claim has one label and a place that opens; a model that says *measured* gives *inferred*; a quotation that does not exist is dropped and counted (SC-003). Without a model only the measured part is drafted.
-- [ ] T025 [P] [US2] `packages/explore/tests/as-is-again.test.ts`: corrections and additions survive a second scan and draft; a claim a person replaced is not offered again, also with an empty private store; new, changed and gone facts become suggestions (FR-023, SC-004).
-- [ ] T026 [P] [US2] `packages/explore/tests/as-is-private.test.ts`: the team's repository is the same before and after; secrets are withheld; nothing goes to a cloud model before a yes; a `local-only` factory never offers one (FR-026, FR-081).
+- [X] T023 [P] [US2] `packages/knowledge/tests/concept-as-is-page.test.ts`: as-is pages read and write back unchanged; the example of data-model §5; as-is and to-be map in one set; r59's pages are to-be without a change (R7).
+- [X] T024 [P] [US2] `packages/explore/tests/as-is-draft.test.ts`: on a repository whose structure is known, every claim has one label and a place that opens; a model that says *measured* gives *inferred*; a quotation that does not exist is dropped and counted (SC-003). Without a model only the measured part is drafted.
+- [X] T025 [P] [US2] `packages/explore/tests/as-is-again.test.ts`: corrections and additions survive a second scan and draft; a claim a person replaced is not offered again, also with an empty private store; new, changed and gone facts become suggestions (FR-023, SC-004).
+- [X] T026 [P] [US2] `packages/explore/tests/as-is-private.test.ts`: the team's repository is the same before and after; secrets are withheld; nothing goes to a cloud model before a yes; a `local-only` factory never offers one (FR-026, FR-081).
 
 ### Implementation
 
-- [ ] T027 [US2] `packages/knowledge/src/concepts/page.ts`, `outline.ts` and `set.ts`: `view`, `commit`, `departs-from`, the origin *read from the code*, ids that begin with `as-is-`, and their folder (depends on T003, T023).
-- [ ] T028 [US2] `packages/knowledge/src/concepts/checks.ts`, `approve.ts` and `links.ts`: checks for as-is pages, approval, and the view shown in the concept map and index. Reserve the `as-is-` name for new to-be pages (FR-024, FR-025; depends on T027).
-- [ ] T029 [P] [US2] `packages/scan/src/reconciliation.ts` with tests: line numbers for both sides of a contradiction; scans made earlier still read (FR-022).
-- [ ] T030 [US2] `packages/explore/src/sources.ts`: `Material` from a factory's repository and scan as well as from a space; the tests of r43 stay unchanged (R8).
-- [ ] T031 [US2] `packages/explore/src/as-is/measured.ts`: the system map and the measured claims of each area, from facts alone (FR-021; depends on T024, T030).
-- [ ] T032 [US2] `packages/explore/src/as-is/inferred.ts`: areas, purposes and vocabulary from a model, each with a checked quotation; work in parts that fit 8,192 tokens; resume without repeating a saved reply (depends on T009, T031).
-- [ ] T033 [US2] `packages/explore/src/as-is/again.ts`: suggestions against the approved page; claims whose code has changed, or *cannot tell* when a commit is gone (R9; depends on T025, T032).
-- [ ] T034 [US2] `packages/bench/src/concept/draft.ts`: drafts in a space, and corrections that keep the sentence they replace (R10; depends on T009, T027).
-- [ ] T035 [US2] `packages/cli/src/concept-commands.ts`, `explore-commands.ts` and `init`: `as-is`, `--area`, `--from-space`, `--measured-only`, `correct`, `--departs-from`, `--experience`; what will be read and sent is shown first; `init --from-space` moves open drafts; an existing product is not asked for a PRD (FR-020, FR-026; depends on T026, T028, T033, T034).
-- [ ] T036 [US2] The view and the mark for changed code wherever a page is shown or cited: `list`, `show`, briefs, wiki answers and explore answers, with tests (FR-024, FR-025; depends on T028, T033).
-- [ ] T037 [US2] **With a real local model**: an as-is draft of KILN's own code, one area and the vocabulary. Record claims kept and dropped, and read every sentence kept (depends on T035).
+- [X] T027 [US2] `packages/knowledge/src/concepts/page.ts`, `outline.ts` and `set.ts`: `view`, `commit`, `departs-from`, the origin *read from the code*, ids that begin with `as-is-`, and their folder (depends on T003, T023).
+- [X] T028 [US2] `packages/knowledge/src/concepts/checks.ts`, `approve.ts` and `links.ts`: checks for as-is pages, approval, and the view shown in the concept map and index. Reserve the `as-is-` name for new to-be pages (FR-024, FR-025; depends on T027).
+- [X] T029 [P] [US2] `packages/scan/src/reconciliation.ts` with tests: line numbers for both sides of a contradiction; scans made earlier still read (FR-022).
+- [X] T030 [US2] `packages/explore/src/sources.ts`: `Material` from a factory's repository and scan as well as from a space; the tests of r43 stay unchanged (R8).
+- [X] T031 [US2] `packages/explore/src/as-is/measured.ts`: the system map and the measured claims of each area, from facts alone (FR-021; depends on T024, T030).
+- [X] T032 [US2] `packages/explore/src/as-is/inferred.ts`: areas, purposes and vocabulary from a model, each with a checked quotation; work in parts that fit 8,192 tokens; resume without repeating a saved reply (depends on T009, T031).
+- [X] T033 [US2] `packages/explore/src/as-is/again.ts`: suggestions against the approved page; claims whose code has changed, or *cannot tell* when a commit is gone (R9; depends on T025, T032).
+- [X] T034 [US2] `packages/bench/src/concept/draft.ts`: drafts in a space, and corrections that keep the sentence they replace (R10; depends on T009, T027).
+- [X] T035 [US2] `packages/cli/src/concept-commands.ts`, `explore-commands.ts` and `init`: `as-is`, `--area`, `--from-space`, `--measured-only`, `correct`, `--departs-from`, `--experience`; what will be read and sent is shown first; `init --from-space` moves open drafts; an existing product is not asked for a PRD (FR-020, FR-026; depends on T026, T028, T033, T034).
+- [X] T036 [US2] The view and the mark for changed code wherever a page is shown or cited: `list`, `show`, briefs, wiki answers and explore answers, with tests (FR-024, FR-025; depends on T028, T033).
+- [X] T037 [US2] **With a real local model**: an as-is draft of KILN's own code, one area and the vocabulary. Record claims kept and dropped, and read every sentence kept (depends on T035).
 
 **Checkpoint**: an existing product has a concept that says what was measured and what was concluded.
 

@@ -25,6 +25,10 @@
      "minimum": 0,
      "type": "integer"
     },
+    "readFromCode": {
+     "minimum": 0,
+     "type": "integer"
+    },
     "research": {
      "minimum": 0,
      "type": "integer"

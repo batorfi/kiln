@@ -14,6 +14,9 @@ import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
 import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
 import { createBench, type BenchModule } from "#bench/session-task.ts";
+import { asIsHandler } from "#explore/as-is/inferred.ts";
+import { sayStanding } from "#scan/claims-changed.ts";
+import { materialOf } from "#explore/sources.ts";
 import { conceptHandler } from "#bench/concept/session.ts";
 import { bare, MAKER } from "#knowledge/concepts/page.ts";
 import { otherConcepts } from "./concept-port.ts";
@@ -60,7 +63,8 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const entry = (model: string) => [...config().models.values()].find((m) => String(m.id) === model);
   const contextOf = (model: string): number => { const n = entry(model)?.capabilities?.contextWindow; return typeof n === "number" ? n : DEFAULT_CONTEXT; };
   const excluded = await excluder(o.repoPath);
-  const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
+  const standing = (text: string): Promise<string> => sayStanding(text, o.repoPath);
+  const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
   let factory: Parameters<BenchModule["kinds"]>[0] | undefined; // its record says which concepts are in force
   const module = createBench({
     store,
@@ -69,8 +73,9 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       tend: tendHandler(keeper),
       ask: askHandler(keeper),
       concept: conceptHandler({ store, owner: bare(desk.owner), contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER), others: (id) => otherConcepts(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id) }),
+      "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
       research: researchHandler({
-        ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded,
+        ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
         web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
         localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
         contextOf,
@@ -79,7 +84,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "concept" ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "concept" || session.kind === "as-is" ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined;
   const tend = async (): Promise<void> => {

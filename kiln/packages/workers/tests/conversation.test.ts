@@ -94,6 +94,15 @@ test("a fresh Context is built per call, never reused across steps (FR-001)", ()
     assert.notEqual(seen[0], seen[1], "each call must build its own Context object, never reuse one across steps");
   }));
 
+test("a local model is told not to think only where a step asks for that (r60 T037)", () =>
+  withWorkspace(async (workspace) => {
+    const sent: unknown[] = [];
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, _c, o) => { sent.push(o.onPayload?.({ model: "m" })); return textReply("done"); } });
+    await workers.runTurn(baseInput({ unthinking: true }, workspace));
+    await workers.runTurn(baseInput({}, workspace));
+    assert.deepEqual(sent, [{ model: "m", reasoning_effort: "none" }, undefined]);
+  }));
+
 test("the offered tools are exactly toolsFor's result and nothing more (FR-005)", () =>
   withWorkspace(async (workspace) => {
     let offered: Context["tools"];
