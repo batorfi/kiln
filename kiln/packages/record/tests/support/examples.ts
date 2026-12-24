@@ -72,6 +72,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "roadmap.first-draft-accepted": { draftId: "draft-1", versionId: "v1", rowIds: ["row-1", "row-2"], by: "human@batorfi" },
   "wiki.ingest-started": { unit: "9", source: "factory-wiki" },
   "wiki.ingest-completed": { unit: "9", pagesWritten: ["index.md"], commit: D64 },
+  "wiki.lint-started": { unit: "10", scope: "factory", model: "m", where: "local", commit: D64 },
+  "wiki.lint-completed": { unit: "10", findings: 2 },
   "wiki.page-edited": { page: "factory-wiki", by: "human@batorfi", commit: D64 },
   "wiki.reverted": { ingest: "9", commit: D64 },
   "wiki.query-answered": { unit: "9", question: "what layers does the wiki have?", answerRef: `kiln.wiki-query:9#answer`, answerDigest: D64, citedPages: ["factory-wiki"], featureId: null },

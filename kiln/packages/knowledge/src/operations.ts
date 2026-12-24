@@ -30,12 +30,13 @@ import {
   commitReverted,
   commitSchemaChanged,
   commitWorkshopUpdated,
+  commitLintCompleted, commitLintStarted,
 } from "./store.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
-import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -196,13 +197,16 @@ async function heldBack(vaultPath: string, model: string): Promise<{ heldBack?: 
   return n > 0 ? { heldBack: n } : {};
 }
 
-export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string, scope: "factory" | "workshop" = "factory"): Promise<{ findings: number; heldBack?: number } | WikiRefusal> {
+export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string, scope: "factory" | "workshop" = "factory", storeDir?: string): Promise<{ findings: number; heldBack?: number; unit?: string } | WikiRefusal> {
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   let count = 0;
+  // r56: what stands open already is counted, and not written a second time: or every check doubles the list
+  const open = new Set((storeDir ? await listFindings(storeDir) : []).filter((x) => x.status === "open" && (x.scope ?? "factory") === scope).map((x) => `${x.page ?? ""}\n${x.text}`));
+  const known = (page: string | null | undefined, text: string): boolean => { const key = `${page ?? ""}\n${text}`, there = open.has(key); open.add(key); return there; };
   for (const finding of await lintMechanical(vaultPath)) {
-    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "form", scope });
+    if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "form", scope });
     count++;
   }
   // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
@@ -214,10 +218,12 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   // r24 T035-T036 (contracts/drift-and-learnings.md): drift is its own dedicated event (`wiki.page-drifted`)
   // AND a `kiln.wiki-finding` row (data-model.md §5) — never folded into the generic mechanical findings.
   for (const drift of await checkDrift(vaultPath, codeRoot)) {
+    const text = drift.unknown ? `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, and that commit cannot be read here, so it cannot be told whether the code has changed` : `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`;
+    count++;
+    if (known(drift.page, text)) continue;
     const findingId = randomUUID();
     if (!drift.unknown) await commitPageDrifted(f.commands, drift.page, drift.citedCommit, drift.currentCommit, findingId);
-    await commitLintFinding(f.commands, findingId, drift.page, drift.unknown ? `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, and that commit cannot be read here, so it cannot be told whether the code has changed` : `${drift.page} cites \`${drift.path}\` at ${drift.citedCommit}, but it has changed since (now at ${drift.currentCommit})`, by, { kind: "drift", scope });
-    count++;
+    await commitLintFinding(f.commands, findingId, drift.page, text, by, { kind: "drift", scope });
   }
   // r34 (FR-064): a page that has had no update for longer than its maturity allows. One finding for one state of a page: the same id again is the same finding, so a resolved one stays resolved.
   for (const due of await checkReviewAges(vaultPath, reviewAfterDays)) {
@@ -227,21 +233,42 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
   // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
   for (const claim of await checkCodeGroundedClaims(f, vaultPath, model)) {
+    count++;
+    if (known(claim.page, claim.text)) continue;
     const findingId = randomUUID();
     await commitConformanceFailed(f.commands, "code-grounded-claims", claim.page ?? "", findingId);
     await commitLintFinding(f.commands, findingId, claim.page ?? null, claim.text, by, { kind: "claim", scope });
-    count++;
+  }
+  const head = (await headCommitAuthor(vaultPath))?.commit ?? null;
+  /** What a unit found, written once for each: again after a kill gives the same ids. */
+  const written = async (unit: string, output: LintOutput | undefined): Promise<number> => {
+    let n = 0;
+    for (const [i, finding] of (Array.isArray(output?.findings) ? output.findings : []).entries()) {
+      if (!finding || typeof finding.text !== "string") continue;
+      n++;
+      if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, `lint-${unit}-${i}`, finding.page ?? null, finding.text, by, { kind: /contradict/i.test(finding.text) ? "contradiction" : "other", scope });
+    }
+    await commitLintCompleted(f.commands, unit, count + n, by);
+    return n;
+  };
+  // r56: a check whose process ended runs on after the next start, and nobody waited for it any more. It is waited for here; when the pages are still the same, it is this check.
+  for (const left of storeDir ? await lintsLeft(f, storeDir, scope) : []) {
+    const output = await awaitKeeperOutput<LintOutput>(f, { status: "created", id: Number(left.unit) } as TaskCreateOutcome).catch(() => null);
+    if (!output) continue;
+    const n = await written(left.unit, output);
+    if (left.commit === head) return { findings: count + n, unit: left.unit, ...(await heldBack(vaultPath, model)) };
   }
   const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
   if (created.status === "refused") return refuse(`could not schedule the wiki-lint unit: ${JSON.stringify(created)}`);
-  const output = await awaitKeeperOutput<LintOutput>(f, created);
-  const findings = Array.isArray(output?.findings) ? output.findings : [];
-  for (const finding of findings) {
-    if (!finding || typeof finding.text !== "string") continue;
-    await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: /contradict/i.test(finding.text) ? "contradiction" : "other", scope });
-    count++;
-  }
-  return { findings: count, ...(await heldBack(vaultPath, model)) };
+  const unit = String((created as { id: number }).id);
+  await commitLintStarted(f.commands, unit, by, { scope, model, where: whereRuns(model), commit: head });
+  const n = await written(unit, await awaitKeeperOutput<LintOutput>(f, created));
+  return { findings: count + n, unit, ...(await heldBack(vaultPath, model)) };
+}
+/** Checks that were begun, and whose findings nobody wrote: still running, or finished meanwhile. */
+async function lintsLeft(f: Factory, storeDir: string, scope: "factory" | "workshop"): Promise<{ unit: string; commit: string | null }[]> {
+  const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader)))), done = new Set(all.filter((e) => e.type === "wiki.lint-completed").map((e) => (e.data as { unit: string }).unit)), tasks = new Map((await f.tasks.list()).map((t) => [String(t.id), t]));
+  return all.filter((e) => e.type === "wiki.lint-started").map((e) => e.data as { unit: string; scope: string; commit?: string | null }).filter((d) => d.scope === scope && !done.has(d.unit) && tasks.has(d.unit) && (tasks.get(d.unit)!.status !== "terminal" || tasks.get(d.unit)!.outcome?.status === "completed")).map((d) => ({ unit: d.unit, commit: d.commit ?? null }));
 }
 
 export async function listFindings(storeDir: string): Promise<WikiFindingDocData[]> {

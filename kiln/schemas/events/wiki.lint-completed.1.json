@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:wiki.lint-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "findings": {
+   "type": "integer"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "findings"
+ ],
+ "title": "wiki.lint-completed (version 1)",
+ "type": "object"
+}

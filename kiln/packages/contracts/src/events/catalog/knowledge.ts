@@ -11,10 +11,12 @@
 // (`wiki.learning-recorded`), and a workshop-vault op (`wiki.workshop-updated`, mirroring `wiki.ingest-
 // completed` again, tagged `vault: "workshop"`). None of these needed a new `contentPair` — every new field is
 // either an id, a commit hash, or a list of paths, never free text.
-import { arrayOf, contentPair, entry, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
+import { arrayOf, contentPair, entry, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document") }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
+  entry("wiki.lint-started", obj({ unit: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), commit: strOrNull }, ["unit", "scope"])), // r56: so that a check that was interrupted is found again, and seen
+  entry("wiki.lint-completed", obj({ unit: nonEmpty, findings: int }, ["unit", "findings"])),
   entry("wiki.ingest-completed", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull }, ["unit", "pagesWritten"])),
   entry("wiki.page-edited", obj({ page: nonEmpty, by: nonEmpty, commit: nonEmpty }, ["page", "by", "commit"])),
   entry("wiki.reverted", obj({ ingest: nonEmpty, commit: nonEmpty }, ["ingest", "commit"])),

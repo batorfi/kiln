@@ -95,7 +95,7 @@ export interface WikiApi {
   ingest(f: Factory, vaultPath: string, storeDir: string, model: string | null, sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault: "factory" | "workshop", promotion?: PromotionInfo): Promise<JSON>;
   /** r56 (R4): an answer that a person files as a page. The question was asked in a private session, and only the page comes here. */
   file(f: Factory, vaultPath: string, answer: FiledAnswer, by: string, vault: "factory" | "workshop"): Promise<JSON>;
-  lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop", storeDir?: string): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
   revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
@@ -414,7 +414,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiLint: (by) => {
       const refusal = wikiEditRefusal(by, "factory");
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.lint(factory, vaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "factory", opts.store) : Promise.resolve(noWikiPort);
     },
     wikiFindings: () => (wikiPort ? wikiPort.findings(opts.store) : Promise.resolve(noWikiPort)),
     wikiResolveFinding: (findingId, resolvedBy) => {
@@ -445,7 +445,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiWorkshopLint: (by) => {
       const refusal = wikiEditRefusal(by, "workshop");
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop") : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.lint(factory, workshopVaultPath, services.policy?.resolveModelFor("wiki-lint") ?? null, by, "workshop", opts.store) : Promise.resolve(noWikiPort);
     },
     wikiWorkshopRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by, "workshop");

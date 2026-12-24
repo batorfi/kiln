@@ -57,6 +57,21 @@ export async function commitAnswerFiled(commands: CommandApi, data: { unit: stri
 /** `text` is written into the `kiln.wiki-finding` document this ALSO creates, in the SAME commit — the one
  * place this row keeps lint's open/resolved state (research.md R5) and, via `textRef`, the only place
  * `wiki.lint-finding`'s own text lives (CONTENT_KEYS/FR-006). */
+/** r56: which unit reads the pages for a check, so that what it finds is not lost with the process that asked. `commit`: the pages it was begun on. */
+export async function commitLintStarted(commands: CommandApi, unit: string, by: string, about: { scope: "factory" | "workshop"; model: string; where: "local" | "private" | "remote"; commit: string | null }): Promise<CommandOutcome<null>> {
+  const key = `wiki-lint-started:${unit}`;
+  return commands.run(key, "wiki.lint-started", { unit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.lint-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, ...about } });
+    return null;
+  });
+}
+export async function commitLintCompleted(commands: CommandApi, unit: string, findings: number, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-lint-completed:${unit}`;
+  return commands.run(key, "wiki.lint-completed", { unit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.lint-completed", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, findings } });
+    return null;
+  });
+}
 export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string, about: { kind?: FindingKind; scope?: "factory" | "workshop" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-lint-finding:${findingId}`;
   return commands.run(key, "wiki.lint-finding", { findingId, page }, async (tx: Tx) => {

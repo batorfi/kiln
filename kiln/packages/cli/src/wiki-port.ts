@@ -44,7 +44,7 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },
   file: async (f, vaultPath, answer, by, vault) => (await fileAnswer(f, vaultPath, vault, answer, by)) as unknown as import("#durable/types.ts").JSON,
-  lint: (f, vaultPath, model, by, vault) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault) as unknown as Promise<import("#durable/types.ts").JSON>,
+  lint: (f, vaultPath, model, by, vault, storeDir) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault, storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
   revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {

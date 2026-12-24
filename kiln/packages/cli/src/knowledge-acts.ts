@@ -92,10 +92,11 @@ export class KnowledgeActs {
   async resume(): Promise<string[]> {
     const open = (await this.work()).filter((w) => w.what === "ingest" && w.reason === LEFT), begun: string[] = [];
     for (const w of open) { const text = await readVaultFile(this.#d.vaults[w.scope], `raw/${w.name}.md`); if (text !== undefined) { this.#read(w.scope, w.name, text, undefined, w.by, w); begun.push(w.id); } }
+    for (const w of (await this.work()).filter((x) => x.what === "lint" && x.reason === LEFT)) { try { begun.push((await this.lint(w.scope, w.by)).id); } catch { /* they may not any more, or no model is named: it stays as it is told */ } }
     return begun;
   }
 
-  /** FR-065: ingests that people started, on whichever surface, and this process's checks. The newest first. */
+  /** FR-065: ingests and checks that people started, on whichever surface. The newest first. */
   async work(): Promise<Work[]> {
     const [events, tasks] = await Promise.all([withReader(this.#d.store, (r) => collect(readRecord(fromReader(r)))), this.#d.f.tasks.list()]), out = new Map<string, Work>(), status = new Map(tasks.map((t) => [String(t.id), t]));
     const done = new Map(events.filter((e) => e.type === "wiki.ingest-completed").map((e) => [String((e.data as { unit: string }).unit), e.data as { pagesWritten: string[] }])), back = new Set(events.filter((e) => e.type === "wiki.reverted").map((e) => String((e.data as { ingest: string }).ingest)));
@@ -109,6 +110,14 @@ export class KnowledgeActs {
       else if (t && t.status === "terminal" && t.outcome?.status !== "completed") { w.state = "failed"; w.reason = t.outcome?.message?.split("\n")[0].slice(0, 300) ?? t.outcome?.reason ?? "the model did not finish"; }
       else { w.state = "failed"; w.reason = LEFT; }
       out.set(w.id, w);
+    }
+    const checked = new Map(events.filter((e) => e.type === "wiki.lint-completed").map((e) => { const d = e.data as { unit: string; findings: number }; return [d.unit, d.findings] as const; })), live = [...this.#mine.values()].filter((m) => m.what === "lint");
+    for (const e of events) {
+      if (e.type !== "wiki.lint-started") continue;
+      const d = e.data as { unit: string; scope: Own; model?: string; where?: string }, t = status.get(d.unit), found = checked.get(d.unit);
+      if (live.some((m) => m.unit === d.unit || (m.scope === d.scope && !m.over && found === undefined))) continue; // it is shown as what this process runs
+      const failed = t?.status === "terminal" && t.outcome?.status !== "completed";
+      out.set(`lint:${d.unit}`, { id: `lint:${d.unit}`, what: "lint", scope: d.scope, name: d.scope, by: e.actor, model: d.model ?? null, where: d.where ?? null, state: found !== undefined ? "done" : "failed", at: typeof e.time === "string" ? Date.parse(e.time) : Number(e.time), pages: [], unit: d.unit, ...(found !== undefined ? { found } : { reason: failed ? t?.outcome?.message?.split("\n")[0].slice(0, 300) ?? "the model did not finish" : LEFT }) });
     }
     for (const m of this.#mine.values()) { const w = out.get(m.id); if (!w || (m.over && m.state === "failed" && w.state === "failed")) out.set(m.id, this.#shown(m)); }
     return [...out.values()].sort((a, b) => b.at - a.at);
@@ -186,7 +195,7 @@ export class KnowledgeActs {
     return { in: o.in, name: o.name ?? d.name, text: d.text, ...(d.focus ? { focus: d.focus } : {}) };
   }
 }
-const LEFT = "KILN was stopped before the pages were committed";
+const LEFT = "KILN was stopped before it was finished";
 const textOf = (o: Ingest): string => (o.restricted ? markRestricted(o.text) : o.text);
 const refusal = (n: NotSaved): ActError => new ActError(NOT_SAVED[n.code], n.why, { ...(n.line ? { line: n.line } : {}), ...(n.now ? { now: n.now } : {}) });
 const saved = (r: Saved | NotSaved): Saved => { if ("code" in r) throw refusal(r); return r; };

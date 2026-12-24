@@ -24,6 +24,18 @@ for (const scope of ["factory", "workshop"] as const) test(`a check of the ${sco
   const f = (await a.acts.findings())!; assert.ok(f.some((x) => x.kind === "contradiction" && x.scope === scope)); await a.acts.settle(f[0].id, by); assert.equal((await a.acts.findings())!.length, f.length - 1); await no(() => a.acts.settle("f-none", by), 404, /no finding/);
 }, { script: lints }));
 
+test("a check that was interrupted is finished after the next start, once, and a second check writes no finding twice", () => {
+  let held = true;
+  return withActs(async (r) => {
+    await add(r, "a"); writeFileSync(join(r.wiki, "pages/bad.md"), "# Bad\r\n"); git(r.wiki, "add", "-A"); git(r.wiki, "-c", "core.autocrlf=false", "commit", "-qm", "bad"); const n = r.sent.length;
+    await r.acts.lint("factory", by); for (const end = Date.now() + 8000; r.sent.length === n; await new Promise((s) => setTimeout(s, 20))) if (Date.now() > end) throw new Error("timed out");
+    held = false; await r.again(); const left = (await r.acts.work()).filter((w) => w.what === "lint"); assert.equal(left.length, 1); assert.match(left[0].reason!, /stopped/); const [id] = await r.acts.resume(), d = await r.done(id); assert.equal(d.state, "done", d.reason);
+    assert.equal((await r.events("wiki.lint-started")).length, 1); assert.equal((await r.events("wiki.lint-completed")).length, 1); const f = (await r.acts.findings())!; assert.ok(f.some((x) => x.kind === "contradiction")); assert.equal(f.filter((x) => x.page?.name === "bad").length, 1);
+    assert.equal((await r.acts.work()).filter((w) => w.what === "lint").length, 1); assert.deepEqual(await r.acts.resume(), []);
+    await r.done((await r.acts.lint("factory", by)).id); assert.equal((await r.acts.findings())!.length, f.length); await r.again(); assert.deepEqual((await r.acts.work()).filter((w) => w.what === "lint").map((w) => [w.state, w.found! > 0]), [["done", true], ["done", true]]);
+  }, { script: (i, n) => (held && i.role !== "keeper" ? new Promise((_, stop) => { (i as { signal?: AbortSignal }).signal?.addEventListener("abort", () => stop(new Error("stopped"))); }) : lints(i, n)) });
+});
+
 test("maturity: by the terminal's rules", () => both(async (a, b) => {
   await add(a, "a"); await add(b, "a"); const m = await a.acts.maturity({ in: "factory", name: "about-a", to: "validated", against: "measurement:the timer" }, by); assert.equal(m.to, "validated"); await term(b, "maturity", "about-a", "--to", "validated", "--checked-against", "measurement:the timer"); await same(a, b);
   await no(() => a.acts.maturity({ in: "factory", name: "about-a", to: "decided" }, by), 409, /./); await no(() => a.acts.maturity({ in: "factory", name: "about-a", to: "exploratory" }, by).then(() => a.acts.maturity({ in: "factory", name: "about-a", to: "validated" }, by)), 409, /check/i); await no(() => a.acts.maturity({ in: "factory", name: "nothing", to: "validated", against: "x" }, by), 404, /no page/);
