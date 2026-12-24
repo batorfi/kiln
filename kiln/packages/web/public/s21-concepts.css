@@ -10,7 +10,7 @@
 .card p { margin: 0 0 var(--space-2); }
 .card p:last-child { margin-bottom: 0; }
 h2.doc-title { font-family: var(--font-display); font-size: 1.4rem; margin: 0 0 var(--space-1); }
-.doc h3 { font-size: .95rem; margin: var(--space-5) 0 var(--space-2); }
+.doc .doc-part { font-size: .95rem; margin: var(--space-5) 0 var(--space-2); }
 
 /* conversation */
 .talk { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -124,3 +124,6 @@ h1:focus { outline: none; }
 .turn p, .idea p, .said, .checks span { overflow-wrap: anywhere; }
 .row--gap { margin-top: var(--space-3); }
 .composer { margin-top: var(--space-5); }
+.idea__origin a, .idea__origin button { display: table; }
+.side-note + form, .side-note + .field { margin-top: var(--space-3); }
+.content section:focus:not(:focus-visible), .content #view:focus { outline: none; }

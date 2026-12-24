@@ -159,7 +159,7 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [X] T072 [US4] Pictures on the screen from the scene, each with its sentence and source (depends on T063, T071).
 - [X] T073 [US4] `packages/server/src/needs.ts` and the front door's navigation: only an approval or a review somebody asked for is *waiting on you* (FR-055).
 - [ ] T074 [US4] Update `packages/web/tests/frontend-pages.test.ts` for the 21st screen. Ask the user before adding a well-known accessibility checker, because it is a download (R19).
-- [ ] T075 [US4] Tests in an installed Chrome: names and roles, focus, keyboard, contrast; every request of a page with harmful pictures is counted (FR-057, SC-009, SC-010; depends on T072).
+- [X] T075 [US4] Tests in an installed Chrome: names and roles, focus, keyboard, contrast; every request of a page with harmful pictures is counted (FR-057, SC-009, SC-010; depends on T072).
 
 ## Phase 10: Proof and pull request of stage 2
 
