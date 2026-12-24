@@ -35,9 +35,14 @@ function meant(name: string, all: readonly Entry[], read: ReadonlySet<string>): 
   return last.find((e) => read.has(refOf(e))) ?? last[0];
 }
 
+/** A small model put one quotation mark in the wrong place at the end, with a good answer before it. The answer and its pages are taken only when both are whole, and nothing with words in it follows: never a part of an answer. */
+function almost(reply: string): Record<string, unknown> | null {
+  const m = /"answer"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*"citedPages"\s*:\s*(\[[^[\]]*\])([^\p{L}\p{N}]*(?:missing)?[^\p{L}\p{N}]*)$/su.exec(reply);
+  try { return m && { answer: JSON.parse(m[1]), citedPages: JSON.parse(m[2]) }; } catch { return null; }
+}
 /** Null: it is not in the agreed form. */
 export function parseAnswer(reply: string): { answer: string; cited: string[]; missing: string } | null {
-  const o = objectIn(reply) as Record<string, unknown> | null | undefined;
+  const o = (objectIn(reply) ?? almost(reply)) as Record<string, unknown> | null | undefined;
   if (!o || typeof o.answer !== "string") return null;
   const cited = o.citedPages === undefined || o.citedPages === null ? [] : Array.isArray(o.citedPages) ? o.citedPages : [o.citedPages];
   return { answer: visible(o.answer).trim(), cited: cited.filter((x): x is string => typeof x === "string" && x.trim() !== ""), missing: typeof o.missing === "string" ? visible(o.missing).trim() : "" };

@@ -1,7 +1,7 @@
 // r56 T014 (FR-022 to FR-024, SC-004, SC-005): each reply ends in a state that says what it is worth, and no words of a model are lost.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { knowledgeHandler, repliesOf } from "#bench/knowledge/question.ts";
+import { knowledgeHandler, parseAnswer, repliesOf } from "#bench/knowledge/question.ts";
 import { reply, withKeeper } from "./support/knowledge.ts";
 
 const Q = "How often is a failed charge retried?";
@@ -45,3 +45,9 @@ test("another model than the one that was named is not asked", () => withKeeper(
   const get = r.d.model; r.d.model = () => (n++ === 0 ? get() : { model: "other", locality: "remote" });
   const { s, o } = await r.ask(Q, [change]); assert.equal(r.sent.length, 1); assert.equal(s.state, "stopped"); assert.equal(s.stopCode, "model-unavailable"); assert.match(s.errorDetail!, /asked of m, and the keeper now uses other/); assert.equal(o, null);
 }));
+
+test("a reply with a quotation mark in the wrong place is read when the answer and its pages are whole, and never in part", () => {
+  const at = (x: string) => "```json\n" + `{"operation":"query",${x}}` + "\n```";
+  assert.deepEqual(parseAnswer(at('"answer":"300 GB/s.","citedPages":["factory:a"],"missing:""')), { answer: "300 GB/s.", cited: ["factory:a"], missing: "" });
+  for (const x of ['"answer":"They said "no" to it","citedPages":["factory:a"],"missing":""', '"answer":"Yes","citedPages":["factory:a"],"missing:"the price"', '"answer":"Yes","citedPages":["factory:a","missing":""', '"answer":"Yes']) assert.equal(parseAnswer(at(x)), null, x);
+});

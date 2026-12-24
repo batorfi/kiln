@@ -44,3 +44,19 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **Settling needed no role**, and an id that does not exist was "settled": it made an empty finding and an event. Both are repaired in the one place that the terminal and the screen use. A refusal for want of the role now names who has it.
 - **A finding had no kind, and did not say whose page it means.** The workshop's check writes into the same list, with the same paths, so a finding about the workshop's page showed at the factory's page of that name, also in a gate brief. New findings carry `kind` and `scope`. Older ones count as the factory's, and their kind is read from KILN's own words.
 - The second person who settles a finding is told who was first. For findings settled before this row the name is not known, and the message says "somebody".
+
+## T026: the old and the new way, ten questions, a model on this machine
+
+gemma4:12b, 14 documents of `docs/concepts` as a scratch knowledge base. One run each. Nine questions have an answer in the pages, one has none.
+
+| | New | Old |
+|---|---|---|
+| Finished as it should | 9 | 4 |
+| Right text, but not accepted as an answer | 1 | 5 |
+| Stopped after 300 s | 0 | 1 |
+| Seconds for a question | 33 to 103 | 36 to 300 |
+
+- Compared with the pages, by the agent that built it: no wrong answer in the new way; the one on hybrid deployments is thin. **A person who knows the pages has not judged them yet**, so T026 stays open.
+- The old way failed mostly on form: the model answered in plain words, and that was an error. The new way asks once more, and then shows the words as unchecked.
+- **Ranking, repaired before the run of ten**: it only counted whether a word stands in a page, and always put the first part of a long page in front. A trial question got a poor answer because of that. Now BM25, and the part with the most to do with the question. The page with the answer went from place 4 at worst to 3.
+- **One misplaced quotation mark** made a right answer "unchecked", twice. It is read now, when answer and pages are whole and nothing with words follows. This was repaired after the run, and the ten were not asked again.

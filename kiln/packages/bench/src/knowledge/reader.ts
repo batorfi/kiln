@@ -2,7 +2,7 @@
 // and that it was held back is kept, so that the answer can say so.
 import { join } from "node:path";
 import type { SourceReader } from "#durable/types.ts";
-import { likelyIn, listPages, searchIn, type Base, type Entry } from "#knowledge/find.ts";
+import { likelyIn, likelyPart, listPages, searchIn, type Base, type Entry } from "#knowledge/find.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { pages } from "../sources.ts";
@@ -31,15 +31,15 @@ function open(k: Keeping, e: Entry, page: number): string {
 }
 class Refused extends Error {}
 
-/** The best pages for the question's words, in at most `room` signs. Worked out again in every round, so the same ones as long as the files are. */
+/** The best pages for the question's words, each with the part that has most to do with them, in at most `room` signs. Worked out again in every round, so the same ones as long as the files are. */
 export function firstPages(k: Keeping, shelf: Shelf, question: string, room: number): string[] {
   const out: string[] = []; let left = room;
   for (const e of likelyIn(shelf.all, question)) {
     if (k.elsewhere && shelf.closed(e)) { k.store.addRefusal(k.sessionId, refOf(e), HELD); continue; }
     if (out.length === MOST_FRONT || left < 500) continue; // the rest is only looked through for what is held back
-    const p = pages(e.text, k.part)[0];
-    if (p.text.length > left) continue;
-    const text = open(k, e, 1); left -= text.length; out.push(text);
+    const parts = pages(e.text, k.part), n = likelyPart(parts.map((p) => p.text), question);
+    if (parts[n].text.length > left) continue;
+    const text = open(k, e, n + 1); left -= text.length; out.push(text);
   }
   return out;
 }

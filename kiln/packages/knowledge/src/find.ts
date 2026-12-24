@@ -97,11 +97,23 @@ export function searchIn(all: readonly Entry[], question: string, most = MOST_HI
 
 /** Words that every question has. Others are weighed by how few pages have them. */
 const COMMON = new Set("a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my not of on one or our should so than that the their them then there these they this to was we were what when where which who why will with would you your".split(" "));
-/** The pages a question in ordinary words is most likely about, the best first: any of its words will do. A word also finds the ones that begin with it, and a plural its singular. */
+/** The words of a question that say what it is about. A word also finds the ones that begin with it, and a plural its singular. */
+const about = (question: string): RegExp[] => [...new Set(foldAll(question).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !COMMON.has(w)).map((w) => (w.length > 4 ? w.replace(/(?:ies|es|s|y)$/, "") : w)))].map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "gu"));
+/** How well each text answers to the words, by the usual measure (BM25): a rare word weighs more, the tenth time a word stands there adds little, and a long text gets nothing for being long. */
+function weigh(words: readonly RegExp[], texts: readonly string[]): number[] {
+  const lengths = texts.map((t) => t.length), mean = lengths.reduce((a, b) => a + b, 0) / Math.max(1, texts.length) || 1, counts = words.map((w) => texts.map((t) => t.match(w)?.length ?? 0));
+  const rare = counts.map((c) => { const n = c.filter((x) => x > 0).length; return Math.log(1 + (texts.length - n + 0.5) / (n + 0.5)); });
+  return texts.map((_, i) => counts.reduce((sum, c, w) => sum + (rare[w] * c[i] * 2.2) / (c[i] + 1.2 * (0.25 + (0.75 * lengths[i]) / mean)), 0));
+}
+/** The pages a question in ordinary words is most likely about, the best first: any of its words will do. A word in the name counts as much again as one in the text. */
 export function likelyIn(all: readonly Entry[], question: string): Entry[] {
-  const words = [...new Set(foldAll(question).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !COMMON.has(w)).map((w) => (w.length > 4 ? w.replace(/(?:ies|es|s|y)$/, "") : w)))];
+  const words = about(question);
   if (words.length === 0) return [];
-  const pages = all.map((e) => { const body = foldAll(e.text.replace(FRONT, "")), heads = body.match(/^#{1,6}[ \t].*$/gm)?.join("\n") ?? ""; return { e, name: `${foldAll(e.title)} ${e.name.toLowerCase()}`, body, heads }; });
-  const starts = words.map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "u")), rare = starts.map((r) => { const n = pages.filter((p) => r.test(p.body) || r.test(p.name)).length; return Math.log(1 + pages.length / Math.max(1, n)); });
-  return pages.map((p) => ({ e: p.e, score: starts.reduce((s, r, i) => s + rare[i] * ((r.test(p.name) ? 3 : 0) + (r.test(p.heads) ? 1 : 0) + (r.test(p.body) ? 1 : 0)), 0) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || (a.e.name < b.e.name ? -1 : 1)).map((x) => x.e);
+  const body = weigh(words, all.map((e) => foldAll(e.text.replace(FRONT, "")))), name = weigh(words, all.map((e) => `${foldAll(e.title)} ${e.name.toLowerCase()}`));
+  return all.map((e, i) => ({ e, score: body[i] + name[i] })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || (a.e.name < b.e.name ? -1 : 1)).map((x) => x.e);
+}
+/** Which part of a long page a question is most likely about, counted from 0. The first, when none is better. */
+export function likelyPart(parts: readonly string[], question: string): number {
+  const w = weigh(about(question), parts.map(foldAll));
+  return Math.max(0, w.indexOf(Math.max(...w)));
 }
