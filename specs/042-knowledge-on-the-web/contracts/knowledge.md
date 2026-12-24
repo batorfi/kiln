@@ -32,7 +32,7 @@ All need the page's secret. Reads are GET and never cause a model call.
 
 | Route | Answers |
 |---|---|
-| `/knowledge` | pages by kind, counts of flags, the keeper's model and where it runs, what the person may do |
+| `/knowledge` | pages by kind, counts of flags, what the person may do in each knowledge base, and three models with where they run: `keeper` answers questions, `reader` reads documents, `checker` checks. One that is not set has `why` instead |
 | `/knowledge/page?in=<base>&name=<page>` | one page |
 | `/knowledge/search?q=<words>&in=<base>` | hits, and the number of all |
 | `/knowledge/questions` | the person's own, newest first |
@@ -40,6 +40,7 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/knowledge/findings` | open findings |
 | `/knowledge/work` | ingests and checks, running and finished, with their pages or their reason |
 | `/knowledge/revert?id=<ingest>` | what taking it back would change |
+| `/knowledge/document?id=<ingest>` | the text that was added, unchanged |
 | `/knowledge/learnings` | recorded learnings and what became of them |
 | `/knowledge/source?in=<base>&name=<page>` | the Markdown of a page and its digest, for editing |
 
@@ -54,13 +55,14 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `file` | `id`, `in`, `name`, `digest` | writes that page; 409 when it would now be another |
 | `settle` | `finding` | |
 | `ingest` | `in`, `name`, `text`, `focus`, `restricted`, `confirmed` | without `confirmed`: what would be sent, and to which model. With it: starts, answers with its id at once |
+| `keep` | `in`, `name`, `text`, `restricted` | writes the document as a page, without a model: for a restricted one where the model is on another machine |
 | `lint` | `in` | starts, answers with its id at once |
 | `revert` | `id`, `digest` | takes back an ingest; 409 when it would now change something else |
 | `maturity` | `in`, `name`, `to`, `against` | |
 | `propose` | `learning` | |
 | `preview` | `text` | the blocks as they would be shown; writes nothing |
-| `save` | `in`, `name`, `text`, `digest` | writes one page; 409 with the present text when it has changed. No `digest`: a new page, 409 when the name is taken |
-| `from-feed` | `item`, `in`, `name`, `confirmed` | an ingest of the item's whole text |
+| `save` | `in`, `name`, `text`, `digest`, `restricted` | writes one page; 409 with the present text when it has changed. No `digest`: a new page, 409 when the name is taken |
+| `from-feed` | `item`, `in`, `name`, `restricted`, `confirmed` | an ingest of the item's whole text. Without `confirmed` it also answers with that text |
 
 The text of a page or a document is at most 1 MB; more is 413. A text with something like a secret is 422, with the line and never the secret.
 
@@ -81,7 +83,7 @@ The screen's own address is `s8-knowledge.html#<base>/<page>`.
 | State | Words |
 |---|---|
 | not found | "The knowledge base does not answer this." and the pages that were read |
-| unchecked | "The model's reply was not in the form KILN can check. These are its words." |
+| unchecked | "The model's reply was not in the form KILN can check. These are its words:" |
 | citation removed | "KILN removed 1 citation: the page does not exist." |
 | held back | "2 restricted pages were not sent to <model>. The answer may be incomplete." |
 | no flag | nothing. Never "up to date" or "correct" |

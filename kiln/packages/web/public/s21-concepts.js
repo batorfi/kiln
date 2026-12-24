@@ -2,86 +2,19 @@
 // Every change goes to /concepts/act as a named command, with the digest of the draft it was made from. The place in the screen is the part of the address after "#".
 "use strict";
 (function () {
-  // ── the front door ──
-  var KEY = "kiln_secret", asked = new URLSearchParams(location.search).get("secret");
-  var secret = asked || "";
-  try { if (asked) sessionStorage.setItem(KEY, asked); else secret = sessionStorage.getItem(KEY) || ""; } catch (e) { /* no storage: it is known until the page is left */ }
-  if (asked) history.replaceState(null, "", location.pathname + location.hash); // it does not stay in the address
-  function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? "KILN refused this. Open KILN again from the address that `kiln owner` printed." : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
-  function away() { var e = new Error("KILN cannot be reached. Is `kiln owner` still running?"); e.status = 0; throw e; }
-  function get(path, q) { var u = new URLSearchParams(q || {}).toString(); return fetch(path + (u ? "?" + u : ""), { headers: secret ? { "X-Kiln-Secret": secret } : {}, cache: "no-store" }).then(told, away); }
-  function post(path, body) { return fetch(path, { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify(body) }).then(told, away); }
+  // ── what every such screen has (screen-kit.js). A link in a text leads to a page of the set, where there is one ──
+  /** Pages of the knowledge base that the page on the screen names (r56). */
+  var others = [], inKnowledge = function (l, words) { return h("a", { href: "s8-knowledge.html#factory/" + l.page.split("/").map(encodeURIComponent).join("/") }, words || l.title); };
+  var kit = window.kilnScreen({ link: function (name, label) { var page = pageOf(name), words = label || (page ? page.title : name), other = page ? null : others.find(function (o) { return o.link === name.split("/").at(-1); }); return page ? linkTo("/c/" + page.name, words) : other ? inKnowledge(other, label) : words; } });
+  var get = kit.get, post = kit.post, h = kit.h, add = kit.add, card = kit.card, button = kit.button, linkTo = kit.linkTo, note = kit.note, pill = kit.pill, field = kit.field, notice = kit.notice, when = kit.when, many = kit.many, el = kit.el, draw = kit.draw, frame = kit.frame, sourceLines = kit.sourceLines, plainSource = kit.plainSource, figure = kit.figure, inline = kit.inline, say = kit.say, place = kit.place, renew = kit.renew, run = kit.run, trouble = kit.trouble, needs = kit.needs, MOCK = kit.MOCK, secret = kit.secret;
   function act(command, name, more) { return post("/concepts/act", Object.assign({ command: command, name: name || "" }, more || {})); }
 
   // ── elements ──
-  function h(tag, props) {
-    var e = document.createElement(tag), p = props || {};
-    Object.keys(p).forEach(function (k) {
-      var v = p[k];
-      if (v === undefined || v === null || v === false) return;
-      if (k === "on") Object.keys(v).forEach(function (n) { e.addEventListener(n, v[n]); });
-      else if (k === "value") e.value = v;
-      else e.setAttribute(k === "cls" ? "class" : k, v === true ? "" : v);
-    });
-    add(e, Array.prototype.slice.call(arguments, 2));
-    return e;
-  }
-  function add(e, children) { children.flat(Infinity).forEach(function (c) { if (c !== null && c !== undefined && c !== false && c !== "") e.append(c); }); return e; }
-  var card = function (label, children, props) { return h("section", Object.assign({ cls: "card", "aria-label": label }, props), h("p", { cls: "section-label" }, label), children); };
-  var button = function (text, look, run, props) { return h("button", Object.assign({ type: "button", cls: "button button--" + look, on: { click: run } }, props), text); };
-  var linkTo = function (to, text, props) { return h("a", Object.assign({ href: "#" + to }, props), text); };
-  var note = function () { return h("p", { cls: "side-note" }, Array.prototype.slice.call(arguments)); };
-  var pill = function (look, glyph, text) { return h("span", { cls: "status-pill status-pill--" + look }, h("span", { cls: "status-pill__glyph", "aria-hidden": "true" }, glyph), " " + text); };
-  var field = function (label, control, more) { return h("label", { cls: "field" }, h("span", {}, label), control, more ? h("small", {}, more) : null); };
-  var notice = function (look, title, children) { return h("div", { cls: "notice notice--" + look, role: "alert" }, h("p", {}, h("strong", {}, title)), children); };
   var person = function (who) { var n = String(who || "").replace(/^human@/, ""); return set.you && String(who).replace(/^human@/, "") === set.you.replace(/^human@/, "") ? "you" : n; };
-  var when = function (at) { if (!at) return ""; var d = new Date(at), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "long" }); };
-  var many = function (n, one, more) { return n + " " + (n === 1 ? one : more || one + "s"); };
-  /** The few marks a page uses inside a line: bold, code, and a link to another page. Everything else stays the text it is. */
-  function inline(text) {
-    var out = [], re = /\[\[([^\]|#\n]+)(?:#[^\]|\n]+)?(?:\\?\|([^\]\n]*))?\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, at = 0, m;
-    while ((m = re.exec(text))) {
-      if (m.index > at) out.push(text.slice(at, m.index));
-      if (m[1]) { var page = pageOf(m[1].trim()), label = m[2] || (page ? page.title : m[1].trim()); out.push(page ? linkTo("/c/" + page.name, label) : label); }
-      else out.push(m[3] ? h("strong", {}, m[3]) : h("code", {}, m[4]));
-      at = re.lastIndex;
-    }
-    if (at < text.length) out.push(text.slice(at));
-    return out;
-  }
   function pieces(list) { return (list || []).map(function (p) { return p.t === "same" ? inline(p.text) : h(p.t === "gone" ? "del" : "ins", {}, p.text); }); }
 
-  // ── pictures: a scene that KILN laid out. Shapes and text only ──
-  var NS = document.querySelector(".nav-rail svg").namespaceURI, markers = 0;
-  function el(name, attributes, parent) { var e = document.createElementNS(NS, name); Object.keys(attributes).forEach(function (k) { e.setAttribute(k, attributes[k]); }); if (parent) parent.append(e); return e; }
-  function draw(scene, label) {
-    var id = "point" + ++markers, svg = el("svg", { viewBox: "0 0 " + scene.width + " " + scene.height, width: scene.width, role: "img", "aria-label": label || "Picture", class: "scene" });
-    svg.style.minWidth = Math.round(scene.width * 0.75) + "px"; // smaller cannot be read: the frame scrolls instead
-    el("path", { d: "M0 0L10 5L0 10z", class: "scene__point" }, el("marker", { id: id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto" }, el("defs", {}, svg)));
-    scene.items.forEach(function (i) {
-      if (i.kind === "line") { el("polyline", { points: i.points.map(function (p) { return p.join(","); }).join(" "), class: "scene__line scene__line--" + i.line + (i.quiet ? " scene__line--quiet" : ""), "marker-end": i.arrow ? "url(#" + id + ")" : "none" }, svg); return; }
-      if (i.kind === "text") {
-        i.lines.forEach(function (l, n) { el("text", { x: i.align === "middle" ? i.x + i.w / 2 : i.x, y: i.y + i.size * (1.35 * n + 1.02), "font-size": i.size, "text-anchor": i.align, class: "scene__text" + (i.strong ? " scene__text--strong" : "") + (i.quiet ? " scene__text--quiet" : "") + (i.on ? " scene__text--on-" + i.on : "") }, svg).textContent = l; });
-        return;
-      }
-      var c = "scene__box scene__box--" + i.look, x = i.x, y = i.y, w = i.w, t = i.h;
-      if (i.shape === "decision") el("path", { d: "M" + x + " " + (y + t / 2) + "L" + (x + w / 2) + " " + y + "L" + (x + w) + " " + (y + t / 2) + "L" + (x + w / 2) + " " + (y + t) + "z", class: c }, svg);
-      else if (i.shape === "store") { el("path", { d: "M" + x + " " + (y + 8) + "a" + w / 2 + " 8 0 0 1 " + w + " 0v" + (t - 16) + "a" + w / 2 + " 8 0 0 1 " + -w + " 0z", class: c }, svg); el("path", { d: "M" + x + " " + (y + 8) + "a" + w / 2 + " 8 0 0 0 " + w + " 0", class: c + " scene__box--rim" }, svg); }
-      else el("rect", { x: x, y: y, width: w, height: t, rx: i.shape === "round" ? t / 2 : i.look === "screen" ? 14 : Math.min(8, t / 4), class: c }, svg);
-    });
-    return svg;
-  }
-  var frame = function (svg) { return h("div", { cls: "figure__frame", tabindex: "0", role: "group", "aria-label": "Picture, can be scrolled" }, svg); };
-  function sourceLines(rows) { return h("pre", { cls: "source", tabindex: "0", "aria-label": "Source of the picture" }, rows.map(function (r, n) { return h("span", { "data-n": r.cls === "gone" || r.cls === "new" ? "" : String(n + 1), cls: r.cls }, r.text); })); }
-  var plainSource = function (p) { return sourceLines(p.source.split("\n").map(function (text, n) { return { text: text, cls: p.fault && p.fault.line === n + 1 ? "bad" : null }; })); };
+  // ── pictures ──
   var changedSource = function (lines) { return sourceLines(lines.flatMap(function (p) { return p.text.split("\n").map(function (text) { return { text: text, cls: p.t === "same" ? null : p.t }; }); })); };
-  var MOCK = "Illustrative mock-up · not an approved design";
-  function figure(p) {
-    return h("figure", { cls: "figure" }, p.illustrative ? h("span", { cls: "figure__tag" }, MOCK) : null,
-      p.scene ? frame(draw(p.scene, (p.illustrative ? "Illustrative mock-up. " : "") + p.sentence)) : h("p", {}, h("strong", {}, "It cannot be drawn. Line " + p.fault.line + ": " + p.fault.text)),
-      h("figcaption", {}, p.sentence ? inline(p.sentence) : h("em", {}, "It has no sentence yet that says the same.")),
-      h("details", {}, h("summary", {}, "Read the picture as text, or see its source"), p.words.length > 0 ? h("ul", { cls: "links" }, p.words.map(function (w) { return h("li", {}, w.trim()); })) : null, plainSource(p)));
-  }
 
   // ── the text of a page or a draft ──
   var ORIGIN = [[/^from you \((.+?)\)/, "From "], [/^suggested, accepted by (.+)$/, "Suggested"]];
@@ -101,13 +34,11 @@
   }
 
   // ── moving about ──
-  var set = { concepts: [] }, view = document.getElementById("view"), status = document.getElementById("status"), leave = null, visit = 0;
+  var set = { concepts: [] }, leave = null, visit = 0;
   var pageOf = function (name) { return set.concepts.find(function (c) { return c.name === name || c.link === name; }); };
   /** Where a page is opened: approved, one's own draft, or a draft that somebody shared. */
   var hrefOf = function (c) { return "/c/" + c.name + (c.version ? "" : c.yourDraft ? "/work" : "/shared"); };
   var titleOf = function (name) { var p = pageOf(name); return p ? p.title : name; };
-  var saidAt = 0;
-  function say(text) { status.textContent = ""; saidAt = Date.now(); if (text) setTimeout(function () { status.textContent = text; }, 30); }
   function go(to) { if (location.hash === "#" + to) show(); else location.hash = to; }
   function header(crumbs, title, sub, actions) {
     var h1 = h("h1", { tabindex: "-1" }, title);
@@ -115,28 +46,6 @@
   }
   var home = function () { return linkTo("/", "Concepts"); };
   function tabs(here) { var t = function (to, name, extra) { return h("li", {}, linkTo(to, [name, extra ? h("span", { cls: "side-note" }, " " + extra) : null], here === to ? { "aria-current": "page" } : {})); }; return h("nav", { "aria-label": "Concepts" }, h("ul", { cls: "tabs" }, t("/", "Set"), t("/prd", "PRD and coverage"), t("/differences", "Differences", set.differences ? set.differences + " open" : null))); }
-  function place(children, keep) { view.replaceChildren.apply(view, children.flat(Infinity).filter(Boolean)); var h1 = view.querySelector("h1"); if (h1) { document.title = "KILN — " + h1.textContent; if (!keep) { h1.focus({ preventScroll: true }); window.scrollTo(0, 0); } } }
-  /** What is under a hand stays there when a part is built again. */
-  function renew(host, children) {
-    var had = document.activeElement, key = had && host.contains(had) ? had.getAttribute("data-key") : null, inside = had && host.contains(had), open = Array.from(host.querySelectorAll("details[open]"), function (d) { return d.getAttribute("data-key"); });
-    host.replaceChildren.apply(host, children.flat(Infinity).filter(Boolean));
-    open.forEach(function (k) { if (k) host.querySelectorAll("details").forEach(function (d) { if (d.getAttribute("data-key") === k) d.open = true; }); });
-    if (inside) { var again = key && Array.from(host.querySelectorAll("[data-key]")).find(function (e) { return e.getAttribute("data-key") === key; }); if (!again) { host.tabIndex = -1; again = host; } again.focus({ preventScroll: true }); }
-  }
-  /** Runs a change once, with its button held, and says what came of it. */
-  function run(b, what, then, failed) {
-    var had = b && document.activeElement === b, near = b && b.closest("section, .card, #view");
-    if (b) { b.disabled = true; b.setAttribute("aria-busy", "true"); }
-    /** A held button gives up the focus. It comes back to it, or to the part it stood in. */
-    var back = function () { if (!had || document.activeElement !== document.body) return; if (b.isConnected && !b.disabled) b.focus(); else if (near && near.isConnected) { near.tabIndex = -1; near.focus({ preventScroll: true }); } };
-    var free = function () { if (b) { b.disabled = false; b.removeAttribute("aria-busy"); } };
-    return what().then(function (r) { free(); var old = document.getElementById("trouble"); if (old) old.remove(); return then ? then(r) : r; }).then(function (r) { back(); return r; }, function (e) { back(); throw e; }).catch(function (e) { free(); if (failed && failed(e)) return; say("Not done: " + e.message); trouble(e); });
-  }
-  function trouble(e) {
-    var old = document.getElementById("trouble"); if (old) old.remove();
-    var n = notice("danger", "Not done: " + e.message, [e.body && e.body.findings ? h("ul", { cls: "links" }, e.body.findings.filter(function (f) { return f.stops; }).map(function (f) { return h("li", {}, f.text); })) : null, h("div", { cls: "row" }, button("Close", "quiet", function () { n.remove(); }))]);
-    n.id = "trouble"; view.prepend(n); n.scrollIntoView({ block: "nearest" });
-  }
 
   // ── the set ──
   var chosen = null;
@@ -295,14 +204,15 @@
   // ── a page ──
   function seePage(name, version) {
     return Promise.all([get("/concepts/page", version ? { name: name, version: version } : { name: name }), get("/concepts/trace", { name: name })]).then(function (got) {
+      others = got[0].to.filter(function (l) { return l.page; });
       var p = got[0], t = got[1], old = p.version !== p.inForce, trail = [h("li", { cls: "here" }, h("strong", {}, p.title), h("small", {}, "version " + p.version))];
       var built = function (f) { var files = t.files[f.feature] || []; return [h("li", {}, linkTo("/feature/" + encodeURIComponent(f.feature), "Feature " + f.feature.slice(0, 24) + ", " + f.status), h("small", {}, f.version === null ? "admitted without this page" : ["built from version " + f.version + ". ", f.version < p.inForce ? linkTo("/c/" + name + "/versions?from=" + f.version + "&to=" + p.inForce, "See what changed since") : null])), files.length ? h("li", {}, many(files.length, "file"), h("small", {}, files.slice(0, 4).join(", ") + (files.length > 4 ? " and " + (files.length - 4) + " more" : ""))) : null]; };
       t.requirements.forEach(function (r) { trail.push(h("li", {}, linkTo("/prd", [h("span", { cls: "id" }, r.id), " " + bare(r.text)]), h("small", {}, "requirement, " + r.priority + (r.state === "deferred" ? ", put off" : "")))); r.rows.forEach(function (x) { trail.push(h("li", {}, x.short, h("small", {}, "roadmap row" + (x.feature ? "" : ", waiting")))); if (x.feature) trail.push(built(x.feature)); }); });
       t.features.forEach(function (f) { trail.push(built(f)); });
-      place([header([home(), p.title], p.title, [pill(old ? "neutral" : "ok", old ? "○" : "✓", old ? "An older version" : "Approved"), " version " + p.version + ", approved by " + person(p.approvedBy) + ", " + when(p.approvedAt)], [p.yourDraft ? linkTo("/c/" + name + "/work", "Go on with your draft", { cls: "button button--primary" }) : button("Revise", "primary", function (e) { begin_(e.currentTarget, name, {}); }), p.versions.length > 1 ? linkTo("/c/" + name + "/versions", "Compare versions", { cls: "button button--quiet" }) : null]),
+      place([header([home(), p.title], p.title, [pill(old ? "neutral" : "ok", old ? "○" : "✓", old ? "An older version" : "Approved"), " version " + p.version + ", approved by " + person(p.approvedBy) + ", " + when(p.approvedAt)], [p.yourDraft ? linkTo("/c/" + name + "/work", "Go on with your draft", { cls: "button button--primary" }) : button("Revise", "primary", function (e) { begin_(e.currentTarget, name, {}); }), p.versions.length > 1 ? linkTo("/c/" + name + "/versions", "Compare versions", { cls: "button button--quiet" }) : null, h("a", { cls: "button button--quiet", href: "s8-knowledge.html#factory/concept/" + encodeURIComponent(name) }, "Open in Knowledge")]),
         old ? h("div", { cls: "notice notice--wait" }, h("p", {}, "This is not the version in force. ", linkTo("/c/" + name, "Open version " + p.inForce))) : null, p.view === "as-is" ? h("div", { cls: "notice" }, h("p", {}, h("strong", {}, "How the product is today"), p.commit ? ", read from the code at commit " + p.commit.slice(0, 8) : ""), pageOf(name) && pageOf(name).changed ? h("p", {}, "Since it was read, " + pageOf(name).changed + ".") : null) : null,
         h("div", { cls: "wide" }, h("section", { cls: "card doc", "aria-label": "The page" }, p.parts.map(function (x) { return part(x, null, true); }), p.oneSentence && !p.parts.some(function (x) { return x.kind === "said" && /In one sentence/.test(x.text); }) ? h("p", {}, h("strong", {}, "In one sentence: "), inline(p.oneSentence)) : null),
-          h("div", { cls: "stack" }, card("What came from this page", [h("ul", { cls: "trail" }, trail), trail.length === 1 ? note("No requirement leads to it yet.") : null]), card("Links", [note("To"), h("ul", { cls: "links" }, p.to.length ? p.to.map(function (l) { return h("li", {}, l.name ? linkTo("/c/" + l.name, l.title) : l.link); }) : h("li", {}, "Nothing yet.")), note("From"), h("ul", { cls: "links" }, p.from.length ? p.from.map(function (l) { return h("li", {}, l.name ? linkTo("/c/" + l.name, l.title) : l.link); }) : h("li", {}, "Nothing yet."))]),
+          h("div", { cls: "stack" }, card("What came from this page", [h("ul", { cls: "trail" }, trail), trail.length === 1 ? note("No requirement leads to it yet.") : null]), card("Links", [note("To"), h("ul", { cls: "links" }, p.to.length ? p.to.map(function (l) { return h("li", {}, l.name ? linkTo("/c/" + l.name, l.title) : l.page ? [inKnowledge(l), h("small", {}, "in the knowledge base")] : l.link); }) : h("li", {}, "Nothing yet.")), note("From"), h("ul", { cls: "links" }, p.from.length ? p.from.map(function (l) { return h("li", {}, l.name ? linkTo("/c/" + l.name, l.title) : l.link); }) : h("li", {}, "Nothing yet."))]),
             card("Versions", h("ul", { cls: "links" }, p.versions.map(function (v) { return h("li", {}, v.version === p.version ? [h("strong", {}, "Version " + v.version), ", this one"] : linkTo("/c/" + name + (v.version === p.inForce ? "" : "?version=" + v.version), "Version " + v.version), h("small", {}, person(v.by) + ", " + when(v.at))); }))), inTeam() ? (teamPage(name) && !teamPage(name).byDeciders ? card("Owner in the team", [h("p", {}, member(teamPage(name).owner) + (teamPage(name).ownerLeft ? ", who has left the team" : "")), member(teamPage(name).owner) === "you" || (teamPage(name).ownerLeft && set.team.deciders.indexOf(set.team.member) >= 0) ? handOver(name) : null]) : null) : person(p.owner) === "you" || set.decider ? card("Owner", [h("p", {}, person(p.owner)), handOver(name)]) : null))]);
     });
   }
@@ -554,7 +464,7 @@
   // ── which of them ──
   function show() {
     if (leave) { leave(); leave = null; }
-    if (Date.now() - saidAt > 3000) status.textContent = ""; // what was said about the place before
+    kit.quiet(); // what was said about the place before
     var mine = ++visit, raw = location.hash.slice(1) || "/", cut = raw.indexOf("?"), q = new URLSearchParams(cut < 0 ? "" : raw.slice(cut + 1)), at = (cut < 0 ? raw : raw.slice(0, cut)).split("/").filter(Boolean).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
     Promise.resolve(refreshed()).then(function () {
       if (mine !== visit) return null;
@@ -577,7 +487,6 @@
   }
   function refreshed() { return get("/concepts").then(function (s) { set = s; }); }
   function refresh(here, to) { if (here) show(); else go(to); }
-  function needs() { get("/needs").then(function (items) { var n = items.filter(function (i) { return i.section === "waiting-on-you"; }).length, b = document.getElementById("frame-needs-badge"); b.hidden = n === 0; b.textContent = String(n); b.setAttribute("aria-label", n + " waiting"); }, function () { /* the badge stays away */ }); }
   window.addEventListener("hashchange", show);
   show(); needs();
   if (!secret) say("You can read here. To change something, open KILN from the address that `kiln owner` printed.");

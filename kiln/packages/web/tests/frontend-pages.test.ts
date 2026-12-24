@@ -33,7 +33,7 @@ test("T002a: every href to a screen page resolves to a file that exists under pu
 // r53 (FR-014, contracts/data-source-module.md "the swap a later row makes"): S19 Feed is the first screen
 // a later row swaps to real data — named, narrow exclusions here, never a blanket loosening of T002b/c for
 // every screen. r33 swapped S9 Models & policy; r39 swaps S10 Team space and S18 People the same way.
-const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html", "s9-models-and-policy.html", "s10-team-space.html", "s18-people.html", "s21-concepts.html"]);
+const SWAPPED_TO_REAL_DATA = new Set(["s19-feed.html", "s9-models-and-policy.html", "s10-team-space.html", "s18-people.html", "s21-concepts.html", "s8-knowledge.html"]);
 
 test("T002b: no screen or data/*.js file calls a live backend", () => {
   const forbidden = [/fetch\(/, /XMLHttpRequest/, /import\(/, /type="module"/];
@@ -90,12 +90,30 @@ test("T002d: shared.css defines no raw hex color outside its own token-consuming
   );
 });
 
-// r60 T074 (FR-055, contracts/concept-2.md): this screen shows what a model and other people wrote.
-test("s21: nothing in it is run, fetched from elsewhere or put in as markup; every screen leads to it", () => {
-  const html = readFileSync(`${publicDir}s21-concepts.html`, "utf8"), js = readFileSync(`${publicDir}s21-concepts.js`, "utf8");
-  assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc="s21-concepts\.js")/i);
-  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
-  assert.equal(js.match(/\bfetch\(/g)!.length, 2, "one place that reads and one that changes");
-  assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
-  for (const f of [...screenFiles, "index.html"]) if (f !== "s11-first-run.html") assert.match(readFileSync(publicDir + f, "utf8"), /class="nav-rail__item" href="s21-concepts\.html"/, f);
+// r60 T074, r56 T038 (FR-055, FR-040, contracts/concept-2.md, contracts/knowledge.md): these screens show what a model and other people wrote.
+const BUILT = ["s21-concepts", "s8-knowledge"], codeOf = (name: string): string => readFileSync(`${publicDir}${name}.js`, "utf8");
+test("the screens that are built by a script: nothing in them is run, fetched from elsewhere or put in as markup", () => {
+  for (const name of BUILT) {
+    const html = readFileSync(`${publicDir}${name}.html`, "utf8");
+    assert.doesNotMatch(html, new RegExp(`\\sstyle=|<style|\\son[a-z]+=|<script(?![^>]*\\ssrc="(?:screen-kit|${name})\\.js")`, "i"), name); assert.equal(html.match(/<script/g)!.length, 2, name);
+    assert.doesNotMatch(codeOf(name), /\bfetch\(/, "only the part they share asks the server");
+  }
+  for (const js of [...BUILT, "screen-kit"].map(codeOf)) {
+    assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
+    assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|\bkit\.(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
+  }
+  assert.equal(codeOf("screen-kit").match(/\bfetch\(/g)!.length, 2, "one place that reads and one that changes");
+});
+test("every screen leads to Concepts and to Knowledge", () => {
+  for (const f of [...screenFiles, "index.html"]) if (f !== "s11-first-run.html") for (const name of BUILT) assert.match(readFileSync(publicDir + f, "utf8"), new RegExp(`class="nav-rail__item" href="${name}\\.html"`), `${f} to ${name}`);
+});
+// r56 (FR-044)
+test("no sample data is left of the Knowledge screen", () => { assert.ok(!existsSync(`${dataDir}s8-knowledge.js`)); assert.doesNotMatch(readFileSync(`${publicDir}s8-knowledge.html`, "utf8"), /KILN_FIXTURES|data\/|orders-api|nav-rail__factory/); });
+
+// r56 T042 (FR-005)
+test("a gate brief leads to every knowledge page it names, and a name is text there", () => {
+  const html = readFileSync(`${publicDir}index.html`, "utf8"), at = html.indexOf("  function knowledgeLinks(labels) {"), code = html.slice(at, html.indexOf("\n  }\n", at) + 4), escape = /  function escapeHtml\(s\) \{[\s\S]*?\n  \}/.exec(html)![0];
+  const links = new Function(`${escape}\n${code}\nreturn knowledgeLinks;`)() as (l: Record<string, string>) => string;
+  const out = links({ "pages/billing-story.md": "factory-produced", "workshop:retry-policy": "human", "pages/a\"><b>.md": "<i>" });
+  assert.deepEqual([...out.matchAll(/href="([^"]*)"/g)].map((m) => m[1]), ["s8-knowledge.html#factory/billing-story", "s8-knowledge.html#workshop/retry-policy", "s8-knowledge.html#factory/a%22%3E%3Cb%3E"]); assert.doesNotMatch(out, /<b>|<i>/); assert.equal(links({}), "");
 });

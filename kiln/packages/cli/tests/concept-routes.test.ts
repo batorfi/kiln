@@ -1,7 +1,8 @@
 // r60 T069, T070 (contracts/concept-2.md; FR-050–FR-054, SC-008): the routes of the Concepts screen around a real factory, bench, knowledge base and command line, and a played model.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { conceptRoutes } from "../src/concept-routes.ts";
 import { changesBetween, partsOf, pieces } from "../src/concept-view.ts";
 import { startWebServer } from "#server/http.ts";
@@ -180,4 +181,12 @@ test("a draft that somebody shared waits for a person and can be read; what is p
   assert.equal((await x.get("/concepts")).body.concepts[0].shared, true);
   await approve(x, "sync");
   assert.deepEqual([await waiting(), (await x.get("/concepts")).body.concepts[0].shared], [[], false]);
+}));
+
+// r56 T042 (FR-005)
+test("a concept's link to an ordinary page of the knowledge base says which page it is", () => web(async (x) => {
+  const wiki = join(x.w.root, "wiki"); mkdirSync(join(wiki, "pages"), { recursive: true }); writeFileSync(join(wiki, "pages", "retry-policy.md"), "# Retry policy\n\nThree times.\n");
+  await write(x, "sync", PAGE.replace("Records are sent later.\n\n##", "Records are sent later, as [[retry-policy]] says.\n\n##")); await approve(x, "sync");
+  const to = (await x.get("/concepts/page?name=sync")).body.to;
+  assert.deepEqual(to.find((l: Any) => l.link === "retry-policy"), { link: "retry-policy", name: null, title: "Retry policy", page: "retry-policy" });
 }));

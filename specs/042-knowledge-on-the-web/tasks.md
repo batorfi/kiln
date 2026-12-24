@@ -138,17 +138,17 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ## Phase 9: The screen
 
-- [ ] T037 Tests, then `packages/cli/src/knowledge-routes.ts`: the routes of the contract. Reads are GET and cause no model call; one POST with a fixed list of acts; the page's secret; 400, 403, 404 and 409 as written there. Nothing of a question or a search is logged (FR-041, FR-042, FR-052; depends on T031, T033).
-- [ ] T038 [US1] `packages/web/public/s8-knowledge.{html,js,css}`: pages by kind, counts of flags, search, a page with its links and flags, stable addresses. `data/s8-knowledge.js` goes (FR-001 to FR-007, FR-044; depends on T036, T037).
-- [ ] T039 [US2] The same files: ask, waiting, stop, come back, the answer in each of its states, own questions and deleting one (depends on T038).
-- [ ] T040 [US3] The same files: the draft, its name, confirm, and who may file (depends on T039).
-- [ ] T041 [US4] The same files: findings, and settling one (depends on T038).
-- [ ] T059 [US5] The same files, and `s19-feed.html`: add a document by pasting or choosing a file, confirm, the work and its pages; send a Feed item to the knowledge base (depends on T038, T052, T053).
-- [ ] T060 [US6] The same files: write, change, preview, save and conflict; text that was not saved stays in the tab (depends on T038, T055).
-- [ ] T061 [US7] The same files: check, maturity, take back, learnings (depends on T041, T058).
-- [ ] T062 `packages/cli/tests/knowledge-routes.test.ts`: every command in `wiki-usage.ts` has an act or a route, and fails when a new one has none (FR-076; depends on T059 to T061).
-- [ ] T042 [P] Links to a page's address from the Concepts screen and gate briefs, where they name a page (FR-005; depends on T038).
-- [ ] T043 `packages/cli/tests/knowledge-browser.test.ts`: all stories with the keyboard alone, in light and dark, wide and narrow; a page that tries to run a script or fetch an address causes no request; a page changed on disk is shown after a reload; the files are unchanged after everything but filing (FR-040, FR-043, SC-008 to SC-010, SC-012, SC-014; depends on T038–T041, T059–T061).
+- [X] T037 Tests, then `packages/cli/src/knowledge-routes.ts`: the routes of the contract. Reads are GET and cause no model call; one POST with a fixed list of acts; the page's secret; 400, 403, 404 and 409 as written there. Nothing of a question or a search is logged (FR-041, FR-042, FR-052; depends on T031, T033).
+- [X] T038 [US1] `packages/web/public/s8-knowledge.{html,js,css}`: pages by kind, counts of flags, search, a page with its links and flags, stable addresses. `data/s8-knowledge.js` goes (FR-001 to FR-007, FR-044; depends on T036, T037).
+- [X] T039 [US2] The same files: ask, waiting, stop, come back, the answer in each of its states, own questions and deleting one (depends on T038).
+- [X] T040 [US3] The same files: the draft, its name, confirm, and who may file (depends on T039).
+- [X] T041 [US4] The same files: findings, and settling one (depends on T038).
+- [X] T059 [US5] The same files, and `s19-feed.html`: add a document by pasting or choosing a file, confirm, the work and its pages; send a Feed item to the knowledge base (depends on T038, T052, T053).
+- [X] T060 [US6] The same files: write, change, preview, save and conflict; text that was not saved stays in the tab (depends on T038, T055).
+- [X] T061 [US7] The same files: check, maturity, take back, learnings (depends on T041, T058).
+- [X] T062 `packages/cli/tests/knowledge-routes.test.ts`: every command in `wiki-usage.ts` has an act or a route, and fails when a new one has none (FR-076; depends on T059 to T061).
+- [X] T042 [P] Links to a page's address from the Concepts screen and gate briefs, where they name a page (FR-005; depends on T038).
+- [X] T043 `packages/cli/tests/knowledge-browser.test.ts`: all stories with the keyboard alone, in light and dark, wide and narrow; a page that tries to run a script or fetch an address causes no request; a page changed on disk is shown after a reload; the files are unchanged after everything but filing (FR-040, FR-043, SC-008 to SC-010, SC-012, SC-014; depends on T038–T041, T059–T061).
 
 ## Phase 10: Close
 

@@ -35,8 +35,8 @@ export interface ConceptRoutesDeps { storeDir: string; hostDir: string; configDi
 class Changed extends Error { readonly text: string; readonly digest: string; constructor(text: string, digest: string) { super("the draft was changed in another place: nothing was saved"); this.text = text; this.digest = digest; } }
 class Absent extends Error {}
 /** A page has buttons: what to type in a terminal is left out of what it says. */
-const withoutCommands = (text: string): string => (/\bkiln [a-z]/.test(text) ? text.split("\n\n")[0] : text).replace(/\s*\([^()]*\bkiln [a-z][^()]*\)/g, "").replace(/(^|[.:])[^.:\n]*:\s+kiln [a-z][^\n]*/g, "$1").trim().replace(/:$/, "") || text;
-const json = (res: ServerResponse, status: number, body: unknown): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
+export const withoutCommands = (text: string): string => (/\bkiln [a-z]/.test(text) ? text.split("\n\n")[0] : text).replace(/,? or with kiln [a-z][^.;,)]*/g, "").replace(/\s*\([^()]*\bkiln [a-z][^()]*\)/g, "").replace(/(^|[.:])[^.:\n]*:\s+kiln [a-z][^\n]*/g, "$1").trim().replace(/:$/, "") || text;
+export const json = (res: ServerResponse, status: number, body: unknown): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
 
 export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
   const args = (options: Options = {}): BenchArgs => {

@@ -1,0 +1,14 @@
+// r56 T037 (contracts/knowledge.md): what the Knowledge screen may ask for, and with which fields. What is not here cannot be asked. T062 compares it with the commands of `kiln wiki`.
+export type Kind = "text" | "text?" | "yes?" | "list?";
+export type ActFields = Record<string, string>;
+const fields = <T extends Record<string, Record<string, Kind>>>(x: T): T => x;
+export const mayAsk = fields({
+  ask: { text: "text", in: "list?" }, stop: { id: "text" }, forget: { id: "text" },
+  draft: { id: "text", in: "text", name: "text" }, file: { id: "text", in: "text", name: "text", digest: "text" },
+  settle: { finding: "text" }, lint: { in: "text" },
+  ingest: { in: "text", name: "text", text: "text", focus: "text?", restricted: "yes?", confirmed: "text?" },
+  "from-feed": { item: "text", in: "text", name: "text?", restricted: "yes?", confirmed: "text?" },
+  keep: { in: "text", name: "text", text: "text", restricted: "yes?" },
+  revert: { id: "text", digest: "text" }, maturity: { in: "text", name: "text", to: "text", against: "text?" }, propose: { learning: "text" },
+  preview: { text: "text" }, save: { in: "text", name: "text", text: "text", digest: "text?", restricted: "yes?" },
+});

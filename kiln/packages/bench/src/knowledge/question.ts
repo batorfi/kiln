@@ -24,6 +24,8 @@ export interface Outcome {
   /** Restricted pages with words of the question, or asked for, that were not sent. */
   heldBack: number;
   missing: string;
+  /** Unchecked because the reply was not in the form that can be read, and not because it names no page. */
+  words?: true;
 }
 
 const split = (ref: string): PageRef => ({ scope: ref.slice(0, ref.indexOf(":")) as Scope, page: ref.slice(ref.indexOf(":") + 1) });
@@ -50,7 +52,7 @@ export function parseAnswer(reply: string): { answer: string; cited: string[]; m
 /** `again`: the reply may not stand as an answer. */
 export function checkReply(reply: string, all: readonly Entry[], readRefs: string[], heldBack: number): { outcome: Outcome; again: boolean } {
   const read = new Set(readRefs), r = parseAnswer(reply), base = { read: readRefs.map(split), heldBack }, cited = new Map<string, Outcome["cited"][number]>(), removed = new Map<string, Outcome["removed"][number]>();
-  if (!r) return { again: true, outcome: { ...base, state: "unchecked", text: visible(reply).trim(), cited: [], removed: [], missing: "" } };
+  if (!r) return { again: true, outcome: { ...base, state: "unchecked", text: visible(reply).trim(), cited: [], removed: [], missing: "", words: true } };
   const look = (name: string): boolean => {
     const e = meant(name, all, read), shown = visible(bare(name)).slice(0, 200);
     if (e && read.has(refOf(e))) { cited.set(refOf(e), { scope: e.scope, page: e.name, title: e.title }); return true; }

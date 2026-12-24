@@ -10,14 +10,13 @@ import { changedElsewhere, pageSource, savePage, type NotSaved, type Saved } fro
 import { listPages, pageNamed, type Scope } from "#knowledge/find.ts";
 import { markRestricted } from "#knowledge/labels.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
-import { pageParts } from "#knowledge/page-parts.ts";
 import { planTakeBack, type TakenBack } from "#knowledge/take-back.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
 import { sayRight } from "#record/config/knowledge-rights.ts";
 import type { ModelChoice } from "#bench/promote.ts";
 import { feedDocument } from "./feed-document.ts";
-import { mayWrite, openFindings, type FindingLine, type KnowledgeCtx, type ShownPart } from "./knowledge-service.ts";
+import { mayWrite, openFindings, partsOf, type FindingLine, type KnowledgeCtx, type ShownPart } from "./knowledge-service.ts";
 
 type Own = "factory" | "workshop";
 /** `status` is what a browser is told; the terminal says the words. */
@@ -176,6 +175,13 @@ export class KnowledgeActs {
     return this.#begin({ id: key, what: "learning", scope: "workshop", name: l.title ?? l.page, by: actor, model: m.model, where: m.locality, state: "running", at: Date.now(), pages: [], over: false }, () => this.#d.f.wikiProposeLearning(id, actor));
   }
 
+  /** The original that a person gave, as it was kept: to be read, given once more, or made a page of. */
+  async original(id: string, by: string): Promise<{ scope: Own; name: string; text: string }> {
+    const w = (await this.work()).find((x) => x.id === id && x.what === "ingest"), text = w && (await readVaultFile(this.#d.vaults[w.scope], `raw/${w.name}.md`));
+    if (!w || text === undefined) throw new ActError(404, "there is no such document here");
+    this.#may(w.scope, by);
+    return { scope: w.scope, name: w.name, text };
+  }
   async source(scopeName: string, name: string, by: string): Promise<{ path: string; text: string; digest: string }> {
     if (scopeName !== "team") this.#may(own(scopeName), by);
     const s = await pageSource(scopeName === "team" ? "" : this.#d.vaults[own(scopeName)], own(scopeName), name);
@@ -183,10 +189,10 @@ export class KnowledgeActs {
     return s;
   }
   /** How a text would read, by the reader that shows every page. */
-  preview(text: string): ShownPart[] { return pageParts(text) as ShownPart[]; }
-  async save(o: { in: string; name: string; text: string; digest?: string }, by: string): Promise<Saved> {
+  preview(text: string): ShownPart[] { return partsOf(text); }
+  async save(o: { in: string; name: string; text: string; digest?: string; restricted?: boolean }, by: string): Promise<Saved> {
     const scope = own(o.in); this.#may(scope, by);
-    return saved(await savePage(this.#d.f, this.#d.vaults[scope], scope, o, by));
+    return saved(await savePage(this.#d.f, this.#d.vaults[scope], scope, { name: o.name, text: o.restricted ? markRestricted(o.text) : o.text, ...(o.digest ? { digest: o.digest } : {}) }, by));
   }
   /** FR-066: a Feed item's whole text, as a document. */
   fromFeed(o: { item: string; in: Own; name?: string }): Ingest {

@@ -49,7 +49,7 @@ test("who answers and where is said first; a model elsewhere never gets a restri
 
 test("not found and unchecked end well, with their words; a stopped model does not", () => rig(async (r) => {
   const none = await r.run("query", "How long is a lease?"); assert.equal(none.code, 0); assert.match(none.stdout, /The knowledge base does not answer this\.\nRead: .*leases/); assert.match(none.stdout, /Not found: the price/);
-  const odd = await r.run("query", "How long?"); assert.equal(odd.code, 0); assert.match(odd.stdout, /These are the model's words:\n\nJust words/);
+  const odd = await r.run("query", "How long?"); assert.equal(odd.code, 0); assert.match(odd.stdout, /not in the form KILN can check. These are its words:\n\nJust words/);
   const bad = await r.run("query", "How?"); assert.equal(bad.code, 1); assert.match(bad.stdout, /There is no answer: /);
 }, { script: (i, n) => { if (n === 1) return reply(i, [JSON.stringify({ answer: "", missing: "the price" })]); if (n < 4) return reply(i, ["Just words \u001b[31m"]); throw new Error("PRIVATE-REASON broken"); } }));
 

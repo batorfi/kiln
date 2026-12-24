@@ -58,7 +58,7 @@ export interface OnThisMachine { hostDir: string; name: string; givesWay?: boole
  * whole tree — on EVERY call, including every gate-brief read); `config-watch.ts`'s poll keeps that cache
  * current within its own interval of any real change, so this is still never a stale snapshot, at the cost
  * of no re-parse of its own. */
-function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
+export function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
   // r23 (research.md R8): a `kind: "planner"` or `kind: "keeper"` role with NO `tiers.yaml` entry at all
   // silently defaults to "strongest" — the SAME default `workers/src/config-roster.ts`'s own `entryFor`
   // already applies for the conversation itself; found here too (a planner's model was always typed

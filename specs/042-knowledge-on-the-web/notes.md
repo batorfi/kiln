@@ -66,6 +66,18 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **T034**: whole suite, no new failures by name; `npm run check`, only the known one. By hand: finding, asking, filing (with a name that is taken) and settling, and 4b. Parts 1 and 3 of the quickstart need a played model and are automatic tests only. Whatever needs the screen is still to do.
 - **Safeguards taken out one at a time**: seventeen, fifteen caught. The other two (a link in place of a file or a folder) are second locks: the listing of pages already leaves links out, and that has a test.
 
+## Phase 7: the screen
+
+- **What the Concepts and the Knowledge screen share is in `screen-kit.js` and `screen-kit.css`**: it was moved out of the Concepts screen. It is the only place that asks the server, so the list of network uses names that file.
+- **A factory made by `kiln init` could never check its knowledge base**: the role `wiki-lint` was missing in its settings. `kiln init` writes it now.
+- **"These are its words" could not appear.** An answer in the wrong form was not told apart from one without a citation. `Outcome.words` says it now, in the terminal too.
+- **Three models are named, not one.** Documents and checks run on the model of the factory's role, questions on the bench's. The contract said "the keeper's model".
+- **Beyond the contract as it was approved**: `keep`, `/knowledge/document`, and `restricted` on `save` and `from-feed`. Without them a restricted document could not be added where the model is elsewhere, the source of an ingest could not be opened, and a restricted page could not be written. The contract has them now.
+- **What came too late was shown over the next place**: whoever left a place before its answer arrived saw it there. Such an answer is dropped now.
+- **A gate brief names pages in its evidence**; each is a link with its labels. A concept that links to an ordinary page leads to it.
+- **Not as in the designs**: no estimate of the cost before asking, no list of steps while a question is answered, and no count of added lines on the cards of what was added. KILN does not know the first two, and does not record the third.
+- The tests of the screen are skipped, and say so, on a machine without Chrome.
+
 ## T026: the old and the new way, ten questions, a model on this machine
 
 gemma4:12b, 14 documents of `docs/concepts` as a scratch knowledge base. One run each. Nine questions have an answer in the pages, one has none.

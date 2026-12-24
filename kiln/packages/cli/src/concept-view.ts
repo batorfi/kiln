@@ -9,6 +9,7 @@ import { withReader } from "#durable/record/tools.ts";
 import { allRoadmapRows, latestPassingVersion } from "#director/roadmap/versions.ts";
 import { sha256Hex } from "#durable/canonical.ts";
 import { MAP_LINE, OPEN_QUESTIONS, parseBlocks, sameWords, SOURCES, withoutIds, type PictureBlock } from "#knowledge/concepts/blocks.ts";
+import { listPages } from "#knowledge/find.ts";
 import { nameOf, neighbours, sentenceOf } from "#knowledge/concepts/links.ts";
 import { joinDraft, MAKER, originText, type IdeaOrigin } from "#knowledge/concepts/page.ts";
 import { makeScene, sayPicture, type Scene } from "#knowledge/concepts/picture/scene.ts";
@@ -128,7 +129,10 @@ export async function seeSet(c: Ctx): Promise<object> {
 export async function seePage(c: Ctx, name: string, version?: number): Promise<object | null> {
   const record = await readConcept(c.place.writer.snapshot, name), p = await pageAt(c, name, version);
   if (!record || !p) return null;
-  const linked = neighbours(await loadSet(c.place.vault, c.place.writer.snapshot)), n = linked.find((x) => x.page.conceptId === name), idOf = (x: string) => { const o = linked.find((y) => nameOf(y.page) === x)?.page; return { link: x, name: o?.conceptId ?? null, title: o?.title ?? x }; };
+  const linked = neighbours(await loadSet(c.place.vault, c.place.writer.snapshot)), n = linked.find((x) => x.page.conceptId === name), setPage = (x: string) => linked.find((y) => nameOf(y.page) === x)?.page;
+  // r56 (FR-005): a name outside the set may be a page of the knowledge base: it has its own screen
+  const strange = (n?.to ?? []).some((x) => !setPage(x)) ? await listPages([{ scope: "factory", path: c.place.vault }]) : [];
+  const idOf = (x: string) => { const o = setPage(x), k = o ? undefined : strange.find((e) => e.name.split("/").at(-1)!.toLowerCase() === x.toLowerCase()); return { link: x, name: o?.conceptId ?? null, title: o?.title ?? k?.title ?? x, ...(k ? { page: k.name } : {}) }; };
   const v = record.versions.find((x) => x.version === p.version)!, newest = inForce(record)?.version === p.version;
   const listed = newest && record.view === "as-is" ? (await dataOf<{ changed?: string[]; gone?: string[] }>(c, "show", name, [], { approved: true })) : undefined;
   return {

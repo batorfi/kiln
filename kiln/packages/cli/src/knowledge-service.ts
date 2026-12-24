@@ -66,13 +66,13 @@ export async function judges(c: KnowledgeCtx): Promise<(e: Pick<Entry, "scope" |
 }
 const eight = async <T, R>(all: readonly T[], f: (x: T) => Promise<R>): Promise<R[]> => { const out: R[] = []; for (let i = 0; i < all.length; i += 8) out.push(...(await Promise.all(all.slice(i, i + 8).map(f)))); return out; };
 
-export interface PageLine { scope: Scope; name: string; title: string; kind: Kind; labels: string; flags: Flag[] }
+export interface PageLine { scope: Scope; name: string; title: string; kind: Kind; labels: string; flags: Flag[]; /** When its file was last changed, where that is known. */ at?: number }
 export interface HitLine extends PageLine { around: Around[] }
 const line = async (e: Entry, of: (e: Entry) => Promise<Flag[]>): Promise<PageLine> => ({ scope: e.scope, name: e.name, title: e.title, kind: e.kind, labels: describePageLabels(readPageLabels(e.text)), flags: await of(e) });
 
 export interface Overview { bases: Scope[]; total: number; kinds: { kind: Kind; pages: PageLine[] }[]; flags: { flag: FlagName; words: string; yes: number; unknown: number }[] }
 export async function overview(c: KnowledgeCtx): Promise<Overview> {
-  const of = await judges(c), pages = await eight(await listPages(c.bases), (e) => line(e, of));
+  const of = await judges(c), at = new Map(await Promise.all(c.bases.filter((b) => b.scope !== "team").map(async (b) => [b.scope, new Map((await lastPageCommits(b.path)).map((x) => [x.page, x.at]))] as const))), pages = await eight(await listPages(c.bases), async (e): Promise<PageLine> => { const when = at.get(e.scope as "factory")?.get(e.path); return { ...(await line(e, of)), ...(when ? { at: when } : {}) }; });
   const flags = (Object.keys(FLAG_WORDS) as FlagName[]).map((flag) => { const n = (state: Flag["state"]): number => pages.filter((p) => p.flags.some((f) => f.flag === flag && f.state === state)).length; return { flag, words: FLAG_WORDS[flag], yes: n("yes"), unknown: n("unknown") }; }).filter((x) => x.yes + x.unknown > 0);
   return { bases: c.bases.map((b) => b.scope), total: pages.length, kinds: KINDS.map((kind) => ({ kind, pages: pages.filter((p) => p.kind === kind).sort((a, b) => a.title.localeCompare(b.title)) })).filter((k) => k.pages.length > 0), flags };
 }
@@ -90,6 +90,9 @@ export interface PageView extends Omit<PageLine, "labels"> {
   path: string; file: string; parts: ShownPart[]; links: LinkTo[]; linkedFrom: { scope: Scope; name: string; title: string }[]; sources: string[]; cites: string[]; labels: PageLabels | null; said: string;
   changed?: { at: number; by: string }; problem?: string; findings: { id: string; text: string; since?: number }[]; /** A concept is approved and changed on its own screen (FR-006). */ concept?: true;
 }
+/** The parts of a page as a screen shows them: a picture as text comes laid out, as on the Concepts screen. */
+export const shownParts = (parts: PagePart[]): ShownPart[] => parts.map((p, i): ShownPart => { if (p.kind !== "picture") return p; const next = parts[i + 1]; return { kind: "picture", picture: pictureView({ fence: p.fence, source: p.source, sentence: next?.kind === "paragraph" ? (/^\*\*Picture(?: \(illustrative mock-up\))?:\*\*\s*([\s\S]*)$/i.exec(next.text)?.[1] ?? "") : "" }) }; });
+export const partsOf = (text: string): ShownPart[] => shownParts(pageParts(text));
 const last = (name: string): string => name.split("/").at(-1)!.replace(/\.md$/i, "").toLowerCase();
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.flat(3) : [x]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
 export async function pageView(c: KnowledgeCtx, scope: string, name: string): Promise<PageView | null> {
@@ -103,7 +106,7 @@ export async function pageView(c: KnowledgeCtx, scope: string, name: string): Pr
   const commit = e.path.startsWith("pages/") ? (await lastPageCommits(base.path)).find((x) => x.page === e.path) : undefined, by = commit && (await git(base.path, ["log", "-1", "--format=%an", commit.commit]).then((s) => s.trim(), () => ""));
   return {
     scope: e.scope, name: e.name, title: e.title, kind: e.kind, path: e.path, file: join(base.path, e.path), flags: await of(e),
-    parts: parts.map((p, i): ShownPart => { if (p.kind !== "picture") return p; const next = parts[i + 1]; return { kind: "picture", picture: pictureView({ fence: p.fence, source: p.source, sentence: next?.kind === "paragraph" ? (/^\*\*Picture(?: \(illustrative mock-up\))?:\*\*\s*([\s\S]*)$/i.exec(next.text)?.[1] ?? "") : "" }) }; }),
+    parts: shownParts(parts),
     links, linkedFrom, sources: strings(front.data.sources), cites: strings(front.data.code), labels: readPageLabels(e.text), said: describePageLabels(readPageLabels(e.text)), ...(front.problem ? { problem: front.problem } : {}),
     ...(commit ? { changed: { at: commit.at, by: by || "unknown" } } : {}), ...(e.kind === "concept" ? { concept: true as const } : {}),
     findings: findings.filter((f) => f.status === "open" && f.page === e.path).map((f) => ({ id: f.id ?? "", text: f.text ?? "", ...(f.openedAt ? { since: f.openedAt } : {}) })),
