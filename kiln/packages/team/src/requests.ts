@@ -3,12 +3,12 @@
 // discriminator, for all four of opinion/required-review/delegated-decider/hand-over (the SAME "r38's own
 // seven placeholder events already anticipate one kind-agnostic shape" finding research.md R5 documents).
 // Verified by signature, never by quorum — the identical reasoning `claims.ts`'s own header comment gives.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { canonicalJson } from "#durable/canonical.ts";
 import type { JSON as JsonValue } from "#durable/types.ts";
 import { ADVISORY_EXPIRE_MS, ADVISORY_STALE_MS } from "./claims.ts";
-import { sign, verify } from "./keys.ts";
+import { writePlainFile } from "#durable/plain-path.ts";
+import { publicOf, sign, verify } from "./keys.ts";
+import { isName, isText, namesIn, readJson } from "./repository.ts";
 
 export type RequestKind = "opinion" | "required-review" | "delegated-decider" | "hand-over";
 
@@ -38,16 +38,6 @@ export interface RequestResponse {
   signature: string;
 }
 
-function requestsDir(repoPath: string): string {
-  return join(repoPath, "requests");
-}
-function requestPath(repoPath: string, id: string): string {
-  return join(requestsDir(repoPath), `${id}.json`);
-}
-function responsePath(repoPath: string, id: string): string {
-  return join(requestsDir(repoPath), `${id}.response.json`);
-}
-
 function signableRequest(r: Omit<Request, "signature">): string {
   return canonicalJson(r as unknown as JsonValue);
 }
@@ -55,37 +45,34 @@ function signableResponse(r: Omit<RequestResponse, "signature">): string {
   return canonicalJson(r as unknown as JsonValue);
 }
 
+const KINDS = ["opinion", "required-review", "delegated-decider", "hand-over"];
+const optional = (v: unknown): boolean => v === undefined || isText(v);
+
+/** The request filed under this id; `undefined` when there is none or it has not the shape of one. Who signed it is not looked at here (`acts.ts`). */
 export function readRequest(repoPath: string, requestId: string): Request | undefined {
-  const p = requestPath(repoPath, requestId);
-  if (!existsSync(p)) return undefined;
-  return JSON.parse(readFileSync(p, "utf8")) as Request;
+  const r = isName(requestId) ? readJson(repoPath, `requests/${requestId}.json`) : undefined;
+  return r && r.requestId === requestId && KINDS.includes(r.kind as string) && [r.from, r.to, r.feature, r.createdAt, r.signedBy, r.signature].every(isText) && [r.gateId, r.expiresAt, r.revokedAt].every(optional) && [undefined, "gate", "feature"].includes(r.scope as undefined) ? (r as unknown as Request) : undefined;
 }
 
 export function readResponse(repoPath: string, requestId: string): RequestResponse | undefined {
-  const p = responsePath(repoPath, requestId);
-  if (!existsSync(p)) return undefined;
-  return JSON.parse(readFileSync(p, "utf8")) as RequestResponse;
+  const r = isName(requestId) ? readJson(repoPath, `requests/${requestId}.response.json`) : undefined;
+  return r && r.requestId === requestId && [r.by, r.decision, r.respondedAt, r.signedBy, r.signature].every(isText) ? (r as unknown as RequestResponse) : undefined;
 }
 
 export function listRequests(repoPath: string): Request[] {
-  const dir = requestsDir(repoPath);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".json") && !name.endsWith(".response.json"))
-    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as Request);
+  return namesIn(repoPath, "requests", ".json").filter((id) => !id.endsWith(".response")).flatMap((id) => readRequest(repoPath, id) ?? []);
 }
 
 function writeRequest(repoPath: string, request: Request): string {
-  mkdirSync(requestsDir(repoPath), { recursive: true });
-  const rel = join("requests", `${request.requestId}.json`);
-  writeFileSync(join(repoPath, rel), JSON.stringify(request, null, 2) + "\n", "utf8");
+  if (!isName(request.requestId) || request.requestId.endsWith(".response")) throw new Error(`"${request.requestId}" cannot be a request's id: use letters, digits and . _ @ + -`);
+  const rel = `requests/${request.requestId}.json`;
+  writePlainFile(repoPath, rel, JSON.stringify(request, null, 2) + "\n");
   return rel;
 }
 
 function writeResponse(repoPath: string, response: RequestResponse): string {
-  mkdirSync(requestsDir(repoPath), { recursive: true });
-  const rel = join("requests", `${response.requestId}.response.json`);
-  writeFileSync(join(repoPath, rel), JSON.stringify(response, null, 2) + "\n", "utf8");
+  const rel = `requests/${response.requestId}.response.json`;
+  writePlainFile(repoPath, rel, JSON.stringify(response, null, 2) + "\n");
   return rel;
 }
 
@@ -121,13 +108,15 @@ export function sendRequest(repoPath: string, input: SendRequestInput, privateKe
   return { requestId: input.requestId, file };
 }
 
-/** Writes `requests/<id>.response.json`, signed by `by` (FR-025). Refused when no such request exists, the
- * request has been revoked (FR-026), or a response already exists (one answer per request). */
+/** Writes `requests/<id>.response.json`, signed by `by` (FR-025). Refused when no such request exists, it has been revoked (FR-026), it was sent to somebody else, or `by` has answered already (one
+ * answer per request). An answer that `by`'s own key did not sign was put there by somebody else and does not stand in the way. */
 export function respond(repoPath: string, requestId: string, by: string, decision: string, privateKeyPem: string, now: () => number = Date.now): { requestId: string; file: string } | { refused: string } {
   const request = readRequest(repoPath, requestId);
   if (!request) return { refused: `no request "${requestId}"` };
   if (request.revokedAt) return { refused: `request "${requestId}" was revoked` };
-  if (readResponse(repoPath, requestId)) return { refused: `request "${requestId}" already has a response` };
+  if (request.to !== by) return { refused: `request "${requestId}" was sent to "${request.to}": only they can answer it` };
+  const earlier = readResponse(repoPath, requestId);
+  if (earlier && earlier.by === by && verifyResponse(earlier, publicOf(privateKeyPem))) return { refused: `request "${requestId}" already has a response` };
   const base: Omit<RequestResponse, "signature"> = { requestId, by, decision, respondedAt: new Date(now()).toISOString(), signedBy: by };
   const signature = sign(privateKeyPem, signableResponse(base));
   const file = writeResponse(repoPath, { ...base, signature });
@@ -135,13 +124,13 @@ export function respond(repoPath: string, requestId: string, by: string, decisio
 }
 
 /** FR-026: only the ORIGINAL `from` workshop may revoke, and only before a response exists. Writes
- * `revokedAt` on the request file itself, re-signed by the SAME `from` workshop. */
-export function revoke(repoPath: string, requestId: string, by: string, privateKeyPem: string, now: () => number = Date.now): { requestId: string; file: string } | { refused: string } {
+ * `revokedAt` on the request file itself, re-signed by the SAME `from` workshop. `answered` says whether there is an answer to go by: a forged one does not keep a request from being taken back. */
+export function revoke(repoPath: string, requestId: string, by: string, privateKeyPem: string, now: () => number = Date.now, answered: boolean = readResponse(repoPath, requestId) !== undefined): { requestId: string; file: string } | { refused: string } {
   const request = readRequest(repoPath, requestId);
   if (!request) return { refused: `no request "${requestId}"` };
   if (request.from !== by) return { refused: `only "${request.from}" (who sent request "${requestId}") may revoke it` };
-  if (readResponse(repoPath, requestId)) return { refused: `request "${requestId}" already has a response — too late to revoke` };
-  if (request.revokedAt) return { requestId, file: join("requests", `${requestId}.json`) }; // idempotent repeat
+  if (answered) return { refused: `request "${requestId}" already has a response — too late to revoke` };
+  if (request.revokedAt) return { requestId, file: `requests/${requestId}.json` }; // idempotent repeat
   const { signature: _old, ...rest } = request;
   const base: Omit<Request, "signature"> = { ...rest, revokedAt: new Date(now()).toISOString() };
   const signature = sign(privateKeyPem, signableRequest(base));

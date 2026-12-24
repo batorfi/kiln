@@ -1,30 +1,55 @@
-// `packages/team/src/publish.ts` (r38, data-model.md §7, FR-023-025): signs nothing itself (every file it
-// pushes is already signed — a vote's own signature, a proposal's own `proposedBy`, a member's own join
-// record) — its own job is purely "may this leave at all, and push it if so." Every local write
-// (`quorum.ts`'s `propose`/`vote`, a join/admit/revoke write) lands on disk WITHOUT committing or pushing;
-// this module is the one place that turns pending local files into a real, pushed commit — the SAME
-// discipline that lets a workshop's own policy be checked once, in one place, before anything leaves
-// (never per-write, which would need the SAME check duplicated at every call site that writes a file).
-import { commitAndPush, pendingFiles } from "./git.ts";
+// `packages/team/src/publish.ts` (r38, data-model.md §7, FR-023-025; r60 stage 3, R21/R24): the one place that turns this workshop's own files into a published commit. It signs nothing (every file is
+// already signed); it asks "may this leave at all", and then sees to it that it arrives. When the team has published in the meantime it fetches, puts this workshop's work on top, has it checked again, and pushes, up to three times.
+import { bring, commit, innerRepositories, ordinaryFilesOnly, pendingFiles, push, unpushedFiles, type Keep } from "./git.ts";
 
 export type PublishPolicy = (relativePath: string) => boolean;
 
-/** Never refuses anything — the default when a workshop has configured no narrower policy of its own
- * (FR-023's own "following its own publishing policy" names a workshop's OWN choice; this row supplies the
- * permissive default, never a built-in restriction a workshop did not ask for). */
+/** Refuses nothing: the default of a workshop that has set no narrower policy of its own (FR-023). */
 export const ALLOW_ALL: PublishPolicy = () => true;
 
-export type PublishResult = { status: "nothing-pending" } | { status: "pushed"; files: string[] } | { status: "refused"; disallowed: string[] } | { status: "conflict"; detail: string };
+export type PublishResult =
+  | { status: "nothing-pending" }
+  | { status: "pushed"; files: string[]; saved?: string }
+  | { status: "refused"; disallowed: string[] }
+  /** Folders that are git repositories of their own: git would send a pointer instead of the pages (R21). */
+  | { status: "inner-repository"; folders: string[] }
+  /** Both sides changed these files: a person decides. Nothing was lost on either side. */
+  | { status: "conflict"; files: string[]; detail: string }
+  | { status: "stopped"; detail: string };
 
-/** Commits and pushes every locally pending file — refusing, by name, BEFORE anything is written to the team
- * space, when `policy` disallows any one of them (FR-023); a push that conflicts with a concurrent one from
- * another workshop is surfaced, never silently resolved by discarding either side (FR-025). */
-export async function publish(repoPath: string, message: string, policy: PublishPolicy = ALLOW_ALL): Promise<PublishResult> {
-  const files = await pendingFiles(repoPath);
+export interface PublishOptions {
+  policy?: PublishPolicy;
+  /** Only these files, beside commits that never arrived; absent means everything pending. */
+  only?: string[];
+  keep?: Keep;
+  /** Looks at what a fetch brought before anything is pushed on top of it; a text stops the publication. */
+  check?: () => Promise<string | undefined>;
+}
+
+const ATTEMPTS = 3;
+const within = (file: string, folder: string): boolean => file === folder || file === `${folder}/` || file.startsWith(`${folder}/`);
+
+export async function publish(repoPath: string, message: string, o: PublishOptions = {}): Promise<PublishResult> {
+  await ordinaryFilesOnly(repoPath);
+  const chosen = async (): Promise<string[]> => (await pendingFiles(repoPath)).filter((f) => !o.only || o.only.includes(f));
+  const inner = innerRepositories(repoPath).filter((folder) => !o.only || o.only.some((f) => within(f, folder)));
+  if (inner.length > 0) return { status: "inner-repository", folders: inner };
+  const files = [...new Set([...(await chosen()), ...(await unpushedFiles(repoPath))])].sort();
   if (files.length === 0) return { status: "nothing-pending" };
-  const disallowed = files.filter((f) => !policy(f));
+  const disallowed = files.filter((f) => !(o.policy ?? ALLOW_ALL)(f));
   if (disallowed.length > 0) return { status: "refused", disallowed };
-  const result = await commitAndPush(repoPath, files, message);
-  if (result.status === "conflict") return { status: "conflict", detail: result.detail };
-  return { status: "pushed", files };
+  let saved: string | undefined;
+  for (let attempt = 1; ; attempt++) {
+    // what a fetch turned back into pending files goes along; what else is pending stays where it is
+    const now = (await pendingFiles(repoPath)).filter((f) => files.includes(f));
+    if (now.length > 0) await commit(repoPath, now, message);
+    const sent = await push(repoPath);
+    if (sent.status === "pushed") return { status: "pushed", files, ...(saved ? { saved } : {}) };
+    if (attempt === ATTEMPTS) return { status: "conflict", files: [], detail: `the team space kept changing, or refuses this change; it stays here and goes out with the next publish (${sent.detail})` };
+    const brought = await bring(repoPath, o.keep);
+    if (brought.status === "conflict") return { status: "conflict", files: brought.files, detail: `changed here and by the team: ${brought.files.join(", ")}` };
+    saved = brought.saved ?? saved;
+    const stop = await o.check?.();
+    if (stop) return { status: "stopped", detail: stop };
+  }
 }

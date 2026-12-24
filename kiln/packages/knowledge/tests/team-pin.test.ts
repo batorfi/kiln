@@ -111,3 +111,13 @@ test("teamNewerVersionExists flips true only once the live team knowledge has mo
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a team without any page yet is pinned as empty, and no git repository is made in its folder (r60 stage 3, R21)", () =>
+  withTwoVaults(async (_f, vaultPath, teamKnowledgePath) => {
+    const { existsSync } = await import("node:fs");
+    const consumer = makeTeamPinConsumer(vaultPath, teamKnowledgePath);
+    for (const n of [1, 1, 2]) await consumer.deliver!([{ type: "gate.settled", subject: `gate:feat${n}:gate0:1`, data: {} } as never], new AbortController().signal);
+    assert.ok(!existsSync(teamKnowledgePath));
+    const { execSync } = await import("node:child_process");
+    assert.equal(execSync("git log --oneline --grep=team-pin", { cwd: vaultPath }).toString().trim().split("\n").length, 2, "one commit for each admission");
+  }));

@@ -43,6 +43,16 @@ function events(hostDir: string): any[] {
   }
 }
 
+/** A joiner confirms the team's deciders once, with the code that `kiln team trust` shows (r60 stage 3). */
+async function confirmTeam(w: Workshop): Promise<void> {
+  const at = ["--host-dir", w.hostDir, "--config-dir", w.configDir];
+  const shown = await kiln(["team", "trust", ...at], w.env);
+  const code = /kiln team trust confirm (\S+)/.exec(shown.stdout)?.[1];
+  assert.ok(code, shown.stdout + shown.stderr);
+  const done = await kiln(["team", "trust", "confirm", code, "--by", "human@test", ...at], w.env);
+  assert.equal(done.code, 0, done.stdout + done.stderr);
+}
+
 test("init founds a team space; join registers a pending member; admit (self-quorum) then publish makes the second workshop a decider on subscribe", async () => {
   const dir = mkdtempSync(join(tmpdir(), "k38-team-cli-"));
   try {
@@ -58,6 +68,7 @@ test("init founds a team space; join registers a pending member; admit (self-quo
     const joinResult = await kiln(["team", "join", remote, "--member", "mira", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
     assert.equal(joinResult.code, 0, joinResult.stdout + joinResult.stderr);
     assert.ok(events(b.hostDir).some((e) => e.type === "team.member-joined" && e.data.memberId === "mira" && e.data.decider === false));
+    await confirmTeam(b);
 
     // zsolt's own subscribe sees mira's pending join request.
     const subA1 = await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
@@ -98,6 +109,7 @@ test("init founds a team space; join registers a pending member; admit (self-quo
     const voteA = await kiln(["team", "roadmap", "vote", proposalId, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
     assert.equal(voteA.code, 0, voteA.stdout + voteA.stderr);
     assert.match(voteA.stdout, /took effect/);
+    assert.match(voteA.stdout, /"items": \[\] → \[\{"id":"shared-1"/, "a vote shows what it is a vote for");
 
     // zsolt proposes revoking mira — current quorum is still 2-of-2 (set when mira was admitted), so zsolt's
     // own self-vote alone is NOT enough: revoking needs the SAME quorum as any other roadmap change, so one
@@ -185,6 +197,7 @@ test("r39 (TEAM-4/TEAM-5): claim make/refine/release/list and request send/respo
     const remote = join(a.hostDir, "team-space.git");
     const joinResult = await kiln(["team", "join", remote, "--member", "mira", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
     assert.equal(joinResult.code, 0, joinResult.stdout + joinResult.stderr);
+    await confirmTeam(b);
 
     // a protected-path rule, proposed and self-voted WHILE zsolt is still the sole decider (1-of-1, effective
     // immediately) — the SAME "admit mira while quorum is still 1" ordering the test above already relies on.
@@ -295,6 +308,7 @@ test("r39 (TEAM-7, T043): kiln team knowledge publish copies a named vault page 
     const remote = join(a.hostDir, "team-space.git");
     const join1 = await kiln(["team", "join", remote, "--member", "mira", "--by", "human@mira", "--host-dir", b.hostDir, "--config-dir", b.configDir], b.env);
     assert.equal(join1.code, 0, join1.stdout + join1.stderr);
+    await confirmTeam(b);
     const subA1 = await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
     assert.equal(subA1.code, 0, subA1.stdout + subA1.stderr);
     const admit = await kiln(["team", "members", "admit", "mira", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);

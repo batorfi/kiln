@@ -18,7 +18,7 @@
 // record never names a specific remote URL as a first-class fact; `kiln.config/team.yaml` already holds that,
 // and duplicating it into a permanently-replayed event would be the literal thing R5 forbids. `team.subscribed`/
 // `team.published` accordingly name no remote at all — what changed or was pushed is the fact that matters.
-import { arrayOf, bool, entry, nonEmpty, obj, type CatalogEntry } from "./builder.ts";
+import { arrayOf, bool, entry, int, nonEmpty, obj, type CatalogEntry } from "./builder.ts";
 
 export const teamEntries: CatalogEntry[] = [
   // --- this row's own seven (TEAM-1/2/3/8) ---
@@ -44,4 +44,6 @@ export const teamEntries: CatalogEntry[] = [
   entry("team.request-expired", obj({ requestId: nonEmpty })),
   entry("team.request-revoked", obj({ requestId: nonEmpty, by: nonEmpty })),
   entry("team.knowledge-published", obj({ feature: nonEmpty, page: nonEmpty })),
+  // r60 stage 3 (R23): a person took the team's deciders, their quorum and their keys as the ones to go by; `keys` are short forms, in the order of `deciders`
+  entry("team.trust-confirmed", obj({ deciders: arrayOf(nonEmpty), quorum: int, keys: arrayOf(nonEmpty) })),
 ];

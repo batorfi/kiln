@@ -3,26 +3,13 @@
 // end-to-end flow is `subscribe-publish.test.ts`'s).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { generateKeyPair } from "#team/keys.ts";
-import { contentDigest, ensureSkeleton, readProposal, readRoadmapHead, writeMember, writeProposal, writeRoadmapHead, type RoadmapHead } from "#team/repository.ts";
-import { apply, checkQuorum, defaultQuorum, propose, vote, PROPOSAL_EXPIRY_MS } from "#team/quorum.ts";
+import { contentDigest, listVotes, readProposal, writeProposal, writeVote, type Proposal, type RoadmapHead, type RulesHead } from "#team/repository.ts";
+import { apply, baseOf, checkQuorum, defaultQuorum, propose, vote, PROPOSAL_EXPIRY_MS } from "#team/quorum.ts";
+import { needTrust } from "#team/trust.ts";
+import { withTeam, type Keys } from "./support.ts";
 
-function withRepo(run: (repoPath: string, keys: Record<string, { publicKeyPem: string; privateKeyPem: string }>) => void): void {
-  const dir = mkdtempSync(join(tmpdir(), "k38-quorum-"));
-  try {
-    ensureSkeleton(dir);
-    const keys: Record<string, ReturnType<typeof generateKeyPair>> = { a: generateKeyPair(), b: generateKeyPair(), c: generateKeyPair() };
-    for (const id of ["a", "b", "c"]) writeMember(dir, id, { publicKeyPem: keys[id].publicKeyPem, joinedAt: new Date(0).toISOString() });
-    const head: RoadmapHead = { deciders: ["a", "b", "c"], revoked: [], quorum: defaultQuorum(3), items: [] };
-    writeRoadmapHead(dir, head);
-    run(dir, keys);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+/** Deciders a, b, c with a quorum of 2; d is a member and no decider. */
+const withRepo = (run: (repoPath: string, keys: Keys) => void): Promise<void> => withTeam(["a", "b", "c", "d"], { deciders: ["a", "b", "c"], revoked: [], quorum: 2, items: [] }, run);
 
 test("defaultQuorum is a strict majority — 1 of 1, 2 of 2, 2 of 3, 3 of 4, 3 of 5", () => {
   assert.equal(defaultQuorum(1), 1);
@@ -59,7 +46,7 @@ test("a late edit to a proposal's own content invalidates every signature alread
   // case research.md's own Edge Cases names, without needing a dedicated "edit" command of its own).
   const edited: RoadmapHead = { deciders: ["a", "b", "c"], revoked: [], quorum: 2, items: [{ id: "y", short: "snuck in after a's vote", deps: [] }] };
   const prior = readProposal(repoPath, proposalId)!;
-  writeProposal(repoPath, proposalId, { ...prior, content: edited, contentDigest: contentDigest(edited) });
+  writeProposal(repoPath, { ...prior, content: { ...edited, keys: (prior.content as RoadmapHead).keys } });
 
   vote(repoPath, proposalId, "b", keys.b.privateKeyPem);
   const outcome = checkQuorum(repoPath, proposalId);
@@ -99,16 +86,15 @@ test("a proposal to change the decider list or quorum itself is checked against 
 }));
 
 test("a vote already cast by a member later revoked no longer counts toward reaching quorum", () => withRepo((repoPath, keys) => {
-  const content: RoadmapHead = { deciders: ["a", "b", "c"], revoked: [], quorum: 2, items: [] };
-  const { proposalId } = propose(repoPath, "roadmap", content, "a") as { proposalId: string };
+  const rules: RulesHead = { rules: [{ kind: "protected-path", path: "shared/**", owner: "a" }] };
+  const { proposalId } = propose(repoPath, "rules", rules, "a") as { proposalId: string };
   vote(repoPath, proposalId, "a", keys.a.privateKeyPem);
   vote(repoPath, proposalId, "c", keys.c.privateKeyPem);
   assert.equal(checkQuorum(repoPath, proposalId).status, "effective");
 
-  // revoke c AFTER both votes were cast, before anyone applied the outcome — a roadmap-head change, not a
-  // direct member-file write (repository.ts's own Member/RoadmapHead comments).
-  const head = { ...readRoadmapHead(repoPath), revoked: ["c"] };
-  writeRoadmapHead(repoPath, head);
+  const revoke = propose(repoPath, "roadmap", { deciders: ["a", "b", "c"], revoked: ["c"], quorum: 2, items: [] }, "a") as { proposalId: string };
+  for (const id of ["a", "b"]) vote(repoPath, revoke.proposalId, id, keys[id].privateKeyPem);
+  apply(repoPath, checkQuorum(repoPath, revoke.proposalId) as never);
 
   const outcome = checkQuorum(repoPath, proposalId);
   assert.equal(outcome.status, "pending");
@@ -119,4 +105,65 @@ test("propose refuses a proposer who is not a current decider", () => withRepo((
   const content: RoadmapHead = { deciders: ["a", "b", "c"], revoked: [], quorum: 2, items: [] };
   const result = propose(repoPath, "roadmap", content, "nobody");
   assert.ok("refused" in result);
+}));
+
+// ---- r60 stage 3 (R23) ----
+const rulesOf = (path: string): RulesHead => ({ rules: [{ kind: "protected-path", path, owner: "a" }] });
+const agree = (repoPath: string, keys: Keys, target: "roadmap" | "rules", content: RoadmapHead | RulesHead): string => {
+  const { proposalId } = propose(repoPath, target, content, "a") as { proposalId: string };
+  for (const id of ["a", "b"]) assert.deepEqual(vote(repoPath, proposalId, id, keys[id].privateKeyPem), { voted: true });
+  return proposalId;
+};
+const why = (repoPath: string, id: string): string => { const o = checkQuorum(repoPath, id); assert.equal(o.status, "void"); return (o as { why: string }).why; };
+
+test("content changed after the vote is not agreed, whatever the proposal says about itself", () => withRepo((repoPath, keys) => {
+  const id = agree(repoPath, keys, "rules", rulesOf("a/**"));
+  assert.equal(checkQuorum(repoPath, id).status, "effective");
+  const p = readProposal(repoPath, id)!;
+  writeProposal(repoPath, { ...p, content: rulesOf("b/**"), contentDigest: contentDigest(p.content), eligibleDeciders: ["d"], requiredQuorum: 0 } as Proposal);
+  assert.equal(checkQuorum(repoPath, id).status, "pending");
+}));
+
+test("a vote counts for one proposal only: not under another id, not for a later state, not when it is made younger", () => withRepo((repoPath, keys) => {
+  const first = agree(repoPath, keys, "rules", rulesOf("a/**"));
+  const p = readProposal(repoPath, first)!;
+  const votes = listVotes(repoPath, first);
+  apply(repoPath, checkQuorum(repoPath, first) as never);
+  assert.match(why(repoPath, first), /in force already/);
+
+  // the rules go back to what they were; the first proposal would fit their text again, but not their state
+  const back = agree(repoPath, keys, "rules", { rules: [] });
+  apply(repoPath, checkQuorum(repoPath, back) as never);
+  assert.match(why(repoPath, first), /changed since it was proposed/);
+
+  const copy = { ...p, id: "p-copy", base: baseOf(needTrust(repoPath), "rules") };
+  writeProposal(repoPath, copy);
+  for (const [id, v] of votes) writeVote(repoPath, "p-copy", id, v);
+  assert.equal((checkQuorum(repoPath, "p-copy") as { signedBy: string[] }).signedBy.length, 0);
+
+  const open = agree(repoPath, keys, "rules", rulesOf("c/**"));
+  writeProposal(repoPath, { ...readProposal(repoPath, open)!, proposedAt: new Date(Date.now() + 1000).toISOString() });
+  assert.equal(checkQuorum(repoPath, open).status, "pending");
+}));
+
+test("a proposal of the first form counts for nothing and says what to do", () => withRepo((repoPath) => {
+  writeProposal(repoPath, { id: "p-old", target: "rules", content: rulesOf("a/**"), contentDigest: "x", proposedBy: "a", proposedAt: new Date().toISOString(), eligibleDeciders: ["d"], requiredQuorum: 1 } as unknown as Proposal);
+  assert.match(why(repoPath, "p-old"), /proposed again/);
+}));
+
+test("a member who is no decider can neither vote nor be counted, and a decider only with the key the team knows", () => withRepo((repoPath, keys) => {
+  const { proposalId } = propose(repoPath, "rules", rulesOf("a/**"), "a") as { proposalId: string };
+  assert.match((vote(repoPath, proposalId, "d", keys.d.privateKeyPem) as { refused: string }).refused, /not a current decider/);
+  assert.match((vote(repoPath, proposalId, "b", keys.d.privateKeyPem) as { refused: string }).refused, /not the one the team knows/);
+}));
+
+test("a quorum below a majority, or above the number of deciders, is refused", () => withRepo((repoPath) => {
+  for (const quorum of [0, 1, 4]) assert.match((propose(repoPath, "roadmap", { deciders: ["a", "b", "c"], revoked: [], quorum, items: [] }, "a") as { refused: string }).refused, /quorum/);
+}));
+
+test("an agreed key does not change, also not by a proposal", () => withRepo((repoPath, keys) => {
+  const id = agree(repoPath, keys, "roadmap", { deciders: ["a", "b", "c"], revoked: [], quorum: 2, items: [] });
+  const p = readProposal(repoPath, id)!;
+  writeProposal(repoPath, { ...p, content: { ...p.content, keys: { ...(p.content as RoadmapHead).keys, c: "0".repeat(64) } } as RoadmapHead });
+  assert.match(why(repoPath, id), /agreed key/);
 }));
