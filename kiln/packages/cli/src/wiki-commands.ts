@@ -6,7 +6,9 @@ import { basename, extname } from "node:path";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { WIKI_USAGE } from "./wiki-usage.ts";
-import { flags, need } from "./cli-flags.ts";
+import { flags, need, unknown } from "./cli-flags.ts";
+import { sayFlag } from "#knowledge/flags.ts";
+import { openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
 
 const usage = (why: string): number => {
   console.error(`${why}\n${WIKI_USAGE}`);
@@ -44,6 +46,28 @@ function vaultOf(f: Record<string, string>): "factory" | "workshop" | { error: s
   if (f.vault === undefined || f.vault === "factory") return "factory";
   if (f.vault === "workshop") return "workshop";
   return { error: `--vault must be "factory" or "workshop", got "${f.vault}"` };
+}
+
+/** What a page says goes to a terminal as text: nothing in it may move the cursor or colour what follows. */
+const plain = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, " ");
+/** r56 (FR-015 to FR-017): the same hits as on the screen, in the same order. No model, no running factory, and no file is changed. */
+async function find(args: string[]): Promise<number> {
+  const json = args.includes("--json"), rest = args.filter((a) => a !== "--json"), at = rest.findIndex((a) => a.startsWith("--")), words = (at < 0 ? rest : rest.slice(0, at)).join(" ");
+  const f = flags(at < 0 ? [] : rest.slice(at));
+  if ("error" in f) return usage(f.error);
+  const odd = unknown(f, ["vault", "store", "vault-path", "config-dir", "host-dir"]);
+  if (odd) return usage(odd);
+  if (words.trim() === "") return usage("say what to search for");
+  const scope = SCOPES.find((s) => s === f.vault);
+  if (f.vault !== undefined && !scope) return usage(`--vault must be "factory", "workshop" or "team", got "${f.vault}"`);
+  const c = openKnowledge({ store: f.store, vaultPath: f["vault-path"], configDir: f["config-dir"], hostDir: f["host-dir"] });
+  if (scope && !c.bases.some((b) => b.scope === scope)) { console.error(`there is no knowledge base of ${SCOPE_WORDS[scope]} here`); return 1; }
+  const r = await search(c, words, scope);
+  if (json) { console.log(JSON.stringify(r)); return 0; }
+  if (r.total === 0) { console.log(`No page has "${plain(words)}". The words are looked for as they are written.`); return 0; }
+  for (const h of r.hits) console.log([`${plain(h.title)}  (${SCOPE_WORDS[h.scope]}, ${plain(h.name)})`, ...h.flags.map((x) => `  ${plain(sayFlag(x))}`), ...h.around.map((a) => `  ${plain(a.text)}`)].join("\n"));
+  console.log(r.total > r.hits.length ? `${r.total} pages. The first ${r.hits.length} are shown: another word makes them fewer.` : `${r.total} page${r.total === 1 ? "" : "s"}.`);
+  return 0;
 }
 
 async function ingest(args: string[]): Promise<number> {
@@ -152,6 +176,7 @@ async function maturity(args: string[]): Promise<number> {
 }
 
 export async function wikiCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "search") return find(args);
   if (sub === "ingest") return ingest(args);
   if (sub === "query") return query(args);
   if (sub === "lint") return lint(args);

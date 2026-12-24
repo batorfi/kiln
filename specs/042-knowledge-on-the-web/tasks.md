@@ -29,7 +29,7 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 - [X] T002 [P] Prepared knowledge bases in `packages/knowledge/tests/support/vaults.ts`: factory, workshop and team; fifty pages; one with each flag; the same name in two bases; broken front matter; no title; a link in place of a file; unreadable characters; one with markup, a script and an address. A maker of 5,000 pages (quickstart 2).
 - [X] T003 Tests, then `packages/knowledge/src/flags.ts`: `flagsOf(vault, page, {code, findings})` gives `{flag, state, reason}` from `checkDrift`, `checkPageDrift`, `sayStanding`, `checkReviewAges`, `restrictedIn` and the open findings. *Unknown* when code or commit cannot be read; a page that cites no code has no drift flag (R5, FR-010 to FR-012; depends on T001, T002).
 - [X] T004 Tests, then `packages/cli/src/labels-port.ts`: gate briefs and `kiln wiki` take their judgement from `flagsOf`. For every prepared page the brief and the terminal say the same (FR-013, SC-002; depends on T003).
-- [ ] T005 `packages/cli/src/knowledge-service.ts`: which knowledge bases are covered and where they are, what the person may do in each, and who has the role they lack. The factory's copies `workshop/` and `team/` are not listed twice (R7, FR-003; depends on T001).
+- [X] T005 `packages/cli/src/knowledge-service.ts`: which knowledge bases are covered and where they are, what the person may do in each, and who has the role they lack. The factory's copies `workshop/` and `team/` are not listed twice (R7, FR-003; depends on T001).
 
 **Checkpoint**: one page has one judgement, wherever it is named.
 
@@ -40,17 +40,17 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ### Tests
 
-- [ ] T006 [P] [US1] `packages/knowledge/tests/find.test.ts`: every page is found by a word of its title; all words must occur; case and accents do not matter; the order of R6; at most 50 hits and the number of all; the words around the hit; a broken page is listed with what is wrong and harms no other (FR-001, FR-015, FR-016, SC-001).
-- [ ] T007 [P] [US1] `packages/knowledge/tests/find.test.ts`: 5,000 pages in under one second (SC-003). A link that leads out of the folder is not followed, and a name that is not in the listing opens nothing (FR-042).
-- [ ] T008 [P] [US1] `packages/knowledge/tests/concepts-blocks.test.ts`: tables, nested lists, code, quotations and pictures of ordinary pages become blocks; what is not known becomes plain text and is never lost (FR-004).
-- [ ] T009 [P] [US1] `packages/cli/tests/wiki-search.test.ts`: `kiln wiki search` with `--vault` and `--json`, its exit codes, and that it asks no model and changes no file (FR-017, SC-009).
+- [X] T006 [P] [US1] `packages/knowledge/tests/find.test.ts`: every page is found by a word of its title; all words must occur; case and accents do not matter; the order of R6; at most 50 hits and the number of all; the words around the hit; a broken page is listed with what is wrong and harms no other (FR-001, FR-015, FR-016, SC-001).
+- [X] T007 [P] [US1] `packages/knowledge/tests/find.test.ts`: 5,000 pages in under one second (SC-003). A link that leads out of the folder is not followed, and a name that is not in the listing opens nothing (FR-042).
+- [X] T008 [P] [US1] `packages/knowledge/tests/concepts-blocks.test.ts`: tables, nested lists, code, quotations and pictures of ordinary pages become blocks; what is not known becomes plain text and is never lost (FR-004).
+- [X] T009 [P] [US1] `packages/cli/tests/wiki-search.test.ts`: `kiln wiki search` with `--vault` and `--json`, its exit codes, and that it asks no model and changes no file (FR-017, SC-009).
 
 ### Implementation
 
-- [ ] T010 [US1] `packages/knowledge/src/find.ts`: list and search over several knowledge bases, read from the files each time. Flags that need git are worked out for the hits shown only (FR-002; depends on T003, T006, T007).
-- [ ] T011 [US1] `packages/knowledge/src/concepts/blocks.ts`: what ordinary pages need, without changing how a concept is read (depends on T008).
-- [ ] T012 [US1] `packages/cli/src/knowledge-service.ts`: overview, search, and one page with its links, whether each leads somewhere, sources, flags, findings and path. A concept page says that it belongs to the Concepts screen (FR-006, FR-007; depends on T005, T010, T011).
-- [ ] T013 [US1] `packages/cli/src/wiki-commands.ts` and `wiki-usage.ts`: `kiln wiki search` (depends on T009, T012).
+- [X] T010 [US1] `packages/knowledge/src/find.ts`: list and search over several knowledge bases, read from the files each time. Flags that need git are worked out for the hits shown only (FR-002; depends on T003, T006, T007).
+- [X] T011 [US1] `packages/knowledge/src/concepts/blocks.ts`: what ordinary pages need, without changing how a concept is read (depends on T008).
+- [X] T012 [US1] `packages/cli/src/knowledge-service.ts`: overview, search, and one page with its links, whether each leads somewhere, sources, flags, findings and path. A concept page says that it belongs to the Concepts screen (FR-006, FR-007; depends on T005, T010, T011).
+- [X] T013 [US1] `packages/cli/src/wiki-commands.ts` and `wiki-usage.ts`: `kiln wiki search` (depends on T009, T012).
 
 **Checkpoint**: useful by itself. Knowledge can be searched in the terminal.
 

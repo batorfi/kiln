@@ -21,7 +21,7 @@ export async function withVaults(run: (v: Vaults) => Promise<void>): Promise<voi
     put(code, { "src/retry.ts": "export const limit = 2;\n", "src/calm.ts": "export const calm = 1;\n" }); const first = commit(code);
     put(code, { "src/retry.ts": "export const limit = 3;\n" }); const second = commit(code);
     put(factory, { "pages/old-and-exploratory.md": page("Old", "Nobody looked at this.") }); commit(factory, "old", 41);
-    const plain = Object.fromEntries(Array.from({ length: 38 }, (_, i) => [`pages/note-${i + 1}.md`, page(`Note ${i + 1}`, `Plain text number ${i + 1}. See [[note-${((i + 1) % 38) + 1}]].`)]));
+    const plain = Object.fromEntries(Array.from({ length: 37 }, (_, i) => [`pages/note-${i + 1}.md`, page(`Note ${i + 1}`, `Plain text number ${i + 1}. See [[note-${((i + 1) % 37) + 1}]].`)]));
     put(factory, {
       ...plain,
       "pages/billing-retries.md": page("Billing retries", "Payments retry up to three times.", [`code: ["src/retry.ts@${first}"]`]),

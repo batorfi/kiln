@@ -105,6 +105,9 @@ export async function checkWorkshopCopyEdited(vaultPath: string): Promise<Mechan
   return findings;
 }
 
+/** Of one page, `age` in days since its last commit. */
+export const dueText = (page: string, maturity: string | undefined, age: number, days: { exploratory: number; validated: number }): string | null => (maturity !== "exploratory" && maturity !== "validated") || age < days[maturity] ? null : `${page} is ${maturity} and was last updated ${Math.floor(age)} days ago (limit: ${days[maturity]}) — due for a fresh look`;
+
 /** r34 (FR-064, research.md R11): pages that have had no commit for longer than their maturity allows. *Decided* pages are never due for age alone; a page that is not labelled has no age limit to exceed. */
 export async function checkReviewAges(vaultPath: string, days: { exploratory: number; validated: number }, now: number = Date.now()): Promise<{ page: string; commit: string; text: string }[]> {
   const due: { page: string; commit: string; text: string }[] = [];
@@ -112,9 +115,8 @@ export async function checkReviewAges(vaultPath: string, days: { exploratory: nu
   for (const { page, commit, at } of await lastPageCommits(vaultPath)) {
     const age = (now - at) / 86_400_000;
     if (age < shortest) continue;
-    const maturity = readPageLabels((await committedVaultFile(vaultPath, page)) ?? "")?.maturity;
-    if (!maturity || maturity === "decided" || age < days[maturity]) continue;
-    due.push({ page, commit, text: `${page} is ${maturity} and was last updated ${Math.floor(age)} days ago (limit: ${days[maturity]}) — due for a fresh look` });
+    const text = dueText(page, readPageLabels((await committedVaultFile(vaultPath, page)) ?? "")?.maturity, age, days);
+    if (text) due.push({ page, commit, text });
   }
   return due;
 }

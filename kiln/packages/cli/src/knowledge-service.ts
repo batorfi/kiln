@@ -1,0 +1,102 @@
+// r56 (FR-003, FR-006, FR-007, FR-013, research R7): what the Knowledge screen and `kiln wiki` both do, once. Reading only, so far: the files are read each time, nothing here asks a model, and nothing is changed.
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import type { WikiFindingDocData } from "#durable/types.ts";
+import { describePageLabels, readFront, readPageLabels, type PageLabels } from "#record/config/page-labels.ts";
+import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
+import { roleFor, rosterEntries } from "#record/config/roster.ts";
+import { flagsIn, FLAG_WORDS, type Flag, type FlagName } from "#knowledge/flags.ts";
+import { KINDS, listPages, pageNamed, searchIn, type Around, type Base, type Entry, type Kind, type Scope } from "#knowledge/find.ts";
+import { listFindings } from "#knowledge/operations.ts";
+import { linksIn, pageParts, type PagePart } from "#knowledge/page-parts.ts";
+import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
+import { lastPageCommits } from "#knowledge/vault.ts";
+import { git } from "#scan/git.ts";
+import { pictureView, type PictureView } from "./concept-view.ts";
+import { factoryHome, vaultOf } from "./factory-home.ts";
+import { judgesFor } from "./labels-port.ts";
+import { reviewAges } from "./wiki-port.ts";
+
+export const SCOPES = ["factory", "workshop", "team"] as const satisfies readonly Scope[];
+export const SCOPE_WORDS: Record<Scope, string> = { factory: "this factory", workshop: "the workshop", team: "the team" };
+export interface KnowledgeCtx {
+  bases: Base[];
+  /** The product's repository. */
+  code: string;
+  configDir: string;
+  /** Null: there is a store and it could not be read. Undefined: none was named. */
+  findings(): Promise<WikiFindingDocData[] | null | undefined>;
+}
+const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
+
+/** Which knowledge bases there are, and where. The factory's own copies of the workshop's and the team's pages are not listed: they are for features, and each page would show twice. */
+export function openKnowledge(o: { store?: string; configDir?: string; hostDir?: string; vaultPath?: string } = {}): KnowledgeCtx {
+  const home = o.store === undefined ? undefined : factoryHome(o.store), configDir = resolve(home?.configDir ?? o.configDir ?? DEFAULT_CONFIG_DIR), hostDir = resolve(o.hostDir ?? DEFAULT_HOST_STORE_PATH);
+  const team = readTeamConfig(configDir) ? [{ scope: "team" as const, path: join(hostDir, "team-space", "knowledge") }] : [];
+  // opening a store that is not there would make one. A new factory has none yet, and so no findings; any other folder was named by mistake
+  const findings: KnowledgeCtx["findings"] = async () => (o.store === undefined ? undefined : existsSync(join(o.store, "factory.sqlite")) ? listFindings(o.store).catch(() => null) : home ? [] : null);
+  const bases: Base[] = [{ scope: "factory" as const, path: vaultOf(home, o.vaultPath, DEFAULT_FACTORY_VAULT_PATH) }, { scope: "workshop" as const, path: home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH }, ...team];
+  return { bases: bases.filter((b) => existsSync(b.path)), code: home?.repo ?? dirname(configDir), configDir, findings };
+}
+
+export type Right = { may: true } | { may: false; why: string; who: string[] };
+/** KNOW-4: Curators write in the factory's knowledge, everybody in the workshop's. In the team's nothing is written from here. Without a workshop there are no roles yet. */
+export function mayWrite(c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right {
+  if (scope === "team") return { may: false, why: "the team's pages are published from a factory: kiln team knowledge publish", who: [] };
+  const workshop = readWorkshopConfig(c.configDir);
+  if (scope === "workshop" || !workshop) return { may: true };
+  const all = rosterEntries(workshop);
+  return roleFor(all, person, "Curator") ? { may: true } : { may: false, why: "only a Curator writes in this factory's knowledge", who: all.filter((e) => roleFor([e], e.person, "Curator")).map((e) => e.person.replace(/^human@/, "")) };
+}
+
+/** Findings are the factory's: its own check wrote them, and their pages are named by path. */
+async function judges(c: KnowledgeCtx): Promise<(e: Pick<Entry, "scope" | "path">) => Promise<Flag[]>> {
+  const findings = await c.findings(), of = new Map(c.bases.map((b) => [b.scope, flagsIn(b.path, { code: c.code, reviewAfterDays: reviewAges(c.configDir), judges: judgesFor(b.path, c.code), linked: b.scope !== "team", ...(b.scope === "factory" && findings !== undefined ? { findings } : {}) })]));
+  return (e) => of.get(e.scope)!.of(e.path);
+}
+const eight = async <T, R>(all: readonly T[], f: (x: T) => Promise<R>): Promise<R[]> => { const out: R[] = []; for (let i = 0; i < all.length; i += 8) out.push(...(await Promise.all(all.slice(i, i + 8).map(f)))); return out; };
+
+export interface PageLine { scope: Scope; name: string; title: string; kind: Kind; labels: string; flags: Flag[] }
+export interface HitLine extends PageLine { around: Around[] }
+const line = async (e: Entry, of: (e: Entry) => Promise<Flag[]>): Promise<PageLine> => ({ scope: e.scope, name: e.name, title: e.title, kind: e.kind, labels: describePageLabels(readPageLabels(e.text)), flags: await of(e) });
+
+export interface Overview { bases: Scope[]; total: number; kinds: { kind: Kind; pages: PageLine[] }[]; flags: { flag: FlagName; words: string; yes: number; unknown: number }[] }
+export async function overview(c: KnowledgeCtx): Promise<Overview> {
+  const of = await judges(c), pages = await eight(await listPages(c.bases), (e) => line(e, of));
+  const flags = (Object.keys(FLAG_WORDS) as FlagName[]).map((flag) => { const n = (state: Flag["state"]): number => pages.filter((p) => p.flags.some((f) => f.flag === flag && f.state === state)).length; return { flag, words: FLAG_WORDS[flag], yes: n("yes"), unknown: n("unknown") }; }).filter((x) => x.yes + x.unknown > 0);
+  return { bases: c.bases.map((b) => b.scope), total: pages.length, kinds: KINDS.map((kind) => ({ kind, pages: pages.filter((p) => p.kind === kind).sort((a, b) => a.title.localeCompare(b.title)) })).filter((k) => k.pages.length > 0), flags };
+}
+
+/** Flags are worked out for the hits that are shown, not for all. */
+export async function search(c: KnowledgeCtx, words: string, scope?: Scope): Promise<{ total: number; hits: HitLine[] }> {
+  const found = searchIn(await listPages(c.bases.filter((b) => scope === undefined || b.scope === scope)), words), of = await judges(c);
+  return { total: found.total, hits: await eight(found.hits, async (h) => ({ ...(await line(h.entry, of)), around: h.around })) };
+}
+
+export type ShownPart = Exclude<PagePart, { kind: "picture" }> | { kind: "picture"; picture: PictureView };
+export interface LinkTo { to: string; exists: boolean; scope?: Scope; name?: string; title?: string }
+export interface PageView extends Omit<PageLine, "labels"> {
+  /** Where the file is, for a person's own editor (FR-007). */
+  path: string; file: string; parts: ShownPart[]; links: LinkTo[]; linkedFrom: { scope: Scope; name: string; title: string }[]; sources: string[]; cites: string[]; labels: PageLabels | null; said: string;
+  changed?: { at: number; by: string }; problem?: string; findings: { id: string; text: string; since?: number }[]; /** A concept is approved and changed on its own screen (FR-006). */ concept?: true;
+}
+const last = (name: string): string => name.split("/").at(-1)!.replace(/\.md$/i, "").toLowerCase();
+const strings = (x: unknown): string[] => (Array.isArray(x) ? x.flat(3) : [x]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+export async function pageView(c: KnowledgeCtx, scope: string, name: string): Promise<PageView | null> {
+  const all = await listPages(c.bases), e = pageNamed(all, scope, name);
+  if (!e) return null;
+  const base = c.bases.find((b) => b.scope === e.scope)!, parts = pageParts(e.text), front = readFront(e.text), of = await judges(c), findings = e.scope === "factory" ? ((await c.findings()) ?? []) : [];
+  // a name means the page beside it first, then one of the other knowledge bases
+  const found = (to: string, from: Scope): Entry | undefined => { const same = all.filter((x) => last(x.name) === last(to)); return same.find((x) => x.scope === from) ?? same[0]; };
+  const links = linksIn(parts).map((to): LinkTo => { const x = found(to, e.scope); return x ? { to, exists: true, scope: x.scope, name: x.name, title: x.title } : { to, exists: false }; });
+  const linkedFrom = all.filter((x) => x !== e && x.text.toLowerCase().includes(last(e.name)) && linksIn(pageParts(x.text)).some((to) => found(to, x.scope) === e)).map((x) => ({ scope: x.scope, name: x.name, title: x.title }));
+  const commit = e.path.startsWith("pages/") ? (await lastPageCommits(base.path)).find((x) => x.page === e.path) : undefined, by = commit && (await git(base.path, ["log", "-1", "--format=%an", commit.commit]).then((s) => s.trim(), () => ""));
+  return {
+    scope: e.scope, name: e.name, title: e.title, kind: e.kind, path: e.path, file: join(base.path, e.path), flags: await of(e),
+    parts: parts.map((p, i): ShownPart => { if (p.kind !== "picture") return p; const next = parts[i + 1]; return { kind: "picture", picture: pictureView({ fence: p.fence, source: p.source, sentence: next?.kind === "paragraph" ? (/^\*\*Picture(?: \(illustrative mock-up\))?:\*\*\s*([\s\S]*)$/i.exec(next.text)?.[1] ?? "") : "" }) }; }),
+    links, linkedFrom, sources: strings(front.data.sources), cites: strings(front.data.code), labels: readPageLabels(e.text), said: describePageLabels(readPageLabels(e.text)), ...(front.problem ? { problem: front.problem } : {}),
+    ...(commit ? { changed: { at: commit.at, by: by || "unknown" } } : {}), ...(e.kind === "concept" ? { concept: true as const } : {}),
+    findings: findings.filter((f) => f.status === "open" && f.page === e.path).map((f) => ({ id: f.id ?? "", text: f.text ?? "", ...(f.openedAt ? { since: f.openedAt } : {}) })),
+  };
+}

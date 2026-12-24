@@ -23,4 +23,6 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **T003**: `flags.ts` may not import `scan`. What `scan` can tell comes in as `judges`, from `labels-port.ts`.
 - **A commit that cannot be read was reported as a change** by `kiln wiki lint`. It is now *unknown*, in the check and in the flag. The finding is still written, with other words, and no `wiki.page-drifted` event.
 - **Contradicted** is known by the word in an open finding. An ingest now writes "contradiction:" before what the model said, unless it said the word itself. Findings from before may lack it.
+- **Reading the findings of a store that is not there makes an empty store** (`withReader`). `openKnowledge` looks first. Older commands that read still do it.
+- **T008, T011**: `concepts/blocks.ts` was not extended. There a paragraph is an idea with an id, and tables and code are left out on purpose. Ordinary pages have a reader of their own, `page-parts.ts`.
 - When the open findings cannot be read, every page asked for says "Contradicted: unknown".

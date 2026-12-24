@@ -26,6 +26,15 @@ function split(text: string): { front: string; body: string } | null {
   return m && m.index === 0 ? { front: m[1], body: text.slice(m[0].length) } : null;
 }
 
+/** r56: the properties at the top of a page, and what is wrong with them. Such a page is still shown, with this beside it. */
+export function readFront(text: string): { data: Record<string, unknown>; problem?: string } {
+  const t = text.replace(/^\uFEFF/, "");
+  if (!/^---[ \t]*\r?\n/.test(t)) return { data: {} };
+  const page = split(t);
+  if (!page) return { data: {}, problem: "the properties at the top of this file do not end" };
+  try { const d = parseYaml(page.front) as unknown; return typeof d === "object" && d !== null && !Array.isArray(d) ? { data: d as Record<string, unknown> } : d === null ? { data: {} } : { data: {}, problem: "the properties at the top of this file are not names with values" }; } catch (e) { const line = (e as { linePos?: { line: number }[] }).linePos?.[0]?.line; return { data: {}, problem: `the properties at the top of this file are broken${line ? ` (line ${line + 1})` : ""}` }; }
+}
+
 /** The page's labels, or null when it is not labelled: no front matter, unreadable front matter, no recognised origin, or no recognised maturity. */
 export function readPageLabels(text: string): PageLabels | null {
   const page = split(text);

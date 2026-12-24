@@ -5,8 +5,9 @@ import { basename, join } from "node:path";
 import type { WikiFindingDocData } from "#durable/types.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { currentCommit } from "./code.ts";
-import { checkReviewAges, driftOf } from "./lint.ts";
-import { listVaultFiles } from "./vault.ts";
+import { readPageLabels } from "#record/config/page-labels.ts";
+import { driftOf, dueText } from "./lint.ts";
+import { committedVaultFile, lastPageCommits, listVaultFiles } from "./vault.ts";
 
 export type FlagName = "restricted" | "drifted" | "due" | "contradicted" | "orphaned";
 /** Only what is so, or cannot be told. A page without flags has not been approved by anybody (FR-012). */
@@ -24,6 +25,8 @@ export interface FlagSources {
   findings?: readonly WikiFindingDocData[] | null;
   reviewAfterDays?: { exploratory: number; validated: number };
   judges?: Judges;
+  /** False for a folder without an index of its own, such as the team's: there "no page leads to it" says nothing. */
+  linked?: boolean;
   now?: number;
 }
 export const FLAG_WORDS: Record<FlagName, string> = { restricted: "Restricted", drifted: "Drifted", due: "Due for review", contradicted: "Contradicted", orphaned: "Orphaned" };
@@ -37,7 +40,11 @@ const once = <T>(make: () => Promise<T>): (() => Promise<T>) => { let p: Promise
 /** For one look at a knowledge base: what concerns all pages is read once, and only when it is asked for. */
 export function flagsIn(vault: string, src: FlagSources): { of(page: string): Promise<Flag[]> } {
   const closed = once(() => restrictedIn(vault)), head = once(async () => (src.code === null ? null : await currentCommit(src.code).catch(() => null)));
-  const due = once(async () => new Map((await checkReviewAges(vault, src.reviewAfterDays ?? { exploratory: 30, validated: 180 }, src.now)).map((d) => [d.page, d.text])));
+  const commits = once(async () => new Map((await lastPageCommits(vault)).map((c) => [c.page, c.at]))), days = src.reviewAfterDays ?? { exploratory: 30, validated: 180 };
+  async function late(page: string): Promise<string | null> {
+    const at = (await commits()).get(page), age = at === undefined ? 0 : ((src.now ?? Date.now()) - at) / 86_400_000;
+    return age < Math.min(days.exploratory, days.validated) ? null : dueText(page, readPageLabels((await committedVaultFile(vault, page)) ?? "")?.maturity, age, days);
+  }
   // who leads to a name: any page but itself, or the index
   const leading = once(async () => {
     const by = new Map<string, Set<string>>(), files = ["index.md", ...(await listVaultFiles(vault)).pages.filter((p) => /\.md$/i.test(p)).map((p) => `pages/${p}`)];
@@ -68,9 +75,9 @@ export function flagsIn(vault: string, src: FlagSources): { of(page: string): Pr
       const against = (src.findings ?? []).filter((f) => f.status === "open" && /contradict/i.test(f.text ?? "") && (f.page === page || (f.text ?? "").includes(page) || linked(f.text ?? "").includes(nameOf(page))));
       if (src.findings === null) out.push({ flag: "contradicted", state: "unknown", reason: "the open findings cannot be read" });
       if (against.length > 0) out.push({ flag: "contradicted", state: "yes", reason: against.map((f) => f.text).join("; ") });
-      const late = (await due()).get(page);
-      if (late) out.push({ flag: "due", state: "yes", reason: late.replace(`${page} is `, "it is ") });
-      if (page.startsWith("pages/") && ![...((await leading()).get(nameOf(page)) ?? [])].some((f) => f !== page)) out.push({ flag: "orphaned", state: "yes", reason: "no other page leads to it" });
+      const old = await late(page);
+      if (old) out.push({ flag: "due", state: "yes", reason: old.replace(`${page} is `, "it is ") });
+      if (src.linked !== false && page.startsWith("pages/") && ![...((await leading()).get(nameOf(page)) ?? [])].some((f) => f !== page)) out.push({ flag: "orphaned", state: "yes", reason: "no other page leads to it" });
       return out;
     },
   };
