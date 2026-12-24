@@ -114,4 +114,14 @@ kiln concept opinion <name> --last | --take <n>           # the last one again; 
 
 `approve` in a factory that reads the team's set signs the version and publishes it. If the team space cannot be reached, it answers *signed, not published yet*, and the earlier version stays in force. For the vision and the PRD, and for a page somebody else owns, it opens a proposal with the author's own signature. `start` first fetches, tells who else is revising, and tells the members who began; `drop --draft` and `approve` end that. `share` and `owner` of one's own set point to the team's commands. Accepted versions come in with `kiln team subscribe | publish` and with every `kiln concept` command.
 
+The screen has three more reads. They show what this workshop fetched last, ask no network and change nothing:
+
+| Route | For |
+|---|---|
+| `/concepts/proposal` (`id`) | one proposal: its text, what changes, the signatures, and the digest to sign |
+| `/concepts/shareable` | what this factory could place in the team's set, whole, or why it may not go |
+| `/concepts/opinion` (`name`, `model`) | who may be asked and what that model would read; what the last one said; what is under way |
+
+`/concepts` also says what the team has, and `/concepts/check` whose signatures an approval takes. `/concepts/act` takes `team` with the words of the terminal, `opinion` and `opinion-take`. From the screen, `team share` needs `yes` and the digests that were shown. Only `team` asks the network. A proposal that asks for this person's signature is *waiting on you*; that somebody revises a concept is not.
+
 A fetch answers with what was accepted, and with what was refused and why. What was refused is used nowhere.

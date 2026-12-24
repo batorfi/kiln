@@ -51,7 +51,7 @@ export const checkPage: PageCheck = (c) => {
   return renderPage(page) === c.text ? undefined : "it holds more than a concept page has";
 };
 /** The names in it, as the page shows them: who an idea came from, and who accepted or changed its words; never how much (FR-074). */
-const contributorsOf = (p: ConceptPage): string[] => [...new Set(p.ideas.flatMap((i) => [...i.origins.map((o) => o.by), i.wording.acceptedBy ?? "", i.wording.changedBy ?? ""]).filter(Boolean).map(bare))].sort();
+export const contributorsOf = (p: ConceptPage): string[] => [...new Set(p.ideas.flatMap((i) => [...i.origins.map((o) => o.by), i.wording.acceptedBy ?? "", i.wording.changedBy ?? ""]).filter(Boolean).map(bare))].sort();
 const conceptOfLink = (name: string): string => (name === linkName("brief") ? "brief" : name);
 
 // ── what a factory takes in ──
@@ -277,7 +277,7 @@ export async function teamSet(c: Ctx, _name: string, words: string[]): Promise<n
 }
 
 /** The factory's own page as the team would get it, or why it may not go. */
-async function toShare(c: Ctx, t: Team, r: ConceptRecord): Promise<{ content: ConceptContent; page: ConceptPage } | { no: string }> {
+export async function toShare(c: Ctx, t: Team, r: ConceptRecord): Promise<{ content: ConceptContent; page: ConceptPage } | { no: string }> {
   const v = inForce(r)!, path = pageOfConcept({ ...r, id: r.conceptId }), text = await versionText(c.place.vault, path, v.commit), old = text === null ? null : parsePage(text);
   if (text === null) return { no: "its approved text is not in this knowledge base" };
   if (!old) return { no: "it was approved before concepts had pages of their own: approve it once more here first" };
@@ -306,6 +306,9 @@ async function share(c: Ctx, names: string[]): Promise<number> {
   const going = pages as { name: string; content: ConceptContent; page: ConceptPage }[], known = new Set([...going.map((p) => linkName(p.name)), ...Object.keys(trust.concepts ?? {}).map(linkName)]);
   const shown = going.map((p) => ({ name: p.name, title: p.page.title, view: p.page.view ?? "to-be", contributors: contributorsOf(p.page), leadsNowhere: [...new Set(readLinks(p.page.body).map((l) => l.name).filter((n) => !known.has(n)))], byDeciders: byDeciders(p.name), text: withoutIds(p.page.body), digest: p.content.digest }));
   const lines = shown.map((p) => [`${p.name}  ${p.title}`, `  named in it: ${p.contributors.join(", ") || "nobody"}`, ...(p.leadsNowhere.length > 0 ? [`  links that lead nowhere for the others: ${p.leadsNowhere.join(", ")}`] : []), `  ${p.byDeciders ? "in force when the deciders have agreed" : `yours in the team: later versions need your signature`}`].join("\n"));
+  // `--digest`: exactly the versions that were shown, as "name:digest" of each
+  const given = c.a.one("digest"), now = going.map((p) => `${p.name}:${p.content.digest.slice(0, 12)}`).sort().join(",");
+  if (given !== undefined && given !== now) { c.say("The text is not the one you were shown. Nothing was shared: look again.", { shared: [], would: shown }); return 1; }
   if (!c.a.has("yes")) {
     c.say(`This would go to every member of the team, with where each idea came from. Conversations and drafts stay with you, and what was sent cannot be taken back.\n\n${lines.join("\n\n")}\n\nNothing marked restricted and nothing that looks like a secret was found. Read a page first: kiln concept show <name> --approved\nTo send it: the same command with --yes`, { shared: [], would: shown });
     return 1;
@@ -319,7 +322,7 @@ async function share(c: Ctx, names: string[]): Promise<number> {
   return 0;
 }
 
-const age = (trust: Trust): string => { const at = Object.values(trust.concepts ?? {}).flatMap((s) => s.map((x) => x.at)).sort().at(-1); return at ? `the newest agreed change known here is from ${at.slice(0, 10)}` : "nothing was agreed yet"; };
+export const age = (trust: Trust): string => { const at = Object.values(trust.concepts ?? {}).flatMap((s) => s.map((x) => x.at)).sort().at(-1); return at ? `the newest agreed change known here is from ${at.slice(0, 10)}` : "nothing was agreed yet"; };
 async function use(c: Ctx): Promise<number> {
   const t = teamOf(c), { unreachable } = await latest(t), trust = needTrust(t.repoPath);
   if (Object.keys(trust.concepts ?? {}).length === 0) throw new Error("the team shares no concept yet. Place some there first: kiln concept team share <name>...");
@@ -387,10 +390,15 @@ async function agree(c: Ctx, words: string[]): Promise<number> {
   const t = teamOf(c), { unreachable } = await latest(t), p = readProposal(t.repoPath, id);
   if (!p || !isConceptProposal(p)) throw new Error(`there is no proposal "${id}" about a shared concept`);
   const o = checkQuorum(t.repoPath, id);
+  if ("signedBy" in o && o.signedBy.includes(t.member) && !stepsOf(needTrust(t.repoPath), (p.content as ConceptContent).concept).some((x) => x.proposal === id)) { // signed before: what could not be sent then goes now
+    const sent = unreachable ? { arrived: false as const, why: unreachable } : await send(t, proposalFiles(id, t.member).slice(p.proposedBy === t.member ? 0 : 1), `${t.member} agrees to ${id}`);
+    const news = sent.arrived ? await catchUp(c) : [], now = standing(t, id);
+    c.say(sent.arrived ? [`You have signed it already: ${now.text}.`, ...news].join("\n") : `Signed, not published yet: ${sent.why}\nIt goes out with: kiln team publish --by ${t.by}`, { proposal: id, signed: true, arrived: sent.arrived, inForce: now.inForce, asked: now.asked });
+    return sent.arrived ? 0 : 1;
+  }
   if (o.status !== "pending") throw new Error(`"${id}" cannot be signed: ${standing(t, id).text}`);
   const bad = p.target === "concept" ? checkPage(p.content as ConceptContent) : undefined;
   if (bad) throw new Error(`"${id}" cannot be signed: ${bad}`);
-  if (o.signedBy.includes(t.member)) { c.say(`You have signed it already: ${standing(t, id).text}.`, { proposal: id, signed: true, asked: o.asked }); return 0; }
   const code = digestOfContent(p.content).slice(0, 12), given = c.a.one("digest");
   if (given !== code) {
     c.say(`${changeInWords(t, p)}\n\n${given === undefined ? "This is what you would sign. Nothing was signed." : "The text is not the one you were shown. This is it now; nothing was signed."}\nStill asked: ${o.asked.join(", ")}\nSign exactly this: kiln concept team agree ${id} --digest ${code}`, { proposal: id, signed: false, digest: code, asked: o.asked });

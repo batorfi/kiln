@@ -12,44 +12,11 @@ import { BenchStore } from "#bench/store.ts";
 import { contentDigest, parsePage, renderPage, type ConceptPage } from "#knowledge/concepts/page.ts";
 import { checkPage, takeIn } from "../src/concept-team.ts";
 import { VISION } from "../../knowledge/tests/support/concepts.ts";
-import { json, kiln, type Ran } from "./support/kiln.ts";
-import { makeWorld, type World } from "./support/research.ts";
+import { page, shared, withShops, type Shop } from "./support/shops.ts";
 
-interface Shop { w: World; name: string; vault: string; space: string; team(...a: string[]): Promise<string>; run(...a: string[]): Promise<Ran>; ok(...a: string[]): Promise<string>; data(...a: string[]): Promise<any>; approve(name: string, text: string, ...more: string[]): Promise<Ran>; revise(name: string, change: (t: string) => string): Promise<Ran>; close(): void }
-function shop(name: string): Shop {
-  const w = makeWorld(), vault = join(w.root, "wiki");
-  writeFileSync(join(w.config, "workshop.yaml"), `name: ${name}\nowner: ${name}\nroles: [operator, decider, curator]\n`);
-  const env = { HOME: join(w.root, "home"), GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: `${name}@test`, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: `${name}@test` };
-  const said = (r: Ran, a: string[]): string => { assert.equal(r.code, 0, `${name}: ${a.join(" ")}\n${r.stdout}${r.stderr}`); return r.stdout + r.stderr; };
-  const run = (...a: string[]) => kiln(["concept", ...a, "--store", w.storeDir, "--vault-path", vault, "--host-dir", w.host, "--config-dir", w.config, "--by", name], env);
-  const data = async (...a: string[]) => { const r = await run(...a, "--json"); assert.ok(r.stdout.trim() !== "", `${a.join(" ")}\n${r.stderr}`); return json(r); };
-  const approve = async (c: string, ...more: string[]) => run("approve", c, "--digest", (await data("check", c)).digest, ...more);
-  return {
-    w, name, vault, space: join(w.host, "team-space"), run, data, close: () => w.remove(),
-    ok: async (...a) => said(await run(...a), a),
-    team: async (...a) => said(await kiln(["team", ...a, "--host-dir", w.host, "--config-dir", w.config, "--by", `human@${name}`], env), a),
-    approve: async (c, text, ...more) => { const file = join(w.root, `${c}.md`); writeFileSync(file, text); await data("start", c, "--from", file); return approve(c, ...more); },
-    revise: async (c, change) => { const { path } = await data("start", c); writeFileSync(path, change(readFileSync(path, "utf8"))); return approve(c); },
-  };
-}
-const page = (title: string, text: string): string => `# ${title}\n\n## What it is\n\n${text}\n\n**In one sentence:** ${title}.\n`;
-const codeIn = (text: string): string => /kiln team trust confirm (\S+)/.exec(text)![1];
-async function withShops(run: (t: { ann: Shop; ben: Shop; remote: string }) => Promise<void>): Promise<void> {
-  const [ann, ben] = [shop("ann"), shop("ben")];
-  try {
-    await ann.team("init", "--member", "ann");
-    const remote = join(ann.w.host, "team-space.git");
-    await ben.team("trust", "confirm", codeIn(await ben.team("join", remote, "--member", "ben")));
-    await ann.team("subscribe"); await ann.team("members", "admit", "ben"); await ann.team("publish"); await ben.team("subscribe");
-    const done = await ann.approve("capture", page("Capture", "A note is kept for thirty days."));
-    assert.equal(done.code, 0, done.stdout + done.stderr);
-    await run({ ann, ben, remote });
-  } finally { ann.close(); ben.close(); }
-}
 const eventsOf = (s: Shop): Promise<string[]> => showRecord(s.w.storeDir).then((all) => all.map((e) => e.type));
 /** Everything the team's repository ever held. */
 const allOf = (remote: string): string => execFileSync("git", ["log", "-p", "--all", "--format=%an %s %b"], { cwd: remote, encoding: "utf8", maxBuffer: 1 << 26 });
-const shared = async (t: { ann: Shop; ben: Shop }): Promise<void> => { await t.ann.ok("team", "share", "capture", "--yes"); await t.ann.ok("team", "use"); await t.ben.ok("team", "use"); };
 
 test("what goes is shown first; the other workshop reads it once its person says so, and its own set comes back when they leave", () => withShops(async ({ ann, ben, remote }) => {
   await ben.approve("offline", page("Offline", "Ben's own page."));

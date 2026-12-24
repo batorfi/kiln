@@ -2,6 +2,7 @@
 import { isOutdated, materialFor, REMARK_WORDS, roomOf, takeRemark, tookPart, whoMayBeAsked, type Choice, type Material, type OpinionModel } from "#bench/concept/opinion.ts";
 import type { OpenDraft } from "#bench/concept/draft.ts";
 import type { ConceptOpinion } from "#bench/store.ts";
+import { whyStopped } from "#bench/research.ts";
 import { inWords, parseBlocks } from "#knowledge/concepts/blocks.ts";
 import { MAKER } from "#knowledge/concepts/page.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
@@ -21,8 +22,9 @@ const mayGo = (p: ParsedConfig, factoryId: string) => (locality: OpinionModel["l
 const modelsIn = (p: ParsedConfig): OpinionModel[] => [...p.models.values()].map((m) => ({ id: String(m.id), family: String(m.family ?? ""), locality: modelLocalityOf(p, m) ?? "remote", names: [String(m.id), ...(Array.isArray(m.providers) ? (m.providers as { modelId?: unknown }[]).flatMap((x) => (typeof x.modelId === "string" ? [x.modelId] : [])) : [])] }));
 
 interface Plan { choice: Choice; model: OpinionModel; material: Material; took: string[] }
+const choiceOf = (c: Ctx, o: OpenDraft, p: ParsedConfig): { took: string[]; choice: Choice } => { const took = tookPart(c.desk.store, o, () => benchModelFor(p, c.place.factoryId, MAKER).model); return { took, choice: whoMayBeAsked(modelsIn(p), took, mayGo(p, c.place.factoryId)) }; };
 async function plan(c: Ctx, o: OpenDraft): Promise<Plan> {
-  const p = readConfig(c.place.configDir), took = tookPart(c.desk.store, o, () => benchModelFor(p, c.place.factoryId, MAKER).model), choice = whoMayBeAsked(modelsIn(p), took, mayGo(p, c.place.factoryId)), wanted = c.a.one("model");
+  const p = readConfig(c.place.configDir), { took, choice } = choiceOf(c, o, p), wanted = c.a.one("model");
   const model = wanted === undefined ? choice.offered[0] : choice.offered.find((m) => m.id === wanted);
   const not = choice.not.map((x) => `\n  ${x.id}: ${x.why}`).join("");
   if (!model && wanted !== undefined) { const why = choice.not.find((x) => x.id === wanted)?.why; throw new Error(why ? `${wanted} cannot give a second opinion here: ${why}` : `"${wanted}" is not in models.yaml. These can be asked: ${choice.offered.map((m) => m.id).join(", ") || "none"}`); }
@@ -74,4 +76,24 @@ export async function opinion(c: Ctx, name: string, words: string[]): Promise<nu
   const now = c.desk.store.opinions(o.draft.id).find((x) => x.sessionId === session.id)!;
   c.say(describe(name, await mine(c, name), now, at(c)), { asked: true, ...shown, ...now });
   return now.usable ? 0 : 1;
+}
+
+/** For the screen: who may be asked and what that model would read, what the last one said, and what is under way. Nothing is asked by looking. */
+export async function seeOpinion(c: Ctx, name: string, wanted?: string): Promise<object | null> {
+  const { store } = c.desk;
+  if (!store.openConcept(c.place.factoryId, name)) return null;
+  const o = await mine(c, name), p = readConfig(c.place.configDir), { took, choice } = choiceOf(c, o, p), model = choice.offered.find((m) => m.id === wanted) ?? choice.offered[0], pages = await approvedPages(c.place.vault, c.place.writer.snapshot, name);
+  const m = model && materialFor(o, pages, roomOf(contextIn(p, model.id))), last = store.opinions(o.draft.id).at(-1), session = store.conceptSessions(o.draft.id, "opinion").at(-1), ended = !session || ["complete", "stopped", "cancelled"].includes(session.state);
+  const status = session && !ended && c.place.client ? await c.place.client.bench.status(session.id) : undefined, ideas = new Map(o.ideas.map((i) => [i.id, i.text])), suggested = store.conceptSuggestions(o.draft.id).filter((s) => s.sessionId === last?.sessionId);
+  const sentence = (page: string, idea: string): string => { const b = parseBlocks(pages.find((x) => x.name === page)?.body ?? "").blocks.find((x) => x.id === idea); return b ? inWords(b) : ""; };
+  return {
+    name, runs: c.place.client !== undefined, empty: parseBlocks(o.text).blocks.every((b) => inWords(b).trim() === ""), tookPart: took, offered: choice.offered.map((x) => ({ model: x.id, where: WHERE[x.locality] })), notOffered: choice.not,
+    plan: model && m ? { model: model.id, where: WHERE[model.locality], reads: m.pages.map((x) => ({ name: x.name, title: x.title })), leftOut: m.leftOut, notLinked: m.notLinked, inPart: m.inPart } : null,
+    working: session && !ended ? { model: session.model, since: session.createdAt, now: Date.now(), waitingFor: status && "waitingFor" in status ? (status.waitingFor ?? null) : null } : null,
+    failed: session && ["stopped", "cancelled"].includes(session.state) ? { model: session.model, why: whyStopped(session.stopCode ?? "cancelled"), detail: session.errorDetail?.split("\n")[0] ?? null, stopped: session.state === "cancelled" } : null,
+    last: last ? {
+      id: last.sessionId, model: last.model, at: last.at, usable: last.usable, dropped: last.dropped, notRead: [...last.leftOut, ...(last.inPart ? ["parts of your draft"] : [])],
+      remarks: last.remarks.map((r) => ({ n: r.n, kind: r.kind, what: REMARK_WORDS[r.kind], why: r.why, instead: r.instead ?? null, section: r.section ?? null, outdated: isOutdated(r, o), taken: suggested.find((s) => s.text === r.why || s.reason === r.why)?.state ?? null, ideas: r.ideas.map((id) => ({ id, text: ideas.get(id) ?? "" })), pages: r.pages.map((x) => ({ ...x, title: pages.find((y) => y.name === x.page)?.title ?? x.page, text: sentence(x.page, x.idea) })) })),
+    } : null,
+  };
 }

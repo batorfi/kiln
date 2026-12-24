@@ -127,3 +127,10 @@ h1:focus { outline: none; }
 .idea__origin a, .idea__origin button { display: table; }
 .side-note + form, .side-note + .field { margin-top: var(--space-3); }
 .content section:focus:not(:focus-visible), .content #view:focus { outline: none; }
+
+/* the team, and a second opinion (r60 stage 3) */
+.rule { border-top: 1px solid var(--color-border-default); margin: var(--space-4) 0; }
+.plan select { font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); max-width: 100%; }
+.remark .said { margin-bottom: var(--space-2); } .remark .said small { color: var(--color-text-secondary); } .remark:focus { outline: 2px solid var(--color-focus-ring); outline-offset: 4px; }
+.choice label { display: block; font-weight: inherit; cursor: pointer; } .choice details { margin: var(--space-2) 0 0 22px; } .choice summary { cursor: pointer; color: var(--color-text-link); } .choice details span { margin: 0; } .choice .doc-part { font-size: 16px; }
+.notice + .plan, .notice + .talk { margin-top: var(--space-4); } .notice .button { margin-top: var(--space-1); }

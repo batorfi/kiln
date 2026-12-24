@@ -1,7 +1,7 @@
 // r60 T075: the Chrome that is installed on this machine, without a window and with an empty profile, driven over its own debugging port. Nothing is downloaded.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 
 export const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => existsSync(p));
@@ -12,7 +12,7 @@ const CODES: Record<string, [number, string?]> = { Tab: [9], Enter: [13, "\r"], 
 
 export async function withChrome(url: string, run: (p: Page) => Promise<void>): Promise<void> {
   const profile = mkdtempSync(join(tmpdir(), "k60chrome-"));
-  const child = spawn(CHROME!, ["--headless=new", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn(CHROME!, ["--headless=new", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, HOME: userInfo().homedir } }); // it does not start with a test's own home
   const gone = new Promise<void>((r) => child.once("exit", () => r()));
   try {
     const port = await new Promise<string>((resolve, reject) => { let all = ""; const late = setTimeout(() => reject(new Error(`Chrome did not start: ${all.slice(-400)}`)), 30_000); child.stderr!.on("data", (d) => { all += d; const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(all); if (m) { clearTimeout(late); resolve(m[1]); } }); });

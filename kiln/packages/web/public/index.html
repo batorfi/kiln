@@ -488,7 +488,7 @@
         // open (the live gate rendered in Gate brief below) — never a link to a brief this page has no
         // way to show, and never a fabricated "kind" badge (Gate/Policy stop/Question) the real
         // NeedsYouItem shape (packages/durable/src/types.ts) does not carry.
-        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : i.conceptId ? '<div class="gate-card__footer"><a class="button button--quiet" href="s21-concepts.html#/c/' + encodeURIComponent(i.conceptId) + '/shared">Read the draft</a></div>' : "";
+        var openLink = i.gateId && i.gateId === liveGateId ? '<div class="gate-card__footer"><a class="button button--quiet" href="#gate-brief-region">Open gate brief</a></div>' : i.proposalId ? '<div class="gate-card__footer"><a class="button button--quiet" href="s21-concepts.html#/proposal/' + encodeURIComponent(i.proposalId) + '">Read and decide</a></div>' : i.conceptId ? '<div class="gate-card__footer"><a class="button button--quiet" href="s21-concepts.html#/c/' + encodeURIComponent(i.conceptId) + '/shared">Read the draft</a></div>' : "";
         return '<div class="card gate-card">' +
           '<div class="gate-card__top">' + statusPill("wait", "●", "Waiting for you") +
           '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +

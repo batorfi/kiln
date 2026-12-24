@@ -212,7 +212,7 @@ Refined on 2026-12-24 (T084). **What changed against the outline**: phase 11 was
 - [X] T096 [US6] `packages/cli/src/concept-team.ts` and `concept-service.ts`: `team share`, `use`, `leave`, `list`, `agree`, `owner`. What goes is shown first, with links that lead nowhere for others; restricted content and possible secrets are refused; contributors are named and never counted (FR-070, FR-074, FR-075; depends on T095).
 - [X] T097 [US6] `packages/cli/src/concept-service.ts`: `approve`, `start` and `drop` in a factory that reads the team's set: sign, publish, announce; refuse a text made from an older version (depends on T096).
 
-Built 2026-12-24, and simpler than planned: every change of a shared concept is a signed proposal, so one check covers all of them; data-model §8 says how. The end-to-end tests are in `packages/cli/tests/concept-team.test.ts`. Limits: a review rule agreed after a version was signed does not reach back to it, but a workshop that fetches both at once cannot tell; workshops with an older KILN in the same team were not tried; the browser does not have these commands before T105.
+Built 2026-12-24, and simpler than planned: every change of a shared concept is a signed proposal, so one check covers all of them; data-model §8 says how. The end-to-end tests are in `packages/cli/tests/concept-team.test.ts`. Limits: a review rule agreed after a version was signed does not reach back to it, but a workshop that fetches both at once cannot tell; workshops with an older KILN in the same team were not tried.
 
 ## Phase 13: User Story 7 — Ask a different model for a second opinion (P3)
 
@@ -237,10 +237,10 @@ Both stumbled over the same two sound drafts: one can argue about "sent once" be
 ## Phase 14: On the screen
 
 - [X] T103 Designs in `design/`: the team's set with owners and who revises; a proposal and who is still asked; what goes before sharing; a second opinion beside the draft. Charter 0.4.0 allows approving a version on S21; say if agreeing in a team needs a sentence more.
-- [ ] T104 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before.
-- [ ] T105 [US6] [US7] `packages/web/public/s21-concepts.*`, `concept-routes.ts`, `concept-view.ts`: the same as the commands, with the same checks and refusals (depends on T096, T097, T101, T104).
-- [ ] T106 [US6] `packages/durable/src/needs/`: a proposal that needs this person's vote and a review asked of them wait on them; an announcement does not (FR-055).
-- [ ] T107 Browser tests: the new views in light and dark, wide and narrow, by keyboard alone, and with a harmful page from another member.
+- [X] T104 **Needs a person**: approve the designs, and the charter's text if it changes. No screen code before. **Approved by human@batorfi on 2026-12-24**: designs 9 to 13 and charter 0.5.0, which is written in. No "Reject" button was asked for: a proposal is signed or lapses after fourteen days.
+- [X] T105 [US6] [US7] `packages/web/public/s21-concepts.*`, `concept-routes.ts`, `concept-view.ts`: the same as the commands, with the same checks and refusals (depends on T096, T097, T101, T104). Built: `concept-team-view.ts` has what the screen is shown of a team; tests in `packages/cli/tests/concept-team-screen.test.ts`. The screen looks for news by itself, at most once a minute, and changes nothing under the reader's hands.
+- [X] T106 [US6] `packages/durable/src/needs/`: a proposal that needs this person's vote and a review asked of them wait on them; an announcement does not (FR-055). `teamNeeds` in `packages/cli/src/concept-team-view.ts` through the port `waitingOnYou`, because `durable` cannot read the team's space. It knows what was fetched last: a proposal appears there after the next fetch.
+- [X] T107 Browser tests: the new views in light and dark, wide and narrow, by keyboard alone, and with a harmful page from another member. `packages/cli/tests/concept-team-browser.test.ts`. They found double ids and left-out heading levels on the share page, and news that was lost when a person left the page while it was fetched. Looking at the pages found that the closing sentence of a concept was sent and signed without being shown. Nobody tried them with a screen reader.
 
 ## Phase 15: Proof and close
 
