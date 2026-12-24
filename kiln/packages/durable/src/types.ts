@@ -301,7 +301,10 @@ export interface BenchPort {
   status(sessionId: string): Promise<BenchReply | BenchRefusal>;
   /** What the running factory works with, so the command line plans with the same: its own configuration, repository and knowledge — and the private store it reads. */
   about(): Promise<BenchAbout | BenchRefusal>;
+  /** r60 (FR-030): compares a merged feature with the concept now, because a person asked. `session`: it runs. `why`: it cannot. Neither: there was nothing to ask a model. */
+  compare?(feature: string): Promise<CompareReply | BenchRefusal>;
 }
+export interface CompareReply { session?: string; why?: string }
 export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
 export type BenchReply = { sessionId: string; status: string; stopCode?: string; /** Why it has not started. */ waitingFor?: string };
 export type BenchRefusal = { refused: "invalid-move"; detail: string };
@@ -790,7 +793,10 @@ export interface RebaseApi {
    * gate opens its own pull request). Absent means neither point ever rebases at all — the SAME "absent
    * degrades to never acting" discipline every other optional port documents for itself. */
   rebase(feature: string, point: "pre-implementation" | "pre-pull-request"): Promise<{ outcome: "clean" } | { outcome: "drifted"; drifted: string[] } | { outcome: "conflict"; conflicted: string[] }>;
+  /** r60 (research.md R11): the head of the factory's worktree now, and the tip of the base it is built on. Null: there is no worktree, or it cannot be read. */
+  head?(): Promise<WorktreeHead | null>;
 }
+export interface WorktreeHead { head: string; base: string | null }
 
 // ── the team port (r38, data-model.md §9, FR-035; implemented in packages/cli from packages/team's own
 // repository.ts, injected here — durable cannot import team, checks/boundaries.json). Unlike RoadmapApi/

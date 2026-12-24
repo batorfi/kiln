@@ -97,20 +97,20 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 
 ### Tests
 
-- [ ] T038 [P] [US3] `packages/durable/tests/differences.test.ts`: the three ways and nothing else resolve one; time does not; an accepted one returns only when the sentence or the code changes; one fingerprint, one difference; a kill at each step gives no duplicate (SC-005, SC-015).
-- [ ] T039 [P] [US3] `packages/explore/tests/merge-files.test.ts`: the files of a feature after a rebase, after an earlier feature on the same branch, with renames and deletions, and with a lost admission commit, which is said (R11).
-- [ ] T040 [P] [US3] `packages/explore/tests/compare.test.ts`: a planted contradiction is found with sentence, version and lines; an invented quotation, idea or line is dropped and counted; labels and resolutions in the reply are ignored; code containing instructions changes nothing (FR-031).
-- [ ] T041 [P] [US3] `packages/cli/tests/concept-compare.test.ts`: the merge settles before the comparison starts; feature work goes first; without a model or role it is listed as not done and runs later; the `explorer`'s binding is used, never the concept-maker's (FR-030, R12).
+- [X] T038 [P] [US3] `packages/durable/tests/concept/differences.test.ts`: the three ways and nothing else resolve one; time does not; an accepted one returns only when the sentence or the code changes; one fingerprint, one difference; a kill at each step gives no duplicate (SC-005, SC-015).
+- [X] T039 [P] [US3] `packages/explore/tests/built.test.ts`: the files of a feature after a rebase, after an earlier feature on the same branch, with renames and deletions, and with a lost admission commit, which is said (R11).
+- [X] T040 [P] [US3] `packages/explore/tests/compare.test.ts`: a planted contradiction is found with sentence, version and lines; an invented quotation, idea or line is dropped and counted; labels and resolutions in the reply are ignored; code containing instructions changes nothing (FR-031).
+- [X] T041 [P] [US3] `packages/cli/tests/concept-compare.test.ts`: the merge settles before the comparison starts; feature work goes first; without a model or role it is listed as not done and runs later; the `explorer`'s binding is used, never the concept-maker's (FR-030, R12).
 
 ### Implementation
 
-- [ ] T042 [US3] `packages/durable/src/concept/differences.ts`: `kiln.difference`, fingerprints, resolutions and events (depends on T002, T038).
-- [ ] T043 [US3] `packages/durable/src/walk/`: record the worktree's head at admission in the pin and at the approval of the Merge gate (depends on T005, T039).
-- [ ] T044 [US3] `packages/explore/src/compare.ts`: which concepts and as-is pages to compare, the files of the merge, the request in parts, and the checks (depends on T030, T039, T040, T043).
-- [ ] T045 [US3] `packages/knowledge/src/concepts/differences.ts`: the page of a difference, protected like other concept pages (R13; depends on T042).
-- [ ] T046 [US3] `packages/cli/src/gate-commands.ts` and `bench-port.ts`: start a comparison after an approved Merge gate, once, and again after a restart; use the factory's repository, not KILN's own (depends on T041, T044, T045).
-- [ ] T047 [US3] `packages/cli/src/concept-commands.ts`: `differences`, `resolve` and `compare`. *Revise* opens a session that begins with the difference; *propose* makes a row proposal; *accept* needs a reason (FR-032, FR-033; depends on T018, T042, T046).
-- [ ] T048 [US3] `packages/server/src/needs.ts` and `packages/durable/src/walk/full-brief.ts`: one line under *worth knowing*; open differences in the Documentation gate's brief and in `check` (FR-034; depends on T017, T042).
+- [X] T042 [US3] `packages/durable/src/concept/differences.ts`: `kiln.difference`, fingerprints, resolutions and events (depends on T002, T038).
+- [X] T043 [US3] `packages/durable/src/walk/`: record the worktree's head at admission in the pin and at the approval of the Merge gate (depends on T005, T039).
+- [X] T044 [US3] `packages/explore/src/compare.ts`: which concepts and as-is pages to compare, the files of the merge, the request in parts, and the checks (depends on T030, T039, T040, T043).
+- [X] T045 [US3] `packages/knowledge/src/concepts/differences.ts`: the page of a difference, protected like other concept pages (R13; depends on T042).
+- [X] T046 [US3] `packages/cli/src/gate-commands.ts` and `bench-port.ts`: start a comparison after an approved Merge gate, once, and again after a restart; use the factory's repository, not KILN's own (depends on T041, T044, T045).
+- [X] T047 [US3] `packages/cli/src/concept-commands.ts`: `differences`, `resolve` and `compare`. *Revise* opens a session that begins with the difference; *propose* makes a row proposal; *accept* needs a reason (FR-032, FR-033; depends on T018, T042, T046).
+- [X] T048 [US3] `packages/durable/src/needs/assemble.ts` and `packages/durable/src/concept/brief.ts` (they have the record at hand; `server/src/needs.ts` does not): one line under *worth knowing*; open differences in the Documentation gate's brief and in `check` (FR-034; depends on T017, T042).
 
 **Checkpoint**: stories 1 to 3 work together, and KILN has changed neither side by itself.
 

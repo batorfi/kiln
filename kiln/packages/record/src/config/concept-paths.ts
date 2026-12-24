@@ -20,3 +20,5 @@ export function isConceptPath(path: string): boolean {
   const clean = parts.join("/").toLowerCase();
   return clean === BRIEF_PAGE || clean === CONCEPT_FOLDER.slice(0, -1) || clean.startsWith(CONCEPT_FOLDER);
 }
+/** r60 (R13): where merged code and the concept differ, one page each. */
+export const DIFFERENCE_FOLDER = "pages/concept/differences/";

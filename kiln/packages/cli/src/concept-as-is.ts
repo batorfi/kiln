@@ -39,6 +39,12 @@ export async function codeOf(p: Place): Promise<Code | undefined> {
   return commit === undefined || repo === undefined ? undefined : { code: resolve(repo), exclude: input?.exclude ?? came?.exclude ?? [], knowledge: p.vault, commit, product: basename(resolve(repo)) };
 }
 
+/** What a person left out of the last scan, or of the space that this factory was made from. */
+export async function leftOutIn(store: string): Promise<string[]> {
+  const input = (await withReader(store, (r) => r.tasks({ kind: "kiln.scan" }))).filter((t) => t.outcome?.status === "completed").at(-1)?.input as { exclude?: string[] } | undefined;
+  return input?.exclude ?? (await adoptedIn(store))?.exclude ?? [];
+}
+
 const ENDED = ["complete", "stopped", "cancelled"];
 /** Starts a private session and stays until it has ended. */
 async function through(c: Ctx, id: string, start: () => Promise<unknown>): Promise<void> {

@@ -43,6 +43,8 @@ import { person, recordFact, withPlace, type Place } from "./concept-port.ts";
 import { VIEW_WORDS } from "#knowledge/concepts/links.ts";
 import { describeStanding, standingOf, type Standing } from "#scan/claims-changed.ts";
 import { asIs, codeOf } from "./concept-as-is.ts";
+import { openDifferences } from "#durable/concept/differences.ts";
+import { compare, differences, resolve } from "./concept-compare.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -69,6 +71,9 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept defer <requirement> (--reason <text> | --undo) --store <dir>
        kiln concept pinned <feature> --store <dir>                which versions a feature is built from, and which are newer
        kiln concept adopt <feature> [<concept>...] --reason <text> --store <dir>   the feature takes newer versions, from its next step on
+       kiln concept differences [<difference>] [--all] --store <dir>   where merged code and the concept say different things
+       kiln concept resolve <difference> revise | propose | accept [--reason <text>] [--concept <name>] --store <dir>   you decide; KILN changes neither
+       kiln concept compare <feature> --store <dir>               compares a merged feature again (the factory must run)
        kiln concept decline --store <dir>                         do not offer a concept set for this codebase again
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
@@ -82,7 +87,7 @@ type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 
 const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
   setup: { run: setup, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, talk: { run: talk, model: true }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
-  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
+  "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 export async function conceptCommand(args: string[]): Promise<number> {
@@ -91,7 +96,7 @@ export async function conceptCommand(args: string[]): Promise<number> {
   if ("error" in a) return usage(a.error);
   const [sub, first, ...others] = a.words;
   // `import` names a file, and the concept with --as
-  const [name, words] = sub === "defer" || sub === "pinned" || sub === "adopt" || sub === "as-is" ? [undefined, [first, ...others].filter((w) => w !== undefined)] : sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
+  const [name, words] = ["defer", "pinned", "adopt", "as-is", "differences", "resolve", "compare"].includes(sub ?? "") ? [undefined, [first, ...others].filter((w) => w !== undefined)] : sub === "import" ? [a.one("as"), [first, ...others].filter((w) => w !== undefined)] : [first, others];
   const command = sub === undefined ? undefined : COMMANDS[sub];
   if (!command) return usage(sub ? `unknown subcommand "${sub}"` : "a subcommand is required");
   if (name === undefined && command.name !== "optional") return usage(sub === "import" ? "say what it is: --as prd, vision, brief, or a name of your own" : "name the concept");
@@ -524,8 +529,9 @@ async function check(c: Ctx, name: string): Promise<number> {
   const r = await reviewOf(c, o);
   // r60 (FR-005): from recorded links alone. Shown before the approval, and stops nothing
   const touches = await whatItTouches(c.place.store, name, r.requirements ? [...r.requirements.changed, ...r.requirements.retired] : []);
-  const said = describeTouched(touches);
-  c.say([describeReview(c, o, r), ...(said.length > 0 ? ["", ...said] : [])].join("\n"), { touches, digest: r.digest, version: r.page.version, findings: r.findings, linkedFrom: r.linkedFrom, ...(r.requirements ? { requirements: r.requirements } : {}), ...(r.movedTo === undefined ? {} : { movedTo: r.movedTo }) });
+  const differ = (await openDifferences(c.place.writer.snapshot)).filter((d) => d.concepts.some((x) => x.id === name)).map((d) => d.id);
+  const said = [...describeTouched(touches), ...(differ.length > 0 ? [`Merged code may say something else, and nobody has decided yet (inferred): ${differ.join(", ")}. See: kiln concept differences ${at(c)}`] : [])];
+  c.say([describeReview(c, o, r), ...(said.length > 0 ? ["", ...said] : [])].join("\n"), { touches, differences: differ, digest: r.digest, version: r.page.version, findings: r.findings, linkedFrom: r.linkedFrom, ...(r.requirements ? { requirements: r.requirements } : {}), ...(r.movedTo === undefined ? {} : { movedTo: r.movedTo }) });
   return r.findings.some((f) => f.stops) || r.movedTo !== undefined ? 1 : 0;
 }
 async function approve(c: Ctx, name: string): Promise<number> {

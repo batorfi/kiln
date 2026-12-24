@@ -51,7 +51,7 @@ function standing(text: string, quote: string): { from: number; to: number } | n
   return i === -1 ? null : { from: at[i], to: at[i + wanted.length - 1] };
 }
 /** Enough of a text to be told from any other: two words or a whole line, and not only brackets. */
-function saysSomething(quote: string, text: string): boolean {
+export function saysSomething(quote: string, text: string): boolean {
   const q = quote.replace(/\s+/g, " ").trim(), words = q.match(/[\p{L}\p{N}_]+/gu) ?? [];
   return words.join("").length >= 3 && ((words.length >= 2 && q.length >= 8) || text.split("\n").some((l) => l.trim() === q));
 }

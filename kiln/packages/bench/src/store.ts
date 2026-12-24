@@ -389,6 +389,8 @@ export class BenchStore {
   #message(draftId: string, from: ConceptMessage["from"], text: string, detail: ConceptMessage["detail"], sessionId: string | null): void {
     this.#run('INSERT INTO concept_message (draftId, n, "from", text, detail, sessionId, at) VALUES (?, (SELECT COALESCE(MAX(n), 0) + 1 FROM concept_message WHERE draftId = ?), ?, ?, ?, ?, ?)', draftId, draftId, from, text, JSON.stringify(detail), sessionId, this.#now());
   }
+  /** r60 (FR-032): what a conversation begins with, when a person came from somewhere. */
+  addConceptOpening(draftId: string, text: string): void { this.#tx(() => this.#message(draftId, "concept-maker", text, {}, null)); }
   /** One turn of a conversation: a session, and what the person said to begin it. */
   addConceptTurn(draftId: string, turn: object, said?: string): Session {
     const draft = this.conceptDraft(draftId);

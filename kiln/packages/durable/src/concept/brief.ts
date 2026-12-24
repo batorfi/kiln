@@ -3,6 +3,7 @@
 import type { Event } from "#contracts/events/types.ts";
 import type { Services } from "../services.ts";
 import type { ConceptText, JudgeFinding } from "../types.ts";
+import { openDifferences } from "./differences.ts";
 import { inForce, type Snapshot } from "./documents.ts";
 import { markedRows, newerThan, pagesOf, partFor, pinFor, readPin, setNow, type Adoption, type MarkedRow, type Newer, type PinnedVersion } from "./pin.ts";
 
@@ -18,6 +19,8 @@ export interface ConceptContext {
   missing: string[];
   newer: (Newer & { changed: string })[];
   adopted: Adoption[];
+  /** r60 (FR-034), at the Documentation gate: where merged code and these concepts say different things, and nobody has decided yet. The words are on the page of each. */
+  differences?: { id: string; concepts: string[]; feature: string }[];
 }
 /** Null: there is no concept set here. */
 export async function conceptContext(s: Services, feature: string, gateKey: string): Promise<ConceptContext | null> {
@@ -40,7 +43,8 @@ export async function conceptContext(s: Services, feature: string, gateKey: stri
     })),
   ]);
   const current = new Map(set.concepts.map((c) => [c.conceptId, inForce(c)?.version]));
-  return { note: BACKGROUND_NOTE, pinned: own !== null, versions: pin.versions, concepts: texts.map((t) => ({ ...t, status: current.get(t.id) === t.version ? "approved" as const : "superseded" as const })), requirements, missing: pin.missing, newer, adopted: pin.adopted };
+  const differences = gateKey !== "8-docs" ? [] : (await openDifferences(read)).filter((d) => d.concepts.some((c) => part.ids.includes(c.id))).map((d) => ({ id: d.id, concepts: d.concepts.map((c) => c.id), feature: d.feature }));
+  return { note: BACKGROUND_NOTE, pinned: own !== null, versions: pin.versions, concepts: texts.map((t) => ({ ...t, status: current.get(t.id) === t.version ? "approved" as const : "superseded" as const })), requirements, missing: pin.missing, newer, adopted: pin.adopted, ...(differences.length > 0 ? { differences } : {}) };
 }
 
 export interface GateMarks { /** Newer than the last approval at a Roadmap gate, with the version it had then. */ changed: { id: string; from: number; to: number }[]; marked: MarkedRow[] }

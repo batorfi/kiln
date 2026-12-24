@@ -8,6 +8,7 @@ import { withReader } from "../record/tools.ts";
 import { Refuse } from "../commands.ts";
 import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData } from "../types.ts";
 import { partOf, recordApproval, recordDeferral, recordOwner, recordRequirements, recordShared, setPolicy, type ConceptDocData, type Snapshot } from "./documents.ts";
+import { recordResolution, type How } from "./differences.ts";
 import { recordAdoption } from "./pin.ts";
 
 export type ConceptCommand =
@@ -30,15 +31,17 @@ export type ConceptCommand =
   /** `reason` null: it is no longer deferred. */
   /** r60 (FR-003): a feature in progress takes newer versions; `ids` empty: every newer one. */
   | { kind: "adopt"; conceptId: ""; feature: string; ids: string[]; reason: string }
+  /** r60 (FR-032): `ref`: for revise, the concept whose draft was begun. `row`: for propose, in the person's words. */
+  | { kind: "resolve"; conceptId: ""; difference: string; how: How; ref?: string; row?: { short: string; reason: string } }
   | { kind: "defer"; conceptId: "prd"; requirement: string; reason: string | null };
 /** `version` after an approval, `from` after a change of owner. */
-export type ConceptResult = { version?: number; from?: string; /** After an adoption. */ adopted?: { id: string; from: number; to: number }[] };
+export type ConceptResult = { version?: number; from?: string; /** After an adoption. */ adopted?: { id: string; from: number; to: number }[]; /** After a resolution: what came of it. */ ref?: string };
 export interface ConceptWriter {
   snapshot: Snapshot;
   record(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
 }
 
-const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt"];
+const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt", "resolve"];
 export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: Key, c: ConceptCommand, by: string, now: () => number = Date.now): Promise<CommandOutcome<ConceptResult>> {
   if (!KINDS.includes(c?.kind) || typeof c.conceptId !== "string" || typeof by !== "string") return refused("invalid-move", { detail: "not a concept command" });
   const at = now();
@@ -72,6 +75,7 @@ export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: 
         for (const a of adopted) await appendEvent(tx, { ...event, subject: c.feature, type: "concept.version-adopted", data: { feature: c.feature, conceptId: a.id, from: a.from, to: a.to, by } });
         return { adopted: adopted.map(({ id, from, to }) => ({ id, from, to })) };
       }
+      case "resolve": return recordResolution(tx, { difference: c.difference, how: c.how, by, at, cause: key, ...(c.ref ? { ref: c.ref } : {}), ...(c.row ? { row: c.row } : {}) });
       case "decline":
         if ((await tx.doc<{ required?: boolean }>("kiln.concept-policy", "policy", {})).required) throw new Refuse(refused("invalid-move", { detail: "a new product needs its vision, brief and PRD before its first feature: this cannot be declined" }));
         await setPolicy(tx, { offerDeclinedBy: by });

@@ -622,6 +622,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r24 T032 (research.md R8): the reference page — NO kiln.unit task, NO model call, generated straight
     // from the code at the Merge gate's own gate.settled.
     owner.factory.backbone.register(makeReferenceConsumer(f.store, DEFAULT_FACTORY_VAULT_PATH));
+    owner.factory.backbone.register(privateBench.merged); // r60 T046: what was built beside what the concept says, afterwards and in the background
     // `register` starts the catch-up loop in the background and returns at once — waited out here so the
     // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.
     await waitForCaughtUp(owner.factory.backbone, "web-read-model");

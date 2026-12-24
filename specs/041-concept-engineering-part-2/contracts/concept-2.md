@@ -13,8 +13,8 @@ kiln concept as-is --measured-only                        # no model
 kiln concept correct <name> <idea> --with <text>
 kiln concept start <name> --departs-from <as-is-name>
 kiln concept start <name> --experience                    # an experience concept
-kiln concept differences [--all]
-kiln concept resolve <difference> revise | propose | accept [--reason <text>]
+kiln concept differences [<difference>] [--all]
+kiln concept resolve <difference> revise | propose | accept [--reason <text>] [--concept <name>]
 kiln concept compare <feature>                         ●  # again, by hand
 kiln roadmap proposals
 kiln roadmap proposal accept | decline <proposal>

@@ -4,6 +4,7 @@
 // never a per-section one that could drift from it.
 import type { Services } from "../services.ts";
 import type { NeedsOrder, NeedsYouItem } from "../types.ts";
+import { openDifferences } from "../concept/differences.ts";
 import { orderNeeds } from "./order.ts";
 import { waitingOnYou } from "./waiting.ts";
 
@@ -13,5 +14,11 @@ export async function assembleNeeds(s: Services, order: NeedsOrder = "default"):
   // never a fabricated item.
   const suggestions: NeedsYouItem[] = [];
   const worthKnowing = s.needs ? await s.needs.worthKnowing() : [];
-  return orderNeeds([...waiting, ...suggestions, ...worthKnowing], order);
+  return orderNeeds([...waiting, ...suggestions, ...worthKnowing, ...(await conceptDifferences(s))], order);
+}
+/** r60 (FR-034): one line, whatever the number. Nothing waits for it, and it goes only when a person has decided. */
+async function conceptDifferences(s: Services): Promise<NeedsYouItem[]> {
+  const open = await openDifferences((name, key) => s.store.snapshot(name, key));
+  if (open.length === 0) return [];
+  return [{ section: "worth-knowing", headline: `${open.length === 1 ? "1 place" : `${open.length} places`} where merged code and the concept differ (inferred): kiln concept differences`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: open[0].at }];
 }

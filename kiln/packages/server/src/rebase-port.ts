@@ -46,5 +46,18 @@ export function makeRealRebasePort(hostDir: string, factoryId: string): RebaseAp
         store.close();
       }
     },
+    async head() {
+      const store = new WorkshopStore(join(hostDir, "workshop"));
+      try {
+        const worktree = store.getWorktree(factoryId);
+        if (!worktree || worktree.removedAt !== null) return null;
+        const at = async (ref: string): Promise<string> => (await run("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: worktree.path })).stdout.trim();
+        return { head: await at("HEAD"), base: await baseRefOf(worktree.path).then(at).catch(() => null) };
+      } catch {
+        return null; // it is said where the comparison is listed; a gate does not fail for it
+      } finally {
+        store.close();
+      }
+    },
   };
 }

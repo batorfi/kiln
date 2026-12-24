@@ -6,8 +6,8 @@ Additions to r59's [data model](../039-concept-engineering-part-1/data-model.md)
 
 | Document | Key | Fields |
 |---|---|---|
-| `kiln.concept-pin` | feature | `serves[]`, `versions[]` of `{id, version}` (with `source` from stage 3), `behind[]`, `missing[]`, `admittedHead?`, `at`, `adopted[]` of `{id, from, to, by, at, reason}` |
-| `kiln.difference` | difference id | `fingerprint`, `concepts[]` of `{id, version, ideas[]}`, `places[]` of `{file, from, to, digest}`, `commit`, `feature`, `state`, `resolution?` of `{how, by, at, ref?}` |
+| `kiln.concept-pin` | feature | `serves[]`, `versions[]` of `{id, version}` (with `source` from stage 3), `behind[]`, `missing[]`, `admittedHead?`, `at`, `adopted[]` of `{id, from, to, by, at, reason}`, `merged?` of `{head, base, at}` (the commit approved at the Merge gate, and the base it stood on), `compared?` of `{commit, at, concepts, found, dropped, leftOut?}` |
+| `kiln.difference` | difference id | `fingerprint`, `concepts[]` of `{id, version, view?, ideas[]}` where an idea is `{id, digest}`, `places[]` of `{file, from, to, digest}`, `commit`, `feature`, `state`, `resolution?` of `{how, by, at, ref?}` |
 | `kiln.row-proposal` | proposal id | `op` (add, edit), `rowId?`, `short`, `serves[]`, `reason`, `from` (planner, or a difference), `base?` (what the row said when it was proposed), `state` (open, accepted, declined), `by?` |
 | `kiln.concept-source` | `source` | `own` or `team`, `by`, `at` (stage 3) |
 
@@ -26,6 +26,8 @@ open ──revise──► resolved     a session begins with it
   ├──propose───► resolved     a row proposal is made
   └──accept────► resolved     with a reason; silent until the sentence or the code changes
 ```
+
+Its id comes from its fingerprint: the digest of the sentence and of the passage. The same pair is reported once, in whatever state it is, so an accepted difference returns only when the sentence or the lines change. Moving the lines within the file changes nothing.
 
 Time changes nothing. An open difference whose sentence or code has changed since is shown as *may be out of date*.
 

@@ -35,6 +35,7 @@ export function describeContext(c: ConceptContext, feature: string): string {
     ...c.concepts.filter((x) => x.id !== "prd").map((x) => `  ${x.title}, version ${x.version}, ${x.status}, ${VIEW[x.view]} [${x.labels}]${x.changed ? ` (${x.changed})` : ""}: ${x.problem ?? x.sentence}`),
     ...c.newer.map((n) => `Newer: ${name(n.id)} is at version ${n.to}${n.from > 0 ? `; this feature has ${n.from}` : ""}. ${n.changed}.${n.requirements.length > 0 ? ` It is about ${n.requirements.join(", ")}.` : ""}`),
     ...(c.newer.length > 0 ? [`The feature keeps its versions until a person decides otherwise: kiln concept adopt ${feature} --reason "..."`] : []),
+    ...(c.differences ?? []).map((d) => `Differs from merged code (inferred, not decided yet): ${d.concepts.map(name).join(", ")}, ${d.id}, built by ${shortId(d.feature)}. See: kiln concept differences ${d.id}`),
     ...c.adopted.map((a) => `Adopted by ${a.by}: ${name(a.id)} ${a.from} → ${a.to}. ${a.reason}`),
   ].join("\n");
 }

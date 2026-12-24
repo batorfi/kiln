@@ -77,3 +77,20 @@ So the quotation check stops what is made up, and does not show that a sentence 
 ### Tests
 
 The whole suite after story 2 gives no name that the baseline does not have. An earlier run gave five, while a model was reading code on the same machine; all five pass alone. Of the slow files, `init-commands` has the one failure it has on the untouched branch. `walk/real-worker-walk` was not run.
+
+## Story 3 (T038–T048)
+
+What was decided while building, beyond the plan:
+
+- **Which lines a feature built.** KILN takes the commits between the head at admission and the approved head, without those of the base and without merges, and then the lines of the approved commit that come from them. A rebase, an earlier feature on the same branch and other people's commits are not counted. If a commit is gone, the feature is listed as not compared, with the reason.
+- **Which model.** The explorer's. If nobody named a tier for it and the strongest model runs elsewhere, nothing is sent and the list says so. KILN's own `tiers.yaml` names no tier for `explorer`, so here it takes the strongest.
+- **When.** After the walk has ended, and again at the owner's start and every hour for what is still due. A model that cannot be reached is asked less and less often, at least once a day. After three other failures it waits for a person: `kiln concept compare <feature>`.
+- **What does not fit** in twelve parts, or got no usable answer, is counted and shown as not compared.
+- **The line in *needs you*** is made in `durable/src/needs/assemble.ts` and not in `server/src/needs.ts`, which cannot see the record.
+- **Revise** puts the sentence, the place in the code and the model's one sentence at the start of the conversation, and never the code itself. If the concept-maker's model runs in the cloud, these go there with the next message.
+
+Not known yet: how often a real model finds a planted contradiction, and how often it reports one that is none. That is T049. All tests of this story use a played model.
+
+### Tests
+
+The whole suite after story 3 gave two names that the baseline does not have: the live Ollama test and the test runner's own test. Both ran out of time while six groups ran at once, and both pass alone. Of the slow files, `init-commands` has the one failure it has on the untouched branch. `walk/real-worker-walk` was not run. `npm run check` has the one known failure, `agent.try-run`.

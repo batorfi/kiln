@@ -19,8 +19,14 @@ export interface ConceptPinDocData {
   missing?: string[];
   at?: number;
   adopted?: Adoption[];
+  /** r60 (research.md R11): the worktree's head when the feature was admitted. Null: it could not be read. */
+  admittedHead?: string | null;
+  /** The same when its Merge gate was approved, and the base it stood on: what was built is between the two. */
+  merged?: { head: string | null; base: string | null; at: number };
+  /** The last comparison with the concept (differences.ts). */
+  compared?: { commit: string; at: number; concepts: number; found: number; dropped: number; leftOut?: number };
 }
-export type Pin = Required<ConceptPinDocData>;
+export type Pin = Required<Omit<ConceptPinDocData, "admittedHead" | "merged" | "compared">>;
 export interface SetNow { concepts: ConceptDocData[]; prd: Pick<Required<PrdDocData>, "requirements"> }
 
 const ALWAYS = ["vision", "prd", "map", "as-is-map"];
@@ -49,7 +55,7 @@ export async function pinFor(read: Snapshot, feature: string, at: number): Promi
 }
 export async function readPin(read: Snapshot, feature: string): Promise<Pin | null> {
   const d = await read<ConceptPinDocData>("kiln.concept-pin", feature);
-  return d?.versions ? { feature, serves: [], behind: [], missing: [], at: 0, adopted: [], ...d, versions: d.versions } : null;
+  return d?.versions ? { feature, serves: d.serves ?? [], behind: d.behind ?? [], missing: d.missing ?? [], at: d.at ?? 0, adopted: d.adopted ?? [], versions: d.versions } : null;
 }
 
 export interface Newer { id: string; /** 0: it was not there when the feature was admitted. */ from: number; to: number; /** Of the requirements the feature serves: the ones it is about. */ requirements: string[] }
