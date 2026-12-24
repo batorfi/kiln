@@ -129,3 +129,10 @@ With the user's yes. Gemini 4 Neon through OpenRouter, the same 14 documents of 
 - **The first tries failed, and it was KILN's fault.** OpenRouter holds back the price of the longest reply that a request allows, until it is over. KILN named no limit, so that was up to 64,000 tokens, about a dollar, for an answer of some cents; with little credit the second request was refused (402). A question now allows 8,000 tokens in one reply, thinking included. Research, opinions and the other sessions of the bench still name no limit.
 - **KILN only said "the model could not be reached".** It now says that the provider reports too little credit. Only the code 402 is read; the provider's own text stays out, because it can repeat what was sent.
 - The ten were asked with a trial copy of KILN that had the limit for every request, before the repair was written in its present form.
+
+## T047: whole suite and quickstart
+
+- **Whole suite** on this row's code with the repairs of T044 and T045: no failure that is not in the baseline, by name. The last change, to the list of questions, came after it; the tests of the screen, its routes and the front end were run again with it. `npm run check`: only the known failure.
+- **On the screen by hand**, with a real `kiln owner`, gemma4:12b on this machine and a scratch knowledge base: the owner killed during a question and started again: answered once, 9 s later. Killed 8 s into a document and started again: its page is there once, in one commit, after 72 s. Taken back: the files as before.
+- **Found that way**: the list of questions said "Being answered" long after the answer had come. It now looks again while something is being answered.
+- **With tests only, not by hand**: a restricted document with a keeper elsewhere, the planted key, the conflict of two edits, a Feed item, a learning, and the same files as from the terminal.

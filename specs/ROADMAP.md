@@ -483,7 +483,9 @@
    "deps": [
     "r24"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/042-knowledge-on-the-web/spec.md",
+   "outcome": "@PR#47"
   },
   {
    "id": "r57",
@@ -617,7 +619,7 @@ is in [`explainers/`](./explainers/README.md).*
 | r58 | Front door | **Serving the 20-screen frontend through kiln owner** | r57 | EXP-6, WEB-3 | kiln owner's web server serves any of r57's 20 screens as a real URL, not index.html alone; index.html's own already-real S1 is reconciled with r57's separate s1-workshop-overview.html so S1 has one live front door, not two |
 | r23 | Knowledge | **The factory knowledge base** | r20 | KNOW-1 (factory), 2, 3, 4, BRIEF-5 | a wiki that opens cleanly in Obsidian and Zed; briefs cite pages and flag stale ones |
 | r24 | Knowledge | **Implementation knowledge and the workshop wiki** | r23 | KNOW-1 (workshop), 5, 6 | a merged feature has a feature story grounded at a commit; a code change flags the pages it drifts |
-| r56 | Knowledge | **Knowledge on the web** | r24 | WEB-3 (Should), KNOW-1…6 (read) | the Knowledge screen (S8) answers a question with citations and an honest "restricted" or "drifted" flag, read-only — the vault, not the browser, stays the source of truth |
+| r56 | Knowledge | **Knowledge on the web** | r24 | WEB-3 (Should), KNOW-1…6 (read) | the Knowledge screen (S8) answers a question with citations and an honest "restricted" or "drifted" flag, read-only — the vault, not the browser, stays the source of truth. *Built wider than this at human@batorfi's request (2026-12-24): everything `kiln wiki` can do can be done on the screen, with the files still the source of truth. Open after PR #47: a person judges the ten answers of the local and of the cloud keeper (T026, T045, SC-011); an engineer who has not used the terminal tries it (T063, SC-015); nobody tried the screen with a screen reader* |
 | r25 | Workshop | **One workshop, several factories** | r20 | HOST-1, HOST-2 (in-process), LANE-4, WORK-6, PPL-1 (single user) | three factories on one host share the model pool; one Needs you across them |
 | r26 | Workshop | **Agents and flows** | r18, r25 | CFG-2, CFG-7 (try-runs), FLOW-4…9 | an added gate defined, checked, tried on a past feature, and chosen for one feature at the Roadmap gate |
 | r27 | Workshop | **Health and broken guarantees** | r19, r15 | OBS-1 (core), OBS-3, OBS-5, OBS-6 | an injected broken guarantee is critical and recorded; a silent watcher shows *unknown*, never healthy |
