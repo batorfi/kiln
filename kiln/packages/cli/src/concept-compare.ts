@@ -18,7 +18,7 @@ import { changedSince } from "#scan/claims-changed.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { recordFact } from "./concept-port.ts";
-import { at, pageAt, type Ctx } from "./concept-commands.ts";
+import { at, pageAt, type Ctx } from "./concept-service.ts";
 import { shortId } from "./brief-text.ts";
 
 const ACTIVE = ["planned", "waiting", "running"], TRIES = 3, HOUR = 3_600_000;
