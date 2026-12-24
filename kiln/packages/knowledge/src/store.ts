@@ -10,7 +10,7 @@ import { appendEvent } from "#durable/record/append.ts";
 import { pairOf } from "#durable/record/refs.ts";
 import type { CommandApi, CommandOutcome } from "#durable/types.ts";
 import type { Tx } from "#durable/store.ts";
-import type { WikiFindingDocData, WikiQueryDocData } from "#durable/types.ts";
+import type { WikiFindingDocData } from "#durable/types.ts";
 
 export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
@@ -44,22 +44,11 @@ export async function commitReverted(commands: CommandApi, ingestUnit: string, c
   });
 }
 
-/** `answer` is written into `kiln.wiki-query` (keyed by `unit`) in the SAME commit, never inlined on the event
- * (CONTENT_KEYS/FR-006 — research.md R5's own reasoning, mirroring `kiln.roadmap-session`'s turn text). */
-export async function commitQueryAnswered(commands: CommandApi, unit: string, question: string, answer: string, citedPages: string[], featureId: string | null, by: string): Promise<CommandOutcome<null>> {
-  const key = `wiki-query-answered:${unit}`;
-  return commands.run(key, "wiki.query-answered", { unit, question, citedPages, featureId }, async (tx: Tx) => {
-    await tx.doc<WikiQueryDocData>("kiln.wiki-query", unit, {}).then((doc) => { doc.answer = answer; });
-    const pair = pairOf("answer", { kind: "wiki-query", unit }, answer);
-    await appendEvent(tx, { type: "wiki.query-answered", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, question, citedPages, featureId, ...pair } });
-    return null;
-  });
-}
-
-export async function commitAnswerFiled(commands: CommandApi, unit: string, page: string, commit: string, by: string): Promise<CommandOutcome<null>> {
-  const key = `wiki-answer-filed:${unit}`;
-  return commands.run(key, "wiki.answer-filed", { unit, page, commit }, async (tx: Tx) => {
-    await appendEvent(tx, { type: "wiki.answer-filed", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, page, commit } });
+/** r56 (R8): ids, a name and a digest. Never the question or the answer: they are in the page. */
+export async function commitAnswerFiled(commands: CommandApi, data: { unit: string; page: string; commit: string; by: string; digest: string; scope: "factory" | "workshop"; feature?: string }, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-answer-filed:${data.unit}`;
+  return commands.run(key, "wiki.answer-filed", data, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.answer-filed", subject: `wiki-unit:${data.unit}`, at: Date.now(), actor: by, cause: key, data });
     return null;
   });
 }

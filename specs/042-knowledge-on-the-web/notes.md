@@ -26,3 +26,15 @@ Whole suite at `2b1e0a0`; `kiln/` on this branch is the same. 2,384 tests, 13 fa
 - **Reading the findings of a store that is not there makes an empty store** (`withReader`). `openKnowledge` looks first. Older commands that read still do it.
 - **T008, T011**: `concepts/blocks.ts` was not extended. There a paragraph is an idea with an id, and tables and code are left out on purpose. Ordinary pages have a reader of their own, `page-parts.ts`.
 - When the open findings cannot be read, every page asked for says "Contradicted: unknown".
+
+## Phases 4 and 5: asking and filing in the terminal
+
+- **The keeper can only read while it answers.** Its role has tools to write, for an ingest. A private session offers the reading ones only, and a call to another one does nothing (`workers/conversation.ts`).
+- **A filed page is restricted when any page that was *read* for the answer is**, not only a cited one. That is stricter than FR-032: the words can come from a page that the model read and did not cite.
+- **The same words for a restricted page and for one that is not there.** Otherwise a model elsewhere would learn that the page exists.
+- **The keeper's model is fixed when the question is asked.** If the settings name another model, or it moved elsewhere, before the question starts, it stops and says so. The person agreed to the first one.
+- **`wiki.query-answered` is retired**: marked as not emitted, still valid and still read by a brief. Filed answers with the feature's name stand beside the old events.
+- **A name in a subfolder counts as taken.** Links leave folders out, so two pages with one last name would be one link. A test found that this was not checked.
+- **Filing goes through the running factory**, because one process owns the record.
+- The tests of filing are in `cli/tests/wiki-query.test.ts` and `knowledge/tests/file-answer.test.ts`; there is no `wiki-file.test.ts`.
+- **Safeguards taken out one at a time**, on a copy: eleven, all caught by a test. One was not at first: the list of pages for a model elsewhere could have named restricted ones. It has a test now.

@@ -2,9 +2,9 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import type { WikiFindingDocData } from "#durable/types.ts";
+import type { BenchAbout, WikiFindingDocData } from "#durable/types.ts";
 import { describePageLabels, readFront, readPageLabels, type PageLabels } from "#record/config/page-labels.ts";
-import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
+import { readWorkshopConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { flagsIn, FLAG_WORDS, type Flag, type FlagName } from "#knowledge/flags.ts";
 import { KINDS, listPages, pageNamed, searchIn, type Around, type Base, type Entry, type Kind, type Scope } from "#knowledge/find.ts";
@@ -14,7 +14,7 @@ import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowle
 import { lastPageCommits } from "#knowledge/vault.ts";
 import { git } from "#scan/git.ts";
 import { pictureView, type PictureView } from "./concept-view.ts";
-import { factoryHome, vaultOf } from "./factory-home.ts";
+import { basesAt, factoryHome, vaultOf } from "./factory-home.ts";
 import { judgesFor } from "./labels-port.ts";
 import { reviewAges } from "./wiki-port.ts";
 
@@ -30,15 +30,16 @@ export interface KnowledgeCtx {
 }
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
-/** Which knowledge bases there are, and where. The factory's own copies of the workshop's and the team's pages are not listed: they are for features, and each page would show twice. */
+/** For a command that needs no running factory. */
 export function openKnowledge(o: { store?: string; configDir?: string; hostDir?: string; vaultPath?: string } = {}): KnowledgeCtx {
   const home = o.store === undefined ? undefined : factoryHome(o.store), configDir = resolve(home?.configDir ?? o.configDir ?? DEFAULT_CONFIG_DIR), hostDir = resolve(o.hostDir ?? DEFAULT_HOST_STORE_PATH);
-  const team = readTeamConfig(configDir) ? [{ scope: "team" as const, path: join(hostDir, "team-space", "knowledge") }] : [];
   // opening a store that is not there would make one. A new factory has none yet, and so no findings; any other folder was named by mistake
   const findings: KnowledgeCtx["findings"] = async () => (o.store === undefined ? undefined : existsSync(join(o.store, "factory.sqlite")) ? listFindings(o.store).catch(() => null) : home ? [] : null);
-  const bases: Base[] = [{ scope: "factory" as const, path: vaultOf(home, o.vaultPath, DEFAULT_FACTORY_VAULT_PATH) }, { scope: "workshop" as const, path: home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH }, ...team];
-  return { bases: bases.filter((b) => existsSync(b.path)), code: home?.repo ?? dirname(configDir), configDir, findings };
+  return { bases: basesAt({ factory: vaultOf(home, o.vaultPath, DEFAULT_FACTORY_VAULT_PATH), workshop: home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH }, hostDir, configDir), code: home?.repo ?? dirname(configDir), configDir, findings };
 }
+
+/** The same, as the running factory says it is. */
+export const knowledgeAt = (about: Pick<BenchAbout, "vaults" | "hostDir" | "configDir" | "repoPath">, store: string): KnowledgeCtx => ({ bases: basesAt(about.vaults as { factory: string; workshop: string }, about.hostDir, about.configDir), code: about.repoPath, configDir: about.configDir, findings: () => listFindings(store).catch(() => null) });
 
 export type Right = { may: true } | { may: false; why: string; who: string[] };
 /** KNOW-4: Curators write in the factory's knowledge, everybody in the workshop's. In the team's nothing is written from here. Without a workshop there are no roles yet. */
@@ -51,7 +52,7 @@ export function mayWrite(c: Pick<KnowledgeCtx, "configDir">, scope: Scope, perso
 }
 
 /** Findings are the factory's: its own check wrote them, and their pages are named by path. */
-async function judges(c: KnowledgeCtx): Promise<(e: Pick<Entry, "scope" | "path">) => Promise<Flag[]>> {
+export async function judges(c: KnowledgeCtx): Promise<(e: Pick<Entry, "scope" | "path">) => Promise<Flag[]>> {
   const findings = await c.findings(), of = new Map(c.bases.map((b) => [b.scope, flagsIn(b.path, { code: c.code, reviewAfterDays: reviewAges(c.configDir), judges: judgesFor(b.path, c.code), linked: b.scope !== "team", ...(b.scope === "factory" && findings !== undefined ? { findings } : {}) })]));
   return (e) => of.get(e.scope)!.of(e.path);
 }

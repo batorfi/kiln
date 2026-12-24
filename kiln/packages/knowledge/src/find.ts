@@ -17,6 +17,8 @@ const FRONT = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 
 /** Where the pages of a base are. The team's folder holds pages at any place; its signed concepts belong to the Concepts screen. */
 const inside = (scope: Scope, p: string): boolean => !p.split("/").some((x) => x.startsWith(".")) && /\.md$/i.test(p) && (scope === "team" ? !/^(?:raw|concepts?)\//i.test(p) && !KEPT.test(p) : p.startsWith("pages/"));
+/** What a link to the page says: links leave the folders out. */
+export const lastName = (name: string): string => name.split("/").at(-1)!;
 export const nameIn = (path: string): string => path.replace(/^pages\//, "").replace(/\.md$/i, "");
 function kindOf(name: string, path: string, text: string): Kind {
   const front = FRONT.exec(text)?.[0] ?? "";
@@ -91,4 +93,15 @@ export function searchIn(all: readonly Entry[], question: string, most = MOST_HI
   }
   found.sort((a, b) => b.score[0] - a.score[0] || b.score[1] - a.score[1] || b.score[2] - a.score[2] || (a.e.name < b.e.name ? -1 : a.e.name > b.e.name ? 1 : 0) || (a.e.scope < b.e.scope ? -1 : 1));
   return { total: found.length, hits: found.slice(0, most).map(({ e, body }) => { const lines = places(body.replace(/^#[ \t].*$/m, ""), words); return { entry: e, around: lines }; }) };
+}
+
+/** Words that every question has. Others are weighed by how few pages have them. */
+const COMMON = new Set("a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my not of on one or our should so than that the their them then there these they this to was we were what when where which who why will with would you your".split(" "));
+/** The pages a question in ordinary words is most likely about, the best first: any of its words will do. A word also finds the ones that begin with it, and a plural its singular. */
+export function likelyIn(all: readonly Entry[], question: string): Entry[] {
+  const words = [...new Set(foldAll(question).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !COMMON.has(w)).map((w) => (w.length > 4 ? w.replace(/(?:ies|es|s|y)$/, "") : w)))];
+  if (words.length === 0) return [];
+  const pages = all.map((e) => { const body = foldAll(e.text.replace(FRONT, "")), heads = body.match(/^#{1,6}[ \t].*$/gm)?.join("\n") ?? ""; return { e, name: `${foldAll(e.title)} ${e.name.toLowerCase()}`, body, heads }; });
+  const starts = words.map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "u")), rare = starts.map((r) => { const n = pages.filter((p) => r.test(p.body) || r.test(p.name)).length; return Math.log(1 + pages.length / Math.max(1, n)); });
+  return pages.map((p) => ({ e: p.e, score: starts.reduce((s, r, i) => s + rare[i] * ((r.test(p.name) ? 3 : 0) + (r.test(p.heads) ? 1 : 0) + (r.test(p.body) ? 1 : 0)), 0) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || (a.e.name < b.e.name ? -1 : 1)).map((x) => x.e);
 }

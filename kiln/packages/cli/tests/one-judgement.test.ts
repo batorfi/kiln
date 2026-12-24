@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { openFactory } from "#durable/factory.ts";
-import type { LaneApi, WikiFindingDocData } from "#durable/types.ts";
-import { commitLintFinding } from "#knowledge/store.ts";
+import type { WikiFindingDocData } from "#durable/types.ts";
+import { BenchStore } from "#bench/store.ts";
+import { sayFlag } from "#knowledge/flags.ts";
 import { flagWords, makeRealLabelsPort } from "../src/labels-port.ts";
-import { makeWikiPort } from "../src/wiki-port.ts";
+import { viewOf } from "../src/knowledge-questions.ts";
+import type { KnowledgeCtx } from "../src/knowledge-service.ts";
+import { sayQuestion } from "../src/question-commands.ts";
 import { withVaults } from "../../knowledge/tests/support/vaults.ts";
 
 test("a brief shows every flag of every page, in the one judge's words", () => withVaults(async (v) => {
@@ -26,16 +28,14 @@ test("findings that cannot be read are said to be unknown, and take no other fla
   assert.match(brief["pages/contract.md"], /Restricted .*Contradicted: unknown \(the open findings cannot be read\)/);
 }));
 
-test("an answer in the terminal says of each cited page what a brief says", () => withVaults(async (v) => {
-  const cited = ["billing-retries", "lost-commit", "contract", "rests-on-contract", "retention", "lonely", "note-1"].map((n) => `pages/${n}.md`), held = new Set<number>(), store = join(v.dir, "store");
-  const lane: LaneApi = { async acquire(s) { held.add(s); return { holder: s, since: Date.now() }; }, async release(s) { held.delete(s); }, holds: (s) => held.has(s) };
-  const f = await openFactory({ store, lane, workers: { runTurn: async () => ({ kind: "done", result: { label: "done", results: [JSON.stringify({ operation: "query", answer: "Three.", citedPages: cited })] } }) } });
+test("an answer says of each page it was drawn from what a brief says", () => withVaults(async (v) => {
+  const names = ["billing-retries", "lost-commit", "contract", "rests-on-contract", "retention", "lonely", "note-1"], cited = names.map((n) => `pages/${n}.md`), findings = async (): Promise<WikiFindingDocData[]> => [{ id: "f-1", page: "pages/retention.md", text: "contradicts another page", status: "open" }], store = new BenchStore(join(v.dir, "home"));
   try {
-    await f.ready;
-    await commitLintFinding(f.commands, "f-1", "pages/retention.md", "contradicts another page", "human@ana");
-    const r = (await makeWikiPort(v.code, store).query(f, v.factory, "ollama:stand-in", "How often?", undefined, undefined, "human@ana")) as { standing?: Record<string, string> };
-    const words = await flagWords(v.factory, cited, v.code, { findings: async () => [{ id: "f-1", page: "pages/retention.md", text: "contradicts another page", status: "open" }] });
-    assert.deepEqual(r.standing, Object.fromEntries(cited.filter((p) => words[p].length > 0).map((p) => [p, words[p].join("; ")])));
-    assert.equal(Object.keys(r.standing ?? {}).length, 6);
-  } finally { await f.close(); }
+    const ctx: KnowledgeCtx = { bases: [{ scope: "factory", path: v.factory }], code: v.code, configDir: v.dir, findings }, q = store.askKnowledge({ factoryId: "a", text: "How often?", scopes: ["factory"], model: "m", place: "local" });
+    store.setState(q.sessionId, "waiting"); store.setState(q.sessionId, "running"); store.setState(q.sessionId, "complete");
+    store.setKnowledgeAnswer(q.sessionId, JSON.stringify({ state: "answered", text: "Three.", cited: names.map((page) => ({ scope: "factory", page, title: page })), removed: [], read: [], heldBack: 0, missing: "" }));
+    const shown = await viewOf(store, store.knowledgeQuestion(q.sessionId)!, ctx), words = await flagWords(v.factory, cited, v.code, { findings });
+    assert.deepEqual(shown.cited!.map((c) => c.flags.map(sayFlag)), cited.map((p) => words[p])); assert.equal(shown.cited!.filter((c) => c.flags.length > 0).length, 6);
+    for (const w of words["pages/contract.md"]) assert.ok(sayQuestion(shown).includes(w));
+  } finally { store.close(); }
 }));

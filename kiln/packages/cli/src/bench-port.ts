@@ -19,6 +19,8 @@ import { createBench, type BenchModule } from "#bench/session-task.ts";
 import { asIsHandler } from "#explore/as-is/inferred.ts";
 import { sayStanding } from "#scan/claims-changed.ts";
 import { materialOf } from "#explore/sources.ts";
+import { KEEPER, knowledgeHandler } from "#bench/knowledge/question.ts";
+import { basesAt } from "./factory-home.ts";
 import { opinionHandler } from "#bench/concept/opinion.ts";
 import { conceptHandler } from "#bench/concept/session.ts";
 import { bare, MAKER } from "#knowledge/concepts/page.ts";
@@ -104,6 +106,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       opinion: opinionHandler({ store, owner: bare(desk.owner), contextOf, pages: (id) => approvedPages(vaults.factory, (name, key) => factory!.store.snapshot(name, key), id), restricted: closed }),
       "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
       compare: compareHandler(comparing),
+      knowledge: knowledgeHandler({ store, bases: () => basesAt(vaults, o.hostDir, o.configDir), contextOf, model: () => benchModelFor(config(), o.factoryId, KEEPER) }), // r56
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
         web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
@@ -114,7 +117,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined;
   const tend = async (): Promise<void> => {

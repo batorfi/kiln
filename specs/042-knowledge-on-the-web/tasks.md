@@ -61,21 +61,21 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ### Tests
 
-- [ ] T014 [P] [US2] `packages/bench/tests/knowledge-question.test.ts`: citations of pages that do not exist or were not read are removed and named; no citation left; plain words once, and twice; nothing found; stopped halfway. Each ends in its state of data-model, and no reply is lost (FR-022 to FR-024, SC-004, SC-005).
-- [ ] T015 [P] [US2] `packages/bench/tests/knowledge-reader.test.ts`: the best hits go in front within a third of the model's context; what was read and held back is counted; with a model elsewhere no planted text of a restricted page is in any request; with one here it is read (FR-026, SC-006).
-- [ ] T016 [P] [US2] `packages/bench/tests/store.test.ts`: session kind `knowledge` and its table; an older database opens and keeps its data; deleting a question deletes its rounds, sources and answer, and leaves a filed page.
-- [ ] T017 [P] [US2] `packages/cli/tests/wiki-query.test.ts`: planted text of a question and its answer is nowhere in the factory's store, events, errors or knowledge base; another name than the bench's owner is refused; the model and where it runs are said before anything is sent; the fields of `--json` (FR-020, FR-025, FR-028, SC-007).
-- [ ] T018 [P] [US2] `packages/cli/tests/wiki-query.test.ts`: a kill before, during and after the reply gives one answer, asked once; work of a feature or gate goes first; a stopped question sends nothing more (FR-021, FR-027).
+- [X] T014 [P] [US2] `packages/bench/tests/knowledge-question.test.ts`: citations of pages that do not exist or were not read are removed and named; no citation left; plain words once, and twice; nothing found; stopped halfway. Each ends in its state of data-model, and no reply is lost (FR-022 to FR-024, SC-004, SC-005).
+- [X] T015 [P] [US2] `packages/bench/tests/knowledge-reader.test.ts`: the best hits go in front within a third of the model's context; what was read and held back is counted; with a model elsewhere no planted text of a restricted page is in any request; with one here it is read (FR-026, SC-006).
+- [X] T016 [P] [US2] `packages/bench/tests/store.test.ts`: session kind `knowledge` and its table; an older database opens and keeps its data; deleting a question deletes its rounds, sources and answer, and leaves a filed page.
+- [X] T017 [P] [US2] `packages/cli/tests/wiki-query.test.ts`: planted text of a question and its answer is nowhere in the factory's store, events, errors or knowledge base; another name than the bench's owner is refused; the model and where it runs are said before anything is sent; the fields of `--json` (FR-020, FR-025, FR-028, SC-007).
+- [X] T018 [P] [US2] `packages/cli/tests/wiki-query.test.ts`: a kill before, during and after the reply gives one answer, asked once; work of a feature or gate goes first; a stopped question sends nothing more (FR-021, FR-027).
 
 ### Implementation
 
-- [ ] T019 [US2] `packages/bench/src/store.ts`: the kind and the table `knowledge_question` (depends on T016).
-- [ ] T020 [US2] `packages/bench/src/knowledge/reader.ts`: `list-sources`, `search-sources` and `read-source` over the covered bases, using `find.ts` and `restrictedIn` (depends on T010, T015).
-- [ ] T021 [US2] `packages/bench/src/knowledge/question.ts`: the session's handler, reading the reply, the checks, one more attempt, and the outcome (depends on T014, T019, T020).
-- [ ] T022 [US2] `kiln.config/agents/keeper.md` version 7 and the same default for new factories: a question is answered from the three reading tools in the form of the contract; the part on ingest is unchanged (R3).
-- [ ] T023 [US2] `packages/cli/src/bench-port.ts` and `knowledge-service.ts`: wire the handler to the keeper's model, budget and estimate; start, stop, list, show and forget (depends on T021, T022).
-- [ ] T024 [US2] `packages/cli/src/wiki-commands.ts` and `wiki-usage.ts`: `query`, `questions`, `stop` and `forget`. The old path of `wiki.query` through the channel and `runQuery` goes, and nothing else may still call it (depends on T017, T018, T023).
-- [ ] T025 [US2] `packages/contracts/src/events/catalog/`, `packages/durable/src/walk/full-brief.ts` with tests: `wiki.query-answered` is no longer written and is still read; a brief lists filed answers and old events (R8). `npm run check` accepts a type that is read only, or says why not.
+- [X] T019 [US2] `packages/bench/src/store.ts`: the kind and the table `knowledge_question` (depends on T016).
+- [X] T020 [US2] `packages/bench/src/knowledge/reader.ts`: `list-sources`, `search-sources` and `read-source` over the covered bases, using `find.ts` and `restrictedIn` (depends on T010, T015).
+- [X] T021 [US2] `packages/bench/src/knowledge/question.ts`: the session's handler, reading the reply, the checks, one more attempt, and the outcome (depends on T014, T019, T020).
+- [X] T022 [US2] `kiln.config/agents/keeper.md` version 7 and the same default for new factories: a question is answered from the three reading tools in the form of the contract; the part on ingest is unchanged (R3).
+- [X] T023 [US2] `packages/cli/src/bench-port.ts` and `knowledge-service.ts`: wire the handler to the keeper's model, budget and estimate; start, stop, list, show and forget (depends on T021, T022).
+- [X] T024 [US2] `packages/cli/src/wiki-commands.ts` and `wiki-usage.ts`: `query`, `questions`, `stop` and `forget`. The old path of `wiki.query` through the channel and `runQuery` goes, and nothing else may still call it (depends on T017, T018, T023).
+- [X] T025 [US2] `packages/contracts/src/events/catalog/`, `packages/durable/src/walk/full-brief.ts` with tests: `wiki.query-answered` is no longer written and is still read; a brief lists filed answers and old events (R8). `npm run check` accepts a type that is read only, or says why not.
 - [ ] T026 [US2] The old and the new way on the same ten questions, on a scratch copy of a real knowledge base, with a model on this machine. Record what a person who knows it judges right. **With the configured cloud keeper only after the user's yes** (plan, Risks).
 
 **Checkpoint**: `kiln wiki query` is honest and private.
@@ -87,14 +87,14 @@ Each story is built for the terminal first (part A). The screen (part B) comes a
 
 ### Tests
 
-- [ ] T027 [P] [US3] `packages/knowledge/tests/file-answer.test.ts`: the page holds question, answer, citations as links, labels, who filed it and which model wrote it, and never says that a person wrote it. It is restricted when a cited page is. Its line is in `index.md`, and it is found by searching (FR-032).
-- [ ] T028 [P] [US3] `packages/cli/tests/wiki-file.test.ts`: a taken name, a concept's name, a name that leads out, a changed draft, an answer without a citation, a person without the role, and filing twice: nothing is written, and the reason is said. A kill between page and record gives one page and one event (FR-030, FR-031, FR-035).
+- [X] T027 [P] [US3] `packages/knowledge/tests/file-answer.test.ts`: the page holds question, answer, citations as links, labels, who filed it and which model wrote it, and never says that a person wrote it. It is restricted when a cited page is. Its line is in `index.md`, and it is found by searching (FR-032).
+- [X] T028 [P] [US3] `packages/cli/tests/wiki-file.test.ts`: a taken name, a concept's name, a name that leads out, a changed draft, an answer without a citation, a person without the role, and filing twice: nothing is written, and the reason is said. A kill between page and record gives one page and one event (FR-030, FR-031, FR-035).
 
 ### Implementation
 
-- [ ] T029 [US3] `packages/knowledge/src/file-answer.ts`: compose the page and its digest; write and commit it under a new name (depends on T027).
-- [ ] T030 [US3] `packages/contracts/src/events/catalog/`: `wiki.answer-filed` gains optional `feature`, `by`, `digest` and `scope`; schemas regenerated; old events read unchanged.
-- [ ] T031 [US3] `packages/cli/src/knowledge-service.ts` and `wiki-commands.ts`: draft and file; `kiln wiki file` and `query --file-as` with `--yes`. Factory knowledge needs a Curator (depends on T023, T028, T029, T030).
+- [X] T029 [US3] `packages/knowledge/src/file-answer.ts`: compose the page and its digest; write and commit it under a new name (depends on T027).
+- [X] T030 [US3] `packages/contracts/src/events/catalog/`: `wiki.answer-filed` gains optional `feature`, `by`, `digest` and `scope`; schemas regenerated; old events read unchanged.
+- [X] T031 [US3] `packages/cli/src/knowledge-service.ts` and `wiki-commands.ts`: draft and file; `kiln wiki file` and `query --file-as` with `--yes`. Factory knowledge needs a Curator (depends on T023, T028, T029, T030).
 
 ## Phase 6: User Story 4 — Findings (P2)
 

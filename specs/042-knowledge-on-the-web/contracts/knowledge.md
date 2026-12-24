@@ -8,7 +8,7 @@
 kiln wiki search <words> [--vault factory|workshop|team] [--json]
 kiln wiki query <question> [--vault …] [--feature <id>] [--file-as <page>] [--yes]   ●
 kiln wiki questions [<question>]           # yours, with their answers
-kiln wiki file <question> --as <page> [--vault factory|workshop] [--feature <id>]
+kiln wiki file <question> --as <page> [--vault factory|workshop] [--feature <id>] [--yes]   ●
 kiln wiki stop <question>                  ●
 kiln wiki forget <question>
 ```
@@ -16,6 +16,8 @@ kiln wiki forget <question>
 - `query` says before it sends which model answers and where it runs. It covers all knowledge bases unless `--vault` names one.
 - With a model that is not on this machine, a question from a terminal goes out after that line; nothing is asked. Restricted pages are never sent.
 - `query --file-as` shows the page and asks before it writes; `--yes` answers that, and is needed without a terminal.
+- Filing goes through the running factory (`wiki.file`), because one process owns the record. It checks the page, its digest and the person's role again.
+- Without a yes, `query --file-as` and `file` print the page, write nothing and end with 1.
 - `--feature` without `--file-as` is taken, and says that the brief will list the answer once it is filed.
 - `ingest`, `lint`, `findings`, `revert`, `propose` and `maturity` keep their form. They now check the role (FR-077), and `ingest` refuses text that looks like it holds a secret.
 - `kiln feed route --destination knowledge-page` hands over the whole text of the item.

@@ -1,4 +1,4 @@
-// r24 (research.md R2/R13): `Factory.wikiWorkshopIngest`/`wikiWorkshopQuery`/`wikiWorkshopLint`/`wikiWorkshopRevert`
+// r24 (research.md R2/R13): `Factory.wikiWorkshopIngest`/`wikiWorkshopLint`/`wikiWorkshopRevert`
 // are bound to `workshopVaultPath`, never `vaultPath` — the SAME injected `WikiApi` port, called with a
 // different vault each time (no second port implementation). A fake port that just echoes back the
 // `vaultPath` it was called with is enough to prove the wiring; `knowledge`'s own tests prove the port itself
@@ -14,7 +14,7 @@ import type { JSON as KilnJSON } from "#durable/types.ts";
 function fakeWikiPort() {
   return {
     ingest: async (_f: unknown, vaultPath: string, _storeDir: unknown, _model: unknown, _slug: unknown, _content: unknown, _focus: unknown, _by: unknown, vault: string) => ({ vaultPath, vault }) as unknown as KilnJSON,
-    query: async (_f: unknown, vaultPath: string, _model: unknown, _q: unknown, _featureId: unknown, _fileAs: unknown, _by: unknown, vault: string) => ({ vaultPath, vault }) as unknown as KilnJSON,
+    file: async (_f: unknown, vaultPath: string, _answer: unknown, _by: unknown, vault: string) => ({ vaultPath, vault }) as unknown as KilnJSON,
     lint: async (_f: unknown, vaultPath: string, _model: unknown, _by: unknown, vault: string) => ({ vaultPath, vault }) as unknown as KilnJSON,
     findings: async () => ({ findings: [] }) as unknown as KilnJSON,
     resolveFinding: async () => ({ resolved: true }) as unknown as KilnJSON,
@@ -23,7 +23,7 @@ function fakeWikiPort() {
   };
 }
 
-test("wikiIngest/wikiQuery/wikiLint/wikiRevert use the factory vault; wikiWorkshopIngest/Query/Lint/Revert use the workshop vault", async () => {
+test("wikiIngest/wikiFile/wikiLint/wikiRevert use the factory vault; wikiWorkshopIngest/Lint/Revert use the workshop vault", async () => {
   const dir = mkdtempSync(join(tmpdir(), "k24-dual-vault-"));
   const vaultPath = join(dir, "factory-vault");
   const workshopVaultPath = join(dir, "workshop-vault");
@@ -31,11 +31,11 @@ test("wikiIngest/wikiQuery/wikiLint/wikiRevert use the factory vault; wikiWorksh
   try {
     await f.ready;
     assert.deepEqual(await f.wikiIngest("s1", "# a source\n", undefined, "human@test"), { vaultPath, vault: "factory" });
-    assert.deepEqual(await f.wikiQuery("q", undefined, undefined, "human@test"), { vaultPath, vault: "factory" });
+    assert.deepEqual(await f.wikiFile({ name: "a", text: "", digest: "", session: "" }, "human@test", "factory"), { vaultPath, vault: "factory" });
     assert.deepEqual(await f.wikiLint("human@test"), { vaultPath, vault: "factory" });
     assert.deepEqual(await f.wikiRevert("1", "human@test"), { vaultPath, vault: "factory" });
     assert.deepEqual(await f.wikiWorkshopIngest("s1", "# a source\n", undefined, "human@test"), { vaultPath: workshopVaultPath, vault: "workshop" });
-    assert.deepEqual(await f.wikiWorkshopQuery("q", undefined, undefined, "human@test"), { vaultPath: workshopVaultPath, vault: "workshop" });
+    assert.deepEqual(await f.wikiFile({ name: "a", text: "", digest: "", session: "" }, "human@test", "workshop"), { vaultPath: workshopVaultPath, vault: "workshop" });
     assert.deepEqual(await f.wikiWorkshopLint("human@test"), { vaultPath: workshopVaultPath, vault: "workshop" });
     assert.deepEqual(await f.wikiWorkshopRevert("1", "human@test"), { vaultPath: workshopVaultPath, vault: "workshop" });
   } finally {

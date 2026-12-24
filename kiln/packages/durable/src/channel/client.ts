@@ -2,7 +2,7 @@
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
-import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, PromotionInfo } from "../types.ts";
+import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, FiledAnswer, PromotionInfo } from "../types.ts";
 import net from "node:net";
 import { ChannelError, refused, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
@@ -75,7 +75,7 @@ export interface ChannelClient {
   /** r23: the factory wiki. r24 (research.md R13): `vault` selects the workshop wiki instead of the factory
    * vault (default) — the SAME op, never a second, parallel client method. */
   wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, vault?: "factory" | "workshop", promotion?: PromotionInfo): Promise<JSON | Refusal>;
-  wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
+  wikiFile(answer: FiledAnswer, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiLint(by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
@@ -274,8 +274,8 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
     },
-    wikiQuery: async (question, featureId, fileAs, by, vault) => {
-      const r = await request({ op: "wiki.query", question, ...(featureId ? { feature: featureId } : {}), ...(fileAs ? { fileAs } : {}), by, ...(vault ? { vault } : {}) }, 0);
+    wikiFile: async (answer, by, vault) => {
+      const r = await request({ op: "wiki.file", ...answer, by, vault }, 0);
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;

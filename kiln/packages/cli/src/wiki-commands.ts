@@ -8,6 +8,7 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { WIKI_USAGE } from "./wiki-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { sayFlag } from "#knowledge/flags.ts";
+import { plain, questionCommand } from "./question-commands.ts";
 import { openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
 
 const usage = (why: string): number => {
@@ -48,8 +49,6 @@ function vaultOf(f: Record<string, string>): "factory" | "workshop" | { error: s
   return { error: `--vault must be "factory" or "workshop", got "${f.vault}"` };
 }
 
-/** What a page says goes to a terminal as text: nothing in it may move the cursor or colour what follows. */
-const plain = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, " ");
 /** r56 (FR-015 to FR-017): the same hits as on the screen, in the same order. No model, no running factory, and no file is changed. */
 async function find(args: string[]): Promise<number> {
   const json = args.includes("--json"), rest = args.filter((a) => a !== "--json"), at = rest.findIndex((a) => a.startsWith("--")), words = (at < 0 ? rest : rest.slice(0, at)).join(" ");
@@ -85,19 +84,6 @@ async function ingest(args: string[]): Promise<number> {
   const vault = vaultOf(f);
   if (typeof vault === "object") return usage(vault.error);
   const r = await withClient(f.store, (c) => c.wikiIngest(slugify(f.source), sourceContent, f.focus, f.by, vault));
-  if (typeof r === "number") return r;
-  console.log(JSON.stringify(r));
-  return "refused" in (r as object) ? 1 : 0;
-}
-
-async function query(args: string[]): Promise<number> {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["store", "question", "by"]);
-  if (bad) return usage(bad);
-  const vault = vaultOf(f);
-  if (typeof vault === "object") return usage(vault.error);
-  const r = await withClient(f.store, (c) => c.wikiQuery(f.question, f.feature, f["file-as"], f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -178,7 +164,7 @@ async function maturity(args: string[]): Promise<number> {
 export async function wikiCommand(sub: string | undefined, args: string[]): Promise<number> {
   if (sub === "search") return find(args);
   if (sub === "ingest") return ingest(args);
-  if (sub === "query") return query(args);
+  if (sub === "query" || sub === "questions" || sub === "file" || sub === "stop" || sub === "forget") return questionCommand(sub, args);
   if (sub === "lint") return lint(args);
   if (sub === "findings") return findings(args);
   if (sub === "revert") return revert(args);

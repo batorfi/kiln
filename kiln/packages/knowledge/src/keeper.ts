@@ -8,7 +8,7 @@ import type { TaskCreateOutcome } from "#durable/types.ts";
 import { isConceptPath } from "#record/config/concept-paths.ts";
 import { commitUnitWork } from "./vault.ts";
 
-export type KeeperOperation = "ingest" | "query" | "lint";
+export type KeeperOperation = "ingest" | "lint";
 
 export interface IngestOutput {
   operation: "ingest";
@@ -19,12 +19,6 @@ export interface IngestOutput {
    * `raw/record/`) — which of `pagesWritten` is which page type. Read defensively like every other
    * model-shaped field here; absent for an ordinary, non-digest ingest. */
   pageTypes?: Record<string, "story" | "overview" | "explainer" | "howto">;
-}
-export interface QueryOutput {
-  operation: "query";
-  answer: string;
-  citedPages: string[];
-  filedAsPage?: string;
 }
 export interface LintOutput {
   findings: { page?: string; text: string }[];
@@ -46,7 +40,7 @@ export async function scheduleKeeperUnit(f: Factory, key: string, operation: Kee
 /** `unit.outcome.result` for a real-role unit is ALWAYS `{label, results: string[]}` — confirmed directly in
  * `workers/src/conversation.ts`'s own `runTurn` (every `"done"` branch wraps the model's final plain-text
  * turn as the LAST entry of `results`, after any echoed tool-call results). Found running T040: casting
- * `unit.outcome.result` straight to `IngestOutput`/`QueryOutput`/`LintOutput` (research.md R3's own
+ * `unit.outcome.result` straight to `IngestOutput`/`LintOutput` (research.md R3's own
  * documented pattern, mirroring `director/src/planner.ts`'s `runPlannerUnit`) therefore read `undefined` for
  * every field — never caught before because every existing test fakes `WorkersApi.runTurn` to return the
  * typed shape directly, bypassing this wrapping entirely, and a live round trip's resulting draft/page was

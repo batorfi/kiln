@@ -2,7 +2,7 @@
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
-import type { CompareReply, PromotionInfo } from "../types.ts";
+import type { CompareReply, FiledAnswer, PromotionInfo } from "../types.ts";
 import type { CommandOutcome, FeatureMove, FeatureOutcome, GateSpec, GateState, JSON, Key, Move, NeedsOrder, NeedsYouItem, OpenOutcome, Outcome, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
@@ -67,7 +67,7 @@ export type ChannelRequest =
   // the SAME op, never a second, parallel command tree; `kiln wiki findings`/`finding.resolve` carry no
   // `vault` field (findings are shared per factory, not per vault — notes.md).
   | { id: number; op: "wiki.ingest"; source: string; sourceContent: string; focus?: string; by: string; vault?: "factory" | "workshop"; promotion?: PromotionInfo }
-  | { id: number; op: "wiki.query"; question: string; feature?: string; fileAs?: string; by: string; vault?: "factory" | "workshop" }
+  | ({ id: number; op: "wiki.file"; by: string; vault: "factory" | "workshop" } & FiledAnswer)
   | { id: number; op: "wiki.lint"; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.findings.list" }
   | { id: number; op: "wiki.finding.resolve"; findingId: string; resolvedBy: string }
@@ -98,7 +98,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.query", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

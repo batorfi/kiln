@@ -9,7 +9,7 @@ import type { Part } from "#durable/concept/documents.ts";
 import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion"; // r60: a page of how the code is, what differs from it, and what another model says of a draft
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
 export type SessionState = "planned" | "waiting" | "running" | "complete" | "cancelled" | "stopped";
 export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
@@ -72,6 +72,8 @@ export interface Remark { n: number; kind: RemarkKind; /** Of the draft. */ idea
 export interface ConceptOpinion { sessionId: string; draftId: string; model: string; /** False: it did not answer in the agreed form. */ usable: boolean; remarks: Remark[]; /** Remarks on what does not exist, or beyond the most KILN keeps. */ dropped: number; read: string[]; leftOut: string[]; inPart: boolean; at: number }
 /** r43 (data-model.md §5): a question about an explore space, and its checked answer. Its author's alone until they keep it. */
 export interface ExploreQuestion { sessionId: string; space: string; mode: "ask" | "trace"; text: string; commit: string; /** JSON, written when it has been checked. */ answer: string | null; keptAs: string | null; askedAt: number }
+/** r56 (FR-025): a question to the knowledge base, and what KILN found when it checked the reply. Its author's alone until they file it. */
+export interface KnowledgeQuestion { sessionId: string; text: string; scopes: string[]; feature: string | null; /** Where the model that was named to the person runs. */ place: "local" | "private" | "remote"; /** JSON, written when it has been checked. */ answer: string | null; filed: { scope: string; page: string } | null; askedAt: number }
 export interface RoundRow { turn: TurnResult; usage: TurnUsage[] }
 
 export class BenchStoreError extends Error { override name = "BenchStoreError"; }
@@ -104,6 +106,7 @@ CREATE TABLE IF NOT EXISTS concept_opinion (sessionId TEXT PRIMARY KEY REFERENCE
 CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES session(id), words TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS explore_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), space TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL, "commit" TEXT NOT NULL, answer TEXT, keptAs TEXT, askedAt INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS knowledge_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), text TEXT NOT NULL, scopes TEXT NOT NULL, feature TEXT, place TEXT NOT NULL, answer TEXT, filed TEXT, askedAt INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 type Row = Record<string, unknown>;
@@ -180,13 +183,31 @@ export class BenchStore {
   setExploreAnswer(sessionId: string, answer: string): void { this.#run("UPDATE explore_question SET answer = ? WHERE sessionId = ?", answer, sessionId); }
   setExploreKept(sessionId: string, page: string): void { this.#run("UPDATE explore_question SET keptAs = ? WHERE sessionId = ?", page, sessionId); }
   /** The question, its answer, every reply and everything that was read for it. What it cost stays counted. */
-  forgetExplore(sessionId: string): void {
+  forgetExplore(sessionId: string): void { this.#forget(sessionId, "explore", "explore_question"); }
+  #forget(sessionId: string, kind: SessionKind, table: "explore_question" | "knowledge_question"): void {
     this.#tx(() => {
-      for (const t of ["explore_question", "round", "source", "refusal"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, sessionId);
-      this.#run("DELETE FROM session WHERE id = ? AND kind = 'explore'", sessionId);
+      for (const t of [table, "round", "source", "refusal"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, sessionId);
+      this.#run("DELETE FROM session WHERE id = ? AND kind = ?", sessionId, kind);
     });
     this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
+
+  // ── questions to the knowledge base (r56) ───────────────────────────────────
+  askKnowledge(q: { factoryId: string; text: string; scopes: string[]; feature?: string; model: string; place: KnowledgeQuestion["place"] }): KnowledgeQuestion {
+    return this.#tx(() => {
+      const s = this.createSession({ kind: "knowledge", factoryId: q.factoryId, model: q.model });
+      this.#run("INSERT INTO knowledge_question (sessionId, text, scopes, feature, place, askedAt) VALUES (?, ?, ?, ?, ?, ?)", s.id, q.text, JSON.stringify(q.scopes), q.feature ?? null, q.place, this.#now());
+      return this.knowledgeQuestion(s.id)!;
+    });
+  }
+  #asked(r: Row | undefined): KnowledgeQuestion | undefined { return r && ({ ...r, scopes: JSON.parse(r.scopes as string), filed: r.filed === null ? null : JSON.parse(r.filed as string) } as unknown as KnowledgeQuestion); }
+  knowledgeQuestion(sessionId: string): KnowledgeQuestion | undefined { return this.#asked(this.#get("SELECT * FROM knowledge_question WHERE sessionId = ?", sessionId)); }
+  /** The newest first. */
+  knowledgeQuestions(factoryId?: string): KnowledgeQuestion[] { return this.#all("SELECT q.* FROM knowledge_question q JOIN session s ON s.id = q.sessionId WHERE ? IS NULL OR s.factoryId = ? ORDER BY q.askedAt DESC, q.rowid DESC", factoryId ?? null, factoryId ?? null).map((r) => this.#asked(r)!); }
+  setKnowledgeAnswer(sessionId: string, answer: string): void { this.#run("UPDATE knowledge_question SET answer = ? WHERE sessionId = ?", answer, sessionId); }
+  setKnowledgeFiled(sessionId: string, filed: { scope: string; page: string }): void { this.#run("UPDATE knowledge_question SET filed = ? WHERE sessionId = ?", JSON.stringify(filed), sessionId); }
+  /** The question, its answer, every reply and everything that was read for it. A page it was filed as stays, and what it cost stays counted. */
+  forgetKnowledge(sessionId: string): void { this.#forget(sessionId, "knowledge", "knowledge_question"); }
 
   // ── plans ───────────────────────────────────────────────────────────────────
   /** Adds a plan and makes it the session's current one. An edit is a new plan; a session that already left `planned` keeps the plan it was confirmed with. */

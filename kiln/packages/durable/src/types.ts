@@ -554,6 +554,8 @@ export interface WikiFindingDocData {
   resolvedAt?: number;
   resolvedBy?: string;
 }
+/** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
+export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly
  * so `wiki.query-answered`'s `answerRef` has somewhere to resolve to (CONTENT_KEYS/FR-006, the SAME discipline
  * `kiln.roadmap-session` already follows for a planner's turn text) — never read for any other reason. */

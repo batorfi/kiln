@@ -1,5 +1,5 @@
 // r24 T019 (research.md R2): the workshop wiki is a SECOND, separate vault — never a new vault
-// implementation. `ensureVault`/`addRawSource`/`runIngest`/`runQuery`/`runLint`/`runRevert` already take
+// implementation. `ensureVault`/`addRawSource`/`runIngest`/`runLint`/`runRevert` already take
 // `vaultPath` as a plain parameter (r23's own design, unchanged) — this test proves they work completely
 // unmodified against a vault shaped like `DEFAULT_WORKSHOP_VAULT_PATH`, exactly as they do against the
 // factory vault.
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
-import { runIngest, runLint, runQuery, runRevert, type WikiRefusal } from "#knowledge/operations.ts";
+import { runIngest, runLint, runRevert, type WikiRefusal } from "#knowledge/operations.ts";
 import { ensureVault, listVaultFiles } from "#knowledge/vault.ts";
 
 function fakeLane(): LaneApi {
@@ -56,11 +56,8 @@ test("runIngest and runRevert work, unmodified, against a second vault shaped li
     assert.ok(!after.raw.includes("s1.md"), "revert restores the vault to its prior state");
   }));
 
-test("runQuery and runLint refuse identically against a second vault, proving neither special-cases a vault path", () =>
+test("runLint refuses against a second vault as against the first", () =>
   withWorkshopVault(fakeWorkers(() => ({ kind: "done", result: { label: "x", results: ["{}"] } })), async (f, vaultPath) => {
-    const queried = await runQuery(f, vaultPath, null, "what is this?", undefined, undefined, "anyone@workshop") as WikiRefusal;
-    assert.equal(queried.refused, "invalid-move");
-    assert.match(queried.detail, /no model resolves/);
     const linted = await runLint(f, vaultPath, null, "anyone@workshop") as WikiRefusal;
     assert.equal(linted.refused, "invalid-move");
     assert.match(linted.detail, /no model resolves/);

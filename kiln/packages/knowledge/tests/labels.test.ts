@@ -13,7 +13,7 @@ import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-cons
 import { flagsIn } from "#knowledge/flags.ts";
 import { committedLabels, labelled, pagePaths, routeLabels, stampPages } from "#knowledge/labels.ts";
 import { checkReviewAges, lintMechanical } from "#knowledge/lint.ts";
-import { listFindings, resolveFinding, runIngest, runLint, runQuery, setMaturity } from "#knowledge/operations.ts";
+import { listFindings, resolveFinding, runIngest, runLint, setMaturity } from "#knowledge/operations.ts";
 import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import { describePageLabels, readPageLabels, writePageLabels } from "#record/config/page-labels.ts";
 
@@ -82,16 +82,6 @@ test("digests: decided behind an approval, exploratory behind anything else; a l
   b.keeper.answer = { pagesWritten: ["l"], summary: "s" };
   await makeLearningConsumer(b.f, b.store, b.vault, () => "m").deliver([event("unit.failed", "unit:feat:1", "e9", {})], {} as never);
   assert.equal(await shown(b, "l"), "factory-produced · exploratory");
-}));
-
-test("a filed answer carries the origins of the pages it cites, and is exploratory", () => withBed(async (b) => {
-  await writeVaultFile(b.vault, "pages/a.md", writePageLabels("# A\n", { origins: ["research step", "human research"], maturity: "decided" }));
-  await commitUnitWork(b.vault, "u0", ["pages/a.md"], "a");
-  b.keeper.write = { "pages/ans.md": LIE };
-  b.keeper.answer = { answer: "yes", citedPages: ["a", "pages/missing.md"] };
-  const r = await runQuery(b.f, b.vault, "m", "q?", undefined, "ans", "human@test");
-  assert.ok(!("refused" in r));
-  assert.equal(await shown(b, "ans"), "factory-produced, human research, research step · exploratory");
 }));
 
 test("pages KILN writes whole; a claim that was never committed is not shown; a link out of the vault is not labelled", () => withBed(async (b) => {

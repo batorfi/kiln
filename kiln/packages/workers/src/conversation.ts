@@ -13,7 +13,7 @@ import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
 import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
-import { FINDING_BASES, type FindingBasis } from "#contracts/tools.ts";
+import { FINDING_BASES, READ_TOOLS, type FindingBasis } from "#contracts/tools.ts";
 import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError, withTierTimeout } from "#lane/timeout.ts";
@@ -893,7 +893,9 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         }
         throw e;
       }
-      const toolDecls = toolsFor(input.role); // throws on an undeclared tool name, before any pi-ai call (T008)
+      // r56 (R3): a private session can only read, whatever else its role may do elsewhere; and a step that was given nothing to read from is not offered the tools for it
+      const reads = (name: string): boolean => (READ_TOOLS as readonly string[]).includes(name), all = toolsFor(input.role);
+      const toolDecls = input.sources ? all.filter((d) => reads(d.name)) : all.some((d) => !reads(d.name)) ? all.filter((d) => !reads(d.name)) : all; // `toolsFor` throws on an undeclared tool name, before any pi-ai call (T008)
       const timeoutMs = config.timeoutMsOverride ?? bound.timeoutMs;
       const priorResults = (input.checkpoint.toolCalls ?? []).map((e) => `${e.name}: ${e.result}`);
 

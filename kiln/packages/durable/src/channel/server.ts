@@ -2,7 +2,7 @@
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
-import type { BenchPort, PromotionInfo, SpacePort } from "../types.ts";
+import type { BenchPort, FiledAnswer, PromotionInfo, SpacePort } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
@@ -66,7 +66,7 @@ export interface ChannelHandlers {
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
   /** r23: the factory wiki — see `durable/src/factory.ts`'s `Factory.wiki*` methods this just forwards to. */
   wikiIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
-  wikiQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
+  wikiFile(answer: FiledAnswer, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
@@ -76,7 +76,6 @@ export interface ChannelHandlers {
   /** r24: the SAME factory-wiki methods, bound to `knowledge/workshop/` instead — see `durable/src/
    * factory.ts`'s `Factory.wikiWorkshop*` methods this just forwards to. */
   wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
-  wikiWorkshopQuery(question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   /** r53: the Feed's own two factory-needing ops — see `durable/src/factory.ts`'s `Factory.feed*` methods
@@ -147,7 +146,9 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
           case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });
           case "wiki.ingest": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopIngest(req.source, req.sourceContent, req.focus, req.by, req.promotion) : await handlers.wikiIngest(req.source, req.sourceContent, req.focus, req.by, req.promotion) });
-          case "wiki.query": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopQuery(req.question, req.feature, req.fileAs, req.by) : await handlers.wikiQuery(req.question, req.feature, req.fileAs, req.by) });
+          case "wiki.file":
+            if (![req.name, req.text, req.digest, req.session, req.by].every((x) => typeof x === "string") || (req.feature !== undefined && typeof req.feature !== "string") || !["factory", "workshop"].includes(req.vault)) return send({ id: req.id, ok: false, error: "bad-request: wiki.file needs name, text, digest, session, by and vault" });
+            return send({ id: req.id, ok: true, result: await handlers.wikiFile({ name: req.name, text: req.text, digest: req.digest, session: req.session, ...(req.feature ? { feature: req.feature } : {}) }, req.by, req.vault) });
           case "wiki.lint": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopLint(req.by) : await handlers.wikiLint(req.by) });
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
           case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });

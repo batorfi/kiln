@@ -10,13 +10,12 @@ import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from 
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { createHash } from "node:crypto";
-import { ORIGINS, readPageLabels, writePageLabels, type Maturity } from "#record/config/page-labels.ts";
+import { readPageLabels, writePageLabels, type Maturity } from "#record/config/page-labels.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
-import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput, type QueryOutput } from "./keeper.ts";
+import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput } from "./keeper.ts";
 import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
 import {
-  commitAnswerFiled,
   commitConformanceFailed,
   commitFindingResolved,
   commitIngestCompleted,
@@ -28,15 +27,14 @@ import {
   commitMaturityChanged,
   commitPageDrifted,
   commitPageEdited,
-  commitQueryAnswered,
   commitReverted,
   commitSchemaChanged,
   commitWorkshopUpdated,
 } from "./store.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere } from "#workers/conversation.ts";
-import { committedLabels, markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
-import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, pageExists, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
+import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, listUncuratedCommits, readVaultFile, removeUncommittedSource, revertCommit, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -46,8 +44,8 @@ const refuse = (detail: string): WikiRefusal => ({ refused: "invalid-move", deta
 
 /** The keeper's own final message is an unsafely-cast model output (research.md R3) — a real local model,
  * run live against T040's own manual quickstart, sometimes produced a shape close to but not exactly
- * `IngestOutput`/`QueryOutput`/`LintOutput` (an array field missing or not actually an array). Rather than
- * let that crash the owner with a raw `TypeError` deep in `runIngest`/`runQuery`/`runLint`, every array field
+ * `IngestOutput`/`LintOutput` (an array field missing or not actually an array). Rather than
+ * let that crash the owner with a raw `TypeError` deep in `runIngest`/`runLint`, every array field
  * is read defensively here, once, at the one place every operation already trusts the model's shape. */
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -189,30 +187,6 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
 async function heldBack(vaultPath: string, model: string): Promise<{ heldBack?: number }> {
   const n = runsElsewhere(model) ? [...(await restrictedIn(vaultPath)).paths].filter((p) => p.startsWith("pages/")).length : 0;
   return n > 0 ? { heldBack: n } : {};
-}
-
-export async function runQuery(f: Factory, vaultPath: string, model: string | null, question: string, featureId: string | undefined, fileAs: string | undefined, by: string): Promise<QueryOutput & { commit: string | null; heldBack?: number } | WikiRefusal> {
-  if (!model) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
-  await detectCuratorEdits(f.commands, vaultPath);
-  if (fileAs && isConceptPath(`pages/${fileAs}.md`)) return refuse(`pages/${fileAs}.md is a place for concepts — only a person's approval writes there (kiln concept)`);
-  if (fileAs && await pageExists(vaultPath, fileAs)) return refuse(`pages/${fileAs}.md already exists — a filed answer never overwrites an existing page`);
-  const inputs = [`question: ${question}`, "read index.md first, then whatever pages it points to", ...(fileAs ? [`if you can answer, file it at pages/${fileAs}.md`] : [])];
-  const created = await scheduleKeeperUnit(f, `wiki-query:${randomUUID()}`, "query", model, vaultPath, "keeper", inputs);
-  if (created.status === "refused") return refuse(`could not schedule the keeper unit: ${JSON.stringify(created)}`);
-  const unitId = String((created as { id: number }).id);
-  const output = await awaitKeeperOutput<QueryOutput>(f, created);
-  const citedPages = arr(output?.citedPages);
-  if (citedPages.length === 0) return refuse("no page in the wiki supports an answer to this question");
-  let commit: string | null = null;
-  if (fileAs) {
-    const cited = await Promise.all(citedPages.map((p) => committedLabels(vaultPath, p)));
-    const own = routeLabels("factory");
-    await stampPages(vaultPath, [`pages/${fileAs}.md`], { labels: { ...own, origins: ORIGINS.filter((o) => own.origins.includes(o) || cited.some((l) => l?.origins.includes(o))) } });
-  }
-  if (fileAs) commit = await finalizeKeeperWork(vaultPath, unitId, [`pages/${fileAs}.md`], `file answer: ${fileAs}`);
-  await commitQueryAnswered(f.commands, unitId, question, String(output?.answer ?? ""), citedPages, featureId ?? null, by);
-  if (fileAs && commit) await commitAnswerFiled(f.commands, unitId, fileAs, commit, by);
-  return { ...output, citedPages, filedAsPage: fileAs, commit, ...(await heldBack(vaultPath, model)) };
 }
 
 export async function runLint(f: Factory, vaultPath: string, model: string | null, by: string, reviewAfterDays: { exploratory: number; validated: number } = { exploratory: 30, validated: 180 }, codeRoot?: string): Promise<{ findings: number; heldBack?: number } | WikiRefusal> {

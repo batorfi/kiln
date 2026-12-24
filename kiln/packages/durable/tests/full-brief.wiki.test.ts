@@ -12,7 +12,13 @@ import { join } from "node:path";
 import { briefRef } from "#durable/canonical.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import { appendEvent } from "#durable/record/append.ts";
-import { commitAnswerFiled, commitConformanceFailed, commitDigestAdded, commitFindingResolved, commitLearningRecorded, commitLintFinding, commitPageDrifted, commitQueryAnswered, commitWorkshopUpdated } from "#knowledge/store.ts";
+import { commitAnswerFiled, commitConformanceFailed, commitDigestAdded, commitFindingResolved, commitLearningRecorded, commitLintFinding, commitPageDrifted, commitWorkshopUpdated } from "#knowledge/store.ts";
+
+/** As it was written before r56, which keeps a question private: nothing writes it now, and a brief still reads it. */
+const answeredBefore = (f: Factory, unit: string, question: string, featureId: string, citedPages = ["pages/checkout.md"]): Promise<unknown> => f.commands.run(`old:${unit}`, "wiki.query-answered", { unit }, async (tx) => {
+  await appendEvent(tx, { type: "wiki.query-answered", subject: `wiki-unit:${unit}`, at: Date.now(), actor: "human@test", cause: `old:${unit}`, data: { unit, question, answerRef: `kiln.wiki-query:${unit}#answer`, answerDigest: "d".repeat(64), citedPages, featureId } });
+  return null;
+});
 
 /** r34: replaced by the test that needs it. */
 const port: { describe: (pages: string[]) => Promise<Record<string, string>> } = { describe: async () => ({}) };
@@ -35,15 +41,21 @@ test("the Merge gate's brief names every wiki query answered for its own feature
   const opened = await f.gates.open("k", { gateId, gateKey: "9-pr", flow: "v1", brief: {}, openedBy: "factory" });
   assert.equal(opened.status, "opened");
 
-  await commitQueryAnswered(f.commands, "5", "how does checkout work?", "an answer about checkout", ["pages/checkout.md"], "feat1", "human@test");
-  await commitQueryAnswered(f.commands, "6", "how does billing work?", "an answer about billing", ["pages/billing.md"], "feat1", "human@test");
-  await commitAnswerFiled(f.commands, "6", "billing", "deadbeef", "human@test");
+  await answeredBefore(f, "5", "how does checkout work?", "feat1");
+  await answeredBefore(f, "6", "how does billing work?", "feat1");
+  const filed = { commit: "deadbeef", by: "human@test", digest: "d", scope: "factory" as const };
+  await commitAnswerFiled(f.commands, { ...filed, unit: "6", page: "billing" }, "human@test");
+  // r56: filed for this feature, for another one, and for none
+  await commitAnswerFiled(f.commands, { ...filed, unit: "answer-s-1", page: "refunds", feature: "feat1" }, "human@test");
+  await commitAnswerFiled(f.commands, { ...filed, unit: "answer-s-2", page: "other", feature: "feat2" }, "human@test");
+  await commitAnswerFiled(f.commands, { ...filed, unit: "answer-s-3", page: "none" }, "human@test");
   // a query answered for a DIFFERENT feature must never show up on feat1's own brief
-  await commitQueryAnswered(f.commands, "7", "unrelated question", "an unrelated answer", ["pages/other.md"], "feat2", "human@test");
+  await answeredBefore(f, "7", "unrelated question", "feat2");
 
   const brief = await f.brief(gateId);
-  const addsToKnowledge = (brief as { evidence: { addsToKnowledge: { queries: { unit: string; question: string; filedPage: string | null }[] } } }).evidence.addsToKnowledge.queries;
-  assert.equal(addsToKnowledge.length, 2);
+  const addsToKnowledge = (brief as { evidence: { addsToKnowledge: { queries: { unit: string; question: string | null; filedPage: string | null }[] } } }).evidence.addsToKnowledge.queries;
+  assert.equal(addsToKnowledge.length, 3);
+  assert.deepEqual(addsToKnowledge[2], { unit: "answer-s-1", question: null, citedPages: [], filedPage: "refunds" });
   const byUnit = new Map(addsToKnowledge.map((q) => [q.unit, q]));
   assert.equal(byUnit.get("5")?.filedPage, null);
   assert.equal(byUnit.get("6")?.filedPage, "billing");
@@ -155,8 +167,8 @@ test("r24 T055 (Constitution Article X): addsToKnowledge never appears anywhere 
 
 test("r34 (FR-063, SC-009): every knowledge page a brief names carries its labels, also when the port fails or is absent", () => withFactory(async (f) => {
   await commitDigestAdded(f.commands, "gate:feat1:gate0:1", "feat1", "1", ["pages/story.md"], "c1");
-  await commitQueryAnswered(f.commands, "5", "q?", "a", ["pages/a.md", "b"], "feat1", "human@test");
-  await commitAnswerFiled(f.commands, "5", "filed", "deadbeef", "human@test");
+  await answeredBefore(f, "5", "q?", "feat1", ["pages/a.md", "b"]);
+  await commitAnswerFiled(f.commands, { unit: "5", page: "filed", commit: "deadbeef", by: "human@test", digest: "d", scope: "factory" }, "human@test");
   await f.gates.open("k", { gateId: "gate:feat1:2-architecture:1", gateKey: "2-architecture", flow: "v1", brief: {}, openedBy: "factory" });
   const names = ["b", "filed", "pages/a.md", "pages/story.md"];
   const labels = async () => ((await f.brief("gate:feat1:2-architecture:1")) as unknown as { evidence: { addsToKnowledge: { pageLabels: Record<string, string> } } }).evidence.addsToKnowledge.pageLabels;
