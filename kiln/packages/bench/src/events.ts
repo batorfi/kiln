@@ -48,7 +48,7 @@ export function noteCaptured(workshopLog: string, note: Note, by: string, now?: 
 }
 
 /** r35: acts at a person's own spike, in the workshop's record. */
-export function spikeEvent(workshopLog: string, spikeId: string, by: string, e: { type: "bench.spike-started"; factory: string; minutes: number } | { type: "bench.spike-extended"; minutes: number } | { type: "bench.spike-concluded"; answer: Answer; minutes: number } | { type: "bench.spike-abandoned"; minutes: number } | { type: "bench.command-decided"; commandId: string; decision: "allowed" | "refused" }, now?: () => number): void {
+export function spikeEvent(workshopLog: string, spikeId: string, by: string, e: { type: "bench.spike-started"; factory: string; minutes: number } | { type: "bench.spike-extended"; minutes: number } | { type: "bench.spike-concluded"; found: Answer; minutes: number } | { type: "bench.spike-abandoned"; minutes: number } | { type: "bench.command-decided"; commandId: string; decision: "allowed" | "refused" }, now?: () => number): void {
   const { type, ...data } = e;
   appendWorkshopEvent(workshopLog, { type, subject: `bench:${spikeId}`, actor: actorFor(by), data: { spikeId, ...data } }, now);
 }

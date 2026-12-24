@@ -17,7 +17,7 @@ export const benchEntries: CatalogEntry[] = [
   // r35 (FR-080): that a spike was begun, given more time, ended, and that a command was decided. Never the question, a command, its output or the branch's name, which its owner may have chosen.
   entry("bench.spike-started", obj({ spikeId: nonEmpty, factory: nonEmpty, minutes: count })),
   entry("bench.spike-extended", obj({ spikeId: nonEmpty, minutes: count })),
-  entry("bench.spike-concluded", obj({ spikeId: nonEmpty, answer: oneOfStr("yes", "no", "partly"), minutes: count })),
+  entry("bench.spike-concluded", obj({ spikeId: nonEmpty, found: oneOfStr("yes", "no", "partly"), minutes: count })),
   entry("bench.spike-abandoned", obj({ spikeId: nonEmpty, minutes: count })),
   entry("bench.command-decided", obj({ spikeId: nonEmpty, commandId: nonEmpty, decision: oneOfStr("allowed", "refused") })),
 ];

@@ -118,7 +118,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "explore.adopted": { space: "shop", commit: "0f1e2d3c", pages: 24, digest: "ab12cd34", by: "human@ana" },
   "bench.spike-started": { spikeId: "sp-1", factory: "alpha", minutes: 90 },
   "bench.spike-extended": { spikeId: "sp-1", minutes: 30 },
-  "bench.spike-concluded": { spikeId: "sp-1", answer: "partly", minutes: 84 },
+  "bench.spike-concluded": { spikeId: "sp-1", found: "partly", minutes: 84 },
   "bench.spike-abandoned": { spikeId: "sp-1", minutes: 12 },
   "bench.command-decided": { spikeId: "sp-1", commandId: "c-1", decision: "allowed" },
   "bench.note-captured": { noteId: "n-1", source: "cli-text" },

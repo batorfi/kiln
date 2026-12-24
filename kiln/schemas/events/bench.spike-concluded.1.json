@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:bench.spike-concluded/1",
+ "additionalProperties": false,
+ "properties": {
+  "found": {
+   "enum": [
+    "yes",
+    "no",
+    "partly"
+   ],
+   "type": "string"
+  },
+  "minutes": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "spikeId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "spikeId",
+  "found",
+  "minutes"
+ ],
+ "title": "bench.spike-concluded (version 1)",
+ "type": "object"
+}
