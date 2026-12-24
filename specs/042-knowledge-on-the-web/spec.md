@@ -33,7 +33,7 @@ Four faults in asking were found by reading the code for this specification. A s
 
 ### Session 2026-12-24, later
 
-- Q: Can an engineer add knowledge on the web? → A: "I want all knowledge features available on the web." This replaces the first answer above. The screen gets everything that `kiln wiki` does (ingest, lint, revert, maturity, proposing a learning), writing a page, and sending a Feed item to the knowledge base (FR-060 to FR-079).
+- Q: Can an engineer add knowledge on the web? → A: "I want all knowledge features available on the web." This replaces the first answer above. The screen gets everything that `kiln wiki` does (ingest, lint, revert, maturity, proposing a learning), writing a page, and sending a Feed item to the knowledge base (FR-060 to FR-077).
 
 ## User Scenarios & Testing *(mandatory)*
 

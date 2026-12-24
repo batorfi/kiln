@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Send this note to the knowledge base?</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="knowledge.css"></head>
+<body><div class="app"><main class="content" data-nav="Feed">
+<div class="page-header"><div><p class="breadcrumb"><a href="#">Feed</a> › Text note, today 09:12</p><h1>Send this note to the knowledge base?</h1></div><div class="row"></div></div>
+
+<div class="wide"><section class="card" aria-label="The note"><p class="section-label">The whole note goes, not a summary</p><div class="prose"><p>Talked to the DBA on call. The nightly vacuum on invoices takes 50 minutes since we added the third index, and it now overlaps with the export at 02:00.</p><p>They moved the export to 03:30 on Friday. If the export is moved back, the vacuum has to move too.</p></div></section>
+<section class="card" aria-label="Where"><div class="field"><label for="nm">Name</label><input id="nm" type="text" value="invoices-vacuum-and-export"></div><fieldset class="field"><legend class="field__name">Who is it for?</legend><label class="choice"><input type="radio" name="b" checked>This factory</label><label class="choice"><input type="radio" name="b">Every factory of the workshop</label></fieldset><div class="standing standing--info"><p><strong>The text goes to gemini-4-neon at OpenRouter.</strong></p></div><div class="row"><button class="button button--primary" type="button">Send</button><button class="button button--quiet" type="button">Cancel</button></div><p class="side-note" style="margin-top:var(--space-3)">What becomes of it is in Knowledge, under Added.</p></section></div>
+</main></div><script src="frame.js"></script></body></html>

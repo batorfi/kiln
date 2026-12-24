@@ -1,0 +1,19 @@
+1-pages 1400
+2-search 1260
+3-page 980
+4-flags 850
+5-ask 1000
+6-answer 800
+7-answer-states 850
+7b-file 880
+8-add 860
+8b-add-refused 800
+9-work 980
+9b-take-back 800
+10-edit 1000
+10b-new-page 800
+11-standing 820
+12-upkeep 1020
+13-feed 800
+14-empty 800
+15-narrow 1550 1690
