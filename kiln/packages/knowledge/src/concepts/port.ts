@@ -1,7 +1,7 @@
 // r60 T006 (research.md R2; data-model.md §4): turns approved versions into words — for a step of a feature, cut to the room it has, and for a brief. Every version is read from its own commit and compared
 // with the digest its approval recorded: a text nobody approved is never handed on. It never throws; what cannot be read is named.
 import type { ConceptsApi, ConceptText, PinnedPage } from "#durable/types.ts";
-import { conceptPage } from "#record/config/concept-paths.ts";
+import { pageOfConcept } from "#record/config/concept-paths.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
 import { parseBlocks, picturesInWords, sameWords, withoutIds } from "./blocks.ts";
 import { sentenceOf, VIEW_WORDS } from "./links.ts";
@@ -12,7 +12,7 @@ import { versionText } from "./set.ts";
 interface Read { page: ConceptPage; text: string }
 
 async function readVersion(vault: string, p: PinnedPage): Promise<Read | string> {
-  const text = await versionText(vault, conceptPage(p.id, p.part, p.view), p.commit).catch(() => null);
+  const text = await versionText(vault, pageOfConcept(p), p.commit).catch(() => null);
   const page = text === null ? null : parsePage(text);
   if (text === null || !page) return "its approved text could not be read";
   return contentDigest(page) === p.digest ? { page, text } : "its text is not the one that was approved";

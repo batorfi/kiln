@@ -1,0 +1,32 @@
+{
+ "$id": "kiln:event:team.concept-agreed/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "signedBy": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "version",
+  "digest",
+  "signedBy"
+ ],
+ "title": "team.concept-agreed (version 1)",
+ "type": "object"
+}

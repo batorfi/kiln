@@ -11,25 +11,23 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { connect } from "#durable/channel/client.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { plainKind, writePlainFile } from "#durable/plain-path.ts";
-import { appendEvent } from "#durable/record/simple-log.ts";
 import { DEFAULT_FACTORY_VAULT_PATH } from "#knowledge/paths.ts";
 import { readTeamConfig, writeTeamConfig } from "#record/config/read.ts";
 import { acceptedActs } from "#team/acts.ts";
 import { isExpired as isClaimExpired, makeClaim, overlapsWith, patternsOverlap, refineClaim, releaseClaim } from "#team/claims.ts";
+import { lastStep, writeSteps } from "#team/concepts.ts";
 import { TeamGitError, clone, init, innerRepositories, linksIn, type Keep } from "#team/git.ts";
 import { defaultPrivateKeyPath, fingerprint, generateKeyPair, readPrivateKey, writePrivateKey } from "#team/keys.ts";
-import { publish, type PublishResult } from "#team/publish.ts";
+import { publish } from "#team/publish.ts";
 import { apply, checkQuorum, defaultQuorum, propose, vote } from "#team/quorum.ts";
 import { contentDigest, ensureSkeleton, isName, readProposal, writeMember, writeRoadmapHead, writeRulesHead, type Proposal, type RoadmapHead, type RulesHead, type TeamRule } from "#team/repository.ts";
 import { isExpired as isRequestExpired, respond as respondToRequest, revoke as revokeRequest, sendRequest, type RequestKind } from "#team/requests.ts";
-import { accept, confirm, mayStillPublish, subscribe, type Found } from "#team/subscribe.ts";
-import { decidersOf, isRevoked, needTrust, own, publishedState, putBack, readTrust, shortKey, stateCode, type TeamState } from "#team/trust.ts";
+import { accept, confirm, mayStillPublish, subscribe } from "#team/subscribe.ts";
+import { decidersOf, isRevoked, needTrust, own, publishedState, putBack, readTrust, sameTeam, shortKey, stateCode, type TeamState } from "#team/trust.ts";
 import { flags, need } from "./cli-flags.ts";
+import { checkPage, factoriesOf, takeInAt } from "./concept-team.ts";
+import { conflictText, innerText, mismatchText, notPublished, record, recordFound } from "./team-record.ts";
 
-// Same literal name `workshop/src/registry.ts`'s own `EVENTS_LOG_NAME` uses — `cli` may import `durable` but
-// not `workshop` (`checks/boundaries.json`), so this is the one host-level events file named twice, not two
-// different files.
-const EVENTS_LOG_NAME = "events.jsonl";
 /** The repository's own `kiln.config/` — identical resolution to every other CLI command's own `DEFAULT_CONFIG_DIR`. */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
@@ -68,35 +66,6 @@ function teamSpacePath(f: Record<string, string>, hostDir: string): string {
   return f.path ?? join(hostDir, "team-space");
 }
 
-// This row's own seven real `team.*` events (data-model.md §8) — named here, not just at each call site, so
-// `checks/record.ts`'s own static "is every emitted catalog type actually committed somewhere" scan can see
-// them through `record`'s own indirection (its own comment: "a helper that takes the type as a parameter
-// declares what it may be given").
-type TeamEventType =
-  | "team.trust-confirmed"
-  | "team.subscribed"
-  | "team.published"
-  | "team.roadmap-vote"
-  | "team.roadmap-changed"
-  | "team.rules-changed"
-  | "team.member-joined"
-  | "team.key-revoked"
-  | "team.claim-made"
-  | "team.claim-refined"
-  | "team.claim-released"
-  | "team.claim-expired"
-  | "team.overlap-detected"
-  | "team.request-sent"
-  | "team.request-received"
-  | "team.response-signed"
-  | "team.request-expired"
-  | "team.request-revoked"
-  | "team.knowledge-published";
-
-async function record(hostDir: string, type: TeamEventType, subject: string, actor: string, data: unknown): Promise<void> {
-  await appendEvent(join(hostDir, EVENTS_LOG_NAME), { type, subject, actor, data });
-}
-
 /** `propose`+ the proposer's own immediate vote — proposing a change already means supporting it; every
  * CLI entry point below that opens a proposal casts this same first vote so a solo decider's own proposal
  * can take effect without a separate, redundant `vote` call. */
@@ -117,46 +86,20 @@ function stateLines(s: TeamState): string[] {
     ...counted.map((id) => `  ${id}  key ${shortKey(s, id)}`),
     ...(others.length > 0 ? ["other members:", ...others.map((id) => `  ${id}  key ${shortKey(s, id)}${isRevoked(s, id) ? "  (revoked)" : ""}`)] : []),
     `roadmap items: ${s.roadmap.items.length}, rules: ${s.rules.rules.length}`,
+    ...(Object.keys(s.concepts ?? {}).length > 0 ? [`shared concepts: ${Object.keys(s.concepts!).sort().map((c) => { const x = lastStep(s, c)!; return `${c} ${x.version} (${x.owner})`; }).join(", ")}`] : []),
   ];
 }
 /** What a proposal changes, so that nobody signs what they have not seen. JSON, because the text is somebody else's. */
 function proposalLines(s: TeamState, p: Proposal): string[] {
   const [now, next] = [(p.target === "roadmap" ? s.roadmap : s.rules) as unknown as Record<string, unknown>, p.content as unknown as Record<string, unknown>];
-  const changed = [...new Set([...Object.keys(now), ...Object.keys(next)])].filter((k) => k !== "from" && JSON.stringify(now[k]) !== JSON.stringify(next[k]));
-  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`)];
+  const changed = [...new Set([...Object.keys(now), ...Object.keys(next)])].filter((k) => k !== "from" && k !== "concepts" && JSON.stringify(now[k]) !== JSON.stringify(next[k]));
+  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`), ...(next.concepts !== undefined && JSON.stringify(now.concepts) !== JSON.stringify(next.concepts) ? [`  it also confirms how far these shared concepts have come: ${Object.keys(next.concepts as object).map((c) => JSON.stringify(c)).join(", ")}`] : [])];
 }
 function askToConfirm(repoPath: string): string {
   const p = publishedState(repoPath);
   if ("problem" in p) return p.problem;
   return ["This is what the team space says. It cannot vouch for itself: compare the keys with a teammate, by phone or in person.", ...stateLines(p.state), `If it is right: kiln team trust confirm ${stateCode(p.state)} --by <actor>`].join("\n");
 }
-// a file name comes from whoever published it: it must not steer the terminal
-const conflictText = (files: string[]): string => `changed here and by the team: ${files.map((n) => n.replace(/[\x00-\x1f\x7f]/g, "?")).join(", ")}\nnothing was touched. Say which version goes on: --keep mine or --keep theirs. Yours is saved beside the team space either way.`;
-const innerText = (repoPath: string, folders: string[]): string => folders.map((d) => `${d}/ is a git repository of its own (an earlier KILN made one there), so its pages cannot reach the team. Move ${join(repoPath, d, ".git")} to a place outside the team space, then publish again.`).join("\n");
-
-/** Says why a publication did not arrive; `null` when it did. */
-function notPublished(repoPath: string, result: PublishResult): string | null {
-  if (result.status === "refused") return `publish refused by policy: ${result.disallowed.join(", ")}`;
-  if (result.status === "inner-repository") return innerText(repoPath, result.folders);
-  if (result.status === "conflict") return `publish conflict: ${result.files.length > 0 ? conflictText(result.files) : result.detail}`;
-  if (result.status === "stopped") return result.detail;
-  return null;
-}
-
-/** Records what a fetch brought, as this workshop accepted it. */
-async function recordFound(hostDir: string, repoPath: string, by: string, found: Found): Promise<void> {
-  const trust = needTrust(repoPath);
-  for (const mismatch of found.mismatches) await record(hostDir, "team.subscribed", "team", by, { mismatch });
-  for (const c of found.followed) await record(hostDir, c.target === "roadmap" ? "team.roadmap-changed" : "team.rules-changed", "team", by, { proposalId: c.proposalId, contentDigest: c.contentDigest, signedBy: c.signedBy });
-  for (const id of found.newlyRevoked) await record(hostDir, "team.key-revoked", `member:${id}`, by, { memberId: id });
-  for (const id of found.newMembers) await record(hostDir, "team.member-joined", `member:${id}`, by, { memberId: id, decider: decidersOf(trust).includes(id) });
-  // r39 (TEAM-4/TEAM-5): each workshop's log is its own, so this is the one place a workshop records having seen another's claim or request
-  for (const claim of found.claimsChanged.added) await record(hostDir, "team.claim-made", `claim:${claim.claimId}`, by, { claimId: claim.claimId, itemId: claim.itemId, by: claim.workshop });
-  for (const claim of found.claimsChanged.updated) await record(hostDir, claim.releasedAt ? "team.claim-released" : "team.claim-refined", `claim:${claim.claimId}`, by, { claimId: claim.claimId, by: claim.workshop, kind: claim.kind, paths: claim.paths });
-  for (const req of found.requestsAdded) await record(hostDir, "team.request-received", `request:${req.requestId}`, by, { requestId: req.requestId, kind: req.kind, from: req.from, to: req.to });
-}
-const mismatchText = (found: Found): string => [...found.mismatches.map((m) => `mismatch: ${m}`), ...(found.mismatches.some((m) => /stays in use$/.test(m)) ? [`a decider can put the agreed version back with "kiln team trust restore" and "kiln team publish"; "kiln team trust" shows both`] : [])].join("\n");
-
 export async function teamCommand(sub: string | undefined, args: string[]): Promise<number> {
   // Positionals come before `--flags` (the SAME convention `roadmap-commands.ts`'s own `row`/`version`
   // dispatch already follows) — peeled off per-subcommand BEFORE `flags()` ever sees the rest, since `flags()`
@@ -257,7 +200,7 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
     const remoteConfigured = String(team.remote);
 
     if (sub === "subscribe") {
-      const result = await subscribe(remoteConfigured, repoPath, memberId, keep);
+      const result = await subscribe(remoteConfigured, repoPath, memberId, keep, checkPage);
       if (result.status === "conflict") {
         console.error(conflictText(result.files));
         return 1;
@@ -271,6 +214,8 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
       const changed = (target: string): boolean => result.followed.some((c) => c.target === target);
       await record(hostDir, "team.subscribed", "team", f.by, { changed: { roadmap: changed("roadmap"), rules: changed("rules"), members: result.newMembers, claims: result.claimsChanged.added.length + result.claimsChanged.updated.length, requests: result.requestsAdded.length } });
       console.log(`subscribed to ${remoteConfigured}: roadmap ${changed("roadmap") ? "changed" : "unchanged"}, rules ${changed("rules") ? "changed" : "unchanged"}, ${result.newMembers.length} new member(s)`);
+      for (const { step } of result.concepts) console.log(step.kind === "version" ? `agreed: "${step.concept}" version ${step.version}` : `"${step.concept}" is ${step.owner}'s now`);
+      for (const line of await takeInAt([...factoriesOf(configDir), ...(f.store ? [f.store] : [])], repoPath, f.by)) console.log(line);
       if (result.mismatches.length > 0) console.error(mismatchText(result));
       return 0;
     }
@@ -289,7 +234,7 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
         console.log([`in use here, confirmed by ${trust.confirmedBy} on ${trust.confirmedAt.slice(0, 10)} and followed since:`, ...stateLines(trust)].join("\n"));
         const p = publishedState(repoPath);
         if ("problem" in p) console.log(`\n${p.problem}`);
-        else if (stateCode(p.state) !== stateCode(trust)) console.log(`\nThe team space says something else, which is not used:\n${stateLines(p.state).join("\n")}\nTo put back what was agreed: kiln team trust restore --by <actor>\nTo go by the team space instead, after asking your teammates: kiln team trust confirm ${stateCode(p.state)} --by <actor>`);
+        else if (!sameTeam(p.state, trust)) console.log(`\nThe team space says something else, which is not used:\n${stateLines(p.state).join("\n")}\nTo put back what was agreed: kiln team trust restore --by <actor>\nTo go by the team space instead, after asking your teammates: kiln team trust confirm ${stateCode(p.state)} --by <actor>`);
         return 0;
       }
       if (positional1 === "confirm") {
@@ -315,14 +260,14 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
 
     /** Fetching for a publication is a fetch like any other: what it brings is checked and recorded, and somebody revoked meanwhile publishes nothing. */
     const check = async (): Promise<string | undefined> => {
-      const found = await accept(repoPath, memberId);
+      const found = await accept(repoPath, memberId, checkPage);
       await recordFound(hostDir, repoPath, f.by, found);
       if (found.mismatches.length > 0) console.error(mismatchText(found));
       return mayStillPublish(repoPath, memberId);
     };
 
     if (sub === "publish") {
-      needTrust(repoPath);
+      writeSteps(repoPath, needTrust(repoPath)); // agreed by votes that came together here: no file of it stands in the team space yet
       const result = await publish(repoPath, f.message ?? `${memberId} publishes`, { keep, check });
       const failed = notPublished(repoPath, result);
       if (failed) {
@@ -334,6 +279,13 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
         return 0;
       }
       await record(hostDir, "team.published", "team", f.by, { published: result.files });
+      // what was signed here and had not arrived is in force from now on
+      const late = await accept(repoPath, memberId, checkPage);
+      if (late.concepts.length > 0) {
+        await recordFound(hostDir, repoPath, f.by, { ...late, mismatches: [] });
+        if (writeSteps(repoPath, needTrust(repoPath)).length > 0) await publish(repoPath, `${memberId} publishes what was agreed`, { keep, check });
+        for (const line of await takeInAt([...factoriesOf(configDir), ...(f.store ? [f.store] : [])], repoPath, f.by)) console.log(line);
+      }
       console.log(`published: ${result.files.join(", ")}${result.saved ? `\nyour version is kept in ${result.saved}` : ""}`);
       return 0;
     }

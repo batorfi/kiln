@@ -102,7 +102,7 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
 }
 
 /** A page is prose: "Password: people choose their own" is a sentence about one. */
-function secretIn(text: string): string | null {
+export function secretIn(text: string): string | null {
   for (const line of withoutIds(text).split("\n")) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return m.pattern; }
   return null;
 }

@@ -29,6 +29,7 @@ export function describeContext(c: ConceptContext, feature: string): string {
   const name = (id: string): string => (id === "prd" ? "PRD" : id);
   return [
     `${c.note}${c.pinned ? "" : " This feature was admitted before versions were recorded: these are the ones in force now."}`,
+    ...(c.source === "team" ? ["From the team's concept set, in the versions this feature was given."] : []), ...(c.otherSetInUse ? [`This factory has gone over to ${c.source === "team" ? "its own set" : "the team's set"} since. The feature keeps what it has.`] : []),
     `Versions: ${c.versions.map((v) => `${name(v.id)} ${v.version}`).join(", ")}`,
     ...(c.missing.length > 0 ? [`Linked, but never approved: ${c.missing.join(", ")}`] : []),
     ...c.requirements.map((r) => `  ${r.id} (${r.priority}) ${r.text}`),

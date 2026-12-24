@@ -3,7 +3,7 @@
 import { arrayOf, bool, entry, int, nonEmpty, obj, oneOfStr, type CatalogEntry } from "./builder.ts";
 
 const count = { type: "integer", minimum: 0 };
-const pinned = obj({ id: nonEmpty, version: int });
+const pinned = obj({ id: nonEmpty, version: int, /* r60 stage 3: absent means the factory's own set */ source: oneOfStr("team") }, ["id", "version"]);
 const part = oneOfStr("vision", "brief", "prd", "doc", "map", "vocabulary", "decisions");
 
 export const conceptEntries: CatalogEntry[] = [
@@ -22,5 +22,7 @@ export const conceptEntries: CatalogEntry[] = [
   entry("concept.compared", obj({ feature: nonEmpty, commit: nonEmpty, concepts: count, found: count, dropped: count })),
   entry("concept.drift-found", obj({ differenceId: nonEmpty, feature: nonEmpty, commit: nonEmpty, concepts: arrayOf(pinned) })),
   entry("concept.drift-resolved", obj({ differenceId: nonEmpty, how: oneOfStr("revise", "propose", "accept"), by: nonEmpty })),
+  // r60 stage 3 (R20): which set the factory reads from here on
+  entry("concept.source-chosen", obj({ source: oneOfStr("own", "team"), by: nonEmpty })),
   entry("prd.requirement-deferred", obj({ requirementId: nonEmpty, deferred: bool, by: nonEmpty })),
 ];

@@ -36,7 +36,7 @@ import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { correlationOfTask } from "../record/runs.ts";
 import { readConcepts } from "../concept/documents.ts";
-import { pagesOf } from "../concept/pin.ts";
+import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
@@ -121,7 +121,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // actually forwarded from here.
                 factoryId: s.factoryId,
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
-                ...(background && s.concepts ? { background: async (maxChars: number) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key))), requirements: background.requirements }, maxChars) } : {}),
+                ...(background && s.concepts ? { background: async (maxChars: number) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars) } : {}),
               });
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
               if (turn.kind !== "awaiting-approval") break;

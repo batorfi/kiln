@@ -4,9 +4,10 @@
 // source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
 import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
+import { readProductBrief } from "../concept/documents.ts";
 import { gateExists, type BriefDocData, type EvidenceDocData, type GateDocData, type MoveDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
-import type { BaselineDocData, CleanCloneDocData, ProductBriefDocData, RoadmapRowDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
+import type { BaselineDocData, CleanCloneDocData, RoadmapRowDocData, PullRequestDocData, WikiFindingDocData } from "../types.ts";
 import { choicesState, decisionsForBrief } from "../framing/docs.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { feedEvidenceOf } from "../gate/feed-evidence.ts";
@@ -327,7 +328,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.teamRoadmap = (s.team ? ((await s.team.roadmapItems()) ?? "not yet available") : "not yet available") as unknown as JSON;
     // r29 (GREEN-2/GREEN-4, research.md R3): the approved product brief's index, and which technology choices are
     // decided vs still open. Display only — an open choice never blocks admission (the spec's "no built-in Decisions gate").
-    const productBrief = await s.store.snapshot<ProductBriefDocData>("kiln.product-brief", "brief");
+    const productBrief = await readProductBrief((name, key) => s.store.snapshot(name, key));
     evidence.productBrief = (productBrief?.digest ? { digest: productBrief.digest, approvedBy: productBrief.approvedBy ?? null, hasInterface: productBrief.hasInterface ?? false } : "not yet available") as unknown as JSON;
     evidence.openChoices = (await choicesState(s)) as unknown as JSON;
     // r59 (FR-065, FR-071–FR-073): what this version of the roadmap leaves out of the PRD. Display only: nothing here can refuse a move.

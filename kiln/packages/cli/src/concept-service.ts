@@ -13,7 +13,7 @@ import { type Finding } from "#knowledge/concepts/checks.ts";
 import { nameOf, neighbours, sentenceOf } from "#knowledge/concepts/links.ts";
 import { MAKER, originText, parsePage, type Citation, type ConceptPage } from "#knowledge/concepts/page.ts";
 import { loadSet, versionText } from "#knowledge/concepts/set.ts";
-import { AS_IS, conceptPage } from "#record/config/concept-paths.ts";
+import { AS_IS, pageOfConcept } from "#record/config/concept-paths.ts";
 import { readConfig } from "#record/config/read.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
@@ -44,6 +44,7 @@ import { asIs, codeOf } from "./concept-as-is.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
 import { compare, differences, resolve } from "./concept-compare.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
+import { alsoRevising, announce, approveForTeam, endAnnounced, notInTeam, readsTeam, refresh, teamSet } from "./concept-team.ts";
 
 type ConceptMessage = ReturnType<Desk["store"]["conceptMessages"]>[number];
 export type Say = (text: string, data: unknown) => void;
@@ -52,12 +53,12 @@ type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 
 /** By name, for the terminal and the browser alike (R15). A conversation line by line is the terminal's own (`talk`, in concept-commands.ts). */
 export const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
-  setup: { run: setup, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
+  setup: { run: setup, name: "optional" }, team: { run: teamSet, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
   "write-up": { run: writeUp, model: true }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 /** What a command is about. `import` names a file, and the concept with --as; some commands are about something else than one concept. */
-const OF_ANOTHER_KIND = ["defer", "pinned", "adopt", "as-is", "differences", "resolve", "compare"];
+const OF_ANOTHER_KIND = ["team", "defer", "pinned", "adopt", "as-is", "differences", "resolve", "compare"];
 export function aimOf(sub: string | undefined, rest: string[], a: BenchArgs, more: typeof COMMANDS = {}): { command: (typeof COMMANDS)[string]; name: string; words: string[] } | { error: string } {
   const all = { ...COMMANDS, ...more }, command = sub !== undefined && Object.hasOwn(all, sub) ? all[sub] : undefined;
   if (!command) return { error: sub ? `unknown subcommand "${sub}"` : "a subcommand is required" };
@@ -80,7 +81,7 @@ export const pageAt = async (c: Ctx, name: string, version?: number): Promise<{ 
   const record = await readConcept(c.place.writer.snapshot, name);
   const v = version === undefined ? inForce(record) : record?.versions.find((x) => x.version === version);
   if (!record || !v) return undefined;
-  const text = await versionText(c.place.vault, conceptPage(name, record.part, record.view), v.commit);
+  const text = await versionText(c.place.vault, pageOfConcept({ ...record, id: name }), v.commit);
   if (text === null) throw new Error(`version ${v.version} of "${name}" is not in the knowledge base at ${c.place.vault}`);
   const page = parsePage(text) ?? { concept: name, status: "approved" as const, owner: record.owner, version: v.version, lastIdea: 0, title: parseBlocks(text).title, body: text.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^\s*#\s.*\n/, "").trim(), ideas: [], oneSentence: "" };
   return { page, text, version: v.version };
@@ -96,6 +97,7 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
   if (words.length > 0) throw new Usage(`"${words[0]}" was not expected`);
   if (["note", "concept", "from"].filter((x) => c.a.has(x)).length > 1) throw new Usage("start from one thing: a file, a note or a concept");
   if (c.a.has("with-brief") && name !== "vision") throw new Usage("--with-brief is for the vision: kiln concept start vision --with-brief");
+  await refresh(c);
   await notAsIs(c, name);
   const departs = c.a.one("departs-from");
   if (departs !== undefined) {
@@ -127,12 +129,12 @@ async function start(c: Ctx, name: string, words: string[]): Promise<number> {
   const { draft, resumed } = startDraft(c.author, c.place.factoryId, name, from);
   if (resumed && Object.keys(from.about).length > 0) setAbout(c.desk.store, draft.draft.id, from.about);
   if (!resumed) await recordFact(c.place, actorFor(c.desk.owner), `concept-session:${draft.draft.id}`, { kind: "opened", conceptId: name });
-  const path = draftPath(c.desk.store, draft.draft);
+  const path = draftPath(c.desk.store, draft.draft), team = await announce(c, name);
   c.say([
     resumed ? `You have a draft of "${name}" already; here it is again.` : current ? `A draft of the next version of "${name}", from version ${current.version}.` : `A new draft: ${name}.`,
     `Your file:   ${path}`, `Only you can read it. Its name, "${name}", is in the factory's record; its text is not.`,
-    `Talk it out: kiln concept talk ${name} ${at(c)}`,
-  ].join("\n"), { id: draft.draft.id, name, path, resumed, baseVersion: draft.draft.baseVersion });
+    ...team, `Talk it out: kiln concept talk ${name} ${at(c)}`,
+  ].join("\n"), { id: draft.draft.id, name, path, resumed, baseVersion: draft.draft.baseVersion, ...(team.length > 0 ? { team } : {}) });
   return 0;
 }
 
@@ -261,6 +263,7 @@ async function dropSome(c: Ctx, name: string, words: string[]): Promise<number> 
     const d = c.desk.store.openConcept(c.place.factoryId, name);
     if (!d) throw new DraftError(`you have no open draft of "${name}"`);
     giveUp(c.author, d.id);
+    await endAnnounced(c, name);
     c.say(`The draft is given up. Its file stays where it is: ${draftPath(c.desk.store, d)}`, { id: d.id, state: "dropped" });
     return 0;
   }
@@ -429,10 +432,13 @@ export async function check(c: Ctx, name: string): Promise<number> {
   const touches = await whatItTouches(c.place.store, name, r.requirements ? [...r.requirements.changed, ...r.requirements.retired] : []);
   const differ = (await openDifferences(c.place.writer.snapshot)).filter((d) => d.concepts.some((x) => x.id === name)).map((d) => d.id);
   const said = [...describeTouched(touches), ...(differ.length > 0 ? [`Merged code may say something else, and nobody has decided yet (inferred): ${differ.join(", ")}. See: kiln concept differences ${at(c)}`] : [])];
-  c.say([describeReview(c, o, r), ...(said.length > 0 ? ["", ...said] : [])].join("\n"), { touches, differences: differ, digest: r.digest, version: r.page.version, findings: r.findings, linkedFrom: r.linkedFrom, ...(r.requirements ? { requirements: r.requirements } : {}), ...(r.movedTo === undefined ? {} : { movedTo: r.movedTo }) });
+  const team = await alsoRevising(c, name);
+  said.push(...team);
+  c.say([describeReview(c, o, r), ...(said.length > 0 ? ["", ...said] : [])].join("\n"), { touches, differences: differ, ...(team.length > 0 ? { team } : {}), digest: r.digest, version: r.page.version, findings: r.findings, linkedFrom: r.linkedFrom, ...(r.requirements ? { requirements: r.requirements } : {}), ...(r.movedTo === undefined ? {} : { movedTo: r.movedTo }) });
   return r.findings.some((f) => f.stops) || r.movedTo !== undefined ? 1 : 0;
 }
 async function approve(c: Ctx, name: string): Promise<number> {
+  const inTeam = await refresh(c);
   const o = await mine(c, name);
   const draft = toApprove(c, o);
   const digest = c.a.one("digest");
@@ -441,22 +447,27 @@ async function approve(c: Ctx, name: string): Promise<number> {
     c.say(`${describeReview(c, o, r)}\n\n${digest === undefined ? "This is what you would approve. Nothing was approved." : "The text is not the one you were shown. This is it now; nothing was approved."}`, { digest: r.digest, findings: r.findings, approved: false });
     return 1;
   }
-  const done = await approveConcept(c.place.set, draft, person(c.desk, c.place.configDir), digest);
+  const signed = inTeam ? await approveForTeam(c, o, r) : undefined;
+  if (signed && !signed.inForce) { c.say(signed.text, signed); return signed.arrived ? 0 : 1; }
+  const done = signed ?? (await approveConcept(c.place.set, draft, person(c.desk, c.place.configDir), digest));
   c.desk.store.setConceptState(o.draft.id, "approved");
   let fed = "";
   if (o.draft.part === "brief" || o.draft.also.includes("brief")) {
     const w = writeRoadmapBrief(c.place.configDir, mergeBriefIntoRoadmapBrief(readRoadmapBrief(c.place.configDir), withoutIds(o.text)));
     fed = w.ok ? "\nThe roadmap brief has it too." : `\nThe roadmap brief was not updated: ${w.faults.map((x) => x.detail).join("; ")}`;
   }
-  c.say(`${done.repeated ? "It is approved already" : "Approved"}: ${name}, version ${done.version}\n${done.path} in ${c.place.vault}${fed}`, done);
+  if ("text" in done) c.say(`${done.text}${fed}`, done);
+  else c.say(`${done.repeated ? "It is approved already" : "Approved"}: ${name}, version ${done.version}\n${done.path} in ${c.place.vault}${fed}`, done);
   return 0;
 }
 async function share(c: Ctx, name: string): Promise<number> {
+  await notInTeam(c, "a draft stays with you until you approve it");
   const r = await shareDraft(c.place.set, toApprove(c, await mine(c, name)), person(c.desk, c.place.configDir));
   c.say(`Your draft is in the shared set, marked as a draft: ${r.path}\nThe conversation is not. Share again after you change it.`, r);
   return 0;
 }
 async function owner(c: Ctx, name: string): Promise<number> {
+  await notInTeam(c, `kiln concept team owner ${name} --to <member>`);
   const to = c.a.one("to");
   if (!to) throw new Usage("say who takes it over: --to <person>");
   const r = await handOver(c.place.set, name, actorFor(to), person(c.desk, c.place.configDir));
@@ -496,11 +507,12 @@ async function list(c: Ctx): Promise<number> {
     const p = await pageAt(c, r.name), standing = p && (await standingHere(c, p.page));
     if (standing) Object.assign(r, { changed: describeStanding(standing) });
   }
-  const all = [...rows, ...own];
+  const all = [...rows, ...own], source = (await readsTeam(c)) ? "team" : "own";
   c.say([
+    ...(source === "team" ? ["The team's set (kiln concept team list: owners, and who revises what)"] : []),
     ...(all.length > 0 ? all.map((r) => `${r.name.padEnd(24)}  ${(r.version ? `${r.status}, version ${r.version}` : r.status).padEnd(22)}  ${VIEW_WORDS[r.view].padEnd(15)}  ${r.owner}${"changed" in r && r.changed ? `  (${r.changed})` : ""}${r.openQuestions ? `  ${r.openQuestions} open question${r.openQuestions === 1 ? "" : "s"}` : ""}${r.yourDraft && r.version ? "  (you have a draft)" : ""}${"page" in r ? `  (on the ${r.page}'s page)` : ""}`) : ["no concept yet. Begin with: kiln concept start vision"]),
     ...(missing.length > 0 ? [`Still needed before the first feature: ${missing.join(", ")}`] : []),
-  ].join("\n"), { concepts: all, missing });
+  ].join("\n"), { source, concepts: all, missing });
   return 0;
 }
 async function map(c: Ctx, name: string): Promise<number> {

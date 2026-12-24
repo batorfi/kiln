@@ -1,7 +1,7 @@
 // r60 T069 (contracts/concept-2.md): what the Concepts screen is shown. Data only, with every text as it stands in the page: the screen sets it as text and never as markup. Nothing here changes anything.
 import { actorFor } from "#contracts/events/grammar.ts";
 import type { ConceptPinDocData } from "#durable/concept/pin.ts";
-import { readPin, setNow } from "#durable/concept/pin.ts";
+import { readPin, setNow, setOf, sourceOf } from "#durable/concept/pin.ts";
 import { inForce, readConcept, readConcepts } from "#durable/concept/documents.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
 import { backFrom, forwardFrom, requirementsTraced, type KnownFeature } from "#durable/concept/trace.ts";
@@ -150,12 +150,14 @@ export async function seeVersions(c: Ctx, name: string, from?: number, to?: numb
 }
 
 // ── from an idea to what was built, and back ──
-async function known(c: Ctx) {
+async function known(c: Ctx, feature?: string) {
   const [all, version] = [await allRoadmapRows(c.place.store), await latestPassingVersion(c.place.store)], rows = version ? all.filter((r) => version.rowIds?.includes(r.id ?? "")) : all;
   return withReader(c.place.store, async (r) => {
     const read = c.place.writer.snapshot, walks = (await r.docs<{ status?: string }>("kiln.walk")).filter((d) => d.value.status !== undefined), pins = new Map((await r.docs<ConceptPinDocData>("kiln.concept-pin")).map((d) => [d.key, d.value]));
     const features: KnownFeature[] = await Promise.all(walks.map(async (d) => ({ feature: d.key, status: d.value.status!, pin: await readPin(read, d.key), ...(pins.get(d.key)?.merged ? { merged: pins.get(d.key)!.merged! } : {}) })));
-    return { rows, features, set: await setNow(read) };
+    // r60 stage 3: a feature is traced in the set it began on; seen from a concept, one that began on the other set does not rest on this one
+    const pin = features.find((f) => f.feature === feature)?.pin, set = pin ? await setOf(read, pin) : await setNow(read);
+    return { rows, features: features.map((f) => (f.pin && sourceOf(f.pin) !== (set.source ?? "own") ? { ...f, pin: null } : f)), set };
   });
 }
 /** The files of a merged feature. Empty: they cannot be told, and nothing is guessed. */
@@ -165,7 +167,7 @@ async function filesOf(c: Ctx, f: { base: string | null; head: string | null } |
   return about && !("refused" in about) ? gitLines(about.repoPath, ["diff", "--name-only", f.base, f.head, "--"]).catch(() => []) : [];
 }
 export async function seeTrace(c: Ctx, o: { name?: string; feature?: string }): Promise<object | null> {
-  const { rows, features, set } = await known(c);
+  const { rows, features, set } = await known(c, o.feature);
   if (o.feature !== undefined) { const b = backFrom(o.feature, set, rows, features); return b && { ...b, files: await filesOf(c, b.feature) }; }
   const f = forwardFrom(o.name ?? "", set, rows, features), texts = await requirementTexts(c), seen = [...f.requirements.flatMap((r) => r.rows.flatMap((x) => x.feature ?? [])), ...f.features], files: Record<string, string[]> = {};
   for (const x of seen) files[x.feature] ??= await filesOf(c, x);

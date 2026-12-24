@@ -203,14 +203,16 @@ Refined on 2026-12-24 (T084). **What changed against the outline**: phase 11 was
 **Goal**: One set for a team, with owners and agreement, and no reach into another workshop.
 **Independent test**: quickstart stage 3, parts 4 to 6.
 
-- [ ] T090 [P] Tests, then the stage 3 events of data-model §9 with schemas and examples; `emitted: false` until each has a commit site.
-- [ ] T091 [US6] Tests, then `packages/durable/src/concept/documents.ts` and `pin.ts`: own set or the team's in one place, keys of their own, `source` in a pin. A factory without a team reads as before; a feature pinned to one set keeps its text after a change to the other (R20, FR-073, SC-013).
-- [ ] T092 [P] [US6] Two-workshop tests in `packages/team/tests/concepts.test.ts`: signatures, a changed page, two revisions at once, an unreachable team space, an owner who has left; no gate or feature changes (SC-012); planted private phrases are not found (SC-011).
-- [ ] T093 [US6] `packages/team/src/concepts.ts`: signed approvals and pages, announcements, owners, and reviews that the rules ask for (FR-071, FR-072; depends on T092).
-- [ ] T094 [US6] `packages/team/src/quorum.ts`: proposals for a vision, a PRD and a new owner (depends on T085, T092).
-- [ ] T095 [US6] `packages/cli/src/concept-team.ts`: a fetch checks versions, commits their pages under `team/concepts/` and records them, once, also after a stop halfway (SC-015; depends on T091, T093, T094).
-- [ ] T096 [US6] `packages/cli/src/concept-team.ts` and `concept-service.ts`: `team share`, `use`, `leave`, `list`, `agree`, `owner`. What goes is shown first, with links that lead nowhere for others; restricted content and possible secrets are refused; contributors are named and never counted (FR-070, FR-074, FR-075; depends on T095).
-- [ ] T097 [US6] `packages/cli/src/concept-service.ts`: `approve`, `start` and `drop` in a factory that reads the team's set: sign, publish, announce; refuse a text made from an older version (depends on T096).
+- [X] T090 [P] Tests, then the stage 3 events of data-model §9 with schemas and examples; `emitted: false` until each has a commit site.
+- [X] T091 [US6] Tests, then `packages/durable/src/concept/documents.ts` and `pin.ts`: own set or the team's in one place, keys of their own, `source` in a pin. A factory without a team reads as before; a feature pinned to one set keeps its text after a change to the other (R20, FR-073, SC-013).
+- [X] T092 [P] [US6] Two-workshop tests in `packages/team/tests/concepts.test.ts`: signatures, a changed page, two revisions at once, an unreachable team space, an owner who has left; no gate or feature changes (SC-012); planted private phrases are not found (SC-011).
+- [X] T093 [US6] `packages/team/src/concepts.ts`: signed approvals and pages, announcements, owners, and reviews that the rules ask for (FR-071, FR-072; depends on T092).
+- [X] T094 [US6] `packages/team/src/quorum.ts`: proposals for a vision, a PRD and a new owner (depends on T085, T092).
+- [X] T095 [US6] `packages/cli/src/concept-team.ts`: a fetch checks versions, commits their pages under `team/concepts/` and records them, once, also after a stop halfway (SC-015; depends on T091, T093, T094).
+- [X] T096 [US6] `packages/cli/src/concept-team.ts` and `concept-service.ts`: `team share`, `use`, `leave`, `list`, `agree`, `owner`. What goes is shown first, with links that lead nowhere for others; restricted content and possible secrets are refused; contributors are named and never counted (FR-070, FR-074, FR-075; depends on T095).
+- [X] T097 [US6] `packages/cli/src/concept-service.ts`: `approve`, `start` and `drop` in a factory that reads the team's set: sign, publish, announce; refuse a text made from an older version (depends on T096).
+
+Built 2026-12-24, and simpler than planned: every change of a shared concept is a signed proposal, so one check covers all of them; data-model §8 says how. The end-to-end tests are in `packages/cli/tests/concept-team.test.ts`. Limits: a review rule agreed after a version was signed does not reach back to it, but a workshop that fetches both at once cannot tell; workshops with an older KILN in the same team were not tried; the browser does not have these commands before T105.
 
 ## Phase 13: User Story 7 — Ask a different model for a second opinion (P3)
 

@@ -6,12 +6,12 @@ import type { BenchStore, Session } from "#bench/store.ts";
 import { sha256Hex } from "#durable/canonical.ts";
 import { differenceId, type Compared, type Difference, type DifferenceConcept, type NewDifference } from "#durable/concept/differences.ts";
 import { inForce, readConcepts, readPrd, type Snapshot } from "#durable/concept/documents.ts";
-import type { ConceptPinDocData } from "#durable/concept/pin.ts";
+import { sourceOf, type ConceptPinDocData } from "#durable/concept/pin.ts";
 import { inWords, OPEN_QUESTIONS, parseBlocks, sameWords } from "#knowledge/concepts/blocks.ts";
 import { renderDifference, type DifferenceWords } from "#knowledge/concepts/differences.ts";
 import { parsePage } from "#knowledge/concepts/page.ts";
 import { versionText } from "#knowledge/concepts/set.ts";
-import { conceptPage } from "#record/config/concept-paths.ts";
+import { pageOfConcept } from "#record/config/concept-paths.ts";
 import { placeOf } from "#scan/claims-changed.ts";
 import { git } from "#scan/git.ts";
 import { passageOf } from "#scan/pages.ts";
@@ -38,11 +38,11 @@ const roomFor = (context: number): number => Math.floor(Math.min(context, MOST_C
 
 /** FR-030: the current versions of the concepts that the feature serves, and what as-is pages say of a file it changed. The vision, the brief and the PRD say too much at once to be held against lines. */
 export async function conceptsFor(read: Snapshot, vault: string, pin: ConceptPinDocData, changed: ReadonlySet<string>): Promise<ComparedConcept[]> {
-  const linked = new Set((await readPrd(read)).requirements.filter((r) => r.conceptId !== null && pin.serves?.includes(r.id)).map((r) => r.conceptId!)), out: ComparedConcept[] = [];
-  for (const c of await readConcepts(read)) {
+  const linked = new Set((await readPrd(read, sourceOf(pin))).requirements.filter((r) => r.conceptId !== null && pin.serves?.includes(r.id)).map((r) => r.conceptId!)), out: ComparedConcept[] = [];
+  for (const c of await readConcepts(read, sourceOf(pin))) {
     const v = inForce(c), asIs = c.view === "as-is";
     if (!v || ["vision", "brief", "prd"].includes(c.part) || (!asIs && !pin.behind?.includes(c.conceptId) && !linked.has(c.conceptId))) continue;
-    const text = await versionText(vault, conceptPage(c.conceptId, c.part, c.view), v.commit).catch(() => null), page = text === null ? null : parsePage(text);
+    const text = await versionText(vault, pageOfConcept({ ...c, id: c.conceptId }), v.commit).catch(() => null), page = text === null ? null : parsePage(text);
     if (!page) throw new Error(`version ${v.version} of "${c.conceptId}" could not be read from ${vault}`);
     const about = new Set(page.ideas.filter((i) => !asIs || i.citations.some((x) => changed.has(placeOf(x.ref)?.file ?? ""))).map((i) => i.id));
     const sentences = parseBlocks(text!).blocks.flatMap((b) => (b.idea && b.id && about.has(b.id) && b.section !== OPEN_QUESTIONS ? [{ idea: b.id, text: inWords(b).replace(/\s+/g, " ").trim() }] : []));

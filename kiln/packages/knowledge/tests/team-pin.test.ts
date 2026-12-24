@@ -2,7 +2,7 @@
 // — against a REAL throwaway team-knowledge directory and factory vault, never mocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { briefRef } from "#durable/canonical.ts";
@@ -64,6 +64,16 @@ test("redelivering the same admission's gate.settled pins exactly once (effect-m
     assert.equal(firstLog, secondLog, "a redelivery must never produce a second pin commit");
   }));
 
+test("the signed concept pages in team/concepts stay as they are: the copy neither removes them nor brings any", () =>
+  withTwoVaults(async (f, vaultPath, teamKnowledgePath) => {
+    await ensureVault(teamKnowledgePath);
+    for (const [at, text] of [[join(vaultPath, "team", "concepts"), "checked"], [join(teamKnowledgePath, "concepts"), "not checked"], [join(teamKnowledgePath, "concept", "capture"), "not checked"], [join(vaultPath, "team", "raw"), "old"]] as const) { mkdirSync(at, { recursive: true }); writeFileSync(join(at, "capture.md"), text); }
+    await settleAdmission(f, "gate:feat1:gate0:1");
+    await makeTeamPinConsumer(vaultPath, teamKnowledgePath).deliver!([{ type: "gate.settled", subject: "gate:feat1:gate0:1", data: { key: "gate0" } } as never], new AbortController().signal);
+    assert.equal(readFileSync(join(vaultPath, "team", "concepts", "capture.md"), "utf8"), "checked");
+    assert.deepEqual([existsSync(join(vaultPath, "team", "concept")), existsSync(join(vaultPath, "team", "raw", "capture.md"))], [false, false]);
+  }));
+
 test("a gate.settled for a gate other than gate0 is never pinned", () =>
   withTwoVaults(async (_f, vaultPath, teamKnowledgePath) => {
     await ensureVault(teamKnowledgePath);
@@ -72,7 +82,6 @@ test("a gate.settled for a gate other than gate0 is never pinned", () =>
     const consumer = makeTeamPinConsumer(vaultPath, teamKnowledgePath);
     const settled = { type: "gate.settled", subject: "gate:feat1:9-pr:1", data: { key: "9-pr" } } as never;
     await consumer.deliver!([settled], new AbortController().signal);
-    const { existsSync } = await import("node:fs");
     assert.ok(!existsSync(join(vaultPath, "team")), "only gate0 (admission) settling pins the team's own knowledge");
   }));
 
@@ -114,7 +123,6 @@ test("teamNewerVersionExists flips true only once the live team knowledge has mo
 
 test("a team without any page yet is pinned as empty, and no git repository is made in its folder (r60 stage 3, R21)", () =>
   withTwoVaults(async (_f, vaultPath, teamKnowledgePath) => {
-    const { existsSync } = await import("node:fs");
     const consumer = makeTeamPinConsumer(vaultPath, teamKnowledgePath);
     for (const n of [1, 1, 2]) await consumer.deliver!([{ type: "gate.settled", subject: `gate:feat${n}:gate0:1`, data: {} } as never], new AbortController().signal);
     assert.ok(!existsSync(teamKnowledgePath));

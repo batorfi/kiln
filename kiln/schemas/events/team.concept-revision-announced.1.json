@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:team.concept-revision-announced/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "member": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "version": {
+   "minimum": 0,
+   "type": "integer"
+  }
+ },
+ "required": [
+  "conceptId",
+  "version",
+  "member"
+ ],
+ "title": "team.concept-revision-announced (version 1)",
+ "type": "object"
+}

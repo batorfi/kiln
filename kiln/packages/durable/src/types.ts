@@ -489,7 +489,7 @@ export interface LabelsApi {
   describe(pages: string[]): Promise<Record<string, string>>;
 }
 // ── the concepts port (r60, research.md R2; implemented in packages/knowledge) ──
-export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is" }
+export interface PinnedPage { id: string; part: string; version: number; commit: string; digest: string; view?: "as-is"; /** r60 stage 3 */ source?: "team" }
 export interface ConceptText { id: string; version: number; view: "to-be" | "as-is"; title: string; sentence: string; labels: string; /** Of an as-is page: claims whose code has changed since, in words. */ changed?: string; /** Why there is nothing to show. */ problem?: string }
 /** Reads approved versions of concept pages. Never throws: what cannot be read is named. */
 export interface ConceptsApi {
