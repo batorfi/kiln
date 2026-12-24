@@ -124,15 +124,15 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 - [x] T054 [P] `docs/concepts/concept-engineering.md`, `the-bench.md`, `code-exploration.md`, `brownfield.md`, and the command help: what stage 1 built, and its limits.
 - [x] T055 `emitted: true` for each event with a commit site; whole suite compared by name with T001; `npm run check`. Every new failure is fixed or reported with its cause.
 - [ ] T056 **Needs a person**: an engineer who knows an existing product marks each claim of its as-is set right or wrong (SC-014).
-- [ ] T057 **Needs the user's yes**: push the branch and open the pull request of stage 1.
+- [X] T057 **Needs the user's yes**: push the branch and open the pull request of stage 1. *Merged as pull request 39.*
 
 # Stage 2: stories 4 and 5 (outline)
 
 ## Phase 7: Designs and charter
 
-- [ ] T058 [P] [US4] Designs in `specs/041-concept-engineering-part-2/design/`, with KILN's own stylesheet: set as map and list, session beside draft, page with versions and trace, approval, differences, pictures, and the empty, waiting and failed states.
-- [ ] T059 [US4] Proposed text of `.specify/memory/experience-charter.md` 0.4.0: screen S21, its journey, approval of a concept as a permitted decision, editing a source as text (R14).
-- [ ] T060 [US4] **Needs a person**: approval of T058 and T059. **No screen code before it** (FR-056).
+- [X] T058 [P] [US4] Designs in `specs/041-concept-engineering-part-2/design/`, with KILN's own stylesheet: set as map and list, session beside draft, page with versions and trace, approval, differences, pictures, and the empty, waiting and failed states.
+- [X] T059 [US4] Proposed text of `.specify/memory/experience-charter.md` 0.4.0: screen S21, its journey, approval of a concept as a permitted decision, editing a source as text (R14). *Proposed in `charter-0.4.0.md`; written into the charter after T060.*
+- [X] T060 [US4] **Needs a person**: approval of T058 and T059. **No screen code before it** (FR-056). *Both approved on 2026-12-24.*
 - [ ] T061 Refine phases 8 to 10 after the approval, and say what changed (depends on T060).
 
 ## Phase 8: User Story 5 — Show an idea as a picture (P2)
@@ -140,9 +140,9 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 **Goal**: Four kinds of picture, each with a source and a sentence, drawn on this machine.
 **Independent test**: quickstart stage 2, parts 4 and 5.
 
-- [ ] T062 [P] [US5] Tests, then `packages/knowledge/src/concepts/picture/source.ts`: the named part of Mermaid and the two outlines; everything else is refused with its line; harmful sources (FR-044, SC-010).
-- [ ] T063 [US5] Tests, then `packages/knowledge/src/concepts/picture/scene.ts`: boxes, lines and text with positions; the same source gives the same scene; no overlapping text (R17; depends on T062).
-- [ ] T064 [US5] Tests, then `blocks.ts` and `checks.ts` in `packages/knowledge/src/concepts/`: a source with its sentence is one idea; the three checks; other code blocks stay as they are (FR-041, FR-042; depends on T062).
+- [X] T062 [P] [US5] Tests, then `packages/knowledge/src/concepts/picture/source.ts`: the named part of Mermaid and the two outlines; everything else is refused with its line; harmful sources (FR-044, SC-010).
+- [X] T063 [US5] Tests, then `packages/knowledge/src/concepts/picture/scene.ts`: boxes, lines and text with positions; the same source gives the same scene; no overlapping text (R17; depends on T062).
+- [X] T064 [US5] Tests, then `blocks.ts` and `checks.ts` in `packages/knowledge/src/concepts/`: a source with its sentence is one idea; the three checks; other code blocks stay as they are (FR-041, FR-042; depends on T062).
 - [ ] T065 [US5] `packages/bench/src/concept/reply.ts` and `suggestions.ts`, and the concept-maker's role: propose a picture; it enters only by an accept; no image model is offered; `concept.visual-added` (FR-040, FR-046; depends on T064).
 - [ ] T066 [US5] `packages/durable/src/walk/full-brief.ts` with tests: mock-ups say *illustrative* everywhere and never count as a design (FR-043; depends on T064).
 - [ ] T067 [US5] **With a real local model**: one picture of each kind; open the approved page in an ordinary editor (FR-045; depends on T065).

@@ -1,6 +1,6 @@
 # Proposed amendment: KILN Experience Charter 0.4.0
 
-**Status**: a proposal. The approved charter (0.3.0, `.specify/memory/experience-charter.md`) is unchanged until a person approves this text and the designs in [design/](design/) (T060, FR-056).
+**Status**: approved by human@batorfi on 2026-12-24, with the designs in [design/](design/) (T060, FR-056), and written into `.specify/memory/experience-charter.md`.
 
 **Why**: story 4 adds a Concepts screen. Three sentences of the charter do not allow it (research R14): it names 20 screens; it allows no decision other than a gate move or a step-in action; and it excludes any design or visual editor.
 
