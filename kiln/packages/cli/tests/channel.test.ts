@@ -66,7 +66,7 @@ test("every contract outcome comes back from a separate command-line process, on
   t.after(() => w.cleanup());
   const o = w.owner();
   await o.ready;
-  assert.match(o.stdout(), /^listening\nweb: http:\/\/127\.0\.0\.1:\d+\/\?secret=[0-9a-f]+\nready\n$/);
+  assert.match(o.stdout(), /^listening\nweb: http:\/\/127\.0\.0\.1:\d+\/\?secret=[0-9a-f]+\nknowledge base: \/.+\nready\n$/);
 
   const opened = await open(w);
   assert.equal(opened.code, 0, opened.stderr);

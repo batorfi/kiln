@@ -306,3 +306,5 @@ Known, and left:
 Found by it: for a concept that the team did not have yet, KILN said that "the earlier version stays in force". Repaired.
 
 **Known, and left** (older than r60): `kiln owner` does not know `--vault-path` and does not say so. A factory whose store does not lie as `kiln init` lays it uses KILN's own knowledge base. A trial wrote a page there that way; it was taken out again.
+
+**Repaired after r60**: the owner takes `--vault-path`, refuses an option it does not know, and says at its start which knowledge base it uses. The workshop's knowledge base still has no option of its own there.

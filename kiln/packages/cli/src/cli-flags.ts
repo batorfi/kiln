@@ -8,6 +8,8 @@ export function flags(args: string[]): Record<string, string> | { error: string 
   }
   return out;
 }
+/** The first option a command does not know. It has to be refused: passed over, a folder that a person named is not the one that is used. */
+export const unknown = (f: Record<string, string>, known: string[]): string | null => { const x = Object.keys(f).find((k) => !known.includes(k)); return x === undefined ? null : `--${x} is not an option of this command`; };
 export const need = (f: Record<string, string>, names: string[]): string | null => {
   const missing = names.filter((n) => f[n] === undefined);
   return missing.length ? `missing ${missing.map((n) => `--${n}`).join(", ")}` : null;

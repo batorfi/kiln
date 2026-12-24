@@ -16,7 +16,7 @@ import { makeNeedsApi } from "#server/needs.ts";
 import { teamNeeds } from "./concept-team-view.ts";
 import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
-import { flags, need } from "./cli-flags.ts";
+import { flags, need, unknown } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { makeRealRoadmapPort } from "./roadmap-port.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
@@ -24,7 +24,7 @@ import { describeStanding, standingOf } from "#scan/claims-changed.ts";
 import { makeRealLabelsPort } from "./labels-port.ts";
 import { makeRealCharterPort } from "./charter-port.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
-import { factoryHome } from "./factory-home.ts";
+import { factoryHome, vaultOf } from "./factory-home.ts";
 import { whenFree } from "./when-free.ts";
 import { makeWikiPort } from "./wiki-port.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
@@ -564,12 +564,14 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
  * URL (r19 T007), then `ready`. */
 export async function ownerCommand(args: string[]): Promise<number> {
   const f = flags(args);
-  if ("error" in f || need(f, ["store"])) return usage("error" in f ? f.error : need(f, ["store"])!);
+  if ("error" in f) return usage(f.error);
+  const wrong = need(f, ["store"]) ?? unknown(f, ["store", "config-dir", "host-dir", "factory-id", "vault-path"]);
+  if (wrong) return usage(wrong);
   let owner;
   let real;
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
-  let secret = "";
+  let secret = "", knowledge = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
@@ -589,7 +591,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const teamConfig = readTeamConfig(real.configDir);
     const team = teamConfig ? makeRealTeamPort(join(hostDir, "team-space"), String(teamConfig.memberId)) : undefined;
     // r31 (BROWN-2): the product's code is the factory's own worktree; without one, the repository that `kiln.config/` is in. The registry that knows the worktree is beside the settings then, not in the host's folder.
-    const repo = home?.repo ?? dirname(real.configDir), vault = home?.vault ?? DEFAULT_FACTORY_VAULT_PATH, workshopVault = home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH;
+    const repo = home?.repo ?? dirname(real.configDir), vault = vaultOf(home, f["vault-path"], DEFAULT_FACTORY_VAULT_PATH), workshopVault = home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH;
+    knowledge = vault;
     const [treesIn, treeOf] = home ? [home.configDir, home.factoryId] : [hostDir, factoryId];
     if (home) await ensureVault(home.vault); // setup may have had nothing to read into it
     const baseline = makeRealBaselinePort(repo);
@@ -662,6 +665,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   });
   console.log("listening");
   console.log(`web: http://127.0.0.1:${web.port}/?secret=${secret}`);
+  console.log(`knowledge base: ${knowledge}`); // a page that is approved here is written there
   try {
     await owner.ready;
   } catch (e) {

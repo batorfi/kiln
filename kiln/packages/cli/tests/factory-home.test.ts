@@ -12,7 +12,7 @@ import { DEFAULT_FACTORY_VAULT_PATH } from "#knowledge/paths.ts";
 import { createFirstFactory, createKilnHome, type FirstFactory } from "#server/setup/registry.ts";
 import { gitIn, SHOP } from "../../explore/tests/support/world.ts";
 import { commitAll, put } from "../../scan/tests/support/repo.ts";
-import { codeOf, factoryHome } from "../src/factory-home.ts";
+import { codeOf, factoryHome, vaultOf } from "../src/factory-home.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { kiln, startKilnOwner } from "./support/kiln.ts";
 
@@ -78,4 +78,23 @@ test("a factory without its own copy of the code is not started on another folde
   assert.match(r.stderr, /own copy of the product's code is gone/);
   assert.doesNotMatch(r.stdout, /listening/);
   assert.notEqual(factory.wikiPath, DEFAULT_FACTORY_VAULT_PATH);
+}));
+
+test("the owner writes where it was told to, says where that is, and refuses an option it does not know or a second knowledge base", () => made(async ({ root, config, host, factory }) => {
+  const other = join(root, "elsewhere"), vault = join(root, "my-wiki"), o = startKilnOwner(join(other, "store"), {}, 40_000, config, ["--host-dir", host, "--vault-path", vault]);
+  try {
+    await o.ready;
+    assert.ok(o.stdout().includes(`knowledge base: ${vault}\n`), o.stdout());
+    const client = await connect(channelSocketPath(join(other, "store")));
+    try { const about = await client.bench.about(); assert.ok(!("refused" in about)); assert.equal(about.vaults.factory, vault); } finally { client.close(); }
+  } finally { o.kill("SIGTERM"); await o.exited; }
+  const typo = await kiln(["owner", "--store", join(other, "store"), "--vault", vault]);
+  assert.equal(typo.code, 2);
+  assert.match(typo.stderr, /--vault is not an option of this command/);
+  const two = await kiln(["owner", "--store", factory.storePath, "--host-dir", host, "--vault-path", vault]);
+  assert.equal(two.code, 1);
+  assert.match(two.stderr, /knowledge base is .*wiki, and --vault-path names/);
+  const home = factoryHome(factory.storePath)!;
+  assert.equal(vaultOf(home, home.vault, "/x"), home.vault);
+  assert.equal(vaultOf(undefined, undefined, "/x"), "/x");
 }));
