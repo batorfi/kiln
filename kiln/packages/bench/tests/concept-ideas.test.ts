@@ -73,3 +73,14 @@ test("adding, changing and removing a block leaves every other line as it was", 
   assert.match(changeBlock(first.markdown, "i2", "Capture never waits."), /\n- Capture never waits\. \^i2\n/);
   assert.deepEqual(parseBlocks(addBlock("# T\n", "Why it is needed", "Because.", "paragraph", "i1")).blocks.map((b) => [b.section, b.id]), [["Why it is needed", "i1"]]);
 });
+
+test("r60: a picture keeps its number and origin when its source is edited by hand, and an arrow of another kind is an edit", () => {
+  const PIC = '```mermaid\nflowchart LR\n  a["Capture"] --> b["Sync"]\n```\n**Picture:** Captured first, then synchronised.';
+  const one = reconcile(`# T\n\n${PIC}\n`, [], 0, "ana"), before = one.ideas.map(suggested);
+  assert.deepEqual(one.ideas.map((i) => [i.id, i.text]), [["i1", PIC]]);
+  assert.deepEqual(reconcile(one.markdown, one.ideas, 1, "ben"), one);
+  const two = reconcile(one.markdown.replace("-->", "-.->"), before, 1, "ben");
+  assert.deepEqual([two.ideas[0].id, two.ideas[0].origins[0].kind, two.ideas[0].wording.changedBy], ["i1", "suggested", "ben"]);
+  const mute = reconcile("# T\n\n```mermaid\nflowchart LR\n  a --> b\n```\n", [], 0, "ana");
+  assert.deepEqual(reconcile(mute.markdown, mute.ideas, mute.lastIdea, "ana"), mute, "without a sentence it stays one idea, however often the draft is read");
+});
