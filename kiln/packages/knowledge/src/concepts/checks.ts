@@ -30,6 +30,9 @@ export interface CheckInput {
   nameTaken?: string;
 }
 
+/** Control characters, marks of no width, changes of direction, and tags that only a machine reads. Joiners stay: some scripts and emoji need them. */
+const UNSEEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]/u;
+const around = (line: string): string => { const at = line.search(UNSEEN); return line.slice(Math.max(0, at - 25), at + 25).replace(new RegExp(UNSEEN, "gu"), "·").trim(); };
 const PLACEHOLDER = /\b(?:TODO|TBD|FIXME|XXX)\b|\blorem ipsum\b|\[(?:insert|your|add|describe|fill)[^\]]*\](?!\()|<(?:insert|your|add|describe|fill)[^>]*>|\?\?\?/i;
 const LONG = 45; // words in one sentence
 const KNOWN = new Set(["OK", "ID", "PDF", "URL", "USA", "EU", "UK", "UN", "TV", "PC", "AM", "PM", "MUST", "NOT", "PRD"]);
@@ -101,6 +104,8 @@ export function checkConcept(c: CheckInput): Finding[] {
   for (const name of emptySections(c.markdown)) stop("empty-section", `the section "${name}" is empty: write it, or take the heading away`);
   for (const b of p.blocks) if (PLACEHOLDER.test(b.text)) stop("placeholder", `text that was to be filled in: "${shorten(b.text)}"`);
   if (PLACEHOLDER.test(p.title)) stop("placeholder", `the title is not filled in: "${shorten(p.title)}"`);
+  const unseen = c.markdown.split("\n").flatMap((l, i) => (UNSEEN.test(l) ? [i + 1] : []));
+  if (unseen.length > 0) stop("unseen", `there are characters that nobody can see, or that turn the direction of the text, in line ${unseen.slice(0, 5).join(", ")}${unseen.length > 5 ? " and more" : ""}: "${around(c.markdown.split("\n")[unseen[0] - 1])}". Write it again without them`); // r60 (T077): a person approves what they read
   if (c.nameTaken) stop("name-taken", `the name "${linkName(c.conceptId)}" is already used by ${c.nameTaken}: a link could mean either`);
 
   // links

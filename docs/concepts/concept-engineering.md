@@ -1,8 +1,8 @@
 > Status: concept — **on the roadmap** (2026-12-22, human@batorfi): rows **r59** and **r60** in `kiln-v1` (PRD §6.25,
 > M20). The seven decisions below are taken. **r59 is built**: the concept set, the conversation, research, the PRD and the
-> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **The first of three stages of r60 is
-> built** too: concepts while features are made, the concept of existing code, and differences after a merge. What exactly,
-> and its limits: §11.4. The Concepts screen, visuals and teams are still to come. What is open is in §21.
+> link to the roadmap, on the command line (`specs/039-concept-engineering-part-1/`). **Two of three stages of r60 are
+> built** too: concepts while features are made, the concept of existing code, and differences after a merge (§11.4); the
+> Concepts screen (§13) and pictures as text. Teams and the second opinion are still to come. What is open is in §21.
 > Type: concept
 >
 > Scope note: this doc describes **Concept Engineering** — how engineers and KILN's strongest reasoning model develop the
@@ -408,7 +408,18 @@ A **Concepts** screen in the front door, beside Roadmap and Knowledge:
 The command line offers the same through `kiln concept`. Concept Engineering does not interrupt: a finished research step or
 a drift finding is *worth knowing*, and only an approval someone asked for appears as *waiting on you*.
 
-The screen is new, so it needs an amendment to KILN's own experience charter before it is built.
+The screen is built (r60, stage 2; experience charter 0.4.0). Open KILN from the address that `kiln owner` prints, then
+**Concepts**. What to know about it:
+
+- **The draft is one file.** The page, the terminal and an editor of your own change the same one. When it has changed since
+  you looked, the page saves nothing and shows both texts.
+- **A picture is text**: a source and a sentence that says the same. KILN reads and draws it itself; a source is never run,
+  and one that cannot be drawn is told with its line. The Markdown stays readable in any editor. Four kinds: how it fits
+  together, what happens in which order, a mock-up (always marked *illustrative*, never an approved design) and an overview.
+- **What the terminal keeps for itself**: `kiln concept setup`, which decides what may leave the machine, and `talk`.
+- **Only a draft that somebody shared is *waiting on you*.** A private draft, a suggestion, an open question and a
+  difference are not.
+- Text that nobody can see, such as marks of no width, stops an approval: a person approves what they read.
 
 ## 14. Events and the record
 

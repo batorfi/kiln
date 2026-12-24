@@ -164,8 +164,8 @@ The row has three stages, each with its own pull request. Stage 1 is worked out 
 ## Phase 10: Proof and pull request of stage 2
 
 - [ ] T076 All of story 4 in the browser with a real model, once with the keyboard alone; compare with `kiln concept list` (SC-008).
-- [ ] T077 Security review of stage 2: routes, who acts, private drafts, pictures.
-- [ ] T078 [P] Documents: `docs/concepts/concept-engineering.md` and the front door's page.
+- [X] T077 Security review of stage 2: routes, who acts, private drafts, pictures.
+- [X] T078 [P] Documents: `docs/concepts/concept-engineering.md` and the front door's page.
 - [ ] T079 Whole suite compared by name with T001; `npm run check`.
 - [ ] T080 **Needs the user's yes**: push and open the pull request of stage 2.
 

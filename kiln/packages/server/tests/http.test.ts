@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { LOOPBACK_HOST, startWebServer, type WebServer } from "#server/http.ts";
+import { LOOPBACK_HOST, readJsonBody, startWebServer, type WebServer } from "#server/http.ts";
 
 /** `fetch` forbids overriding `Host`/`Origin` (Fetch spec's "forbidden request-header" list) — real HTTP
  * requests that actually carry an attacker-chosen Host need `node:http`'s own `request()` instead. */
@@ -74,4 +74,17 @@ test("addRoute can register a route after the server already started", () =>
     const ok = await fetch(`${base}/late?secret=${SECRET}`);
     assert.equal(ok.status, 200);
     assert.equal(await ok.text(), "late-ok");
+  }));
+
+test("r60 T077: a letter that arrives in two chunks is still that letter", () =>
+  withServer({}, async (server) => {
+    let got: unknown;
+    server.addRoute({ path: "/said", method: "POST", handle: async (req, res) => { got = await readJsonBody(req); res.writeHead(200).end("ok"); } });
+    const body = Buffer.from(JSON.stringify({ text: "őrzött jegyzet" })), cut = body.indexOf("ő") + 1;
+    await new Promise<void>((resolve, reject) => {
+      const req = request({ host: LOOPBACK_HOST, port: server.port, path: "/said", method: "POST", headers: { "x-kiln-secret": SECRET, "content-length": String(body.length) } }, (res) => { res.resume(); res.on("end", resolve); });
+      req.on("error", reject);
+      req.setNoDelay(true); req.write(body.subarray(0, cut)); setTimeout(() => req.end(body.subarray(cut)), 60);
+    });
+    assert.deepEqual(got, { text: "őrzött jegyzet" });
   }));
