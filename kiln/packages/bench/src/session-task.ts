@@ -18,6 +18,9 @@ import type { BenchStore, Session, SessionKind, StopCode } from "./store.ts";
 /** Named steps a test can hold or end the process at — between the private write and the factory's commit, and after it. */
 export const BENCH_KILL_POINTS = ["bench.reply-received", "bench.round-saved", "bench.round-committed", "bench.finished-privately"] as const;
 
+/** r35: the most tokens of one reply, thinking included, for every session that names no limit of its own. Without one the provider holds back the price of the longest reply the model could give, and a small credit is refused. */
+export const LONGEST_REPLY = 16_000;
+
 /** What a session runs with, worked out afresh from the private store each round. */
 export interface SessionRun {
   role: string;
@@ -28,7 +31,7 @@ export interface SessionRun {
   waitedFor?: boolean;
   /** A small question with its material in it: a local model answers without thinking first. */
   unthinking?: boolean;
-  /** r56: at most so many tokens in one reply, from a model beyond this machine. */
+  /** r56: at most so many tokens in one reply, from a model beyond this machine. `LONGEST_REPLY` when a session names none. */
   longestReply?: number;
   /** The conversation as the model should see it — older results shortened to fit its context. The full text stays in the private store. */
   shorten?(checkpoint: UnitCheckpoint): UnitCheckpoint;
@@ -145,7 +148,7 @@ export function createBench(deps: BenchDeps): BenchModule {
                 const turn = await sv.workers!.runTurn({
                   unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
                   workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.longestReply ? { longestReply: use.longestReply } : {}), factoryId: sv.factoryId,
+                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, factoryId: sv.factoryId,
                   onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
                 });
                 if (signal.aborted) throw new Error("aborted");

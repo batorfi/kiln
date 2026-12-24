@@ -1,6 +1,6 @@
 // r34 T012/T013 (research.md R2, R3; FR-010, FR-036): private sessions as durable tasks — what the factory learns, what a kill costs, and who gets the lane.
 import { test } from "node:test";
-import { codeOf } from "#bench/session-task.ts";
+import { codeOf, LONGEST_REPLY } from "#bench/session-task.ts";
 import assert from "node:assert/strict";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -49,6 +49,15 @@ test("a session runs to its answer; the model sees the question; the factory's s
   for (const phrase of [Q, A, T]) {
     assert.deepEqual(filesContaining(phrase, [bed.storeDir]), []);
     assert.ok(filesContaining(phrase, [bed.home]).length > 0, "and the search would have found it");
+  }
+}));
+
+// r56 found it with questions: without a limit the provider holds back the price of the longest reply there could be
+test("every private session names its longest reply, and one that names its own keeps it", () => withBed(async (bed) => {
+  for (const [own, sent] of [[undefined, LONGEST_REPLY], [900, 900]] as const) {
+    const s = session(bed), seen: TurnInput[] = [];
+    const { f } = await bed.open({ script: script(1, seen), deps: { handlers: { ask: { prepare: (x) => ({ role: "notebook-keeper", model: "m", brief: x.question!, ...(own ? { longestReply: own } : {}) }), finish: () => {} } } } });
+    await f.bench.start(s.id); await s.ended(); assert.deepEqual(seen.map((i) => i.longestReply), [sent, sent]); await f.close();
   }
 }));
 
