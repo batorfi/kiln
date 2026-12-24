@@ -104,8 +104,10 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
 }
 
 /** A page is prose: "Password: people choose their own" is a sentence about one. */
-export function secretIn(text: string): string | null {
-  for (const line of withoutIds(text).split("\n")) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return m.pattern; }
+export const secretIn = (text: string): string | null => secretAt(text)?.pattern ?? null;
+/** And in which line, counted from 1. */
+export function secretAt(text: string): { pattern: string; line: number } | null {
+  for (const [i, line] of withoutIds(text).split("\n").entries()) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return { pattern: m.pattern, line: i + 1 }; }
   return null;
 }
 function mayChange(record: ConceptRecord | undefined, who: Person, what: string): void {

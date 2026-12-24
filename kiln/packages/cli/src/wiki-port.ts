@@ -3,20 +3,21 @@
 // (checks/boundaries.json T002), unlike `durable` itself, which cannot reach `knowledge` directly. Injected
 // into `openFactory({ wiki: realWikiPort })` wherever `kiln owner` actually starts, exactly like
 // `roadmap-port.ts`'s own `realRoadmapPort`.
-import { dirname } from "node:path";
 import type { WikiApi } from "#durable/factory.ts";
-import { standingAt } from "./labels-port.ts";
 import { readConfig } from "#record/config/read.ts";
 import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
-import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runQuery, runRevert, setMaturity } from "#knowledge/operations.ts";
+import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
+import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
+import { isMarkedRestricted } from "#record/config/restricted.ts";
+import { documentFault } from "#knowledge/document.ts";
 import { ORIGINS, type Origin } from "#record/config/page-labels.ts";
 import { notePromoted } from "#bench/events.ts";
 import { commitWorkshopUpdated } from "#knowledge/store.ts";
 
 /** r34 (FR-064): how soon a page is due a fresh look, as the workshop's policy has it now. A configuration that cannot be read is another check's finding: the defaults apply. */
-function reviewAges(configDir: string): { exploratory: number; validated: number } | undefined {
+export function reviewAges(configDir: string): { exploratory: number; validated: number } | undefined {
   try {
     return researchPolicy(readConfig(configDir)).reviewAfterDays;
   } catch {
@@ -32,24 +33,22 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     const stamp = promotion && {
       labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/takeaways-${promotion.id}.md`,
     };
-    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest") }); // the role was checked by name; the record needs an actor
+    // r56 (FR-063): what a person gives by name, from whichever surface. A promotion was looked at when it was confirmed
+    const fault = promotion ? null : documentFault(sourceSlug, sourceContent);
+    if (fault) return { refused: "invalid-move", detail: fault.detail };
+    const result = await runIngest(f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, promotion ? actorFor(by) : by, stamp ?? { labels: routeLabels("ingest"), document: true, ...(isMarkedRestricted(sourceContent) ? { restricted: true } : {}) }, vault); // the role was checked by name; the record needs an actor
     if (promotion && !("refused" in result)) await notePromoted(f.commands, promotion, vault, result.pagesWritten, by);
     // r24 (data-model.md §7): a workshop-vault ingest ALSO commits `wiki.workshop-updated` — the SAME single
     // event every workshop-vault op reports itself by, never a second, parallel "ingest completed" shape.
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, result.unit, result.pagesWritten, result.commit, promotion ? actorFor(by) : by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },
-  query: async (f, vaultPath, model, question, featureId, fileAs, by) => {
-    const r = await runQuery(f, vaultPath, model, question, featureId, fileAs, by);
-    // r60 (FR-024, FR-025): an answer that rests on a concept says which kind of page it is
-    const cited = "citedPages" in r && Array.isArray(r.citedPages) ? await Promise.all(r.citedPages.map(async (p) => [p, await standingAt(vaultPath, p, repoPath ?? dirname(f.configDir))] as const)) : [], standing = cited.filter(([, s]) => s !== "");
-    return { ...r, ...(standing.length > 0 ? { standing: Object.fromEntries(standing) } : {}) } as unknown as import("#durable/types.ts").JSON;
-  },
-  lint: (f, vaultPath, model, by) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath) as unknown as Promise<import("#durable/types.ts").JSON>,
+  file: async (f, vaultPath, answer, by, vault) => (await fileAnswer(f, vaultPath, vault, answer, by)) as unknown as import("#durable/types.ts").JSON,
+  lint: (f, vaultPath, model, by, vault, storeDir) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault, storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
-  revert: async (f, vaultPath, ingestUnit, by, vault) => {
-    const result = await runRevert(f, vaultPath, ingestUnit, by);
+  revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {
+    const result = await runRevert(f, vaultPath, ingestUnit, by, digest);
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, ingestUnit, [], result.commit, by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },

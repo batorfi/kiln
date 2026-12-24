@@ -22,6 +22,20 @@ async function git(vaultPath: string, args: string[]): Promise<string> {
   }
 }
 
+/** r56: git with a given input or index, and its exit code as an answer: a comparison and a merge say something by it. */
+export const gitWith = (cwd: string, args: string[], o: { env?: Record<string, string>; input?: string } = {}): Promise<{ code: number; out: string; err: string }> => new Promise((done) => {
+  const child = execFile("git", args, { cwd, env: { ...process.env, ...o.env }, maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : 128) : 0, out, err }));
+  child.stdin?.end(o.input ?? "");
+});
+
+/** r56: one change to a knowledge base after another in this process. Since the browser starts work beside the terminal's, two could otherwise meet at git's own lock, and one would fail. */
+const turns = new Map<string, Promise<unknown>>();
+export function inTurn<T>(vaultPath: string, run: () => Promise<T>): Promise<T> {
+  const mine = (turns.get(vaultPath) ?? Promise.resolve()).then(run, run);
+  turns.set(vaultPath, mine.catch(() => {}));
+  return mine;
+}
+
 const AGENTS_TEMPLATE = `# The factory wiki's schema
 
 A page cites every claim back to a \`raw/\` source or another page, via a \`[[wikilink]]\`. Front-matter uses only
@@ -117,28 +131,32 @@ export async function listVaultFiles(vaultPath: string): Promise<{ raw: string[]
  * already exists, this is a no-op that returns that commit's hash instead of creating a second one. */
 export async function commitUnitWork(vaultPath: string, unitId: string, paths: string[], summary: string, o: { evenIfSame?: boolean } = {}): Promise<string | null> {
   if (paths.length === 0) return null;
-  const existing = await findCommitForUnit(vaultPath, unitId);
-  if (existing) return existing;
-  await git(vaultPath, ["add", ...paths]);
-  await git(vaultPath, ["commit", "-q", ...(o.evenIfSame ? ["--allow-empty"] : []), "-m", `${summary}\n\nkiln-unit: ${unitId}`]);
-  return (await findCommitForUnit(vaultPath, unitId)) ?? null;
+  return inTurn(vaultPath, async () => {
+    const existing = await findCommitForUnit(vaultPath, unitId);
+    if (existing) return existing;
+    await git(vaultPath, ["add", "--", ...paths]);
+    // r56: `--only`, or what a person had staged for a commit of their own would go with it
+    const known = (await Promise.all(paths.map(async (p) => [p, (await git(vaultPath, ["ls-files", "--", p])) !== "" || (await git(vaultPath, ["ls-tree", "HEAD", "--", p])) !== ""] as const))).filter(([, k]) => k || !o.evenIfSame).map(([p]) => p); // a folder with nothing in it yet is no path to git
+    await git(vaultPath, ["commit", "-q", ...(o.evenIfSame ? ["--allow-empty"] : []), "-m", `${summary}\n\nkiln-unit: ${unitId}`, "--only", ...(known.length > 0 ? ["--", ...known] : [])]);
+    return (await findCommitForUnit(vaultPath, unitId)) ?? null;
+  });
 }
 
 /** The idempotency check research.md R4 describes: a hit means a prior finalize already landed this unit's
  * commit (e.g. after a crash and resume) — the caller skips re-committing and only retries the event side,
  * which `f.commands.run`'s own key-based idempotency already covers. */
 export async function findCommitForUnit(vaultPath: string, unitId: string): Promise<string | null> {
+  unitId = unitId.replace(/[.*[^$\\]/g, "\\$&"); // r56: it is looked for as it is written
   const out = await git(vaultPath, ["log", "--all", `--grep=kiln-unit: ${unitId}$`, "--format=%H"]).catch(() => "");
   const hash = out.trim().split("\n")[0];
   return hash && hash.length > 0 ? hash : null;
 }
 
-/** contracts/ingest.md "Revert": one more ordinary commit, never a rewrite of history (Principle VII, applied
- * to the vault's own log). */
-export async function revertCommit(vaultPath: string, commit: string): Promise<string> {
-  await git(vaultPath, ["revert", "--no-edit", commit]);
-  const out = await git(vaultPath, ["rev-parse", "HEAD"]);
-  return out.trim();
+/** r56 (FR-067, FR-068): one page a person wrote, committed under their name and nothing else with it. Without KILN's own mark, so that it is recorded as any edit in an ordinary editor is, also after a kill. */
+export async function commitPersonsPage(vaultPath: string, path: string, person: string, summary: string): Promise<string> {
+  await git(vaultPath, ["add", "--", path]);
+  await git(vaultPath, ["commit", "-q", `--author=${person.replace(/^human@/, "")} <${person}>`, "-m", summary, "--only", "--", path]);
+  return (await git(vaultPath, ["log", "-1", "--format=%H", "--", path])).trim();
 }
 
 /** r34: the files one commit changed. */

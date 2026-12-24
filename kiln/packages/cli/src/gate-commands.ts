@@ -27,7 +27,8 @@ import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { factoryHome, vaultOf } from "./factory-home.ts";
 import { whenFree } from "./when-free.ts";
 import { reviewPort } from "./review-port.ts";
-import { makeWikiPort } from "./wiki-port.ts";
+import { makeWikiPort, reviewAges } from "./wiki-port.ts";
+import { listFindings } from "#knowledge/operations.ts";
 import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
 import { makeRealBaselinePort } from "./baseline-port.ts";
@@ -35,6 +36,7 @@ import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealBench, type RealBench } from "./bench-port.ts";
 import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
+import { knowledgeRoutes } from "./knowledge-routes.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
@@ -76,7 +78,7 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
     .map((entry) => {
       const contents = readFileSync(join(dirPath, entry.name), "utf8");
       const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = entry.name === "s21-concepts.html" ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
+      const policy = ["s21-concepts.html", "s8-knowledge.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
       return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
     });
 }
@@ -126,7 +128,7 @@ async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch):
   return { status: 200, body: { applied: result.applied } };
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, knowledge: Route[]): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -557,7 +559,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...staticFileRoutes()], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...knowledge, ...staticFileRoutes()], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -571,6 +573,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let real;
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
+  let known: ReturnType<typeof knowledgeRoutes> | undefined;
   let secret = "", knowledge = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
@@ -606,7 +609,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -614,7 +617,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir);
+    known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, known.routes);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
@@ -676,6 +680,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     real?.close();
     return 1;
   }
+  void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
   bench?.startTending(); // r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
   await stopped;

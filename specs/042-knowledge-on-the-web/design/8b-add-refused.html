@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: When a document is not taken as it is</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="knowledge.css"></head>
+<body><div class="app"><main class="content" data-nav="Knowledge">
+<div class="page-header"><div><p class="breadcrumb"><a href="8-add.html">Add knowledge</a></p><h1>When a document is not taken as it is</h1></div><div class="row"></div></div>
+
+<div class="states">
+<div><p class="state-name">It seems to hold a secret</p><section class="card" aria-label="-se"><div class="standing standing--danger"><p><strong>Line 14 looks like a password. Nothing was stored or sent.</strong></p><p>Take it out and add the text again. If it was a real one, change it where it is used.</p></div><div class="row"><button class="button button--primary" type="button">Back to the text</button></div></section></div>
+<div><p class="state-name">Restricted, and the model runs elsewhere</p><section class="card" aria-label="-re"><div class="standing standing--quiet"><p><strong>KILN will not send this.</strong> It is marked restricted, and gemini-4-neon runs at OpenRouter.</p></div><p>You can keep your text as a page, word for word. No model reads it.</p><div class="row"><button class="button button--primary" type="button">Write it as a page</button><button class="button button--quiet" type="button">Back</button></div></section></div>
+<div><p class="state-name">Not a text file</p><section class="card" aria-label="-pd"><p><strong>KILN cannot read schema.pdf.</strong> Markdown and plain text work. Copy the text out of the PDF and paste it.</p><div class="row"><button class="button button--secondary" type="button">Choose another file</button></div></section></div>
+<div><p class="state-name">Too large</p><section class="card" aria-label="-la"><p><strong>dump.sql is 38 MB.</strong> The limit is 1 MB. Pages come out better from a description of the tables than from a dump.</p><div class="row"><button class="button button--secondary" type="button">Choose another file</button></div></section></div>
+<div><p class="state-name">Added before</p><section class="card" aria-label="-du"><p><strong>“invoice-partitions” was added on 3 December.</strong> A source is never read twice. Give this one another name, or correct the pages.</p><div class="row"><a class="button button--secondary" href="9-work.html">See its pages</a><button class="button button--quiet" type="button">Change the name</button></div></section></div>
+<div><p class="state-name">You may not add here</p><section class="card" aria-label="-ri"><p><strong>Curators add to this factory’s knowledge:</strong> Priya and Marek. Everyone can add to the workshop’s.</p><div class="row"><button class="button button--secondary" type="button">Add it to the workshop</button></div></section></div>
+</div>
+</main></div><script src="frame.js"></script></body></html>

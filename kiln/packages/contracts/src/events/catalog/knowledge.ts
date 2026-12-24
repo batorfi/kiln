@@ -11,15 +11,17 @@
 // (`wiki.learning-recorded`), and a workshop-vault op (`wiki.workshop-updated`, mirroring `wiki.ingest-
 // completed` again, tagged `vault: "workshop"`). None of these needed a new `contentPair` — every new field is
 // either an id, a commit hash, or a list of paths, never free text.
-import { arrayOf, contentPair, entry, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
+import { arrayOf, contentPair, entry, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
-  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty }, ["unit", "source"])),
+  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document") }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
+  entry("wiki.lint-started", obj({ unit: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), commit: strOrNull }, ["unit", "scope"])), // r56: so that a check that was interrupted is found again, and seen
+  entry("wiki.lint-completed", obj({ unit: nonEmpty, findings: int }, ["unit", "findings"])),
   entry("wiki.ingest-completed", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull }, ["unit", "pagesWritten"])),
   entry("wiki.page-edited", obj({ page: nonEmpty, by: nonEmpty, commit: nonEmpty }, ["page", "by", "commit"])),
   entry("wiki.reverted", obj({ ingest: nonEmpty, commit: nonEmpty }, ["ingest", "commit"])),
-  entry("wiki.query-answered", obj({ unit: nonEmpty, question: nonEmpty, ...contentPair("answer"), citedPages: arrayOf(str), featureId: strOrNull }, ["unit", "question", "answerRef", "answerDigest", "citedPages"])),
-  entry("wiki.answer-filed", obj({ unit: nonEmpty, page: nonEmpty, commit: nonEmpty }, ["unit", "page", "commit"])),
+  entry("wiki.query-answered", obj({ unit: nonEmpty, question: nonEmpty, ...contentPair("answer"), citedPages: arrayOf(str), featureId: strOrNull }, ["unit", "question", "answerRef", "answerDigest", "citedPages"]), false), // r56 (FR-025): no longer written, because a question is its author's alone; what was recorded before is still read
+  entry("wiki.answer-filed", obj({ unit: nonEmpty, page: nonEmpty, commit: nonEmpty, feature: nonEmpty, by: nonEmpty, digest: nonEmpty, scope: oneOfStr("factory", "workshop") }, ["unit", "page", "commit"])),
   entry("wiki.lint-finding", obj({ findingId: nonEmpty, page: strOrNull, ...contentPair("text") }, ["findingId", "textRef", "textDigest"])),
   entry("wiki.finding-resolved", obj({ findingId: nonEmpty, resolvedBy: nonEmpty }, ["findingId", "resolvedBy"])),
   entry("wiki.schema-changed", obj({ commit: nonEmpty }, ["commit"])),

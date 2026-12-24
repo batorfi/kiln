@@ -1,0 +1,45 @@
+{
+ "$id": "kiln:event:wiki.lint-started/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  },
+  "unit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "where": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "unit",
+  "scope"
+ ],
+ "title": "wiki.lint-started (version 1)",
+ "type": "object"
+}

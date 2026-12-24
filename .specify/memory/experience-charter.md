@@ -1,7 +1,7 @@
 ---
 charter: experience
 product: KILN
-version: 0.5.0
+version: 0.6.0
 status: approved
 approved_by: human@batorfi
 approved: 2026-12-24T00:00:00Z
@@ -10,7 +10,7 @@ brief: docs/concepts/user-experience.md
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12).
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12). **Amended 2026-12-24** (version 0.6.0, approved by human@batorfi with the designs of r56): S8 Knowledge gets everything that `kiln wiki` does, and writing a page, in four tabs; regions R6 to R8 and steps J10.5 to J10.7 are new.
 
 ## Users and situations
 
@@ -44,7 +44,7 @@ KILN's own charter, written to the structure in `docs/concepts/experience-charte
 - J7 **First run** — build: J7.1 check the machine → J7.2 choose models → J7.3 choose workshop and storage → J7.4 set up the first factory (constitution, charter, design system) → J7.5 first roadmap → J7.6 see a whole demo feature first. Screen: S11.
 - J8 **Work with a team** — build: J8.1 see who builds what and claims → J8.2 decide or sign a team roadmap change → J8.3 answer a request → J8.4 see overlap in my brief. Screens: S10, S6.
 - J9 **Control where models run and spend** — build: J9.1 see what may leave → J9.2 map roles to models → J9.3 see budgets and stops → J9.4 review configuration changes. Screen: S9.
-- J10 **Ask the knowledge** — build: J10.1 find a page → J10.2 read with citations → J10.3 ask and file an answer → J10.4 resolve stale findings. Screen: S8.
+- J10 **Ask the knowledge** — build: J10.1 find a page → J10.2 read with citations → J10.3 ask and file an answer → J10.4 resolve stale findings → J10.5 give KILN a document, see which pages came of it, and take it back → J10.6 write or correct a page → J10.7 look after the knowledge: check it, say what a page was compared with, propose a learning. Screens: S8, S19.
 - J13 **Feed an idea** — build: J13.1 drop anything into the Feed → J13.2 see KILN's drafted destinations → J13.3 choose where it goes (or keep it as a note) → J13.4 see it used, with its trail. Screen: S19. Concept: `docs/concepts/the-feed.md`.
 - J14 **Work out a concept** — build: J14.1 see the whole set, what is approved and what is open → J14.2 talk with the concept-maker beside my draft → J14.3 accept, change or drop what it suggests, words and pictures → J14.4 read what the checks found and approve → J14.5 follow an idea to its requirement, row, feature and code, and back → J14.6 settle a difference between a concept and the product → J14.7 share the set with my team, sign what others propose, and see who is still asked. Screen: S21.
 - J11 **Work from the terminal** — status: deferred to the CLI charter section below; same words and the same ten-part brief in text.
@@ -78,8 +78,8 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S7 Roadmap — shape the roadmap with the planner and decide at the Roadmap gate · serves: J3.1 · J3.2 · J3.3 · J3.4 · J3.5 · J8.2
   regions: R1 Page header · R2 Your inputs · R3 The planner asks · R4 The roadmap, shaped together · R5 Journey coverage · R6 Flow per feature · R7 How the factory runs · R8 Moves
   wireframe: wireframes/s7-roadmap.svg
-- S8 Knowledge — find, read and ask the factory's knowledge, with citations and honest flags · serves: J10.1 · J10.2 · J10.3 · J10.4
-  regions: R1 Page header and ask · R2 Pages · R3 Page · R4 Answer · R5 Findings
+- S8 Knowledge — find, read, ask, add to and look after the factory's knowledge, with citations and honest flags; four tabs: Pages, Questions, Added, Upkeep; what is written here is recorded under the person's name, decides nothing and moves no gate · serves: J10.1 · J10.2 · J10.3 · J10.4 · J10.5 · J10.6 · J10.7 · designs in `specs/042-knowledge-on-the-web/design/` (version 0.6.0)
+  regions: R1 Page header and ask · R2 Pages · R3 Page · R4 Answer · R5 Findings · R6 Added · R7 Write · R8 Upkeep
   wireframe: wireframes/s8-knowledge.svg
 - S9 Models & policy — where models run, what may leave the machine, and what may be spent — and that it is enforced · serves: J9.1 · J9.2 · J9.3 · J9.4
   regions: R1 Page header · R2 Where things run · R3 Roles and models · R4 Budgets and spend · R5 Model catalog and checks · R6 Changes
@@ -90,7 +90,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S11 First run — setup in the browser, step by step, from the machine to the first Roadmap gate · serves: J7.1 · J7.2 · J7.3 · J7.4 · J7.5 · J7.6
   regions: R1 Page header · R2 This step · R3 What KILN found · R4 What stays local · R5 Step bar · R6 See a whole feature first
   wireframe: wireframes/s11-first-run.svg
-- S19 Feed — everything the person fed KILN, with KILN's drafted destinations — the person decides · serves: J13.1 · J13.2 · J13.3 · J13.4
+- S19 Feed — everything the person fed KILN, with KILN's drafted destinations — the person decides · serves: J13.1 · J13.2 · J13.3 · J13.4 · J10.5
   regions: R1 Page header and Feed KILN · R2 Filters · R3 Fed items · R4 Rule of the Feed
   wireframe: wireframes/s19-feed.svg
 - S12 Agents — roles, prompts and models per role · serves: J9.2 · links: S9 · no wireframe: configuration list; follows pattern P1 (table + detail)

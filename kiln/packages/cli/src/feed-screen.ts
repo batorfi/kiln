@@ -21,6 +21,7 @@ export function feedScreenData(hostDir: string): unknown {
       const statusKind = item.state === "waiting" && !activeRouting ? "wait" : activeRouting ? "ok" : "neutral";
       const statusWord = item.state === "waiting" && !activeRouting ? "Waiting for you" : activeRouting ? `Routed · ${activeRouting.destination}` : item.state === "could-not-be-sorted" ? "Could not be sorted" : "Sorting soon";
       return {
+        id: item.id,
         icon: ICON_OF[item.kind] ?? "FILE",
         title: proposal?.gist ?? `${item.kind} item`,
         meta: metaOf(item),

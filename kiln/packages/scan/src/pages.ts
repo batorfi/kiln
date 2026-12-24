@@ -133,6 +133,8 @@ export interface DriftStatus {
   currentCommit: string;
   /** What changed, for a page that says how to tell. */
   why?: string;
+  /** r56: the page counts as drifted only because the old state cannot be read. Shown to a person as "unknown". */
+  unsure?: true;
 }
 
 /** What a module consists of at a commit: its files and their content ids. A file belongs to the innermost module it is in. */
@@ -149,16 +151,16 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
   const front = text === undefined ? null : /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   const asOfCommit = front && /^commit: (\S+)$/m.exec(front[1])?.[1];
   if (!front || !asOfCommit) return undefined;
-  const status = (why?: string): DriftStatus => ({ drifted: why !== undefined, asOfCommit, currentCommit, ...(why ? { why } : {}) });
+  const status = (why?: string, unsure = false): DriftStatus => ({ drifted: why !== undefined, asOfCommit, currentCommit, ...(why ? { why } : {}), ...(unsure ? { unsure: true as const } : {}) });
   if (asOfCommit === currentCommit) return status();
   const by = /^drift-by: (files|passages)$/m.exec(front[1])?.[1];
   if (repoPath === undefined || by === undefined) return { drifted: true, asOfCommit, currentCommit };
-  if (!/^[0-9a-f]{7,64}$/.test(asOfCommit)) return status("the commit it names cannot be one"); // r43 T053: anybody can write a page, and this goes to git and into a path
+  if (!/^[0-9a-f]{7,64}$/.test(asOfCommit)) return status("the commit it names cannot be one", true); // r43 T053: anybody can write a page, and this goes to git and into a path
   try {
     if (by === "passages") {
       let passages: (RegExpExecArray | null)[];
       try { passages = (JSON.parse(/^passages: (\[.*\])$/m.exec(front[1])?.[1] ?? "[]") as unknown[]).map((p) => /^(\S+) (\d+)-(\d+) ([\s\S]+)$/.exec(String(p))); } catch { passages = [null]; }
-      if (passages.includes(null)) return status("the passages it cites cannot be read");
+      if (passages.includes(null)) return status("the passages it cites cannot be read", true);
       return await withSource(repoPath, { commit: currentCommit, uncommitted: NOT_ASKED }, async (now) => {
         for (const [, digest, from, to, file] of passages as RegExpExecArray[]) if (!passageStands({ file, from: Number(from), to: Number(to), digest }, await now.text(file))) return status(`${file} no longer has the cited lines ${from}-${to}`);
         return status();
@@ -167,13 +169,13 @@ export async function checkPageDrift(vaultPath: string, relativePath: string, cu
     const fact = await readRawScanFact(vaultPath, asOfCommit, "structure");
     const { modules } = JSON.parse(fact ?? '{"modules":[]}') as StructureResult;
     const module = modules.find((m) => modulePagePath(moduleId(m)) === relativePath);
-    if (!module) return status("the scan it came from is not in this knowledge base");
+    if (!module) return status("the scan it came from is not in this knowledge base", true);
     const at = (commit: string): Promise<Map<string, string>> => withSource(repoPath, { commit, uncommitted: NOT_ASKED }, async (s) => membersOf(module, modules, s.files));
     const [before, now] = await Promise.all([at(asOfCommit), at(currentCommit)]);
     const changed = [...new Set([...before.keys(), ...now.keys()])].filter((p) => before.get(p) !== now.get(p));
     return status(changed.length === 0 ? undefined : `${changed.length} file(s) of the module changed, such as ${changed[0]}`);
   } catch (e) {
-    if (e instanceof GitFailure) return status(`the commit it was made from cannot be read: ${e.reason}`);
+    if (e instanceof GitFailure) return status(`the commit it was made from cannot be read: ${e.reason}`, true);
     throw e;
   }
 }

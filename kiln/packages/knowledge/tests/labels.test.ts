@@ -10,9 +10,10 @@ import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { LaneApi, WikiFindingDocData } from "#durable/types.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
+import { flagsIn } from "#knowledge/flags.ts";
 import { committedLabels, labelled, pagePaths, routeLabels, stampPages } from "#knowledge/labels.ts";
 import { checkReviewAges, lintMechanical } from "#knowledge/lint.ts";
-import { listFindings, resolveFinding, runIngest, runLint, runQuery, setMaturity } from "#knowledge/operations.ts";
+import { listFindings, resolveFinding, runIngest, runLint, setMaturity } from "#knowledge/operations.ts";
 import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 import { describePageLabels, readPageLabels, writePageLabels } from "#record/config/page-labels.ts";
 
@@ -81,16 +82,6 @@ test("digests: decided behind an approval, exploratory behind anything else; a l
   b.keeper.answer = { pagesWritten: ["l"], summary: "s" };
   await makeLearningConsumer(b.f, b.store, b.vault, () => "m").deliver([event("unit.failed", "unit:feat:1", "e9", {})], {} as never);
   assert.equal(await shown(b, "l"), "factory-produced · exploratory");
-}));
-
-test("a filed answer carries the origins of the pages it cites, and is exploratory", () => withBed(async (b) => {
-  await writeVaultFile(b.vault, "pages/a.md", writePageLabels("# A\n", { origins: ["research step", "human research"], maturity: "decided" }));
-  await commitUnitWork(b.vault, "u0", ["pages/a.md"], "a");
-  b.keeper.write = { "pages/ans.md": LIE };
-  b.keeper.answer = { answer: "yes", citedPages: ["a", "pages/missing.md"] };
-  const r = await runQuery(b.f, b.vault, "m", "q?", undefined, "ans", "human@test");
-  assert.ok(!("refused" in r));
-  assert.equal(await shown(b, "ans"), "factory-produced, human research, research step · exploratory");
 }));
 
 test("pages KILN writes whole; a claim that was never committed is not shown; a link out of the vault is not labelled", () => withBed(async (b) => {
@@ -171,4 +162,12 @@ test("review ages: exploratory before validated, never decided or unlabelled; th
   await runLint(b.f, b.vault, "m", "human@test");
   assert.deepEqual((await open()).map((x) => x.status).sort(), ["open", "open", "resolved"], "one finding for one state of a page; what a person resolved stays so");
   assert.equal(git(b.vault, {}, "rev-parse", "HEAD") + git(b.vault, {}, "status", "--porcelain"), before);
+}));
+
+test("a contradiction that an ingest found is one the flag knows, whatever words the model used (r56 FR-011)", () => withBed(async (b) => {
+  b.keeper.write = { "pages/months.md": "# Months\n\n36.\n" }; b.keeper.answer = { operation: "ingest", pagesWritten: ["pages/months.md"], summary: "s", contradictions: ["[[months]] says 36, [[partitions]] says 24"] };
+  const r = await runIngest(b.f, b.vault, b.store, "ollama:stand-in", "months", "36 months", undefined, "human@ana", { labels: routeLabels("ingest") });
+  assert.ok(!("refused" in r), JSON.stringify(r));
+  const findings = await listFindings(b.store); assert.equal(findings[0].text, "contradiction: [[months]] says 36, [[partitions]] says 24");
+  assert.ok((await flagsIn(b.vault, { code: null, findings }).of("pages/months.md")).some((f) => f.flag === "contradicted"));
 }));

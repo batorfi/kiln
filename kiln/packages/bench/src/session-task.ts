@@ -28,6 +28,8 @@ export interface SessionRun {
   waitedFor?: boolean;
   /** A small question with its material in it: a local model answers without thinking first. */
   unthinking?: boolean;
+  /** r56: at most so many tokens in one reply, from a model beyond this machine. */
+  longestReply?: number;
   /** The conversation as the model should see it — older results shortened to fit its context. The full text stays in the private store. */
   shorten?(checkpoint: UnitCheckpoint): UnitCheckpoint;
 }
@@ -143,7 +145,7 @@ export function createBench(deps: BenchDeps): BenchModule {
                 const turn = await sv.workers!.runTurn({
                   unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
                   workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), factoryId: sv.factoryId,
+                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.longestReply ? { longestReply: use.longestReply } : {}), factoryId: sv.factoryId,
                   onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
                 });
                 if (signal.aborted) throw new Error("aborted");

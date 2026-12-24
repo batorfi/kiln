@@ -180,8 +180,10 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
     .map((e) => {
       const d = e.data as { unit?: unknown; question?: unknown; citedPages?: unknown };
       const unit = String(d.unit ?? "");
-      return { unit, question: String(d.question ?? ""), citedPages: (d.citedPages ?? []) as JSON, filedPage: filed.get(unit)?.page ?? null };
+      return { unit, question: String(d.question ?? "") as string | null, citedPages: (d.citedPages ?? []) as JSON, filedPage: filed.get(unit)?.page ?? null };
     });
+  // r56 (R8): since then a question is its author's alone. What they filed for this feature is a page, and the page has the question
+  for (const e of all) { const d = e.data as { unit?: unknown; page?: unknown; feature?: unknown }; if (e.type === "wiki.answer-filed" && d.feature === feature) queries.push({ unit: String(d.unit ?? ""), question: null, citedPages: [], filedPage: String(d.page ?? "") }); }
 
   const digests = all.filter((e) => e.type === "wiki.digest-added" && String((e.data as { featureId?: unknown }).featureId ?? "") === feature);
   const pageSeenAt = new Map<string, number>();

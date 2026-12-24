@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { showRecord } from "#durable/record/tools.ts";
-import { NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE, EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { KEEPER_ROLE_TEMPLATE, NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE, WIKI_LINT_ROLE_TEMPLATE, EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
 import { until } from "../../bench/tests/support/factory.ts";
 import { json, kiln } from "./support/kiln.ts";
@@ -87,6 +87,8 @@ test("cancel, unknown research, no factory, and wrong use", () => world(async (w
 }));
 
 test("the role given to new factories is the one in this repository", () => {
+  assert.equal(KEEPER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/keeper.md", import.meta.url), "utf8"));
+  assert.equal(WIKI_LINT_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/wiki-lint.md", import.meta.url), "utf8"));
   assert.equal(NOTEBOOK_KEEPER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/notebook-keeper.md", import.meta.url), "utf8"));
   assert.equal(RESEARCHER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/researcher.md", import.meta.url), "utf8"));
   assert.equal(EXPLORER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/explorer.md", import.meta.url), "utf8"));

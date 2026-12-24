@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Add knowledge</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="knowledge.css"></head>
+<body><div class="app"><main class="content" data-nav="Knowledge">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-pages.html">Knowledge</a></p><h1>Add knowledge</h1></div><div class="row"></div></div>
+
+<div class="wide"><section class="card" aria-label="Document"><div class="field"><label for="t">What do you want KILN to know?</label><textarea id="t" rows="9">Invoice partitions
+
+The invoices table is partitioned by month on created_at. We keep 24 months online and detach older ones on the first Sunday of the month.
+
+Never add an index to the parent table while billing runs: it locks every partition.</textarea><small>Paste text, or <a href="#">choose a Markdown or text file</a> of up to 1 MB. You can also drop it here.</small></div>
+<div class="halves"><div class="field"><label for="nm">Name</label><input id="nm" type="text" value="invoice-partitions"></div><div class="field"><label for="fo">What matters most? <span class="side-note">optional</span></label><input id="fo" type="text" value="locking, retention"></div></div>
+<fieldset class="field"><legend class="field__name">Who is it for?</legend><label class="choice"><input type="radio" name="b" checked>This factory</label><label class="choice"><input type="radio" name="b">Every factory of the workshop</label></fieldset>
+<label class="choice"><input type="checkbox">Restricted<span>Contracts, customers, security. It stays on this machine and is never sent to a model elsewhere.</span></label></section>
+<div class="stack"><section class="card" aria-label="What happens"><p class="section-label">What happens</p><ul class="steps"><li><span>1</span><span>Your text is kept unchanged, as the source.</span></li><li><span>2</span><span>gemini-4-neon reads it with the pages it touches, and writes or updates pages.</span></li><li><span>3</span><span>You see every page it changed, and can take it all back.</span></li></ul><div class="standing standing--info"><p><strong>The text goes to gemini-4-neon at OpenRouter.</strong></p></div><div class="row"><button class="button button--primary" type="button">Add</button><a class="button button--quiet" href="1-pages.html">Cancel</a></div></section>
+<section class="card" aria-label="Know exactly what the page should say?"><p class="section-label">Know exactly what the page should say?</p><p>Then write it yourself. No model is asked.</p><a class="button button--secondary" href="10-edit.html">Write a page</a></section></div></div>
+</main></div><script src="frame.js"></script></body></html>

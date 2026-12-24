@@ -8,14 +8,15 @@
 // "store-error", never surfaced by `director/src/store.ts`'s own effects, which always return a value).
 import { appendEvent } from "#durable/record/append.ts";
 import { pairOf } from "#durable/record/refs.ts";
-import type { CommandApi, CommandOutcome } from "#durable/types.ts";
+import { Refuse } from "#durable/commands.ts";
+import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts";
 import type { Tx } from "#durable/store.ts";
-import type { WikiFindingDocData, WikiQueryDocData } from "#durable/types.ts";
+import type { FindingKind, WikiFindingDocData } from "#durable/types.ts";
 
-export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string): Promise<CommandOutcome<null>> {
+export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string, about: { scope?: "factory" | "workshop"; model?: string; where?: "local" | "private" | "remote"; kind?: "document" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
   return commands.run(key, "wiki.ingest-started", { unit, source }, async (tx: Tx) => {
-    await appendEvent(tx, { type: "wiki.ingest-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, source } });
+    await appendEvent(tx, { type: "wiki.ingest-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, source, ...about } });
     return null;
   });
 }
@@ -44,22 +45,11 @@ export async function commitReverted(commands: CommandApi, ingestUnit: string, c
   });
 }
 
-/** `answer` is written into `kiln.wiki-query` (keyed by `unit`) in the SAME commit, never inlined on the event
- * (CONTENT_KEYS/FR-006 — research.md R5's own reasoning, mirroring `kiln.roadmap-session`'s turn text). */
-export async function commitQueryAnswered(commands: CommandApi, unit: string, question: string, answer: string, citedPages: string[], featureId: string | null, by: string): Promise<CommandOutcome<null>> {
-  const key = `wiki-query-answered:${unit}`;
-  return commands.run(key, "wiki.query-answered", { unit, question, citedPages, featureId }, async (tx: Tx) => {
-    await tx.doc<WikiQueryDocData>("kiln.wiki-query", unit, {}).then((doc) => { doc.answer = answer; });
-    const pair = pairOf("answer", { kind: "wiki-query", unit }, answer);
-    await appendEvent(tx, { type: "wiki.query-answered", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, question, citedPages, featureId, ...pair } });
-    return null;
-  });
-}
-
-export async function commitAnswerFiled(commands: CommandApi, unit: string, page: string, commit: string, by: string): Promise<CommandOutcome<null>> {
-  const key = `wiki-answer-filed:${unit}`;
-  return commands.run(key, "wiki.answer-filed", { unit, page, commit }, async (tx: Tx) => {
-    await appendEvent(tx, { type: "wiki.answer-filed", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, page, commit } });
+/** r56 (R8): ids, a name and a digest. Never the question or the answer: they are in the page. */
+export async function commitAnswerFiled(commands: CommandApi, data: { unit: string; page: string; commit: string; by: string; digest: string; scope: "factory" | "workshop"; feature?: string }, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-answer-filed:${data.unit}`;
+  return commands.run(key, "wiki.answer-filed", data, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.answer-filed", subject: `wiki-unit:${data.unit}`, at: Date.now(), actor: by, cause: key, data });
     return null;
   });
 }
@@ -67,7 +57,22 @@ export async function commitAnswerFiled(commands: CommandApi, unit: string, page
 /** `text` is written into the `kiln.wiki-finding` document this ALSO creates, in the SAME commit — the one
  * place this row keeps lint's open/resolved state (research.md R5) and, via `textRef`, the only place
  * `wiki.lint-finding`'s own text lives (CONTENT_KEYS/FR-006). */
-export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string): Promise<CommandOutcome<null>> {
+/** r56: which unit reads the pages for a check, so that what it finds is not lost with the process that asked. `commit`: the pages it was begun on. */
+export async function commitLintStarted(commands: CommandApi, unit: string, by: string, about: { scope: "factory" | "workshop"; model: string; where: "local" | "private" | "remote"; commit: string | null }): Promise<CommandOutcome<null>> {
+  const key = `wiki-lint-started:${unit}`;
+  return commands.run(key, "wiki.lint-started", { unit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.lint-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, ...about } });
+    return null;
+  });
+}
+export async function commitLintCompleted(commands: CommandApi, unit: string, findings: number, by: string): Promise<CommandOutcome<null>> {
+  const key = `wiki-lint-completed:${unit}`;
+  return commands.run(key, "wiki.lint-completed", { unit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.lint-completed", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, findings } });
+    return null;
+  });
+}
+export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string, about: { kind?: FindingKind; scope?: "factory" | "workshop" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-lint-finding:${findingId}`;
   return commands.run(key, "wiki.lint-finding", { findingId, page }, async (tx: Tx) => {
     await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {}).then((doc) => {
@@ -76,6 +81,8 @@ export async function commitLintFinding(commands: CommandApi, findingId: string,
       doc.text = text;
       doc.status = "open";
       doc.openedAt = Date.now();
+      if (about.kind) doc.kind = about.kind;
+      if (about.scope) doc.scope = about.scope;
     });
     const pair = pairOf("text", { kind: "wiki-finding", id: findingId }, text);
     await appendEvent(tx, { type: "wiki.lint-finding", subject: `wiki-finding:${findingId}`, at: Date.now(), actor: by, cause: key, data: { findingId, page, ...pair } });
@@ -92,16 +99,18 @@ export async function commitMaturityChanged(commands: CommandApi, page: string, 
   });
 }
 
-export async function commitFindingResolved(commands: CommandApi, findingId: string, resolvedBy: string): Promise<CommandOutcome<null>> {
+/** The result names the person who settled it, also for whoever tries it later. A finding that is not there refuses, and nothing is kept of the attempt: a later check may write one with this id. */
+export async function commitFindingResolved(commands: CommandApi, findingId: string, resolvedBy: string): Promise<CommandOutcome<{ by: string } | null>> {
   const key = `wiki-finding-resolved:${findingId}`;
-  return commands.run(key, "wiki.finding-resolved", { findingId, resolvedBy }, async (tx: Tx) => {
-    await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {}).then((doc) => {
-      doc.status = "resolved";
-      doc.resolvedAt = Date.now();
-      doc.resolvedBy = resolvedBy;
-    });
+  return commands.run(key, "wiki.finding-resolved", { findingId }, async (tx: Tx) => {
+    const doc = await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {});
+    if (!doc.id) throw new Refuse(refused("invalid-move", { detail: "no such finding" }));
+    if (doc.status === "resolved") return { by: doc.resolvedBy ?? resolvedBy };
+    doc.status = "resolved";
+    doc.resolvedAt = Date.now();
+    doc.resolvedBy = resolvedBy;
     await appendEvent(tx, { type: "wiki.finding-resolved", subject: `wiki-finding:${findingId}`, at: Date.now(), actor: resolvedBy, cause: key, data: { findingId, resolvedBy } });
-    return null;
+    return { by: resolvedBy };
   });
 }
 

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { filesContaining } from "./support/leak.ts";
 import { BenchStore, BenchStoreError, localDay, type PlanContent } from "#bench/store.ts";
 
 function withStore(run: (s: BenchStore, home: string, clock: { at: number }) => void): void {
@@ -173,3 +174,23 @@ test("drafts made in an explore space go to the factory it becomes, with their c
   assert.deepEqual([s.session(turn.id)!.factoryId, s.conceptMessages(a.id).length], ["shop", 1]);
   assert.deepEqual(["as-is", "compare"].map((kind) => s.createSession({ kind: kind as "as-is", factoryId: "shop" }).kind), ["as-is", "compare"]);
 }));
+
+// r56 T016
+test("a question to the knowledge base: deleting it leaves nothing of it, and what it cost stays counted", () => withStore((s, home, clock) => {
+  const ask = (text: string) => { clock.at += 1000; return s.askKnowledge({ factoryId: "a", text, scopes: ["factory", "team"], model: "m", place: "remote", feature: "feat" }); };
+  const first = ask("PRIVATE-QUESTION-ABOUT-LEASES"), id = first.sessionId, other = ask("another one");
+  assert.deepEqual([first.scopes, first.place, first.feature, first.answer, first.filed], [["factory", "team"], "remote", "feat", null, null]); assert.deepEqual(s.knowledgeQuestions("a").map((q) => q.sessionId), [other.sessionId, id]); assert.deepEqual(s.knowledgeQuestions("b"), []);
+  s.saveRound(id, 0, done("PRIVATE-ANSWER-ABOUT-LEASES"), [usage(5, 0.5)]); s.addSource({ sessionId: id, type: "page", ref: "factory:x, lines 1-2", text: "PRIVATE-SOURCE-ABOUT-LEASES" }); s.addRefusal(id, "factory:PRIVATE-PAGE-NAME", "restricted");
+  s.setKnowledgeAnswer(id, JSON.stringify({ text: "PRIVATE-ANSWER-ABOUT-LEASES" })); s.setKnowledgeFiled(id, { scope: "factory", page: "leases" }); assert.deepEqual(s.knowledgeQuestion(id)!.filed, { scope: "factory", page: "leases" });
+  s.forgetExplore(id); assert.ok(s.knowledgeQuestion(id)); // not that kind
+  s.forgetKnowledge(id); assert.equal(s.knowledgeQuestion(id), undefined); assert.equal(s.session(id), undefined); assert.equal(s.spentToday().usd, 0.5); assert.ok(s.knowledgeQuestion(other.sessionId));
+  for (const p of ["PRIVATE-QUESTION", "PRIVATE-ANSWER", "PRIVATE-SOURCE", "PRIVATE-PAGE"]) assert.deepEqual(filesContaining(`${p}${p === "PRIVATE-PAGE" ? "-NAME" : "-ABOUT-LEASES"}`, [home]), []);
+}));
+test("a store from before r56 opens, keeps what it has, and takes questions", () => {
+  const home = mkdtempSync(join(tmpdir(), "k34bench-"));
+  try {
+    const before = new BenchStore(home), { id } = before.createSession({ kind: "ask", factoryId: "a", question: "old" }); before.close();
+    const db = new DatabaseSync(join(home, "bench", "bench.db")); db.exec("DROP TABLE knowledge_question"); db.close();
+    const s = new BenchStore(home); assert.equal(s.session(id)!.question, "old"); assert.ok(s.askKnowledge({ factoryId: "a", text: "new", scopes: [], model: "m", place: "local" })); s.close();
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});

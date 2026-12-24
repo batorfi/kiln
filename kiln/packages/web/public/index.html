@@ -551,6 +551,15 @@
       ? " " + statusPill("delegated", "🤖", "delegated") : "";
   }
 
+  // r56 (FR-005): the pages of the knowledge base that a brief names, each with its labels; they open on the Knowledge screen
+  function knowledgeLinks(labels) {
+    var pages = Object.keys(labels); if (!pages.length) return "";
+    return "<h4>Pages of the knowledge base</h4><ul>" + pages.map(function (page) {
+      var base = (/^(factory|workshop|team):/.exec(page) || [0, "factory"])[1], name = page.replace(/^[a-z]+:/, "").replace(/^pages\//, "").replace(/\.md$/, "");
+      return '<li><a href="s8-knowledge.html#' + base + "/" + name.split("/").map(encodeURIComponent).join("/") + '">' + escapeHtml(name) + "</a> (" + escapeHtml(labels[page]) + ")</li>";
+    }).join("") + "</ul>";
+  }
+
   function renderGateBrief(brief) {
     var region = document.getElementById("gate-brief-region");
     // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
@@ -570,6 +579,7 @@
       if (key === "history" && brief.history.gates && brief.history.gates.length) {
         html += "<p>" + brief.history.gates.filter(function (g) { return g.decidedBy; }).map(function (g) { return escapeHtml(g.gateKey) + delegatedBadge(g.decidedBy); }).join(", ") + "</p>";
       }
+      if (key === "evidence" && brief.evidence && brief.evidence.addsToKnowledge) html += knowledgeLinks(brief.evidence.addsToKnowledge.pageLabels || {});
       html += '<pre>' + escapeHtml(JSON.stringify(brief[key], null, 2)) + "</pre></div>";
     }
     html += '<div class="brief-part"><h3>9. The options</h3>';

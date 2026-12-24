@@ -122,7 +122,7 @@ function focusFor(gateKey: string, featureId: string): string {
 
 /** research.md R5: the ONE new automatic-trigger mechanism this row adds — reacting to `gate.settled` with no
  * new walk-engine hook. `resolveModel` is called fresh on every delivery (never a frozen model string), the
- * SAME lazy-resolution precedent `durable/src/factory.ts`'s own `wikiIngest`/`wikiQuery`/`wikiLint` wiring
+ * SAME lazy-resolution precedent `durable/src/factory.ts`'s own `wikiIngest`/`wikiLint` wiring
  * already uses, so a live `tiers.yaml`/model-roster edit takes effect on the very next gate, with no restart. */
 export function makeDigestConsumer(f: Factory, storeDir: string, vaultPath: string, resolveModel: () => string | null, codeRoot: string = DEFAULT_CODE_ROOT): Consumer {
   return {

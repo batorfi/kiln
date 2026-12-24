@@ -79,6 +79,7 @@
 
   var qs = new URLSearchParams(location.search);
   var secret = qs.get("secret") || "";
+  try { if (secret) sessionStorage.setItem("kiln_secret", secret); else secret = sessionStorage.getItem("kiln_secret") || ""; } catch (e) { /* no storage: it is known until the page is left */ }
 
   function withSecret(path) {
     var u = new URL(path, location.origin);
@@ -111,7 +112,7 @@
         '<p class="feed-item__meta">' + escapeHtml(item.meta) + '</p>' +
         '<div class="feed-item__proposals">' + proposalsHtml + '</div></div>' +
         '<div class="feed-item__side">' + pill(item.statusKind, item.statusGlyph, item.statusWord) +
-        '<a href="' + item.openHref + '">Open</a></div></div>';
+        '<a href="' + item.openHref + '">Open</a> <a href="s8-knowledge.html#/feed/' + encodeURIComponent(item.id) + '" aria-label="Send to knowledge: ' + escapeHtml(item.title) + '">Send to knowledge</a></div></div>'; // r56 (FR-066)
     }).join("");
   }
 

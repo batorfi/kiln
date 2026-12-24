@@ -76,3 +76,9 @@ test("brief replaces the default instruction", () => withFallbackConfigured(asyn
   await workers.runTurn(turn());
   assert.deepEqual(seen, ["Answer: why do leases expire?", "Complete this step."]);
 }));
+
+// r56 T045: found with a real provider, which refused a question of some cents for want of a dollar
+test("a provider without credit is told apart, in KILN's own words", () => withFallbackConfigured(async () => {
+  const { workers } = watched(async () => reply({ content: [], stopReason: "error", errorMessage: '402: {"message":"PRIVATE-QUESTION exceeds your credits"}' }));
+  await assert.rejects(workers.runTurn(turn({ noFallback: true })), (e: Error) => e instanceof ModelUnavailableError && /not enough credit/.test(e.message) && !e.message.includes("PRIVATE"));
+}));

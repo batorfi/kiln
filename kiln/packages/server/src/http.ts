@@ -24,18 +24,19 @@ export interface Route {
 /** r20: the request's JSON body, for a `"POST"` route's own handler — never read by the session check itself,
  * since the secret and `decidedBy` (WEB-2, research.md R8) travel by header/session, not the body. Rejects on
  * malformed JSON or a body over 1 MiB (a move or an evidence request is small; this is not a file upload surface). */
-export function readJsonBody(req: IncomingMessage): Promise<unknown> {
+export class BodyTooLarge extends Error { override name = "BodyTooLarge"; constructor() { super("body too large"); } }
+/** r56: `most` for the one route that takes a document. Of a body that is too large nothing more is kept; its end is waited for, so that the refusal can be read, unless it never ends. */
+export function readJsonBody(req: IncomingMessage, most = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    let data = "";
+    let data = "", seen = 0;
     req.setEncoding("utf8"); // a letter of more than one byte may arrive in two chunks
     req.on("data", (chunk: string) => {
-      data += chunk;
-      if (data.length > 1024 * 1024) {
-        reject(new Error("body too large"));
-        req.destroy();
-      }
+      seen += chunk.length;
+      if (seen <= most) data += chunk;
+      else { data = ""; if (seen > 64 * 1024 * 1024) { reject(new BodyTooLarge()); req.destroy(); } }
     });
     req.on("end", () => {
+      if (seen > most) return reject(new BodyTooLarge());
       try {
         resolve(data === "" ? {} : JSON.parse(data));
       } catch (e) {

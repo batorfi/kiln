@@ -11,8 +11,9 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
-import { WorkshopStore, captureItem, routeItem, unrouteItem, writeRawContent, type FeedDestination, type FeedKind } from "#server/feed-store.ts";
+import { WorkshopStore, captureItem, routeItem, unrouteItem, withdrawRouting, writeRawContent, type FeedDestination, type FeedKind } from "#server/feed-store.ts";
 import { flags, need } from "./cli-flags.ts";
+import { feedDocument } from "./feed-document.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const CLOSED_LIST: readonly FeedDestination[] = ["roadmap-input", "gate-evidence", "knowledge-page", "step-question", "suggestion", "not-now"];
@@ -147,10 +148,27 @@ async function route(args: string[]): Promise<number> {
       console.log(JSON.stringify({ error: "not-found" }));
       return 1;
     }
+    // r56 (FR-066): looked at before the item is marked as sent: what cannot arrive is not said to have
+    const document = destination === "knowledge-page" ? feedDocument(hostDir, it.id) : null;
+    if (document && "why" in document) {
+      console.log(JSON.stringify({ error: "refused", detail: document.why }));
+      return 1;
+    }
+    // the factory is reached first: an item that no running factory took would stand there as sent
+    let early: Awaited<ReturnType<typeof connect>> | undefined;
+    if (document && f.store) {
+      try {
+        early = await connect(channelSocketPath(f.store));
+      } catch (e) {
+        console.log(JSON.stringify({ error: "unreachable", detail: (e as Error).message }));
+        return 3;
+      }
+    }
     let routing;
     try {
       routing = routeItem(hostDir, store, f.id, destination, f.target ?? null, f.by, Date.now());
     } catch (e) {
+      early?.close();
       console.log(JSON.stringify({ error: "refused", detail: (e as Error).message }));
       return 1;
     }
@@ -163,14 +181,16 @@ async function route(args: string[]): Promise<number> {
         console.log(JSON.stringify({ routing, effect: "pending", detail: `--store <factory-dir> is required to execute ${destination} (no live owner connection attempted)` }));
         return 0;
       }
-      const client = await connect(channelSocketPath(f.store));
+      const client = early ?? (await connect(channelSocketPath(f.store)));
       try {
         const result =
           destination === "gate-evidence"
             ? await client.feedGateEvidence(f.target ?? "", randomUUID(), it.id, f.by)
-            : await client.wikiIngest(`feed-${it.id}`, label, proposal?.gist, f.by);
+            : await client.wikiIngest(document!.name, document!.text, document!.focus, f.by);
+        const refused = (result as { refused?: unknown }).refused !== undefined;
+        if (refused && document) routing = withdrawRouting(hostDir, store, routing.id, Date.now()) ?? routing; // it did not arrive: the item is free again
         console.log(JSON.stringify({ routing, effect: result }));
-        return 0;
+        return refused && document ? 1 : 0;
       } finally {
         client.close();
       }

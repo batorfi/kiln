@@ -2,12 +2,37 @@
  "$id": "kiln:event:wiki.ingest-started/1",
  "additionalProperties": false,
  "properties": {
+  "kind": {
+   "enum": [
+    "document"
+   ],
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  },
   "source": {
    "minLength": 1,
    "type": "string"
   },
   "unit": {
    "minLength": 1,
+   "type": "string"
+  },
+  "where": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
    "type": "string"
   }
  },

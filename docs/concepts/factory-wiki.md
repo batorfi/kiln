@@ -292,6 +292,29 @@ conformance (§6). Lint produces **findings**; the people who keep the wiki deci
 from the keeper. With no approval step on ingests, lint is the independent check — the keeper never grades its own
 pages.
 
+### 8.3a In the browser and in the terminal
+
+Since r56 everything above can be done in either place: on the **Knowledge** screen that `kiln owner` serves, or with
+`kiln wiki`. Both run the same code under the same edit rights (§4), and the files stay the source of truth: the screen
+reads them each time, and a page changed in an editor is shown as it is.
+
+| To | On the screen | In the terminal |
+|---|---|---|
+| find and read a page | *Pages* | `kiln wiki search` |
+| ask, and keep the answer as a page | *Questions* | `kiln wiki query`, `questions`, `file` |
+| add a document or a Feed item | *Add knowledge*, or *Send to knowledge* in the Feed | `kiln wiki ingest`, `kiln feed route` |
+| see what came of it, and take it back | *Added* | `kiln wiki revert` |
+| write or correct one page by hand | *Write a page*, *Edit* | any editor |
+| check, settle findings, set maturity, propose a learning | *Upkeep*, and the page itself | `kiln wiki lint`, `findings`, `maturity`, `propose` |
+
+- **A question is private** until its answer is filed as a page.
+- **Which model, and where it runs**, is said before anything is sent to it. A page marked restricted is never sent to
+  a model on another machine. A restricted document can still be kept, word for word, without a model.
+- **A source is not discussed first** (§8.1, step 2). The person says what matters most when they add it, and sees every
+  page that came of it afterwards.
+- **The team's knowledge** can be read and asked here. It is changed in the team space.
+- **A concept** is approved and changed on the Concepts screen.
+
 ### 8.4 Record digests
 
 A factory produces knowledge as it works. When each gate settles — and at the **Merge gate** in full — KILN writes an

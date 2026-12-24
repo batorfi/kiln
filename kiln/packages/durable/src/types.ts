@@ -280,6 +280,8 @@ export interface TurnInput {
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */
   unthinking?: boolean;
+  /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
+  longestReply?: number;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -553,7 +555,13 @@ export interface WikiFindingDocData {
   openedAt?: number;
   resolvedAt?: number;
   resolvedBy?: string;
+  /** r56 (FR-033): what kind of finding it is, and whose knowledge the page is in. Findings from before have neither: they were the factory's, and their words tell the kind. */
+  kind?: FindingKind;
+  scope?: "factory" | "workshop";
 }
+export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "other";
+/** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
+export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly
  * so `wiki.query-answered`'s `answerRef` has somewhere to resolve to (CONTENT_KEYS/FR-006, the SAME discipline
  * `kiln.roadmap-session` already follows for a planner's turn text) — never read for any other reason. */

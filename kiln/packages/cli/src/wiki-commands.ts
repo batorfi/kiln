@@ -6,7 +6,10 @@ import { basename, extname } from "node:path";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { WIKI_USAGE } from "./wiki-usage.ts";
-import { flags, need } from "./cli-flags.ts";
+import { flags, need, unknown } from "./cli-flags.ts";
+import { sayFlag } from "#knowledge/flags.ts";
+import { plain, questionCommand } from "./question-commands.ts";
+import { openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
 
 const usage = (why: string): number => {
   console.error(`${why}\n${WIKI_USAGE}`);
@@ -46,6 +49,26 @@ function vaultOf(f: Record<string, string>): "factory" | "workshop" | { error: s
   return { error: `--vault must be "factory" or "workshop", got "${f.vault}"` };
 }
 
+/** r56 (FR-015 to FR-017): the same hits as on the screen, in the same order. No model, no running factory, and no file is changed. */
+async function find(args: string[]): Promise<number> {
+  const json = args.includes("--json"), rest = args.filter((a) => a !== "--json"), at = rest.findIndex((a) => a.startsWith("--")), words = (at < 0 ? rest : rest.slice(0, at)).join(" ");
+  const f = flags(at < 0 ? [] : rest.slice(at));
+  if ("error" in f) return usage(f.error);
+  const odd = unknown(f, ["vault", "store", "vault-path", "config-dir", "host-dir"]);
+  if (odd) return usage(odd);
+  if (words.trim() === "") return usage("say what to search for");
+  const scope = SCOPES.find((s) => s === f.vault);
+  if (f.vault !== undefined && !scope) return usage(`--vault must be "factory", "workshop" or "team", got "${f.vault}"`);
+  const c = openKnowledge({ store: f.store, vaultPath: f["vault-path"], configDir: f["config-dir"], hostDir: f["host-dir"] });
+  if (scope && !c.bases.some((b) => b.scope === scope)) { console.error(`there is no knowledge base of ${SCOPE_WORDS[scope]} here`); return 1; }
+  const r = await search(c, words, scope);
+  if (json) { console.log(JSON.stringify(r)); return 0; }
+  if (r.total === 0) { console.log(`No page has "${plain(words)}". The words are looked for as they are written.`); return 0; }
+  for (const h of r.hits) console.log([`${plain(h.title)}  (${SCOPE_WORDS[h.scope]}, ${plain(h.name)})`, ...h.flags.map((x) => `  ${plain(sayFlag(x))}`), ...h.around.map((a) => `  ${plain(a.text)}`)].join("\n"));
+  console.log(r.total > r.hits.length ? `${r.total} pages. The first ${r.hits.length} are shown: another word makes them fewer.` : `${r.total} page${r.total === 1 ? "" : "s"}.`);
+  return 0;
+}
+
 async function ingest(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
@@ -61,19 +84,6 @@ async function ingest(args: string[]): Promise<number> {
   const vault = vaultOf(f);
   if (typeof vault === "object") return usage(vault.error);
   const r = await withClient(f.store, (c) => c.wikiIngest(slugify(f.source), sourceContent, f.focus, f.by, vault));
-  if (typeof r === "number") return r;
-  console.log(JSON.stringify(r));
-  return "refused" in (r as object) ? 1 : 0;
-}
-
-async function query(args: string[]): Promise<number> {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["store", "question", "by"]);
-  if (bad) return usage(bad);
-  const vault = vaultOf(f);
-  if (typeof vault === "object") return usage(vault.error);
-  const r = await withClient(f.store, (c) => c.wikiQuery(f.question, f.feature, f["file-as"], f.by, vault));
   if (typeof r === "number") return r;
   console.log(JSON.stringify(r));
   return "refused" in (r as object) ? 1 : 0;
@@ -152,8 +162,9 @@ async function maturity(args: string[]): Promise<number> {
 }
 
 export async function wikiCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "search") return find(args);
   if (sub === "ingest") return ingest(args);
-  if (sub === "query") return query(args);
+  if (sub === "query" || sub === "questions" || sub === "file" || sub === "stop" || sub === "forget") return questionCommand(sub, args);
   if (sub === "lint") return lint(args);
   if (sub === "findings") return findings(args);
   if (sub === "revert") return revert(args);

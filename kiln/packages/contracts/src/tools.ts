@@ -27,7 +27,7 @@ export interface ToolMetaDecl {
 }
 
 const readTool = (name: ReadToolName, properties: Record<string, unknown>, required: string[]): ToolMetaDecl => ({ name, replaySafe: true, risky: false, schema: { type: "object", properties, required, additionalProperties: false } });
-const scope = { type: "string", enum: ["code", "factory", "workshop", "notes", "history"] };
+const scope = { type: "string", enum: ["code", "factory", "workshop", "team", "notes", "history"] };
 
 export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freeze({
   "read-file": {

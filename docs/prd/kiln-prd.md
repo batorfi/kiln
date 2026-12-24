@@ -280,6 +280,10 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | KNOW-5 | **Implementation knowledge**: automatic implementation digests per gate; feature story, overview, explainers, how-tos, reference, learnings — grounded in code at a commit; drift and claim checks; explore by code. Code appears as short excerpts with path, lines and commit; **reference pages are generated from code** on merge; briefs flag a cited page unreviewed for 90 days (configurable) or drifted, contradicted or changed during the gate. | Should |
 | KNOW-6 | Workshop wiki included read-only in each factory vault (`workshop/`), **pinned per feature** as of its admission; briefs note newer versions of cited pages. | Should |
 
+*Built in r23 and r24, and in the browser in r56. Two differences: a source is not discussed before it is read in
+(KNOW-2), but its reader is told what matters most, and an ingest can be taken back; and lint uses another model than the
+keeper only where the settings name one.*
+
 ### 6.12 Workshop and hosts
 
 *Concepts: [factories anywhere](../concepts/factories-anywhere.md) · [design §12 many kilns on one machine](../concepts/web-front-door.md) · [configuration §4 hosts](../concepts/configuration.md)*

@@ -2,12 +2,31 @@
  "$id": "kiln:event:wiki.answer-filed/1",
  "additionalProperties": false,
  "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
   "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "digest": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
    "minLength": 1,
    "type": "string"
   },
   "page": {
    "minLength": 1,
+   "type": "string"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
    "type": "string"
   },
   "unit": {

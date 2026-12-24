@@ -1,0 +1,35 @@
+/* S8 Knowledge (r56 T038): only what shared.css and screen-kit.css do not have. Every value is a design-system token. */
+.path { font-family: var(--font-mono); font-size: .84rem; overflow-wrap: anywhere; }
+.seek { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-5); }
+.seek input { flex: 1 1 320px; min-width: 0; font: inherit; color: var(--color-text-primary); background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-sizing: border-box; }
+.pick { font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-1) var(--space-2); max-width: 100%; }
+.page-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); }
+.page-row:last-child { border-bottom: 0; }
+.page-row > a:first-child, .page-row > strong:first-child { font-weight: 600; }
+.page-row p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.page-row .row { margin-top: var(--space-2); }
+.page-row .meta { color: var(--color-text-muted); font-size: .84rem; }
+.flags { list-style: none; margin: var(--space-2) 0 0; padding: 0; } .flags li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; padding: 1px 0; } .flags small { color: var(--color-text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.content mark { background: var(--color-status-wait-bg); color: var(--color-text-primary); border-radius: 3px; padding: 0 2px; }
+.group { font-size: .84rem; font-weight: 600; color: var(--color-text-secondary); margin: var(--space-5) 0 0; }
+.standing { border-left: 3px solid var(--color-status-wait-fg); background: var(--color-status-wait-bg); border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
+.standing--danger { border-color: var(--color-status-danger-fg); background: var(--color-status-danger-bg); }
+.standing--info { border-color: var(--color-status-info-fg); background: var(--color-status-info-bg); }
+.standing--quiet { border-color: var(--color-border-strong); background: var(--color-surface-sunken); }
+.card .standing p { margin: 0; overflow-wrap: anywhere; } .card .standing p + p { margin-top: var(--space-1); }
+.prose { max-width: 68ch; line-height: 1.65; overflow-wrap: anywhere; } .prose h2 { font-size: 1.15rem; margin: var(--space-5) 0 var(--space-2); } .prose h3, .prose h4 { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
+.prose > :first-child { margin-top: 0; } .prose blockquote { margin: 0 0 var(--space-3); padding: 0 0 0 var(--space-4); border-left: 3px solid var(--color-border-strong); color: var(--color-text-secondary); } .prose hr { border: 0; border-top: 1px solid var(--color-border-default); margin: var(--space-4) 0; }
+.prose ul, .prose ol { padding-left: var(--space-5); margin: 0 0 var(--space-3); } .prose .pre { margin: 0 0 var(--space-3); }
+.prose + .standing, .prose + .facts, .page-row + .side-note, .flags + .side-note, .standing + .row, .facts + .row, .row + .standing { margin-top: var(--space-4); }
+.answer { font-size: 1.08rem; line-height: 1.6; max-width: 66ch; white-space: pre-line; overflow-wrap: anywhere; }
+.cite { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); } .cite p { margin: 0; }
+.cite--out { color: var(--color-text-muted); }
+.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+@media (max-width: 1100px) { .halves { grid-template-columns: minmax(0, 1fr); } }
+.steps { list-style: none; margin: var(--space-3) 0; padding: 0; } .steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-1) 0; }
+.field textarea { min-height: 72px; } .field textarea.long { min-height: 260px; } .field textarea.md { font: .84rem/1.6 var(--font-mono); min-height: 380px; }
+.field small { display: block; color: var(--color-text-muted); margin-top: var(--space-1); } .field legend { margin-bottom: var(--space-2); }
+.choice { font-weight: 600; } .choice span { font-weight: 400; } .choice--off { opacity: .75; cursor: not-allowed; }
+.tick { display: inline-flex; gap: var(--space-1); align-items: center; margin-right: var(--space-4); }
+.content input[type=file] { max-width: 100%; }
+.none { border-bottom: 1px dotted var(--color-border-strong); }

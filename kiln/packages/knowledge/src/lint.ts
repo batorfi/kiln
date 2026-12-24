@@ -6,7 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
-import { contentAt, currentCommit, DEFAULT_CODE_ROOT } from "./code.ts";
+import { contentAt, currentCommit, DEFAULT_CODE_ROOT, hasCommit } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
 import { readPageLabels } from "#record/config/page-labels.ts";
 import { restrictedIn } from "#record/config/restricted.ts";
@@ -105,6 +105,9 @@ export async function checkWorkshopCopyEdited(vaultPath: string): Promise<Mechan
   return findings;
 }
 
+/** Of one page, `age` in days since its last commit. */
+export const dueText = (page: string, maturity: string | undefined, age: number, days: { exploratory: number; validated: number }): string | null => (maturity !== "exploratory" && maturity !== "validated") || age < days[maturity] ? null : `${page} is ${maturity} and was last updated ${Math.floor(age)} days ago (limit: ${days[maturity]}) — due for a fresh look`;
+
 /** r34 (FR-064, research.md R11): pages that have had no commit for longer than their maturity allows. *Decided* pages are never due for age alone; a page that is not labelled has no age limit to exceed. */
 export async function checkReviewAges(vaultPath: string, days: { exploratory: number; validated: number }, now: number = Date.now()): Promise<{ page: string; commit: string; text: string }[]> {
   const due: { page: string; commit: string; text: string }[] = [];
@@ -112,9 +115,8 @@ export async function checkReviewAges(vaultPath: string, days: { exploratory: nu
   for (const { page, commit, at } of await lastPageCommits(vaultPath)) {
     const age = (now - at) / 86_400_000;
     if (age < shortest) continue;
-    const maturity = readPageLabels((await committedVaultFile(vaultPath, page)) ?? "")?.maturity;
-    if (!maturity || maturity === "decided" || age < days[maturity]) continue;
-    due.push({ page, commit, text: `${page} is ${maturity} and was last updated ${Math.floor(age)} days ago (limit: ${days[maturity]}) — due for a fresh look` });
+    const text = dueText(page, readPageLabels((await committedVaultFile(vaultPath, page)) ?? "")?.maturity, age, days);
+    if (text) due.push({ page, commit, text });
   }
   return due;
 }
@@ -124,6 +126,20 @@ export interface DriftFinding {
   path: string;
   citedCommit: string;
   currentCommit: string;
+  /** r56: the cited commit cannot be read here, so nobody can say whether the code has changed. Until then this was reported as a change. */
+  unknown?: true;
+}
+/** Of one page's text: what it cites as `code: ["path@commit"]` and can no longer be relied on. `head` null: the repository cannot be read. */
+export async function driftOf(page: string, text: string, codeRoot: string, head: string | null): Promise<DriftFinding[]> {
+  const out: DriftFinding[] = [];
+  for (const { path, commit } of parseCodeCitations(text)) {
+    if (head !== null && commit === head) continue;
+    const found = { page, path, citedCommit: commit, currentCommit: head ?? "" };
+    if (head === null || !(await hasCommit(codeRoot, commit))) { out.push({ ...found, unknown: true }); continue; }
+    const [cited, current] = await Promise.all([contentAt(codeRoot, commit, path), contentAt(codeRoot, head, path)]);
+    if (cited !== current) out.push(found);
+  }
+  return out;
 }
 
 /** Parses the simple, single-line `code: ["path@commit", ...]` front-matter array `reference.ts`'s own
@@ -169,11 +185,7 @@ export async function checkDrift(vaultPath: string, codeRoot: string = DEFAULT_C
     const rel = `pages/${name}`;
     const text = await readFile(join(vaultPath, rel), "utf8").catch(() => null);
     if (text === null) continue;
-    for (const { path, commit } of parseCodeCitations(text)) {
-      if (commit === head) continue;
-      const [cited, current] = await Promise.all([contentAt(codeRoot, commit, path), contentAt(codeRoot, head, path)]);
-      if (cited !== current) findings.push({ page: rel, path, citedCommit: commit, currentCommit: head });
-    }
+    findings.push(...(await driftOf(rel, text, codeRoot, head)));
   }
   return findings;
 }
