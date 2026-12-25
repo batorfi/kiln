@@ -6,6 +6,9 @@ import { BenchStore } from "#bench/store.ts";
 
 /** What acts of the browser were recorded as before r61. It stands in old records and is only recognised. */
 export const WEB_OPERATOR = "human@web";
+/** What a request reads that says who acts: that is refused, not passed over, so nobody believes it was heard. */
+export const NO_NAME = "KILN knows who you are: a request cannot name the person";
+export const namesSomebody = (body: unknown): boolean => typeof body === "object" && body !== null && ["decidedBy", "armedBy", "by", "actor", "person"].some((k) => Object.hasOwn(body, k));
 /** The name in the settings, or whoever used this workshop first: the same rule as `openDesk`. */
 export function personHere(hostDir: string, configDir: string): string {
   let named: unknown; try { named = readWorkshopConfig(configDir)?.owner; } catch { /* the settings say it themselves when they cannot be read */ }

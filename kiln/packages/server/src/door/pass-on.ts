@@ -38,7 +38,8 @@ export function passOn(req: IncomingMessage, res: ServerResponse, to: Behind, pa
       const status = answer.statusCode ?? 502;
       // a refusal here is about KILN's own two halves, never about the person: what the browser may do was decided before
       if (status === 403 && !String(answer.headers["content-type"]).startsWith("application/json")) { answer.resume(); say(res, 503, GONE); return resolve(); }
-      const out: Record<string, string> = { "x-content-type-options": "nosniff" };
+      // an answer is read by a page and is no page itself: opened on its own, nothing in it runs in the place where the browser keeps the secret
+      const out: Record<string, string> = { "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin", "content-security-policy": "default-src 'none'; sandbox" };
       for (const h of TO_BROWSER) { const v = answer.headers[h]; if (typeof v === "string") out[h] = v; }
       res.writeHead(status, out); res.flushHeaders();
       answer.pipe(res);
@@ -74,8 +75,8 @@ export function follow(to: Behind, on: { snapshot(s: unknown): void; event(e: Ev
       for (let at; (at = rest.indexOf("\n\n")) >= 0; ) {
         const lines = rest.slice(0, at).split("\n"); rest = rest.slice(at + 2);
         const data = lines.find((l) => l.startsWith("data: ")); if (!data || over) continue;
-        const what = JSON.parse(data.slice(6)) as unknown;
-        if (lines.includes("event: snapshot")) on.snapshot(what); else on.event(what as Event);
+        // a factory of another version may say it otherwise: then it is not followed, and the others are
+        try { const what = JSON.parse(data.slice(6)) as unknown; if (lines.includes("event: snapshot")) on.snapshot(what); else on.event(what as Event); } catch { r.destroy(); return end(); }
       }
     });
     a.on("close", end); a.on("error", end);

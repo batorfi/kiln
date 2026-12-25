@@ -6,9 +6,8 @@ No new event types are planned. Every act commits what the terminal commits toda
 
 | What | Where | Fields |
 |---|---|---|
-| **Address** | `front-door.json` in the workshop's folder, readable by the person only | port, secret, version |
+| **Address** | `front-door.json` in the workshop's folder, readable by the person only | port, secret, version, `last`: the factory whose page was opened last |
 | **Visit** | workshop database, table `visit` | person, last seen (time), for each factory the number of the last event seen |
-| **Last factory** | the same table | the factory whose page was opened last |
 
 A visit is moved forward when *Coming back* is closed or something is decided, not when a page is merely opened. Clearing it loses nothing but the starting point.
 

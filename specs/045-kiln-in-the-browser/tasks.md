@@ -44,7 +44,7 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 - [x] T014 [US1] `packages/cli/src/places.ts` and its test against `main.ts`, the usage texts and the pages, with "not yet, part n" allowed. What Knowledge, Bench, Feed and Concepts still lack is found here and added (R10, FR-070, FR-071).
 - [x] T015 [P] [US1] Tests, then `packages/cli/src/confirm.ts`, taken from `bench-routes.ts` (R8, FR-007).
 - [x] T016 [US1] The person's name in every act of the browser; old `human@web` still recognised (R7, SC-005).
-- [ ] T017 [US1] Security review of the door, repairs, suite, documents, pull request 1.
+- [x] T017 [US1] Security review of the door, repairs, suite, documents. *Pull request 1 is opened when the person asks for it.*
 
 **Checkpoint**: quickstart 1 and 2. A person merges.
 

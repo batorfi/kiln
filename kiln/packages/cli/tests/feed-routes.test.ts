@@ -91,6 +91,9 @@ test("the list says why something is not sorted, how many wait, and who sorts; a
   assert.deepEqual((await x.get("/feed?only=count")).body, { waiting: 1 }); const v = await item(x, id); assert.equal(v.draft.gist, "A gist"); assert.deepEqual(v.draft.findings, ["one"]); assert.deepEqual(v.drafts, ["note"]);
 }));
 
+test("r61: nobody else can be named in what the browser feeds", () => feedWeb(async (x) => {
+  for (const p of ["/feed/capture", "/feed/upload", "/feed/act"]) assert.equal((await x.post(p, { text: "a thought", command: "clear", by: "human@somebody-else" })).status, 400, p); assert.equal((await x.get("/feed")).body.items.length, 0);
+}));
 test("the routes of the Feed are no way round the server they are given to", () => feedWeb(async (x) => {
   feedOne(x.w.host, "one"); assert.ok(!readFileSync(new URL("../src/feed-routes.ts", import.meta.url), "utf8").includes("node:http"));
 }));

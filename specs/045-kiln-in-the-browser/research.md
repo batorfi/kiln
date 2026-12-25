@@ -14,7 +14,7 @@ From reading the code on 2026-12-25. Nothing was tried yet. What rests on a numb
 
 ## R2 The address stays
 
-**Decision**: port and secret are kept in a file in the workshop's folder that only the person can read. If the port is taken, KILN chooses another, says so, and keeps that one.
+**Decision**: port and secret are kept in a file in the workshop's folder that only the person can read. If the port is taken, KILN chooses another, says so, and keeps that one. A new port has a new secret: for a browser, whoever has the old port later is the same place, and could read there what the browser kept for KILN. The browser keeps the secret for this address and sends it in a header; the cookie opens pages only and does not contain the secret, because a browser sends a cookie to every port of a machine.
 
 **Why**: today the port is new at every start, so no address can be opened again (FR-005).
 
@@ -22,15 +22,15 @@ From reading the code on 2026-12-25. Nothing was tried yet. What rests on a numb
 
 **Decision**: the door asks an owner for its port and secret over the owner's socket, which only the person's account can open. It passes on only the paths of a fixed list, with headers of its own. The factory's secret never reaches the browser, and a cookie or header of the browser never reaches the factory. The door checks host, origin and secret before it passes anything on.
 
-**In the pages**: `screen-kit.js` and `feed-dialog.js` put the factory's part of their own address before each path. The pages themselves do not change for that.
+**In the pages**: `frame.js` puts the factory's part of the page's own address before each path and sends the secret. It is the only file of the pages that talks to KILN.
 
 **Menu entries without a factory** (Knowledge, Concepts, Bench) open the factory that was used last, or the first that runs, and the page names it. The Feed is the workshop's, and any running owner answers for it.
 
 ## R4 The door knows who runs without asking around
 
-**Decision**: an owner reports to the workshop when it starts, over the channel that it uses for the models already. The connection stays open, and its end means that the owner has ended. When the workshop starts later than its owners, it tries each registered factory once.
+**Decision**: an owner tells the workshop when it starts, over the workshop's socket. That is only a notice. The door then connects to the owner's own socket, and the end of that connection means that the owner has ended. When the workshop starts later than its owners, it tries each registered factory once. An owner whose factory is not registered and that began before the workshop is seen when it starts again.
 
-**The frame** gets its facts from one stream: the door follows the events of every running owner and sends the browser what changed. Pages ask for nothing at intervals. Changes that a terminal command makes in the workshop's database are noticed at the next look of the health watcher, which is there already.
+**The frame** gets its facts from one stream: the door follows the events of every running owner and sends the browser what changed. Pages ask for nothing at intervals. What no event tells (the list of factories, the Feed's count, the memory) is looked at every 30 seconds by the door.
 
 ## R5 The page's model is built from the record
 

@@ -23,6 +23,7 @@ import { fileOf, FeedRefused, FeedSecret, FeedService, FeedUnreachable, isPlace,
 import { gatesAhead } from "./gate-links.ts";
 import { knowledgeAt } from "./knowledge-service.ts";
 import { Fault, twice } from "./confirm.ts";
+import { namesSomebody, NO_NAME } from "./web-operator.ts";
 
 export interface FeedRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
 interface Asked { desk: Desk; feed: FeedService }
@@ -93,6 +94,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     try {
       const b = await readJsonBody(req, most).catch((e) => { if (e instanceof BodyTooLarge) throw e; return null; });
       if (b === null || typeof b !== "object" || Array.isArray(b)) throw new Fault(400, "that is not something this page can ask for");
+      if (namesSomebody(b)) throw new Fault(400, NO_NAME); // r61 (FR-008)
       json(res, 200, await as((x) => run(x, b as Fields)));
     } catch (e) { failed(res, e); }
   } });

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connect } from "node:net";
+import type { Known } from "#server/door/factories.ts";
 import { raw, withDoor } from "./support.ts";
 
 test("without the secret, from another host or from another place nothing answers, and no refusal says which it was", () => withDoor(async ({ door, get }) => {
@@ -46,3 +47,19 @@ test("an owner that ends in the middle of an answer or of a stream leaves the do
   const r = await post("/f/a/api/roadmap/ask"); assert.equal(r.status, 503); assert.match(r.json.error, /does not answer/);
   await a.stop(); await until("the end to be seen", () => door.factories.now()[0]!.state === "not running"); const gone = await get("/f/a/api/gate"); assert.equal(gone.status, 503); assert.match(gone.json.error, /is not running/); assert.ok(!gone.text.includes(a.store));
 }));
+/** One request as it is written, by nobody in particular. */
+const wire = (port: number, text: string): Promise<string> => new Promise((resolve) => { const s = connect(port, "127.0.0.1", () => s.end(text)); let got = ""; s.on("data", (d) => { got += d; }); s.on("error", () => resolve(got)); s.on("close", () => resolve(got)); });
+test("an address or a cookie that cannot be read ends neither the door nor a factory, with the secret or without", () => withDoor(async ({ door, get, add }) => {
+  const a = await add("a"); await door.factories.up({ id: "a", name: "a", store: a.store });
+  for (const [port, secret] of [[door.port, door.secret], [a.port, a.secret]] as const) for (const target of ["//", "http://[", "/%", "*"]) for (const more of ["", `X-Kiln-Secret: ${secret}\r\n`, "Cookie: kiln_secret=%zz\r\n"]) assert.match(await wire(port, `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n${more}\r\n`), /^HTTP\/1\.1 [2-5]\d\d /, `${target} ${more}`);
+  assert.equal((await get("/f/a/api/gate")).status, 200);
+}));
+test("an answer of a factory is no page: nothing in it runs where the browser keeps the secret", () => withDoor(async ({ door, get, add }) => {
+  const a = await add("a", [{ path: "/bench/note", handle: (_q, r) => { r.writeHead(200, { "content-type": "text/html" }).end("<script src=/frame.js></script>"); } }, { path: "/feed/original", handle: (_q, r) => { r.writeHead(200, { "content-type": "image/png", "content-security-policy": "sandbox" }).end("x"); } }]); await door.factories.up({ id: "a", name: "a", store: a.store });
+  const h = (await get("/f/a/api/bench/note")).headers; assert.equal(h["content-security-policy"], "default-src 'none'; sandbox"); assert.equal(h["cross-origin-resource-policy"], "same-origin"); assert.equal(h["x-content-type-options"], "nosniff"); assert.equal((await get("/api/feed/original")).headers["content-security-policy"], "sandbox");
+}));
+test("a factory that speaks otherwise, or a list that cannot be read, takes nothing away from the others", () => { let broken = false; const known: Known[] = []; return withDoor(async ({ door, get, add, listed, until }) => {
+  const a = await add("a"), b = await add("b"); b.snapshot = { nothing: true }; (a as { needs: unknown }).needs = { other: 1 }; known.push(...listed);
+  const states = (): string[] => door.factories.now().map((f) => f.state); door.look(); await door.factories.tryAll(); await until("one to be followed and the other to be left", () => String(states()) === "idle,not running");
+  known.length = 0; broken = true; door.look(); await b.stop(); await new Promise((r) => setTimeout(r, 150)); assert.deepEqual(states(), ["idle", "not running"]); assert.equal((await get("/f/a/api/gate")).status, 200);
+}, { factories: () => { if (broken) throw new Error("locked"); return known; } }); });

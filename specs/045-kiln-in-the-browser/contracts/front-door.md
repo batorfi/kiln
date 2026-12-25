@@ -21,6 +21,8 @@ The addresses of today (`/s8-knowledge.html` and the others) lead to the new one
 - The person is the owner of the workshop. A name in the request is refused, not ignored.
 - An act of FR-007 without a confirmation answers `200` with `{ seen, digest }` and does nothing. With a digest that no longer fits it answers `409` with the new `{ seen, digest }`.
 - Refusals: `400` what was sent is wrong, `403` not allowed, `404` not found, `409` it changed, `503` the factory does not answer or is not running. Each has a sentence for the person. None has a path of the server or the text of an item.
+- An answer that the door passes on is no page: it has a policy of its own under which nothing in it runs.
+- An address or cookie that cannot be read is refused like any other request. It ends no process.
 - The value of a key is never in an answer, an error or a log.
 
 ## The frame
@@ -29,12 +31,12 @@ The addresses of today (`/s8-knowledge.html` and the others) lead to the new one
 
 ## Between the door and an owner
 
-New on the owner's socket: `web.door` answers its port and secret. New on the workshop's socket: `workshop.owner-up { factory, store }`; the connection stays open while the owner runs.
+New on the owner's socket: `web.door` answers its port and secret. New on the workshop's socket: `workshop.owner-up { factory, store }`, a notice; its answer is the workshop's address without the secret. The door keeps its own connection to the owner's socket, and its end is the end of the owner.
 
 ## Terminal
 
 ```text
-kiln workshop start [--port <n>]     serves the workshop, prints its address, and says which factories run
+kiln workshop start [--web-port <n>] serves the workshop, prints its address, and says which factories run
 kiln owner --store <dir>             as today; prints the workshop's address when one runs, otherwise its own
 kiln init                            opens the browser at /setup
 ```

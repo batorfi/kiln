@@ -41,7 +41,7 @@ import { conceptRoutes } from "./concept-routes.ts";
 import { doorForOwner } from "./front-door.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { rings } from "#durable/focus.ts";
-import { personHere, WEB_OPERATOR } from "./web-operator.ts";
+import { namesSomebody, NO_NAME, personHere } from "./web-operator.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { benchRoutes } from "./bench-routes.ts";
 import { pagesFor } from "./gate-links.ts";
@@ -77,10 +77,8 @@ import { teamSpaceScreenData } from "./team-space-screen.ts";
 async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unknown | undefined> {
   try {
     const body = await readJsonBody(req);
-    // r61 (FR-008): a name in a request is refused, not passed over
-    const name = typeof body === "object" && body !== null ? ["decidedBy", "armedBy", "by", "actor", "person"].find((k) => Object.hasOwn(body, k)) : undefined;
-    if (name === undefined) return body;
-    res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "KILN knows who you are: a request cannot name the person" }));
+    if (!namesSomebody(body)) return body; // r61 (FR-008)
+    res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: NO_NAME }));
     return undefined;
   } catch {
     res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request" }));

@@ -27,11 +27,11 @@ export class Factories {
   private readonly changed: () => void;
   private readonly turned: () => void;
   private closed = false;
-  constructor(o: { /** The factories of the workshop, as they are registered. */ list: () => Known[]; changed: () => void; /** An owner began or ended. */ turned?: () => void }) { this.list = o.list; this.changed = o.changed; this.turned = o.turned ?? (() => {}); this.refresh(); }
+  constructor(o: { /** The factories of the workshop, as they are registered. */ list: () => Known[]; changed: () => void; /** An owner began or ended. */ turned?: () => void }) { this.list = o.list; this.changed = o.changed; this.turned = o.turned ?? (() => {}); this.take(this.list()); }
 
   /** Reads the list again. One that is not on it any more stays as long as it runs. */
-  refresh(): void {
-    const now = this.list();
+  refresh(): void { let now: Known[]; try { now = this.list(); } catch { return; } this.take(now); } // it cannot be read at this moment: what was known stays
+  private take(now: Known[]): void {
     for (const k of now) { const e = this.at(k.store) ?? this.add(k); if (e.id !== k.id && !this.entries.has(k.id)) { this.entries.delete(e.id); e.id = k.id; this.entries.set(k.id, e); } e.name = k.name; }
     for (const e of [...this.entries.values()]) if (!e.behind && !e.going && !now.some((k) => same(k.store, e.store))) this.entries.delete(e.id);
   }
@@ -54,9 +54,9 @@ export class Factories {
     if (!door || this.closed) { client.close(); return false; } // it does not serve yet, and says so itself when it does
     e.end?.();
     const behind = { port: door.port, secret: door.secret }; let asking: NodeJS.Timeout | null = null, over = false;
-    const count = (): void => { asking ??= setTimeout(() => { asking = null; void ask<{ section: string; held?: boolean }[]>(behind, "/needs").then((items) => { if (over || !items) return; e.waits = items.filter((i) => i.section === "waiting-on-you" && !i.held).length; this.changed(); }); }, 100).unref(); };
+    const count = (): void => { asking ??= setTimeout(() => { asking = null; void ask<{ section: string; held?: boolean }[]>(behind, "/needs").then((items) => { if (over || !Array.isArray(items)) return; e.waits = items.filter((i) => i.section === "waiting-on-you" && !i.held).length; this.changed(); }); }, 100).unref(); };
     const stream = follow(behind, {
-      snapshot: (s) => { const from = s as { factory: ReadModel["factory"]; lastSeq?: number }; e.model = newReadModel(); e.model.factory = from.factory; e.model.lastSeq = from.lastSeq ?? 0; count(); this.changed(); },
+      snapshot: (s) => { const from = s as { factory: ReadModel["factory"]; lastSeq?: number }; if (!Array.isArray(from.factory.openGates) || !Array.isArray(from.factory.running)) throw new Error("not a snapshot that is known here"); e.model = newReadModel(); e.model.factory = from.factory; e.model.lastSeq = from.lastSeq ?? 0; count(); this.changed(); },
       event: (x) => { fold(e.model, x); count(); this.changed(); },
       ended: () => stop(),
     });

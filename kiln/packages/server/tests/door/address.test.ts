@@ -16,8 +16,9 @@ test("the address is the same after a new start, and only the person can read th
   const b = await atKeptPort(dir, listen); await b.server.stop(); assert.deepEqual([b.address, b.server.port], [a.address, a.server.port]); assert.match(a.address.secret, /^[0-9a-f]{64}$/);
 }));
 test("a taken port gives a new address, which is said and kept; a port the person chose is an error instead", () => inDir(async (dir) => {
-  const a = await atKeptPort(dir, listen), b = await atKeptPort(dir, listen); assert.notEqual(b.server.port, a.server.port); assert.match(b.notes.join(), /another program uses port/); assert.equal(b.address.secret, a.address.secret);
-  await assert.rejects(atKeptPort(dir, listen, a.server.port), { code: "EADDRINUSE" }); await a.server.stop(); await b.server.stop(); assert.equal(readAddress(dir).address.port, b.server.port);
+  const a = await atKeptPort(dir, listen), b = await atKeptPort(dir, listen); assert.notEqual(b.server.port, a.server.port); assert.match(b.notes.join(), /another program uses port/); assert.notEqual(b.address.secret, a.address.secret, "the program at the old port is the same place for a browser: what the browser kept there opens nothing here");
+  await assert.rejects(atKeptPort(dir, listen, a.server.port), { code: "EADDRINUSE" }); await a.server.stop(); await b.server.stop(); assert.equal(readAddress(dir).address.port, b.server.port); assert.equal(readAddress(dir).address.secret, b.address.secret);
+  const c = await atKeptPort(dir, listen, a.server.port); await c.server.stop(); assert.notEqual(c.address.secret, b.address.secret); const d = await atKeptPort(dir, listen, a.server.port); await d.server.stop(); assert.equal(d.address.secret, c.address.secret, "the same port again is the same address");
 }));
 test("a damaged, foreign or open file is not used: the secret is a new one", () => inDir((dir) => {
   keepAddress(dir, { port: 4100, secret: "a".repeat(64), last: "billing" }); assert.equal(readAddress(dir).address.last, "billing"); const file = join(dir, ADDRESS_FILE);

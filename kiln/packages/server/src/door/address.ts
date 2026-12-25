@@ -27,14 +27,17 @@ export function keepAddress(dir: string, a: Address): void {
   try { writeFileSync(next, `${JSON.stringify({ version: 1, port: a.port, secret: a.secret, last: a.last })}\n`, { mode: 0o600, flag: "wx" }); chmodSync(next, 0o600); renameSync(next, file); } finally { rmSync(next, { force: true }); }
 }
 /** Listens at the kept port. When another program has it, at a new one, which is kept from then on. `wanted` is the person's own choice, and then a taken port is an error. */
+// The secret belongs to its port: whoever has the port later is, for a browser, the same place, and could read there what the browser kept for KILN. So a new port has a new secret.
 export async function atKeptPort<T extends { port: number }>(dir: string, listen: (port: number, secret: string) => Promise<T>, wanted?: number): Promise<{ server: T; address: Address; notes: string[] }> {
   const { address, note } = readAddress(dir), notes = note ? [note] : [];
+  if (wanted !== undefined && address.port !== null && wanted !== address.port) address.secret = fresh().secret;
   let server: T;
   try { server = await listen(wanted ?? address.port ?? 0, address.secret); }
   catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (wanted !== undefined || address.port === null || (code !== "EADDRINUSE" && code !== "EACCES")) throw e;
     notes.push(`another program uses port ${address.port}, so the address of KILN is a new one`);
+    address.secret = fresh().secret;
     server = await listen(0, address.secret);
   }
   if (server.port !== address.port || note) { address.port = server.port; keepAddress(dir, address); }

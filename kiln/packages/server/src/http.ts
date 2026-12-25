@@ -113,11 +113,13 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
 
   let port = 0;
   const server: Server = createServer((req, res) => {
+    // r61: an address or a cookie that cannot be read is somebody's request too, and comes before any check. It must not end this process.
+    const refused = (): void => { if (res.headersSent) { res.destroy(); return; } res.writeHead(403, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" }).end(opts.door?.refusal ?? "refused"); };
     void (async () => {
       const method = (req.method ?? "GET").toUpperCase();
       const stateChanging = method !== "GET";
       if (opts.door) {
-        if (!mayEnter(req, opts.secret, port, opts.door)) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" }).end(opts.door.refusal); return; }
+        if (!mayEnter(req, opts.secret, port, opts.door)) { refused(); return; }
         const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1");
         if (opts.door.byCookie(pathname)) res.setHeader("set-cookie", `kiln_${port}=${pageKey(opts.secret)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`); // an address that was kept opens again (FR-005)
         try { await (routes.get(routeKey(method, pathname)) ?? opts.door.other)(req, res); } catch { if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: "KILN could not do this" })); else res.destroy(); }
@@ -148,7 +150,7 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
       } catch {
         if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" }).end("internal error");
       }
-    })();
+    })().catch(refused);
   });
 
   await new Promise<void>((resolve, reject) => {
