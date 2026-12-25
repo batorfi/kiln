@@ -129,3 +129,5 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **The Team page shows what was fetched last**, with the time. It fetches only when asked to.
 - A handed spike is announced on the Bench, not in *Needs you*.
 - Nobody has tried handing on over a real server; the tests use folders as servers.
+
+**Whole suite after phase 9**, at `bc31b55`: 2,646 tests, 14 failures: the 13 of the baseline, and the test that counts the files that may start a program. That count is 29 now, with `bench/src/spike/remote.ts`; the test was corrected after the run and passes. The slow files with a local model were not run again.
