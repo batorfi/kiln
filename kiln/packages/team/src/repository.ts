@@ -52,6 +52,8 @@ export interface TeamRoadmapItem {
   short: string;
   deps: string[];
   owner?: string;
+  /** r35 (FR-073): the candidate of a factory it was proposed from, as it stood then. Its pages may be ones that only that factory has, so what they say goes along. */
+  candidate?: { sentence: string; by: string; readiness: string; assumptions: { text: string; proven: boolean }[]; evidence: { ref: string; title: string; labels: string; says: string; answer?: string; why?: string }[] };
 }
 
 /** A team rule (data-model.md §2, FR-037) — r38's own scope was limited to a protected-path declaration with
@@ -155,7 +157,9 @@ function extractHead(md: string): unknown {
 }
 
 const isRule = (r: unknown): boolean => isObject(r) && (r.kind === "protected-path" ? isText(r.path) && isText(r.owner) : r.kind === "required-review" && isTexts(r.paths) && (r.reviewer === undefined || isText(r.reviewer)) || r.kind === "concept-review" && isTexts(r.concepts) && (r.reviewer === undefined || isText(r.reviewer)));
-const isItem = (i: unknown): boolean => isObject(i) && isText(i.id) && isText(i.short) && isTexts(i.deps) && (i.owner === undefined || isText(i.owner));
+const isTold = (c: unknown): boolean => isObject(c) && isText(c.sentence) && isText(c.by) && isText(c.readiness) && Array.isArray(c.assumptions) && c.assumptions.every((a) => isObject(a) && isText(a.text) && typeof a.proven === "boolean")
+  && Array.isArray(c.evidence) && c.evidence.every((e) => isObject(e) && isText(e.ref) && isText(e.title) && isText(e.labels) && isText(e.says) && (e.answer === undefined || isText(e.answer)) && (e.why === undefined || isText(e.why)));
+const isItem = (i: unknown): boolean => isObject(i) && isText(i.id) && isText(i.short) && isTexts(i.deps) && (i.owner === undefined || isText(i.owner)) && (i.candidate === undefined || isTold(i.candidate));
 /** Why `head` is no usable head, or `undefined` when it is one. */
 export function headProblem(target: "roadmap" | "rules", head: unknown): string | undefined {
   if (!isObject(head)) return "it is no object";
