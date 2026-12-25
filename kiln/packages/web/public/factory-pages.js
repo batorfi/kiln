@@ -1,15 +1,7 @@
 // r61 T023 to T026: Now, the gate brief, a feature from its record and the record of one factory. A page names what it shows; the folder, the model and the person are KILN's to know. Every text is set as text.
 "use strict";
 (function () {
-  var kiln = window.kiln, kit = window.kilnScreen({ link: function (name, label) { return label || name; } }), h = kit.h, card = kit.card, pill = kit.pill, note = kit.note, button = kit.button, header = kit.header, many = kit.many, field = kit.field, kept = kit.kept, page = document.querySelector("main").dataset.page, name = "", names = [];
-  var a = function (href, text, look) { return h("a", { href: href, cls: look ? "button button--" + look : null }, text); }, to = function (p) { return kiln.to(p); }, gateAt = function (id) { return to("gate#/" + encodeURIComponent(id)); }, featureAt = function (f) { return to("feature#/" + encodeURIComponent(f)); };
-  var feed = function () { return button("Feed KILN", "secondary", function (e) { window.kilnFeed(e.currentTarget); }, { "aria-haspopup": "dialog", "data-feed": true }); }, asked = function () { try { return decodeURIComponent(location.hash.replace(/^#\/?/, "")); } catch (e) { return ""; } };
-  kiln.watch(function (f) { var me = f.factories.find(function (x) { return x.id === kiln.factory; }); if (!me || me.name === name) return; name = me.name; names.forEach(function (n) { n.textContent = name; }); });
-  var factory = function () { var n = h("a", { href: to("") }, name || "Factory"); names.push(n); return n; };
-  var tabs = function (on) { return h("nav", { "aria-label": "This factory" }, h("ul", { cls: "tabs" }, [["", "Now"], ["roadmap", "Roadmap"], ["record", "Record"]].map(function (t) { return h("li", {}, h("a", { href: to(t[0]), "aria-current": t[0] === on ? "page" : null }, t[1])); }))); };
-  function failed(what) { return function (e) { kit.place([header([factory()], what, null, [feed()]), card(what, [h("p", {}, e.message.charAt(0).toUpperCase() + e.message.slice(1) + "."), h("p", {}, a("/needs", "What waits for you"), " · ", a(to("record"), "The features of this factory"))])]); }; }
-  /** A text that a person writes. It stays in this tab until it is used. */
-  function writing(key, props) { var t = h("textarea", Object.assign({ rows: "3", value: kept.read(key) || "", on: { input: function () { kept.write(key, t.value); } } }, props)); return t; }
+  var kiln = window.kiln, kit = window.kilnScreen({ link: function (name, label) { return label || name; } }), h = kit.h, card = kit.card, pill = kit.pill, note = kit.note, button = kit.button, header = kit.header, many = kit.many, field = kit.field, kept = kit.kept, page = document.querySelector("main").dataset.page, of = window.kilnFactory(kit), a = of.a, to = of.to, gateAt = of.gateAt, featureAt = of.featureAt, feed = of.feed, asked = of.asked, factory = of.factory, tabs = of.tabs, failed = of.failed, writing = of.writing;
 
   // ── Now ──
   function command(c) {
@@ -128,10 +120,12 @@
     var out = h("div", { role: "status" }), b = button("Check it now", "secondary", function (e) { out.replaceChildren(h("p", {}, "Reading…")); kit.run(e.currentTarget, function () { return kiln.get("/record/whole", of ? { feature: of } : {}); }, function (r) { out.replaceChildren(h("p", {}, pill(r.ok ? "ok" : "danger", r.ok ? "✓" : "!", r.ok ? "Whole" : "Not whole"), " " + many(r.examined, "entry", "entries") + " read, " + kit.clock(Date.now()) + (r.ok ? ". None is missing and none was changed." : ".")), r.faults.length ? h("ul", { cls: "links" }, r.faults.map(function (f) { return h("li", { cls: "as-written" }, typeof f === "string" ? f : f.detail || f.message || JSON.stringify(f)); })) : null, r.more ? note("And " + r.more + " more.") : ""); }, function () { out.replaceChildren(); return false; }); });
     return card("Is the record whole?", [h("p", {}, "KILN reads it from the beginning and says whether an entry is missing or was changed."), h("div", { cls: "row" }, b), out]);
   }
-  function entries(of) {
-    var body = h("ul", { cls: "plain-list" }), older = null, more = button("Show older ones", "secondary", function (e) { kit.run(e.currentTarget, read); }), host = h("div", {});
-    function read() { var q = {}; if (of) q.feature = of; if (older !== null) q.before = String(older); return kiln.get("/record/entries", q).then(function (d) { d.entries.forEach(function (x) { body.append(h("li", {}, h("details", {}, h("summary", {}, x.seq + " · " + x.type + " · " + kit.clock(x.at)), h("p", { cls: "meta" }, x.what + " · by " + x.by), h("pre", { cls: "pre", tabindex: "0" }, JSON.stringify(x.data, null, 2))))); }); older = d.older; more.hidden = older === null; }); }
-    host.append(button("Read entry by entry", "secondary", function (e) { kit.run(e.currentTarget, read, function () { host.replaceChildren(body, h("div", { cls: "row row--gap" }, more)); host.tabIndex = -1; host.focus(); }); })); return card("The entries themselves", [note("As KILN keeps them, the newest first."), host]);
+  /** The director answers from the record. */
+  function because(seq) { var out = h("div", { role: "status" }); return h("div", {}, h("div", { cls: "row row--gap" }, button("Why is it there?", "secondary", function (e) { kit.run(e.currentTarget, function () { return kiln.get("/roadmap/why", { entry: String(seq) }); }, function (r) { out.replaceChildren(h("p", {}, r.says.join(" ")), h("p", {}, r.sources.filter(function (s) { return s.seq !== seq; }).map(function (s) { return a(to("record#/entry/" + s.seq), "Entry " + s.seq + ", " + s.what); }))); }); })), out); }
+  function entries(of, at) {
+    var body = h("ul", { cls: "plain-list" }), older = at ? at + 1 : null, more = button("Show older ones", "secondary", function (e) { kit.run(e.currentTarget, read); }), host = h("div", {});
+    function read() { var q = {}; if (of) q.feature = of; if (older !== null) q.before = String(older); return kiln.get("/record/entries", q).then(function (d) { d.entries.forEach(function (x) { body.append(h("li", {}, h("details", {}, h("summary", {}, x.seq + " · " + x.type + " · " + kit.clock(x.at)), h("p", { cls: "meta" }, x.what + " · by " + x.by), h("pre", { cls: "pre", tabindex: "0" }, JSON.stringify(x.data, null, 2)), because(x.seq)))); }); older = d.older; more.hidden = older === null; }); }
+    host.append(button("Read entry by entry", "secondary", function (e) { kit.run(e.currentTarget, read, function () { host.replaceChildren(body, h("div", { cls: "row row--gap" }, more)); host.tabIndex = -1; host.focus(); }); })); if (at) read().then(function () { host.replaceChildren(body, h("div", { cls: "row row--gap" }, more)); var first = body.querySelector("details"); if (first) { first.open = true; first.firstChild.focus(); first.scrollIntoView({ block: "center" }); } }, function (e) { kit.trouble(e); }); return card("The entries themselves", [note("As KILN keeps them, the newest first."), host]);
   }
   function feature() {
     var id = asked(); if (!id) { location.replace(to("record")); return; }
@@ -148,11 +142,12 @@
     }).catch(failed("Feature record"));
   }
   function record() {
+    var m = /^#\/entry\/(\d{1,12})$/.exec(location.hash), entry = m ? Number(m[1]) : 0;
     kiln.get("/records", { factory: kiln.factory }, true).then(function (d) {
       kit.place([header([a("/", "Factories"), factory()], "The record", "What this factory did and what people decided, read from the record alone.", [feed()]), tabs("record"),
         card("Features", d.features.length ? [kit.table("Features, can be scrolled", ["Feature", "State", "Gates decided by", "Cost"], d.features.slice(0, 20).map(function (l) { return [a(featureAt(l.feature), l.name), l.now, l.decided.map(function (x) { return x.by + " " + x.gates; }).join(", ") || "nobody yet", kit.usd(l.usd)]; })), d.found > 20 ? h("p", {}, a("/records#factory=" + encodeURIComponent(kiln.factory), "All " + d.found + " features")) : null] : h("p", {}, d.trouble.length ? "The record cannot be read now." : "No feature was begun yet.")),
-        h("div", { cls: "halves" }, whole(null), entries(null))]);
+        h("div", { cls: "halves" }, whole(null), entries(null, entry))]);
     }).catch(failed("The record"));
   }
-  var begin = { now: now, gate: gate, feature: feature, record: record }[page]; begin(); if (page === "gate" || page === "feature") window.addEventListener("hashchange", function () { location.reload(); });
+  var begin = { now: now, gate: gate, feature: feature, record: record }[page]; begin(); if (page !== "now") window.addEventListener("hashchange", function () { location.reload(); });
 })();

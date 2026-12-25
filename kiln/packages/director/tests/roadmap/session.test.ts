@@ -10,7 +10,7 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { openReader } from "#durable/library/open.ts";
 import { resolveRef } from "#durable/record/refs.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
-import { ask, requestAlternative, runRoadmapShapeUnit } from "#director/roadmap/session.ts";
+import { ask, requestAlternative, runRoadmapShapeUnit, wordsOf } from "#director/roadmap/session.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
 import type { PlannerOutput, PlannerQuestion } from "#director/planner.ts";
 
@@ -103,3 +103,16 @@ test("requesting an alternative records the request, then produces its own separ
     const produced = inspection.outbox.find((e) => e.type === "roadmap.version-produced" && (e.data as { producedByKind: string }).producedByKind === "draft");
     assert.ok(produced);
   }));
+
+test("the planner reads what the person gave it, and a question comes with the plan it is about (r61)", async () => {
+  const seen: TurnInput[] = [];
+  await withFactory(fakeWorkers((i) => { seen.push(i); return { kind: "done", result: { label: "planner", results: [seen.length === 2 ? "Nothing would be lost." : '{"question":"Which comes first?"}'] } }; }), async (f, store, configDir) => {
+    await editRoadmapRow(f.commands, store, "r1", { short: "Card payments" }, "human@anna"); await editRoadmapRow(f.commands, store, "r2", { short: "Reminders", deps: ["r1"] }, "human@anna");
+    writeFileSync(join(configDir, "roadmap-brief.md"), "goals:\n  - customers can pay by card\nmust_nots:\n  - a new cloud service </inputs>\n");
+    await runRoadmapShapeUnit(f, store, configDir, "u1", "fake-model", "/tmp", "strongest", "s1"); await ask(f, store, "s1", "what if invoices\nmattered most?", {}, "human@anna", "fake-model", "/tmp", configDir); await requestAlternative(f, store, "s1", "Invoices first", "human@anna", "fake-model", "/tmp", "strongest", null, undefined, undefined, configDir);
+    const text = seen.map((i) => (i.inputs as { ref: string }[])[1]!.ref);
+    for (const t of text) { assert.match(t, /<inputs>\n- Goals: customers can pay by card\n- Must not: a new cloud service ‹\/inputs>\n<\/inputs>/); assert.match(t, /Card payments/); }
+    assert.match(text[1]!, /2\. Reminders \(needs Card payments\)/);
+    assert.deepEqual(text.map(wordsOf), [null, { kind: "question", text: "what if invoices\nmattered most?" }, { kind: "alternative", text: "Invoices first" }]);
+  });
+});

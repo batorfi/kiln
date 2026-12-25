@@ -73,11 +73,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 **Independent test**: quickstart 5.
 
-- [ ] T032 [P] [US3] Tests, then `packages/cli/src/roadmap-service.ts`: model, workspace, tier, session and draft are found by KILN and not asked for; which model answers, where, at most how much (FR-009, FR-028).
-- [ ] T033 [US3] *Roadmap* (design 3): inputs, the planner's questions, proposals, rows added, changed and pinned, corrections, evidence (depends on T032).
-- [ ] T034 [US3] Comparing versions and alternatives (design 3b; depends on T032).
-- [ ] T035 [US3] The director: questions with the events behind the answer, drafts to accept or decline (FR-029; depends on T032).
-- [ ] T036 [US3] Every act of `kiln roadmap` and `kiln director` from both sides (SC-004).
+- [X] T032 [P] [US3] Tests, then `packages/cli/src/roadmap-service.ts`: model, workspace, tier, session and draft are found by KILN and not asked for; which model answers, where, at most how much (FR-009, FR-028).
+- [X] T033 [US3] *Roadmap* (design 3): inputs, the planner's questions, proposals, rows added, changed and pinned, corrections, evidence (depends on T032).
+- [X] T034 [US3] Comparing versions and alternatives (design 3b; depends on T032).
+- [X] T035 [US3] The director: questions with the events behind the answer, drafts to accept or decline (FR-029; depends on T032).
+- [X] T036 [US3] Every act of `kiln roadmap` and `kiln director` from both sides (SC-004).
 - [ ] T037 [US3] Security review, suite, documents, pull request 3.
 
 ## Phase 5: Part 4 — Look after the workshop (US4, P2)

@@ -77,8 +77,8 @@ export interface RoadmapApi {
   diff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
   produceVersionAfterProposal(commands: CommandApi, storeDir: string, proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }>>;
   shape(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON>;
-  ask(f: Factory, storeDir: string, sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON>;
-  alternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON>;
+  ask(f: Factory, storeDir: string, sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string, configDir?: string): Promise<JSON>;
+  alternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string, configDir?: string): Promise<JSON>;
 }
 
 /** r23 (research.md R1/R2): the factory wiki port — built from `packages/knowledge` in `cli` (`durable`
@@ -390,8 +390,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     correction: (command, by) => runCorrection(commands, services.store, command, by),
     candidate: (command, by) => (roadmapPort?.candidate ? roadmapPort.candidate(commands, opts.store, services.configDir, command, by) : Promise.resolve(noRoadmapPort)),
     shapeRoadmap: (key, model, workspace, tier, sessionId) => (roadmapPort ? roadmapPort.shape(factory, opts.store, services.configDir, key, model, workspace, tier, sessionId) : Promise.resolve(noRoadmapPort)),
-    askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace) : Promise.resolve(noRoadmapPort)),
-    alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier) : Promise.resolve(noRoadmapPort)),
+    askRoadmap: (sessionId, question, args, askedBy, model, workspace) => (roadmapPort ? roadmapPort.ask(factory, opts.store, sessionId, question, args, askedBy, model, workspace, services.configDir) : Promise.resolve(noRoadmapPort)),
+    alternativeRoadmap: (sessionId, request, requestedBy, model, workspace, tier) => (roadmapPort ? roadmapPort.alternative(factory, opts.store, sessionId, request, requestedBy, model, workspace, tier, services.configDir) : Promise.resolve(noRoadmapPort)),
     wikiIngest: (sourceSlug, sourceContent, focus, by, promotion) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);

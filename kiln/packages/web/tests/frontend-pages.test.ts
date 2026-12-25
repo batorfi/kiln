@@ -105,7 +105,7 @@ test("no sample data is left of the Bench screen", () => { assert.ok(!existsSync
 // r35 T042 (FR-062, FR-063)
 test("what a gate, the Feed or Knowledge shows can be noted, and a question is never in an address", () => {
   assert.match(codeOf("factory-pages"), /bench#\/keep\/brief\//); assert.match(codeOf("s19-feed"), /\["note", "Keep as a note"/); assert.match(codeOf("s8-knowledge"), /"page\/" \+ me[\s\S]*"finding\/"/);
-  for (const c of ["factory-pages", "work-pages", "roadmap"]) assert.doesNotMatch(codeOf(c), /bench[^"' ]*(?:\?|ask=)/, c);
+  for (const c of ["factory-pages", "work-pages", "roadmap-pages"]) assert.doesNotMatch(codeOf(c), /bench[^"' ]*(?:\?|ask=)/, c);
 });
 
 // r54 T025 to T028 (FR-004 to FR-006, FR-012)
@@ -115,5 +115,5 @@ test("no sample data is left of the Feed screen, it has words for every place, a
   assert.deepEqual(places.map((p) => p[0]).sort(), [...FEED_PLACES].sort()); for (const p of places) assert.match(p[2]!, /aken back|creates nothing/, p[0]); assert.doesNotMatch(code, /button--primary[^\n]*Choose/);
 });
 test("Feed KILN works on every page that shows it", () => {
-  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); assert.match(read(`${publicDir}roadmap.html`), /<button[^>]* data-feed>Feed KILN<\/button>/); for (const c of ["workshop-pages", "work-pages", "factory-pages"]) assert.match(codeOf(c), /kilnFeed/);
+  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); for (const c of ["workshop-pages", "work-pages", "factory-kit"]) assert.match(codeOf(c), /kilnFeed/);
 });

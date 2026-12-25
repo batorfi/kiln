@@ -24,7 +24,7 @@ import { readPrd } from "#durable/concept/documents.ts";
 import type { Tx } from "#durable/store.ts";
 import { refused, type CommandApi, type CommandOutcome, type RoadmapRowDocData } from "#durable/types.ts";
 import type { Factory } from "#durable/factory.ts";
-import { allRoadmapRows, produceVersionEffect } from "./versions.ts";
+import { produceVersionEffect, rowsInOrder } from "./versions.ts";
 import { scheduleRoadmapProposalUnit } from "./session.ts";
 import { runRetrying } from "../store.ts";
 
@@ -151,7 +151,7 @@ export async function proposeFirstRoadmap(f: Factory, commands: CommandApi, key:
 /** FR-073: each feature becomes a real `kiln.roadmap-row` with `origin: "planner"`, checked and versioned
  * through the SAME `produceVersionEffect` every other roadmap version already uses, atomically. */
 export async function acceptFirstRoadmap(commands: CommandApi, storeDir: string, draft: FirstRoadmapDraft, by: string, charterText: string | null = null): Promise<CommandOutcome<{ versionId: string; rowIds: string[]; result: "pass" | "fail" }>> {
-  const others = await allRoadmapRows(storeDir);
+  const others = await rowsInOrder(storeDir);
   const rowIds = draft.features.map(() => crypto.randomUUID());
   const key = `first-roadmap-accept:${draft.draftId}`;
   return runRetrying(commands, key, "roadmap.first-draft.accept", { draftId: draft.draftId }, async (tx: Tx) => {

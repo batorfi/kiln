@@ -35,7 +35,7 @@ const split = (ref: string): [string, string] => { const i = ref.indexOf("/"); r
 const quoted = (t: string): string => `'${t.replace(/'/g, "'\\''")}'`;
 const bare = (p: string): string => p.replace(/^human@/, "");
 const whence = (r: RoadmapRowDocData, c?: Candidate): string => {
-  const put = r.origin === "planner" ? "KILN's planner proposed the row." : r.teamSourceId ? "It was taken from the team's roadmap." : "A person added the row.";
+  const put = r.origin === "planner" ? "KILN's planner proposed it." : r.teamSourceId ? "It was taken from the team's roadmap." : "A person added it.";
   return c ? `From the candidate ${c.name === r.short ? "of the same name" : `"${c.name}"`}, proposed by ${bare(c.by)}.${r.origin === "planner" ? ` ${put}` : ""}` : put;
 };
 

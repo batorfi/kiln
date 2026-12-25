@@ -66,6 +66,14 @@ export async function allRoadmapVersions(storeDir: string): Promise<RoadmapVersi
   }
 }
 
+const latestFirst = (a: RoadmapVersionDocData, b: RoadmapVersionDocData): number => (b.at ?? 0) - (a.at ?? 0);
+/** r61: the rows in the order of the newest version, and what is in no version yet after them. The store gives them in an order of its own, so that a comparison said of rows that nobody had touched that they had moved. */
+export async function rowsInOrder(storeDir: string): Promise<RoadmapRowDocData[]> {
+  const [rows, versions] = await Promise.all([allRoadmapRows(storeDir), allRoadmapVersions(storeDir)]);
+  const place = new Map((versions.sort(latestFirst)[0]?.ordering ?? []).map((id, i) => [id, i]));
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => (place.get(a.r.id ?? "") ?? 1e9) - (place.get(b.r.id ?? "") ?? 1e9) || a.i - b.i).map((x) => x.r);
+}
+
 /** FR-044: the latest version whose own `checked.result === "pass"` — walking backward, since a failed
  * version is kept and addressable but never the one a gate0 brief names as current. `null` when none exists
  * or none has ever passed. */
@@ -98,6 +106,8 @@ export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocD
   const versionId = crypto.randomUUID();
   const rowsDigest = sha256Hex(canonicalJson({ ids, deps: rows.map((r) => ({ id: r.id, deps: r.deps ?? [] })) }));
   const rowDigests: Record<string, string> = {};
+  const said: NonNullable<RoadmapVersionDocData["said"]> = {};
+  for (const r of rows) if (typeof r.id === "string") said[r.id] = { short: r.short ?? "", deps: [...(r.deps ?? [])], pinned: !!r.pinned, serves: [...(r.serves ?? [])] };
   for (const r of rows) if (typeof r.id === "string") rowDigests[r.id] = sha256Hex(canonicalJson({ short: r.short, deps: r.deps ?? [], pinned: !!r.pinned, origin: r.origin, ...(r.serves ? { serves: r.serves } : {}) /* r59: only when there, so that earlier versions keep their digests */ }));
   const doc = await tx.doc<RoadmapVersionDocData>("kiln.roadmap-version", versionId, {});
   doc.versionId = versionId;
@@ -107,6 +117,7 @@ export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocD
   doc.checked = checked;
   doc.coverage = coverage;
   doc.rowDigests = rowDigests;
+  doc.said = said;
   doc.at = at;
   await appendEvent(tx, { type: "roadmap.version-produced", subject: "factory", at, actor, cause: `roadmap-version:${versionId}`, data: { versionId, result: checked.result, producedByKind: producedBy.kind, rowsDigest } });
   return { versionId, result: checked.result };
@@ -120,7 +131,7 @@ export async function produceVersionEffect(tx: Tx, rows: readonly RoadmapRowDocD
  * this row's own design (never a correctness issue multiple concurrent engineers would hit, out of scope per
  * spec Assumptions). */
 export async function produceVersion(commands: CommandApi, storeDir: string, producedBy: ProducedBy, actor = "director", charterText: string | null = null): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }>> {
-  const rows = await allRoadmapRows(storeDir);
+  const rows = await rowsInOrder(storeDir);
   const key = `roadmap-version:${crypto.randomUUID()}`;
   return runRetrying(commands, key, "roadmap.version.produce", { producedByKind: producedBy.kind }, (tx: Tx) => produceVersionEffect(tx, rows, producedBy, actor, Date.now(), charterText));
 }

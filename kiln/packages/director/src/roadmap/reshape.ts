@@ -13,7 +13,7 @@ import { runRetrying } from "../store.ts";
 import type { ApprovedSet } from "./first-draft.ts";
 import { proposalDecided, proposedFrom } from "./candidates.ts";
 import { rowEffect, type EditRoadmapRowResult } from "./rows.ts";
-import { allRoadmapRows } from "./versions.ts";
+import { allRoadmapRows, rowsInOrder } from "./versions.ts";
 
 export type NewProposal = Pick<RowProposalDocData, "op" | "rowId" | "short" | "serves" | "reason" | "candidate">;
 /** r35 (FR-052): the open candidates with what speaks for them, as the planner reads them. */
@@ -21,6 +21,8 @@ export interface PlannerCandidates { text: string; ids: string[]; /** For which 
 export type RowProposal = Required<Pick<RowProposalDocData, "id" | "op" | "reason" | "from" | "state" | "at">> & RowProposalDocData;
 type Row = RoadmapRowDocData;
 
+/** Why a proposal to change a row can be accepted no more. Null: it can. A person may see it before they press (r61); the command looks again. */
+export const pastBy = (p: Pick<RowProposalDocData, "op" | "base">, now: Row | undefined, begun: boolean): "gone" | "begun" | "pinned" | "changed" | null => p.op !== "edit" ? null : !now?.id ? "gone" : begun ? "begun" : now.pinned ? "pinned" : own(now) !== p.base ? "changed" : null;
 const own = (r: Row): string => sha256Hex(canonicalJson({ short: r.short ?? "", serves: r.serves ?? [], pinned: !!r.pinned }));
 /** What a planner may propose to change: a row that nobody pinned and that is not a feature yet. */
 const open = (rows: Row[], features: ReadonlySet<string>): Row[] => rows.filter((r) => r.id && !r.pinned && !features.has(r.id));
@@ -87,7 +89,7 @@ export const rowProposals = (storeDir: string): Promise<RowProposal[]> => withRe
 export type Decided = { proposalId: string; decision: "accept" | "decline" } & Partial<EditRoadmapRowResult>;
 /** A person's act. Deciding the same way again answers as before. */
 export async function decideRowProposal(commands: CommandApi, storeDir: string, proposalId: string, decision: "accept" | "decline", by: string, charterText: string | null = null): Promise<CommandOutcome<Decided>> {
-  const [all, features] = [await allRoadmapRows(storeDir), await featuresNow(storeDir)];
+  const [all, features] = [await rowsInOrder(storeDir), await featuresNow(storeDir)];
   const newId = crypto.randomUUID();
   const key = `row-proposal:${proposalId}:${decision}`;
   return runRetrying(commands, key, "roadmap.row-proposal.decide", { proposalId, decision }, async (tx: Tx): Promise<Decided> => {
@@ -101,14 +103,11 @@ export async function decideRowProposal(commands: CommandApi, storeDir: string, 
       const rowId = p.rowId ?? newId;
       if (p.op === "edit") {
         const now = await tx.doc<Row>("kiln.roadmap-row", rowId, {});
-        if (!now.id) no("the row it changes is gone");
-        if (features.has(rowId)) no("the row it changes is a feature already: a proposal cannot change it any more");
-        if (now.pinned) no("the row it changes is pinned: unpin it first");
-        if (own(now) !== p.base) no("the row was changed since this was proposed: decline it, and ask again");
+        const past = pastBy(p, now, features.has(rowId)); if (past) no({ gone: "the row it changes is gone", begun: "the row it changes is a feature already: a proposal cannot change it any more", pinned: "the row it changes is pinned: unpin it first", changed: "the row was changed since this was proposed: decline it, and ask again" }[past]);
       }
       const wrong = p.serves?.length ? servesProblem(await readPrd((name, id) => tx.doc(name, id, {}) as never), p.serves) : null; // the PRD may have changed since
       if (wrong) no(wrong);
-      made = await rowEffect(tx, all.filter((r) => r.id !== rowId), rowId, { short: p.short, serves: p.serves }, { by, key, at, charterText, author: p.from?.kind === "candidate" ? "person" : "planner", ...(p.candidate ? { candidate: p.candidate } : {}) });
+      made = await rowEffect(tx, all, rowId, { short: p.short, serves: p.serves }, { by, key, at, charterText, author: p.from?.kind === "candidate" ? "person" : "planner", ...(p.candidate ? { candidate: p.candidate } : {}) });
     }
     p.state = decision === "accept" ? "accepted" : "declined";
     p.by = by;

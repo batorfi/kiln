@@ -11,22 +11,17 @@ import type { NotifyPrefsDocData, Refusal } from "#durable/types.ts";
 import type { WalkDoc } from "#durable/walk/doc.ts";
 import { pinsOf, type WalkState } from "#durable/walk/state.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
-import { modelLocalityOf } from "#record/config/locality.ts";
 import { readConfig, type ParsedConfig } from "#record/config/read.ts";
-import { gateName, inWords, placeWord, whoIs } from "#server/in-words.ts";
+import { gateName, inWords, whoIs } from "#server/in-words.ts";
 import { featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
-import type { IncomingMessage, Route, ServerResponse } from "#server/http.ts";
-import { BodyTooLarge, readJsonBody } from "#server/http.ts";
+import type { Route } from "#server/http.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { digestOf } from "./bench-views.ts";
-import { json } from "./concept-routes.ts";
 import { Fault, twice } from "./confirm.ts";
 import { leadsTo, MOVES, partsOf, railOf } from "./gate-words.ts";
-import { resolveModelFor } from "./real-workers.ts";
-import { namesSomebody, NO_NAME } from "./web-operator.ts";
+import { act, key as keyOf, look, modelSaid, only, plannerIn, query, text, type Fields } from "./web-acts.ts";
 
 export interface GateServiceDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; /** Where the code is, when a feature does not say it. */ repoPath: string; me: () => string; }
-type Fields = Record<string, unknown>;
 interface Known { flow: FlowDefinition; record: FeatureRecord | null; name: string }
 const NOT_HERE = "there is no such gate in this factory", featureIn = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 
@@ -62,12 +57,6 @@ export class GateService {
   /** Where a role works for a feature. A page is never asked for it, and never told. */
   private workspace(feature: string): Promise<string> { return withReader(this.d.storeDir, async (r) => { const row = (await r.tasks({ kind: "kiln.row" })).find((t) => (t.input as { feature?: string } | null)?.feature === feature); return (row?.input as { walk?: { script?: { real?: { workspace?: string } } } } | null)?.walk?.script?.real?.workspace ?? this.d.repoPath; }); }
 
-  // ── models, as a person is told of them ──
-  private modelSaid(c: ParsedConfig, id: string): { model: string; place: string; price: string; left: boolean } {
-    const m = c.models.get(id), where = m ? modelLocalityOf(c, m) ?? "remote" : "remote", at = m?.provider ?? (m as { providers?: { name?: unknown }[] } | undefined)?.providers?.[0]?.name, cost = m?.cost as { input?: unknown; output?: unknown } | undefined, usd = (n: unknown): string => `$${(Number(n) * 1e6).toFixed(2)}`;
-    return { model: id, place: where === "remote" && typeof at === "string" ? `elsewhere, at ${at}` : placeWord(where), left: where !== "local", price: where === "local" ? "nothing" : typeof cost?.input === "number" && typeof cost.output === "number" ? `${usd(cost.input)} for a million tokens read, ${usd(cost.output)} for a million written` : "KILN does not know its price" };
-  }
-  private planner(): { model: string } | { why: string } { try { const c = readConfig(this.d.configDir), id = resolveModelFor(c, "planner"); return id && c.models.has(id) ? { model: id } : { why: "no model is set for the planner. Choose one on Models & policy" }; } catch { return { why: "the settings of this workshop cannot be read" }; } }
 
   /** The call that a step stands at, until somebody has said yes or no. The step itself notes the answer only later. */
   private waitingCall(unit: number): Promise<{ id: string; name: string; arguments: Record<string, unknown> } | undefined> {
@@ -80,14 +69,14 @@ export class GateService {
     const b = await this.d.f.brief(gateId); if (!b) return this.settled(gateId);
     const k = await this.known(feature, g.flow as string), def = k.flow.gates.find((x) => x.key === g.gateKey), me = this.d.me(); if (!def) throw new Fault(500, "the flow of this feature does not know this gate");
     const parts = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name }), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
-    const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = this.planner(); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
+    const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = plannerIn(this.d.configDir); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
     return {
       state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? `May ${k.name} begin?` : `Is ${k.name} good enough to go on?`, parts,
       moves: options.available.map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
       not: def.key === "gate0" ? [] : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
       ...(def.key === "gate0" ? { settings: this.settings(c, k.flow, (b.orientation as any).triage) } : {}),
-      evidence: cost.available && cost.cost && c ? { ...this.modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
-      opinion: "model" in planner && c ? { ...this.modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
+      evidence: cost.available && cost.cost && c ? { ...modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
+      opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
     };
   }
   private targets(def: GateDefinition, g: GateDocData, flow: FlowDefinition): { value: string; name: string }[] {
@@ -118,7 +107,7 @@ export class GateService {
       const gate = l.gateId ? rec.gates.findLast((g) => g.gateId === l.gateId) : undefined, w = (units.rows.find((t) => (t.input as { feature?: string } | null)?.feature === l.feature)?.checkpoint as { w?: WalkState } | null)?.w, at = gate?.gateKey ?? w?.cursor ?? rec.gates.at(-1)?.gateKey ?? null, rail = railOf(k.flow, rec.gates, at), judge = input?.role !== undefined && isJudge(input.role, k.flow.roster);
       return {
         feature: l.feature, name: k.name, state: l.outcome, now: l.now, rail, gate: gate ? { gateId: gate.gateId, name: gate.name, since: gate.opened, round: gate.round } : null, next: rail.slice(rail.findIndex((x) => x.state === "now") + 1).filter((x) => x.state !== "out").slice(0, 3).map((x) => x.name),
-        step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? this.modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
+        step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
         command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, ...saidOf(waiting), digest: digestOf(waiting) } : null,
         stopped: l.outcome === "stopped" ? { what: rec.steps.findLast((s) => s.state === "failed")?.what ?? null, why: rec.steps.findLast((s) => s.state === "failed")?.reason ?? null } : null,
         handOver: await this.handOver(l.feature, k), soFar: { steps: rec.steps.filter((s) => s.state === "done").length, gates: rec.gates.filter((g) => g.state === "decided").length, usd: rec.usd, left: rec.requests.filter((q) => q.left).length },
@@ -129,11 +118,9 @@ export class GateService {
   }
 
   // ── acts ──
-  private async text(a: Fields, name: string, most: number, needed: boolean): Promise<string | undefined> { const v = a[name]; if (v === undefined || v === "") { if (needed) throw new Fault(400, name === "note" ? "write a note first: it becomes the instruction for the next step" : `${name} is missing`); return undefined; } if (typeof v !== "string") throw new Fault(400, `${name} is a text`); if (v.length > most) throw new Fault(413, `the ${name} is too long: at most ${most} characters`); if (needed && v.trim() === "") throw new Fault(400, name === "note" ? "write a note first: it becomes the instruction for the next step" : `${name} is missing`); return v; }
-  private only(a: Fields, names: string[]): void { const extra = Object.keys(a).filter((k) => k !== "act" && k !== "confirmed" && !names.includes(k)); if (extra.length > 0) throw new Fault(400, `KILN does not know ${extra[0]!.slice(0, 40)} here`); }
-  private async key(a: Fields): Promise<string> { const k = (await this.text(a, "key", 100, true))!; if (!/^[A-Za-z0-9-]{8,100}$/.test(k)) throw new Fault(400, "key is not one"); return `web:${k}`; }
+  private text(a: Fields, name: string, most: number, needed: boolean): string | undefined { return text(a, name, most, needed, name === "note" ? "write a note first: it becomes the instruction for the next step" : undefined); }
   private async openGate(a: Fields): Promise<{ gateId: string; g: GateDocData; feature: string; k: Known; def: GateDefinition }> {
-    const gateId = (await this.text(a, "gateId", 300, true))!, feature = featureIn(gateId), g = feature === undefined ? undefined : await this.read<GateDocData>("kiln.gate", gateId); if (!feature || !g?.gateId) throw new Fault(404, NOT_HERE);
+    const gateId = this.text(a, "gateId", 300, true)!, feature = featureIn(gateId), g = feature === undefined ? undefined : await this.read<GateDocData>("kiln.gate", gateId); if (!feature || !g?.gateId) throw new Fault(404, NOT_HERE);
     const k = await this.known(feature, g.flow as string), def = k.flow.gates.find((x) => x.key === g.gateKey); if (!def) throw new Fault(404, NOT_HERE); return { gateId, g, feature, k, def };
   }
 
@@ -143,7 +130,7 @@ export class GateService {
       case "move": return this.move(a);
       case "send-back": return this.sendBack(a);
       case "command": {
-        this.only(a, ["unit", "callId", "tool", "decision", "digest"]); if (!Number.isSafeInteger(a.unit) || typeof a.callId !== "string" || typeof a.tool !== "string" || typeof a.digest !== "string" || (a.decision !== "allow" && a.decision !== "refuse")) throw new Fault(400, "say which command, and whether you allow or refuse it");
+        only(a, ["unit", "callId", "tool", "decision", "digest"]); if (!Number.isSafeInteger(a.unit) || typeof a.callId !== "string" || typeof a.tool !== "string" || typeof a.digest !== "string" || (a.decision !== "allow" && a.decision !== "refuse")) throw new Fault(400, "say which command, and whether you allow or refuse it");
         const call = await this.waitingCall(a.unit as number);
         if (!call || call.id !== a.callId || call.name !== a.tool || digestOf(call) !== a.digest) throw new Fault(409, "this command does not wait any more, or it is another one now. Nothing was allowed", { stale: true });
         did(await this.d.f.decideRisky(a.unit as number, a.callId, a.tool, a.decision, this.d.me()) as { status: string }); return { done: a.decision };
@@ -152,10 +139,10 @@ export class GateService {
     }
   }
   private async move(a: Fields): Promise<object> {
-    this.only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings"]);
-    const { gateId, g, k, def } = await this.openGate(a), key = await this.key(a), kind = String(a.kind); if (typeof a.briefRef !== "string" || typeof a.stateVersion !== "string") throw new Fault(400, "read the whole brief first, and decide from there");
+    only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings"]);
+    const { gateId, g, k, def } = await this.openGate(a), key = keyOf(a), kind = String(a.kind); if (typeof a.briefRef !== "string" || typeof a.stateVersion !== "string") throw new Fault(400, "read the whole brief first, and decide from there");
     if (!def.moves.includes(kind as never)) throw new Fault(422, "this gate does not take that decision");
-    const note = await this.text(a, "note", 10_000, (g.noteRequired ?? []).includes(kind as never)); if (a.target !== undefined && (kind !== "reject" || !this.targets(def, g, k.flow).some((x) => x.value === a.target))) throw new Fault(422, "this gate cannot send the work there"); if (kind === "reject" && def.key !== "gate0" && a.target === undefined) throw new Fault(400, "choose where the work goes back to");
+    const note = this.text(a, "note", 10_000, (g.noteRequired ?? []).includes(kind as never)); if (a.target !== undefined && (kind !== "reject" || !this.targets(def, g, k.flow).some((x) => x.value === a.target))) throw new Fault(422, "this gate cannot send the work there"); if (kind === "reject" && def.key !== "gate0" && a.target === undefined) throw new Fault(400, "choose where the work goes back to");
     const { admit, changes } = a.settings !== undefined || (def.key === "gate0" && kind === "approve") ? this.admission(a.settings, def, kind, k.flow) : { admit: undefined, changes: [] };
     const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
     // approving here ships it, or changes what this factory may do from now on: said once more before it is done. Every other decision is bound to the brief that was read, and the work can be sent back
@@ -163,7 +150,7 @@ export class GateService {
     return go();
   }
   private admission(x: unknown, def: GateDefinition, kind: string, flow: FlowDefinition): { admit: object; changes: string[] } {
-    if (def.key !== "gate0" || kind !== "approve") throw new Fault(422, "settings are chosen when a feature begins"); const s = (x ?? {}) as Fields; if (typeof s !== "object" || s === null || Array.isArray(s)) throw new Fault(400, "the settings are not readable"); this.only(s, ["profile", "budgetUsd", "fixRounds", "require", "overrideTriage"]);
+    if (def.key !== "gate0" || kind !== "approve") throw new Fault(422, "settings are chosen when a feature begins"); const s = (x ?? {}) as Fields; if (typeof s !== "object" || s === null || Array.isArray(s)) throw new Fault(400, "the settings are not readable"); only(s, ["profile", "budgetUsd", "fixRounds", "require", "overrideTriage"]);
     let c: ParsedConfig; try { c = readConfig(this.d.configDir); } catch { throw new Fault(500, "the settings of this workshop cannot be read"); } const mine = c.factories.get(this.d.f.factoryId), admit: Fields = {}, changes: string[] = [], patch: Fields = {};
     const names: Record<string, string> = { "local-only": "only on this machine", hybrid: "here, and elsewhere where it is allowed", "remote-first": "elsewhere first" }, was = (mine?.profile as string | undefined) ?? "local-only";
     if (s.profile !== undefined && s.profile !== was) { if (typeof s.profile !== "string" || !Object.hasOwn(names, s.profile)) throw new Fault(400, "choose where models may run"); patch.profile = s.profile; changes.push(`From now on, models of this factory run ${names[s.profile]}. Until now: ${names[was] ?? was}.`); }
@@ -175,7 +162,7 @@ export class GateService {
     return { admit, changes };
   }
   private async sendBack(a: Fields): Promise<object> {
-    this.only(a, ["feature", "key", "target", "note"]); const feature = (await this.text(a, "feature", 200, true))!, key = await this.key(a), note = (await this.text(a, "note", 10_000, true))!, target = (await this.text(a, "target", 60, true))!, k = await this.known(feature); if (!k.record) throw new Fault(404, "there is no such feature in this factory");
+    only(a, ["feature", "key", "target", "note"]); const feature = this.text(a, "feature", 200, true)!, key = keyOf(a), note = this.text(a, "note", 10_000, true)!, target = this.text(a, "target", 60, true)!, k = await this.known(feature); if (!k.record) throw new Fault(404, "there is no such feature in this factory");
     const here = ((await this.now()) as { features: { feature: string; sendBack: { value: string; name: string }[] }[] }).features.find((x) => x.feature === feature)?.sendBack.find((x) => x.value === target); if (!here) throw new Fault(422, "this feature cannot go back there now", { stale: true });
     const open = k.record.line.gateId;
     return twice(a, { title: `Send ${k.name} back to ${here.name}?`, says: ["Every gate from there is crossed again.", ...(open ? ["The gate that waits is withdrawn. It is not decided."] : ["The step that runs now is finished first."]), `Your note: ${note}`] }, [feature, target, note, open], async () => { did(await this.d.f.walks.move(feature, key, { kind: "reject", decidedBy: this.d.me(), target: target as never, note }) as { status: string }); return { done: "send-back", to: here.name }; });
@@ -185,22 +172,22 @@ export class GateService {
   async act(a: Fields): Promise<object> {
     switch (a.act) {
       case "more-evidence": case "opinion": {
-        this.only(a, ["gateId", "key"]); const { gateId, feature, k, def } = await this.openGate(a), key = await this.key(a), planner = this.planner(), cost = a.act === "opinion" ? null : await this.d.f.evidenceCost(gateId);
+        only(a, ["gateId", "key"]); const { gateId, feature, k, def } = await this.openGate(a), key = keyOf(a), planner = plannerIn(this.d.configDir), cost = a.act === "opinion" ? null : await this.d.f.evidenceCost(gateId);
         const model = a.act === "opinion" ? ("model" in planner ? planner.model : null) : cost?.available ? cost.cost!.model : null; if (model === null) throw new Fault(422, a.act === "opinion" && "why" in planner ? planner.why : "this gate has nothing that could be gathered again");
-        if (await this.d.f.brief(gateId) === null) throw new Fault(409, "this gate was decided in the meantime", { stale: true }); const m = this.modelSaid(readConfig(this.d.configDir), model);
+        if (await this.d.f.brief(gateId) === null) throw new Fault(409, "this gate was decided in the meantime", { stale: true }); const m = modelSaid(readConfig(this.d.configDir), model);
         return twice(a, { title: a.act === "opinion" ? "Ask for KILN’s opinion?" : `Gather more evidence for ${def.name}?`, says: [a.act === "opinion" ? "The planner reads the work and writes what it thinks. It is a note beside the evidence, and it decides nothing." : "The role that judges here looks again. What it finds stands with the evidence. The gate goes on waiting."], model: m }, [a.act, gateId, m], async () => {
           const workspace = await this.workspace(feature); if (a.act === "opinion") { const r = did(await this.d.f.askOpinion(gateId, key, model, workspace)); return { done: "opinion", text: r.opinion.text, model: m.model }; }
           const r = did(await this.d.f.requestEvidence(gateId, key, this.d.me(), model, workspace) as { status: string; result?: { settledWithin?: boolean } }); return { done: "more-evidence", ready: r.result?.settledWithin !== false, name: k.name };
         });
       }
       case "hand-over": {
-        this.only(a, ["feature", "key", "merge"]); const feature = (await this.text(a, "feature", 200, true))!, key = await this.key(a), k = await this.known(feature); if (a.merge !== undefined && typeof a.merge !== "boolean") throw new Fault(400, "say whether it is merged too");
+        only(a, ["feature", "key", "merge"]); const feature = this.text(a, "feature", 200, true)!, key = keyOf(a), k = await this.known(feature); if (a.merge !== undefined && typeof a.merge !== "boolean") throw new Fault(400, "say whether it is merged too");
         const h = await this.handOver(feature, k) as { state: string; why?: string; covers: string[]; withMerge: string[] }; if (h.state !== "can") throw new Fault(409, h.why ? h.why.charAt(0).toLowerCase() + h.why.slice(1) : "this feature was handed over before. That is possible once", { stale: true });
         const spec = k.record!.gates.findLast((g) => g.gateKey === "3-spec" && g.move === "approved")!.gateId, merge = a.merge === true;
         return twice(a, { title: `Hand over the rest of ${k.name}?`, says: [`KILN approves these gates in your name as long as no judge objects: ${(merge ? h.withMerge : h.covers).join(", ")}.`, merge ? "It is merged without asking you." : "The merge stays with you.", "It ends at the first objection, and you can end it at any time. A feature can be handed over once."] }, [feature, spec, merge, merge ? h.withMerge : h.covers], async () => { did(await this.d.f.armDelegation(feature, spec, key, this.d.me(), merge)); return { done: "hand-over" }; });
       }
-      case "end-hand-over": { this.only(a, ["feature", "key"]); did(await this.d.f.disarmDelegation((await this.text(a, "feature", 200, true))!, await this.key(a), this.d.me())); return { done: "end-hand-over" }; }
-      case "steer": { this.only(a, ["unit", "text"]); const text = (await this.text(a, "text", 10_000, true))!; if (!Number.isSafeInteger(a.unit)) throw new Fault(400, "say which step"); did(await this.d.f.steer(a.unit as number, text, this.d.me())); return { done: "steer" }; }
+      case "end-hand-over": { only(a, ["feature", "key"]); did(await this.d.f.disarmDelegation(this.text(a, "feature", 200, true)!, keyOf(a), this.d.me())); return { done: "end-hand-over" }; }
+      case "steer": { only(a, ["unit", "text"]); const text = this.text(a, "text", 10_000, true)!; if (!Number.isSafeInteger(a.unit)) throw new Fault(400, "say which step"); did(await this.d.f.steer(a.unit as number, text, this.d.me())); return { done: "steer" }; }
       default: throw new Fault(400, "KILN does not know this act");
     }
   }
@@ -209,10 +196,6 @@ export class GateService {
   async prefs(): Promise<object> { const on = (await this.read<NotifyPrefsDocData>("kiln.notify-prefs", this.d.me()))?.notifyOn ?? []; return { on, gates: flowOf(CURRENT_FLOW).gates.map((g) => ({ value: g.key, name: g.name })) }; }
 
   routes(): Route[] {
-    const q = (req: IncomingMessage, n: string): string => new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get(n) ?? "";
-    const failed = (res: ServerResponse, e: unknown): void => { if (e instanceof Fault) return json(res, e.status, { error: e.message, ...e.more }); if (e instanceof BodyTooLarge) return json(res, 413, { error: "it is too large" }); if (e instanceof SyntaxError) return json(res, 400, { error: "KILN could not read this request" }); console.error(`note: a page could not be answered: ${(e as Error).message}`); json(res, 500, { error: "KILN could not do this. Its reason is in the terminal" }); };
-    const look = (path: string, see: (req: IncomingMessage) => Promise<object>): Route => ({ path, handle: async (req, res) => { try { json(res, 200, await see(req)); } catch (e) { failed(res, e); } } });
-    const act = (path: string, go: (a: Fields) => Promise<object>): Route => ({ path, method: "POST", handle: async (req, res) => { try { const a = await readJsonBody(req); if (typeof a !== "object" || a === null || Array.isArray(a)) throw new Fault(400, "KILN could not read this request"); if (namesSomebody(a)) throw new Fault(400, NO_NAME); json(res, 200, await go(a as Fields)); } catch (e) { failed(res, e); } } });
-    return [look("/gate/read", (r) => this.gate(q(r, "id"))), look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
+    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
   }
 }
