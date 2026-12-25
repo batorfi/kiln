@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft, for review
+**Status**: Approved on 2026-12-25
 
 **Input**: Roadmap row r61 — "The whole of KILN in the browser". It comes from a review on 2026-12-25 that compared every `kiln` command with the web screens. PRD requirements WEB-3 (rest), WEB-6, WEB-7, HOST-1 and SETUP-1 (browser). Proven when no screen of a real factory shows invented data, every waiting gate can be opened and decided in the browser, also after a restart, and every `kiln` command has its place there or a stated reason why not. The rows it depends on are done. The release r32 depends on this row.
 
@@ -37,12 +37,10 @@ Looked up in the code on 2026-12-25, and in part in a running factory.
 - Q: May sensitive changes be made in the browser: roles, trusting a team, what may leave the machine? → A: Yes. The person sees exactly what changes and confirms it (FR-007).
 - Q: Who approves the designs? → A: The person at the centre. New designs are made wherever the approved ones do not fit or show nothing, and nothing is built on a screen before its design is approved (Assumption 2).
 - Q: What comes when? → A: r61, then r44, r36 and the release. Flows and Insights stay with r36, and Hosts with r37.
-
-### Still open
-
-- **Q1 — One address for the whole workshop, or one for each factory as today?** Suggested: one for the workshop, as the concept describes. The menu then lists all factories, and *Needs you* shows what waits in any of them. It is more work, in part 1 and part 4. The alternative keeps one address for each factory, with links between them (FR-003, FR-030).
-- **Q2 — What about the buttons to pause and to abort a step?** Suggested: leave them out here, as this row brings to the browser what KILN can do and adds no new abilities to its engine. They would be a row of their own (FR-080).
-- **Q3 — How does a new person begin?** Suggested: they type `kiln init`, the browser opens, and every further step is done there. The same steps stay possible in the terminal (FR-050).
+- Q: One address for the whole workshop, or one for each factory as today? → A: One for the workshop. The menu lists all factories, and *Needs you* shows what waits in any of them (FR-003, FR-005, FR-030).
+- Q: What about the buttons to pause and to abort a step? → A: Left out. They would be a row of their own (FR-080).
+- Q: How does a new person begin? → A: They type `kiln init`, the browser opens, and every further step is done there. The same steps stay possible in the terminal (FR-050).
+- Q: Are the designs approved? → A: Yes, on 2026-12-25, with their eight decisions and the charter 0.9.0 (`design/README.md`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -185,7 +183,7 @@ A new user types `kiln init`. The browser opens. It checks the machine, proposes
 - **FR-002**: The designs with sample data MUST stay available for work on designs, and MUST NOT be reachable in a real factory.
 - **FR-003**: All pages MUST share one frame with real factories, counts, state and memory. It MUST follow events and MUST NOT ask at intervals.
 - **FR-004**: A page that is not built MUST NOT be in the menu, and MUST say so at its address.
-- **FR-005**: Every page MUST have its own address that can be opened again and sent to oneself, and every built page MUST be reachable from the menu or from the page it belongs to.
+- **FR-005**: The workshop MUST have one address for all its factories, and it MUST stay the same when KILN is started again. Every page MUST have its own address that can be opened again and sent to oneself, and every built page MUST be reachable from the menu or from the page it belongs to.
 
 **Rules for every act (all parts)**
 

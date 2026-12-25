@@ -1,7 +1,7 @@
 ---
 charter: experience
 product: KILN
-version: 0.8.0
+version: 0.9.0
 status: approved
 approved_by: human@batorfi
 approved: 2026-12-25T00:00:00Z
@@ -10,7 +10,7 @@ brief: docs/concepts/user-experience.md
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12). **Amended 2026-12-24** (version 0.6.0, approved by human@batorfi with the designs of r56): S8 Knowledge gets everything that `kiln wiki` does, and writing a page, in four tabs; regions R6 to R8 and steps J10.5 to J10.7 are new. **Amended 2026-12-24** (version 0.7.0, approved by human@batorfi with the designs of r35): S17 Bench is a person's place between gates and no longer the screen for experiments on models; journey J15 is new; S6 and S7 show the evidence behind proposed features; S2 may show a command that waits. **Amended 2026-12-25** (version 0.8.0, approved by human@batorfi with the designs of r54): S19 Feed gets the page of one item and the page for sorting and the watched folder; J13 names the note, the candidate and taking back, and gains J13.5 and J13.6; S6 shows what a person put at a gate from the Feed; S9's Changes lists the watched folder and who may sort; S10 shows shared items; *Feed KILN* opens on the page where the person is.
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12). **Amended 2026-12-24** (version 0.6.0, approved by human@batorfi with the designs of r56): S8 Knowledge gets everything that `kiln wiki` does, and writing a page, in four tabs; regions R6 to R8 and steps J10.5 to J10.7 are new. **Amended 2026-12-24** (version 0.7.0, approved by human@batorfi with the designs of r35): S17 Bench is a person's place between gates and no longer the screen for experiments on models; journey J15 is new; S6 and S7 show the evidence behind proposed features; S2 may show a command that waits. **Amended 2026-12-25** (version 0.8.0, approved by human@batorfi with the designs of r54): S19 Feed gets the page of one item and the page for sorting and the watched folder; J13 names the note, the candidate and taking back, and gains J13.5 and J13.6; S6 shows what a person put at a gate from the Feed; S9's Changes lists the watched folder and who may sort; S10 shows shared items; *Feed KILN* opens on the page where the person is. **Amended 2026-12-25** (version 0.9.0, approved by human@batorfi with the designs of r61): one address for the whole workshop and a new menu; S1 is the overview of all factories, and each factory has one page with the tabs Now, Roadmap, Record, Code and Foundations; **S22 Explore** and journey J16 are new, so the charter names 22 screens; J4 loses *pause* and *abort* until KILN can do both; J7 is done in the browser from its first step; the rule on decisions outside of a gate names five more. The designs are in `specs/045-kiln-in-the-browser/design/`.
 
 ## Users and situations
 
@@ -38,16 +38,17 @@ KILN's own charter, written to the structure in `docs/concepts/experience-charte
 - J1 **Decide at a gate** — build: J1.1 land on what needs me → J1.2 open the brief (orientation) → J1.3 read what approving commits to → J1.4 read the work against the yardstick and evidence → J1.5 weigh the options → J1.6 make a move with a note → J1.7 see what runs next. Screens: S1, S2, S6, S4.
 - J2 **Come back after time away** — build: J2.1 see the account → J2.2 see what was blocked or recovered → J2.3 confirm nothing was approved for me → J2.4 pick what to take first. Screens: S3, S1.
 - J3 **Shape and decide the roadmap** — build: J3.1 give the planner my inputs → J3.2 answer its questions → J3.3 compare and shape versions → J3.4 check journey coverage and flow per feature → J3.5 decide at the Roadmap gate. Screen: S7.
-- J4 **Watch and steer a factory** — build: J4.1 watch the running step → J4.2 steer or pause → J4.3 answer a question from a step → J4.4 abort or end a delegation → J4.5 see cost and what left. Screens: S4, S2.
+- J4 **Watch and steer a factory** — build: J4.1 watch the running step → J4.2 steer → J4.3 answer a question from a step → J4.4 end a delegation, or send the feature back → J4.5 see cost and what left. Screens: S4, S2.
 - J5 **Delegate and keep control** — build: J5.1 arm a delegation with limits → J5.2 see exactly what it covers → J5.3 see delegated passes in the gate rail → J5.4 see a delegation end on objection. Screens: S6, S4, S3.
 - J6 **Audit a finished feature** — build: J6.1 open the feature record → J6.2 read each gate and its decider → J6.3 see what left the machine → J6.4 see steps and models. Screens: S20, S5.
-- J7 **First run** — build: J7.1 check the machine → J7.2 choose models → J7.3 choose workshop and storage → J7.4 set up the first factory (constitution, charter, design system) → J7.5 first roadmap → J7.6 see a whole demo feature first. Screen: S11.
+- J7 **First run** — build: J7.1 check the machine → J7.2 choose models → J7.3 choose workshop and storage → J7.4 set up the first factory and read, change and approve its foundations (constitution, charter, design system, technology decisions) → J7.5 first roadmap → J7.6 see a whole demo feature first. Every step is done in the browser, which `kiln init` opens. Screen: S11.
 - J8 **Work with a team** — build: J8.1 see who builds what and claims → J8.2 decide or sign a team roadmap change → J8.3 answer a request → J8.4 see overlap in my brief. Screens: S10, S6.
 - J9 **Control where models run and spend** — build: J9.1 see what may leave → J9.2 map roles to models → J9.3 see budgets and stops → J9.4 review configuration changes. Screen: S9.
 - J10 **Ask the knowledge** — build: J10.1 find a page → J10.2 read with citations → J10.3 ask and file an answer → J10.4 resolve stale findings → J10.5 give KILN a document, see which pages came of it, and take it back → J10.6 write or correct a page → J10.7 look after the knowledge: check it, say what a page was compared with, propose a learning. Screens: S8, S19.
 - J13 **Feed an idea** — build: J13.1 drop anything into the Feed → J13.2 see KILN's drafted destinations → J13.3 choose where it goes, a note or a candidate among them, and take it back → J13.4 see it used, with its trail → J13.5 feed from the editor or a watched folder → J13.6 share one item with the team. Screens: S19, S10. Concept: `docs/concepts/the-feed.md`.
 - J14 **Work out a concept** — build: J14.1 see the whole set, what is approved and what is open → J14.2 talk with the concept-maker beside my draft → J14.3 accept, change or drop what it suggests, words and pictures → J14.4 read what the checks found and approve → J14.5 follow an idea to its requirement, row, feature and code, and back → J14.6 settle a difference between a concept and the product → J14.7 share the set with my team, sign what others propose, and see who is still asked. Screen: S21.
 - J15 **Work at the bench** — build: J15.1 keep a note and make it knowledge → J15.2 let KILN research, after seeing its plan → J15.3 try an idea in a spike and allow its commands → J15.4 conclude with a measured report → J15.5 propose a candidate and add evidence → J15.6 share with the team, or hand a spike on. Screens: S17, S2.
+- J16 **Understand a codebase** — build: J16.1 open a repository → J16.2 see its map, hot spots and tests → J16.3 ask → J16.4 follow a request through the code → J16.5 keep an answer. Screens: S22, S8.
 - J11 **Work from the terminal** — status: deferred to the CLI charter section below; same words and the same ten-part brief in text.
 - J12 **Work from the editor** — status: deferred (Zed surface via ACP/MCP follows the web surface).
 
@@ -55,10 +56,10 @@ KILN's own charter, written to the structure in `docs/concepts/experience-charte
 
 Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes labelled with region ids; the text outline here and the drawing agree (`kiln check charter` compares them).
 
-- S0 The frame — the frame every screen shares: where am I, what needs me, where can I go · serves: all
+- S0 The frame — the frame every screen shares: where am I, what needs me, where can I go · serves: all · one address for the workshop; it lists every factory, and its menu is Needs you, Feed, Factories, Concepts, Knowledge, Bench, Records, Explore, Team space, Models & policy, Health (version 0.9.0, designs in `specs/045-kiln-in-the-browser/design/`)
   regions: Content area
   wireframe: wireframes/s0-frame.svg
-- S1 Workshop overview — the home screen: what needs me now, what changed, and where every factory stands · serves: J1.1 · J2.1 · J5.3
+- S1 Workshop overview — the home screen: every factory of the workshop with its state, what changed, and what needs me now · serves: J1.1 · J2.1 · J5.3
   regions: R1 Page header · R2 Needs you now · R3 While you were away · R4 Factories · R5 Legend
   wireframe: wireframes/s1-workshop-overview.svg
 - S2 Needs you — everything waiting on one person, across factories, the workshop and the team space · serves: J1.1 · J4.3 · J8.3 · J15.3
@@ -67,7 +68,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S3 Coming back — the account after time away or a crash: what happened, that nothing was decided for you, and what needs you · serves: J2.1 · J2.2 · J2.3 · J2.4 · J5.4
   regions: R1 Page header · R2 Recovery · R3 Nothing was approved · R4 By factory · R5 What needs you now · R6 Timeline
   wireframe: wireframes/s3-coming-back.svg
-- S4 Factory live — one factory's current work, seen as it happens, with every way to step in · serves: J4.1 · J4.2 · J4.4 · J4.5 · J5.3 · J1.7
+- S4 Factory live — one factory's current work, seen as it happens, with every way to step in; the first tab of a factory's page, beside Roadmap, Record, Code and Foundations · serves: J4.1 · J4.2 · J4.4 · J4.5 · J5.3 · J1.7
   regions: R1 Page header · R2 Gate rail · R3 Delegation · R4 The running step · R5 Step in · R6 Up next · R7 This feature so far
   wireframe: wireframes/s4-factory-live.svg
 - S5 Feature record — one feature, rebuilt from the record alone: every gate, every decider, every step · serves: J6.2 · J6.3 · J6.4 · J4.5 · links: S20
@@ -103,6 +104,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S18 People — members and roles · serves: J8.1 · links: S10 · no wireframe: list; follows P1
 - S20 Records — every finished or in-review feature across every factory, found here before opening one's own full account · serves: J6.1 · links: S5 · no wireframe: list; follows P1 (added 2026-12-16, version 0.3.0)
 - S21 Concepts — the shared idea of a product: its pages and how they are linked, a session with the concept-maker beside the draft, and what was built from each idea · serves: J14.1 · J14.2 · J14.3 · J14.4 · J14.5 · J14.6 · J14.7 · links: S5 · S7 · S8 · no wireframe: list and detail; follows P1 and P8; designs in `specs/041-concept-engineering-part-2/design/` (added in version 0.4.0)
+- S22 Explore — understand a codebase before or without a factory: its map, questions and answers, what enters it, hot spots, tests and open questions; nothing is written into the repository · serves: J16.1 · J16.2 · J16.3 · J16.4 · J16.5 · links: S8 · S1 · no wireframe: list and detail; follows P1; designs in `specs/045-kiln-in-the-browser/design/` (added in version 0.9.0)
 
 ## Wireframes
 
@@ -133,10 +135,10 @@ High-fidelity samples of the wireframes, drawn in KILN's design system (teal and
 - P2 **Gate brief** — ten parts in a fixed order; options panel always visible; the move is the only action that decides.
 - P3 **Gate rail** — one dot per gate, always a word and a shape; same component everywhere.
 - P4 **Waiting** — a waiting item is quiet, shows how long it waited, never changes tone.
-- P5 **Step in** — steer, pause, abort, end delegation are always grouped and always say they are recorded under the person's name.
+- P5 **Step in** — steer, end a delegation and send back are always grouped and always say they are recorded under the person's name.
 - P6 **Empty and error states** — say what is true and what the person can do; never a blank screen or a bare error code.
 - P8 **Proposal, not decision** — KILN drafts, the person chooses: proposals are text marked →, labelled drafts, nothing selected (the Feed, the planner's questions).
-- P7 **Confirm irreversible** — abort and reject name what will be lost and how far back it goes.
+- P7 **Confirm irreversible** — a reject names what will be lost and how far back it goes. What cannot be taken back, leaves the machine, costs money, or changes rights or policy says on the same page what will be different, and a button that names the change confirms it.
 
 ## Content voice
 
@@ -156,7 +158,7 @@ KILN's own design system (`.specify/memory/design-system/`, seed defined in `doc
 - Any gate brief can be decided without leaving it (S6).
 - Needs you count is correct on every screen within a second of a change.
 - Every non-colour state test passes in greyscale.
-- No screen offers a decision other than a gate move, an explicit step-in action, or, on S21 only, a recorded decision about a concept: to approve a version of it, alone or by signing what another member proposed; to settle a difference between it and the product; to place it in the team's set; to choose which set a factory reads; or to name its owner in the team. Such a decision shows what it changes and what it touches before it is made, is recorded under the person's name, and never moves a gate. What goes to other people is shown before it is sent, with the words that it cannot be taken back.
+- No screen offers a decision other than a gate move, an explicit step-in action, or, on S21 only, a recorded decision about a concept: to approve a version of it, alone or by signing what another member proposed; to settle a difference between it and the product; to place it in the team's set; to choose which set a factory reads; or to name its owner in the team. So may, each on its own screen: changing models, policy and budgets (S9); giving or taking back a role (S18); signing for the team, trusting it or accepting its rules (S10); accepting a proposal for the roadmap (S7); and approving a foundation of a new product (S11 and the factory's Foundations). Such a decision shows what it changes and what it touches before it is made, is recorded under the person's name, and never moves a gate. What goes to other people is shown before it is sent, with the words that it cannot be taken back.
 
 ## Non-goals
 

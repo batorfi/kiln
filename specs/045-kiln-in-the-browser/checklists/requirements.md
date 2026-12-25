@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No open clarifications remain
+- [x] No open clarifications remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Three questions are open (Q1 to Q3), each with a suggested answer.
+- The three questions were answered on 2026-12-25, as suggested.
 - Names of commands and screens stand in the text because the row is about them.
 - SC-006 and SC-011 need a person.

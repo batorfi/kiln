@@ -1,6 +1,6 @@
 # r61 designs: the whole of KILN in the browser
 
-**Status**: for approval. `./render.sh` draws the pictures again. They follow the suggested answers to Q1 to Q3 of the spec.
+**Status**: approved on 2026-12-25 by human@batorfi, with the eight decisions and the charter 0.9.0. `./render.sh` draws the pictures again.
 
 | File | Shows | Part |
 |---|---|---|
@@ -25,7 +25,7 @@ Dark: `2b-gate-dark`, `6d-explore-dark`. Small headings above a box name a state
 
 **No new drawing**: Coming back and Feature record keep their approved designs of r57, with real data. The other steps of setup follow `6-setup`, and the other tabs of Explore follow the lists shown here. Knowledge, Bench, Feed and Concepts only get the new frame.
 
-## Decisions to approve
+## Decisions, approved
 
 1. **The menu changes.** *Explore* and *Health* are new. *Insights* leaves it until r36 builds the page. People is a tab of Team space, and roles are a tab of Models & policy.
 2. **Each factory has one page with five tabs**: Now, Roadmap, Record, Code, Foundations.
@@ -42,5 +42,5 @@ Dark: `2b-gate-dark`, `6d-explore-dark`. Small headings above a box name a state
 - S1 is the overview of all factories. S4, S7 and the record of a factory are reached from its tabs.
 - New: S22 **Explore**, to understand a codebase before or without a factory. New journey J16 **Understand a codebase**: open a repository → see its map → ask → follow a request through the code → keep an answer. Screens: S22, S8.
 - J4.2 loses *pause* and J4.4 loses *abort*, until KILN can do both.
-- The rule on decisions outside of a gate names, besides those of S21: changing models, policy and budgets (S15), giving a role (S18), signing for the team or accepting its rules (S10), accepting a roadmap proposal (S7), approving a foundation of a new product (S11). Each shows what it changes, is recorded under the person's name and moves no gate.
+- The rule on decisions outside of a gate names, besides those of S21: changing models, policy and budgets (S9), giving a role (S18), signing for the team or accepting its rules (S10), accepting a roadmap proposal (S7), approving a foundation of a new product (S11). Each shows what it changes, is recorded under the person's name and moves no gate.
 - J7 names every step of setup in the browser, and gains the foundations of a new product.
