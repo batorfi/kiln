@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft; the questions are answered, the designs wait for approval
+**Status**: Draft; the questions are answered, the designs are approved
 
 **Input**: Roadmap row r54 — "The Feed, the rest — the destinations the bench provides (keep as a note in the notebook, feature candidates), share a single item to the team, and the opt-in watched inbox folder with capture from other surfaces". PRD requirements FEED-6 and FEED-7. Proven when a note fed from the editor lands in the notebook labelled *fed*, one item shared to the team changes no team artifact by itself, and a watched folder is off until turned on and listed in *Changes*. Concept: `docs/concepts/the-feed.md` §5, §7, §9, §13 and §18. Depends on r53, r35 and r39, which are done. The release r32 depends on this row.
 

@@ -1,6 +1,6 @@
 # r54 designs: the Feed
 
-**Status**: for approval. `./render.sh` draws the pictures again.
+**Status**: approved by human@batorfi on 2026-12-25, with the six decisions and charter 0.8.0. `./render.sh` draws the pictures again.
 
 | File | Shows | Story |
 |---|---|---|
@@ -19,7 +19,7 @@
 
 Dark: `1-feed-dark`, `2-item-dark`. Small headings above a box name a state for the reader of the drawing. They are not on the screen. People and factories are invented.
 
-## Decisions for approval
+## Decisions, approved
 
 1. **All places have the same button.** KILN's drafts come first and say so. None is highlighted, so a draft does not look like a decision.
 2. **An item is dealt with after the first choice.** It leaves *Waiting for you*, stays under *Dealt with*, and can still go elsewhere. *Not now* puts it there too, without creating anything.
