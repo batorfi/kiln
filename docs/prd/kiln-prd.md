@@ -347,6 +347,9 @@ keeper only where the settings name one.*
 | BENCH-11 | **Roadmap-gate evidence view**: evidence and readiness (ready · thin · unknown) per proposed feature, unproven assumptions, *research this* / *spike this* actions; *what we learned since the last approval*; corrections flagged between gates. | Should |
 | BENCH-12 | **Director suggests, never starts** research or spikes; proposals state when a candidate cannot be sized. | Should |
 
+*Built in r34 and r35. In a spike (BENCH-5) every command of an agent is held for a person's yes, not only risky ones, and
+there is no sandbox. The clipper in the browser (BENCH-1) is not built.*
+
 ### 6.16 Configuration
 
 *Concepts: [configuration](../concepts/configuration.md)*

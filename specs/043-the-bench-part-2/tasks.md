@@ -111,9 +111,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 10: Finish
 
-- [ ] T050 Security review of commands, paths, the guard, the screen and the push, and that nothing outside the row was built (FR-081). Written down with what was found.
-- [ ] T051 One spike by hand with a local model and one with a cloud model, which costs money and needs a person's yes first.
-- [ ] T052 [P] Documents: `docs/concepts/the-bench.md` as built, its open question about kept branches, README, PRD note.
+- [X] T050 Security review of commands, paths, the guard, the screen and the push, and that nothing outside the row was built (FR-081). Written down with what was found.
+- [X] T051 One spike by hand with a local model and one with a cloud model, which costs money and needs a person's yes first.
+- [X] T052 [P] Documents: `docs/concepts/the-bench.md` as built, its open question about kept branches, README, PRD note.
 - [ ] T053 A person who has not used the bench tries it (SC-011).
 - [ ] T054 The whole suite, `npm run check`, `specs/ROADMAP.md`, pull request.
 

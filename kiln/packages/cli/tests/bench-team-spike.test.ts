@@ -65,3 +65,11 @@ test("stopped between the push and the word to the team, it is done again and go
   rmSync(hook); await ann.ok("team", "publish"); await look(ben);
   assert.match(await ben.ok("spike", "take"), /from ann/);
 }));
+
+test("a run whose output holds a key that looks like a checksum stays here when outputs go along, until its owner cleared it", () => twoBenches(async ({ ann }) => {
+  const s = await begin(ann); writeFileSync(join(s.folder, "try.mjs"), `console.log("access_" + "tok" + "en=" + "9f3c1a7be24d5806".repeat(4))\n`);
+  const ran = await ann.data("spike", "run", s.id, "--", "node", "try.mjs"), hand = ["spike", "hand-on", s.id, "--to", "ben"];
+  assert.doesNotMatch(await ann.no(/To agree/, ...hand), /left out/, "no output goes along");
+  const shown = await ann.no(/To agree/, ...hand, "--outputs"); assert.match(shown, /1 run left out: it may hold a secret/); assert.doesNotMatch(shown, /9f3c1a7be24d5806/);
+  assert.ok(ran);
+}));

@@ -47,6 +47,7 @@ needed before rows fire* table carry the same decisions.
 | 30 | **Concept Engineering** (2026-12-22) — approved concepts guide the roadmap and are cited as context, never a yardstick for judges; the set and PRD live in the knowledge base; required for new codebases, sized to the product; a `concept-maker` role using cloud models and public sources by policy; both rows in `kiln-v1` | [concept-engineering](./concept-engineering.md) · PRD §6.25 | r59, r60 |
 | 31 | **Public search for research** (2026-12-23) — Parallel Search on its EU endpoint, `fast` mode, behind KILN's own web module; the default, accepted once per workshop by a person | [search-providers](./search-providers.md) | r59 |
 | 32 | **Explore space, as built** (2026-12-23) — six parsed languages: Python, Rust, C#, Go, TypeScript and JavaScript; a question is private until its author keeps the answer; running the repository's own tests is optional and off by default | [code-exploration](./code-exploration.md) §5.4 · `specs/040-explore-space/` | r43 |
+| 33 | **Spikes, as built** (2026-12-25) — every command of an agent waits for a person's yes, and there is no sandbox; spike work waits behind feature work and is limited by its time box; branches of ended spikes stay until their owner deletes them | [the-bench](./the-bench.md) §5.7, §11 · `specs/043-the-bench-part-2/` | r35 |
 
 ## 2. Still open
 
@@ -59,7 +60,6 @@ None of these blocks a `kiln-v1` row. Each is decided at, or measured in, the ro
 | The factory-to-workshop channel and how leases survive a supervisor restart | [web-front-door](./web-front-door.md) §20 | designed in r25 |
 | How many factual question templates before a question falls through to an explain step | [the-director](./the-director.md) §8 Q3 | designed in r18 |
 | Egress policy language; model-family identity for cross-family judging | [web-front-door](./web-front-door.md) §20 · PRD §14.9 | r45 for judge context, r33 in full (`kiln-v1.x`) |
-| Spike capacity on shared hosts; archived spike retention (research capacity, switching off suggestions and using an Obsidian vault as the notebook were settled by r34) | [the-bench](./the-bench.md) §11 · [first-run](./first-run.md) §15 Q3 | r35 (`kiln-v1.x`) |
 | How a factory's workspace moves; workshop failover; container forms; other Pi Durable storage adapters | [factories-anywhere](./factories-anywhere.md) §13 · PRD §14.8 | r37 (`kiln-v1.x`) |
 | Rehearse required before Contribute, or recommended | [brownfield](./brownfield.md) §15 Q1 | r40 (`kiln-v1.x`) |
 | When a greenfield factory revisits an early decision suggested by evidence | [greenfield](./greenfield.md) §17 Q4 | r41 (`kiln-v1.x`) |

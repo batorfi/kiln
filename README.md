@@ -83,7 +83,7 @@ own — a threat model, a security review — without removing any. → [`the-fl
 - **[Decide at the gates](./docs/concepts/user-experience.md)** — with a ten-part brief: what is being decided, the work, the yardstick, the judges' evidence,
   risks, provenance, history, and what each move would do next.
 - **[Shape the roadmap](./docs/concepts/the-director.md)** — your goals and constraints first, then the planner's draft; edit, pin and decide together.
-- **[Think at the bench](./docs/concepts/the-bench.md)** — a private notebook, research steps and throwaway spikes while factories work.
+- **[Think at the bench](./docs/concepts/the-bench.md)** — a private notebook, research steps, throwaway spikes and a list of candidates for the roadmap while factories work, in the browser or the terminal.
 - **[Feed KILN anything](./docs/concepts/the-feed.md)** — drop in a note, screenshot, link or file; KILN drafts where it belongs and you decide.
 - **[Curate the knowledge](./docs/concepts/factory-wiki.md)** — keep each factory's knowledge base true: add documents, ask, write pages and settle findings, in the browser or with `kiln wiki`.
 - **[Configure](./docs/concepts/configuration.md)** — hosts, models, roles, flows and policies, as plain files.

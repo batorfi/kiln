@@ -8,7 +8,7 @@ export const REMOTE = "origin";
 const QUIET = ["-c", "core.hooksPath=/dev/null", "-c", "credential.interactive=false", "-c", "protocol.ext.allow=never"];
 /** Unlike the local calls it keeps how this person's git reaches a server, and it ends by itself. */
 function far(cwd: string, ...args: string[]): Promise<string> {
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(?!SSH|ASKPASS)/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C" };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(?!SSH|ASKPASS)/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null", LC_ALL: "C" };
   return new Promise((resolve, reject) => { execFile("git", [...QUIET, ...args], { cwd, env, maxBuffer: 16 * 1024 * 1024, encoding: "utf8", timeout: 180_000 }, (e, out, err) => (e ? reject(new SpikeError(`git ${args[0]} failed: ${withoutKeys((err || e.message).trim()).slice(0, 500)}`)) : resolve(out))); });
 }
 /** An address may carry a name and a password. */

@@ -131,3 +131,53 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - Nobody has tried handing on over a real server; the tests use folders as servers.
 
 **Whole suite after phase 9**, at `bc31b55`: 2,646 tests, 14 failures: the 13 of the baseline, and the test that counts the files that may start a program. That count is 29 now, with `bench/src/spike/remote.ts`; the test was corrected after the run and passes. The slow files with a local model were not run again.
+
+## Phase 10: review and trials (2026-12-25)
+
+### T050: security review of the row
+
+By the agent that built it; nobody else has reviewed it.
+
+| Looked at | Found |
+|---|---|
+| Commands | every request of an agent waits for a yes to exactly the words that were shown. A yes for the rest of a spike holds for the same words only, and each use still shows how many files changed. A yes does not travel with a spike that is handed on. KILN's own keys for providers cannot be given to a command |
+| Paths | `change-file` and the reading tools follow links first and refuse what lies outside the spike's folder, and all of git's own data, also under odd spellings of `.git` |
+| The guard | three ways to know a spike's code; when git cannot answer, it refuses |
+| The screen | a fixed list of acts with fixed fields; what leaves this machine or cannot be undone is shown first and confirmed by its digest. Text from models, commands and teammates is shown as text, never as HTML |
+| The push | the commit that was shown, never with force, after every version of every file, every message and every author was looked at. KILN reads the stored objects, so a `textconv` that a command planted hides nothing |
+| Scope (FR-081) | no sandbox, no spike on another host, no Feed on the bench, no browser extension, no comparison of models |
+
+Findings, all repaired, each with a test unless it says otherwise:
+
+1. **git can be told to show another object in the place of one** (`git replace`), or another history (`.git/info/grafts`). A command in a spike could write either, and the look before a hand-on would then have seen something harmless. With `git replace` a push sends the real object. KILN's git calls now ignore both, in the look and in the guard.
+2. **A key of 32 or more hexadecimal digits looks like a checksum**, and checksums were let through. Where the line speaks of a key, a token or a password it is now found.
+3. **The author's name and address** of a commit were not looked at, and a message with an odd control character was cut short.
+4. **Outputs that go along** with a hand-on were not looked through again with the stricter look. Now they are, unless their owner cleared them.
+5. **A date or a state from a teammate's file** could carry control characters to the terminal. Only a date as KILN writes it, and the known states, are taken. The lines of a proposal to the team lose such characters too (no test of its own).
+6. **A secret that a person typed into a command** was shown to a model elsewhere in the brief of the next task. It is withheld.
+7. **A note that its owner had cleared** could still not be shared. Now it can.
+
+What stays as it is, and is said:
+
+- **No sandbox.** An allowed command runs as the person. It can do what they can: read other files, use the network, change git's settings, and also answer for them in KILN. The yes is the only protection, which is why each command is read.
+- The look for secrets goes by patterns. A key in a form it does not know is not found.
+
+### T051: one spike by hand with a cloud model and one with a local model
+
+The same small shop, question and task for both: 100,000 orders exported with a slow search for the customer, "less than a tenth of the time, both outputs identical". Each in a real `kiln owner` with its own settings and home, driven through the routes of the Bench screen. Around both was a contained folder: writing outside it was blocked by macOS. The agent that built the row read each command and allowed or refused it; commands that only list or show files were let through by a script.
+
+| | Cloud: `gemini-4-neon` | Local: `qwen3-coder-next` |
+|---|---|---|
+| Commands it asked for | 2 | 11, one of them refused |
+| Time of the spike used | about 3 minutes, with the person's five runs | about 6 minutes |
+| Cost | $0.15 | none |
+| Its answer | yes: 850 ms to 27 ms, same bytes | yes: 838 ms to 42 ms, same text |
+| Right? | yes. It named what it had not checked | yes, after a detour. It named nothing that it had not checked |
+| Report by `gemma4:12b` | right | right |
+
+- **The local model took `code:src/…` for a folder `code/`** and then could not find its own file. `change-file` now says which name was meant. The trial itself ran before this repair, so it was not seen to help a real model.
+- **A no with a reason, and words said in between, reached the local model.** It still needed four more commands to find the file.
+- **A number that stands in no run was refused** as a measurement, and figures that the draft had rounded are marked *(not measured)*.
+- **`O(1)` was marked as not measured** in the report. Repaired: it is no figure.
+- **Left**: the draft can repeat one of the person's measurements under another name. Two different things may have the same value, so KILN does not take one away.
+- One task on one small repository says little about how good either model is. No candidate was made from these spikes: that part was walked with a played model only (`bench-walk.test.ts`).

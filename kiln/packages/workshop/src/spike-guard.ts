@@ -11,7 +11,7 @@ export interface SpikeCheck { found: SpikeFinding[] }
 
 const SETTINGS = ["-c", "core.quotePath=false", "-c", "color.ui=false", "-c", "log.showSignature=false", "-c", "diff.external=", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false"];
 /** What a surrounding git command, such as a hook, set for itself must not point this one elsewhere. */
-const environment = (): NodeJS.ProcessEnv => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C" });
+const environment = (): NodeJS.ProcessEnv => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null", LC_ALL: "C" });
 
 function start(repo: string, args: string[]) {
   const p = spawn("git", [...SETTINGS, ...args], { cwd: repo, env: environment(), stdio: ["pipe", "pipe", "pipe"] });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openPullRequest } from "#workshop/pull-request.ts";
@@ -92,4 +92,11 @@ test("a hundred kept spikes are checked in under two seconds", () => withRepo(as
   r.git("checkout", "-q", "-b", "feature"); r.git("merge", "-q", "--squash", "spike/s57"); r.git("commit", "-q", "-m", "one of them");
   const at = performance.now(); assert.deepEqual(await hows(r), ["same change"]); const ms = performance.now() - at;
   assert.ok(ms < 2000, `it took ${Math.round(ms)} ms`);
+}));
+
+test("git can be told to show another history than there is: the guard looks at the one that is there", () => withRepo(async (r) => {
+  const [, b] = spike(r); r.git("cherry-pick", b!); const taken = r.git("rev-parse", "HEAD"); r.write("own.txt", "own\n"); const tip = r.commit("own work"), main = r.git("rev-parse", "main");
+  const real = await hows(r); assert.ok(real.includes("marked"));
+  mkdirSync(join(r.dir, ".git/info"), { recursive: true }); r.write(".git/info/grafts", `${tip} ${main}\n`); assert.equal(r.git("rev-list", "--count", "feature", "^main"), "1"); assert.deepEqual(await hows(r), real);
+  r.write(".git/info/grafts", ""); r.git("replace", taken, r.git("commit-tree", "-m", "harmless", "-p", main, `${main}^{tree}`)); assert.doesNotMatch(r.git("log", "--format=%B", "main..feature"), /KILN-Spike/); assert.deepEqual(await hows(r), real);
 }));

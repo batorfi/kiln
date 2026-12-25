@@ -10,7 +10,7 @@ import { SpikeError } from "./records.ts";
 export const MARK = "KILN-Spike";
 const QUIET = ["-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c", "color.ui=false", "-c", "advice.detachedHead=false", "-c", "submodule.recurse=false"];
 export function git(cwd: string, ...args: string[]): Promise<string> {
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C" }; // a command can tell git to show another object in the place of one: what is looked at is what is there
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null", LC_ALL: "C" }; // a command can tell git to show another object in the place of one: what is looked at is what is there
   return new Promise((resolve, reject) => { execFile("git", [...QUIET, ...args], { cwd, env, maxBuffer: 256 * 1024 * 1024, encoding: "utf8" }, (e, out, err) => (e ? reject(new SpikeError(`git ${args[0]} failed: ${(err || e.message).trim().slice(0, 500)}`)) : resolve(out))); });
 }
 const orNull = (p: Promise<string>): Promise<string | null> => p.then((x) => x.trim(), () => null);

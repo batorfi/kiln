@@ -62,6 +62,11 @@ test("a figure in a sentence that only stands in an output leads to that run; a 
   assert.ok(!text.split("| Run |")[0]!.includes(secret));
 }));
 
+test("O(1) says how something grows: it is no figure that somebody should have measured", () => withSpike(async (d) => {
+  d.ran("done\n"); const note = await writeReport(d, end(d), draft({ summary: "A lookup is O(1) and no longer O(n), and it is 20x faster." }), "Drafted by m from what the spike recorded.");
+  assert.match(textOf(d, note.id), /A lookup is O\(1\) and no longer O\(n\), and it is 20x \(not measured\) faster\./);
+}));
+
 test("several runs: the middle and the range; a busy machine and one that nobody could tell are said", () => withSpike(async (d) => {
   const ids = [900, 1100, 5000].map((ms, i) => d.ran(`took ${[7, 5, 9][i]} units\n`, { ms, series: "r-1", busy: i === 1 }));
   const t = measure(d.store, d.s.id, { name: "How long", value: "time", command: ids[0]! });

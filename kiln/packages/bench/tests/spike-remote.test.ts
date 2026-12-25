@@ -1,7 +1,7 @@
 // r35 T048, T050 (FR-072): what a push would take along, and what may hide it: a history that was cleaned later, a message, a name, an object that git shows in the place of another.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { commitsIn, fetchSpike, notThere, pushesTo, pushSpike, secretsOnTheWay, tipOf } from "#bench/spike/remote.ts";
 import { withLab } from "./support/spike.ts";
@@ -18,6 +18,9 @@ test("every version of every file, every message and every author is looked at; 
   // git can be told to show a harmless object in the place of the real one, and a push sends the real one
   writeFileSync(join(l.root, "clean"), "a\nnothing\n"); l.git(l.repo, "replace", l.git(l.repo, "rev-parse", `${one}:k.txt`), l.git(l.repo, "hash-object", "-w", join(l.root, "clean")));
   assert.equal(l.git(l.repo, "show", `${one}:k.txt`), "a\nnothing"); assert.deepEqual(await found(), all);
+  // or that a commit follows another than it does, so that those between are not seen
+  mkdirSync(join(l.repo, ".git/info"), { recursive: true }); writeFileSync(join(l.repo, ".git/info/grafts"), `${tip} ${s.base}\n`);
+  assert.equal(l.git(l.repo, "rev-list", "--count", tip, `^${s.base}`), "1"); assert.equal(await commitsIn(l.repo, s.base, tip), 5); assert.deepEqual(await found(), all);
 }));
 
 test("exactly the commit that was shown goes, never over another branch, and only from a base that is there; a branch that says something else is not taken", () => withLab(async (l) => {

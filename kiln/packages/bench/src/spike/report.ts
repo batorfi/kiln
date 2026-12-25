@@ -22,7 +22,7 @@ const UNITS: Record<string, string> = Object.fromEntries(Object.entries({
 }).flatMap(([unit, all]) => all.split(" ").map((w) => [w, unit])));
 const canon = (unit: string | null | undefined): string | null => (unit ? UNITS[unit.toLowerCase()] ?? null : null);
 const norm = (n: string): string => (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(n) ? n.replaceAll(",", "") : n);
-const FIGURE = /(?<![\p{L}\d_./:#@]|\d[.,]|[^\d\s(]-)\d+(?:[.,]\d+)*(?![\d])(\s*(%|[µμa-zA-Z]+))?/gu;
+const FIGURE = /(?<![\p{L}\d_./:#@]|\d[.,]|[^\d\s(]-|\bO\()\d+(?:[.,]\d+)*(?![\d])(\s*(%|[µμa-zA-Z]+))?/gu;
 interface Figure { at: number; number: string; unit: string | null; /** The number, with its unit when it has one. */ length: number; negative: boolean; word: string }
 function figuresIn(line: string): Figure[] {
   const out: Figure[] = [], dates = [...line.matchAll(/\d{4}-\d\d-\d\d/g)].map((m) => m.index);
