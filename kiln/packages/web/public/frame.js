@@ -8,11 +8,11 @@ window.kiln = (function () {
   if (asked) { var rest = new URLSearchParams(location.search); rest.delete("secret"); history.replaceState(null, "", location.pathname + (rest.toString() ? "?" + rest : "") + location.hash); } // it does not stay in the address
   var in_ = /^\/f\/([^/]+)\//.exec(location.pathname), factory = in_ ? decodeURIComponent(in_[1]) : null, base = in_ ? "/f/" + in_[1] + "/api" : "/api";
   var UNKNOWN = "KILN does not know this browser. Open the address that `kiln workshop start` or `kiln owner` printed.", GONE = "KILN does not answer. Is it still running?";
-  /** `path` as the factory knows it. The answer as it came, for a page that reads it itself. */
-  function raw(path, o) { var p = o || {}; return fetch(base + path, Object.assign({ cache: "no-store" }, p, { headers: Object.assign({}, p.headers, secret ? { "X-Kiln-Secret": secret } : {}) })); }
+  /** `path` as the factory knows it, or with `whole` as the workshop knows it. The answer as it came, for a page that reads it itself. */
+  function raw(path, o) { var p = Object.assign({}, o), at = p.whole ? "/api" : base; delete p.whole; return fetch(at + path, Object.assign({ cache: "no-store" }, p, { headers: Object.assign({}, p.headers, secret ? { "X-Kiln-Secret": secret } : {}) })); }
   function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? UNKNOWN : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
   function away() { var e = new Error(GONE); e.status = 0; throw e; }
-  function get(path, q) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : "")).then(told, away); }
+  function get(path, q, whole) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : ""), { whole: whole }).then(told, away); }
   function post(path, body) { return raw(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
   /** A stream that goes on after a break. The browser's own kind cannot send the secret in a header. */
   function follow(path, on, whole) {
@@ -40,7 +40,7 @@ window.kiln = (function () {
     var badge = function (n, what) { return n ? h("span", { "class": "nav-rail__badge", "aria-label": n + " " + what }, String(n)) : null; };
     var items = f.menu.filter(function (m) { return !m.ofFactory || factory || f.usual; }).map(function (m) {
       var href = m.ofFactory ? to(m.to) : m.to;
-      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/" ? badge(f.waits, "waiting for you") : null));
+      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : null));
     });
     var all = f.factories.map(function (x) {
       var s = STATE[x.state] || [x.state, "off"];
@@ -64,7 +64,7 @@ window.kiln = (function () {
   var typed = function () { return Array.from(document.querySelectorAll("main textarea, main input[type=text], main input:not([type])")).some(function (i) { return i.value !== i.defaultValue; }); };
   function heard(f) {
     now = f; rail(f);
-    var me = f.factories.find(function (x) { return x.id === factory; }), off = me && (me.state === "not running" || me.state === "cannot be read");
+    var me = f.factories.find(function (x) { return x.id === factory; }), off = me && !(main && main.hasAttribute("data-record")) && (me.state === "not running" || me.state === "cannot be read"); // the front door reads a record itself, also when its factory does not run
     if (off) { trouble(me.state === "not running" ? me.name + " is not running." : me.name + " cannot be read.", me.state === "not running" ? "Start it in a terminal with kiln owner, and this page goes on by itself. What you typed is kept in this window." : "Its folder is not there, or another KILN made it. KILN changed nothing there."); wasAway = true; }
     else { trouble(null); if (wasAway) { wasAway = false; if (!typed()) again.forEach(function (go) { go(); }); } }
     watchers.forEach(function (w) { w(f); });

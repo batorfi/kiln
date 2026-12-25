@@ -1,4 +1,4 @@
-// r61 T010, T012: Factories, Models & policy, Team space and People, from the front door's own answers. They were pages with samples. What can be done on them comes with parts 2, 4 and 5; until then they show, and say where it is done.
+// r61 T010, T012: Models & policy, Team space and People, from the front door's own answers. They were pages with samples. What can be done on them comes with parts 2, 4 and 5; until then they show, and say where it is done.
 "use strict";
 (function () {
   var kit = window.kilnScreen({ link: function (name, label) { return label || name; } }), h = kit.h, card = kit.card, pill = kit.pill, note = kit.note, header = kit.header, place = kit.place, page = document.querySelector("main").dataset.page;
@@ -8,33 +8,6 @@
   var line = function (title, more, right) { return h("div", { cls: "row row--between" }, h("div", {}, h("strong", {}, title), more ? h("p", { cls: "meta" }, more) : null), right || null); };
   var table = function (label, heads, body) { return h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": label }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, heads.map(function (x) { return h("th", { scope: "col" }, x); }))), h("tbody", {}, body.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, c); })); })))); };
   var terminal = function (text) { return note("In the terminal: ", h("code", {}, text)); };
-
-  // ── Factories ──
-  var PILL = { working: ["info", "ⓘ", "Working"], waiting: ["wait", "●", "A gate waits"], idle: ["ok", "✓", "Nothing to do"], "not running": ["neutral", "–", "Not running"], "cannot be read": ["danger", "!", "Cannot be read"] };
-  var number = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"], say = function (n) { return number[n] || String(n); };
-  function title(f) {
-    var n = function (s) { return f.factories.filter(function (x) { return x.state === s; }).length; }, works = n("working"), waits = n("waiting"), all = f.factories.length;
-    if (!all) return "No factory yet";
-    if (!works && !waits) return f.waits ? (f.waits === 1 ? "One thing waits for you" : say(f.waits) + " things wait for you") : all === 1 ? "Your factory has nothing to do" : "No factory has anything to do";
-    var parts = []; if (works) parts.push(say(works) + (works === 1 ? " factory works" : " factories work")); if (waits) parts.push((works ? say(waits).toLowerCase() : say(waits) + (waits === 1 ? " factory" : " factories")) + (waits === 1 ? " waits for you" : " wait for you"));
-    return parts.join(", ");
-  }
-  function doing(x) {
-    if (x.state === "waiting") return x.gates.map(function (g) { return h("p", {}, h("strong", {}, g.feature || "A decision"), " waits at " + g.name, g.since ? h("span", { cls: "meta" }, " · since " + kit.when(g.since)) : null); });
-    if (x.state === "working") return h("p", {}, "It " + x.doing);
-    if (x.state === "not running") return h("p", {}, "To start it, in a terminal: ", h("code", {}, "kiln owner"));
-    if (x.state === "cannot be read") return h("p", {}, "Its folder is not there, or another KILN made it. KILN changed nothing there.");
-    return h("p", {}, "It works when a feature is chosen.");
-  }
-  var shown = "";
-  function factories(f) {
-    var key = JSON.stringify(f.factories); if (key === shown) return; var first = shown === ""; shown = key;
-    place([header(["Workshop"], title(f), f.waits && f.factories.some(function (x) { return x.state === "waiting" || x.state === "working"; }) ? kit.many(f.waits, "thing waits", "things wait") + " for you." : null, [feed()]),
-      f.factories.length ? h("div", { cls: "thirds" }, f.factories.map(function (x) {
-        var p = PILL[x.state] || ["neutral", "–", x.state];
-        return h("section", { cls: "card", "aria-label": x.name }, h("div", { cls: "row row--between" }, h("h2", { cls: "doc-title" }, x.name), pill(p[0], p[1], p[2])), doing(x), h("div", { cls: "row" }, h("a", { cls: "button button--secondary", href: window.kiln.to("", x.id), "aria-label": "Open " + x.name }, "Open")));
-      })) : card("Your first factory", [h("p", {}, "A factory builds one product. It belongs to a folder with your code."), terminal("kiln init")])], !first);
-  }
 
   // ── Models & policy ──
   function policy(d) {
@@ -67,7 +40,6 @@
   }
   function none(name, e) { var not = e.status === 404 || e.status === 503; place([header(["Workshop"], name, null, [feed()]), card(name, [h("p", {}, e.message + (/[.?!]$/.test(e.message) ? "" : ".")), not && page === "team" ? terminal("kiln team") : null])]); }
 
-  if (page === "factories") { window.kiln.watch(factories); return; }
   var of = { policy: ["/models-and-policy", policy, "Models & policy"], team: ["/team-space", team, "Team space"], people: ["/people", people, "People"] }[page];
   var show = function () { kit.get(of[0]).then(of[1]).catch(function (e) { none(of[2], e); }); };
   window.kiln.again(show); show();

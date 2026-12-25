@@ -9,6 +9,8 @@ import { PLACES, type Place } from "../src/places.ts";
 
 const at = (p: string): string => fileURLToPath(new URL(p, import.meta.url)), read = (p: string): string => readFileSync(at(p), "utf8"), src = readdirSync(at("../src/")).filter((f) => /(?:-commands|-usage)\.ts$|^main\.ts$/.test(f));
 const names = Object.keys(PLACES), pageOf = (p: string) => (p.startsWith("/f/x/") ? FACTORY_PAGES[p.slice(5)] : WORKSHOP_PAGES[p]);
+/** Answered by the front door itself, also for a factory that does not run. */
+const DOOR = new Set(["/frame", "/needs", "/record/feature", "/record/entries", "/record/whole"]);
 const real = Object.entries(PLACES).filter((e): e is [string, Extract<Place, { at: string }>] => "at" in e[1]);
 
 test("every command that the program knows is on the list", () => {
@@ -31,18 +33,18 @@ test("every command that a usage text names is on the list, with its second word
   assert.ok(seen > 120, String(seen)); assert.deepEqual([...missing], []);
 });
 test("every place is a page that is built, whose script asks for that path and does that act, and the front door lets it through", () => {
-  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench", "feed", "knowledge", "concept"].map((n) => read(`../src/${n}-routes.ts`)).join("\n") + read("../src/feed-commands.ts"), bad: string[] = [];
+  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
   for (const [name, p] of real) {
     const page = pageOf(p.at); if (!page?.file) { bad.push(`${name}: ${p.at} is not built`); continue; }
     const js = code(page.file); if (!js.includes(`"${p.asks}`)) bad.push(`${name}: ${page.file} does not ask for ${p.asks}`);
-    if (p.asks !== "/frame" && !passes(p.act || p.asks === "/feed/capture" ? "POST" : "GET", p.asks)) bad.push(`${name}: the front door does not pass ${p.asks} on`);
-    if (p.act && !new RegExp(`(?:act|change|sure|turn|twice)\\w*\\([^\\n]{0,60}"${p.act.replace(/[-]/g, "\\-")}`).test(js)) bad.push(`${name}: ${page.file} has no act "${p.act}"`);
+    if (!DOOR.has(p.asks) && !passes(p.act || p.asks === "/feed/capture" || p.asks === "/notify/set-prefs" ? "POST" : "GET", p.asks)) bad.push(`${name}: the front door does not pass ${p.asks} on`);
+    if (p.act && !new RegExp(`(?:(?:act|change|sure|turn|twice|ask)\\w*\\([^\\n]{0,60}|act: )"${p.act.replace(/[-]/g, "\\-")}`).test(js)) bad.push(`${name}: ${page.file} has no act "${p.act}"`);
     if (p.act && !routes.includes(p.act)) bad.push(`${name}: no route does "${p.act}"`);
   }
   assert.deepEqual(bad, []);
 });
 test("what is not there yet has a part, and that part has a page that says so", () => {
-  const parts = new Set(Object.values(PLACES).flatMap((p) => ("part" in p ? [p.part] : []))); assert.deepEqual([...parts].sort(), [2, 3, 4, 5, 6]);
-  const waiting = new Set([...Object.values(WORKSHOP_PAGES), ...Object.values(FACTORY_PAGES)].flatMap((p) => (p.file ? [] : [p.part]))); assert.deepEqual([...waiting].sort(), [2, 3, 4, 6], "part 5 works on pages that are there: Team space and People");
+  const parts = new Set(Object.values(PLACES).flatMap((p) => ("part" in p ? [p.part] : []))); assert.deepEqual([...parts].sort(), [3, 4, 5, 6]);
+  const waiting = new Set([...Object.values(WORKSHOP_PAGES), ...Object.values(FACTORY_PAGES)].flatMap((p) => (p.file ? [] : [p.part]))); assert.deepEqual([...waiting].sort(), [4, 6], "parts 3 and 5 work on pages that are there: the Roadmap, Team space and People");
   assert.deepEqual([...new Set(Object.values(PLACES).flatMap((p) => ("none" in p ? [p.none] : [])))].sort(), ["for scripts", "repairs the record", "starts KILN"]);
 });

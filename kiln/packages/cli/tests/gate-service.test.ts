@@ -1,7 +1,7 @@
 // r61 T018 (FR-020 to FR-024, FR-027, SC-004): a gate as a page reads it, and every decision made through the same acts as in the terminal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,7 @@ const real = (ws: string): WalkInput => ({ ...PLAIN, triage: { skip: true, reaso
 interface X { f: Factory; g: GateService; store: string; configDir: string; asked: TurnInput[]; turn: { next: (i: TurnInput) => TurnResult | Promise<TurnResult> }; at(feature: string, key: string, by?: string): Promise<any>; n(): string; open(): Promise<void> }
 async function shop(run: (x: X) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k61-gate-")), store = join(dir, "s"), hostDir = join(dir, "host"), configDir = join(dir, "kiln.config"), asked: TurnInput[] = [], fine = (i: TurnInput): TurnResult => ({ kind: "done", result: { label: i.role!, results: ["fine"], ...(i.role === "code-reviewer" ? { verdict: "approve" } : {}) } }), turn: X["turn"] = { next: fine }; let k = 0;
-  mkdirSync(hostDir); cpSync(CONFIG, configDir, { recursive: true }); appendFileSync(join(configDir, "tiers.yaml"), ""); { const p = join(configDir, "tiers.yaml"), s = readFileSync(p, "utf8"); (await import("node:fs")).writeFileSync(p, s.replace("worker: standard\n", "worker: standard\nplanner: standard\n")); }
+  mkdirSync(hostDir); cpSync(CONFIG, configDir, { recursive: true }); { const p = join(configDir, "tiers.yaml"), s = readFileSync(p, "utf8"); writeFileSync(p, s.replace("worker: standard\n", "worker: standard\nplanner: standard\n")); }
   const x = { store, configDir, asked, turn, n: () => `key-number-${++k}` } as X;
   x.open = async () => {
     await x.f?.close().catch(() => {});
@@ -60,7 +60,9 @@ test("the Roadmap gate: settings that change are said once more, checked first, 
   await x.f.walks.admit("a", "f", INTERFACE); const v = await x.at("f", "gate0"); assert.deepEqual([v.roadmap, v.settings.profile, v.settings.budgetUsd, v.settings.fixRounds], [true, "hybrid", 10, 2]); assert.ok(v.moves.some((m: any) => m.kind === "reject" && !m.targets));
   for (const settings of [{ profile: "anywhere" }, { budgetUsd: -1 }, { fixRounds: 9 }, { require: ["3-spec"] }, { tierOverrides: {} }]) await assert.rejects(decide(x, v, { kind: "approve", settings }), (e: any) => e.status === 400, JSON.stringify(settings)); await assert.rejects(decide(x, v, { kind: "approve", settings: { profile: "local-only" } }), (e: any) => e.status === 422 && !/egress|tier_/.test(e.message));
   const settings = { budgetUsd: 12.5, fixRounds: 1, profile: "hybrid" }, first = await decide(x, v, { kind: "approve", settings }); assert.deepEqual(first.seen.says, ["This factory may spend $12.50 in all. Until now: $10.00."]); assert.equal((await moves(x.store)).length, 0);
-  await assert.rejects(decide(x, v, { kind: "approve", settings: { ...settings, budgetUsd: 11 }, confirmed: first.digest }), (e: any) => e.status === 409); assert.equal((await decide(x, v, { kind: "approve", settings, confirmed: first.digest })).status, "committed"); assert.match(readFileSync(join(x.configDir, "factories", "billing.yaml"), "utf8"), /12\.5/);
+  await assert.rejects(decide(x, v, { kind: "approve", settings: { ...settings, budgetUsd: 11 }, confirmed: first.digest }), (e: any) => e.status === 409);
+  const file = join(x.configDir, "factories", "billing.yaml"), was = readFileSync(file, "utf8"); writeFileSync(file, was.replace("factory_usd: 10.00", "factory_usd: 11.00")); await assert.rejects(decide(x, v, { kind: "approve", settings, confirmed: first.digest }), (e: any) => e.status === 409 && /Until now: \$11\.00/.test(JSON.stringify(e.more)), "somebody changed it meanwhile: what was shown is not true any more"); writeFileSync(file, was);
+  assert.equal((await decide(x, v, { kind: "approve", settings, confirmed: first.digest })).status, "committed"); assert.match(readFileSync(join(x.configDir, "factories", "billing.yaml"), "utf8"), /12\.5/);
 }));
 test("Merge is said once more, and a plain approval is not", () => shop(async (x) => {
   await x.f.walks.admit("a", "f", PLAIN); const v = await x.at("f", "9-pr"), first = await decide(x, v, { kind: "approve" }); assert.equal(first.seen.title, "Merge f?"); assert.equal((await decide(x, v, { kind: "approve", confirmed: first.digest })).status, "committed");

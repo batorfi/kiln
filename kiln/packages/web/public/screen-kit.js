@@ -64,10 +64,15 @@ window.kilnScreen = function (own) {
   function say(text) { status.textContent = ""; saidAt = Date.now(); if (text) setTimeout(function () { status.textContent = text; }, 30); }
   function place(children, keep) { view.replaceChildren.apply(view, children.flat(Infinity).filter(Boolean)); var h1 = view.querySelector("h1"); if (h1) { document.title = "KILN — " + h1.textContent; if (!keep) { h1.focus({ preventScroll: true }); window.scrollTo(0, 0); } } }
   /** What is under a hand stays there when a part is built again. */
+  /** Something is being asked or done here at this moment. A page that renews itself now would take the question away under the hand. */
+  var held = function (host) { return !!host.querySelector('.standing[role="group"], [aria-busy="true"]'); }, missed = false;
+  function refresh(host, children) { if (held(host)) missed = true; else renew(host, children); }
   function renew(host, children) {
+    var chosen = Array.from(host.querySelectorAll("select[data-key], input[type=checkbox][data-key]"), function (e) { return [e.getAttribute("data-key"), e.type === "checkbox" ? e.checked : e.value]; });
     var had = document.activeElement, key = had && host.contains(had) ? had.getAttribute("data-key") : null, inside = had && host.contains(had), open = Array.from(host.querySelectorAll("details[open]"), function (d) { return d.getAttribute("data-key"); });
     host.replaceChildren.apply(host, children.flat(Infinity).filter(Boolean));
     open.forEach(function (k) { if (k) host.querySelectorAll("details").forEach(function (d) { if (d.getAttribute("data-key") === k) d.open = true; }); });
+    chosen.forEach(function (c) { host.querySelectorAll("select[data-key], input[type=checkbox][data-key]").forEach(function (e) { if (e.getAttribute("data-key") !== c[0]) return; if (e.type === "checkbox") e.checked = c[1]; else if (Array.from(e.options).some(function (o) { return o.value === c[1]; })) e.value = c[1]; }); });
     if (inside) { var again = key && Array.from(host.querySelectorAll("[data-key]")).find(function (e) { return e.getAttribute("data-key") === key; }); if (!again) { host.tabIndex = -1; again = host; } again.focus({ preventScroll: true }); }
   }
   /** Runs a change once, with its button held, and says what came of it. */
@@ -128,6 +133,51 @@ window.kilnScreen = function (own) {
   function sure(text, ask, run_, look) { var armed = false, b = button(text, look || "quiet", function () { if (!armed) { armed = true; b.textContent = ask; b.className = "button button--danger"; setTimeout(function () { if (b.isConnected && !b.disabled) { armed = false; b.textContent = text; b.className = "button button--" + (look || "quiet"); } }, 6000); return; } run_(b); }); return b; }
   /** What was typed and not saved stays in this tab, and nowhere else. */
   var kept = { read: function (k) { try { return JSON.parse(sessionStorage.getItem("kiln_text:" + k)); } catch (e) { return null; } }, write: function (k, v) { try { if (v) sessionStorage.setItem("kiln_text:" + k, JSON.stringify(v)); else sessionStorage.removeItem("kiln_text:" + k); } catch (e) { /* no room, or no storage: it is on the screen */ } } };
+  // ── what the pages of r61 part 2 share ──
+  var facts = function (rows) { return h("dl", { cls: "facts" }, rows.filter(function (r) { return r && r[1] !== null && r[1] !== undefined && r[1] !== ""; }).map(function (r) { return [h("dt", {}, r[0]), h("dd", {}, r[1])]; })); };
+  var table = function (label, heads, rows) { return h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": label }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, heads.map(function (x) { return h("th", { scope: "col" }, x); }))), h("tbody", {}, rows.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, c); })); })))); };
+  var long = function (ms) { var m = Math.round(ms / 60000); return m < 1 ? "less than a minute" : m < 60 ? many(m, "minute") : m < 1440 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : many(Math.floor(m / 1440), "day"); };
+  var usd = function (n) { return "$" + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)); };
+  var clock = function (at) { return at ? new Date(at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
+  /** One key for one intention: pressing again after a lost answer is not a second decision. */
+  var newKey = function () { return window.crypto.randomUUID(); };
+  /** An act that KILN first shows and does only when the person says yes to exactly that. An act that needs no second word is done at once. `out`: where the question stands. */
+  function twice(b, out, words, send, done, failed) {
+    function draw(x, again) {
+      var s = x.seen, m = s.model, yes = button(words, "primary", function (e) { run(e.currentTarget, function () { return send({ confirmed: x.digest }); }, function (r) { out.replaceChildren(); return done(r); }, refused); });
+      out.replaceChildren(h("div", { cls: "standing", role: "group", "aria-label": s.title, tabindex: "-1" }, h("p", {}, h("strong", {}, s.title)), again ? h("p", {}, "It has changed since you looked. Nothing was done.") : null, s.says.map(function (t) { return h("p", { cls: "as-written" }, t); }),
+        m ? h("p", {}, m.model + " runs " + m.place + ". It costs: " + m.price + "." + (m.left ? " What it reads leaves this machine." : " Nothing leaves this machine.")) : null, h("div", { cls: "row row--gap" }, yes, button("Not now", "quiet", function () { out.replaceChildren(); if (b.isConnected) b.focus(); }))));
+      out.firstChild.focus(); out.firstChild.scrollIntoView({ block: "nearest" });
+    }
+    function refused(e) { if (e.status === 409 && e.body && e.body.seen) { draw(e.body, true); return true; } return failed ? failed(e) : false; }
+    return run(b, function () { return send({}); }, function (r) { if (r && r.seen && r.digest) { draw(r); return; } return done(r); }, refused);
+  }
+  /** Reads again a moment after something happened, and not while somebody writes on the page. */
+  function live(read) {
+    var due = null, wanted = false, busy = false, writes = function () { var a = document.activeElement; return a && view.contains(a) && /^(TEXTAREA|SELECT|INPUT)$/.test(a.tagName); };
+    function go() { due = null; if (busy || writes()) { wanted = true; return; } if (held(view)) { soon(); return; } wanted = missed = false; busy = true; Promise.resolve(read()).catch(function () { /* the frame says when KILN is away */ }).then(function () { busy = false; if (wanted || missed) soon(); }); }
+    function soon() { if (!due) due = setTimeout(go, 400); }
+    view.addEventListener("focusout", function () { setTimeout(function () { if (wanted && !writes()) soon(); }, 0); });
+    return soon;
+  }
+  /** The blocks of a brief, as `gate-words.ts` made them. Text is set as text. */
+  var GLYPH = { ok: "✓", wait: "●", danger: "!", info: "ⓘ", neutral: "–" }, RAIL = { done: "✓", now: "●", next: "○", out: "–", back: "↻" };
+  var rail = function (gates) { return h("ol", { cls: "rail" }, gates.map(function (g) { return h("li", { cls: "rail__" + g.state, "aria-current": g.state === "now" ? "step" : null }, h("span", { "aria-hidden": "true" }, RAIL[g.state] + " "), g.name, h("small", {}, g.say)); })); };
+  function blocks(list, to) {
+    return list.map(function (b) {
+      switch (b.kind) {
+        case "say": return h("p", { cls: "as-written" }, b.strong ? h("strong", {}, b.text) : b.text);
+        case "note": return note(b.text);
+        case "title": return h("h2", { cls: "part-title" }, b.text);
+        case "missing": return h("p", { cls: "missing" }, h("span", { "aria-hidden": "true" }, "– "), b.text);
+        case "facts": return facts(b.rows);
+        case "table": return table("Table, can be scrolled", b.head, b.rows);
+        case "rail": return rail(b.gates);
+        case "quote": return h("details", { "data-key": "q:" + b.title }, h("summary", {}, b.title), h("div", { cls: "pre" }, b.text));
+        default: return h("ul", { cls: "plain-list" }, b.items.map(function (i) { return h("li", {}, h("div", { cls: "row row--between" }, i.to ? h("a", { href: to(i.to) }, i.text) : h("span", { cls: "as-written" }, i.text), i.pill ? pill(i.pill.kind, GLYPH[i.pill.kind], i.pill.word) : null), i.meta ? h("p", { cls: "meta" }, i.meta) : null, (i.more || []).map(function (m) { return h("p", { cls: "as-written" }, m); })); }));
+      }
+    });
+  }
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, run: run, trouble: trouble, MOCK: MOCK, text: text, standing: standing, header: header, sure: sure, kept: kept };
+  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept };
 };

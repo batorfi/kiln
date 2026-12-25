@@ -12,10 +12,6 @@
 .flags { list-style: none; margin: var(--space-2) 0 0; padding: 0; } .flags li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; padding: 1px 0; } .flags small { color: var(--color-text-muted); font-size: .8rem; overflow-wrap: anywhere; }
 .content mark { background: var(--color-status-wait-bg); color: var(--color-text-primary); border-radius: 3px; padding: 0 2px; }
 .group { font-size: .84rem; font-weight: 600; color: var(--color-text-secondary); margin: var(--space-5) 0 0; }
-.standing { border-left: 3px solid var(--color-status-wait-fg); background: var(--color-status-wait-bg); border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
-.standing--danger { border-color: var(--color-status-danger-fg); background: var(--color-status-danger-bg); }
-.standing--info { border-color: var(--color-status-info-fg); background: var(--color-status-info-bg); }
-.standing--quiet { border-color: var(--color-border-strong); background: var(--color-surface-sunken); }
 .card .standing p { margin: 0; overflow-wrap: anywhere; } .card .standing p + p { margin-top: var(--space-1); }
 .prose { max-width: 68ch; line-height: 1.65; overflow-wrap: anywhere; } .prose h2 { font-size: 1.15rem; margin: var(--space-5) 0 var(--space-2); } .prose h3, .prose h4 { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
 .prose > :first-child { margin-top: 0; } .prose blockquote { margin: 0 0 var(--space-3); padding: 0 0 0 var(--space-4); border-left: 3px solid var(--color-border-strong); color: var(--color-text-secondary); } .prose hr { border: 0; border-top: 1px solid var(--color-border-default); margin: var(--space-4) 0; }

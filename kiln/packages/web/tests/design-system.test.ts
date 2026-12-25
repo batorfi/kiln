@@ -1,4 +1,4 @@
-// r55: static text-scan checks against public/index.html's own stylesheet and JavaScript source — no
+// r55: static text-scan checks against the stylesheet of the old page of a factory (r61: roadmap.css) and the script that all pages share — no
 // build step, no DOM rendering (plan.md's own Technical Context) — the same discipline `kiln check
 // legacy/network/boundaries` already use, just scoped to this row's own token-mapping and component-
 // markup contracts (specs/021-design-system-web-front-door/contracts/).
@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const read = (name: string): string => readFileSync(fileURLToPath(new URL(`../public/${name}`, import.meta.url)), "utf8"); // r61: out of index.html, which holds no style and no script any more
-const style = read("now.css"), script = read("now.js");
+const style = read("roadmap.css"), script = read("screen-kit.js"), pages = read("factory-pages.js");
 
 const LIGHT_COLOR_PROPS = [
   "--color-surface-page", "--color-surface-raised", "--color-surface-sunken", "--color-surface-rail",
@@ -60,12 +60,8 @@ test("T008: status-pill rules exist for every status role, each pairing a -bg/-f
 });
 
 test("T009: every status-pill glyph is its own aria-hidden node, separate from the word", () => {
-  assert.match(script, /status-pill__word/, "status-pill__word fragment not found in the script");
-  const glyphOccurrences = script.match(/status-pill__glyph[^>]*>/g) ?? [];
-  assert.ok(glyphOccurrences.length > 0, "no status-pill__glyph fragment found in the script");
-  for (const tag of glyphOccurrences) {
-    assert.match(tag, /aria-hidden="true"/, `status-pill__glyph tag missing aria-hidden: ${tag}`);
-  }
+  assert.match(script, /status-pill__glyph", "aria-hidden": "true" \}, glyph\), " " \+ text/);
+  for (const js of [script, pages, read("work-pages.js"), read("workshop-pages.js")]) assert.equal((js.match(/status-pill__glyph/g) ?? []).length, js === script ? 1 : 0, "a pill is made in one place");
 });
 
 test("T014: button role classes and a site-wide focus-visible ring are defined", () => {
@@ -74,9 +70,8 @@ test("T014: button role classes and a site-wide focus-visible ring are defined",
   assert.match(style, /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--color-focus-ring\)/);
 });
 
-test("T015: the move-bar is built from buttons, not a <select>", () => {
-  assert.doesNotMatch(script, /<select name="kind">/, "the move-bar still uses a <select> for the move choice");
-  assert.match(script, /class="move-bar"/, "no move-bar container found in the script");
+test("T015: a move is chosen among all that stand there, not in a <select>, and none is chosen beforehand (r61 FR-021)", () => {
+  assert.match(pages, /type: "radio", name: "move", value: m\.kind/); assert.match(pages, /"Choose a move first", "primary", null, \{ type: "submit", disabled: true \}/); assert.doesNotMatch(pages, /checked: (?:true|m\.)|recommend/i);
 });
 
 test("T023: the dark-mode media query redefines the same color custom-property names as :root", () => {
