@@ -66,6 +66,8 @@ function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
         faults.push({ code: "spike-tools-only-in-a-spike", file: r.file, detail: `${r.file}: ${SPIKE_TOOLS.join(" and ")} are for "${SPIKE_ROLE}" and no other role, and besides them it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
       } else if (BENCH_ROLES.has(stem) && !(READ_TOOLS as readonly string[]).includes(t)) {
         faults.push({ code: "bench-role-may-only-read", file: r.file, detail: `${r.file}: "${stem}" reads a person's private material, so it may only have ${READ_TOOLS.join(", ")} — not "${t}"` });
+      } else if (stem === "feed-sorter") {
+        faults.push({ code: "feed-sorter-has-no-tools", file: r.file, detail: `${r.file}: the sorter reads what anybody may have written, so it may have no tool at all — not "${t}"` });
       } else if (stem === "explorer" && t === "read-web") {
         faults.push({ code: "explorer-has-no-web", file: r.file, detail: `${r.file}: the explorer reads one repository and its own pages (r43 FR-024), so it may not have "read-web"` });
       }
