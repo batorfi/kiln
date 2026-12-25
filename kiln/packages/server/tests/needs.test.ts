@@ -126,12 +126,15 @@ test("the new fold integrates alongside r20's own existing settled-gate items, d
   withHost((hostDir) => {
     raiseBudgetReached(hostDir);
     const model: ReadModel = newReadModel();
-    fold(model, { type: "gate.opened", subject: "gate0", correlation: "run:r61", time: "2026-01-01T00:00:00.000Z", data: { gateKey: "gate0" } } as never);
-    fold(model, { type: "gate.settled", subject: "gate0", correlation: "run:r61", time: "2026-01-01T00:05:00.000Z", data: { move: "approve", decidedBy: "human@x" } } as never);
+    fold(model, { type: "gate.opened", subject: "gate0", correlation: "run:r61", time: new Date(Date.now() - 600_000).toISOString(), data: { gateKey: "gate0" } } as never);
+    fold(model, { type: "gate.settled", subject: "gate0", correlation: "run:r61", time: new Date(Date.now() - 300_000).toISOString(), data: { move: "approve", decidedBy: "human@x" } } as never);
+    fold(model, { type: "gate.opened", subject: "gate:old", correlation: "run:old", time: "2026-01-01T00:00:00.000Z", data: { gateKey: "gate0" } } as never);
+    fold(model, { type: "gate.settled", subject: "gate:old", correlation: "run:old", time: "2026-01-01T00:05:00.000Z", data: { move: "approve", decidedBy: "human@x" } } as never);
     const api = makeNeedsApi(model, hostDir);
     return api.worthKnowing().then((items) => {
       assert.ok(items.some((i) => i.headline.includes("billing")), "the new budget fold is present");
       assert.ok(items.some((i) => i.gateId === "gate0"), "the existing settled-gate fold is still present, unchanged");
+      assert.ok(!items.some((i) => i.gateId === "gate:old"), "what was decided long ago is no news");
     });
   }));
 

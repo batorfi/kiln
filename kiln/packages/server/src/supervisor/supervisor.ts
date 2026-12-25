@@ -26,6 +26,8 @@ export interface SupervisorOptions {
   repoRoot: string;
   budgetBytes: number;
   port?: number;
+  /** r61: what the front door does when an owner says that it serves. */
+  onOwnerUp?: (factory: string, store: string) => Promise<{ address: string } | null>;
   /** research.md R6's four implementation defaults, resolved by the caller from `kiln.config/health.yaml`
    * (FR-003) — `server` takes plain numbers so it need not import `record`'s own config-file shape; an absent
    * field keeps the shipped default. */
@@ -75,6 +77,7 @@ export async function startSupervisor(opts: SupervisorOptions): Promise<Supervis
     listFactories: () => store.listFactories(),
     crossFactoryNeeds: (order) => crossFactoryNeeds(store, order as NeedsOrder | undefined),
     listOverlaps: () => store.listOverlaps(),
+    ownerUp: async (factory, store_) => (await opts.onOwnerUp?.(factory, store_)) ?? null,
     requestLease: (factoryId, model, pin) => scheduler.requestLease(factoryId, model, pin),
     releaseLease: (factoryId, model) => scheduler.releaseLease(factoryId, model),
     probe: (model) => scheduler.probe(model),

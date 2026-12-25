@@ -10,7 +10,7 @@ import { startOwner } from "#durable/owner.ts";
 import type { Factory } from "#durable/factory.ts";
 import { loadOrCreateSecret } from "#server/session.ts";
 import { startWebServer, readJsonBody, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "#server/http.ts";
-import { makeReadModelConsumer, newReadModel, waitForCaughtUp, type ReadModel } from "#server/read-model.ts";
+import { fillFromRecord, historyOf, makeReadModelConsumer, newReadModel, waitForCaughtUp, type ReadModel } from "#server/read-model.ts";
 import { makeSseHub } from "#server/sse.ts";
 import { makeNeedsApi } from "#server/needs.ts";
 import { teamNeeds } from "./concept-team-view.ts";
@@ -147,10 +147,10 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
     { path: "/events", handle: (req, res) => sseHub.handle(req, res) },
     {
       path: "/feature",
-      handle: (req, res) => {
+      handle: async (req, res) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         const name = url.searchParams.get("name") ?? "";
-        const history = model.features.get(name);
+        const history = model.features.has(name) ? await historyOf(storeDir, name) : undefined;
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(history ? { found: true, ...history } : { found: false }));
       },
     },
@@ -613,6 +613,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
+    await fillFromRecord(model, f.store); // r61: before the consumer, which only knows what it has not read yet
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
     // r24 (research.md R5): the automatic digest/learning trigger — registered right alongside the read-model
     // consumer above, the SAME `Factory["backbone"].register` extension point, no new walk-engine hook.

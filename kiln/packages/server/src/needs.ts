@@ -88,13 +88,16 @@ function modelHealthSignalsOf(hostDir: string | undefined, pauseRules: readonly 
   }
 }
 
+/** How long a decision is worth telling. After that it is in the record. */
+const NEWS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: readonly PauseRule[] | (() => readonly PauseRule[]) = []): NeedsApi {
   return {
     async worthKnowing(): Promise<NeedsYouItem[]> {
       const items: NeedsYouItem[] = [];
       for (const history of model.features.values()) {
         for (const g of history.gates) {
-          if (g.decision === undefined) continue; // still open: that's "waiting on you", not "worth knowing"
+          if (g.decision === undefined || (g.decidedAt ?? 0) < Date.now() - NEWS_FOR_MS) continue; // r61: the whole record is in the model now, and what was decided long ago is no news. still open: that's "waiting on you", not "worth knowing"
           items.push({
             section: "worth-knowing",
             headline: `${gateNameOf(g.gateKey)} — ${history.feature}: ${g.decision}`,

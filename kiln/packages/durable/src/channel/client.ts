@@ -18,7 +18,7 @@ import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
 import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
-import { encode, type ChannelReply, type ChannelRequest } from "./protocol.ts";
+import { encode, type ChannelReply, type ChannelRequest, type WebDoor } from "./protocol.ts";
 
 export const CONNECTION_LOST = "connection-lost";
 export const TIMEOUT = "timeout";
@@ -97,6 +97,9 @@ export interface ChannelClient {
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   /** r59: records what changed in the configuration the factory runs with. */
   configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
+  webDoor(): Promise<WebDoor | null>;
+  /** r61: resolves when the connection ends, by either side. The owner has ended then, or this client was closed. */
+  ended: Promise<void>;
   ping(): Promise<{ pong: true; ready: boolean; pid: number }>;
   ready(): Promise<boolean>;
   close(): void;
@@ -139,6 +142,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       }
     }
   });
+  const ended = new Promise<void>((resolve) => socket.once("close", () => resolve()));
   socket.on("close", () => failAll(CONNECTION_LOST));
   socket.on("error", () => failAll(CONNECTION_LOST));
 
@@ -352,6 +356,13 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `the owner went away while waiting (${r.lost})`);
       if (!r.ok) throw new ChannelError(/closing/.test(r.error) ? "outcome-unknown" : "bad-request", r.error);
       return r.result as WalkView;
+    },
+    ended,
+    webDoor: async () => {
+      const r = await request({ op: "web.door" });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as WebDoor | null;
     },
     ping: async () => {
       const r = await request({ op: "ping" });

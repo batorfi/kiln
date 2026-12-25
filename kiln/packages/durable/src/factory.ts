@@ -205,6 +205,8 @@ export interface Factory {
   readonly configDir: string;
   /** Records what changed in `configDir` with this factory's own writer. While a factory runs this is the only safe way: a second writer beside it makes its next write fail, and it has to be started again. */
   configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
+  /** r61: where the process around this factory serves its data. Told to nobody but whoever may open the factory's own socket. */
+  serveAt(door: { port: number; secret: string }): void;
   /** Resolves when waiting gates can accept moves again (FR-043). */
   readonly ready: Promise<void>;
   /** Every task parked or faulted that the library reported — must stay empty. */
@@ -328,6 +330,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   void readyPromise.then(() => { backbone.start(); return ensureArchives(services); }, () => {}).catch(() => {}); // consumers follow the record once the factory has converged; a walk that ended without an archive gets one
   let closed = false;
   let channel: Channel | undefined;
+  let door: { factoryId: string; port: number; secret: string } | null = null;
   const gates: GateApi = { open: (key, spec) => openGate(services, key, spec), submit: (gateId, key, move) => submitMove(services, gateId, key, move), state: (gateId) => gateState(services, gateId) };
   const tasks = makeTaskApi(services);
   const walks = makeWalkApi(services, tasks);
@@ -356,6 +359,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   const factory: Factory = {
     factoryId: services.factoryId,
     configDir: services.configDir,
+    serveAt: (at) => { door = { factoryId: services.factoryId, ...at }; },
     configApply: async (by, dir) => (dir !== undefined && treeAt(dir) !== treeAt(services.configDir) ? { refused: [{ code: "config-dir-differs", detail: `this factory runs with ${services.configDir}, not with ${dir}` }] } : applyThrough(services, by)),
     ready: readyPromise,
     backbone,
@@ -486,6 +490,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         ...(opts.space ? { space: opts.space } : {}),
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
         configApply: (by, dir) => factory.configApply(by, dir),
+        webDoor: () => door,
       });
       return channel;
     },

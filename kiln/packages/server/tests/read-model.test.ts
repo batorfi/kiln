@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
-import { makeReadModelConsumer, newReadModel, type ReadModel } from "#server/read-model.ts";
+import { fillFromRecord, fold, historyOf, makeReadModelConsumer, newReadModel, workshopStatusOf, type ReadModel } from "#server/read-model.ts";
 
 async function withModel(run: (f: Factory, model: ReadModel) => Promise<void>, workers?: WorkersApi): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k19-read-model-"));
@@ -140,3 +140,46 @@ test("an event type outside the tracked set (e.g. command.accepted) is never add
   await until(() => (model.metrics.get("unit.settled")?.count ?? 0) >= 1, "the real work to finish");
   assert.equal(model.metrics.has("command.accepted"), false);
 }));
+
+// r61 T004 (research R5, SC-003)
+const started = (unit: number, seq: number, type = "unit.started") => ({ type, seq, subject: `unit:${unit}`, time: "2026-12-24T10:00:00.000Z", correlation: "run:billing", data: { unit, label: `step ${unit}`, owner: "task:1" } }) as never;
+test("after ten restarts the model says what it said before: every gate that waits, every feature, every count, and nothing twice", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k61-read-model-")), store = join(dir, "s"), said: string[] = [];
+  try {
+    for (let i = 0; i < 11; i++) {
+      const f = await openFactory({ store }), model = newReadModel(), sent: number[] = [];
+      try {
+        await f.ready;
+        await fillFromRecord(model, store);
+        f.backbone.register(makeReadModelConsumer(model, (batch) => sent.push(...batch.map((e) => e.seq))));
+        if (i === 0) for (const n of [1, 2, 3]) {
+          const o = await f.gates.open(`k${n}`, { gateId: `gate:f${n}:gate0:1`, gateKey: "gate0", flow: "v2", brief: { kind: "roadmap" }, openedBy: "factory" });
+          if (n === 2) await f.gates.submit("gate:f2:gate0:1", "m2", { kind: "approve", decidedBy: "human@test", briefRef: (o as { gate: { briefRef: string } }).gate.briefRef, stateVersion: (await f.brief("gate:f2:gate0:1"))!.stateVersion, admit: {} } as never);
+        }
+        const head = (await f.backbone.status())[0]!.head;
+        await until(() => model.lastSeq >= head, "the model to know the whole record");
+        await until(() => model.metrics.get("gate.settled")!.count === 1, "the decided gate");
+        said.push(JSON.stringify(workshopStatusOf(model)));
+        assert.equal(new Set(sent).size, sent.length);
+      } finally { await f.close(); }
+    }
+    assert.equal(new Set(said).size, 1, said.join("\n"));
+    const now = JSON.parse(said[0]!);
+    assert.deepEqual(now.factory.openGates.map((g: { gateId: string; feature: string }) => [g.gateId, g.feature]), [["gate:f1:gate0:1", "f1"], ["gate:f3:gate0:1", "f3"]]);
+    assert.deepEqual([now.metrics["gate.opened"].count, now.features.length, now.workshop.needsAttention], [3, 3, true]);
+    assert.equal((await historyOf(store, "f2"))!.gates[0]!.decision, "approve"); assert.equal(await historyOf(store, "nobody"), undefined);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test("an event that is delivered again is not counted again, and is not sent to a page again", async () => {
+  const model = newReadModel(), sent: number[] = [], c = makeReadModelConsumer(model, (b) => sent.push(...b.map((e) => e.seq)));
+  await c.deliver!([started(1, 1), started(1, 2, "unit.settled")], new AbortController().signal); await c.deliver!([started(1, 2, "unit.settled"), started(2, 3)], new AbortController().signal); await c.deliver!([started(2, 3)], new AbortController().signal);
+  assert.deepEqual(sent, [1, 2, 3]); assert.deepEqual([model.metrics.get("unit.started")!.count, model.metrics.get("unit.settled")!.count, model.lastSeq], [2, 1, 3]);
+});
+test("one gate that is decided does not hide another that waits, and two steps can run at once", () => {
+  const model = newReadModel(), gate = (type: string, id: string, seq: number) => fold(model, { type, seq, subject: `gate:${id}:gate0:1`, time: "2026-12-24T10:00:00.000Z", correlation: `run:${id}`, data: { gateKey: "gate0", move: "approve", decidedBy: "human@a" } } as never);
+  gate("gate.opened", "a", 1); gate("gate.opened", "b", 2); gate("gate.settled", "b", 3);
+  assert.deepEqual([model.factory.liveGate?.gateId, model.workshop.needsAttention], ["gate:a:gate0:1", true]); gate("gate.settled", "a", 4); assert.deepEqual([model.factory.liveGate, model.workshop.needsAttention], [null, false]);
+  fold(model, started(1, 5)); fold(model, started(2, 6)); fold(model, started(2, 7, "unit.settled")); assert.equal(model.factory.runningStep?.unit, "1");
+  assert.equal(model.features.get("billing")!.steps.length, 1, "the model keeps the last step; the others are in the record");
+  fold(model, started(3, 8, "unit.queued")); fold(model, started(3, 9, "unit.aborted")); assert.deepEqual(model.factory.upNext, [], "a step that was stopped before it began does not wait for ever");
+});
