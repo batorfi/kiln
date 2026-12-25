@@ -15,6 +15,7 @@ import { readConfig } from "#record/config/read.ts";
 import { restrictedIn } from "#record/config/restricted.ts";
 import { listPages, pageNamed } from "#knowledge/find.ts";
 import { asKept, CandidateError, viewsOf, type CandidateView, type EvidenceView } from "./candidate-service.ts";
+import { forGate } from "./gate-links.ts";
 import type { KnowledgeCtx } from "./knowledge-service.ts";
 
 export interface RowEvidence {
@@ -81,7 +82,9 @@ export async function beganWith(k: KnowledgeCtx, store: string, feature: string)
   return reports.length === 0 ? null : { said: "It began with a spike", reports, note: NOT_TAKEN };
 }
 
-export const makeEvidencePort = (k: (store: string) => KnowledgeCtx, store: string): EvidenceApi => ({
+/** `linked`: the pages that somebody made of work they linked to a gate. */
+export const makeEvidencePort = (k: (store: string) => KnowledgeCtx, store: string, linked: (feature: string, gateKey: string) => string[] = () => []): EvidenceApi => ({
+  forGate: async (feature, gateKey, findings) => (await forGate(k(store), store, feature, linked(feature, gateKey), findings)) as unknown as Json | null,
   forRoadmap: async (feature) => (await roadmapEvidence(k(store), store, feature)) as unknown as Json,
   beginningOf: async (feature) => (await beganWith(k(store), store, feature)) as unknown as Json | null,
 });

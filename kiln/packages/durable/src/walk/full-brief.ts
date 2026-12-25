@@ -306,7 +306,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   // r35 (FR-055): a feature that came from a spike begins with what the spike found: at Concept and Architecture, and at the first gate it has when both are left out
   const first = g.gateKey === "1-concept" || g.gateKey === "2-architecture" || !gateHistory.some((h) => h.gateId !== gateId && h.gateKey !== "gate0" && h.gateKey !== g.gateKey);
   const began = s.evidence && g.gateKey !== "gate0" && first && featureOf(gateId) ? await inTime(s.evidence.beginningOf(feature) as Promise<JSON>) : null;
-  const evidence: Record<string, JSON> = { ...(began ? { beganWith: began } : {}), ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
+  // r35 (FR-065): what became a page out of work that was linked to this gate, and what one could look into. Neither is part of the state version
+  const bench = s.evidence?.forGate && g.gateKey !== "gate0" && featureOf(gateId) ? await inTime(s.evidence.forGate(feature, g.gateKey as string, (verdictGiven?.findings ?? []).map((f) => f.text)) as Promise<JSON>) : null;
+  const evidence: Record<string, JSON> = { ...(began ? { beganWith: began } : {}), ...(bench ? { bench } : {}), ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,

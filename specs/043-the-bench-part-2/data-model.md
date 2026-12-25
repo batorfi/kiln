@@ -37,7 +37,7 @@ A command is saved as *running* before it starts. After a restart one that is st
 
 **bench_link**: `what` (note, session, spike), `id`, `to` (a gate of a feature, or a candidate).
 
-**setting**: `focus` with the time it began.
+**setting**: `focus` with the time it began, and `focusEnded` with the last one until the person has seen what was held back. Both also name the suggestions that were open, since a suggestion has no time of its own.
 
 ## Factory's record
 

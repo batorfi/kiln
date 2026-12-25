@@ -99,3 +99,16 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - Nobody has tried it with a screen reader, and no real model has worked behind this screen yet.
 
 **Whole suite after phase 7**, at `9f83623`: 2,621 tests, 13 failures, the same ones as in the baseline. After it only tests and documents changed. The slow files with a local model were not run again.
+
+## Phase 8: links and focus (2026-12-25)
+
+- **A link to a gate is private and stays so.** It is in the bench only. The brief is put together by `kiln owner`, which reads the bench of the person who runs it, and shows pages only. Until the linked work is a page, the brief shows nothing, not even that something is there. In a team, a colleague's own KILN does not show it: they have the page in the knowledge base all the same.
+- **The Roadmap gate takes no links.** It shows candidates with their evidence, so work for it is linked to a candidate.
+- **A link to a gate can be taken off**, since others see its effect. A link to a candidate cannot, as before.
+- **"Look into this first"** follows from rules: the judge's findings in this brief, findings marked against the feature, open questions in the pages that are known here, and pages that share code or a link with them. At most three of each. No model, and nothing starts. It is no part of the state version.
+- **What comes through focus**: a gate whose judge has looked, a budget that is reached, an address that policy refused, and a command that waits in one's own spike, because it stands still under a rule. A model that does not answer is no policy stop and is held back.
+- **Focus never adds a notice.** A judged gate rings only if the person chose its kind under Notifications, as without focus. In the number beside *Needs you* it always counts.
+- **What was held back is not saved.** It is read again from where it stands, so a gate that was decided meanwhile shows as decided. The limit: something that came and went during focus is not told.
+- **Nobody learns that somebody has focus on.** It is in no event and no document of the factory.
+- `packages/durable/src/notify.ts` keeps the choice of gate kinds, as before. The rules of focus are beside it, in `focus.ts`.
+- `s2-needs-you.html` still shows sample data. Focus stands on the live first page and on the Bench screen.

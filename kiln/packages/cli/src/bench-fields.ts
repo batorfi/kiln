@@ -8,7 +8,7 @@ export const mayAsk = fields({
   "note edit": { id: "text", text: "text", digest: "text" }, "note delete": { id: "text", digest: "text" }, "note clear": { id: "text" },
   "note promote": { notes: "list", to: "text" }, "note promote --edit": { id: "text", text: "text", digest: "text" }, "note promote --confirm": { id: "text", digest: "text" }, "note promote --cancel": { id: "text" },
   "note suggestions --accept": { id: "text" }, "note suggestions --dismiss": { id: "text" },
-  "note ask": { text: "text" }, "note link": { id: "text", candidate: "text" }, "note settings": { remoteKeeper: "yes?", suggestions: "yes?", folder: "text?" },
+  "note ask": { text: "text" }, "note link": { id: "text", candidate: "text?", gate: "text?", off: "yes?" }, "note settings": { remoteKeeper: "yes?", suggestions: "yes?", folder: "text?", focus: "yes?", focusSeen: "yes?" },
   research: { text: "text", ...wishes }, "research plan": { id: "text", ...wishes }, "research confirm": { id: "text", digest: "text" }, "research cancel": { id: "text" }, "research follow-up": { id: "text", text: "text", ...wishes },
   "spike start": { question: "text", judgedBy: "text", minutes: "number?", name: "text?", for: "text?" },
   "spike ask": { id: "text", text: "text", confirmed: "text?" }, "spike steer": { id: "text", text: "text" },

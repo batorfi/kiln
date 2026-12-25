@@ -36,7 +36,7 @@ function serializeModel(model: ReadModel): unknown {
   return workshopStatusOf(model);
 }
 
-export function makeSseHub(model: ReadModel, storeDir: string, notifyWorthy?: (gateKey: string) => boolean): SseHub {
+export function makeSseHub(model: ReadModel, storeDir: string, notifyWorthy?: (gateKey: string, flow?: string) => boolean): SseHub {
   const connections = new Map<ServerResponse, ConnectionState>();
 
   // Plain and synchronous ON PURPOSE (research.md R6 note, refined during implementation): an async lookup
@@ -46,8 +46,8 @@ export function makeSseHub(model: ReadModel, storeDir: string, notifyWorthy?: (g
   // this hot path, never stale beyond that same tick.
   function isNotifyWorthy(e: Event): boolean {
     if (!notifyWorthy || e.type !== "gate.opened") return false;
-    const gateKey = (e.data as { gateKey?: unknown } | null)?.gateKey;
-    return typeof gateKey === "string" && notifyWorthy(gateKey);
+    const { gateKey, flow } = (e.data ?? {}) as { gateKey?: unknown; flow?: unknown };
+    return typeof gateKey === "string" && notifyWorthy(gateKey, typeof flow === "string" ? flow : undefined);
   }
 
   function writeOnce(res: ServerResponse, state: ConnectionState, e: Event): void {

@@ -493,6 +493,6 @@ export class BenchStore {
   searchesThisMonth(): number { return (this.#get("SELECT count FROM search_use WHERE month = ?", localDay(this.#now()).slice(0, 7))?.count as number | undefined) ?? 0; }
 
   // ── settings ────────────────────────────────────────────────────────────────
-  setting(key: "notebookPath" | "notebookKind" | "suggestions" | "remoteKeeper" | "transcriber" | "owner"): string | undefined { return this.#get("SELECT value FROM setting WHERE key = ?", key)?.value as string | undefined; }
-  setSetting(key: "notebookPath" | "notebookKind" | "suggestions" | "remoteKeeper" | "transcriber" | "owner", value: string): void { this.#run("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value); }
+  setting(key: "notebookPath" | "notebookKind" | "suggestions" | "remoteKeeper" | "transcriber" | "owner" | "focus" | "focusEnded"): string | undefined { return this.#get("SELECT value FROM setting WHERE key = ?", key)?.value as string | undefined; }
+  setSetting(key: "notebookPath" | "notebookKind" | "suggestions" | "remoteKeeper" | "transcriber" | "owner" | "focus" | "focusEnded", value: string): void { this.#run("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value); }
 }

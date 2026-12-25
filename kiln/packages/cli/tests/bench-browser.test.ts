@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCandidates } from "#director/roadmap/candidates.ts";
 import { runGit } from "../../bench/tests/support/spike.ts";
+import { PLAIN } from "../../durable/tests/walk/support.ts";
 import { benchWeb, SECRET, type BenchWeb } from "./support/bench-web.ts";
 import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
 import { file, run } from "./support/spike-room.ts";
@@ -57,6 +58,15 @@ test("with the keyboard alone: a note, a spike with an agent's command refused a
   await press("Propose as a candidate"); await p.until(has("Who sees it")); await to("Name"); await p.type("Fast exports"); await to("In one sentence"); await p.type("In seconds."); await press("See what others"); await p.until(has("Your spike stays private.")); assert.deepEqual(await readCandidates(x.w.storeDir), []); await press("Propose it"); await p.until("location.hash.startsWith('#/candidate/')"); assert.equal((await readCandidates(x.w.storeDir)).length, 1);
   assert.deepEqual(unseen, []); clean(p, /409|favicon/);
 }, { steps: [run("npm install csv-stream"), run("echo 1000 rows in 412 ms"), "It takes 412 ms."] }));
+
+test("focus and a link to a gate, with the keyboard alone; the first page says the same, and its number leaves out what is held back", { skip: none }, () => screen(async (p, x, open) => {
+  const unseen: string[] = [], to = walker(p, unseen), press = async (name: string): Promise<void> => { await to(name); await p.key("Enter"); }, audit = async (at: string): Promise<void> => { for (const [width, dark] of [[1280, false], [1280, true], [400, false], [400, true]] as const) { await p.look(width, dark); assert.deepEqual(await p.run<string[]>(AUDIT), [], `${at} ${width} ${dark}`); } await p.look(1280, false); };
+  const { id } = await x.did("note add", { text: `For the architecture ${BAD}` }); await open("/", has("Turn focus on")); await press("Turn focus on"); await p.until(has("Nothing is held back.")); await x.f.walks.admit("a", "r1", PLAIN); await x.f.walks.next("r1"); await x.did("spike start", START);
+  await open("/", has("notice is held back")); await press("1 notice is held back"); assert.match(await text(p), /Roadmap[^·]*r1/i); await audit("focus on"); assert.equal(await p.run("return document.getElementById('frame-needs-badge').hidden;"), true, "the number leaves it out"); assert.equal((await x.get("/needs")).body.length, 1, "the list has it");
+  await press("End focus"); await p.until(has("While you were working")); await audit("focus ended"); await press("I have seen it"); await p.until("!document.querySelector('main').textContent.includes('While you were working')");
+  await open(`/note/${id}`, has("Link to a gate")); await press("Link to a gate"); await to("Gate"); await press("Link to this gate"); await p.until(has("its brief shows nothing of this until it is knowledge")); await audit("a linked note"); assert.equal((await x.get(`/bench/note?id=${id}`)).body.links.length, 1); await press("Take off"); await p.until("!document.querySelector('main').textContent.includes('its brief shows nothing')");
+  assert.deepEqual(unseen, []); assert.equal(await p.run("return document.querySelectorAll('main img').length;"), 0); clean(p, /favicon/);
+}));
 
 test("what is typed stays while the page changes around it, a command that has just appeared cannot be allowed, and another person's change is not written over", { skip: none }, () => screen(async (p, x, open) => {
   const click = (name: string) => p.run(`const b = [...document.querySelectorAll("main button")].find((e) => e.textContent.trim() === ${JSON.stringify(name)}); if (!b) throw new Error("no " + ${JSON.stringify(name)}); b.click();`), { id } = await x.did("spike start", START); await open(`/spike/${id}`, has("Run something yourself"));

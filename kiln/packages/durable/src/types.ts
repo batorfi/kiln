@@ -512,6 +512,8 @@ export interface EvidenceApi {
   forRoadmap(feature?: string): Promise<JSON>;
   /** What a feature began with, when it came from a spike. */
   beginningOf(feature: string): Promise<JSON | null>;
+  /** FR-065: pages that came from work somebody linked to this gate, and what one could look into first. `findings`: the judge's, in this brief. */
+  forGate?(feature: string, gateKey: string, findings: string[]): Promise<JSON | null>;
 }
 // ── the page-labels port (r34, FR-063; implemented in packages/cli from packages/knowledge) ──
 export interface LabelsApi {
@@ -726,6 +728,10 @@ export interface NeedsYouItem {
   proposalId?: string;
   /** r35 (FR-061): private work of the person who asks, added for them alone where their own bench can be read. A factory never sets it, and nothing keeps it. */
   bench?: { spike: string; about: string; /** A command that waits, whole. */ command?: string };
+  /** r35 (FR-066): it reaches a person who has focus on. "judged": a gate a judge has looked at. "policy": a rule stopped something. */
+  through?: "judged" | "policy";
+  /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
+  held?: true;
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

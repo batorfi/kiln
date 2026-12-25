@@ -79,6 +79,16 @@
       return h("div", { cls: "page-row" }, h("p", {}, dot(s.text)), h("ul", { cls: "links" }, s.notes.map(function (n) { return h("li", {}, linkTo("/note/" + n.id, n.title)); })), h("div", { cls: "row" }, s.type === "ready" ? button("Make it knowledge", "secondary", function (e) { run(e.currentTarget, function () { return act("note suggestions --accept", { id: s.id }); }, function () { go("/share/" + s.notes.map(function (n) { return n.id; }).join(",")); }); }) : button("I will do it", "secondary", function (e) { run(e.currentTarget, function () { return act("note suggestions --accept", { id: s.id }); }, function (r) { say(cap(r.todo || "Noted") + "."); return gone(); }); }), button("Not now", "quiet", function (e) { run(e.currentTarget, function () { return act("note suggestions --dismiss", { id: s.id }); }, function () { say("It is not suggested again."); return gone(); }); })));
     }), note("Suggestions never change a note.")]);
   }
+  // ── focus: it holds back notices, never the list ──
+  var focus = null;
+  function heldLine(x) { var to = { research: "/research/" + x.where.id, spike: "/spike/" + x.where.id, suggestions: "/" }[x.where.kind]; return h("div", { cls: "page-row" }, to ? linkTo(to, x.text) : h("a", { href: "index.html#focus-region" }, x.text), h("p", { cls: "meta" }, when(x.at))); }
+  function focusCards(again) {
+    if (!focus) return null;
+    var turn = function (fields, words) { return function (e) { run(e.currentTarget, function () { return act("note settings", fields); }, function () { say(words); return focused().then(function () { kit.needs(); return again(); }); }); }; };
+    if (focus.on) return card("Focus is on", [h("p", {}, "Since " + when(focus.since) + ". Judged gates and policy stops still reach you."), focus.held.length ? h("details", { "data-key": "held" }, h("summary", {}, many(focus.held.length, "notice") + (focus.held.length === 1 ? " is" : " are") + " held back"), focus.held.map(heldLine)) : h("p", {}, "Nothing is held back."), h("div", { cls: "row" }, button("End focus", "secondary", turn({ focus: false }, "Focus is off."), { "data-key": "focus" }))]);
+    return [focus.held.length ? card("While you were working", [focus.held.map(heldLine), h("div", { cls: "row" }, button("I have seen it", "quiet", turn({ focusSeen: true }, "Put away."), { "data-key": "focus-seen" }))]) : null,
+      card("Focus", [h("p", {}, "Only judged gates and policy stops reach you. Every gate keeps waiting."), h("div", { cls: "row" }, button("Turn focus on", "secondary", turn({ focus: true }, "Focus is on."), { "data-key": "focus" }))])];
+  }
   var found = null;
   function seeNotes(keep) {
     var words = line("seek", { "aria-label": "Search or ask your notes", placeholder: "Search your notes, or ask them a question" }), rows = found ? all.notes.filter(function (n) { return found.ids.indexOf(n.id) >= 0; }) : all.notes, most = 50;
@@ -88,7 +98,7 @@
     var list = h("div"), fill = function () { renew(list, [rows.slice(0, most).map(noteRow), rows.length > most ? button("Show more", "quiet", function () { most += 50; fill(); }, { "data-key": "more" }) : null]); }; fill();
     return place([header(["Bench"], "Your notes", null, linkTo("/settings", "Settings", { cls: "button button--quiet" })), tabs("/"), waits(), seek, h("div", { cls: "wide" }, h("div", { cls: "stack" }, composer(),
       h("section", { cls: "card", "aria-label": "Notes" }, h("h2", { cls: "section-label" }, found ? many(rows.length, "note") + " with “" + cut(found.q, 40) + "”" : "Notes"), found ? h("div", { cls: "row" }, button("Show all", "quiet", function () { found = null; delete typed.seek; seeNotes(true); })) : null, rows.length ? list : h("p", {}, "None of your notes has these words."))),
-      h("div", { cls: "stack" }, suggestions(), all.asked.length ? card("What you asked", h("ul", { cls: "links" }, all.asked.map(function (q) { return h("li", {}, linkTo("/asked/" + q.id, cut(q.question, 80)), h("small", {}, when(q.at))); }))) : null, card("Who sees this", [h("p", {}, "Only you see your notes, research and spikes until you share them."), all.keeper.why ? modelLine(all.keeper, "read your notes") : note("Asking uses " + all.keeper.model + ", " + where(all.keeper.where) + ".")])))], keep);
+      h("div", { cls: "stack" }, focusCards(function () { return refreshed().then(function () { seeNotes(true); }); }), suggestions(), all.asked.length ? card("What you asked", h("ul", { cls: "links" }, all.asked.map(function (q) { return h("li", {}, linkTo("/asked/" + q.id, cut(q.question, 80)), h("small", {}, when(q.at))); }))) : null, card("Who sees this", [h("p", {}, "Only you see your notes, research and spikes until you share them."), all.keeper.why ? modelLine(all.keeper, "read your notes") : note("Asking uses " + all.keeper.model + ", " + where(all.keeper.where) + ".")])))], keep);
   }
   function seeAsked(id) {
     return live(function () { return get("/bench/asked", { id: id }); }, function (q, keep) {
@@ -97,6 +107,13 @@
   }
 
   var ANSWER = { yes: ["ok", "✓", "Yes"], partly: ["wait", "◐", "Partly"], no: ["neutral", "✗", "No"] };
+  /** The gates that are still before a feature, without those it is linked to. */
+  function gateForm(n, refs, link) {
+    var left = n.gates.map(function (f) { return { id: f.id, name: f.name, gates: f.gates.filter(function (g) { return refs.indexOf("gate:" + f.id + ":" + g.key) < 0; }) }; }).filter(function (f) { return f.gates.length; }); if (!left.length) return null;
+    var feature = h("select", { "data-key": "gate-of" }, left.map(function (f) { return h("option", { value: f.id }, f.name); })), gate = h("select", { "data-key": "gate" });
+    var fill = function () { gate.replaceChildren.apply(gate, left[feature.selectedIndex].gates.map(function (g) { return h("option", { value: g.key }, g.name); })); }; feature.addEventListener("change", fill); fill();
+    return h("details", { "data-key": "to-gate" }, h("summary", {}, "Link to a gate"), form("Link to a gate", function (b) { link(b, feature.value + ":" + gate.value); }, [field("Feature", feature), field("Gate", gate), send("Link to this gate", "secondary")]));
+  }
   function seeNote(id, keep) {
     return get("/bench/note", { id: id }).then(function (n) {
       var open = all.candidates.filter(function (c) { return ["open", "proposed", "on-roadmap"].indexOf(c.state) >= 0; }), refs = n.links.map(function (l) { return l.to; }), free = open.filter(function (c) { return refs.indexOf(c.id) < 0; });
@@ -107,8 +124,8 @@
         s ? card("The answer", [h("p", {}, s.question), h("p", { cls: "big" }, a ? a[2] : ""), n.notMeasured ? standing("", many(n.notMeasured, "figure") + (n.notMeasured === 1 ? " was" : " were") + " not measured.", "No run shows " + (n.notMeasured === 1 ? "it" : "them") + ". Change the text, or measure it in a spike.") : n.measured ? h("p", {}, pill("ok", "✓", "Spike-measured"), " Every figure stands in a recorded run.") : h("p", {}, "Nothing was measured.")]) : null,
         h("section", { cls: "card doc", "aria-label": "The note" }, h("p", { cls: "section-label" }, "The note"), blocked ? h("div", { cls: "standing standing--danger" }, h("p", {}, h("strong", {}, "It may hold a secret"), " (" + n.secret + "). It is not shared and no model reads it until you say that it holds none."), h("div", { cls: "row" }, button("It is no secret", "secondary", function (e) { run(e.currentTarget, function () { return act("note clear", { id: id }); }, function () { say("Noted. It can be used now."); return back(); }); }))) : null,
           n.text.trim() ? text(n.parts.length > 1 && n.parts[0].kind === "paragraph" && n.parts[0].text === n.title ? n.parts.slice(1) : n.parts, n.title) : h("p", {}, "It has no words."), n.beside ? note("A file is kept beside it: ", h("span", { cls: "path" }, n.beside)) : null, n.mayEdit ? h("div", { cls: "row row--gap" }, edit, drop) : note("This is a file of your own. KILN reads it and never changes it: edit it in your own editor."))),
-        h("div", { cls: "stack" }, card("Linked to", [n.links.length || n.pages.length ? h("ul", { cls: "links" }, n.links.map(function (l) { return h("li", {}, l.to.indexOf("cd-") === 0 ? linkTo("/candidate/" + l.to, l.name) : l.name, h("small", {}, "candidate of " + all.factory)); }), n.pages.map(function (p) { return h("li", {}, h("a", { href: pageHref(p) }, p.split("/").slice(1).join("/")), h("small", {}, "page in the knowledge of the " + p.split("/")[0])); })) : h("p", {}, "Nothing yet."),
-          free.length ? form("Link to a candidate", function (b) { run(b, function () { return act("note link", { id: id, candidate: pick.value }); }, function () { say("Linked. Others see that there is something, not what it says."); return back(); }); }, [field("Link to a candidate", pick), send("Link", "secondary")]) : null]),
+        h("div", { cls: "stack" }, card("Linked to", [n.links.length || n.pages.length ? h("ul", { cls: "links" }, n.links.map(function (l) { return h("li", {}, l.to.indexOf("cd-") === 0 ? linkTo("/candidate/" + l.to, l.name) : l.name, l.to.indexOf("cd-") === 0 ? h("small", {}, "candidate of " + all.factory) : h("small", {}, n.pages.length ? "gate: its brief shows the page" : "gate: its brief shows nothing of this until it is knowledge", " ", button("Take off", "quiet", function (e) { run(e.currentTarget, function () { return act("note link", { id: id, gate: l.to.slice(5), off: true }); }, function () { say("Taken off."); return back(); }); }, { "aria-label": "Take off the link to " + l.name }))); }), n.pages.map(function (p) { return h("li", {}, h("a", { href: pageHref(p) }, p.split("/").slice(1).join("/")), h("small", {}, "page in the knowledge of the " + p.split("/")[0])); })) : h("p", {}, "Nothing yet."),
+          free.length ? form("Link to a candidate", function (b) { run(b, function () { return act("note link", { id: id, candidate: pick.value }); }, function () { say("Linked. Others see that there is something, not what it says."); return back(); }); }, [field("Link to a candidate", pick), send("Link", "secondary")]) : null, gateForm(n, refs, function (b, to) { run(b, function () { return act("note link", { id: id, gate: to }); }, function () { say(n.pages.length ? "Linked. The brief of that gate shows the page." : "Linked. The brief shows nothing of it until it is knowledge."); return back(); }); })]),
           card("What you can do", [n.sharing.length ? h("div", {}, standing("info", "It is being made into a page."), h("div", { cls: "row" }, linkTo("/promotion/" + n.sharing[0].id, "Go on with it", { cls: "button button--secondary" }))) : null,
             h("div", { cls: "stack" }, blocked ? null : linkTo("/share/" + id, "Make it knowledge", { cls: "button button--" + (n.pages.length ? "secondary" : "primary") }), n.pages.length && open.length ? linkTo("/evidence/" + n.pages[0], "Add to a candidate", { cls: "button button--secondary" }) : null, linkTo("/propose/" + id, "Propose as a candidate", { cls: "button button--secondary" }), s ? null : linkTo("/start/note/" + id, "Try it in a spike", { cls: "button button--secondary" }), blocked || s ? null : linkTo("/ask/" + id, "Research it", { cls: "button button--secondary" })), s ? note("As a page it says “" + (n.measured ? "spike-measured, " : "") + "exploratory”.") : null]),
           card("About it", [facts([["Written", when(n.at)], ["From", n.from], ["Seen by", "only you"], s ? ["Took", s.used + " of " + s.minutes + " minutes"] : null, s ? ["Spike", linkTo("/spike/" + s.id, "its record")] : null, s ? ["Branch", h("span", { cls: "path" }, s.branch)] : null, n.research ? ["Research", linkTo("/research/" + n.research, "its plan and sources")] : null, ["Secrets", n.checked], ["File", h("span", { cls: "path" }, n.file)]]), s ? note("The branch is kept until you delete it. Its code is not taken over into a feature.") : null])))], keep);
@@ -356,7 +373,7 @@
     if (shown !== home) { shown = home; found = home === "/" ? found : null; }
     refreshed().then(function () {
       if (mine !== visit) return null;
-      if (!at[1]) return seeNotes();
+      if (!at[1]) return focused().then(function () { return mine === visit ? seeNotes() : null; });
       if (at[1] === "note" && at[2]) return at[3] === "edit" ? seeEdit(at[2]) : seeNote(at[2]);
       if (at[1] === "share" && at[2]) return seeShare(at[2]);
       if (at[1] === "promotion" && at[2]) return seePromotion(at[2]);
@@ -383,6 +400,7 @@
     });
   }
   function refreshed() { return get("/bench").then(function (a) { all = a; }); }
+  function focused() { return get("/bench/focus").then(function (f) { focus = f; }, function () { focus = null; /* the card stays away */ }); }
   window.addEventListener("hashchange", show);
   show(); kit.needs();
 })();

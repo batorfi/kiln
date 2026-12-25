@@ -79,6 +79,7 @@ function modelHealthSignalsOf(hostDir: string | undefined, pauseRules: readonly 
         stakes: 2,
         blockingOthers: false,
         waitingSince: signal.since,
+        ...(signal.conditionKey === MODEL_UNREACHABLE_CONDITION_KEY ? {} : { through: "policy" as const }), // r35: a budget that is reached and an address that is not allowed are rules; a model that does not answer is none
       });
     }
     return items;

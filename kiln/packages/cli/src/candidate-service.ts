@@ -108,11 +108,13 @@ export async function linkTo(desk: Desk, store: string, factoryId: string, act: 
 }
 
 /** The first words of a page, for the line that says what it found. Its author changes it or confirms it. */
-function firstWords(text: string): string {
+export function firstWords(text: string): string {
   const body = text.replace(/\r\n/g, "\n").replace(/^---\n[\s\S]*?\n---\n/, ""), para = body.split(/\n{2,}/).map((p) => p.trim()).find((p) => p !== "" && !/^(?:#|\||```|~~~|>|<|!\[)/.test(p)) ?? "";
   const plain = para.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a: string, b?: string) => b ?? a).replace(/\s*\[(?:M\d+|c-[0-9a-f]{10}|n-[0-9a-f]+)\]/g, "").replace(/[*`_]{1,3}(?=\S)|(?<=\S)[*`_]{1,3}/g, "").replace(/\s+/g, " ").trim();
   return plain.length <= MOST.says ? plain : `${plain.slice(0, MOST.says - 1).replace(/\s+\S*$/, "")}…`;
 }
+/** The pages that were made from a note, as `factory/<page>`. */
+export const pagesFrom = (desk: Desk, note: string): string[] => [...new Set(promotionsOf(desk.store, note).flatMap((p) => p.pages.map((page) => `${p.tier}/${page.replace(/^(?:pages|knowledge)\//, "").replace(/\.md$/, "")}`)))];
 /** FR-042: a page that others can read. What is still private is named with the way to promote it. */
 export async function evidencePage(desk: Desk, k: KnowledgeCtx, given: string): Promise<{ ref: string; title: string; labels: string; says: string; answer?: SpikeAnswer }> {
   let ref = given.replace(/\.md$/i, "").replace(/^\[\[|\]\]$/g, "");
@@ -120,7 +122,7 @@ export async function evidencePage(desk: Desk, k: KnowledgeCtx, given: string): 
     if (/^[cp]-/.test(ref)) throw new CandidateError(`${ref} is ${ref.startsWith("c-") ? "a command of a spike" : "a promotion"}. Evidence is a page: name the page`);
     const { what, note } = linkable(desk.store, ref);
     if (!note) throw new CandidateError(what === "spike" ? `${ref} has no report yet: conclude it first, with "kiln spike conclude ${ref}", and promote the report` : `${ref} has no result yet`);
-    const pages = [...new Set(promotionsOf(desk.store, note).flatMap((p) => p.pages.map((page) => `${p.tier}/${page.replace(/^(?:pages|knowledge)\//, "").replace(/\.md$/, "")}`)))];
+    const pages = pagesFrom(desk, note);
     if (pages.length === 0) throw new CandidateError(`${ref} is private, so it is no evidence yet. Make it knowledge first: kiln note promote ${note} --to factory --store <dir>`);
     if (pages.length > 1) throw new CandidateError(`${ref} is in several pages. Name one: ${pages.join(", ")}`);
     ref = pages[0]!;

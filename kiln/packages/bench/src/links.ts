@@ -4,6 +4,9 @@ import type { LinkedWork } from "#contracts/candidate.ts";
 import { isLive, SpikeError } from "./spike/records.ts";
 import type { BenchStore } from "./store.ts";
 
+/** r35 (FR-065): a gate of a feature, whichever round it is in. */
+export const gateLink = (feature: string, gateKey: string): string => `gate:${feature}:${gateKey}`;
+export const isGate = (to: string): boolean => to.startsWith("gate:");
 export type Linked = "note" | "session" | "spike";
 export interface Link { what: Linked; id: string; to: string; factoryId: string; /** Random: it leads nowhere but here. */ key: string; /** The total that the factory has. */ sent: string | null; at: number }
 export const LINK_SCHEMA = `
@@ -54,7 +57,7 @@ export function workOf(store: BenchStore, l: Pick<Link, "what" | "id">): LinkedW
 export async function sendWork(store: BenchStore, factoryId: string, tell: (candidate: string, key: string, work: LinkedWork) => Promise<boolean>): Promise<number> {
   let n = 0;
   for (const l of store.links.all()) {
-    if (l.factoryId !== factoryId || l.what === "note") continue;
+    if (l.factoryId !== factoryId || l.what === "note" || isGate(l.to)) continue; // time and cost belong to candidates
     const work = workOf(store, l), said = work && JSON.stringify(work);
     if (!work || said === l.sent) continue;
     if (await tell(l.to, l.key, work)) n++;

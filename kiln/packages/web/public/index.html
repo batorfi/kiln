@@ -203,6 +203,7 @@
     </label>
   </h2>
   <p class="section-label">Waiting on you</p>
+  <div id="focus-region"></div>
   <div id="needs-waiting"><p class="empty-state">Nothing is waiting on you.</p></div>
   <div class="columns--even">
     <div>
@@ -492,7 +493,7 @@
     // r58 (quick patch): the nav-rail "Needs you" badge is the SAME waiting-on-you count the section
     // below already shows — never a second, independently-derived number.
     var badge = document.getElementById("frame-needs-badge");
-    if (badge) badge.textContent = bySection["waiting-on-you"].length ? String(bySection["waiting-on-you"].length) : "";
+    if (badge) badge.textContent = (function (n) { return n ? String(n) : ""; })(bySection["waiting-on-you"].filter(function (i) { return !i.held; }).length); // r35 (FR-066): what focus holds back is in the list, not in the number
 
     var liveGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
     var waiting = document.getElementById("needs-waiting");
@@ -522,11 +523,26 @@
     });
   }
 
+  // r35 T045 (FR-066): a person's own focus. It holds back notices; the list below is always whole.
+  function focusAct(fields) { return fetch(withSecret("/bench/act"), { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify(Object.assign({ command: "note settings" }, fields)) }).then(fetchNeeds); }
+  function fetchFocus() {
+    return fetch(withSecret("/bench/focus")).then(function (r) { return r.ok ? r.json() : null; }).then(function (f) {
+      var out = document.getElementById("focus-region"); if (!f) { out.innerHTML = ""; return; }
+      var had = document.activeElement && out.contains(document.activeElement), open = out.querySelector("details") && out.querySelector("details").open;
+      var list = "<ul>" + f.held.map(function (x) { var to = { research: "s17-bench.html#/research/", spike: "s17-bench.html#/spike/" }[x.where.kind]; return "<li>" + (to ? '<a href="' + to + encodeURIComponent(x.where.id) + '">' + escapeHtml(x.text) + "</a>" : x.where.kind === "suggestions" ? '<a href="s17-bench.html">' + escapeHtml(x.text) + "</a>" : escapeHtml(x.text)) + "</li>"; }).join("") + "</ul>";
+      out.innerHTML = f.on
+        ? '<div class="card note-card"><h3>Focus is on</h3><p>Since ' + escapeHtml(new Date(f.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) + ". Judged gates and policy stops still reach you.</p>" + (f.held.length ? "<details" + (open ? " open" : "") + "><summary>" + f.held.length + (f.held.length === 1 ? " notice is" : " notices are") + " held back</summary>" + list + "</details>" : "<p>Nothing is held back.</p>") + '<button class="button button--secondary" type="button" data-focus="off">End focus</button></div>'
+        : (f.held.length ? '<div class="card note-card"><h3>While you were working</h3>' + list + '<button class="button button--quiet" type="button" data-focus="seen">I have seen it</button></div>' : "") + '<button class="button button--quiet" type="button" data-focus="on">Turn focus on</button>';
+      if (had && out.querySelector("[data-focus]")) out.querySelector("[data-focus]").focus();
+    }).catch(function () { /* the list stands without it */ });
+  }
+  document.getElementById("focus-region").addEventListener("click", function (e) { var b = e.target.closest("[data-focus]"); if (b) focusAct(b.getAttribute("data-focus") === "seen" ? { focusSeen: true } : { focus: b.getAttribute("data-focus") === "on" }); });
+
   function fetchNeeds() {
     var order = document.getElementById("needs-order-select").value;
     fetch(withSecret("/needs?order=" + encodeURIComponent(order)))
       .then(function (r) { return r.json(); })
-      .then(renderNeeds)
+      .then(renderNeeds).then(fetchFocus)
       .catch(function () { /* the brief/workshop regions already report a lost connection */ });
   }
   document.getElementById("needs-order-select").addEventListener("change", fetchNeeds);
@@ -612,6 +628,14 @@
     return "<ul>" + b.reports.map(evidenceHtml).join("") + "</ul><p>" + escapeHtml(b.note) + "</p>";
   }
 
+  // r35 (FR-065): pages from work that was linked to this gate, and what one could look into. Nothing starts by itself.
+  function forGateHtml(b) {
+    if (b.problem) return '<p class="empty">' + escapeHtml(b.problem) + ". This stops no decision.</p>";
+    return (b.linked.length ? "<ul>" + b.linked.map(evidenceHtml).join("") + "</ul>" : "") + (b.look.length ? "<h4>Look into this first</h4>" + b.look.map(function (x) {
+      return '<div class="card note-card"><p>' + (x.ref ? pageLink(x.ref, x.text) : escapeHtml(x.text)) + "<br>" + escapeHtml(x.why) + '</p><p class="bench-links" data-ask="' + escapeHtml(x.ask) + '"><a class="button button--quiet" href="s17-bench.html#/ask">Research this</a></p></div>';
+    }).join("") + "<p>" + escapeHtml(b.note) + "</p>" : "");
+  }
+
   function renderGateBrief(brief) {
     var region = document.getElementById("gate-brief-region");
     // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
@@ -620,6 +644,7 @@
     if (!brief) { region.innerHTML = '<p class="empty">No gate is open right now.</p>'; renderDelegationRegion(); return; }
     var html = "", known = brief.evidence || {};
     if (known.beganWith) html += '<div class="brief-part"><h3>It began with a spike</h3>' + beganWithHtml(known.beganWith) + "</div>";
+    if (known.bench) html += '<div class="brief-part"><h3>From the bench, for this gate</h3>' + forGateHtml(known.bench) + "</div>";
     for (var i = 0; i < briefPartLabels.length; i++) {
       var key = briefPartLabels[i][0], label = briefPartLabels[i][1];
       if (key === "options" || key === "otherActions") continue; // rendered as their own forms below, not as raw JSON
@@ -634,7 +659,7 @@
       }
       if (key === "evidence" && brief.evidence && brief.evidence.addsToKnowledge) html += knowledgeLinks(brief.evidence.addsToKnowledge.pageLabels || {});
       if (key === "evidence" && known.features) html += "<h4>The planned features, with their evidence</h4>" + roadmapEvidenceHtml(known.features, false);
-      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], function (k, v) { return this === brief.evidence && (k === "features" || k === "beganWith") ? undefined : v; }, 2)) + "</pre></div>";
+      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], function (k, v) { return this === brief.evidence && (k === "features" || k === "beganWith" || k === "bench") ? undefined : v; }, 2)) + "</pre></div>";
     }
     html += '<div class="brief-part"><h3>9. The options</h3>';
     if (brief.options.unavailable && brief.options.unavailable.length) {

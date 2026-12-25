@@ -26,6 +26,8 @@ import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, dra
 import { askedView, commandView, digestOf, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest } from "./bench-views.ts";
 import { afterwards, asKept, CandidateError, candidatesOf, change, evidenceOf, evidencePage, linkTo, mustCandidate, prepare, propose, viewsOf, type Act } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
+import { focusOn, focusSeen, focusView, setFocus } from "./focus-service.ts";
+import { gatesAhead, linkToGate } from "./gate-links.ts";
 import { knowledgeAt, type KnowledgeCtx } from "./knowledge-service.ts";
 import { factoryTiers, teamTier, type IngestAs } from "./promotion-tiers.ts";
 import { askedBy, depsFor } from "./research-commands.ts";
@@ -52,7 +54,7 @@ export function inPage(text: string): string {
 }
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds what waits at the bench of its owner. */ needs(items: readonly NeedsYouItem[], order?: NeedsOrder): NeedsYouItem[]; /** Ends the person's own commands that run, and waits for what goes on behind an answer. */ stop(): Promise<void> } {
+export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds what waits at the bench of its owner. */ needs(items: readonly NeedsYouItem[], order?: NeedsOrder): NeedsYouItem[]; /** Whether its owner has focus on. */ focus(): boolean; /** Ends the person's own commands that run, and waits for what goes on behind an answer. */ stop(): Promise<void> } {
   const k = (): KnowledgeCtx => knowledgeAt({ ...d, factoryId: d.f.factoryId }, d.storeDir), act: Act = (c, by) => d.f.candidate(c, by);
   const going = new Set<Promise<void>>(), ending = new AbortController(), /** Why a promotion was not taken: it is said once more when the page asks. */ refusedBecause = new Map<string, string>();
   const open = (): Desk => openDesk({ hostDir: d.hostDir, configDir: d.configDir, vaults: d.vaults });
@@ -143,8 +145,12 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
       try { await started(s.id); } catch (e) { desk.store.setState(s.id, "cancelled"); throw e; }
       return { id: s.id };
     },
-    "note link": async ({ desk }, a) => linkTo(desk, d.storeDir, d.f.factoryId, act, text(a, "id"), text(a, "candidate")),
-    "note settings": async ({ desk }, a) => { const on = (x: unknown): "on" | "off" | undefined => (x === undefined ? undefined : x === true ? "on" : "off"); changeSettings(desk, { remoteKeeper: on(a.remoteKeeper), suggestions: on(a.suggestions), folder: maybe(a, "folder") }); return settings(desk); },
+    "note link": async ({ desk }, a) => {
+      const gate = maybe(a, "gate"), candidate = maybe(a, "candidate"); if ((gate === undefined) === (candidate === undefined)) throw new Fault(400, "say to what: a candidate, or a gate of a feature");
+      if (a.off === true && !gate) throw new Fault(400, "only a link to a gate can be taken off");
+      return gate ? linkToGate(desk, d.storeDir, d.f.factoryId, text(a, "id"), gate, a.off === true) : linkTo(desk, d.storeDir, d.f.factoryId, act, text(a, "id"), candidate!);
+    },
+    "note settings": async ({ desk }, a) => { const on = (x: unknown): "on" | "off" | undefined => (x === undefined ? undefined : x === true ? "on" : "off"); if (a.focus !== undefined) setFocus(desk, a.focus === true); if (a.focusSeen === true) focusSeen(desk); changeSettings(desk, { remoteKeeper: on(a.remoteKeeper), suggestions: on(a.suggestions), folder: maybe(a, "folder") }); return settings(desk); },
 
     // research
     research: async ({ desk }, a) => { const v = askQuestion(await depsFor(desk, await about()), text(a, "text"), d.f.factoryId, wishes(a)); researchRequested(desk.workshopLog, v.session, desk.owner); return { id: v.session.id, plan: planOf(v) }; },
@@ -260,7 +266,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
     look("/bench", async ({ desk, by, k: c }) => {
       const all = await candidatesOf(d.storeDir), { spikes } = desk.store, sessions = desk.store.sessions({ kind: "research" }).toReversed(), at = await about(), caps = researchPolicy(readConfig(d.configDir)).caps;
       for (const s of spikes.spikes()) { if (isLive(s)) await recover(desk.store, s); else await tidy(desk, s).catch(() => { /* another look will do */ }); }
-      const names = new Map(noteRows(desk, all).map((n) => [n.id, n]));
+      const names = new Map(noteRows(desk, all, await gatesAhead(d.storeDir)).map((n) => [n.id, n]));
       return {
         you: by.replace(/^human@/, ""), factory: d.f.factoryId, team: existsSync(desk.teamSpace), notes: [...names.values()].map(({ text: _t, ...n }) => n), suggestions: desk.store.setting("suggestions") === "off" ? [] : desk.store.suggestions("open").map((s) => ({ id: s.id, type: s.type, text: s.text, target: s.target, notes: s.noteIds.map((id) => ({ id, title: names.get(id)?.title ?? id })) })),
         research: sessions.map((s) => researchRow(desk, s)), asked: desk.store.sessions({ kind: "ask" }).toReversed().slice(0, 10).map((s) => ({ id: s.id, state: s.state, question: s.question, at: s.createdAt })), spikes: spikes.spikes().map((s) => spikeRow(desk, s)), candidates: await viewsOf(c, all),
@@ -268,7 +274,8 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
       };
     }),
     look("/bench/search", async ({ desk }, q) => { const words = q("q").toLowerCase().split(/\s+/).filter(Boolean); if (words.length === 0) throw new Fault(400, "say what to look for"); return { ids: noteRows(desk, []).filter((n) => { const t = `${n.text}\n${n.from}`.toLowerCase(); return words.every((w) => t.includes(w)); }).map((n) => n.id) }; }),
-    look("/bench/note", async ({ desk }, q) => noteView(desk, q("id"), await candidatesOf(d.storeDir))),
+    look("/bench/note", async ({ desk }, q) => { const gates = await gatesAhead(d.storeDir); return { ...noteView(desk, q("id"), await candidatesOf(d.storeDir), gates), gates }; }),
+    look("/bench/focus", async ({ desk }) => focusView(desk, withBench(await d.f.needs(), desk))),
     look("/bench/promotion", async ({ desk }, q) => { const p = promotion(desk, q("id")); return promotionView(desk, p, refusedBecause.get(p.id)); }),
     look("/bench/asked", async ({ desk }, q) => { const s = desk.store.session(q("id")); if (!s || s.kind !== "ask") throw new Fault(404, "there is no such question"); return askedView(desk, s); }),
     look("/bench/research", async ({ desk }, q) => {
@@ -291,6 +298,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
   return {
     routes,
     needs(items, order) { let desk: Desk; try { desk = open(); } catch { return [...items]; } try { return withBench(items, desk, order); } finally { desk.store.close(); } },
+    focus() { let desk: Desk; try { desk = open(); } catch { return false; } try { return focusOn(desk) !== null; } finally { desk.store.close(); } },
     async stop() { ending.abort(); await Promise.all(going); },
   };
 }

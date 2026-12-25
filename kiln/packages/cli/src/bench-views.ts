@@ -6,6 +6,7 @@ import { orderNeeds } from "#durable/needs/order.ts";
 import type { NeedsOrder, NeedsYouItem } from "#durable/types.ts";
 import { describePageLabels, readPageLabels } from "#record/config/page-labels.ts";
 import type { Desk } from "#bench/desk.ts";
+import { gateLink } from "#bench/links.ts";
 import { bodyOf, OWN_FILE } from "#bench/notebook.ts";
 import { describePlan, type PlanView } from "#bench/plan.ts";
 import { promotionText, wouldShare } from "#bench/promote.ts";
@@ -17,6 +18,8 @@ import type { Note, Promotion, Session } from "#bench/store.ts";
 import { askedAnswer } from "#bench/tend.ts";
 import type { Candidate } from "#contracts/candidate.ts";
 import { activeIn, changedFiles, NO_SANDBOX, reportOf, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
+import { markHeld } from "./focus-service.ts";
+import type { FeatureGates } from "./gate-links.ts";
 import { partsOf } from "./knowledge-service.ts";
 import { commandState, outcome, plain, stateOf } from "./spike-commands.ts";
 
@@ -39,19 +42,19 @@ function cameFrom(n: Note, text: string): string {
 const titleOf = (body: string, n: Note): string => { const l = body.split("\n").map((x) => x.replace(/^#+\s*/, "").replace(/^[-*>]\s+/, "").trim()).find((x) => x !== "") ?? (n.attachment ? "A file that is kept beside this note" : "A note without words"); return l.length > 90 ? `${l.slice(0, 89)}…` : l; };
 export interface NoteRow { id: string; title: string; at: number; source: string; from: string; labels: string; restricted: boolean; /** It may hold a secret, and was not cleared. */ secret: string | null; links: { to: string; name: string }[]; pages: string[]; first: string }
 /** Every note as its file is now. A file is read once, whatever the number. */
-export function noteRows(desk: Desk, candidates: readonly Candidate[]): (NoteRow & { text: string })[] {
-  const { store, notebook } = desk, root = notebook.folder(), done = store.promotions().filter((p) => p.state === "done"), links = store.links.all(), named = new Map(candidates.map((c) => [c.id, c.name]));
+export function noteRows(desk: Desk, candidates: readonly Candidate[], gates: readonly FeatureGates[] = []): (NoteRow & { text: string })[] {
+  const { store, notebook } = desk, root = notebook.folder(), done = store.promotions().filter((p) => p.state === "done"), links = store.links.all(), named = new Map([...candidates.map((c): [string, string] => [c.id, c.name]), ...gates.flatMap((f) => f.gates.map((g): [string, string] => [gateLink(f.id, g.key), `${g.name}, ${f.name}`]))]);
   return notebook.list().toReversed().map((n) => {
     const file = join(root, n.path), text = existsSync(file) && lstatSync(file).isFile() ? readFileSync(file, "utf8") : "", body = bodyOf(text), labels = readPageLabels(text), spike = store.spikes.reportedIn(n.id);
     return {
       id: n.id, title: titleOf(body, n), at: n.capturedAt, source: n.source, from: cameFrom(n, text), labels: labels?.origins ? describePageLabels(labels) : "", restricted: n.restricted, secret: n.clearedAt === null ? n.secretFlag : null, text: body, first: body.trim().slice(0, 200),
-      links: links.filter((l) => l.id === n.id || l.id === spike?.id || (n.source === "research" && l.id === `s-${n.id.slice(2)}`)).map((l) => ({ to: l.to, name: named.get(l.to) ?? l.to })),
+      links: links.filter((l) => l.id === n.id || l.id === spike?.id || (n.source === "research" && l.id === `s-${n.id.slice(2)}`)).map((l) => ({ to: l.to, name: named.get(l.to) ?? l.to.replace(/^gate:/, "") })),
       pages: [...new Set(done.filter((p) => p.noteIds.includes(n.id)).flatMap((p) => p.pages.map((page) => refOf(p.tier, page))))],
     };
   });
 }
-export function noteView(desk: Desk, id: string, candidates: readonly Candidate[]) {
-  const { note, text } = desk.notebook.read(id), { text: _t, ...row } = noteRows(desk, candidates).find((r) => r.id === id)!, body = bodyOf(text), spike = desk.store.spikes.reportedIn(id), report = spike ? reportOf(desk, spike.id) : null;
+export function noteView(desk: Desk, id: string, candidates: readonly Candidate[], gates: readonly FeatureGates[] = []) {
+  const { note, text } = desk.notebook.read(id), { text: _t, ...row } = noteRows(desk, candidates, gates).find((r) => r.id === id)!, body = bodyOf(text), spike = desk.store.spikes.reportedIn(id), report = spike ? reportOf(desk, spike.id) : null;
   return {
     ...row, digest: createHash("sha256").update(text).digest("hex"), text: body, parts: partsOf(report?.text ?? body), mayEdit: note.source !== OWN_FILE, file: join(desk.notebook.folder(), note.path), beside: note.attachment, ownVault: desk.notebook.isOwnVault, checked: note.secretFlag === null ? "none found" : note.clearedAt === null ? `it may hold one (${note.secretFlag})` : "you said that it holds none",
     ...(note.source === "research" ? { research: `s-${id.slice(2)}` } : {}), ...(spike && report ? { spike: { id: spike.id, answer: spike.answer, question: spike.question, branch: spike.branch, minutes: spike.minutes, used: Math.round(spike.usedSeconds / 60) }, measured: report.measured, notMeasured: report.notMeasured } : {}),
@@ -113,8 +116,8 @@ export async function spikeView(desk: Desk, s: Spike, guard: string | null) {
 export function benchNeeds(desk: Desk): NeedsYouItem[] {
   const { spikes } = desk.store, live = spikes.spikes({ live: true });
   return [
-    ...spikes.waiting().map((c): NeedsYouItem => ({ section: "waiting-on-you", headline: c.state === "interrupted" ? "A command in your spike was interrupted" : "A command in your spike waits", blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.askedAt, bench: { spike: c.spikeId, command: inPlain(c.text).text, about: spikes.must(c.spikeId).question } })),
+    ...spikes.waiting().map((c): NeedsYouItem => ({ section: "waiting-on-you", headline: c.state === "interrupted" ? "A command in your spike was interrupted" : "A command in your spike waits", blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.askedAt, bench: { spike: c.spikeId, command: inPlain(c.text).text, about: spikes.must(c.spikeId).question }, through: "policy" })) /* it stands still because every command waits for a yes */,
     ...live.filter((s) => s.state === "time-up").map((s): NeedsYouItem => ({ section: "waiting-on-you", headline: "The time of your spike is up", blocks: null, stakes: 0, blockingOthers: false, waitingSince: spikes.upSince(s.id) ?? s.createdAt, bench: { spike: s.id, about: s.question } })),
   ];
 }
-export const withBench = (items: readonly NeedsYouItem[], desk: Desk, order?: NeedsOrder): NeedsYouItem[] => orderNeeds([...items, ...benchNeeds(desk)], order);
+export const withBench = (items: readonly NeedsYouItem[], desk: Desk, order?: NeedsOrder): NeedsYouItem[] => markHeld(orderNeeds([...items, ...benchNeeds(desk)], order), desk);

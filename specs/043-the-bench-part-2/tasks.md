@@ -99,8 +99,8 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 8: User Story 6 — Links and focus (P3)
 
-- [ ] T044 [US6] Tests, then links to gates and candidates, shown in the brief only once promoted; suggestions when a gate opens (FR-065).
-- [ ] T045 [US6] Tests, then focus: what is held back, what comes through, what is listed afterwards; `packages/durable/src/notify.ts` (FR-066, R13).
+- [X] T044 [US6] Tests, then links to gates and candidates, shown in the brief only once promoted; suggestions when a gate opens (FR-065).
+- [X] T045 [US6] Tests, then focus: what is held back, what comes through, what is listed afterwards; `packages/durable/src/focus.ts` (FR-066, R13).
 
 ## Phase 9: User Story 7 — Share bench work in a team (P3)
 

@@ -39,6 +39,7 @@ kiln roadmap correction flag <row> --page <page> --because "…"   ●
 kiln roadmap correction settle <correction> --because "…"        ●
 
 kiln note link <note|session|spike> --gate <feature>:<gate> | --candidate <candidate>
+kiln note link <note|session|spike> --gate <feature>:<gate> --off
 kiln note settings --focus on|off
 kiln team research say|end · kiln team share <note|spike> · kiln spike hand-on <spike> --to <member>
 ```
@@ -80,6 +81,7 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/bench/command?id=` | one command with its output |
 | `/bench/candidate?id=` | one, with evidence and readiness |
 | `/bench/branches` | kept spike branches |
+| `/bench/focus` | whether focus is on, since when, and what was held back |
 | `/bench/search?q=` | the notes that hold all these words |
 | `/bench/promotion?id=`, `/bench/asked?id=` | what a note would become as a page; the answer to a question to one's notes |
 | `/roadmap/evidence` | per row: candidate, evidence, assumptions, readiness; what was learned; corrections |
@@ -92,6 +94,8 @@ The acts and their fields are listed in `packages/cli/src/bench-fields.ts`; a fi
 Variables for a command are given by name. KILN's own keys for providers are refused (FR-008), here and in the terminal.
 
 `/needs` adds the waiting commands and ended time boxes of the bench of the person who runs KILN, read from the private store when it is asked. `kiln needs` does the same. The factory's own answer never has them.
+
+During focus an item of `/needs` that came since and does not come through has `held: true`. It stays in the list; the number beside *Needs you* leaves it out. `through` is `judged` or `policy`.
 
 `allow` carries the command's id and the digest of its words as shown. 409 when they do not match.
 

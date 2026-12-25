@@ -36,6 +36,7 @@ export async function waitingOnYou(s: Services): Promise<NeedsYouItem[]> {
       blockingOthers,
       waitingSince: g.openedAt ?? 0,
       gateId,
+      ...(def?.judge ? { through: "judged" as const } : {}),
     });
   }
   // r60 (FR-055): of concepts, only a draft that somebody shared waits for a person. A private draft, a suggestion, an open question and a difference never do. It holds nobody up, so it stands below the gates.
