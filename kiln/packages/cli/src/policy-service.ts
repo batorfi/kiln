@@ -153,11 +153,12 @@ export class PolicyService {
   }
   private async tryModel(a: Fields): Promise<object> {
     only(a, ["factory", "model"]); const at = this.open(a), c = this.config(at), id = text(a, "model", 200, true, "choose a model")!; if (!c.models.has(id)) throw new Fault(404, "there is no such model in the settings", { stale: true });
+    const model = c.models.get(id)!, first = Array.isArray(model.providers) ? (model.providers[0] as { name?: unknown } | undefined)?.name : model.provider, asked = c.providers.get(String(first)); let host = ""; try { host = new URL(String(asked?.endpoint)).host; } catch { /* a vendor whose address KILN knows by itself */ }
     const m = modelSaid(c, id), go = async (): Promise<object> => {
       try { const x = await checkModel(at.store, at.dir, id, this.d.me()); this.d.changed?.(); return { done: "try", model: id, at: Date.now(), says: canDo(x.capabilities as unknown as Record<string, unknown>) }; }
       catch (e) { if (!(e instanceof ModelCheckError)) throw e; throw new Fault(e.code === "model-check-refused" ? 503 : 422, TRIED[e.code]?.(id) ?? e.message); }
     };
-    return m.left ? twice(a, { title: `Try ${id} now?`, says: ["KILN sends it two short questions of its own, and nothing of your work."], model: m }, [at.own, id, m, c.models.get(id)!.version], go) : go();
+    return m.left ? twice(a, { title: `Try ${id} now?`, says: ["KILN sends it two short questions of its own, and nothing of your work.", ...(host ? [`They go to ${host}, with the key that is set for it.`] : [])], model: m }, [at.own, id, m, model, asked ?? null], go) : go();
   }
   private async concept(a: Fields): Promise<object> {
     only(a, ["factory", "research", "model", "local", "onlyHere"]); const at = this.open(a), c = this.config(at), research = text(a, "research", 10, false), model = text(a, "model", 200, false);

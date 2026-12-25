@@ -100,3 +100,50 @@ Looked at and in order: every act needs the header and refuses a name; a command
 **What stays**: a review by a second person and a trial with a screen reader. No real model was asked in this part. The planner's answers were played.
 
 **Checks**: the whole suite ran on a copy. It shows the failures known from before, and one test that had passed its checks and then could not delete its scratch folder (`full-brief.wiki`, 4 of 4 passes alone). Of the tests with the local model, one fails as before (`init-commands`, a judge on the strongest tier). `npm run check` shows its one known failure.
+
+## Part 4
+
+**What is there (T038 to T043)**: *Health*, *Models & policy* with its tabs, *Roles and their models*, and *Add a factory* and *Take it off the list* on the overview. The front door answers them itself, so they also work for a factory that does not run. A factory that runs records a change of its settings, and a check of a model, by itself. The terminal and the page use the same code: `health-service.ts`, `policy-service.ts` with `model-check.ts` and `concept-setup.ts`, and the list that `enterFactory` and `retireFactory` keep.
+
+**Differences from the designs**:
+
+- There is no row *Backups* on Health, because KILN makes none.
+- There is no list of *folders that never leave*. Such a rule looks at the text of a request, not at where a file is, so the page would promise what KILN does not hold. It says which kinds of texts may go instead.
+- A budget is one of the factory or of a named feature. There is no budget *for each feature*.
+- A feature that has begun keeps the models it began with. The question says so.
+- Requests that were blocked are those of the whole workshop, and the card says so.
+- *Another model* for a role that works stands on the page of the role. A judge has no such choice.
+- A new factory is still made in a terminal. That is part 6.
+- The bundle names this machine and folders of the factories. The design said only what it leaves out, so the page says this too.
+
+**Browser and terminal (T044)**: a change of where models may run, a factory put on the list and taken off, an entry that somebody knows of and the bundle were each done from both sides, and left the same files and events. The page and the terminal refuse the same settings. Every kind of problem that the source can raise has words of its own, and a test fails when a new one has none.
+
+**Found by it, and repaired at the source, so that the terminal has it too**:
+
+1. An entry of Health that was left for a time never came back.
+2. *I know* on an entry that had closed by itself opened it again.
+3. Changing one setting of a factory wrote its file anew, and the person's comments were lost. They stay now, and so does the order.
+4. A factory's own file could give a judge a weaker model. It is refused now.
+5. Settings that were refused stayed in the file. They are checked before they are written.
+6. A model that a factory had chosen for its planner or keeper was not used.
+7. A check of a model wrote into the record beside a factory that was running. The running factory records it now.
+
+**Security review of part 4 (T045)**, by the one who built it. Two things were found and repaired:
+
+1. The question before a model elsewhere is tried was bound to its name and price, not to the address. The address could be changed on disk in between, and the key would have gone there. The question names the address now, and comes again when it is another one.
+2. *Use them* named the changed files and did not show what is in them. The lines are shown with the question now.
+
+Looked at and in order:
+
+- Every act needs the header, refuses a field that it does not know, and refuses a name of a person.
+- What loosens a rule, raises a budget, sends something elsewhere or takes a factory off is done only after a second press, bound to exactly what was shown and to what else would come into use from disk.
+- A key is never shown, asked for or read by the page. It says only whether one is set, and the name of its variable.
+- A limit of the workshop holds above a factory's own, and the page cannot change it.
+- Names, instructions, file contents and evidence are always set as text. A name with markup in it stood there as it was written.
+- The four old paths that changed settings without asking are not reachable through the front door any more.
+- *Unknown* is never shown as well, also not when nothing is reported.
+- The bundle is shown whole before it is saved, says when a line looks like a key, and is sent to nobody.
+
+**What stays**: *Add a factory* tells the person whether a folder holds a factory. Only the person of this workshop can ask. A review by a second person and a trial with a screen reader are still missing. No real model elsewhere was asked, and the answers of the local one were played.
+
+**Checks**: the whole suite ran on a copy and shows only the failures known from before. The two repairs of the security review came after that copy was made; the tests of the settings and of the pages passed again with them. All tests with the local model pass, also the one of `init-commands` that failed in part 3. `npm run check` shows its one known failure. The new pages pass the check for accessibility in Chrome, light and dark, on a wide window and at 390 points.

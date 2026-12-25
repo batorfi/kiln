@@ -84,14 +84,14 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 **Independent test**: quickstart 6.
 
-- [ ] T038 [P] [US4] `packages/cli/src/health-service.ts` out of `health-commands.ts`, its tests unchanged.
-- [ ] T039 [P] [US4] `packages/cli/src/policy-service.ts` out of `config-commands.ts`, `model-commands.ts` and `gate-commands.ts`, their tests unchanged; before and after of a change.
-- [ ] T040 [US4] *Health* (design 4): every signal, *unknown*, acknowledge, leave for a time, the bundle after its content was shown (FR-031; depends on T038).
-- [ ] T041 [US4] *Models & policy* (design 4b): each setting confirmed by digest; refusals of the terminal; settings changed on disk, checked and used; blocked requests; concepts (FR-032, FR-033; depends on T039, T015).
-- [ ] T042 [US4] *Roles* (design 4c) and trying a model, with its cost named (FR-034; depends on T039).
-- [ ] T043 [US4] Factories registered and retired; files stay (FR-030).
-- [ ] T044 [US4] Every kind of problem brought about; every setting from both sides (SC-004, SC-008).
-- [ ] T045 [US4] Security review, suite, documents, pull request 4.
+- [X] T038 [P] [US4] `packages/cli/src/health-service.ts` out of `health-commands.ts`, its tests unchanged.
+- [X] T039 [P] [US4] `packages/cli/src/policy-service.ts` out of `config-commands.ts`, `model-commands.ts` and `gate-commands.ts`, their tests unchanged; before and after of a change.
+- [X] T040 [US4] *Health* (design 4): every signal, *unknown*, acknowledge, leave for a time, the bundle after its content was shown (FR-031; depends on T038).
+- [X] T041 [US4] *Models & policy* (design 4b): each setting confirmed by digest; refusals of the terminal; settings changed on disk, checked and used; blocked requests; concepts (FR-032, FR-033; depends on T039, T015).
+- [X] T042 [US4] *Roles* (design 4c) and trying a model, with its cost named (FR-034; depends on T039).
+- [X] T043 [US4] Factories registered and retired; files stay (FR-030).
+- [X] T044 [US4] Every kind of problem brought about; every setting from both sides (SC-004, SC-008).
+- [X] T045 [US4] Security review, suite, documents, pull request 4.
 
 ## Phase 6: Part 5 — Work with the team (US5, P2)
 

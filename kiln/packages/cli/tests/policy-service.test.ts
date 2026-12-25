@@ -56,8 +56,9 @@ test("a running factory records the change itself, and goes on to work", () => w
   const f = await openFactory({ store: w.store, configDir: w.configDir, factoryId: "billing" }); await f.ready; await f.serve();
   try { await atDoor(w, async (a) => { await a.sure(ACT, change({ budgetUsd: 12 })); assert.equal((await page(a)).budget.usd, 12); assert.equal((await w.log()).at(-1)!.actor, ME); }); assert.equal((await f.commands.run("k", "test.write", {}, async () => ({ ok: true }))).status, "applied"); } finally { await f.close(); }
 }));
-test("a model elsewhere is asked only after its cost was named, and one that is not there is said so", () => room(async (_w, a) => {
-  const x = await a.post(ACT, { act: "try", ...B, model: "team-vllm-70b" }); assert.equal(x.status, 200); assert.deepEqual([x.body.seen.model.model, x.body.seen.model.left, x.body.seen.model.price], ["team-vllm-70b", true, "$0.50 for a million tokens read, $1.50 for a million written"]); assert.match(x.body.seen.says.join(" "), /nothing of your work/);
+test("a model elsewhere is asked only after its cost was named, and one that is not there is said so", () => room(async (w, a) => {
+  const x = await a.post(ACT, { act: "try", ...B, model: "team-vllm-70b" }); assert.equal(x.status, 200); assert.deepEqual([x.body.seen.model.model, x.body.seen.model.left, x.body.seen.model.price], ["team-vllm-70b", true, "$0.50 for a million tokens read, $1.50 for a million written"]); assert.match(x.body.seen.says.join(" "), /nothing of your work.*They go to 10\.0\.4\.20:8000/);
+  w.edit("providers/team-vllm.yaml", "10.0.4.20", "10.9.9.9"); const y = await a.post(ACT, { act: "try", ...B, model: "team-vllm-70b", confirmed: x.body.digest }); assert.equal(y.status, 409, "a key goes only to the address that was shown"); assert.match(y.body.seen.says.join(" "), /10\.9\.9\.9/);
   await no(a, { act: "try", ...B, model: "nope" }, 404, /no such model/);
 }));
 test("a model on this machine that answers is recorded, through a running factory too, and one that does not is not", () => workshop(async (w) => {
