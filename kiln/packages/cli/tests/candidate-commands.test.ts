@@ -59,6 +59,8 @@ test("evidence: a page with its labels counts, a drifted, contradicted or missin
   const show = async () => (await r.json("show", id));
   await r.cand("edit", id, "--drop", "2", "--yes");
   assert.equal((await show()).readiness.word, "ready");
+  await r.cand("edit", id, "--assumes", "No new service", "--yes"); assert.equal((await show()).readiness.word, "thin");
+  assert.match((await r.cand("evidence", id, "--page", "workshop/load", "--proves", "2", "--yes")).text, /Ready, because it was validated/); assert.equal((await show()).evidence.length, 2);
   const head = runGit(r.w.repo, "rev-parse", "HEAD");
   r.page("load", PAGE(`origins: ["research step"]\nmaturity: validated\nchecked-against: "x"\ncode: ["src/lease.ts@${head}"]`), "shop");
   assert.equal((await show()).readiness.word, "ready");

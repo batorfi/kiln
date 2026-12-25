@@ -38,7 +38,10 @@ test("propose, and add evidence that proves an assumption; the roadmap stays as 
   assert.deepEqual([c.state, c.from, c.by, c.others, c.assumptions], ["open", "note", "pia", true, [{ text: "It fits", proof: "factory/spike-report-1" }]]);
   assert.deepEqual(c.evidence.map((e) => [e.ref, e.answer, e.by]), [["factory/spike-report-1", "partly", "ops"]]);
   assert.match((await w.no({ kind: "evidence", id: A, seen: await w.seen(), ref: "factory/spike-report-1", says: "x", proves: [] })).detail!, /already/);
-  const all = await events(w.store);
+  await w.act({ kind: "edit", id: A, seen: await w.seen(), assumptions: ["It fits", "No new service"] }, "ana");
+  await w.act({ kind: "evidence", id: A, seen: await w.seen(), ref: "factory/spike-report-1", says: "other words", proves: ["No new service"] });
+  assert.deepEqual([(await w.get()).assumptions[1]!.proof, (await w.get()).evidence.map((e) => e.says)], ["factory/spike-report-1", ["Partly: 6.2 seconds."]], "it proves one that was added later, and its words stay");
+  const all = (await events(w.store)).filter((e) => e.type !== "bench.candidate-changed");
   assert.deepEqual(all.map((e) => [e.type, e.actor]), [["bench.candidate-proposed", "human@pia"], ["bench.candidate-evidenced", "human@ops"]]);
   assert.doesNotMatch(JSON.stringify(all), /exports|orders|fits|6\.2/i);
   assert.deepEqual([await allRoadmapRows(w.store), await rowProposals(w.store)], [[], []]);

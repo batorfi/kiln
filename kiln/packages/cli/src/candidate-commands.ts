@@ -115,8 +115,9 @@ async function evidence(x: At, rest: string[]): Promise<number> {
   const { a, desk, store } = x, id = only(rest);
   if (!a.has("page")) throw new Usage("name a page that others can read: --page factory/<page>");
   return withFactory(a, desk, async (client, about) => {
-    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, a.one("page")!), says = asKept("what it says", a.one("says") ?? page.says, MOST.says), [now] = await viewsOf(k, [c]);
-    const next: Candidate = { ...c, evidence: [...c.evidence, { ref: page.ref, says, ...(page.answer ? { answer: page.answer } : {}), by: desk.owner, at: Date.now() }], assumptions: c.assumptions.map((s) => (proves.includes(s.text) ? { ...s, proof: page.ref } : s)) }, [then] = await viewsOf(k, [next]);
+    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, a.one("page")!), there = c.evidence.find((e) => e.ref === page.ref), says = there ? there.says : asKept("what it says", a.one("says") ?? page.says, MOST.says), [now] = await viewsOf(k, [c]);
+    if (there && (proves.length === 0 || a.has("says"))) throw new Error(`${page.ref} is evidence of ${id} already. It can still prove an assumption (--proves <number>)`);
+    const next: Candidate = { ...c, evidence: there ? c.evidence : [...c.evidence, { ref: page.ref, says, ...(page.answer ? { answer: page.answer } : {}), by: desk.owner, at: Date.now() }], assumptions: c.assumptions.map((s) => (proves.includes(s.text) ? { ...s, proof: page.ref } : s)) }, [then] = await viewsOf(k, [next]);
     const shown = [`For ${c.id}, ${plain(c.name)}:\n`, `  ${plain(page.title)}  (${plain(page.ref)})`, `    ${page.labels}`, `    ${plain(says)}`, ...proves.map((t) => `    proves: ${plain(t)}`), `\nBefore  ${now!.readiness.because}`, `After   ${then!.readiness.because}`].join("\n");
     if (!(await agree(x, shown, "Add it?", { candidate: now, after: then }))) return 1;
     await change(actOf(client), { kind: "evidence", id, seen: now!.digest, ref: page.ref, says, ...(page.answer ? { answer: page.answer } : {}), proves }, desk.owner);

@@ -72,11 +72,19 @@ export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at
     if (x.state === "closed" || x.state === "merged") no(x.state === "merged" ? `${x.id} was merged into ${x.into}: add it there` : `${x.id} is closed: open it again first`);
     // FR-042: what is still private is no evidence. The names of private things never look like a page's
     if (typeof c.ref !== "string" || !REF.test(c.ref)) no("evidence is a page that others can read: factory/<page>, workshop/<page> or team/<page>");
-    if (x.evidence.some((e) => e.ref === c.ref)) no(`${c.ref} is evidence of it already`);
-    if (x.evidence.length >= MOST.evidence) no(`a candidate has up to ${MOST.evidence} pieces of evidence`);
-    if (c.answer !== undefined && !["yes", "no", "partly"].includes(c.answer)) no("the answer is yes, no or partly");
     const proves = Array.isArray(c.proves) ? c.proves : [], unknown = proves.find((t) => !x.assumptions.some((a) => a.text === t));
     if (unknown !== undefined) no(`it does not assume "${String(unknown).slice(0, 80)}"`);
+    if (x.evidence.some((e) => e.ref === c.ref)) {
+      // it is there already: all that can be new is what it proves
+      const news = x.assumptions.filter((a) => proves.includes(a.text) && a.proof !== c.ref);
+      if (news.length === 0) no(`${c.ref} is evidence of it already`);
+      for (const a of news) a.proof = c.ref;
+      changed(x);
+      await appendEvent(tx, { type: "bench.candidate-changed", ...event, data: { candidateId: x.id, what: "edited", by: who } });
+      return result(x);
+    }
+    if (x.evidence.length >= MOST.evidence) no(`a candidate has up to ${MOST.evidence} pieces of evidence`);
+    if (c.answer !== undefined && !["yes", "no", "partly"].includes(c.answer)) no("the answer is yes, no or partly");
     x.evidence.push({ ref: c.ref, says: saidLine("what it says", c.says, MOST.says), ...(c.answer ? { answer: c.answer } : {}), by, at });
     for (const a of x.assumptions) if (proves.includes(a.text)) a.proof = c.ref;
     changed(x);
