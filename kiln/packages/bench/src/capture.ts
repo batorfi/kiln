@@ -59,26 +59,52 @@ export function captureUpload(notebook: Notebook, name: string, bytes: Uint8Arra
   return captureBytes(notebook, "cli-file", bytes, basename(name), { file: basename(name) });
 }
 
-/** `<file>:<first>-<last>` or `<file>:<line>`: those lines as they are in the file now, with the commit they belong to. */
-export function captureCode(notebook: Notebook, where: string): Note {
+/** r54 (FR-020): something from the Feed: its text as it is, or the file itself beside the note. `read`: what KILN took out of a file that is no text. */
+export function captureFed(notebook: Notebook, f: { id: string; item: string; bytes: Uint8Array; name: string; read: string | null; fields: Record<string, string> }): Note {
+  const text = textOf(f.bytes), fields = { item: `feed:${f.item}`, ...f.fields }, words = text === null && f.read !== null && f.read.length <= MAX_NOTE_TEXT ? f.read : "";
+  if (text !== null && f.bytes.length <= MAX_NOTE_TEXT) return notebook.add({ id: f.id, source: "fed", text, fields });
+  return notebook.add({ id: f.id, source: "fed", text: words, fields, attachment: { name: f.name, bytes: f.bytes }, ...(text !== null ? { alsoCheck: text } : {}) });
+}
+
+export interface CodeLines { text: string; file: string; lines: string; commit?: string; uncommitted: boolean; /** The folder of its repository, if it is in one. */ root?: string }
+/** `<file>:<first>-<last>` or `<file>:<line>`: those lines as they are in the file now, with the commit they belong to.
+ * r54: `selected` is what an editor says is selected, for one that names only the line of the cursor. Its lines are looked up in the file. */
+export function codeLines(where: string, selected?: string): CodeLines {
   const m = /^(.+):(\d+)(?:-(\d+))?$/.exec(where);
   if (!m) throw new CaptureError(`"${where}" is not <file>:<first line>-<last line>`);
-  const [path, first, last] = [m[1], Number(m[2]), Number(m[3] ?? m[2])];
+  const path = m[1]; let [first, last] = [Number(m[2]), Number(m[3] ?? m[2])];
   sized(path, MAX_BYTES);
   const text = textOf(readFileSync(path));
   if (text === null) throw new CaptureError(`${path} is not text`);
   const pick = (all: string): string => (all.match(/[^\n]*(?:\n|$)/g) ?? []).slice(first - 1, last).join("");
+  if (selected !== undefined && selected.trim() !== "") {
+    const at = selectedAt(text, selected.replace(/\r\n/g, "\n"), first);
+    if (!at) throw new CaptureError(`the selected text is not in ${path} as it is saved: save the file first`);
+    [first, last] = at;
+  }
   const count = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
-  if (first < 1 || last < first || last > count) throw new CaptureError(`${path} has ${count} lines; ${m[2]}-${last} is not a part of it`);
+  if (first < 1 || last < first || last > count) throw new CaptureError(`${path} has ${count} lines; ${first}-${last} is not a part of it`);
   const real = realpathSync.native(path);
   const root = gitOrNull(dirname(real), "rev-parse", "--show-toplevel")?.trim();
   const commit = root ? gitOrNull(root, "rev-parse", "--verify", "-q", "HEAD")?.trim() : undefined;
   const file = root ? relative(realpathSync.native(root), real) : real;
   const committed = commit ? gitOrNull(root!, "show", `${commit}:${file}`) : null;
-  return notebook.add({
-    source: "code", text: pick(text),
-    fields: { file, lines: `${first}-${last}`, ...(commit ? { commit } : {}), ...(commit && committed !== null && pick(committed) === pick(text) ? {} : { uncommitted: "true" }) },
-  });
+  return { text: pick(text), file, lines: `${first}-${last}`, ...(commit ? { commit } : {}), uncommitted: !(commit && committed !== null && pick(committed) === pick(text)), ...(root ? { root } : {}) };
+}
+/** The lines of the selection that is nearest to the cursor: the same words can stand in a file more than once. */
+function selectedAt(whole: string, selected: string, row: number): [number, number] | null {
+  const text = whole.replace(/\r\n/g, "\n"), words = selected.replace(/^\n+|\n+$/g, ""), far = ([a, b]: [number, number]): number => (row < a ? a - row : row > b ? row - b : 0);
+  let best: [number, number] | null = null, line = 1, from = 0;
+  for (let i = text.indexOf(words); i >= 0; i = text.indexOf(words, i + 1)) {
+    for (; from < i; from++) if (text[from] === "\n") line++;
+    const here: [number, number] = [line, line + words.split("\n").length - 1];
+    if (!best || far(here) < far(best)) best = here;
+  }
+  return best;
+}
+export function captureCode(notebook: Notebook, where: string): Note {
+  const c = codeLines(where);
+  return notebook.add({ source: "code", text: c.text, fields: { file: c.file, lines: c.lines, ...(c.commit ? { commit: c.commit } : {}), ...(c.uncommitted ? { uncommitted: "true" } : {}) } });
 }
 
 /** One page, under the same policy as research. `contact` is told the note's identifier and each host before it is asked. */

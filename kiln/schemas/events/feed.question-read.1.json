@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:feed.question-read/1",
+ "additionalProperties": false,
+ "properties": {
+  "questionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "step": {
+   "enum": [
+    "specify",
+    "plan",
+    "verify"
+   ],
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "questionId",
+  "step",
+  "unit"
+ ],
+ "title": "feed.question-read (version 1)",
+ "type": "object"
+}

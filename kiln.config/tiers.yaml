@@ -7,3 +7,4 @@ worker: standard
 spike-engineer: standard # like the worker: it writes code (r35)
 keeper: standard # it works often, and judges nothing (human@batorfi, 2026-12-24)
 notebook-keeper: local # it reads private notes, so they stay on this machine (human@batorfi, 2026-12-25)
+feed-sorter: local # it reads what a person fed, so that stays on this machine (human@batorfi, 2026-12-25)

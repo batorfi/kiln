@@ -9,7 +9,7 @@ import { inPlain } from "#bench/spike/command.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage, withFactory, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
-import { afterwards, asKept, candidatesOf, change, evidenceOf, evidencePage, mustCandidate, prepare, propose as send, type Act, type CandidateView, viewsOf } from "./candidate-service.ts";
+import { afterwards, asKept, candidatesOf, change, evidenceOf, evidencePage, mustCandidate, prepare, propose as send, type Act, type CandidateView, type Proposal, viewsOf } from "./candidate-service.ts";
 import { agreed, arrival } from "./bench-team-commands.ts";
 import { prepareToTeam, toTeam } from "./bench-team.ts";
 import { knowledgeAt, openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
@@ -99,18 +99,23 @@ async function show(x: At, rest: string[]): Promise<number> {
   x.say(`${v!.id}  ${text(v!)}${mine.length > 0 ? `\n\nOnly you see this: it is linked to ${mine.join(", ")}` : ""}`, { ...v, mine });
   return 0;
 }
+/** What a person confirms: the words that others will see, and what is like it already. */
+export async function proposalText(k: KnowledgeCtx, p: Proposal): Promise<{ shown: string; candidate: CandidateView; like: CandidateView[] }> {
+  const [seen] = await viewsOf(k, [p.seen]), like = await viewsOf(k, p.like);
+  const shown = [
+    `What others will see:\n\n${text(seen!)}`,
+    ...(p.link ? [`\n${p.link.what === "feed" ? "The item itself" : p.link.id} stays private. Others see that there is one, not what it says.${p.link.what === "note" || p.link.what === "feed" ? "" : " Its time and cost count into the totals of the candidate, without your name."}`] : []),
+    ...like.map((c) => `\n${c.state === "closed" ? "Something like it was closed before" : "Something like it is there already"}: ${c.id}  ${plain(c.name)}${c.state === "closed" ? `\n${stateLine(c)}` : ""}`),
+  ].join("\n");
+  return { shown, candidate: seen!, like };
+}
 async function propose(x: At, rest: string[]): Promise<number> {
   const { a, desk, store } = x;
   if (rest.length > 0 || !a.has("name") || !a.has("sentence")) throw new Usage("give it a name and one sentence");
   return withFactory(a, desk, async (client, about) => {
     const p = await prepare(desk, store, about.factoryId, `cd-${randomBytes(5).toString("hex")}`, { name: a.one("name"), sentence: a.one("sentence"), assumptions: a.all("assumes"), from: a.one("from") }), k = knowledgeAt(about, store);
-    const [seen] = await viewsOf(k, [p.seen]), like = await viewsOf(k, p.like);
-    const shown = [
-      `What others will see:\n\n${text(seen!)}`,
-      ...(p.link ? [`\n${p.link.id} stays private. Others see that there is one, not what it says.${p.link.what === "note" ? "" : " Its time and cost count into the totals of the candidate, without your name."}`] : []),
-      ...like.map((c) => `\n${c.state === "closed" ? "Something like it was closed before" : "Something like it is there already"}: ${c.id}  ${plain(c.name)}${c.state === "closed" ? `\n${stateLine(c)}` : ""}`),
-    ].join("\n");
-    if (!(await agree(x, shown, "Propose it?", { candidate: seen, like }))) return 1;
+    const { shown, candidate, like } = await proposalText(k, p);
+    if (!(await agree(x, shown, "Propose it?", { candidate, like }))) return 1;
     const made = await send(desk, about.factoryId, actOf(client), p);
     return after(x, k, made.id, `${made.id} is a candidate now. Everybody in this factory sees it.\nAdd what is known: kiln candidate evidence ${made.id} --page <page> --store ${store}`);
   });

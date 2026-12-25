@@ -1,0 +1,13 @@
+1-feed 1010
+2-item 1050
+3-note 790
+4-candidate 760
+5-states 1090
+5b-choose 990
+6-share 830
+7-settings 830
+7b-folder 800
+8-changes 560
+9-anywhere 800
+10-empty 620
+11-narrow 1200 1270

@@ -147,6 +147,11 @@
       "path": "packages/web/public/screen-kit.js",
       "reason": "r60 (FR-050, contracts/concept-2.md), r56 (FR-041, contracts/knowledge.md): what the Concepts and the Knowledge screen share, run by the browser and not by KILN. It asks the front door that served it, by paths that begin with '/', as the other screens do in their own markup. The content policy of both (connect-src 'self') has the browser refuse any other address; all of it is tested.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/web/public/feed-dialog.js",
+      "reason": "r54 (FR-005, contracts/feed.md): 'Feed KILN' on every screen, run by the browser and not by KILN. It asks the front door that served it, by three paths that begin with '/feed': what a person typed or attached, and how many items wait. It sends the name of the page and never its address.",
+      "loopbackOnly": true
     }
   ]
 }

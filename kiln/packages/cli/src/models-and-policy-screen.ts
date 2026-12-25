@@ -1,6 +1,6 @@
 // r33 (data-model.md §12, research.md R10): the web front door's `/models-and-policy` route reads real data
 // in exactly `data/s9-models-and-policy.js`'s own already-approved fixture shape — built here, the SAME
-// "a data-source module, read directly in-process" convention `feed-screen.ts` (S19) already established,
+// "a data-source module, read directly in-process" convention r53's Feed screen established,
 // never a second routing/build mechanism. `currentConfig()` is the SAME cached, auto-refreshed `ParsedConfig`
 // `config-roster.ts`/`config-watch.ts` already maintain for every role dispatch — reading it here again,
 // rather than re-running `checkConfig`'s own full secrets-scan per request, is "one seam, not two" applied to

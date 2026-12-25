@@ -39,6 +39,7 @@ const field = (text: string, key: string): string | undefined => { const v = new
 function cameFrom(n: Note, text: string): string {
   const of = (k: string): string => field(text, k) ?? "";
   if (n.source === "code") return `from the code, ${of("file")}, lines ${of("lines").replace("-", " to ")}`;
+  if (n.source === "fed") return `from your Feed, item ${of("item").replace(/^feed:/, "")}${of("file") ? `: ${of("file")}${of("lines") ? `, lines ${of("lines").replace("-", " to ")}` : ""}` : ""}`;
   if (n.source === "web") return `from ${of("address")}`;
   if (n.source === "kiln-item") return `from ${of("item").replace(":", " ")}`;
   return { "cli-text": "typed here", "cli-stdin": "piped in at the terminal", "cli-file": `from the file ${of("file")}`, voice: "spoken", research: "research", spike: "spike report", [OWN_FILE]: "a file of your own" }[n.source] ?? n.source;

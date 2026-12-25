@@ -57,7 +57,7 @@
       <p class="page-header__subtext">Each person keeps their own workshop and gates.</p>
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
-      <button class="button button--primary" type="button">Feed KILN</button>
+      <button class="button button--primary" type="button" data-feed>Feed KILN</button>
       <div style="display:flex; gap: var(--space-2)" id="s10-header-pills"></div>
     </div>
   </div>
@@ -169,5 +169,6 @@
   fetch(withSecret("/team-space")).then(function (r) { return r.json(); }).then(renderTeamSpace);
 })();
 </script>
+<script src="feed-dialog.js"></script>
 </body>
 </html>

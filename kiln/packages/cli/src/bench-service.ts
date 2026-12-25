@@ -21,7 +21,7 @@ import { SPIKE_ROLE } from "#bench/spike/session.ts";
 import { addWorktree, beginAt, branchName, changedSince, deleteBranch, git, removeWorktree, save, spikeBranches, type Branch } from "#bench/spike/worktree.ts";
 import { mainIsProtected } from "#server/pull-request-port.ts";
 import { benchModelFor } from "./bench-port.ts";
-import { feedDocument } from "./feed-document.ts";
+import { FeedRefused, FeedService } from "./feed-service.ts";
 
 export const DEFAULT_BOX = 90;
 /** FR-021: beside every branch and folder of a spike. */
@@ -198,12 +198,16 @@ export function reportOf(desk: Desk, id: string): Checked & { note: string } {
   return { note: s.reportNote, ...checkReport(desk.store, s, bodyOf(desk.notebook.read(s.reportNote).text)) };
 }
 
-/** r35 (FR-062): something KILN shows, kept as a note: what `captureItem` knows, and `feed:<id>`, a Feed item's whole text. */
+/** r35 (FR-062): something KILN shows, kept as a note: what `captureItem` knows, and `feed:<id>`, a Feed item. r54: for that one, *Note this* is the same act as *keep as a note* in the Feed, and asked twice it is one note. */
 export async function keepItem(desk: Desk, item: string, places: Parameters<typeof captureItem>[2]): Promise<Note> {
   if (!item.startsWith("feed:")) return captureItem(desk.notebook, item, places);
-  const d = feedDocument(desk.hostDir, item.slice(5));
-  if ("why" in d) throw new CaptureError(d.why);
-  return desk.notebook.add({ source: "kiln-item", text: d.text, fields: { item } });
+  const id = item.slice(5), feed = new FeedService({ hostDir: desk.hostDir, configDir: "", owner: desk.owner, desk });
+  try {
+    const before = feed.store.listRoutings(id).find((r) => r.destination === "note" && r.state === "active"), there = desk.notebook.list().find((n) => n.id === before?.made);
+    if (there) return there;
+    if (before) await feed.unroute(before.id); // its owner deleted that note
+    return desk.store.note((await feed.route(id, "note")).routing!.made!)!;
+  } catch (e) { throw e instanceof FeedRefused ? new CaptureError(e.message) : e; } finally { feed.close(); }
 }
 /** What a person chooses about their own bench. */
 export function changeSettings({ store, notebook }: Desk, o: { remoteKeeper?: "on" | "off"; suggestions?: "on" | "off"; folder?: string; transcriber?: string }): void {

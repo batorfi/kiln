@@ -1,0 +1,20 @@
+/* S19 Feed (r54 T025): only what shared.css, screen-kit.css, s8-knowledge.css and s17-bench.css do not have. Every value is a design-system token. */
+.feed-item__body { min-width: 0; } .feed-item__body h2 { margin: 0; font-family: var(--font-sans); font-size: 1.05rem; overflow-wrap: anywhere; } .feed-item__body h2 a { color: inherit; }
+.feed-item__meta { overflow-wrap: anywhere; } .feed-item__proposal { cursor: default; }
+.filter-row { margin: 0; }
+.chip--seg[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--color-action-primary); }
+.place { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); }
+.card .place p { margin: 0; } .place .side-note { grid-column: 1; } .place > .button, .place > .place__is { grid-column: 2; grid-row: 1 / span 2; }
+.place__is { color: var(--color-text-secondary); font-size: .88rem; }
+.draft { color: var(--color-action-primary-hover); font-size: .84rem; font-weight: 600; }
+.given { margin: 0; padding: var(--space-4); max-height: 480px; overflow: auto; background: var(--color-surface-sunken); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.given:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.given + *, .picture + *, .side-note + .row, .links + .side-note, .field + .side-note { margin-top: var(--space-4); }
+.picture { display: block; max-width: 100%; max-height: 480px; margin: 0 auto; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); }
+.drop { outline: 2px dashed var(--color-action-primary); outline-offset: 2px; }
+.standing + .row { margin-top: calc(-1 * var(--space-2)); margin-bottom: var(--space-4); }
+.card .standing:last-child { margin-bottom: 0; }
+@media (max-width: 719px) {
+  .feed-item { flex-wrap: wrap; } .feed-item__side { width: 100%; align-items: flex-start; text-align: left; }
+  .place { grid-template-columns: minmax(0, 1fr); } .place > .button, .place > .place__is { grid-column: 1; grid-row: auto; justify-self: start; }
+}

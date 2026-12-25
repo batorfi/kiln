@@ -79,15 +79,16 @@ export const tellWork = (desk: Pick<Desk, "store" | "owner">, factoryId: string,
 
 export interface Proposal { command: Extract<CandidateCommand, { kind: "propose" }>; /** As everybody would see it. */ seen: Candidate; /** What of the person's own it came from. Others never learn which. */ link?: { what: Linked; id: string }; /** Others that may mean the same. */ like: Candidate[] }
 /** FR-041: exactly what others would see. Nothing is written. */
-export async function prepare(desk: Desk, store: string, factoryId: string, id: string, o: { name?: string; sentence?: string; assumptions?: string[]; from?: string }): Promise<Proposal> {
+export async function prepare(desk: Desk, store: string, factoryId: string, id: string, o: { name?: string; sentence?: string; assumptions?: string[]; from?: string; /** r54: the item of the Feed that it comes from. */ fed?: string }): Promise<Proposal> {
   const assumptions = (o.assumptions ?? []).map((t) => asKept("an assumption", t, MOST.assumption));
   if (new Set(assumptions).size > MOST.assumptions) throw new CandidateError(`a candidate has up to ${MOST.assumptions} assumptions`);
   let from: CandidateFrom = "person", link: Proposal["link"];
-  if (o.from !== undefined) {
+  if (o.fed !== undefined) { from = "feed"; link = { what: "feed", id: o.fed }; }
+  else if (o.from !== undefined) {
     const l = linkable(desk.store, o.from);
     if (l.factoryId !== null && l.factoryId !== factoryId) throw new CandidateError(`${o.from} is about factory "${l.factoryId}", and this one is "${factoryId}"`);
     if (l.note) checkNotes([desk.notebook.read(l.note).note], "made a candidate", "factory");
-    from = l.what === "session" ? "research" : l.what; link = { what: l.what, id: l.id };
+    from = l.what === "session" ? "research" : l.what as "note" | "spike"; link = { what: l.what, id: l.id };
   }
   const seenAs = (made: Extract<CandidateCommand, { kind: "propose" }>): Candidate => ({ ...made, assumptions: made.assumptions.map((text) => ({ text })), evidence: [], by: desk.owner, at: Date.now(), state: "open", others: false, version: 1, work: {} });
   const command = { kind: "propose" as const, id, name: asKept("the name", o.name, MOST.name), sentence: asKept("the sentence", o.sentence, MOST.sentence), assumptions: [...new Set(assumptions)], from };

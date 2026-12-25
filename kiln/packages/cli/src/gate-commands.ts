@@ -32,7 +32,6 @@ import { whenFree } from "./when-free.ts";
 import { reviewPort } from "./review-port.ts";
 import { makeWikiPort, reviewAges } from "./wiki-port.ts";
 import { listFindings } from "#knowledge/operations.ts";
-import { makeRealFeedPort } from "./feed-port.ts";
 import { makeRealTeamPort } from "./team-port.ts";
 import { makeRealBaselinePort } from "./baseline-port.ts";
 import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
@@ -59,10 +58,7 @@ import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
-import { feedScreenData } from "./feed-screen.ts";
-import { createHash } from "node:crypto";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { WorkshopStore, captureItem, writeRawContent } from "#server/feed-store.ts";
+import { feedRoutes } from "./feed-routes.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
@@ -87,7 +83,7 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
     .map((entry) => {
       const contents = readFileSync(join(dirPath, entry.name), "utf8");
       const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
+      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html", "s19-feed.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
       return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
     });
 }
@@ -184,44 +180,6 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         }
         const items = bench.needs(await factory.needs(raw as NeedsOrder | undefined), raw as NeedsOrder | undefined); // r35 (FR-061): what waits at this person's own bench is added here, for them alone
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
-      },
-    },
-    {
-      // r53 (FR-040, contracts/feed.md): S19 Feed's own real data, read directly from the workshop's own
-      // store (`hostDir` — workshop-level, never any one factory's own durable store, same reasoning as
-      // `kiln health`'s offline precedent) — the SAME shape `data/s19-feed.js`'s own fixture used
-      // (contracts/data-source-module.md FR-006: a fixture is a subset, never a different shape).
-      path: "/feed",
-      handle: async (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(feedScreenData(hostDir)));
-      },
-    },
-    {
-      // r53 (FR-001's web surface, text only): `readJsonBody`'s own 1 MiB cap (http.ts) is "not a file upload
-      // surface" by its own doc comment — a screenshot/voice/file capture from the browser needs a new
-      // binary-upload convention this row does not invent (flagged in the implementation report, not silently
-      // dropped). A free-text note is the common case and fits the existing convention untouched.
-      path: "/feed/capture",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { text?: string };
-        if (typeof b.text !== "string" || b.text.length === 0) {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "text is required" }));
-          return;
-        }
-        const content = Buffer.from(b.text, "utf8");
-        const contentHash = createHash("sha256").update(content).digest("hex");
-        const secretFlagged = findSecretLike(b.text) !== null;
-        const store = new WorkshopStore(hostDir);
-        try {
-          const item = captureItem(hostDir, store, { kind: "text", contentHash, source: "web-text", secretFlagged }, Date.now());
-          writeRawContent(hostDir, item.id, content);
-          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(item));
-        } finally {
-          store.close();
-        }
       },
     },
     {
@@ -604,7 +562,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let real;
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
-  let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined;
+  let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
   let secret = "", knowledge = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
@@ -641,7 +599,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
     const benchAt = { vaults: { factory: vault, workshop: workshopVault }, hostDir, configDir: real.configDir, repoPath: repo }, knowledgeOf = (store: string) => knowledgeAt(benchAt, store); // r35
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo),  team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -651,7 +609,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     secret = await loadOrCreateSecret(owner.factory.commands);
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
     atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes], () => knowledgeOf(f.store), atBench);
+    atFeed = feedRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r54
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
@@ -696,7 +655,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
@@ -714,7 +673,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     return 1;
   }
   void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
-  bench?.startTending(); // r34 T052: the keeper's daily look over the notebook, in the background
+  bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
   await stopped;
   bench?.close();

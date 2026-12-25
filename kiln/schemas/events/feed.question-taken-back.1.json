@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:feed.question-taken-back/1",
+ "additionalProperties": false,
+ "properties": {
+  "questionId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "step": {
+   "enum": [
+    "specify",
+    "plan",
+    "verify"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "questionId",
+  "step"
+ ],
+ "title": "feed.question-taken-back (version 1)",
+ "type": "object"
+}

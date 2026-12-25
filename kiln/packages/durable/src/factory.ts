@@ -36,7 +36,7 @@ import { runCorrection, type CorrectionCommand } from "./roadmap/corrections.ts"
 import { assembleBrief } from "./walk/full-brief.ts";
 import { assembleNeeds } from "./needs/assemble.ts";
 import { evidenceCostOfGateId, requestEvidence, type EvidenceCost, type EvidenceRequestResult } from "./gate/evidence.ts";
-import { attachFeedEvidence, type FeedEvidenceResult } from "./gate/feed-evidence.ts";
+import { feedAct, type FeedCommand } from "./feed.ts";
 import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
 import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
 import { handOver, type HandOverOutcome } from "./gate/hand-over.ts";
@@ -111,21 +111,6 @@ export interface WikiApi {
   proposeLearning(f: Factory, factoryVaultPath: string, workshopVaultPath: string, storeDir: string, model: string | null, learningId: string, by: string): Promise<JSON>;
 }
 
-/** r53 (data-model.md §6, research.md R1): the Feed's own ONE factory-needing-AND-workshop-needing
- * destination — sorting needs BOTH a `kiln.unit` (which `durable` itself can schedule) AND the workshop's
- * own store (which `durable` cannot import directly, checks/boundaries.json) — built from `packages/
- * workshop` in `cli`/`server`. Gate evidence needs only `durable`-internal logic (no workshop access to
- * ATTACH a fact — see `gate/feed-evidence.ts`), so it is a direct `Factory` method, no port. Every OTHER
- * destination (roadmap input, knowledge page via the existing `WikiApi`, step question, suggestion, not
- * now) is either workshop-direct (no factory needed, `kiln health`'s own offline precedent) or reuses an
- * existing port — no new port method for those either. */
-export interface FeedPort {
-  /** Sorts the single oldest item still `sorting-soon`, if any — a no-op (`{sorted: false}`) when the
-   * workshop's own queue is empty. Never a batch: one sort per call keeps a sorting unit's own generous
-   * timeout (research.md R1) from stacking up behind another. */
-  sortPending(f: Factory, model: string | null, workspace: string): Promise<JSON>;
-}
-
 export interface FactoryOptions {
   /** The store directory — one per factory. */
   store: string;
@@ -197,9 +182,6 @@ export interface FactoryOptions {
    * own functions, injected here — `durable` cannot import `knowledge` (checks/boundaries.json). `vaultPath`
    * defaults to `knowledge/src/paths.ts`'s own fixed, conventional path when omitted (tests pass a tmp dir). */
   wiki?: WikiApi;
-  /** r53: the Feed's own factory-needing port, implemented in `packages/cli` — `durable` cannot import
-   * `workshop` (checks/boundaries.json). Absent means `feedSortPending`/`feedGateEvidence` are refused. */
-  feed?: FeedPort;
   /** r34: private sessions (see `BenchPort`), implemented in `packages/bench`. Absent means `bench` is refused. */
   bench?: BenchPort;
   /** r43: makes this an explore space (see `SpacePort`). */
@@ -296,12 +278,8 @@ export interface Factory {
   wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
-  /** r53: the Feed's own two factory-needing destinations (see `FeedPort`); `null`/a refusal when no feed
-   * port was injected (a factory without one). */
-  feedSortPending(model: string | null, workspace: string): Promise<JSON | Refusal>;
-  /** Always available (pure `durable`-internal logic, `gate/feed-evidence.ts`) — unlike `feedSortPending`,
-   * never refused for lack of a port. */
-  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<CommandOutcome<FeedEvidenceResult>>;
+  /** r54: what the Feed asks of a factory, under the key of the choice (`feed.ts`). */
+  feedAct(key: Key, command: FeedCommand, by: string): Promise<JSON>;
   /** r34: starts, cancels or reports one private session, by identifier only. Refused when no bench port was injected. */
   readonly bench: BenchPort;
   serve(): Promise<Channel>;
@@ -369,8 +347,6 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     const right = mayWriteKnowledge(services.configDir, vault, by);
     return right.may ? null : { refused: "not-authorized", detail: sayRight(right) };
   };
-  const feedPort = opts.feed;
-  const noFeedPort = { refused: "invalid-move", detail: "no feed port is configured for this factory" } as const;
   const noBenchPort = async (): Promise<BenchRefusal> => ({ refused: "invalid-move", detail: "no bench port is configured for this factory" });
   const bench: BenchPort = opts.bench ?? { start: noBenchPort, cancel: noBenchPort, status: noBenchPort, about: noBenchPort };
   // r22: named so `serve()`'s channel handlers (built below, but only ever CALLED after this whole object
@@ -463,8 +439,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest) : Promise.resolve(noWikiPort);
     },
-    feedSortPending: (model, workspace) => (feedPort ? feedPort.sortPending(factory, model, workspace) : Promise.resolve(noFeedPort)),
-    feedGateEvidence: (gateId, key, itemId, by) => attachFeedEvidence(services, gateId, key, itemId, by),
+    feedAct: async (key, command, by) => (await feedAct(services, key, command, by)) as JSON,
     bench,
     commands,
     serve: async () => {
@@ -506,8 +481,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiWorkshopIngest: factory.wikiWorkshopIngest,
         wikiWorkshopLint: factory.wikiWorkshopLint,
         wikiWorkshopRevert: factory.wikiWorkshopRevert,
-        feedSortPending: factory.feedSortPending,
-        feedGateEvidence: factory.feedGateEvidence,
+        feedAct: factory.feedAct,
         bench,
         ...(opts.space ? { space: opts.space } : {}),
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),

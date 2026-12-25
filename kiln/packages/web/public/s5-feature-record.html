@@ -57,7 +57,7 @@
       <p class="page-header__subtext" id="s5-subtext"></p>
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
-      <button class="button button--primary" type="button">Feed KILN</button>
+      <button class="button button--primary" type="button" data-feed>Feed KILN</button>
       <div style="display:flex; gap: var(--space-2); align-items:center">
         <span id="s5-status"></span>
         <span class="chip" id="s5-run-chip"></span>
@@ -128,5 +128,6 @@
   document.getElementById("s5-judge-note").textContent = data.judgeNote;
 })();
 </script>
+<script src="feed-dialog.js"></script>
 </body>
 </html>

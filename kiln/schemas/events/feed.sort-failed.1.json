@@ -7,7 +7,21 @@
    "type": "string"
   },
   "reason": {
-   "minLength": 1,
+   "enum": [
+    "no-text",
+    "unreadable-answer",
+    "place-not-on-list",
+    "place-twice",
+    "no-place",
+    "no-such-gate",
+    "no-such-step",
+    "too-long",
+    "timeout",
+    "model-unavailable",
+    "egress-blocked",
+    "stopped",
+    "internal"
+   ],
    "type": "string"
   }
  },

@@ -63,7 +63,7 @@ test("a file, lines of the code and a page are kept; no file outside the reposit
 
 test("Note this: a Feed item is kept whole, and one that is not there is said to be missing", () => benchWeb(async (x) => {
   const store = new WorkshopStore(x.w.host), words = "The vacuum takes 50 minutes. ".repeat(40).trim(), item = captureItem(x.w.host, store, { kind: "text", contentHash: "h", source: "web-text", secretFlagged: false }, Date.now()); writeRawContent(x.w.host, item.id, Buffer.from(words)); store.close();
-  const { id } = await x.did("note add", { item: `feed:${item.id}` }), v = (await x.get(`/bench/note?id=${id}`)).body; assert.equal(v.text.trim(), words); assert.equal(v.from, `from feed ${item.id}`);
+  const { id } = await x.did("note add", { item: `feed:${item.id}` }), v = (await x.get(`/bench/note?id=${id}`)).body; assert.equal(v.text.trim(), words); assert.equal(v.from, `from your Feed, item ${item.id}`); assert.equal((await x.did("note add", { item: `feed:${item.id}` })).id, id, "asked twice, it is one note");
   for (const none of ["feed:nothing", "feed:../../x", "finding:none", "brief:none", "page:factory/none", "secret:x"]) assert.equal((await x.act("note add", { item: none })).status, 422, none);
 }));
 

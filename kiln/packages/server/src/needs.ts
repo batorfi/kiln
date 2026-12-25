@@ -42,7 +42,7 @@ function feedSuggestionsOf(hostDir: string | undefined): NeedsYouItem[] {
       if (!item) continue;
       items.push({
         section: "worth-knowing",
-        headline: proposal ? `From your feed: ${proposal.gist}` : `From your feed: a ${item.kind} item`,
+        headline: `From your feed: ${proposal?.gist ?? destination.detail.title ?? `a ${item.kind} item`} (kiln feed item --id ${item.id})`,
         blocks: null,
         stakes: 1,
         blockingOthers: false,

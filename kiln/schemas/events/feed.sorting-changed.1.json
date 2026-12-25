@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:feed.sorting-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "to": {
+   "enum": [
+    "local",
+    "elsewhere",
+    "off"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "to"
+ ],
+ "title": "feed.sorting-changed (version 1)",
+ "type": "object"
+}

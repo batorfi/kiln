@@ -147,7 +147,9 @@ export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at
     return result(x);
   }
   if (c.kind === "close") {
-    mayTend("close"); seen(x, c.seen); mustBeOpen(x, "closed");
+    // r54 (FR-024): one that a person made from their Feed and nobody else has touched, they can take back themselves
+    if (!(x.from === "feed" && same(by, x.by) && !x.others)) mayTend("close");
+    seen(x, c.seen); mustBeOpen(x, "closed");
     x.closed = { because: saidLine("the reason", c.because, MOST.because), by, at };
     x.state = "closed"; changed(x);
     await appendEvent(tx, { type: "bench.candidate-closed", ...event, data: { candidateId: x.id, by: who } });

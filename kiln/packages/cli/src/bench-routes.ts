@@ -96,7 +96,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
   /** What would be lost with the folder is named first. Null: it may go. */
   async function wouldBeLost(desk: Desk, s: Spike, a: Fields): Promise<object | null> { if (!isLive(s)) return null; await stopWork(desk, s.id); const { tooLarge } = await keepWork(s); return tooLarge.length > 0 && a.leave !== true ? { needs: "leave", tooLarge } : null; }
   const ingest: IngestAs = async (source, words, focus, by, tier, promotion) => (tier === "workshop" ? d.f.wikiWorkshopIngest(source, words, focus, by, promotion) : d.f.wikiIngest(source, words, focus, by, promotion)) as never;
-  const keep = (desk: Desk, n: Note): object => { noteCaptured(desk.workshopLog, n, desk.owner); return { id: n.id, ...(n.secretFlag ? { secret: n.secretFlag } : {}) }; };
+  const keep = (desk: Desk, n: Note): object => { if (n.source !== "fed") noteCaptured(desk.workshopLog, n, desk.owner); return { id: n.id, ...(n.secretFlag ? { secret: n.secretFlag } : {}) }; };
 
   /** What each act does. Its fields were checked before. */
   const DO: Record<ActName, (x: Asked, a: Fields) => Promise<unknown>> = {

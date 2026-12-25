@@ -6,7 +6,7 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import type { realWikiPort } from "../../src/wiki-port.ts";
 import type { Hooks } from "#durable/hooks.ts";
 import type { TurnInput, TurnResult } from "#durable/types.ts";
-import { CONCEPT_MAKER_ROLE_TEMPLATE, KEEPER_ROLE_TEMPLATE, NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE, WIKI_LINT_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { FEED_SORTER_ROLE_TEMPLATE, CONCEPT_MAKER_ROLE_TEMPLATE, KEEPER_ROLE_TEMPLATE, NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE, WIKI_LINT_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
 import type { WebOptions } from "#bench/web.ts";
 import type { BenchStore } from "#bench/store.ts";
@@ -31,7 +31,7 @@ export function makeWorld(): World & { remove(): void } {
     "kiln.config/tiers.yaml": "strongest: strongest\nstandard: standard\n",
     "kiln.config/providers/local.yaml": "id: local\nlocality: local\nkind: ollama\nendpoint: http://127.0.0.1:9\n",
     "kiln.config/models.yaml": `- id: ${MODEL}\n  provider: local\n  family: gemma\n  version: "1"\n  tier: strongest\n  capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 }\n`,
-    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE, "kiln.config/agents/notebook-keeper.md": NOTEBOOK_KEEPER_ROLE_TEMPLATE, "kiln.config/agents/concept-maker.md": CONCEPT_MAKER_ROLE_TEMPLATE, "kiln.config/agents/keeper.md": KEEPER_ROLE_TEMPLATE, "kiln.config/agents/wiki-lint.md": WIKI_LINT_ROLE_TEMPLATE,
+    "kiln.config/agents/researcher.md": RESEARCHER_ROLE_TEMPLATE, "kiln.config/agents/notebook-keeper.md": NOTEBOOK_KEEPER_ROLE_TEMPLATE, "kiln.config/agents/concept-maker.md": CONCEPT_MAKER_ROLE_TEMPLATE, "kiln.config/agents/feed-sorter.md": FEED_SORTER_ROLE_TEMPLATE, "kiln.config/agents/keeper.md": KEEPER_ROLE_TEMPLATE, "kiln.config/agents/wiki-lint.md": WIKI_LINT_ROLE_TEMPLATE,
     "kiln.config/factories/alpha.yaml": "name: alpha\nprofile: local-only\n",
   };
   repository(repo, files);

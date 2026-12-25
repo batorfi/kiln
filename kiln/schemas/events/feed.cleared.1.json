@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:feed.cleared/1",
+ "additionalProperties": false,
+ "properties": {
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "itemId"
+ ],
+ "title": "feed.cleared (version 1)",
+ "type": "object"
+}

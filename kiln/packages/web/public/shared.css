@@ -496,3 +496,14 @@ table.list-table { border-collapse: collapse; width: 100%; }
 table.list-table th, table.list-table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-default); font-size: 0.9rem; }
 table.list-table th { color: var(--color-text-muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
 table.list-table tbody tr:hover { background: var(--color-surface-sunken); }
+
+/* Feed KILN from any screen (r54, experience charter 0.8.0) */
+.feed-dialog { width: min(620px, calc(100vw - 2 * var(--space-4))); box-sizing: border-box; max-height: calc(100vh - 2 * var(--space-6)); overflow: auto; padding: var(--space-6); color: var(--color-text-primary); background: var(--color-surface-raised); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); font-family: var(--font-sans); }
+.feed-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.feed-dialog h2 { font-family: var(--font-display); font-size: 1.4rem; margin: 0 0 var(--space-4); }
+.feed-dialog__label { display: block; font-weight: 600; margin: 0 0 var(--space-1); }
+.feed-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); resize: vertical; }
+.feed-dialog__where { display: block; margin: var(--space-4) 0; font-weight: 600; } .feed-dialog__where span { display: block; font-weight: 400; color: var(--color-text-muted); margin: var(--space-1) 0 0 22px; overflow-wrap: anywhere; }
+.feed-dialog__row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0 0 var(--space-3); }
+.feed-dialog__trouble { color: var(--color-status-danger-fg); margin: 0 0 var(--space-3); } .feed-dialog__trouble:empty { display: none; }
+.feed-dialog :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import { uuid7 } from "#contracts/events/id.ts";
+import type { FEED_PLACES } from "#contracts/feed.ts";
 
 type DatabaseSync = ReturnType<typeof openGuardedSqlite>;
 
@@ -95,8 +96,10 @@ export interface HealthHeartbeat {
 // store (constitution Principle XI). Raw content lives on disk (`feed-raw-store.ts`), never in these tables. ──
 export type FeedKind = "text" | "link" | "screenshot" | "file" | "voice" | "ticket" | "folder";
 export type FeedItemState = "sorting-soon" | "waiting" | "could-not-be-sorted" | "withdrawn";
-export type FeedDestination = "roadmap-input" | "gate-evidence" | "knowledge-page" | "step-question" | "suggestion" | "not-now";
-export type FeedRoutingState = "active" | "taken-back" | "consumed" | "withdrawn";
+export type FeedDestination = (typeof FEED_PLACES)[number];
+/** r54: `sending` until it is there, so that KILN can carry it on after it was closed in between. `used`: at a decided gate, or read by a step. `failed`: nothing was created. */
+export type FeedRoutingState = "sending" | "active" | "taken-back" | "used" | "withdrawn" | "failed";
+export type FeedOrigin = { file: string; lines?: string; commit?: string; uncommitted?: boolean; repo?: string } | { page: string };
 
 export interface FeedItem {
   id: string;
@@ -108,19 +111,32 @@ export interface FeedItem {
   state: FeedItemState;
   sortFailReason: string | null;
   currentVersion: number;
+  /** r54: when the person chose *not now*. */
+  aside: number | null;
+  /** r54: when the person looked at what may be a secret, and said that it is none. */
+  clearedAt: number | null;
+  sortingBy: string | null;
+  sortingSince: number | null;
+  origin: FeedOrigin | null;
 }
+/** It may hold a secret, and nobody has said that it does not. */
+export const mayHoldSecret = (i: Pick<FeedItem, "secretFlagged" | "clearedAt">): boolean => i.secretFlagged && i.clearedAt === null;
 
 export interface CaptureItemInput {
   kind: FeedKind;
   contentHash: string;
   source: string;
   secretFlagged: boolean;
+  origin?: FeedOrigin;
 }
 
 export interface FeedProposalDestination {
   destination: FeedDestination;
   target: string | null;
   wording: string;
+  /** r54: of a candidate, as drafted. Either may be missing: the person writes it. */
+  name?: string | null;
+  sentence?: string | null;
 }
 
 export interface FeedProposal {
@@ -130,6 +146,8 @@ export interface FeedProposal {
   destinations: FeedProposalDestination[];
   sortedAt: number;
   model: string;
+  /** r54: where the model ran: on this machine, on the team's server or at a provider. Unknown before r54. */
+  locality: string | null;
 }
 
 export interface FeedRouting {
@@ -141,13 +159,27 @@ export interface FeedRouting {
   routedAt: number;
   state: FeedRoutingState;
   unroutedAt: number | null;
+  /** r54: the note, candidate or gate it led to. */
+  made: string | null;
+  /** r54: the note as it was made. */
+  digest: string | null;
+  /** r54: what is needed to carry it on: the factory, the words that were confirmed. */
+  detail: FeedDetail;
+  /** r54: the process that sends it now. */
+  sender: number | null;
 }
+export interface FeedDetail { store?: string; configDir?: string; feature?: string | null; title?: string; why?: string; name?: string; sentence?: string; assumptions?: string[] }
+/** Its item is dealt with. */
+export const STANDS: readonly FeedRoutingState[] = ["sending", "active", "used"];
 
-/** `routeItem` refused a second `"active"` routing of the same `(itemId, destination)` pair (FR-027). */
+/** One item can be put on several gates, and asked of several steps. */
+const PLACES_WITH_TARGET: readonly FeedDestination[] = ["gate-evidence", "step-question"];
+
+/** `beginRouting` refused a second `"active"` routing of the same `(itemId, destination)` pair (FR-027). */
 export class FeedRoutingAlreadyActive extends Error {
   override name = "FeedRoutingAlreadyActive";
   constructor(itemId: string, destination: FeedDestination) {
-    super(`item ${itemId} already has an active routing to ${destination} (FR-027: one at a time)`);
+    super(`item ${itemId} already has an active routing to ${destination}: nothing was done twice`);
   }
 }
 
@@ -270,12 +302,59 @@ CREATE TABLE IF NOT EXISTS feed_routing (
 );
 `;
 
+/** r54: what a database of r53 does not have yet. */
+const FEED_2: Record<string, Record<string, string>> = {
+  feed_item: { aside: "INTEGER", cleared_at: "INTEGER", sorting_by: "TEXT", sorting_since: "INTEGER", origin: "TEXT" },
+  feed_proposal: { locality: "TEXT" },
+  feed_routing: { made: "TEXT", digest: "TEXT", detail: "TEXT", sender: "INTEGER" },
+};
+const FEED_VERSION = 54;
+const PAUSE_MS = 15 * 60_000; // before a model that did not answer is asked again
+
 export class WorkshopStore {
   private readonly db: DatabaseSync;
   constructor(dir: string) {
     mkdirSync(dir, { recursive: true });
     this.db = openGuardedSqlite(join(dir, "workshop.sqlite"));
     this.db.exec(SCHEMA);
+    this.bringUp();
+  }
+  /** r54: once, and by one process: the tables and columns this version needs. Nothing that is there is lost: *not now*, which r53 kept like a place, becomes what the person decided about the item. */
+  private bringUp(): void {
+    const version = (): number => (this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+    if (version() >= FEED_VERSION) return;
+    this.alone(() => {
+      if (version() >= FEED_VERSION) return;
+      for (const [table, columns] of Object.entries(FEED_2)) {
+        const there = new Set((this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+        for (const [name, type] of Object.entries(columns)) if (!there.has(name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+      }
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS feed_setting (name TEXT PRIMARY KEY, value TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS feed_routing_item ON feed_routing (item_id);
+        UPDATE feed_item SET aside = (SELECT MAX(routed_at) FROM feed_routing r WHERE r.item_id = feed_item.id AND r.destination = 'not-now' AND r.state = 'active')
+          WHERE id IN (SELECT item_id FROM feed_routing WHERE destination = 'not-now' AND state = 'active');
+        DELETE FROM feed_routing WHERE destination = 'not-now';
+        UPDATE feed_routing SET state = 'used' WHERE state = 'consumed';
+        PRAGMA user_version = ${FEED_VERSION};`);
+    });
+  }
+  private inside = false;
+  /** r54: while this runs, no other process changes the store: what is looked at first is still so when it is written. What `run` does must be short, and it cannot wait for anything. */
+  alone<T>(run: () => T): T {
+    if (this.inside) return run();
+    this.db.exec("BEGIN IMMEDIATE");
+    this.inside = true;
+    try {
+      const out = run();
+      this.db.exec("COMMIT");
+      return out;
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    } finally {
+      this.inside = false;
+    }
   }
   close(): void {
     this.db.close();
@@ -472,6 +551,7 @@ export class WorkshopStore {
     return {
       id: r.id, kind: r.kind as FeedKind, contentHash: r.content_hash, source: r.source, capturedAt: r.captured_at,
       secretFlagged: r.secret_flagged === 1, state: r.state as FeedItemState, sortFailReason: r.sort_fail_reason, currentVersion: r.current_version,
+      aside: r.aside, clearedAt: r.cleared_at, sortingBy: r.sorting_by, sortingSince: r.sorting_since, origin: r.origin ? (JSON.parse(r.origin) as FeedOrigin) : null,
     };
   }
 
@@ -481,8 +561,8 @@ export class WorkshopStore {
    * wrapper already uses to tell a fresh occurrence apart from a repeat. */
   captureItem(input: CaptureItemInput, now: number): FeedItem {
     this.db.prepare(
-      "INSERT INTO feed_item (id, kind, content_hash, source, captured_at, secret_flagged, state, sort_fail_reason, current_version) VALUES ('', ?, ?, ?, ?, ?, 'sorting-soon', NULL, 1)",
-    ).run(input.kind, input.contentHash, input.source, now, input.secretFlagged ? 1 : 0);
+      "INSERT INTO feed_item (id, kind, content_hash, source, captured_at, secret_flagged, state, sort_fail_reason, current_version, origin) VALUES ('', ?, ?, ?, ?, ?, 'sorting-soon', NULL, 1, ?)",
+    ).run(input.kind, input.contentHash, input.source, now, input.secretFlagged ? 1 : 0, input.origin ? JSON.stringify(input.origin) : null);
     const seq = this.db.prepare("SELECT last_insert_rowid() AS seq").get() as { seq: number };
     const id = uuid7(now, seq.seq);
     this.db.prepare("UPDATE feed_item SET id = ? WHERE seq = ?").run(id, seq.seq);
@@ -494,6 +574,10 @@ export class WorkshopStore {
     return r ? this.rowToItem(r) : null;
   }
 
+  /** How often, and which ways, it was fed again after the first time. */
+  fedAgain(itemId: string): { source: string; at: number }[] {
+    return this.db.prepare("SELECT source, captured_at AS at FROM feed_capture WHERE item_id = ? ORDER BY captured_at").all(itemId) as { source: string; at: number }[];
+  }
   recordCapture(itemId: string, source: string, now: number): void {
     this.db.prepare("INSERT INTO feed_capture (item_id, captured_at, source) VALUES (?, ?, ?)").run(itemId, now, source);
   }
@@ -520,66 +604,117 @@ export class WorkshopStore {
     return rows.map((r) => this.rowToItem(r));
   }
 
+  /** r54: those with a draft that stand nowhere yet and were not put aside. */
+  countWaiting(): number {
+    return (this.db.prepare(`SELECT COUNT(*) AS n FROM feed_item i WHERE state = 'waiting' AND aside IS NULL AND EXISTS (SELECT 1 FROM feed_proposal p WHERE p.item_id = i.id)
+      AND NOT EXISTS (SELECT 1 FROM feed_routing r WHERE r.item_id = i.id AND r.state IN ('sending', 'active', 'used'))`).get() as { n: number }).n;
+  }
+
   /** FR-012: a `feed_proposal` row is written only for a checked, trustworthy draft — the sorting step
    * (`feed-sort.ts`) never calls this for an output that failed its own closed-list/target-existence check;
    * it calls `rejectProposal` instead. One row per item — a re-sort replaces it (`INSERT OR REPLACE`). */
-  writeProposal(itemId: string, gist: string, findings: unknown, destinations: FeedProposalDestination[], model: string, now: number): FeedProposal {
-    this.db.prepare(
-      "INSERT OR REPLACE INTO feed_proposal (item_id, gist, findings, destinations, sorted_at, model) VALUES (?, ?, ?, ?, ?, ?)",
-    ).run(itemId, gist, JSON.stringify(findings), JSON.stringify(destinations), now, model);
-    this.db.prepare("UPDATE feed_item SET state = 'waiting', sort_fail_reason = NULL WHERE id = ?").run(itemId);
-    return { itemId, gist, findings, destinations, sortedAt: now, model };
+  writeProposal(itemId: string, gist: string, findings: unknown, destinations: FeedProposalDestination[], model: string, now: number, locality: string | null = null): FeedProposal {
+    return this.alone(() => {
+      this.db.prepare(
+        "INSERT OR REPLACE INTO feed_proposal (item_id, gist, findings, destinations, sorted_at, model, locality) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).run(itemId, gist, JSON.stringify(findings), JSON.stringify(destinations), now, model, locality);
+      this.db.prepare("UPDATE feed_item SET state = 'waiting', sort_fail_reason = NULL, sorting_by = NULL, sorting_since = NULL WHERE id = ?").run(itemId);
+      return { itemId, gist, findings, destinations, sortedAt: now, model, locality };
+    });
   }
 
   /** FR-014: sorting failed, or its own output was rejected (FR-012) — the item is kept and marked, never
    * silently dropped, and remains routable by hand (a person may still choose a destination without a draft). */
   rejectProposal(itemId: string, reason: string): void {
-    this.db.prepare("UPDATE feed_item SET state = 'could-not-be-sorted', sort_fail_reason = ? WHERE id = ?").run(reason, itemId);
+    this.db.prepare("UPDATE feed_item SET state = 'could-not-be-sorted', sort_fail_reason = ?, sorting_by = NULL, sorting_since = NULL WHERE id = ?").run(reason, itemId);
+  }
+
+  // ── r54 (research.md R2, R3): whose turn it is to be sorted, and who sorts it ──
+  /** The item that waits longest for its first draft, or was asked for again. Not one that is dealt with, that a model did not answer for a moment ago, or that may hold a secret when `secrets` is false. */
+  nextToSort(now: number, secrets: boolean): FeedItem | null {
+    const r = this.db.prepare(`SELECT * FROM feed_item i WHERE state = 'sorting-soon' AND aside IS NULL AND sorting_by IS NULL AND (sort_fail_reason IS NULL OR sorting_since IS NULL OR sorting_since < ?)
+      ${secrets ? "" : "AND (secret_flagged = 0 OR cleared_at IS NOT NULL)"} AND NOT EXISTS (SELECT 1 FROM feed_routing r WHERE r.item_id = i.id AND r.state IN ('sending', 'active', 'used')) ORDER BY captured_at, seq LIMIT 1`).get(now - PAUSE_MS) as FeedItemRow | undefined;
+    return r ? this.rowToItem(r) : null;
+  }
+  /** Those that some owner sorts now, or did when it ended. */
+  beingSorted(): FeedItem[] { return (this.db.prepare("SELECT * FROM feed_item WHERE sorting_by IS NOT NULL").all() as FeedItemRow[]).map((r) => this.rowToItem(r)); }
+  /** True for one of all who ask at the same time, and again for the same one. */
+  claimSorting(itemId: string, by: string, now: number): boolean {
+    return this.db.prepare("UPDATE feed_item SET sorting_by = ?, sorting_since = ? WHERE id = ? AND (sorting_by IS NULL OR sorting_by = ?)").run(by, now, itemId, by).changes === 1;
+  }
+  /** Its owner is still at it. False when the claim has ended or is another's. */
+  renewSorting(itemId: string, by: string, now: number): boolean { return this.db.prepare("UPDATE feed_item SET sorting_since = ? WHERE id = ? AND sorting_by = ?").run(now, itemId, by).changes === 1; }
+  /** The model did not answer a moment ago: the others would find the same. Ends early when a person asks for that item again. */
+  sortingPaused(now: number): boolean { return this.db.prepare("SELECT 1 FROM feed_item WHERE sort_fail_reason = 'model-unavailable' AND state = 'sorting-soon' AND sorting_since >= ?").get(now - PAUSE_MS) !== undefined; }
+  /** The claim ends without a draft. With a reason, it is tried again after a while. */
+  releaseSorting(itemId: string, by: string, reason: string | null, now: number): void {
+    this.db.prepare("UPDATE feed_item SET sorting_by = NULL, sorting_since = ?, sort_fail_reason = ? WHERE id = ? AND sorting_by = ?").run(reason ? now : null, reason, itemId, by);
+  }
+  /** FR-003: a person asks for a draft, for the first time or again. The one there is stays until another is written. */
+  askToSort(itemId: string): void { this.db.prepare("UPDATE feed_item SET state = 'sorting-soon', sort_fail_reason = NULL, sorting_since = CASE WHEN sorting_by IS NULL THEN NULL ELSE sorting_since END WHERE id = ?").run(itemId); }
+  putAside(itemId: string, now: number | null): boolean { return this.db.prepare(`UPDATE feed_item SET aside = ? WHERE id = ? AND aside IS ${now === null ? "NOT NULL" : "NULL"}`).run(now, itemId).changes === 1; }
+  clearSecret(itemId: string, now: number): boolean { return this.db.prepare("UPDATE feed_item SET cleared_at = ? WHERE id = ? AND secret_flagged = 1 AND cleared_at IS NULL").run(now, itemId).changes === 1; }
+
+  feedSetting(name: "sorting" | "folder"): { value: string; by: string; at: number } | null {
+    return (this.db.prepare("SELECT value, changed_by AS by, changed_at AS at FROM feed_setting WHERE name = ?").get(name) as { value: string; by: string; at: number } | undefined) ?? null;
+  }
+  setFeedSetting(name: "sorting" | "folder", value: string, by: string, now: number): void {
+    this.db.prepare("INSERT INTO feed_setting (name, value, changed_by, changed_at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value, changed_by = excluded.changed_by, changed_at = excluded.changed_at").run(name, value, by, now);
   }
 
   getProposal(itemId: string): FeedProposal | null {
     const r = this.db.prepare("SELECT * FROM feed_proposal WHERE item_id = ?").get(itemId) as FeedProposalRow | undefined;
-    return r ? { itemId: r.item_id, gist: r.gist, findings: JSON.parse(r.findings), destinations: JSON.parse(r.destinations), sortedAt: r.sorted_at, model: r.model } : null;
+    return r ? { itemId: r.item_id, gist: r.gist, findings: JSON.parse(r.findings), destinations: JSON.parse(r.destinations), sortedAt: r.sorted_at, model: r.model, locality: r.locality } : null;
   }
 
   private rowToRouting(r: FeedRoutingRow): FeedRouting {
     return {
       id: r.id, itemId: r.item_id, destination: r.destination as FeedDestination, target: r.target, routedBy: r.routed_by,
       routedAt: r.routed_at, state: r.state as FeedRoutingState, unroutedAt: r.unrouted_at,
+      made: r.made, digest: r.digest, detail: r.detail ? (JSON.parse(r.detail) as FeedDetail) : {}, sender: r.sender,
     };
   }
 
-  /** FR-027: refuses a second `"active"` routing for the same `(itemId, destination)` pair — throws
-   * `FeedRoutingAlreadyActive` rather than silently creating a duplicate or overwriting the existing one. */
-  routeItem(itemId: string, destination: FeedDestination, target: string | null, routedBy: string, now: number): FeedRouting {
-    const active = this.db.prepare("SELECT 1 FROM feed_routing WHERE item_id = ? AND destination = ? AND state = 'active'").get(itemId, destination);
-    if (active) throw new FeedRoutingAlreadyActive(itemId, destination);
-    this.db.prepare(
-      "INSERT INTO feed_routing (id, item_id, destination, target, routed_by, routed_at, state, unrouted_at) VALUES ('', ?, ?, ?, ?, ?, 'active', NULL)",
-    ).run(itemId, destination, target, routedBy, now);
-    const seq = this.db.prepare("SELECT last_insert_rowid() AS seq").get() as { seq: number };
-    const id = uuid7(now, seq.seq);
-    this.db.prepare("UPDATE feed_routing SET id = ? WHERE seq = ?").run(id, seq.seq);
-    return this.rowToRouting(this.db.prepare("SELECT * FROM feed_routing WHERE id = ?").get(id) as FeedRoutingRow);
+  /** r54 (research.md R5): a choice is saved before it is carried out, as `sending`. FR-027: refuses while the same place has the item already or is being sent it, also from another window. */
+  beginRouting(itemId: string, destination: FeedDestination, target: string | null, routedBy: string, now: number, more: { detail?: FeedDetail; sender?: number } = {}): FeedRouting {
+    return this.alone(() => {
+      const there = this.db.prepare("SELECT 1 FROM feed_routing WHERE item_id = ? AND destination = ? AND state IN ('sending', 'active') AND (? = 0 OR target IS ?)").get(itemId, destination, PLACES_WITH_TARGET.includes(destination) ? 1 : 0, target);
+      if (there) throw new FeedRoutingAlreadyActive(itemId, destination);
+      this.db.prepare(
+        "INSERT INTO feed_routing (id, item_id, destination, target, routed_by, routed_at, state, unrouted_at, detail, sender) VALUES ('', ?, ?, ?, ?, ?, 'sending', NULL, ?, ?)",
+      ).run(itemId, destination, target, routedBy, now, JSON.stringify(more.detail ?? {}), more.sender ?? null);
+      const seq = this.db.prepare("SELECT last_insert_rowid() AS seq").get() as { seq: number };
+      const id = uuid7(now, seq.seq);
+      this.db.prepare("UPDATE feed_routing SET id = ? WHERE seq = ?").run(id, seq.seq);
+      return this.getRouting(id)!;
+    });
   }
-
-  /** FR-032: a person's own take-back of a reversible, still-`"active"` routing. */
-  unrouteItem(routingId: string, now: number): FeedRouting | null {
-    this.db.prepare("UPDATE feed_routing SET state = 'taken-back', unrouted_at = ? WHERE id = ? AND state = 'active'").run(now, routingId);
-    const r = this.db.prepare("SELECT * FROM feed_routing WHERE id = ?").get(routingId) as FeedRoutingRow | undefined;
-    return r ? this.rowToRouting(r) : null;
+  /** It is there. True for the one that says so first. */
+  finishRouting(routingId: string, made: string | null = null, digest: string | null = null): boolean {
+    return this.db.prepare("UPDATE feed_routing SET state = 'active', made = ?, digest = ?, sender = NULL WHERE id = ? AND state = 'sending'").run(made, digest, routingId).changes === 1;
   }
+  /** Nothing was created, and why. */
+  failRouting(routingId: string, why: string, now: number): boolean {
+    const r = this.getRouting(routingId);
+    return r !== null && this.db.prepare("UPDATE feed_routing SET state = 'failed', unrouted_at = ?, sender = NULL, detail = ? WHERE id = ? AND state = 'sending'").run(now, JSON.stringify({ ...r.detail, why }), routingId).changes === 1;
+  }
+  /** Another process carries on what one that is gone began. */
+  takeOver(routingId: string, from: number | null, sender: number): boolean { return this.db.prepare("UPDATE feed_routing SET sender = ? WHERE id = ? AND state = 'sending' AND sender IS ?").run(sender, routingId, from).changes === 1; }
+  /** Those that are on their way, or stand and may have been used since. */
+  openRoutings(): FeedRouting[] { return (this.db.prepare("SELECT * FROM feed_routing WHERE state IN ('sending', 'active') ORDER BY seq").all() as FeedRoutingRow[]).map((r) => this.rowToRouting(r)); }
 
-  /** FR-033: the routing's own target disappeared before being consumed — a system act, not a person's own
+  /** FR-032: a person's own take-back of a reversible, still-`"active"` routing. Null when it does not stand there. */
+  unrouteItem(routingId: string, now: number, why?: string): FeedRouting | null {
+    const r = why === undefined ? null : this.getRouting(routingId);
+    if (r) this.db.prepare("UPDATE feed_routing SET detail = ? WHERE id = ? AND state = 'active'").run(JSON.stringify({ ...r.detail, why: why! }), routingId);
+    return this.endRouting(routingId, "taken-back", now);
+  }
+  /** FR-033: the routing's own target disappeared before being used — a system act, not a person's own
    * take-back; kept as its own `"withdrawn"` state so the two are never confused in the trail (data-model.md §3). */
-  withdrawRouting(routingId: string, now: number): FeedRouting | null {
-    this.db.prepare("UPDATE feed_routing SET state = 'withdrawn', unrouted_at = ? WHERE id = ? AND state = 'active'").run(now, routingId);
-    const r = this.db.prepare("SELECT * FROM feed_routing WHERE id = ?").get(routingId) as FeedRoutingRow | undefined;
-    return r ? this.rowToRouting(r) : null;
-  }
-
-  markConsumed(routingId: string): void {
-    this.db.prepare("UPDATE feed_routing SET state = 'consumed' WHERE id = ? AND state = 'active'").run(routingId);
+  withdrawRouting(routingId: string, now: number): FeedRouting | null { return this.endRouting(routingId, "withdrawn", now); }
+  markUsed(routingId: string, now: number): FeedRouting | null { return this.endRouting(routingId, "used", now); }
+  private endRouting(routingId: string, state: FeedRoutingState, now: number): FeedRouting | null {
+    return this.db.prepare("UPDATE feed_routing SET state = ?, unrouted_at = ? WHERE id = ? AND state = 'active'").run(state, now, routingId).changes === 1 ? this.getRouting(routingId) : null;
   }
 
   getRouting(routingId: string): FeedRouting | null {
@@ -589,7 +724,7 @@ export class WorkshopStore {
 
   /** The trail (FR-031): every destination a given item was ever routed to, newest first. */
   listRoutings(itemId: string): FeedRouting[] {
-    const rows = this.db.prepare("SELECT * FROM feed_routing WHERE item_id = ? ORDER BY routed_at DESC").all(itemId) as FeedRoutingRow[];
+    const rows = this.db.prepare("SELECT * FROM feed_routing WHERE item_id = ? ORDER BY routed_at DESC, seq DESC").all(itemId) as FeedRoutingRow[];
     return rows.map((r) => this.rowToRouting(r));
   }
 
@@ -611,9 +746,10 @@ interface HealthBaselineRow { domain: string; condition_key: string; sample_coun
 interface FeedItemRow {
   seq: number; id: string; kind: string; content_hash: string; source: string; captured_at: number;
   secret_flagged: number; state: string; sort_fail_reason: string | null; current_version: number;
+  aside: number | null; cleared_at: number | null; sorting_by: string | null; sorting_since: number | null; origin: string | null;
 }
-interface FeedProposalRow { item_id: string; gist: string; findings: string; destinations: string; sorted_at: number; model: string }
+interface FeedProposalRow { item_id: string; gist: string; findings: string; destinations: string; sorted_at: number; model: string; locality: string | null }
 interface FeedRoutingRow {
   seq: number; id: string; item_id: string; destination: string; target: string | null; routed_by: string;
-  routed_at: number; state: string; unrouted_at: number | null;
+  routed_at: number; state: string; unrouted_at: number | null; made: string | null; digest: string | null; detail: string | null; sender: number | null;
 }

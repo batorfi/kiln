@@ -1,5 +1,6 @@
 // The owner's channel protocol (contracts/owner-channel.md): newline-delimited JSON, one request per line, replies matched by id. Domain refusals are RESULTS (`ok: true`), exactly the contract's
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
+import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
@@ -77,10 +78,8 @@ export type ChannelRequest =
   // r24 T044 (contracts/drift-and-learnings.md §Learnings.4): always factory → workshop, so no `vault` field.
   | { id: number; op: "wiki.maturity"; page: string; to: string; checkedAgainst?: string; by: string; vault?: "factory" | "workshop" }
   | { id: number; op: "wiki.propose-learning"; learningId: string; by: string }
-  // r53 (data-model.md §6, research.md R1/R3): the Feed's own two factory-needing ops — every other
-  // destination is workshop-direct (no channel op) or reuses `wiki.ingest` as-is.
-  | { id: number; op: "feed.sort-pending"; model?: string; workspace: string }
-  | { id: number; op: "feed.gate-evidence"; gateId: string; key: Key; itemId: string; by: string }
+  // r54: one act of the Feed, under the key of the choice. An item's text travels here only when a person sent it to a gate or a step.
+  | { id: number; op: "feed.act"; key: Key; command: FeedCommand; by: string }
   // r34 (research.md R2): private sessions, by identifier ONLY — a question or an answer never travels here.
   | { id: number; op: "bench.start" | "bench.cancel" | "bench.status"; sessionId: string }
   | { id: number; op: "bench.about" }
@@ -102,7 +101,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.sort-pending", "feed.gate-evidence"];
+const OPS = ["space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;
