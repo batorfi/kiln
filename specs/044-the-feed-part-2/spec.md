@@ -22,6 +22,8 @@ Looked up in the code on 2026-12-25.
 - **Taking back evidence for a gate** changes the list of the item, and the evidence stays at the gate.
 - ***Not now* is recorded as a destination**, although it should create nothing.
 - An item that may hold a secret should be sorted on this machine only. The sorting does not look at that mark.
+- **The sorting would write the whole item into the factory's record**, which others can read. It would also use the strongest model, in the cloud, since its role has no model assigned.
+- **Evidence from the Feed does not show at the gate.** The page never mentions it.
 
 **Not there at all**: *keep as a note* and *feature candidate* as destinations, sharing, a watched folder, and feeding from an editor.
 
@@ -121,7 +123,7 @@ A colleague asked about export formats. The engineer opens a fed article, choose
 
 **Why this priority**: It needs a team, and the Feed is complete without one.
 
-**Independent Test**: With two workshops and one team space, share items of several kinds. Compare the team's roadmap, knowledge, rules and claims before and after. Search the team space for a phrase that stands in items that were not shared.
+**Independent Test**: With two workshops and one team space, share texts, links and excerpts, and try a picture. Compare the team's roadmap, knowledge, rules and claims before and after. Search the team space for a phrase that stands in items that were not shared.
 
 **Acceptance Scenarios**:
 
@@ -164,6 +166,7 @@ A colleague asked about export formats. The engineer opens a fed article, choose
 - **FR-009**: *Not now* MUST create nothing.
 - **FR-010**: Everything that came from an item MUST show *from your feed* and lead to the original, and the original MUST list where it went.
 - **FR-011**: Text from items MUST be shown as text and never run in the page.
+- **FR-012**: Evidence from the Feed MUST be shown at its gate with its text, who put it there, and that no judge has seen it. Before a person sends an item to a gate or a step, KILN MUST say that others will read it.
 
 **Note and candidate**
 
@@ -180,6 +183,7 @@ A colleague asked about export formats. The engineer opens a fed article, choose
 - **FR-031**: It MUST show exactly what leaves before it leaves, and MUST follow the team's rules on secrets and restricted material.
 - **FR-032**: A shared item MUST be signed by its member and MUST change no roadmap, knowledge, claim or rule of the team.
 - **FR-033**: KILN MUST say before sharing that it cannot be taken back completely, as the history of the team space keeps it.
+- **FR-034**: Only text MUST be shared in this row. For a picture or another file KILN MUST say that it cannot be.
 
 **From the editor (FEED-7)**
 
@@ -195,7 +199,7 @@ A colleague asked about export formats. The engineer opens a fed article, choose
 
 **What is recorded, and limits of this row**
 
-- **FR-060**: Every capture, sorting, choice, taking back, sharing and change of the folder MUST be an event that names who acted. Events MUST carry no text of an item. *(Today `feed.sorted` carries the drafted sentence.)*
+- **FR-060**: Every capture, sorting, choice, taking back, sharing and change of the folder MUST be an event that names who acted. Events MUST carry no text of an item, and a factory's record MUST hold it only when the person sent the item to a gate or a step there. *(Today `feed.sorted` carries the drafted sentence.)*
 - **FR-061**: This row MUST NOT build feeding from a phone (r37), an editor plugin or KILN's tasks for Zed (r44), reading text out of pictures or speech, connections to trackers, or a browser extension.
 
 ### Key Entities
