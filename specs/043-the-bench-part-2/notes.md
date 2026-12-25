@@ -181,3 +181,9 @@ The same small shop, question and task for both: 100,000 orders exported with a 
 - **`O(1)` was marked as not measured** in the report. Repaired: it is no figure.
 - **Left**: the draft can repeat one of the person's measurements under another name. Two different things may have the same value, so KILN does not take one away.
 - One task on one small repository says little about how good either model is. No candidate was made from these spikes: that part was walked with a played model only (`bench-walk.test.ts`).
+
+### T054: tests at the end
+
+**Whole suite**, at `46a79e4`: 2,653 tests, 13 failures, the same ones as in the baseline. After it only documents changed. The run before it had one more, the Merge gate story in `walk/full-brief`: run alone twice, it failed once and passed once, as it was known to.
+
+**Slow files with the installed local model**, one after another: 47 tests, 1 failure, `walk/real-worker-walk`. The reviewer called `list_files`, a tool it does not have. On `main` (`b1f2711`) the same walk fails too, at an earlier gate: the model needed more than its 180 seconds.
