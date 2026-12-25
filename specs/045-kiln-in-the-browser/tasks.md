@@ -52,20 +52,20 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 **Independent test**: quickstart 3 and 4.
 
-- [ ] T018 [P] [US2] Tests, then `packages/cli/src/gate-service.ts`: one gate with its ten parts as fields for reading, allowed targets, settings of the Roadmap gate; every move as the terminal makes it; a brief that changed (FR-021 to FR-023).
-- [ ] T019 [P] [US2] Tests, then reading a feature from the record on demand: gates, deciders, steps, models, cost, what left; archived; archive gone; factory not running (R5, R6, FR-025).
-- [ ] T020 [P] [US2] Tests, then the table `visit` in `packages/workshop/src/store.ts` and the account of *Coming back*: since when, recovered, decided under a delegation, nothing decided (FR-026).
-- [ ] T021 [US2] The overview `/`: factories, today, being away, *Notify me about* (design 1).
-- [ ] T022 [US2] *Needs you*, from all factories, the workshop and the team, each item leading to its page; a factory that does not answer is named and not left out silently (design 2, FR-020; depends on T018).
-- [ ] T023 [US2] The gate brief (design 2b): ten parts, moves only with the whole brief, reject with a target, more evidence and opinion with model and cost named first and no path asked, delegation, hand over (depends on T018, T015).
-- [ ] T024 [US2] The Roadmap gate (design 2c) with its settings and what they change (depends on T023).
-- [ ] T025 [US2] *Now* (design 2d): the running step, a risky call by its digest, steering, delegation, *Send back* (FR-024, FR-027; depends on T018).
-- [ ] T026 [US2] *Records* and the feature's page (design 2e and r57), search, older ones on demand, whether the record is whole (depends on T019).
-- [ ] T027 [US2] *Coming back* (r57; depends on T020).
-- [ ] T028 [US2] The old `index.html` goes. What stood on it and has no page yet is named in `notes.md` and keeps a page until its part (depends on T021 to T027).
-- [ ] T029 [US2] Terminal and browser make every move, and leave the same events and files (SC-004). Ten gates and a restart (SC-003).
-- [ ] T030 [US2] Lists with 1,000 features and 100,000 events (SC-010).
-- [ ] T031 [US2] Security review, suite, documents, pull request 2.
+- [x] T018 [P] [US2] Tests, then `packages/cli/src/gate-service.ts`: one gate with its ten parts as fields for reading, allowed targets, settings of the Roadmap gate; every move as the terminal makes it; a brief that changed (FR-021 to FR-023).
+- [x] T019 [P] [US2] Tests, then reading a feature from the record on demand: gates, deciders, steps, models, cost, what left; archived; archive gone; factory not running (R5, R6, FR-025).
+- [x] T020 [P] [US2] Tests, then the table `visit` in `packages/workshop/src/store.ts` and the account of *Coming back*: since when, recovered, decided under a delegation, nothing decided (FR-026).
+- [x] T021 [US2] The overview `/`: factories, today, being away, *Notify me about* (design 1).
+- [x] T022 [US2] *Needs you*, from all factories, the workshop and the team, each item leading to its page; a factory that does not answer is named and not left out silently (design 2, FR-020; depends on T018).
+- [x] T023 [US2] The gate brief (design 2b): ten parts, moves only with the whole brief, reject with a target, more evidence and opinion with model and cost named first and no path asked, delegation, hand over (depends on T018, T015).
+- [x] T024 [US2] The Roadmap gate (design 2c) with its settings and what they change (depends on T023).
+- [x] T025 [US2] *Now* (design 2d): the running step, a risky call by its digest, steering, delegation, *Send back* (FR-024, FR-027; depends on T018).
+- [x] T026 [US2] *Records* and the feature's page (design 2e and r57), search, older ones on demand, whether the record is whole (depends on T019).
+- [x] T027 [US2] *Coming back* (r57; depends on T020).
+- [x] T028 [US2] The old `index.html` goes. What stood on it and has no page yet is named in `notes.md` and keeps a page until its part (depends on T021 to T027).
+- [x] T029 [US2] Terminal and browser make every move, and leave the same events and files (SC-004). Ten gates and a restart (SC-003).
+- [x] T030 [US2] Lists with 1,000 features and 100,000 events (SC-010).
+- [x] T031 [US2] Security review, suite, documents, pull request 2.
 
 **Checkpoint**: quickstart 3 and 4. A person merges.
 

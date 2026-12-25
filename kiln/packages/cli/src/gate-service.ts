@@ -17,6 +17,7 @@ import { gateName, inWords, placeWord, whoIs } from "#server/in-words.ts";
 import { featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
 import type { IncomingMessage, Route, ServerResponse } from "#server/http.ts";
 import { BodyTooLarge, readJsonBody } from "#server/http.ts";
+import { inPlain } from "#bench/spike/command.ts";
 import { digestOf } from "./bench-views.ts";
 import { json } from "./concept-routes.ts";
 import { Fault, twice } from "./confirm.ts";
@@ -42,6 +43,12 @@ function refusedAs(r: Refusal): Fault {
   }
 }
 const did = <T extends { status: string }>(r: T | Refusal): T => { if (r.status === "refused") throw refusedAs(r as Refusal); return r as T; };
+
+/** What a step wants to do, as a page shows it: nothing in it can hide or change how the rest is read. */
+function saidOf(call: { name: string; arguments: Record<string, unknown> }): { shown: string; says: { name: string; text: string }[]; hidden: number } {
+  let hidden = 0; const plain = (s: string): string => { const x = inPlain(s); hidden += x.hidden; return x.text; };
+  return { shown: plain(call.name), says: Object.entries(call.arguments).map(([name, v]) => ({ name: plain(name), text: plain(typeof v === "string" ? v : JSON.stringify(v, null, 2) ?? "") })), hidden };
+}
 
 export class GateService {
   private readonly d: GateServiceDeps;
@@ -112,7 +119,7 @@ export class GateService {
       return {
         feature: l.feature, name: k.name, state: l.outcome, now: l.now, rail, gate: gate ? { gateId: gate.gateId, name: gate.name, since: gate.opened, round: gate.round } : null, next: rail.slice(rail.findIndex((x) => x.state === "now") + 1).filter((x) => x.state !== "out").slice(0, 3).map((x) => x.name),
         step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? this.modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
-        command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, says: Object.entries(waiting.arguments).map(([name, v]) => ({ name, text: typeof v === "string" ? v : JSON.stringify(v, null, 2) })), digest: digestOf(waiting) } : null,
+        command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, ...saidOf(waiting), digest: digestOf(waiting) } : null,
         stopped: l.outcome === "stopped" ? { what: rec.steps.findLast((s) => s.state === "failed")?.what ?? null, why: rec.steps.findLast((s) => s.state === "failed")?.reason ?? null } : null,
         handOver: await this.handOver(l.feature, k), soFar: { steps: rec.steps.filter((s) => s.state === "done").length, gates: rec.gates.filter((g) => g.state === "decided").length, usd: rec.usd, left: rec.requests.filter((q) => q.left).length },
         sendBack: w && l.outcome !== "stopped" ? earlierThan(k.flow, w.cursor, pinsOf(w.pinned)).map((x) => ({ value: x as string, name: gateName(x, k.flow) })) : [],
