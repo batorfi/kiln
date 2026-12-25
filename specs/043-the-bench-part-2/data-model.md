@@ -86,3 +86,7 @@ That the first group stays free of content is tested with a planted phrase (SC-0
 ## Team repository
 
 Signed by their author: `bench/claims/<id>.json` (words, since, ended), `bench/shared/<id>.md` with its labels and version, `bench/spikes/<id>.json` (question, base, branch, commit, chosen runs, for whom).
+
+## When a time box ended
+
+`spike_up` in the private store: `spikeId`, `at`. Written when the clock finds that the time of a spike is up, and again if it is up once more after an extension. *Needs you* orders by it.

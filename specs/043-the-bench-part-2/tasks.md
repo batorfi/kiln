@@ -90,12 +90,12 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 7: User Story 5 — Work at the bench in the browser (P2)
 
-- [ ] T038 [P] [US5] `packages/cli/tests/bench-routes.test.ts`: every route and act, the digests, somebody else's bench, markup in notes and outputs (FR-060, FR-061, FR-063).
-- [ ] T039 [US5] `packages/cli/src/bench-routes.ts` over `bench-service.ts`.
-- [ ] T040 [US5] `packages/web/public/s17-bench.{html,js,css}`: notes and research, spikes, candidates; `data/s17-bench.js` goes. As designed.
-- [ ] T041 [US5] A waiting command and an ended time box in *Needs you*, read from the private store and only for their owner.
-- [ ] T042 [US5] *Note this* on gate briefs, findings, knowledge pages and Feed items (FR-062).
-- [ ] T043 [US5] `packages/cli/tests/bench-browser.test.ts`: every action with the keyboard alone, light and dark, wide and narrow (FR-064, SC-010).
+- [X] T038 [P] [US5] `packages/cli/tests/bench-routes.test.ts`: every route and act, the digests, somebody else's bench, markup in notes and outputs (FR-060, FR-061, FR-063).
+- [X] T039 [US5] `packages/cli/src/bench-routes.ts` over `bench-service.ts`.
+- [X] T040 [US5] `packages/web/public/s17-bench.{html,js,css}`: notes and research, spikes, candidates; `data/s17-bench.js` goes. As designed.
+- [X] T041 [US5] A waiting command and an ended time box in *Needs you*, read from the private store and only for their owner.
+- [X] T042 [US5] *Note this* on gate briefs, findings, knowledge pages and Feed items (FR-062).
+- [X] T043 [US5] `packages/cli/tests/bench-browser.test.ts`: every action with the keyboard alone, light and dark, wide and narrow (FR-064, SC-010).
 
 ## Phase 8: User Story 6 — Links and focus (P3)
 

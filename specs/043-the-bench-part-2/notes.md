@@ -83,3 +83,17 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - The walk of quickstart 1 is `cli/tests/bench-walk.test.ts`, with a played model. No real model has done the whole walk.
 
 **Whole suite after phase 6**, at `75e0fbb`: 2,602 tests, 13 failures, the same ones as in the baseline. After it only one line of style changed. The slow files with a local model were not run again.
+
+## Phase 7: the Bench screen (2026-12-25)
+
+- **Front door**: it runs as the owner of the bench, in that person's own process, so there is nobody else whose bench it could open. A page cannot say who it is.
+- **A command that has just appeared cannot be allowed** in its first 0.7 seconds, so that a click meant for the one before does not allow it. Nothing is highlighted and nothing has the focus by itself.
+- **The first yes of a spike** needs the tick "I will read each command". It is kept in the spike, as in the terminal.
+- **Found and closed**: a person could name one of KILN's own provider keys as a variable for a command (`kiln spike run --env`), against FR-008. Now refused in both places.
+- **Edit and delete** exist on the screen only, as designed. KILN never does either to a file it did not write. Deleting a note leaves it in the git history of KILN's own notebook, and the screen says so.
+- **A report's figures** are judged again whenever it is shown. A figure that a person changed is marked as not measured at once.
+- **From the Roadmap gate**, "Research this" and "Try it in a spike" take the question along in the tab's own storage, never in an address.
+- **Note this** also takes a Feed item (`feed:<id>`), in the terminal as well.
+- **Other than designed**: "Remove what was not measured" and "Measure it" on a report are left out: Edit does the first, the spike the second. "Only let the agent write code" is left out: refusing does it. A branch that a command moved is named with the command that moves it back, without a button. The *Needs you* lines stand on the live page (`index.html`); `s2-needs-you.html` still shows sample data.
+- **Left for later phases**: the Focus card and linking to a gate (phase 8), everything with the team (phase 9).
+- Nobody has tried it with a screen reader, and no real model has worked behind this screen yet.

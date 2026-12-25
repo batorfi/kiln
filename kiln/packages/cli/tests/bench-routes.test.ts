@@ -6,11 +6,13 @@ import { join } from "node:path";
 import { readEvents } from "#durable/record/simple-log.ts";
 import { showRecord } from "#durable/record/tools.ts";
 import { readCandidates } from "#director/roadmap/candidates.ts";
+import { captureItem, WorkshopStore, writeRawContent } from "#server/feed-store.ts";
 import { faultIn, mayAsk } from "../src/bench-fields.ts";
 import { inPage } from "../src/bench-routes.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
 import { runGit } from "../../bench/tests/support/spike.ts";
 import { benchWeb, type BenchWeb } from "./support/bench-web.ts";
+import { kiln } from "./support/kiln.ts";
 import { file, run } from "./support/spike-room.ts";
 
 const READS = ["", "/search?q=a", "/branches"].map((p) => `/bench${p}`), NOTE = "Customers export to load the data elsewhere", START = { question: "Can the export be faster?", judgedBy: "under a second" };
@@ -59,6 +61,12 @@ test("a file, lines of the code and a page are kept; no file outside the reposit
   x.page("streams", PAGE('origins: ["research step"]\nmaturity: exploratory')); const p = await x.did("note add", { item: "page:factory/streams" }), v = (await x.get(`/bench/note?id=${p.id}`)).body; assert.match(v.from, /page factory\/streams/);
 }));
 
+test("Note this: a Feed item is kept whole, and one that is not there is said to be missing", () => benchWeb(async (x) => {
+  const store = new WorkshopStore(x.w.host), words = "The vacuum takes 50 minutes. ".repeat(40).trim(), item = captureItem(x.w.host, store, { kind: "text", contentHash: "h", source: "web-text", secretFlagged: false }, Date.now()); writeRawContent(x.w.host, item.id, Buffer.from(words)); store.close();
+  const { id } = await x.did("note add", { item: `feed:${item.id}` }), v = (await x.get(`/bench/note?id=${id}`)).body; assert.equal(v.text.trim(), words); assert.equal(v.from, `from feed ${item.id}`);
+  for (const none of ["feed:nothing", "feed:../../x", "finding:none", "brief:none", "page:factory/none", "secret:x"]) assert.equal((await x.act("note add", { item: none })).status, 422, none);
+}));
+
 test("a note becomes knowledge: the keeper drafts, exactly what others will see is shown, and only its digest shares it", () => benchWeb(async (x) => {
   const { id } = await x.did("note add", { text: `${NOTE}. PRIVATE-WORD.` }), { promotion } = await x.did("note promote", { notes: [id], to: "factory" });
   const p = await x.until(`/bench/promotion?id=${promotion}`, (b) => b.state === "awaiting-confirmation"); assert.ok(p.parts.length > 0); assert.match(p.says, /exploratory$/);
@@ -80,6 +88,7 @@ test("a spike: an agent's command is shown whole, allowed by the digest of its w
   const { id } = await x.did("spike start", START); await x.did("spike ask", { id, text: "Measure it" });
   const c = await waits(x, id), hidden = `npm​ test && printf '<script>alert(1)</script>\\n'`; assert.equal(c.text, hidden.replace("​", "<U+200B>")); assert.equal(c.hidden, 1); assert.equal(c.purpose, "to see"); assert.deepEqual(c.files, []);
   const needs = (await x.get("/needs")).body, line = needs.find((i: any) => i.bench); assert.deepEqual([line.section, line.bench.spike, line.bench.command, line.bench.about], ["waiting-on-you", id, c.text, START.question]); assert.ok(!(await x.f.needs()).some((i) => i.bench), "the factory does not know of it");
+  const typed = await kiln(["needs", "--store", x.w.storeDir]); assert.match(typed.stdout, /"bench":\{"spike":"sp-/, `${typed.stderr}`);
   const unread = await x.act("spike allow", { id: c.id, digest: c.digest }); assert.equal(unread.status, 409); assert.equal(unread.body.needs, "read");
   const other = await x.act("spike allow", { id: c.id, digest: "0".repeat(16), read: true }); assert.equal(other.status, 409); assert.equal((await x.get(`/bench/command?id=${c.id}`)).body.state, "asked"); assert.equal((await x.get(`/bench/spike?id=${id}`)).body.warned, false);
   await x.did("spike refuse", { id: c.id, because: "not with a hidden character" }); const d = await waits(x, id, 1); assert.equal(d.text, "echo one"); await x.did("spike allow", { id: d.id, digest: d.digest, read: true, again: true });

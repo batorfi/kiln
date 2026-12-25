@@ -80,10 +80,18 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/bench/command?id=` | one command with its output |
 | `/bench/candidate?id=` | one, with evidence and readiness |
 | `/bench/branches` | kept spike branches |
+| `/bench/search?q=` | the notes that hold all these words |
+| `/bench/promotion?id=`, `/bench/asked?id=` | what a note would become as a page; the answer to a question to one's notes |
 | `/roadmap/evidence` | per row: candidate, evidence, assumptions, readiness; what was learned; corrections |
 | `/roadmap/act` (POST) | `flag` and `settle` a correction. By name, never a command line |
 
 `POST /bench/act` takes `{ command, … }` with the names of the terminal. What leaves the bench takes two steps: the first answers with what others will see and its digest, the second carries that digest. 409 when it would now be something else.
+
+The acts and their fields are listed in `packages/cli/src/bench-fields.ts`; a field that is not listed is refused. Options of the terminal are part of the name: `note promote --confirm`. Only the screen has `note edit` and `note delete`, which carry the digest of the text as shown (409 when the file changed). Taking dictation is left to the terminal.
+
+Variables for a command are given by name. KILN's own keys for providers are refused (FR-008), here and in the terminal.
+
+`/needs` adds the waiting commands and ended time boxes of the bench of the person who runs KILN, read from the private store when it is asked. `kiln needs` does the same. The factory's own answer never has them.
 
 `allow` carries the command's id and the digest of its words as shown. 409 when they do not match.
 
