@@ -65,3 +65,5 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - Evidence that is on a candidate already can prove an assumption that was added later: `kiln candidate evidence <candidate> --page <the same page> --proves <n>`.
 
 **Whole suite after phase 5**, at `e3acf0f`: 2,586 tests, 13 failures, the same ones as in the baseline. The last change after it (`ab9d668`) was tested with the candidate tests, the boundaries and the network list.
+
+**Slow files after phase 5**, one after another with the installed gemma4:12b: 48 tests, 2 failures, both in `walk/real-worker-walk`. In one the model needed more than the 120 seconds it has for the checkpoint. In the other it called `list_files`, a tool that the reviewer does not have. r60's notes already say that this walk was never run to its end with a local model. It was not run on `main` for comparison.
