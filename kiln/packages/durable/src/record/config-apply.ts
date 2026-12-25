@@ -21,6 +21,7 @@ import { writeConfigBlob } from "./config-blob.ts";
 import { latestConfigEventsByFile } from "./config-events.ts";
 import { openAdminWriter, type AdminWriter } from "../admin.ts";
 import { runCommand } from "../commands.ts";
+import type { Event } from "#contracts/events/types.ts";
 import type { Services } from "../services.ts";
 
 /** The role whose `agents/<role>.md` is `file` — `undefined` for any other path (tiers.yaml, providers/*.yaml, models.yaml, factories/*.yaml). */
@@ -39,6 +40,25 @@ export interface ApplyRefusal {
    * earlier file's already-appended event. Absent (never present) when the refusal happened before any
    * commit at all (the whole-tree checkConfig gate or the version-bump pre-check). */
   applied?: { file: string; event: string }[];
+}
+
+export interface PendingFile { file: string; content: string; afterDigest: string; /** The record's last word on it. */ last: Event | undefined }
+/** r61 (FR-033): the files that are different from what the record says of them, and the roles among them whose version was not raised. What an apply would take in, all of it. */
+export async function pendingConfig(storeDir: string, dir: string, parsed: ParsedConfig): Promise<{ candidates: PendingFile[]; violations: { code: string; file: string; detail: string }[] }> {
+  const prior = await latestConfigEventsByFile(storeDir), candidates: PendingFile[] = [];
+  for (const file of walkAllFiles(dir)) {
+    const content = readFileSync(join(dir, file), "utf8"), afterDigest = digestOf(content), last = prior.get(file);
+    if (last && (last.data as { afterDigest?: unknown }).afterDigest === afterDigest) continue; // unchanged since the record's own last word on this file
+    candidates.push({ file, content, afterDigest, last });
+  }
+  const violations: { code: string; file: string; detail: string }[] = [];
+  for (const c of candidates) {
+    const role = roleForFile(parsed, c.file);
+    if (!role || !c.last || c.last.type !== "agent.version-changed") continue; // no prior version to have failed to bump (R6: a first version is never refused)
+    const priorToVersion = Number((c.last.data as { toVersion?: unknown }).toVersion), currentVersion = Number(role.roleFile!.version);
+    if (priorToVersion === currentVersion) violations.push({ code: "agent-version-not-bumped", file: c.file, detail: `${c.file}: content changed but "version" stayed ${currentVersion} (last recorded as ${priorToVersion}) — bump the version field for this edit to be recorded (R6)` });
+  }
+  return { candidates, violations };
 }
 
 /** Applies every changed file under `dir` into `storeDir`'s record, as `actor`. `keyOf`, when given, overrides
@@ -62,27 +82,7 @@ export async function applyConfigChange(storeDir: string, dir: string, actor: st
   if (!check.ok) return { refused: check.failures };
   const parsed = check.parsed!;
 
-  const prior = await latestConfigEventsByFile(storeDir);
-  const candidates: { file: string; content: string; afterDigest: string; last: ReturnType<typeof prior.get> }[] = [];
-  for (const file of walkAllFiles(dir)) {
-    const content = readFileSync(join(dir, file), "utf8");
-    const afterDigest = digestOf(content);
-    const last = prior.get(file);
-    const lastDigest = last ? (last.data as { afterDigest?: unknown }).afterDigest : undefined;
-    if (lastDigest === afterDigest) continue; // unchanged since the record's own last word on this file
-    candidates.push({ file, content, afterDigest, last });
-  }
-
-  const violations: { code: string; file: string; detail: string }[] = [];
-  for (const c of candidates) {
-    const role = roleForFile(parsed, c.file);
-    if (!role || !c.last || c.last.type !== "agent.version-changed") continue; // no prior version to have failed to bump (R6: a first version is never refused)
-    const priorToVersion = Number((c.last.data as { toVersion?: unknown }).toVersion);
-    const currentVersion = Number(role.roleFile!.version);
-    if (priorToVersion === currentVersion) {
-      violations.push({ code: "agent-version-not-bumped", file: c.file, detail: `${c.file}: content changed but "version" stayed ${currentVersion} (last recorded as ${priorToVersion}) — bump the version field for this edit to be recorded (R6)` });
-    }
-  }
+  const { candidates, violations } = await pendingConfig(storeDir, dir, parsed);
   if (violations.length) return { refused: violations };
 
   const applied: { file: string; event: string }[] = [];

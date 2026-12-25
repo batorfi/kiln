@@ -3,7 +3,7 @@ export type Place =
   /** `at`: the page. `asks`: the path it uses, and `act`: the act there, where it has one. */
   | { at: string; asks: string; act?: string }
   /** Not yet: it comes with this part of r61. */
-  | { part: 2 | 3 | 4 | 5 | 6 }
+  | { part: 5 | 6 }
   | { none: "starts KILN" | "for scripts" | "repairs the record" };
 
 const bench = (act: string): Place => ({ at: "/f/x/bench", asks: "/bench/act", act }), shownAtBench = (asks: string): Place => ({ at: "/f/x/bench", asks });
@@ -19,7 +19,9 @@ export const PLACES: Record<string, Place> = {
   ...Object.fromEntries(([["brief", "inputs"], ["row", "change"], ["shape", "plan"], ["ask", "ask"], ["alternative", "alternative"], ["proposal", "accept"], ["correction", "flag"]] as const).map(([c, act]) => [`roadmap ${c}`, { at: "/f/x/roadmap", asks: "/roadmap/act", act }])),
   "roadmap rows": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap proposals": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap evidence": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap version": { at: "/f/x/roadmap", asks: "/roadmap/compare" },
   "director ask": { at: "/f/x/roadmap", asks: "/roadmap/why" }, "director ask-draft": { at: "/f/x/roadmap", asks: "/roadmap" }, "director accept": { at: "/f/x/roadmap", asks: "/roadmap/act", act: "draft" }, "director reject": { at: "/f/x/roadmap", asks: "/roadmap/act", act: "draft" },
-  ...each({ part: 4 }, "workshop register", "workshop retire", "workshop list", "health", "health ack", "health snooze", "health bundle", "factory set-profile", "check config", "check model", "concept setup"),
+  "workshop register": { at: "/", asks: "/factories/act", act: "add" }, "workshop retire": { at: "/", asks: "/factories/act", act: "take-off" }, "workshop list": { at: "/", asks: "/factories" },
+  health: { at: "/health", asks: "/health" }, "health ack": { at: "/health", asks: "/health/act", act: "know" }, "health snooze": { at: "/health", asks: "/health/act", act: "later" }, "health bundle": { at: "/health", asks: "/health/bundle" },
+  "factory set-profile": { at: "/policy", asks: "/policy/act", act: "change" }, "check config": { at: "/policy", asks: "/policy/act", act: "use" }, "check model": { at: "/policy", asks: "/policy/act", act: "try" }, "concept setup": { at: "/policy", asks: "/policy/act", act: "concepts" },
   ...each({ part: 5 }, "team init", "team join", "team trust", "team subscribe", "team publish", "team members", "team rules", "team roadmap", "team adopt", "team claim", "team request", "team knowledge", "team hand-over", "roster show", "roster grant", "roster revoke"),
   ...each({ part: 6 }, "init", "doctor", "brief draft", "brief show", "brief approve", "constitution draft", "constitution approve", "charter draft", "charter approve", "design-system draft", "design-system approve", "decision propose", "decision list", "decision show", "decision decide", "decision approve-list", "skeleton init", "skeleton verify",
     "scan start", "scan status", "scan report", "scan profile", "scan correct", "explore open", "explore list", "explore status", "explore remove", "explore scan", "explore map", "explore ask", "explore trace", "explore entries", "explore hotspots", "explore tests", "explore questions", "explore correct", "explore keep", "explore forget", "explore model"),

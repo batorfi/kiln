@@ -342,13 +342,15 @@ Answer with one JSON object and nothing else:
 - target, name and sentence are null everywhere else. A "candidate" always has both name and sentence.
 `;
 
-/** Idempotent, like `ensureKeeperRole`: a role file, once there, belongs to its configuration. */
-export function ensureBenchRoles(configDir: string): void {
+/** Idempotent, like `ensureKeeperRole`: a role file, once there, belongs to its configuration. Returns the roles that were added. */
+export function ensureBenchRoles(configDir: string): string[] {
   mkdirSync(join(configDir, "agents"), { recursive: true });
+  const added: string[] = [];
   for (const [role, text] of [["notebook-keeper", NOTEBOOK_KEEPER_ROLE_TEMPLATE], ["researcher", RESEARCHER_ROLE_TEMPLATE], ["concept-maker", CONCEPT_MAKER_ROLE_TEMPLATE], ["codebase-understanding", CODEBASE_UNDERSTANDING_ROLE_TEMPLATE], ["wiki-lint", WIKI_LINT_ROLE_TEMPLATE], ["spike-engineer", SPIKE_ENGINEER_ROLE_TEMPLATE], ["feed-sorter", FEED_SORTER_ROLE_TEMPLATE]]) {
     const path = join(configDir, "agents", `${role}.md`);
-    if (!existsSync(path)) writeFileSync(path, text, "utf8");
+    if (!existsSync(path)) { writeFileSync(path, text, "utf8"); added.push(role); }
   }
+  return added;
 }
 
 export type KnowledgeSourceKind = "readme" | "docs" | "adr" | "changelog" | "arch-notes" | "contributing" | "constitution" | "specs-feature";

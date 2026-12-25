@@ -4,11 +4,11 @@
 // never a tool failure) — exactly the SAME "offline record read" convention `record-commands.ts` already uses.
 import { writeFileSync } from "node:fs";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import { buildDiagnosticBundle } from "#server/health/bundle.ts";
 import { DEFAULT_UNKNOWN_SINCE_MS, isUnknownSince } from "#server/health/heartbeat.ts";
-import { acknowledgeSignal, BrokenGuaranteeNeverSnoozed, snoozeSignal, WorkshopStore, type HealthSignal } from "#server/health/store.ts";
+import { BrokenGuaranteeNeverSnoozed, WorkshopStore, type HealthSignal } from "#server/health/store.ts";
 import { digestDue } from "#server/health/watcher.ts";
 import { flags } from "./cli-flags.ts";
+import { acknowledge, bundleText, leave, parseDuration } from "./health-service.ts";
 
 /** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `workshop-commands.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -23,14 +23,6 @@ const DEFAULT_ACTOR = "human@cli";
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);
   return 2;
-}
-
-/** "30m" / "2h" / "1d" → milliseconds — the one duration shape `--for` accepts; anything else is a usage error by name. */
-function parseDuration(s: string): number | undefined {
-  const m = /^(\d+)(m|h|d)$/.exec(s);
-  if (!m) return undefined;
-  const unitMs = m[2] === "m" ? 60_000 : m[2] === "h" ? 3_600_000 : 86_400_000;
-  return Number(m[1]) * unitMs;
 }
 
 /** FR-026/FR-007: an acknowledged warning stays visible but quiet — the full ten-part anatomy only reappears
@@ -92,15 +84,11 @@ function ack(id: string | undefined, rawArgs: string[]): number {
   if ("error" in f) return usage(f.error);
   const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
   const by = f.by ?? DEFAULT_ACTOR;
-  const store = new WorkshopStore(hostDir);
-  try {
-    const result = acknowledgeSignal(hostDir, store, id, by, Date.now());
-    if (!result) { console.error(`no signal "${id}"`); return 1; }
-    console.log(JSON.stringify(result));
-    return 0;
-  } finally {
-    store.close();
-  }
+  const result = acknowledge(hostDir, id, by);
+  if (!result) { console.error(`no signal "${id}"`); return 1; }
+  console.log(JSON.stringify(result));
+  if (result.state === "resolved") { console.error("it has closed by itself already: nothing was changed"); return 1; }
+  return 0;
 }
 
 function snooze(id: string | undefined, rawArgs: string[]): number {
@@ -112,17 +100,14 @@ function snooze(id: string | undefined, rawArgs: string[]): number {
   if (durationMs === undefined) return usage(`--for "${f.for}" is not a duration (expected e.g. "30m", "2h", "1d")`);
   const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
   const by = f.by ?? DEFAULT_ACTOR;
-  const now = Date.now();
-  const store = new WorkshopStore(hostDir);
   try {
-    const result = snoozeSignal(hostDir, store, id, by, now + durationMs, now);
+    const result = leave(hostDir, id, by, durationMs);
     console.log(JSON.stringify(result));
+    if (result.state === "resolved") { console.error("it has closed by itself already: nothing was changed"); return 1; }
     return 0;
   } catch (e) {
     if (e instanceof BrokenGuaranteeNeverSnoozed) { console.error(e.message); return 1; }
     throw e;
-  } finally {
-    store.close();
   }
 }
 
@@ -135,17 +120,11 @@ function bundle(rawArgs: string[]): number {
   const hostDir = f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
   const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
   const outPath = f.out ?? "./kiln-health-bundle.json";
-  const store = new WorkshopStore(hostDir);
-  try {
-    const manifest = buildDiagnosticBundle(hostDir, store, configDir, Date.now());
-    const text = JSON.stringify(manifest, null, 2);
-    console.log(text);
-    writeFileSync(outPath, text);
-    console.log(`\nwritten to ${outPath} — exporting it anywhere else is your own action; KILN never sends this itself`);
-    return 0;
-  } finally {
-    store.close();
-  }
+  const text = bundleText(hostDir, configDir);
+  console.log(text);
+  writeFileSync(outPath, text);
+  console.log(`\nwritten to ${outPath} — exporting it anywhere else is your own action; KILN never sends this itself`);
+  return 0;
 }
 
 export async function healthCommand(sub: string | undefined, args: string[]): Promise<number> {

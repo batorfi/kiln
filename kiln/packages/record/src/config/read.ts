@@ -3,7 +3,8 @@
 // Pure: reads files, parses text, throws a named error on malformed input. No network, no `durable`/`lane`/`workers`.
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
-import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, isSeq, parse as parseYaml, parseDocument, stringify as stringifyYaml, type Document } from "yaml";
 
 export class ConfigParseError extends Error {
   override name = "ConfigParseError";
@@ -311,6 +312,22 @@ function readFactories(dir: string): Map<string, FactoryFile> {
  * handler (`durable/src/gate/move.ts`) and `kiln factory set-profile` (T021) both call this, never a second
  * way to put a factory's own settings on disk. A field left `undefined` is omitted, never written as `null`
  * (so a later read sees "absent", not an explicit empty override). */
+/** Writes `now` where `was` stood, and goes down into mappings and into lists, so that what is the same is not touched. */
+function settle(doc: Document, at: (string | number)[], was: unknown, now: unknown): void {
+  const map = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+  if (isDeepStrictEqual(was, now)) return;
+  if (map(was) && map(now)) { for (const k of Object.keys(was)) if (now[k] === undefined) doc.deleteIn([...at, k]); for (const [k, v] of Object.entries(now)) if (v !== undefined) settle(doc, [...at, k], was[k], v); return; }
+  const seq = doc.getIn(at, true);
+  if (Array.isArray(was) && Array.isArray(now) && isSeq(seq)) {
+    if (was.length === now.length) { now.forEach((v, i) => settle(doc, [...at, i], was[i], v)); return; }
+    let s = 0, e = 0; // what is the same at both ends stays, with its comments
+    while (s < was.length && s < now.length && isDeepStrictEqual(was[s], now[s])) s++;
+    while (e < was.length - s && e < now.length - s && isDeepStrictEqual(was.at(-1 - e), now.at(-1 - e))) e++;
+    const flow = seq.items.some((i) => isMap(i) && i.flow === true);
+    seq.items.splice(s, was.length - s - e, ...now.slice(s, now.length - e).map((v) => { const n = doc.createNode(v); if (flow && isMap(n)) n.flow = true; return n; })); return;
+  }
+  doc.setIn(at, typeof now === "object" && now !== null ? doc.createNode(now) : now); // a plain value is put into its place, beside its comment
+}
 export function writeFactoryFile(dir: string, name: string, f: { profile?: unknown; egress?: unknown; budget?: unknown; tierOverrides?: unknown }): string {
   const rel = join("factories", `${name}.yaml`);
   const body: Record<string, unknown> = {};
@@ -319,7 +336,12 @@ export function writeFactoryFile(dir: string, name: string, f: { profile?: unkno
   if (f.budget !== undefined) body.budget = f.budget;
   if (f.tierOverrides !== undefined) body.tier_overrides = f.tierOverrides;
   mkdirSync(join(dir, "factories"), { recursive: true });
-  writeFileSync(join(dir, rel), stringifyYaml(body), "utf8");
+  // r61 (FR-033): the file is a person's. Only what became something else is written, so the comments and the order of the rest stay.
+  let doc = parseDocument(existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : "");
+  if (doc.errors.length > 0 || !isMap(doc.contents)) { const before = doc.contents === null ? doc.commentBefore : null; doc = parseDocument(""); doc.contents = doc.createNode({}) as never; if (before) doc.commentBefore = before; }
+  const was = (doc.toJS() ?? {}) as Record<string, unknown>;
+  for (const k of ["profile", "egress", "budget", "tier_overrides"]) { if (body[k] === undefined) doc.delete(k); else settle(doc, [k], was[k], body[k]); }
+  writeFileSync(join(dir, rel), doc.toString(), "utf8");
   return rel;
 }
 

@@ -32,7 +32,7 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
   const about = { ...d, factoryId: d.f.factoryId }, ctx = (): KnowledgeCtx => knowledgeAt(about, d.storeDir);
   /** Documents and checks run on the model that the factory itself takes for the role; questions on that of the bench, which a factory may set apart. */
   const modelOf = (role: "keeper" | "wiki-lint"): ModelChoice => {
-    const c = readConfig(d.configDir), id = resolveModelFor(c, role), m = id === null ? undefined : c.models.get(id);
+    const c = readConfig(d.configDir), id = resolveModelFor(c, role, about.factoryId), m = id === null ? undefined : c.models.get(id);
     if (!m) throw new Error(c.roles.has(role) ? `no model is configured for the role "${role}"` : `this factory has no role "${role}": add agents/${role}.md to its settings`);
     return { model: id!, locality: modelLocalityOf(c, m) ?? "remote" };
   };

@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "../http.ts";
 import type { FactoryNow } from "./factories.ts";
 import { menu, type MenuEntry } from "./pages.ts";
 
-export interface Frame { /** One factory without a workshop around it, or all of them. */ alone: boolean; factories: FactoryNow[]; usual: string | null; /** What waits in all factories that run. */ waits: number; /** Null: no factory runs that could say it. */ fed: number | null; memory: { used: number; total: number } | null; menu: MenuEntry[] }
+export interface Frame { /** One factory without a workshop around it, or all of them. */ alone: boolean; factories: FactoryNow[]; usual: string | null; /** What waits in all factories that run. */ waits: number; /** Null: no factory runs that could say it. */ fed: number | null; /** What needs a look on Health. Null: not known. */ health: number | null; memory: { used: number; total: number } | null; menu: MenuEntry[] }
 /** In whole gigabytes, so that the frame does not change with every breath of the machine. Null: this system does not say it. */
 export function memoryNow(): Frame["memory"] {
   try { const total = totalmem(), free = process.availableMemory(), gb = (n: number): number => Math.round(n / 1024 ** 3); return total > 0 && free > 0 && free <= total ? { used: gb(total - free), total: gb(total) } : null; } catch { return null; }

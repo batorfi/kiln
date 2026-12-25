@@ -115,7 +115,7 @@ function feedChanges(hostDir: string): { at: number; title: string; detail: stri
   });
 }
 
-async function changesOf(storeDir: string, hostDir: string): Promise<unknown[]> {
+export async function changesOf(storeDir: string, hostDir: string): Promise<unknown[]> {
   const events = await configChangeLog(storeDir), when = (at: number): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const own = events.map((e) => {
     const data = e.data as { file?: string; role?: string; fromVersion?: number | null; toVersion?: number };

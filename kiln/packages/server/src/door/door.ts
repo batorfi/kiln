@@ -1,5 +1,5 @@
 // r61 T008 (research R1 to R4, contracts/front-door.md): the front door. One address for all factories of the workshop, or for the one factory of an owner that runs alone. It serves the pages, says what is going on, and passes on what belongs to a factory.
-import { startWebServer, type IncomingMessage, type ServerResponse, type WebServer } from "../http.ts";
+import { startWebServer, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "../http.ts";
 import { AtHand, Unknown } from "./at-hand.ts";
 import { atKeptPort, keepAddress } from "./address.ts";
 import { Factories, type Known } from "./factories.ts";
@@ -19,6 +19,10 @@ export interface DoorOptions {
   /** The terminal command that shows the address again. */
   started: string;
   memory?: () => Frame["memory"];
+  /** r61 part 4: what belongs to the workshop and to no factory: Health, the settings, the list of factories. It is made with the door in hand, because a change is seen on every page. */
+  workshop?: (door: Pick<Door, "look" | "factories">) => Route[];
+  /** How many entries of Health need a look. */
+  health?: () => number;
 }
 export interface Door { readonly port: number; readonly secret: string; /** With the secret in it: for the terminal only. */ readonly url: string; readonly notes: string[]; readonly factories: Factories; /** Looks again at what no event tells: the list of factories, the Feed, the memory. */ look(): void; close(): Promise<void> }
 
@@ -33,8 +37,9 @@ function readSeen(x: unknown): { at: number; seen: Record<string, number> } {
 }
 
 export async function openDoor(o: DoorOptions): Promise<Door> {
-  let last: string | null = null, fed: number | null = null, keep = (): void => {};
-  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed }), o.memory);
+  let last: string | null = null, fed: number | null = null, health: number | null = null, keep = (): void => {};
+  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed, health }), o.memory);
+  const countHealth = (): void => { try { health = o.health?.() ?? null; } catch { health = null; } };
   const factories: Factories = new Factories({ list: o.factories, changed: () => { frames.changed(); }, turned: () => void countFed() });
   const countFed = async (): Promise<void> => { const id = factories.usual(last), to = id === null ? null : factories.behind(id), r = to && (await ask<{ waiting: number }>(to, "/feed?only=count")); fed = r && Number.isInteger(r.waiting) ? r.waiting : null; frames.changed(); };
 
@@ -80,9 +85,10 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
       if (path === "/frame" && req.method === "GET") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(frames.now())); return; }
       if (path === "/frame/events" && req.method === "GET") return frames.follow(req, res);
       if (await own(req, res, path)) return;
+      const mine = ofWorkshop.find((r) => r.path === path && (r.method ?? "GET") === req.method); if (mine) return void (await mine.handle(req, res));
       // what belongs to the workshop is answered by the factory used last: the Feed, the team, the settings
       const id = factories.usual(last);
-      if (isFeed(path) || ["/models-and-policy", "/team-space", "/people"].includes(path)) return id === null ? say(res, 503, "no factory is running. Start one in a terminal with kiln owner") : pass(req, res, id, path);
+      if (isFeed(path) || ["/team-space", "/people"].includes(path)) return id === null ? say(res, 503, "no factory is running. Start one in a terminal with kiln owner") : pass(req, res, id, path);
       return nothing(res, true, "KILN does not know this");
     }
     const m = /^\/f\/([^/]+)(?:\/(.*))?$/.exec(pathname);
@@ -112,15 +118,17 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
     return nothing(res, false, "KILN has no page at this address");
   }
 
+  const ofWorkshop: Route[] = o.workshop?.({ look: () => look(), factories }) ?? [];
   const refusal = `KILN does not know this browser. Open the address that \`${o.started}\` printed.`;
   // the original of a fed picture is asked for by the page's own markup, which cannot send the header; its name cannot be guessed
   const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/feed\/original$/.test(path);
   const { server, address, notes } = await atKeptPort<WebServer>(o.dir, (port, secret) => startWebServer({ port, secret, door: { other, byCookie, refusal } }), o.port);
   last = address.last;
   keep = () => { try { keepAddress(o.dir, { ...address, last }); } catch { /* it is only where the person was last */ } };
+  countHealth();
   await factories.tryAll();
   await countFed();
-  const look = (): void => { factories.refresh(); void countFed(); }, timer = setInterval(look, LOOK_MS).unref();
+  const look = (): void => { factories.refresh(); countHealth(); frames.changed(); void countFed(); }, timer = setInterval(look, LOOK_MS).unref();
   return {
     port: server.port, secret: address.secret, url: `http://127.0.0.1:${server.port}/?secret=${address.secret}`, notes, factories, look,
     close: async () => { clearInterval(timer); factories.close(); frames.close(); await server.stop(); },

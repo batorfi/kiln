@@ -62,6 +62,9 @@ interface OwnRecord {
   sizeBytes: number;
 }
 
+/** r61 (FR-031): whether a model server answers at this port of this machine. It asks for nothing else, and loads nothing. */
+export async function serverAnswers(port: number, waitMs = 1500): Promise<boolean> { try { const r = await fetch(`${baseUrl(port)}/api/version`, { signal: AbortSignal.timeout(waitMs), redirect: "error" }); await r.body?.cancel(); return r.ok; } catch { return false; } }
+
 function baseUrl(port: number): string {
   return `http://127.0.0.1:${port}`;
 }

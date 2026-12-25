@@ -2,6 +2,7 @@
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import { isModelChecked, type ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
@@ -90,6 +91,7 @@ export interface ChannelHandlers {
   space?: SpacePort;
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
+  modelChecked(key: Key, checked: ModelChecked, by: string): Promise<CommandOutcome<any>>;
   webDoor?(): WebDoor | null;
 }
 
@@ -162,6 +164,9 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
           case "web.door": return send({ id: req.id, ok: true, result: handlers.webDoor?.() ?? null });
+          case "model.checked":
+            if (![req.key, req.by].every((x) => typeof x === "string" && x !== "") || !isModelChecked(req.checked)) return send({ id: req.id, ok: false, error: "bad-request: not the check of a model" });
+            return send({ id: req.id, ok: true, result: await handlers.modelChecked(req.key, req.checked, req.by) });
           case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by, req.dir) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
           case "bench.compare": return send({ id: req.id, ok: true, result: typeof req.feature === "string" && handlers.bench.compare ? await handlers.bench.compare(req.feature) : { refused: "invalid-move", detail: "this factory cannot compare a feature with the concept" } });

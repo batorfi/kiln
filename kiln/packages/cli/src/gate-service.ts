@@ -69,7 +69,7 @@ export class GateService {
     const b = await this.d.f.brief(gateId); if (!b) return this.settled(gateId);
     const k = await this.known(feature, g.flow as string), def = k.flow.gates.find((x) => x.key === g.gateKey), me = this.d.me(); if (!def) throw new Fault(500, "the flow of this feature does not know this gate");
     const parts = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name }), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
-    const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = plannerIn(this.d.configDir); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
+    const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = plannerIn(this.d.configDir, this.d.f.factoryId); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
     return {
       state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? `May ${k.name} begin?` : `Is ${k.name} good enough to go on?`, parts,
       moves: options.available.map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
@@ -172,7 +172,7 @@ export class GateService {
   async act(a: Fields): Promise<object> {
     switch (a.act) {
       case "more-evidence": case "opinion": {
-        only(a, ["gateId", "key"]); const { gateId, feature, k, def } = await this.openGate(a), key = keyOf(a), planner = plannerIn(this.d.configDir), cost = a.act === "opinion" ? null : await this.d.f.evidenceCost(gateId);
+        only(a, ["gateId", "key"]); const { gateId, feature, k, def } = await this.openGate(a), key = keyOf(a), planner = plannerIn(this.d.configDir, this.d.f.factoryId), cost = a.act === "opinion" ? null : await this.d.f.evidenceCost(gateId);
         const model = a.act === "opinion" ? ("model" in planner ? planner.model : null) : cost?.available ? cost.cost!.model : null; if (model === null) throw new Fault(422, a.act === "opinion" && "why" in planner ? planner.why : "this gate has nothing that could be gathered again");
         if (await this.d.f.brief(gateId) === null) throw new Fault(409, "this gate was decided in the meantime", { stale: true }); const m = modelSaid(readConfig(this.d.configDir), model);
         return twice(a, { title: a.act === "opinion" ? "Ask for KILN’s opinion?" : `Gather more evidence for ${def.name}?`, says: [a.act === "opinion" ? "The planner reads the work and writes what it thinks. It is a note beside the evidence, and it decides nothing." : "The role that judges here looks again. What it finds stands with the evidence. The gate goes on waiting."], model: m }, [a.act, gateId, m], async () => {

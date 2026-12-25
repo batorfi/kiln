@@ -28,6 +28,11 @@ export function checkJudgeTier(parsed: ParsedConfig, flowRoster: FlowRoster): Fa
       faults.push({ code: "judge-tier", file: parsed.tiersFile, detail: `${parsed.tiersFile}: judge role "${judgeRole}" is bound to "${String(tier)}"; judges must bind "strongest" (constitution II)` });
       continue;
     }
+    // r61 T041 (FR-032): a factory's own file is no way round it
+    for (const [name, f] of parsed.factories) {
+      const own = f.tierOverrides && typeof f.tierOverrides === "object" ? (f.tierOverrides as Record<string, unknown>)[judgeRole] : undefined;
+      if (own !== undefined && own !== "strongest") faults.push({ code: "judge-tier", file: f.file, detail: `${f.file}: factory "${name}" binds judge role "${judgeRole}" to "${String(own)}"; judges must bind "strongest" (constitution II)` });
+    }
     const model = [...parsed.models.values()].find((m) => m.tier === "strongest");
     if (!model) {
       faults.push({ code: "judge-tier-model", file: parsed.modelsFile, detail: `${parsed.modelsFile}: no model entry declares tier "strongest" for judge role "${judgeRole}" to resolve to` });

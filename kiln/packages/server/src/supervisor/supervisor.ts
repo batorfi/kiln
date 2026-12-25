@@ -10,7 +10,7 @@ import { StoreOwned, type Channel, type NeedsOrder } from "#durable/types.ts";
 import { Scheduler } from "#host/scheduler.ts";
 import { crossFactoryNeeds } from "#workshop/cross-needs.ts";
 import { detectOverlaps } from "#workshop/overlap.ts";
-import { registerFactory, retireFactory } from "#workshop/registry.ts";
+import { enterFactory, retireFactory } from "#workshop/registry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
 import { startSupervisorChannel } from "./channel/server.ts";
 import { DEFAULT_TICK_INTERVAL_MS, startWatcher, type HealthCheck } from "../health/watcher.ts";
@@ -72,7 +72,7 @@ export async function startSupervisor(opts: SupervisorOptions): Promise<Supervis
   let ready = false;
   const channel = await startSupervisorChannel(socketPath, {
     ready: () => ready,
-    registerFactory: (store_, name) => registerFactory(opts.hostDir, store, factoryIdFor(store, name), store_, name),
+    registerFactory: (store_, name) => enterFactory(opts.hostDir, store, store_, name),
     retireFactory: (factoryId) => retireFactory(opts.hostDir, store, factoryId),
     listFactories: () => store.listFactories(),
     crossFactoryNeeds: (order) => crossFactoryNeeds(store, order as NeedsOrder | undefined),
@@ -108,13 +108,4 @@ export async function startSupervisor(opts: SupervisorOptions): Promise<Supervis
       lock.release();
     },
   };
-}
-
-/** Readable by construction (`name`, slugified) rather than a random id — this host's own factories are few
- * and human-named; a numeric suffix only appears on an actual collision. */
-function factoryIdFor(store: WorkshopStore, name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "factory";
-  const existing = new Set(store.listFactories().map((f) => f.factoryId));
-  if (!existing.has(slug)) return slug;
-  for (let n = 2; ; n++) if (!existing.has(`${slug}-${n}`)) return `${slug}-${n}`;
 }

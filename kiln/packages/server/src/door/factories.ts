@@ -11,7 +11,7 @@ import { ask, follow, type Behind } from "./pass-on.ts";
 export interface Known { id: string; name: string; store: string }
 export type State = "working" | "waiting" | "idle" | "not running" | "cannot be read";
 export interface FactoryNow { id: string; name: string; state: State; /** One line, in words. */ doing: string | null; gates: (OpenGate & { name: string })[]; /** What waits on the person here, gates among it. Null: not known. */ waits: number | null }
-interface Entry extends Known { /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; end: (() => void) | null; going: Promise<boolean> | null }
+interface Entry extends Known { /** It said so itself. */ sure?: boolean; /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; end: (() => void) | null; going: Promise<boolean> | null }
 
 const same = (a: string, b: string): boolean => { const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } }; return real(a) === real(b); };
 export class Factories {
@@ -46,6 +46,7 @@ export class Factories {
     let door; try { door = await client.webDoor(); } catch { door = null; }
     if (!door || this.closed) { client.close(); return false; } // it does not serve yet, and says so itself when it does
     e.end?.();
+    if (typeof door.factoryId === "string" && door.factoryId !== "") { e.own = door.factoryId; e.sure = true; } // the name under which its requests are noted and its settings stand
     const behind = { port: door.port, secret: door.secret }; let asking: NodeJS.Timeout | null = null, over = false;
     const count = (): void => { asking ??= setTimeout(() => { asking = null; void ask<{ section: string; held?: boolean }[]>(behind, "/needs").then((items) => { if (over || !Array.isArray(items)) return; e.waits = items.filter((i) => i.section === "waiting-on-you" && !i.held).length; this.changed(); }); }, 100).unref(); };
     const stream = follow(behind, {
@@ -61,7 +62,7 @@ export class Factories {
   }
 
   /** Every factory with the place of its record, whether it runs or not. */
-  places(): { id: string; own: string; name: string; store: string }[] { return [...this.entries.values()].map(({ id, own, name, store }) => ({ id, own, name, store })); }
+  places(): { id: string; own: string; sure: boolean; name: string; store: string }[] { return [...this.entries.values()].map(({ id, own, sure, name, store }) => ({ id, own, sure: sure === true, name, store })); }
   has(id: string): boolean { return this.entries.has(id); }
   behind(id: string): Behind | null { return this.entries.get(id)?.behind ?? null; }
   /** The factory that a page without one means: the one used last, or the first that runs. */
