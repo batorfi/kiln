@@ -97,16 +97,16 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 **Independent test**: quickstart 7.
 
-- [ ] T046 [US5] `packages/cli/src/team-service.ts` out of `team-commands.ts`, in steps: joining and trust; publishing and fetching; proposals and signatures; claims; requests; knowledge. Its tests unchanged after each.
-- [ ] T047 [P] [US5] `packages/cli/src/roster-service.ts` out of `roster-commands.ts`, its tests unchanged.
-- [ ] T048 [US5] *Team space* (design 5): roadmap, claims, requests, what is not published; publishing shows what leaves; conflicts with both sides (FR-040; depends on T046).
-- [ ] T049 [US5] Founding, joining, trusting (design 5c): nothing counts by opening a page; changed rules; the old state put back (FR-041; depends on T046).
-- [ ] T050 [US5] Reading and signing (design 5b): exactly the text that was shown (FR-042, SC-008; depends on T046, T015).
-- [ ] T051 [US5] *People* (design 5d): the last person who can decide stays (FR-043; depends on T047, T015).
-- [ ] T052 [US5] Hand over at a gate; a colleague's request leads to its page.
-- [ ] T053 [US5] Two workshops, one in the browser and one in the terminal, both ways round, every act (SC-004).
-- [ ] T054 [US5] Text from a colleague that tries to be markup, a command, an address or a name (FR-011).
-- [ ] T055 [US5] Security review, suite, documents, pull request 5.
+- [X] T046 [US5] `packages/cli/src/team-service.ts` out of `team-commands.ts`, in steps: joining and trust; publishing and fetching; proposals and signatures; claims; requests; knowledge. Its tests unchanged after each.
+- [X] T047 [P] [US5] `packages/cli/src/roster-service.ts` out of `roster-commands.ts`, its tests unchanged.
+- [X] T048 [US5] *Team space* (design 5): roadmap, claims, requests, what is not published; publishing shows what leaves; conflicts with both sides (FR-040; depends on T046).
+- [X] T049 [US5] Founding, joining, trusting (design 5c): nothing counts by opening a page; changed rules; the old state put back (FR-041; depends on T046).
+- [X] T050 [US5] Reading and signing (design 5b): exactly the text that was shown (FR-042, SC-008; depends on T046, T015).
+- [X] T051 [US5] *People* (design 5d): the last person who can decide stays (FR-043; depends on T047, T015).
+- [X] T052 [US5] Hand over at a gate; a colleague's request leads to its page.
+- [X] T053 [US5] Two workshops, one in the browser and one in the terminal, both ways round, every act (SC-004).
+- [X] T054 [US5] Text from a colleague that tries to be markup, a command, an address or a name (FR-011).
+- [X] T055 [US5] Security review, suite, documents, pull request 5.
 
 ## Phase 7: Part 6 — Begin in the browser (US6, P3)
 

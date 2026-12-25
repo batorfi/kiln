@@ -147,3 +147,46 @@ Looked at and in order:
 **What stays**: *Add a factory* tells the person whether a folder holds a factory. Only the person of this workshop can ask. A review by a second person and a trial with a screen reader are still missing. No real model elsewhere was asked, and the answers of the local one were played.
 
 **Checks**: the whole suite ran on a copy and shows only the failures known from before. The two repairs of the security review came after that copy was made; the tests of the settings and of the pages passed again with them. All tests with the local model pass, also the one of `init-commands` that failed in part 3. `npm run check` shows its one known failure. The new pages pass the check for accessibility in Chrome, light and dark, on a wide window and at 390 points.
+
+## Part 5
+
+**What is there (T046 to T054)**: *Team space* with its overview, *Rules* and *Ask a colleague*, the pages to found and join a team, to read and sign a proposal, to answer a request and to publish a page, and *People and roles*. The front door answers them itself, so they also work when no factory runs. What the team asks of a person stands in *Needs you* too. A gate can be handed to another Decider on its own page. The terminal and the page use the same code: `team-acts.ts` and `roster-acts.ts`. The two pages of r39 that only showed something are gone, with their code.
+
+**Differences from the designs**:
+
+- A proposal has no field for a message, so the page shows what would change and not what its author writes about it.
+- The team roadmap does not know how far a feature is in the factories of others. It says *Taken* or *Open*, and how far it is in one's own factories.
+- The code that two people compare is made of letters and digits, not of words. A colleague finds it under *Rules* after *Fetch*.
+- Founding a team makes the shared repository in a folder of this machine, as the terminal does.
+- A conflict is shown line by line in one column, not in two.
+- *Who works where* is a list and not a table.
+- What somebody else has claimed cannot be taken, so *I take it* is not offered there.
+
+**Browser and terminal (T053)**: one story of two people was gone through twice, once with every act in the browser and once with every act in the terminal. Both left the same events of both people, the same shared files, the same roadmap, rules and roles, and the same row in the factory's roadmap.
+
+**Changed for the terminal too**:
+
+1. A page that is marked as restricted, or that seems to hold a password or a key, is not published to the team.
+2. The names of roles count in capital and in small letters.
+3. A person in the list of roles is the same with and without `human@` before the name.
+
+**Security review of part 5 (T055)**, by the one who built it. Found and repaired:
+
+1. After a conflict, *Keep mine* published everything that was waiting, also what had come there since the question. All of it is shown and asked for again now.
+2. For a single page, the check that a person had seen both sides did not hold. It does now, and what the team changed in the meantime is shown first.
+3. Things that an earlier attempt could not send went out with a page without being named. They are named now.
+4. A key in an address, written as the name of the user, was kept and shown. Such an address is refused, and what git answers is shown without it.
+5. The confirmation of a publication covered only the part of a long text that is shown. It covers all of it now.
+
+Looked at and in order:
+
+- Opening a page changes nothing: nothing is fetched, trusted or signed by looking.
+- A signature holds for exactly the text that was shown. If it was changed since, nothing is signed.
+- Every act needs the header, refuses a field that it does not know, and refuses a name of a person.
+- Git asks no questions when the browser started it, and gives up after two minutes. An address that would make git run a program is refused.
+- What others wrote is set as text. Proposals with broken contents did not stop the pages.
+- The last Decider cannot give the role away.
+
+**What stays**: a moment lies between the last look and the sending, and a file that is changed in exactly that moment on disk goes out as it is then. No real team server was used, only repositories on this machine. A review by a second person and a trial with a screen reader are still missing.
+
+**Checks**: the whole suite ran on a copy with all repairs and shows the failures known from before, and one more: the old test of `kiln gate brief` deleted its folder while its factory still wrote there, and then hung. Its order is corrected and it passes; the suite was not run again for that. A test of the Feed failed now and then, on `main` too, because its front door did not know its workshop. That is repaired as well. All tests with the local model pass. `npm run check` shows its one known failure. The new pages pass the check for accessibility in Chrome, light and dark, on a wide window and at 390 points.

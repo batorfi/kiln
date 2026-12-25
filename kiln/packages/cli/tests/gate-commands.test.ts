@@ -14,9 +14,8 @@ function world() {
 
 test("kiln gate brief: all ten parts appear as readable text, with the same facts kiln gate state/open already reported", async (t) => {
   const w = world();
-  t.after(w.cleanup);
   const owner = startKilnOwner(w.store, w.env);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; w.cleanup(); }); // in this order: it writes there until it has ended
   await owner.ready;
   const briefFile = join(w.dir, "brief.json");
   writeFileSync(briefFile, JSON.stringify({ kind: "roadmap" }));
@@ -49,9 +48,8 @@ test("kiln gate move without --state-version is a usage error (exit 2), naming t
 
 test("kiln gate brief on a gate that was never opened answers plainly, exit 0 (an answered request, not a usage error)", async (t) => {
   const w = world();
-  t.after(w.cleanup);
   const owner = startKilnOwner(w.store, w.env);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; w.cleanup(); }); // in this order: it writes there until it has ended
   await owner.ready;
   const r = await kiln(["gate", "brief", "--store", w.store, "--gate", "gate:nope:gate0:1"], w.env);
   assert.equal(r.code, 0);

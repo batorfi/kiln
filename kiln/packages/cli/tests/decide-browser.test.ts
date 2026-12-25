@@ -100,3 +100,13 @@ test("ten gates that wait are there after a restart and are all decided; the res
     assert.deepEqual(p.dialogs, []);
   });
 }));
+
+test("a gate is handed to another Decider on its page, which says to whom, by whom and when", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => place(async ({ dir, own }) => {
+  writeFileSync(join(dir, "config", "workshop.yaml"), `name: w\nowner: ${ME}\nroster:\n  - person: ${ME}\n    roles: [Decider]\n  - person: human@mara\n    roles: [Decider]\n`); const o = await own("hand"); await o.admit("one"); const id = (await o.next("one")).openGate.gateId as string;
+  await withChrome(`http://127.0.0.1:${o.port}/?secret=${o.secret}`, async (p) => {
+    await p.until("document.querySelector('.nav-rail__host')"); await goTo(p, o, `/f/${await p.run<string>("return window.kiln.factory;")}/gate#/${encodeURIComponent(id)}`, button("Hand it over")); assert.deepEqual(await p.run("return [...document.querySelectorAll('main select[aria-label=Whom] option')].map((x) => x.textContent);"), ["mara"]);
+    for (const [w, dark] of [[1280, false], [1280, true], [390, false]] as const) { await p.look(w, dark); assert.deepEqual(await p.run<string[]>(AUDIT), [], `${w} ${dark}`); } await p.look(1280, false);
+    await p.run(`${button("Hand it over")}.click();`); await p.until(`/You handed it to mara on /.test(document.querySelector("main").textContent)`); assert.ok(await p.run("return !!document.querySelector('input[name=move]');"), "whoever could decide still can");
+    assert.deepEqual((await showRecord(o.store)).filter((e) => e.type === "gate.hand-over").map((e) => [e.actor, e.subject, (e.data as any).to]), [[ME, id, "human@mara"]]); assert.deepEqual(p.dialogs, []);
+  });
+}));

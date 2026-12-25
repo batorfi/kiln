@@ -1,5 +1,6 @@
 // `packages/team/src/git.ts` (r38, research.md R2; rebuilt by r60 stage 3, R21/R23/R24): the ONE seam to the system's own `git` binary for the team-space repository. No npm dependency: `git` is
 // already needed to work in this repository at all. Every member can write to the team's repository, so nothing from it is checked out as a link, and file names are never read as patterns.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -12,10 +13,19 @@ export class TeamGitError extends Error {
   override name = "TeamGitError";
 }
 
+/** r61 (FR-040): the browser has nobody at a terminal. Git and ssh would ask there for a password and wait for ever, so they are told not to ask, and what does not answer is given up. */
+const alone = new AsyncLocalStorage<true>(), PATIENCE_MS = 120_000;
+export const unattended = <T>(go: () => Promise<T>): Promise<T> => alone.run(true, go);
+async function quiet(cwd: string): Promise<Record<string, string>> {
+  const own = process.env.GIT_SSH_COMMAND ?? (await run("git", ["config", "core.sshCommand"], { cwd }).then((r) => r.stdout.trim(), () => "")); // whoever set one keeps it
+  return { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_SSH_COMMAND: `${own || "ssh"} -o BatchMode=yes` };
+}
+
 async function gitBytes(cwd: string, args: string[]): Promise<Buffer> {
   try {
+    const far = alone.getStore() && ["clone", "fetch", "push"].includes(args[0]!) ? { env: { ...process.env, LC_ALL: "C", ...(await quiet(cwd)) }, timeout: PATIENCE_MS } : null;
     // LC_ALL: a refused push is told from other failures by git's own words, which it would otherwise translate
-    const { stdout } = await run("git", ["--literal-pathspecs", ...args], { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, LC_ALL: "C" } });
+    const { stdout } = await run("git", ["--literal-pathspecs", ...args], { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, LC_ALL: "C" }, ...far });
     return stdout;
   } catch (e) {
     throw new TeamGitError(`git ${args.join(" ")} failed in ${cwd}: ${(e as Error).message}`);
@@ -123,6 +133,13 @@ export async function bring(path: string, keep?: Keep): Promise<Brought> {
   }
   return { status: "ok", ...(saved ? { saved } : {}) };
 }
+
+/** The last publications, newest first. The words are those of whoever published. */
+export async function lastPublications(path: string, most: number): Promise<{ at: number; words: string }[]> {
+  const out = await git(path, ["log", `--max-count=${most}`, "--format=%ct%x09%s", "@{u}"]).catch(() => ""); return out.split("\n").filter(Boolean).map((l) => { const n = l.indexOf("\t"); return { at: Number(l.slice(0, n)) * 1000, words: l.slice(n + 1) }; });
+}
+/** What the team has published at `file`, as of the last fetch; null when it has none. */
+export const theirsOf = (path: string, file: string): Promise<Buffer | null> => gitBytes(path, ["cat-file", "blob", `@{u}:${file}`]).catch(() => null);
 
 /** Fetches; throws when a person has to decide first. */
 export async function pull(path: string): Promise<void> {

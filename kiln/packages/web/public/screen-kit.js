@@ -50,8 +50,8 @@ window.kilnScreen = function (own) {
     return svg;
   }
   var frame = function (svg) { return h("div", { cls: "figure__frame", tabindex: "0", role: "group", "aria-label": "Picture, can be scrolled" }, svg); };
-  function sourceLines(rows) { return h("pre", { cls: "source", tabindex: "0", "aria-label": "Source of the picture" }, rows.map(function (r, n) { return h("span", { "data-n": r.cls === "gone" || r.cls === "new" ? "" : String(n + 1), cls: r.cls }, r.text); })); }
-  var plainSource = function (p) { return sourceLines(p.source.split("\n").map(function (text, n) { return { text: text, cls: p.fault && p.fault.line === n + 1 ? "bad" : null }; })); };
+  function sourceLines(rows, label) { return h("pre", { cls: "source", tabindex: "0", "aria-label": label || "Line by line" }, rows.map(function (r, n) { return h("span", { "data-n": r.cls === "gone" || r.cls === "new" ? "" : String(n + 1), cls: r.cls }, r.text); })); }
+  var plainSource = function (p) { return sourceLines(p.source.split("\n").map(function (text, n) { return { text: text, cls: p.fault && p.fault.line === n + 1 ? "bad" : null }; }), "Source of the picture"); };
   var MOCK = "Illustrative mock-up · not an approved design";
   function figure(p) {
     return h("figure", { cls: "figure" }, p.illustrative ? h("span", { cls: "figure__tag" }, MOCK) : null,
@@ -141,11 +141,16 @@ window.kilnScreen = function (own) {
   var clock = function (at) { return at ? new Date(at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
   /** One key for one intention: pressing again after a lost answer is not a second decision. */
   var newKey = function () { return window.crypto.randomUUID(); };
+  /** What would leave, word for word, and the lines that would be others. */
+  function leaves(s) {
+    return [(s.files || []).map(function (f, n, all) { return h("details", { open: all.length === 1 }, h("summary", {}, f.what.charAt(0).toUpperCase() + f.what.slice(1)), h("p", { cls: "meta" }, h("code", {}, f.file)), h("pre", { cls: "pre", tabindex: "0", "aria-label": f.what }, f.text), f.cut ? note("It is longer. The rest stands in the file.") : null); }),
+      s.lines && s.lines.length ? h("details", {}, h("summary", {}, "The whole change, line by line"), sourceLines(s.lines)) : null];
+  }
   /** An act that KILN first shows and does only when the person says yes to exactly that. An act that needs no second word is done at once. `out`: where the question stands. */
   function twice(b, out, words, send, done, failed) {
     function draw(x, again) {
       var s = x.seen, m = s.model, yes = button(words, "primary", function (e) { run(e.currentTarget, function () { return send({ confirmed: x.digest }); }, function (r) { out.replaceChildren(); return done(r); }, refused); });
-      out.replaceChildren(h("div", { cls: "standing", role: "group", "aria-label": s.title, tabindex: "-1" }, h("p", {}, h("strong", {}, s.title)), again ? h("p", {}, "It has changed since you looked. Nothing was done.") : null, (s.changes || []).map(function (c) { return h("p", { cls: "as-written" }, c.what + ": " + c.before + " → ", h("strong", {}, c.after)); }), s.says.map(function (t) { return h("p", { cls: "as-written" }, t); }),
+      out.replaceChildren(h("div", { cls: "standing", role: "group", "aria-label": s.title, tabindex: "-1" }, h("p", {}, h("strong", {}, s.title)), again ? h("p", {}, "It has changed since you looked. Nothing was done.") : null, (s.changes || []).map(function (c) { return h("p", { cls: "as-written" }, c.what + ": " + c.before + " → ", h("strong", {}, c.after)); }), s.says.map(function (t) { return h("p", { cls: "as-written" }, t); }), leaves(s),
         m ? h("p", {}, m.model + " runs " + m.place + ". It costs: " + m.price + "." + (m.left ? " What it reads leaves this machine." : " Nothing leaves this machine.")) : null, h("div", { cls: "row row--gap" }, yes, button("Not now", "quiet", function () { out.replaceChildren(); if (b.isConnected) b.focus(); }))));
       out.firstChild.focus(); out.firstChild.scrollIntoView({ block: "nearest" });
     }

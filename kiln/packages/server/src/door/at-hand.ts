@@ -9,10 +9,11 @@ import { entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, re
 import type { Factories } from "./factories.ts";
 import { ask } from "./pass-on.ts";
 
-export interface AtHandOptions { hostDir: string; /** Who reads: looked up each time, because the settings can change. */ me: () => string; factories: () => Factories; now?: () => number }
+export interface AtHandOptions { hostDir: string; /** Who reads: looked up each time, because the settings can change. */ me: () => string; factories: () => Factories; /** What the team asks. */ asked?: () => Asked[]; now?: () => number }
 /** So long away that a person is told of it without asking. */
 const AWAY_MS = 4 * 3_600_000, MOST_LINES = 50, MOST_TIMES = 40;
 export class Unknown extends Error {}
+export interface Asked { text: string; about?: string; to: string; since: number }
 const names = (id: string): string => encodeURIComponent(id), at = (e: Event): number => Date.parse(e.time);
 
 export interface Need { section: "waiting" | "suggestion" | "worth-knowing"; kind: string; text: string; /** The gate's own question. */ about?: string; factory: string | null; from: string; since: number; held?: true; judged?: true; to: string; decidedBy?: string }
@@ -98,6 +99,8 @@ export class AtHand {
     const by = new Map<NeedsYouItem, { id: string; name: string }>(); for (const x of found) by.set(x.item, x.of);
     const names_ = new Map<string, Map<string, string>>(); await Promise.all(places.filter((p) => found.some((x) => x.of.id === p.id)).map(async (p) => { names_.set(p.id, new Map((await featuresOf(p.store).catch((): FeatureLine[] => [])).map((l) => [l.feature, l.name]))); }));
     const items = orderNeeds(found.map((x) => x.item)).flatMap((i): Need[] => { const of = by.get(i)!, n = needOf(i, of, names_.get(of.id) ?? new Map(), me); if (n.factory === null) { const k = JSON.stringify([n.kind, n.text, n.to, n.since]); if (shared.has(k)) return []; shared.add(k); } return [n]; });
+    let asked: Asked[] = []; try { asked = this.o.asked?.() ?? []; } catch { /* a team space that cannot be read keeps no gate from being seen */ }
+    items.push(...asked.map((a): Need => ({ section: "waiting", kind: "team", factory: null, from: "Team", ...a })));
     return { items, silent: silent.sort((a, b) => a.name.localeCompare(b.name)), factories: places.map(({ id, name }) => ({ id, name })), order: "what it stops, then how long it waits" };
   }
 

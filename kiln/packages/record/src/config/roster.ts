@@ -36,5 +36,5 @@ export function roleFor(entries: RosterEntry[], actor: string, role: Role): bool
  * is exactly one person to ask, so only they can grant anyone else a role). */
 export function canEditRoster(entries: RosterEntry[], actor: string): boolean {
   if (roleFor(entries, actor, "Decider")) return true;
-  return entries.length === 1 && entries[0].person === actor;
+  return entries.length === 1 && bare(String(entries[0].person)) === bare(actor); // r61: `anna` in the settings is `human@anna` here too
 }

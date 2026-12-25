@@ -50,8 +50,7 @@ import { pagesFor } from "./gate-links.ts";
 import { knowledgeRoutes } from "./knowledge-routes.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import { readTeamConfig, readWorkshopConfig } from "#record/config/read.ts";
-import { rosterEntries } from "#record/config/roster.ts";
+import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
@@ -64,8 +63,6 @@ import { feedRoutes } from "./feed-routes.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
-import { peopleScreenData } from "./people-screen.ts";
-import { teamSpaceScreenData } from "./team-space-screen.ts";
 
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
@@ -169,32 +166,6 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       path: "/models-and-policy",
       handle: async (_req, res) => {
         const data = await modelsAndPolicyScreenData(storeDir, hostDir, factory.factoryId);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
-      },
-    },
-    {
-      // r39 (US6, T047, research.md R10): the already-approved S10 Team space screen's own real data — a
-      // team space absent (no `kiln.config/team.yaml` yet) degrades to the SAME "not yet joined" header pill
-      // `team-space-screen.ts` itself already reports, never a 404/500.
-      path: "/team-space",
-      handle: (_req, res) => {
-        const teamConfig = readTeamConfig(configDir);
-        if (!teamConfig) {
-          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ headerPills: [{ kind: "warning", glyph: "?", word: "No team space joined" }], workshops: [], teamRoadmap: [], proposal: null, requestsNote: null, published: [], teamRulesNote: "no team space joined yet", claims: [] }));
-          return;
-        }
-        const data = teamSpaceScreenData(join(hostDir, "team-space"), String(teamConfig.memberId), hostDir);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
-      },
-    },
-    {
-      // r39 (US6, T046/T047, research.md R10, FR-013): the already-approved S18 People screen's own real
-      // data — this workshop's own roster alone, independent of whether a team space exists.
-      path: "/people",
-      handle: (_req, res) => {
-        const workshop = readWorkshopConfig(configDir);
-        const entries = rosterEntries(workshop);
-        const data = peopleScreenData(entries, hostDir, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
       },
     },

@@ -8,6 +8,8 @@ import { openDoor, type Door } from "#server/door/door.ts";
 import type { Known } from "#server/door/factories.ts";
 import { connect } from "#server/supervisor/channel/client.ts";
 import { FactoryListService, registries } from "./factory-service.ts";
+import { RosterService } from "./roster-service.ts";
+import { TeamService } from "./team-service.ts";
 import { HealthService, needsALook } from "./health-service.ts";
 import { PolicyService } from "./policy-service.ts";
 import { personHere } from "./web-operator.ts";
@@ -27,11 +29,12 @@ export function factoriesOf(hostDir: string, configDir: string): Known[] {
   return out;
 }
 /** r61 part 4: what the front door answers for the workshop, whether a factory runs or not: Health, the settings, and which factories there are. */
-const ofWorkshop = (hostDir: string, configDir: string): Pick<Parameters<typeof openDoor>[0], "workshop" | "health"> => ({
+const ofWorkshop = (hostDir: string, configDir: string): Pick<Parameters<typeof openDoor>[0], "workshop" | "health" | "asked"> => ({
+  asked: () => new TeamService({ hostDir, configDir, me: () => personHere(hostDir, configDir), factories: () => [], changed: () => {} }).asked(),
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
     const me = (): string => personHere(hostDir, configDir), places = () => factories.places();
-    return [...new HealthService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes()];
+    return [...new HealthService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
 export const workshopDoor = (hostDir: string, configDir: string, port?: number): Promise<Door> => openDoor({ dir: hostDir, hostDir, me: () => personHere(hostDir, configDir), alone: false, factories: () => factoriesOf(hostDir, configDir), files: pageFiles(), started: "kiln workshop start", ...ofWorkshop(hostDir, configDir), ...(port === undefined ? {} : { port }) });
