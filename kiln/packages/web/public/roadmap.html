@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Roadmap</title>
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/screen-kit.css">
+<link rel="stylesheet" href="/roadmap.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+</nav>
+
+<main class="content">
+<div class="page-header">
+  <div>
+    <p class="breadcrumb"><a href="/">Factories</a> › <a href="/" data-page-of="" id="factory-name">Factory</a></p>
+    <h1>Roadmap</h1>
+    <p class="page-header__subtext">What this factory builds next. This page is made anew with the next part of the work on the browser, and until then it asks for ids.</p>
+  </div>
+  <button class="button button--secondary" type="button" data-feed>Feed KILN</button>
+</div>
+<nav aria-label="This factory"><ul class="tabs"><li><a href="/" data-page-of="">Now</a></li><li><a href="/" data-page-of="roadmap" aria-current="page">Roadmap</a></li><li><a href="/" data-page-of="record">Record</a></li></ul></nav>
+
+<section aria-label="Roadmap">
+
+  <h2>Your inputs</h2>
+  <div id="roadmap-brief-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-brief-form">
+    <label>Goals (one per line)<textarea name="goals" rows="2"></textarea></label>
+    <label>Must-nots (one per line)<textarea name="mustNots" rows="2"></textarea></label>
+    <button class="button button--primary" type="submit">Save brief</button>
+    <span role="status" id="roadmap-brief-message"></span>
+  </form>
+
+  <h2>The roadmap, shaped together</h2>
+  <div id="roadmap-rows-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-row-form">
+    <label>Row id<input type="text" name="rowId" required></label>
+    <label>Short description<input type="text" name="short"></label>
+    <label>Depends on (comma-separated row ids)<input type="text" name="deps"></label>
+    <button class="button button--primary" type="submit">Add / edit row</button>
+    <span role="status" id="roadmap-row-message"></span>
+  </form>
+
+  <h2>The planned features, with their evidence</h2>
+  <div id="roadmap-evidence-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-correction-form" aria-label="A finding speaks against a planned feature">
+    <label>Row id<input type="text" name="row" required></label>
+    <label>Page with the finding<input type="text" name="page" placeholder="factory/export-limits" required></label>
+    <label>What it speaks against<input type="text" name="because" maxlength="500" required></label>
+    <button class="button button--secondary" type="submit">Speaks against this feature</button>
+    <span role="status"></span>
+  </form>
+
+  <h2>Every version checked, kept, and compared</h2>
+  <div id="roadmap-versions-region"><p class="empty">loading…</p></div>
+
+  <h2>The planner asks / Alternatives</h2>
+  <form class="move-form" id="roadmap-shape-form">
+    <label>Model<input type="text" name="model"></label>
+    <label>Workspace<input type="text" name="workspace"></label>
+    <label>Tier<input type="text" name="tier" value="strongest"></label>
+    <button class="button button--primary" type="submit">Ask the planner to shape the roadmap</button>
+    <span role="status" id="roadmap-shape-message"></span>
+  </form>
+  <form class="move-form" id="roadmap-ask-form">
+    <label>Ask (a template — state/order/history/cause — or a free question)<input type="text" name="question"></label>
+    <button class="button button--primary" type="submit">Ask</button>
+    <span role="status" id="roadmap-ask-message"></span>
+  </form>
+
+  <h2>A pending proposal</h2>
+  <form class="move-form" id="roadmap-proposal-form">
+    <label>Draft id<input type="text" name="draftId"></label>
+    <label>Proposal id<input type="text" name="proposalId"></label>
+    <label>Key<input type="text" name="key"></label>
+    <button class="button button--primary" type="submit" name="decision" value="accepted">Accept</button>
+    <button class="button button--secondary" type="submit" name="decision" value="rejected">Reject</button>
+    <span role="status" id="roadmap-proposal-message"></span>
+  </form>
+</section>
+
+</main>
+
+</div>
+
+<script src="/frame.js"></script>
+<script src="/roadmap.js"></script>
+<script src="/feed-dialog.js"></script>
+</body>
+</html>

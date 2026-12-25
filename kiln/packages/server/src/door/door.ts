@@ -1,5 +1,6 @@
 // r61 T008 (research R1 to R4, contracts/front-door.md): the front door. One address for all factories of the workshop, or for the one factory of an owner that runs alone. It serves the pages, says what is going on, and passes on what belongs to a factory.
 import { startWebServer, type IncomingMessage, type ServerResponse, type WebServer } from "../http.ts";
+import { AtHand, Unknown } from "./at-hand.ts";
 import { atKeptPort, keepAddress } from "./address.ts";
 import { Factories, type Known } from "./factories.ts";
 import { Frames, type Frame } from "./frame.ts";
@@ -9,6 +10,8 @@ import { ask, isFeed, passes, passOn, say } from "./pass-on.ts";
 export interface DoorOptions {
   /** Where the address is kept. */
   dir: string; port?: number; alone: boolean;
+  /** Where the workshop keeps its things, and who uses it here. */
+  hostDir: string; me: () => string;
   /** The factories that are registered. */
   factories: () => Known[];
   /** The pages and their files, read once: a path of a request never names a file of this machine. */
@@ -21,17 +24,42 @@ export interface Door { readonly port: number; readonly secret: string; /** With
 
 const NOT_RUNNING = "this factory is not running. Start it in a terminal with kiln owner, and this page goes on by itself", LOOK_MS = 30_000;
 
+/** Whoever decides was here, so the account of what happened begins again. */
+const DECIDES = new Set(["/gate/decide"]);
+async function readJson(req: IncomingMessage): Promise<unknown> { let text = ""; req.setEncoding("utf8"); for await (const c of req) { text += c as string; if (text.length > 64 * 1024) throw new RangeError("this is too large"); } try { return JSON.parse(text || "{}"); } catch { throw new RangeError("this is not JSON"); } }
+function readSeen(x: unknown): { at: number; seen: Record<string, number> } {
+  const v = x as { at?: unknown; seen?: unknown } | null; if (typeof v !== "object" || v === null || Object.keys(v).some((k) => k !== "at" && k !== "seen") || !Number.isSafeInteger(v.at) || typeof v.seen !== "object" || v.seen === null || Object.values(v.seen).some((n) => !Number.isSafeInteger(n) || (n as number) < 0)) throw new RangeError("say up to where it was read");
+  return v as { at: number; seen: Record<string, number> };
+}
+
 export async function openDoor(o: DoorOptions): Promise<Door> {
   let last: string | null = null, fed: number | null = null, keep = (): void => {};
   const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed }), o.memory);
   const factories: Factories = new Factories({ list: o.factories, changed: () => { frames.changed(); }, turned: () => void countFed() });
   const countFed = async (): Promise<void> => { const id = factories.usual(last), to = id === null ? null : factories.behind(id), r = to && (await ask<{ waiting: number }>(to, "/feed?only=count")); fed = r && Number.isInteger(r.waiting) ? r.waiting : null; frames.changed(); };
 
+  const atHand = new AtHand({ hostDir: o.hostDir, me: o.me, factories: () => factories });
+  const here = (): void => { void atHand.here().catch(() => {}); }; // it is only where an account begins
+  const answer = (res: ServerResponse, status: number, body: object): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
+  /** What the door knows by itself. False: it is something else. `id`: in the address of a factory. */
+  async function own(req: IncomingMessage, res: ServerResponse, path: string, id?: string): Promise<boolean> {
+    const q = new URL(req.url ?? "/", "http://127.0.0.1").searchParams, num = (n: string): number | undefined => { const x = q.get(n); if (x === null) return undefined; if (!/^[0-9]{1,15}$/.test(x)) throw new RangeError(`${n} is a number`); return Number(x); }, text = (n: string): string | undefined => { const x = q.get(n); if (x === null || x === "") return undefined; if (x.length > 200) throw new RangeError(`${n} is too long`); return x; };
+    const read: Record<string, () => Promise<object>> = id === undefined
+      ? { "/today": () => atHand.today(), "/needs": () => atHand.needs(), "/coming-back": () => atHand.comingBack(), "/records": () => atHand.records({ factory: text("factory"), outcome: text("outcome"), text: text("text"), from: num("from") }) }
+      : { "/record/feature": () => atHand.feature(id, text("name") ?? ""), "/record/entries": () => atHand.entries(id, { feature: text("feature"), before: num("before") }), "/record/whole": () => atHand.whole(id, text("feature")) };
+    const go = req.method === "GET" && Object.hasOwn(read, path) ? read[path]! : req.method === "POST" && id === undefined && path === "/coming-back/close" ? async () => { await atHand.seen(readSeen(await readJson(req))); return { closed: true }; } : null;
+    if (!go) return false;
+    try { answer(res, 200, await go()); } catch (e) {
+      if (e instanceof RangeError) say(res, 400, e.message); else if (e instanceof Unknown) say(res, 404, e.message); else say(res, 500, "the record cannot be read now. Nothing was changed");
+    }
+    return true;
+  }
   const html = (res: ServerResponse, status: number, body: string): void => { res.writeHead(status, PAGE_HEADERS).end(body); };
   const lead = (req: IncomingMessage, res: ServerResponse, to: string): void => { res.writeHead(302, { location: to + new URL(req.url ?? "/", "http://127.0.0.1").search, "cache-control": "no-store" }).end(); };
   const inFactory = (id: string, page: string): string => `/f/${encodeURIComponent(id)}/${page}`;
   const page = (res: ServerResponse, p: PageAt): void => {
     const file = p.file && o.files.get(p.file);
+    here();
     if (file) return html(res, 200, file.body);
     html(res, 200, saying(p.name, [`This page is not built yet. It comes with part ${p.part} of the work on the browser.`, ...(p.until ? [`${p.until}.`] : [])]));
   };
@@ -42,6 +70,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
     const to = factories.behind(id);
     if (!to) return say(res, 503, NOT_RUNNING);
     await passOn(req, res, to, path);
+    if (DECIDES.has(path) && req.method === "POST" && res.statusCode === 200) void atHand.seen().catch(() => {});
     if (isFeed(path) && req.method === "POST") void countFed();
   }
   async function other(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -50,6 +79,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
       const path = pathname.slice(4);
       if (path === "/frame" && req.method === "GET") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(frames.now())); return; }
       if (path === "/frame/events" && req.method === "GET") return frames.follow(req, res);
+      if (await own(req, res, path)) return;
       // what belongs to the workshop is answered by the factory used last: the Feed, the team, the settings
       const id = factories.usual(last);
       if (isFeed(path) || ["/models-and-policy", "/team-space", "/people"].includes(path)) return id === null ? say(res, 503, "no factory is running. Start one in a terminal with kiln owner") : pass(req, res, id, path);
@@ -60,6 +90,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
       let id: string; try { id = decodeURIComponent(m[1]!); } catch { return nothing(res, api, "there is no such factory"); }
       if (!factories.has(id)) return nothing(res, api, "there is no such factory in this workshop");
       if (m[2] === undefined) return lead(req, res, inFactory(id, ""));
+      if (m[2].startsWith("api/") && (await own(req, res, m[2].slice(3), id))) return;
       if (m[2].startsWith("api/")) return pass(req, res, id, m[2].slice(3));
       const p = Object.hasOwn(FACTORY_PAGES, m[2]) ? FACTORY_PAGES[m[2]]! : undefined;
       if (req.method !== "GET" || !p) return nothing(res, false, "KILN has no page at this address");

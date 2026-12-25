@@ -22,12 +22,12 @@ export async function assembleNeeds(s: Services, order: NeedsOrder = "default"):
 async function conceptDifferences(s: Services): Promise<NeedsYouItem[]> {
   const open = await openDifferences((name, key) => s.store.snapshot(name, key));
   if (open.length === 0) return [];
-  return [{ section: "worth-knowing", headline: `${open.length === 1 ? "1 place" : `${open.length} places`} where merged code and the concept differ (inferred): kiln concept differences`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: open[0].at }];
+  return [{ section: "worth-knowing", headline: `${open.length === 1 ? "1 place" : `${open.length} places`} where merged code and the concept differ (inferred): kiln concept differences`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: open[0].at, about: { kind: "differences" } }];
 }
 /** r35 (FR-054): a finding that somebody marked as speaking against a planned feature. Nothing waits for it. */
 async function corrections(s: Services): Promise<NeedsYouItem[]> {
   const all = (await s.store.docs<Correction>("kiln.roadmap-correction")).map((d) => d.value);
   if (all.length === 0) return [];
   const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value);
-  return standing(all, rows).map((c) => ({ section: "worth-knowing", headline: `Speaks against the planned feature "${rows.find((r) => r.id === c.row)!.short}": ${c.why} Marked by ${c.by.replace(/^human@/, "")}. The roadmap has not changed`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.at }));
+  return standing(all, rows).map((c) => ({ section: "worth-knowing", headline: `Speaks against the planned feature "${rows.find((r) => r.id === c.row)!.short}": ${c.why} Marked by ${c.by.replace(/^human@/, "")}. The roadmap has not changed`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.at, about: { kind: "correction" } }));
 }

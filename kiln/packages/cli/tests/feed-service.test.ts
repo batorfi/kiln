@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { captureItem, WorkshopStore, writeRawContent } from "#server/feed-store.ts";
+import { newReadModel } from "#server/read-model.ts";
 import { makeNeedsApi } from "#server/needs.ts";
 import { FeedService, FeedUnreachable, type Place, type Reach } from "../src/feed-service.ts";
 import { renderBrief } from "../src/brief-text.ts";
@@ -22,7 +23,7 @@ const brief = async (r: ActRig, id: string): Promise<string> => renderBrief((awa
 /** What stands at each place because of the item. */
 const there: Record<Place, (r: ActRig, gate: string) => Promise<boolean>> = {
   "roadmap-input": async (r) => pointers(r).includes("(item "),
-  suggestion: async (r) => (await makeNeedsApi({ features: new Map(), signals: new Map(), health: new Map() } as never, r.w.host).worthKnowing()).some((x) => /From your feed: Exports lose.*kiln feed item --id/.test(x.headline)),
+  suggestion: async (r) => (await makeNeedsApi(newReadModel(), r.w.host).worthKnowing()).some((x) => /From your feed: Exports lose.*kiln feed item --id/.test(x.headline)),
   "gate-evidence": async (r, g) => (await brief(r, g)).includes("PHRASE"),
   "step-question": async (r) => JSON.stringify(await r.o.f.feedAct("look", { do: "state", place: "step-question", target: "plan" }, ANA)).includes("there"),
   "knowledge-page": async (r) => existsSync(join(r.wiki, "raw")), "not-now": async () => false,

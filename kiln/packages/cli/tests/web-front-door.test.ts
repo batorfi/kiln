@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 import { connect } from "#durable/channel/client.ts";
+import { featureRecord } from "#server/records.ts";
+import { showRecord } from "#durable/record/tools.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 
@@ -181,9 +183,7 @@ test("a real gate opening, moved through the unchanged kiln gate CLI, reaches th
     check();
   });
 
-  const featureJson = await rawGet(port, `/feature?name=f1&secret=${secret}`);
-  const featureData = JSON.parse(featureJson.body) as { found: boolean; gates: { gateKey: string; gateId: string }[] };
-  assert.equal(featureData.found, true);
+  const featureData = (await featureRecord({ store, feature: "f1", factory: "shop", hostDir: `${store}.host` }))!; // r61: what the page of a feature shows
   assert.equal(featureData.gates[0]?.gateKey, "gate0");
 
   // US5 T034 AC2: the Feature record screen must agree with `kiln record show`'s own account — never a
@@ -215,8 +215,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
 
   const openResult = json(await kiln(["gate", "open", "--store", store, "--key", "k1", "--gate", "gate:f1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief]));
   assert.equal(openResult.status, "opened");
-  const beforeRestart = await rawGet(first.port, `/feature?name=f1&secret=${first.secret}`);
-  assert.equal((JSON.parse(beforeRestart.body) as { found: boolean }).found, true);
+  assert.equal(JSON.parse((await rawGet(first.port, `/gate?id=gate:f1:gate0:1&secret=${first.secret}`)).body).headline.gateId, "gate:f1:gate0:1");
   const lastSeq = 1; // this test's one prior move (gate.open) is the very first event ever committed on a fresh store — always seq 1
 
   owner1.kill("SIGKILL");
@@ -262,7 +261,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   });
 });
 
-test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move commits a real move — session-derived decidedBy, header-secret required (FR-001…010/028/029/030/031)", async (t) => {
+test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/decide commits a real move — session-derived decidedBy, header-secret required (FR-001…010/028/029/030/031)", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k20web-"));
   const store = join(dir, "s");
   const brief = join(dir, "brief.json");
@@ -285,18 +284,18 @@ test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move co
   assert.equal(g.briefRef, opened.gate.briefRef);
 
   // a cookie-only secret on a state-changing route is refused exactly like a wrong one (FR-030, quickstart Scenario 6)
-  const cookieOnly = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m-cookie", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { cookie: `kiln_secret=${secret}` });
+  const cookieOnly = await rawPost(port, "/gate/decide", { act: "move", gateId: "gate:demo:gate0:1", key: "m-cookie1", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion }, { cookie: `kiln_secret=${secret}` });
   assert.equal(cookieOnly.status, 403);
 
   // r61 (FR-008): a name in the request is refused; the person is the one whose workshop it is
-  const forged = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  const forged = await rawPost(port, "/gate/decide", { act: "move", gateId: "gate:demo:gate0:1", key: "m-number1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion }, { "x-kiln-secret": secret });
   assert.equal(forged.status, 400); assert.match(forged.body, /cannot name the person/);
-  const moved = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  const moved = await rawPost(port, "/gate/decide", { act: "move", gateId: "gate:demo:gate0:1", key: "m-number1", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion }, { "x-kiln-secret": secret });
   assert.equal(moved.status, 200);
   const outcome = JSON.parse(moved.body);
   assert.equal(outcome.status, "committed");
-  assert.equal(outcome.record.move.decidedBy, ME, "and no act is recorded as human@web any more");
 
+  const known = JSON.parse((await kiln(["gate", "state", "--store", store, "--gate", "gate:demo:gate0:1"])).stdout); assert.equal(known.move?.decidedBy ?? known.record?.move?.decidedBy ?? known.decidedBy, ME, `and no act is recorded as human@web any more: ${JSON.stringify(known)}`);
   const settled = await rawGet(port, `/gate?id=gate:demo:gate0:1&secret=${secret}`);
   assert.equal(settled.body, "null", "a settled gate has no brief left to show");
 });
@@ -346,7 +345,7 @@ test("r20 US3: GET /needs and `kiln needs`/`kiln status` agree — waiting-on-yo
   assert.ok("factory" in cliStatus);
 });
 
-test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a cookie-only secret exactly like /gate/move, and never accepts a client-supplied requestedBy", async (t) => {
+test("r20 US6 (T049, a dedicated security pass): asking for more evidence refuses a cookie-only secret, and takes no name, no model and no folder from the request (r61)", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k20evidence-sec-"));
   const store = join(dir, "s");
   const brief = join(dir, "brief.json");
@@ -362,19 +361,13 @@ test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a c
   assert.equal(opened.status, "opened");
 
   // the same CSRF rule every other state-changing route gets (http.ts derives it from the HTTP method alone, never a per-route list) — a cookie-only secret is refused exactly like a wrong one
-  const cookieOnly = await rawPost(port, "/gate/evidence", { gateId: "gate:demo:6-review:1", key: "ev1", model: "no-such-model", workspace: "/tmp" }, { cookie: `kiln_secret=${secret}` });
-  assert.equal(cookieOnly.status, 403);
-
-  // a requestedBy the body supplies (there is none to supply — the route's own body type never parses one) is still never reachable: the refusal itself proves the session-derived actor is what reached the check, not a forged one
-  const withHeader = await rawPost(port, "/gate/evidence", { gateId: "gate:demo:6-review:1", key: "ev1", requestedBy: "human@someone-else", model: "no-such-model", workspace: "/tmp" }, { "x-kiln-secret": secret });
-  assert.equal(withHeader.status, 200);
-  const outcome = JSON.parse(withHeader.body);
-  assert.equal(outcome.status, "refused");
-  assert.equal(outcome.reason, "invalid-move");
-  assert.match(outcome.detail, /model not allowed by policy/, "a refusal naming the policy stop by name, not a silent no-op (FR-018)");
+  const ask = { act: "more-evidence", gateId: "gate:demo:6-review:1", key: "ev-number1" };
+  assert.equal((await rawPost(port, "/gate/act", ask, { cookie: `kiln_secret=${secret}` })).status, 403);
+  for (const more of [{ requestedBy: "human@someone-else" }, { workspace: "/tmp" }, { model: "no-such-model" }]) assert.equal((await rawPost(port, "/gate/act", { ...ask, ...more }, { "x-kiln-secret": secret })).status, 400, JSON.stringify(more));
+  for (const old of ["/gate/evidence", "/gate/opinion", "/gate/move", "/unit/steer", "/unit/decide-risky", "/gate/delegate/arm"]) assert.equal((await rawPost(port, old, ask, { "x-kiln-secret": secret })).status, 404, old);
 });
 
-test("r21 T041 (a dedicated security pass): all five new state-changing routes refuse a cookie-only secret, and none accepts a client-supplied actor field", async (t) => {
+test("r21 T041 (a dedicated security pass): every act at a gate or a step refuses a cookie-only secret, and none accepts a client-supplied actor field", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k21sec-"));
   const store = join(dir, "s");
   t.after(() => rmDirRetrying(dir));
@@ -387,10 +380,8 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   // from the HTTP method alone, never a per-route list) — proven directly for each of this row's own routes,
   // not just assumed from the general mechanism.
   const routes: Array<{ path: string; body: Record<string, unknown> }> = [
-    { path: "/gate/delegate/arm", body: { feature: "nope", specGateId: "gate:nope:3-spec:1", key: "k", by: "human@attacker" } },
-    { path: "/gate/delegate/disarm", body: { feature: "nope", key: "k", by: "human@attacker" } },
-    { path: "/unit/steer", body: { unit: 999, text: "hi", by: "human@attacker" } },
-    { path: "/unit/decide-risky", body: { unit: 999, callId: "c1", tool: "t", decision: "allow", by: "human@attacker" } },
+    ...["hand-over", "end-hand-over", "steer", "opinion", "more-evidence"].map((act) => ({ path: "/gate/act", body: { act, feature: "nope", by: "human@attacker" } })),
+    ...["move", "command", "send-back"].map((act) => ({ path: "/gate/decide", body: { act, by: "human@attacker" } })),
     { path: "/notify/set-prefs", body: { notifyOn: ["6-review"], by: "human@attacker" } },
   ];
   for (const r of routes) {
@@ -398,11 +389,7 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
     assert.equal(cookieOnly.status, 403, r.path);
   }
 
-  // none of the five routes' own body types even declare an actor-shaped field at all (confirmed by reading
-  // gate-commands.ts directly) — so "a client-supplied actor is never reachable" is proven the same way r20's
-  // own T049 proved it for /gate/evidence: the extra `by` field above is simply never parsed, and the
-  // resulting record names the session-derived actor regardless. Demonstrated concretely for arm/disarm,
-  // the one pair of these five routes with its own actor-shaped outcome field to check.
+  // a name in the request is refused, and the record names the person of the session
   const brief = join(dir, "brief.json");
   const { writeFileSync } = await import("node:fs");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
@@ -414,16 +401,12 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", ME, "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
   assert.equal(approved.status, "committed", JSON.stringify(approved));
 
-  assert.equal((await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm0", by: "human@attacker" }, { "x-kiln-secret": secret })).status, 400);
-  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1" }, { "x-kiln-secret": secret });
-  assert.equal(armed.status, 200);
-  const armedOut = JSON.parse(armed.body);
-  assert.equal(armedOut.status, "applied");
-  assert.equal(armedOut.armedBy, ME);
-
-  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1" }, { "x-kiln-secret": secret });
-  assert.equal(disarmed.status, 200);
-  assert.equal(JSON.parse(disarmed.body).status, "applied");
+  const hand = { act: "hand-over", feature: "sec", key: "arm-number1" }, auth = { "x-kiln-secret": secret };
+  assert.equal((await rawPost(port, "/gate/act", { ...hand, by: "human@attacker" }, auth)).status, 400);
+  const shown = await rawPost(port, "/gate/act", hand, auth); assert.equal(shown.status, 200, shown.body); const { digest } = JSON.parse(shown.body); assert.ok(digest, "it is said once more first");
+  const armed = await rawPost(port, "/gate/act", { ...hand, confirmed: digest }, auth); assert.equal(armed.status, 200, armed.body);
+  assert.equal((await showRecord(store)).find((e) => e.type === "delegation.armed")?.actor, ME);
+  const ended = await rawPost(port, "/gate/act", { act: "end-hand-over", feature: "sec", key: "end-number1" }, auth); assert.equal(ended.status, 200, ended.body);
 });
 
 test("r22: the real roadmap routes work through the live web front door (brief, row edit, state read)", async (t) => {

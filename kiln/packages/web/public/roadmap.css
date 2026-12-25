@@ -1,4 +1,4 @@
-/* The page of a factory (S4, S6, S7). Until part 2 of r61 it stays the page that grew row by row. */
+/* The Roadmap as it grew row by row. Part 3 of r61 replaces it. */
 .numbered-item { margin-bottom: var(--space-3); } .numbered-item__body { flex: 1; min-width: 0; } .numbered-item__body pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* r35 */
 /* r55: KILN design system 0.2.1, hand-transcribed from .specify/memory/design-system/tokens/ —
    specs/021-design-system-web-front-door/contracts/token-mapping.md is the source of truth for
@@ -92,7 +92,6 @@
 }
 /* r58: no body padding/max-width here — shared.css's own body{margin:0;padding:0} plus .content's
    own padding (the same rule every other screen's content area already uses) replace it. */
-h1 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 var(--space-1); }
 h2 { font-family: var(--font-sans); font-size: 1rem; margin: var(--space-6) 0 var(--space-2); border-bottom: 1px solid var(--color-border-default); padding-bottom: var(--space-1); color: var(--color-text-secondary); }
 .status-line { font-size: 0.9rem; color: var(--color-text-muted); }
 .gate-rail { list-style: none; padding: 0; margin: 0; display: flex; gap: var(--space-2); flex-wrap: wrap; }

@@ -15,6 +15,7 @@ import { makeSseHub } from "#server/sse.ts";
 import { makeNeedsApi } from "#server/needs.ts";
 import { teamNeeds } from "./concept-team-view.ts";
 import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
+import { GateService } from "./gate-service.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
@@ -102,27 +103,19 @@ async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch, 
   return { status: 200, body: { applied: result.applied } };
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, repoPath: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   const me = (): string => personHere(hostDir, configDir); // looked at each time: the settings can be changed while this runs
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
-  // order a batch's own events require). Resets empty across an owner restart — a real, acknowledged limit,
-  // not a lost preference: the durable `kiln.notify-prefs` document itself is unaffected.
-  const notifySet = new Set<string>();
+  // order a batch's own events require). Filled again from the durable
+  // `kiln.notify-prefs` document when the owner starts (r61).
+  const notifySet = new Set<string>(), gates = new GateService({ f: factory, storeDir, hostDir, configDir, repoPath, me }); // r61 T018
+  void gates.prefs().then((p) => { for (const k of (p as { on: string[] }).on) notifySet.add(k); }, () => {}); // r61: what a person chose stands over a restart
   const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
   const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
   const routes: Route[] = [
     { path: "/events", handle: (req, res) => sseHub.handle(req, res) },
-    {
-      path: "/feature",
-      handle: async (req, res) => {
-        const url = new URL(req.url ?? "/", "http://127.0.0.1");
-        const name = url.searchParams.get("name") ?? "";
-        const history = model.features.has(name) ? await historyOf(storeDir, name) : undefined;
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(history ? { found: true, ...history } : { found: false }));
-      },
-    },
     {
       // r20 (US1, FR-001…007): the real ten-part brief, read directly in-process — the browser and the owner
       // share this SAME process (research.md R9's own reasoning), so no channel round-trip is needed here.
@@ -149,127 +142,6 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         }
         const items = bench.needs(await factory.needs(raw as NeedsOrder | undefined), raw as NeedsOrder | undefined); // r35 (FR-061): what waits at this person's own bench is added here, for them alone
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
-      },
-    },
-    {
-      // r20 (US1, FR-006…010/028/031): the only state-changing route this row adds besides evidence. Requires
-      // the header-sourced secret (enforced by http.ts's own session check, since this route is POST) and
-      // derives `decidedBy` from the session — NEVER from the body, so a hostile page cannot forge a decider.
-      path: "/gate/move",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { gateId?: string; key?: string; kind?: string; briefRef?: string; stateVersion?: string; note?: string; target?: string; admit?: unknown };
-        if (typeof b.gateId !== "string" || typeof b.key !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId and key are required" }));
-          return;
-        }
-        const outcome = await factory.gates.submit(b.gateId, b.key, {
-          kind: b.kind as never, decidedBy: me(), briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
-          ...(b.note !== undefined ? { note: b.note } : {}), ...(b.target !== undefined ? { target: b.target as never } : {}), ...(b.admit !== undefined ? { admit: b.admit as never } : {}),
-        });
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r20 (US6, T045, BRIEF-6, contracts/more-evidence.md): the one other state-changing route this row
-      // adds. `requestedBy` is session-derived like `/gate/move`'s own `decidedBy` — never client-supplied.
-      path: "/gate/evidence",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { gateId?: string; key?: string; model?: string; workspace?: string };
-        if (typeof b.gateId !== "string" || typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
-          return;
-        }
-        const outcome = await factory.requestEvidence(b.gateId, b.key, me(), b.model, b.workspace);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r20 (US6, T042, BRIEF-6): KILN's own opinion, only on explicit request from the browser — the SAME
-      // `factory.askOpinion` the CLI's `kiln gate opinion` already calls (research.md R10). Never blended
-      // into `/gate`'s own brief output; the browser renders it under its own, separately-labelled heading
-      // (contracts/more-evidence.md "No recommendation, ever").
-      path: "/gate/opinion",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { gateId?: string; key?: string; model?: string; workspace?: string };
-        if (typeof b.gateId !== "string" || typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
-          return;
-        }
-        const outcome = await factory.askOpinion(b.gateId, b.key, b.model, b.workspace);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r21 GATE-4 (contracts/delegation.md): arm the unattended tail. `by` is session-derived like every
-      // other decider field on this front door — never a client-supplied value.
-      path: "/gate/delegate/arm",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { feature?: string; specGateId?: string; key?: string; mergeIncluded?: boolean };
-        if (typeof b.feature !== "string" || typeof b.specGateId !== "string" || typeof b.key !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature, specGateId and key are required" }));
-          return;
-        }
-        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, me(), b.mergeIncluded === true);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      path: "/gate/delegate/disarm",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { feature?: string; key?: string };
-        if (typeof b.feature !== "string" || typeof b.key !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature and key are required" }));
-          return;
-        }
-        const outcome = await factory.disarmDelegation(b.feature, b.key, me());
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r21 HITL-1 (contracts/steering.md): a short message to a running work step. `by` session-derived.
-      path: "/unit/steer",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { unit?: number; text?: string };
-        if (typeof b.unit !== "number" || typeof b.text !== "string" || b.text.trim() === "") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit and a non-empty text are required" }));
-          return;
-        }
-        const outcome = await factory.steer(b.unit, b.text, me());
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. `decidedBy` session-derived.
-      path: "/unit/decide-risky",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { unit?: number; callId?: string; tool?: string; decision?: string };
-        if (typeof b.unit !== "number" || typeof b.callId !== "string" || typeof b.tool !== "string" || (b.decision !== "allow" && b.decision !== "refuse")) {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit, callId, tool and decision (allow|refuse) are required" }));
-          return;
-        }
-        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, me());
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
     {
@@ -517,7 +389,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...gates.routes(), ...own], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -579,7 +451,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
     atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
     atFeed = feedRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r54
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, repo, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     await fillFromRecord(model, f.store); // r61: before the consumer, which only knows what it has not read yet

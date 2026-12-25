@@ -2,9 +2,9 @@
 export interface PageAt { name: string; /** The file of `packages/web/public`. Without one, the page is not built. */ file?: string; part?: number; /** Where the same can be done until then. */ until?: string; menu?: boolean }
 export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/": { name: "Factories", file: "factories.html", menu: true },
-  "/needs": { name: "Needs you", part: 2, until: "What waits is on the page of each factory. In the terminal: kiln needs" },
-  "/coming-back": { name: "Coming back", part: 2, until: "In the terminal: kiln status" },
-  "/records": { name: "Records", part: 2, until: "One feature can be looked up on the page of its factory. In the terminal: kiln record show" },
+  "/needs": { name: "Needs you", file: "needs.html", menu: true },
+  "/coming-back": { name: "Coming back", file: "coming-back.html" },
+  "/records": { name: "Records", file: "records.html", menu: true },
   "/feed": { name: "Feed", file: "s19-feed.html", menu: true },
   "/health": { name: "Health", part: 4, until: "In the terminal: kiln health" },
   "/policy": { name: "Models & policy", file: "policy.html", menu: true },
@@ -15,13 +15,13 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/setup": { name: "Setup", part: 6, until: "In the terminal: kiln init" },
 };
 export const FACTORY_PAGES: Record<string, PageAt> = {
-  "": { name: "Now", file: "index.html" },
-  roadmap: { name: "Roadmap", part: 3, until: "The roadmap is on the page of the factory. In the terminal: kiln roadmap" },
-  record: { name: "Record", part: 2, until: "One feature can be looked up on the page of the factory. In the terminal: kiln record show" },
+  "": { name: "Now", file: "now.html" },
+  roadmap: { name: "Roadmap", file: "roadmap.html" },
+  record: { name: "Record", file: "record.html" },
   code: { name: "Code", part: 6, until: "In the terminal: kiln scan" },
   foundations: { name: "Foundations", part: 6, until: "In the terminal: kiln charter, kiln design-system, kiln decision" },
-  gate: { name: "Gate brief", part: 2, until: "The brief is on the page of the factory. In the terminal: kiln gate brief" },
-  feature: { name: "Feature record", part: 2, until: "A feature can be looked up on the page of the factory. In the terminal: kiln feature state" },
+  gate: { name: "Gate brief", file: "gate.html" },
+  feature: { name: "Feature record", file: "feature.html" },
   knowledge: { name: "Knowledge", file: "s8-knowledge.html", menu: true },
   bench: { name: "Bench", file: "s17-bench.html", menu: true },
   concepts: { name: "Concepts", file: "s21-concepts.html", menu: true },

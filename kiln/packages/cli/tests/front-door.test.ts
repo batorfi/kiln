@@ -46,7 +46,7 @@ test("in a browser: the page hears that KILN ended, keeps what was typed, and go
   await withChrome(`http://127.0.0.1:${a.port}/?secret=${a.secret}`, async (p) => {
     await p.until("document.querySelector('.nav-rail__factory')"); assert.doesNotMatch(await p.run("return location.href;"), /secret/); const found: string[] = [];
     for (const [w, dark] of [[1280, false], [1280, true], [390, false]] as const) { await p.look(w, dark); found.push(...(await p.run<string[]>(AUDIT)).filter((f) => /nav-rail|contrast/i.test(f)).map((f) => `${w} ${dark}: ${f}`)); } assert.deepEqual(found, []);
-    await p.run("document.querySelector('#roadmap-row-form [name=short]').value = 'half a sentence';"); await end(one);
+    await p.run("location.href = window.kiln.to('roadmap');").catch(() => {}); await p.until("document.querySelector('#roadmap-row-form') && document.querySelector('.nav-rail__factory')"); await p.run("document.querySelector('#roadmap-row-form [name=short]').value = 'half a sentence';"); await end(one);
     await p.until("document.getElementById('kiln-away')"); assert.match(await p.run("return document.getElementById('kiln-away').textContent;"), /KILN does not answer/); assert.equal(await p.run("return document.querySelector('#roadmap-row-form [name=short]').value;"), "half a sentence");
     await owner("shop"); await p.until("!document.getElementById('kiln-away')"); assert.equal(await p.run("return document.querySelector('#roadmap-row-form [name=short]').value;"), "half a sentence");
     await p.run("location.href = '/f/' + window.kiln.factory + '/bench';").catch(() => {}); await p.until("document.querySelector('main h1')"); assert.deepEqual(p.dialogs, []); assert.ok(p.requests.every((u) => u.startsWith(`http://127.0.0.1:${a.port}/`)));

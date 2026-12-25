@@ -258,6 +258,13 @@ CREATE TABLE IF NOT EXISTS health_heartbeat (
   component TEXT PRIMARY KEY,
   last_seen_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS visit (
+  person TEXT PRIMARY KEY,
+  seen_at INTEGER NOT NULL,
+  seen TEXT NOT NULL,
+  here_at INTEGER NOT NULL,
+  away_since INTEGER
+);
 CREATE TABLE IF NOT EXISTS feed_item (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT UNIQUE NOT NULL,
@@ -313,6 +320,7 @@ const FEED_2: Record<string, Record<string, string>> = {
 const FEED_VERSION = 55; // 55: the watched folder and what was shared
 const PAUSE_MS = 15 * 60_000; // before a model that did not answer is asked again
 
+export interface Visit { /** The account was closed, or something was decided. */ seenAt: number; /** By the place of its store, the last event of each factory at that time. */ seen: Record<string, number>; /** A page was opened. */ hereAt: number; /** They came back after some hours, and have not closed the account since. */ awaySince: number | null }
 export class WorkshopStore {
   private readonly db: DatabaseSync;
   constructor(dir: string) {
@@ -368,6 +376,15 @@ export class WorkshopStore {
   }
   close(): void {
     this.db.close();
+  }
+
+  // r61 T020 (data-model.md): where a person's account of what happened begins. Clearing it loses only that.
+  visit(person: string): Visit | null {
+    const r = this.db.prepare("SELECT seen_at, seen, here_at, away_since FROM visit WHERE person = ?").get(person) as { seen_at: number; seen: string; here_at: number; away_since: number | null } | undefined;
+    return r ? { seenAt: r.seen_at, seen: JSON.parse(r.seen) as Record<string, number>, hereAt: r.here_at, awaySince: r.away_since } : null;
+  }
+  setVisit(person: string, v: Visit): void {
+    this.db.prepare("INSERT OR REPLACE INTO visit (person, seen_at, seen, here_at, away_since) VALUES (?, ?, ?, ?, ?)").run(person, v.seenAt, JSON.stringify(v.seen), v.hereAt, v.awaySince);
   }
 
   registerFactory(factoryId: string, store: string, name: string, now: number): FactoryRegistryEntry {
