@@ -97,3 +97,5 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **Other than designed**: "Remove what was not measured" and "Measure it" on a report are left out: Edit does the first, the spike the second. "Only let the agent write code" is left out: refusing does it. A branch that a command moved is named with the command that moves it back, without a button. The *Needs you* lines stand on the live page (`index.html`); `s2-needs-you.html` still shows sample data.
 - **Left for later phases**: the Focus card and linking to a gate (phase 8), everything with the team (phase 9).
 - Nobody has tried it with a screen reader, and no real model has worked behind this screen yet.
+
+**Whole suite after phase 7**, at `9f83623`: 2,621 tests, 13 failures, the same ones as in the baseline. After it only tests and documents changed. The slow files with a local model were not run again.
