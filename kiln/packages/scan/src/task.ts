@@ -144,7 +144,8 @@ interface UnderstandingOutput {
   openQuestions: string[];
 }
 
-export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanResult> {
+/** `stopped`: a person wants it to end. It is asked before each module, so that none is lost half described; the next scan of the same code goes on from there. */
+export function scanKind(s: Services, stopped: () => boolean = () => false): TaskKind<ScanInput, ScanCheckpoint, ScanResult> {
   return defineKilnTask<ScanInput, ScanCheckpoint, ScanResult>({
     name: "kiln.scan",
     version: 1,
@@ -208,6 +209,10 @@ export function scanKind(s: Services): TaskKind<ScanInput, ScanCheckpoint, ScanR
         const { repoPath, vaultPath, model } = task.input;
         const { moduleIndex } = task.checkpoint;
         const commit = await commitOf(task);
+        if (stopped()) {
+          await run.commit(() => ({ status: "terminal", outcome: { status: "aborted", reason: "a person stopped it" } }));
+          return;
+        }
         const structure = await readFact<StructureResult>(vaultPath, commit, "structure");
         if (moduleIndex >= structure.modules.length) {
           await run.commit(() => ({ status: "running", checkpoint: { commit, phase: "reconciliation" } }));

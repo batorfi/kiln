@@ -59,6 +59,9 @@ button[disabled] { opacity: .55; cursor: not-allowed; }
 .source span { display: block; padding: 0 var(--space-4); white-space: pre; } .source span::before { content: attr(data-n); display: inline-block; width: 2.4em; color: var(--color-text-muted); } .source .gone::before { content: "\2212"; } .source .new::before { content: "+"; }
 .source + * { margin-top: var(--space-3) !important; } .links + .section-label, p + .section-label, .links + p { margin-top: var(--space-4) !important; } .doc > .idea:first-child { border-top: 0; padding-top: 0; }
 .source .bad { background: var(--color-status-danger-bg); box-shadow: inset 3px 0 0 var(--color-status-danger-fg); }
+progress { width: 100%; height: 8px; accent-color: var(--color-accent-primary, #0F766E); }
+[data-page="code"] .item > details { margin-top: 0; } [data-page="code"] .item > details:not([open]) { grid-column: 2; } [data-page="code"] .item > details form { margin-top: var(--space-2); }
+.named { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 0 var(--space-4); } .named > * { margin: 0; } .named > :not(:first-child) { grid-column: 2; }
 [data-page="explore"] :is(.card, form) > :is(details, .meta) { margin-top: var(--space-3); }
 .source .here { background: var(--color-action-subtle); box-shadow: inset 3px 0 0 var(--color-action-primary); } .scene__pick { cursor: pointer; }
 .source .gone { text-decoration: line-through; color: var(--color-text-muted); } .source .new { background: var(--color-action-subtle); box-shadow: inset 3px 0 0 var(--color-action-primary); }

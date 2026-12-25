@@ -18,7 +18,7 @@ export const FACTORY_PAGES: Record<string, PageAt> = {
   "": { name: "Now", file: "now.html" },
   roadmap: { name: "Roadmap", file: "roadmap.html" },
   record: { name: "Record", file: "record.html" },
-  code: { name: "Code", part: 6, until: "In the terminal: kiln scan" },
+  code: { name: "Code", file: "code.html" },
   foundations: { name: "Foundations", part: 6, until: "In the terminal: kiln charter, kiln design-system, kiln decision" },
   gate: { name: "Gate brief", file: "gate.html" },
   feature: { name: "Feature record", file: "feature.html" },
