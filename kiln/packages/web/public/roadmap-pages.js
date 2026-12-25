@@ -85,7 +85,7 @@
       if (!begun) { begun = true; up.append.apply(up, x[0].flat(Infinity).filter(Boolean)); host.append.apply(host, x[1].flat(Infinity).filter(Boolean)); kit.place([up, host]); } else { kit.refresh(up, x[0]); kit.refresh(host, x[1]); }
     }
     var get = function () { return read().then(put); }, live = kit.live(get), go = function () { if (n === showing) live(); };
-    soon = go; again = function (now) { return now ? read().then(function (d) { if (n === showing) { put(d); } }) : get(); }; get().catch(of.failed(what));
+    soon = go; again = function (now) { return now ? read().then(function (d) { if (n === showing) { put(d); } }) : get(); }; get().catch(function (e) { if (n === showing) of.failed(what)(e); });
   }
 
   // ── adding and changing ──
@@ -103,7 +103,8 @@
   }
   var ticked = function (form, name) { return Array.from(form.querySelectorAll('[data-field="' + name + '"] input:checked'), function (i) { return i.value; }); }, lines = function (t) { return t.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); };
   function edit(id) {
-    showing++; kiln.get("/roadmap").then(function (d) {
+    var n = ++showing; kiln.get("/roadmap").then(function (d) {
+      if (n !== showing) return; // another page of the roadmap is open by now
       var f = id === null ? null : d.planned.find(function (x) { return x.id === id; }); if (id !== null && !f) throw new Error("this feature is not planned any more. It may have begun");
       var name = h("input", { type: "text", maxlength: "300", value: f ? f.name : kept.read(key("add")) || "", on: { input: function () { if (!f) kept.write(key("add"), name.value); } } }), pin = h("input", { type: "checkbox", checked: f && f.pinned }), files = h("textarea", { rows: "3", value: f && f.territory ? f.territory.join("\n") : "" }), press_ = kit.newKey();
       var others = d.planned.filter(function (x) { return x.id !== id; }).map(function (x) { return { id: x.id, name: x.n + ". " + x.name }; }).concat(d.begun.map(function (x) { return { id: x.id, name: x.name + " (" + x.now + ")" }; })), lost = f ? f.needs.filter(function (n) { return !others.some(function (o) { return o.id === n.id; }); }).map(function (n) { return { id: n.id, name: n.name }; }) : [], had = f ? f.serves.filter(function (s) { return !d.requirements.some(function (r) { return r.id === s.id; }); }).map(function (s) { return { id: s.id, name: s.id + " (not in the PRD any more)" }; }) : [];
@@ -114,13 +115,14 @@
         picks("serves", "Which requirements it serves", d.requirements.map(function (r) { return { id: r.id, name: r.id + (r.text ? ": " + r.text : "") }; }).concat(had), f ? f.serves.map(function (s) { return s.id; }) : [], null, "There is no approved PRD with requirements yet."),
         h("div", { cls: "part", "data-field": "pinned" }, h("label", { cls: "check" }, pin, "Pin it"), h("small", {}, "The planner then leaves it as it is.")), h("details", { cls: "more part" }, h("summary", {}, "Which files it may change"), h("div", {}, part("territory", "Files", files, "One pattern on each line, for example src/mail/**. Without any, nothing is limited."))), h("div", { cls: "row" }, go, a(to("roadmap"), "Do not change anything")));
       kit.place([header([of.factory(), home(), f ? "Change" : "Add"], f ? f.name : "Add a feature", f ? f.from || null : "It is planned, and nothing begins by that."), form]); if (!f) name.focus({ preventScroll: true });
-    }).catch(of.failed("Change a feature"));
+    }).catch(function (e) { if (n === showing) of.failed("Change a feature")(e); });
   }
   var told_ = null, after = function (r, well) { told_ = r.problems && r.problems.length ? "It is done, and the check found a problem: " + r.problems[0] : well; leave(); };
 
   // ── why a feature stands as it does ──
   function why(id) {
-    showing++; Promise.all([kiln.get("/roadmap"), kiln.get("/roadmap/why", { feature: id })]).then(function (x) {
+    var n = ++showing; Promise.all([kiln.get("/roadmap"), kiln.get("/roadmap/why", { feature: id })]).then(function (x) {
+      if (n !== showing) return;
       var d = x[0], f = d.planned.find(function (y) { return y.id === id; }); if (!f) { location.replace(of.featureAt(id)); return; } var r = READY[f.readiness ? f.readiness.word : "unknown"] || READY.unknown, against = d.corrections.filter(function (c) { return c.rowId === id; }), open = f.assumptions.filter(function (y) { return !y.proven; });
       kit.place([header([of.factory(), home(), "Why"], f.name, "Number " + f.n + (needsOf(f) ? " · " + needsOf(f) : ""), [a(at("change/" + enc(id)), "Change", "secondary")]),
         h("div", { cls: "halves" }, h("div", { cls: "stack" }, against.map(function (c) {
@@ -130,7 +132,7 @@
           open.length ? [h("p", { cls: "label" }, h("strong", {}, "Assumed, not proven")), h("ul", {}, open.map(function (y) { return h("li", { cls: "as-written" }, y.text); }))] : null,
           f.offers ? [h("p", {}, f.offers.say + " Nothing starts by itself."), h("div", { cls: "row" }, carry(at_bench("ask"), "Research this", f.offers.ask), carry(at_bench("start" + (f.offers.candidate ? "/candidate/" + enc(f.offers.candidate) : "")), "Try it in a spike", f.offers.ask))] : null, d.note ? note(d.note) : null])),
         h("div", { cls: "stack" }, card("Why it waits", told(x[1])), f.serves.length ? card("What it serves", h("ul", { cls: "links" }, f.serves.map(function (s) { return h("li", {}, h("strong", {}, s.id), " " + (s.text || ""), h("small", {}, a(to("concepts#/prd"), "in the PRD"))); }))) : null, flag(id)))]);
-    }).catch(of.failed("Why it waits"));
+    }).catch(function (e) { if (n === showing) of.failed("Why it waits")(e); });
   }
   var at_bench = function (p) { return to("bench#/" + p); };
   /** The question goes along in this tab, never in the address. */
@@ -145,12 +147,13 @@
 
   // ── what the planner was given ──
   function inputs() {
-    showing++; kiln.get("/roadmap").then(function (d) {
+    var n = ++showing; kiln.get("/roadmap").then(function (d) {
+      if (n !== showing) return; // another page of the roadmap is open by now
       var b = d.brief; if (b.trouble) throw new Error(b.trouble.replace(/^W/, "w")); var one = function (list) { return list.map(function (t) { return t.replace(/\s+/g, " "); }).join("\n"); };
       var FORM = [["goals", "Goals", "What should be true afterwards."], ["mustHaves", "Must have", ""], ["mustNots", "Must not", "What may not happen on the way."], ["constraints", "Limits", "Also your answers to the planner stand here."], ["orderPreferences", "What should come first", ""], ["ownRows", "Features you want", ""], ["pointers", "Where to look", "Also what you gave to the roadmap from your Feed."]], box = {}; FORM.forEach(function (f) { box[f[0]] = h("textarea", { rows: "3", value: one(f[0] === "ownRows" ? b.ownRows.map(function (r) { return r.short; }) : b[f[0]]) }); }); var much = h("input", { type: "text", value: b.appetite, maxlength: "2000" }), go = button("Save", "primary", null, { type: "submit" });
       var form = h("form", { cls: "card", novalidate: true, "aria-label": "What you gave the planner", on: { submit: function (e) { e.preventDefault(); var body = { seen: b.seen, appetite: much.value }; FORM.forEach(function (f) { body[f[0]] = lines(box[f[0]]); }); kit.run(go, function () { return act({ act: "inputs" }, body); }, function (r) { after(r, "It is saved. The planner reads it when you ask it."); }, refusing(form)); } } }, note("One on each line."), FORM.map(function (f) { return part(f[0], f[1], box[f[0]], f[2]); }), part("appetite", "How much at once", much), h("div", { cls: "row" }, go, a(to("roadmap"), "Do not change anything")));
       kit.place([header([of.factory(), home(), "Your inputs"], "What you gave the planner", "It reads this each time you ask it. When it runs elsewhere, this leaves the machine with it."), form]);
-    }).catch(of.failed("What you gave the planner"));
+    }).catch(function (e) { if (n === showing) of.failed("What you gave the planner")(e); });
   }
 
   // ── two versions ──

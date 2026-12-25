@@ -76,3 +76,12 @@ test("every act of `kiln roadmap` and `kiln director` is done on the Roadmap pag
   ]);
   assert.ok(terminal.length > 12); assert.deepEqual(browser, terminal);
 });
+test("an answer that comes late does not draw over the page that is open by now", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => room(async (x) => {
+  const web = await startWebServer({ secret: SECRET, routes: [...x.s.routes(), quietEvents] });
+  try {
+    await onPage(`http://127.0.0.1:${web.port}`, SECRET, "f/shop/roadmap", async (p) => {
+      const over = shown("Ask the director"), press = async (label: string, then: string): Promise<void> => { await p.until(the(label)); await p.run(`${the(label)}.click();`); await p.until(then); }; await p.until(over); await press("Add a feature", "document.querySelector('main form input')"); await p.run("document.querySelector('main form input').focus();"); await p.type("Card payments"); await press("Add it", `${over} && ${shown("1. Card payments")}`); await p.run(`const get = window.kiln.get; window.late = 0; window.kiln.get = (path, q) => (q && q.feature ? new Promise((r) => setTimeout(r, 700)).then(() => get(path, q)).finally(() => { window.late++; }) : get(path, q));`);
+      const id = (await x.page()).planned[0].id; await p.run(`location.hash = ${JSON.stringify(`#/why/${encodeURIComponent(id)}`)}; setTimeout(() => { location.hash = "#/"; }, 100);`); await p.until("window.late === 1"); await new Promise((r) => setTimeout(r, 300)); assert.ok(await p.run(`return location.hash === "#/" && ${over};`));
+    });
+  } finally { await web.stop(); }
+}));
