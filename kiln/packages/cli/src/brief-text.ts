@@ -108,9 +108,17 @@ export function describeConcepts(e: ConceptEvidence, questions: Map<string, stri
   ].map((l) => l.trimEnd()).join("\n");
 }
 
+/** r54 (FR-012): beside the evidence and never in it: a person put it there, and no judge has seen it. */
+export function describeFed(facts: { itemId: string; attachedBy: string; attachedAt: number; title?: string; text?: string }[]): string {
+  return facts.map((f) => [
+    `  ${f.title ? `${f.title}\n    ` : ""}${f.attachedBy.replace(/^human@/, "")} put it here on ${new Date(f.attachedAt).toISOString().slice(0, 10)}. No judge has seen it. Where it is from: kiln feed item --id ${f.itemId}`,
+    ...(f.text === undefined ? ["    Its text was not kept."] : inPlain(f.text).text.split("\n").map((l) => `    | ${l}`)),
+  ].join("\n")).join("\n");
+}
 export function renderBrief(b: GateBriefResult): string {
   const c = (b.evidence as { concepts?: unknown } | null)?.concepts;
   const concepts = c !== null && typeof c === "object" ? (c as ConceptEvidence & Partial<GateMarks>) : undefined;
+  const { fromFeed, ...evidence } = (b.evidence ?? {}) as { fromFeed?: Parameters<typeof describeFed>[0] };
   const { beganWith, bench, features, conceptContext, judgeVerdict } = (b.evidence ?? {}) as { beganWith?: Beginning; bench?: ForGate | { problem: string }; features?: RoadmapEvidence; conceptContext?: ConceptContext; judgeVerdict?: Parameters<typeof describeFindings>[0] };
   const findings = describeFindings(judgeVerdict);
   const marks = concepts ? describeMarks(concepts, concepts.rows) : [];
@@ -125,7 +133,8 @@ export function renderBrief(b: GateBriefResult): string {
     section("2. The decision", b.decision),
     section("3. The work", b.work),
     section("4. The yardstick", b.yardstick),
-    section("5. The evidence", b.evidence),
+    section("5. The evidence", evidence),
+    ...(fromFeed && fromFeed.length > 0 ? [`From a person's Feed\n${describeFed(fromFeed)}`] : []),
     ...(features ? [`The planned features, with their evidence\n${describeEvidence(features)}`] : []),
     ...(concepts ? [`The roadmap beside the concept\n${[describeConcepts(concepts), ...marks].join("\n")}`] : []),
     ...(findings.length > 0 ? [`What the judge found\n${findings.join("\n")}`] : []),

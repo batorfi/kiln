@@ -10,6 +10,11 @@ import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts"
 import { isExcluded, loadIgnoreRules } from "#scan/kilnignore.ts";
 import { capReached } from "#bench/caps.ts";
 import { openDesk } from "#bench/desk.ts";
+import { SORTER } from "#bench/feed-session.ts";
+import { FEED_STEPS } from "#contracts/feed.ts";
+import { feedAct, openPlaces } from "#durable/feed.ts";
+import { FeedService, type Reach } from "./feed-service.ts";
+import { makeFeedSorting } from "./feed-sorting.ts";
 import { gitOrNull } from "#bench/local-commands.ts";
 import { modelUsed, sessionEvents, webContacted } from "#bench/events.ts";
 import { researchHandler } from "#bench/research.ts";
@@ -33,6 +38,7 @@ import { recordComparison, readDifferences } from "#durable/concept/differences.
 import { makeCommandApi, runCommand } from "#durable/commands.ts";
 import { runCandidateCommand } from "#director/roadmap/candidates.ts";
 import { tellWork } from "./candidate-service.ts";
+import type { JSON as JsonValue } from "#durable/types.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
 import { writeDifferences } from "#knowledge/concepts/differences.ts";
 import { leftOutIn } from "./concept-as-is.ts";
@@ -74,7 +80,9 @@ export interface RealBench extends BenchModule {
   /** Told of a merge; it only looks, and never holds the merge up. */
   merged: Consumer;
   /** From now until `close`: `tend` and `compareMerged` at once, then every hour. */
-  startTending(): void;
+  startTending(/** How the knowledge base takes a document (r54). */ ingest?: Reach["ingest"]): void;
+  /** r54: what the clock does for the Feed each minute. */
+  feedDue(): Promise<void>;
   close(): void;
 }
 const HOUR = 3_600_000;
@@ -103,7 +111,11 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     },
   };
   const closed = async (id: string): Promise<boolean> => [...(await restrictedIn(vaults.factory)).paths].some((p) => isConceptPath(p) && p.endsWith(`/${linkName(id)}.md`));
-  const module = createBench({
+  const feedSorting = makeFeedSorting({
+    hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
+    capReached: () => capReached(store, researchPolicy(config()).caps) !== null, start: (id) => module.port.start(id), cancel: (id) => module.port.cancel(id),
+  });
+  const module: BenchModule = createBench({
     store,
     handlers: {
       takeaways: takeawaysHandler({ ...desk, model: keeper.model }),
@@ -116,6 +128,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       knowledge: knowledgeHandler({ store, bases: () => basesAt(vaults, o.hostDir, o.configDir), contextOf, model: () => benchModelFor(config(), o.factoryId, KEEPER) }), // r56
       spike: spikeHandler({ store, model: () => benchModelFor(config(), o.factoryId, SPIKE_ROLE), contextOf, isExcluded: excludedAbove, busy: () => modelInUse(services()) }), // r35
       report: reportHandler({ ...desk, model: keeper.model, contextOf }), // r35
+      feed: feedSorting.handler, // r54
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
         web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
@@ -126,17 +139,24 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : session.kind === "feed" ? SORTER : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined, clock: ReturnType<typeof setInterval> | undefined;
-  let telling = false;
+  let telling = false, ingest: Reach["ingest"];
+  // r54: sorts what waits, and carries on what a person chose and KILN had not finished
+  const feedDue = async (): Promise<void> => {
+    if (!factory) return;
+    await feedSorting.look();
+    const s = services(), service = new FeedService({ hostDir: o.hostDir, configDir: o.configDir, owner: desk.owner });
+    try { await service.carryOn({ store: s.storeDir, act: (key, c, by) => feedAct(s, key, c, by) as Promise<JsonValue>, ...(ingest ? { ingest } : {}) }); } finally { service.close(); }
+  };
   // r35 (FR-045): what linked work took, once it has ended
   const tell = async (): Promise<void> => {
     if (telling || !factory) return;
     telling = true;
     try { const commands = makeCommandApi(services()); await tellWork(desk, o.factoryId, (c, by) => runCandidateCommand(commands, o.configDir, c, by)); } catch { /* the next look offers it again */ } finally { telling = false; }
   };
-  const tick = (): void => { try { store.spikes.tick(); } catch { /* a busy store: the next look counts this minute too */ } void tell(); };
+  const tick = (): void => { try { store.spikes.tick(); } catch { /* a busy store: the next look counts this minute too */ } void tell(); void feedDue().catch(() => { /* the next minute looks again */ }); };
   const tend = async (): Promise<void> => {
     if (capReached(store, researchPolicy(config()).caps)) return;
     const session = beginTending(keeper, o.factoryId);
@@ -164,5 +184,5 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const merged: Consumer = { name: "concept-compare", version: 1, mode: "effect", async deliver(batch) { if (batch.some((e) => e.type === "walk.completed")) lookAtMerges(); } };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, port, merged, compareMerged, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { clock ??= setInterval(tick, 60_000).unref(); tick(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); store.close(); } };
+  return { ...module, port, merged, compareMerged, feedDue, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: (i) => { ingest = i; clock ??= setInterval(tick, 60_000).unref(); tick(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); feedSorting.close(); store.close(); } };
 }

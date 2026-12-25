@@ -19,14 +19,14 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 - [X] T001 Charter 0.8.0 and the approved designs: `.specify/memory/experience-charter.md`, `specs/044-the-feed-part-2/design/`.
 - [X] T002 Trial with the local model: can it sort? Invented items, two of them with orders to the model. Result in `specs/044-the-feed-part-2/notes.md` (plan, step 1).
-- [ ] T003 `kiln.config/agents/feed-sorter.md` version 2 as tried in T002, `kiln.config/tiers.yaml` with `feed-sorter: local`, and what `kiln init` writes.
+- [X] T003 `kiln.config/agents/feed-sorter.md` version 2 as tried in T002, `kiln.config/tiers.yaml` with `feed-sorter: local`, and what `kiln init` writes.
 - [X] T004 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `notes.md`.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 Tests, then `packages/workshop/src/store.ts`: the new columns, tables and states; a database of r53 is brought up without loss; `not-now` becomes *put aside* (data-model).
-- [ ] T006 [P] Tests, then `packages/contracts/src/events/catalog/feed.ts` and `packages/workshop/src/feed-events.ts`: the events of the data model, none with a field that could hold an item's words; old events are still read (FR-060, R10).
-- [ ] T007 Tests, then `packages/cli/src/feed-service.ts`: one act saved as *sending*, carried out under its own key, then *active*; carried on after a restart; two windows at once (R4, R5; depends on T005).
+- [X] T005 Tests, then `packages/workshop/src/store.ts`: the new columns, tables and states; a database of r53 is brought up without loss; `not-now` becomes *put aside* (data-model).
+- [X] T006 [P] Tests, then `packages/contracts/src/events/catalog/feed.ts` and `packages/workshop/src/feed-events.ts`: the events of the data model, none with a field that could hold an item's words; old events are still read (FR-060, R10).
+- [X] T007 Tests, then `packages/cli/src/feed-service.ts`: one act saved as *sending*, carried out under its own key, then *active*; carried on after a restart; two windows at once (R4, R5; depends on T005).
 
 ## Phase 3: User Story 1 — Drop something, see a draft, decide (P1) 🎯 MVP
 
@@ -35,18 +35,18 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ### Sorting
 
-- [ ] T008 [US1] `packages/bench/tests/feed-session.test.ts` with a played model: every kind of item; a bad answer of each sort; a candidate without words keeps its draft; orders inside an item, and one that closes the mark around it; ended at every kill point; caps (FR-001, FR-002, SC-010).
-- [ ] T009 [US1] `packages/bench/src/feed-session.ts`, `packages/bench/src/store.ts`, `packages/workshop/src/feed-sort.ts`: the private session and the rules for a draft; gates get short codes that KILN translates back; the step in the factory and `feed.sort-pending` go (R1; depends on T008).
-- [ ] T010 [US1] `packages/cli/src/bench-port.ts`: the owner looks each minute and after feeding; one at a time; claims between owners; a model elsewhere only when it is set; never what may hold a secret (R2, R3, SC-008).
-- [ ] T011 [US1] A mixed set is sorted without anybody asking, or says why not; feature work goes first, also with 50 items waiting (SC-002, SC-009; depends on T010).
+- [X] T008 [US1] `packages/bench/tests/feed-session.test.ts` with a played model: every kind of item; a bad answer of each sort; a candidate without words keeps its draft; orders inside an item, and one that closes the mark around it; ended at every kill point; caps (FR-001, FR-002, SC-010).
+- [X] T009 [US1] `packages/bench/src/feed-session.ts`, `packages/bench/src/store.ts`, `packages/workshop/src/feed-sort.ts`: the private session and the rules for a draft; gates get short codes that KILN translates back; the step in the factory and `feed.sort-pending` go (R1; depends on T008).
+- [X] T010 [US1] `packages/cli/src/bench-port.ts`: the owner looks each minute and after feeding; one at a time; claims between owners; a model elsewhere only when it is set; never what may hold a secret (R2, R3, SC-008).
+- [X] T011 [US1] A mixed set is sorted without anybody asking, or says why not; feature work goes first, also with 50 items waiting (SC-002, SC-009; depends on T010).
 
 ### Every place, there and back
 
-- [ ] T012 [P] [US1] Tests, then `packages/durable/src/gate/feed-evidence.ts`: with title and text, taken back while the gate is open, refused once it is decided; no judge is started (FR-008, FR-012).
-- [ ] T013 [P] [US1] Tests, then `packages/durable/src/walk/feed-question.ts` and `walk.ts`: a question waits for its step, is taken in the commit that makes the step, once, as quoted material (R11, FR-007).
-- [ ] T014 [US1] `packages/cli/src/feed-service.ts`: roadmap input found by the item's identifier; a suggestion can be taken back; *not now* creates nothing; without a running factory nothing is recorded as sent (FR-008, FR-009; depends on T007, T012, T013).
-- [ ] T015 [US1] `packages/cli/src/feed-commands.ts` with its tests: `sort`, `clear`, `settings --sorting`, filters, output for reading, `--json` as in r53, confirmation before others can read; sorting again and turning it off (FR-003, FR-004; contract).
-- [ ] T016 [US1] What came from an item says so and leads to the original, in the terminal: brief, roadmap inputs, *Needs you* (FR-010).
+- [X] T012 [P] [US1] Tests, then `packages/durable/src/gate/feed-evidence.ts`: with title and text, taken back while the gate is open, refused once it is decided; no judge is started (FR-008, FR-012).
+- [X] T013 [P] [US1] Tests, then `packages/durable/src/walk/feed-question.ts` and `walk.ts`: a question waits for its step, is taken in the commit that makes the step, once, as quoted material (R11, FR-007).
+- [X] T014 [US1] `packages/cli/src/feed-service.ts`: roadmap input found by the item's identifier; a suggestion can be taken back; *not now* creates nothing; without a running factory nothing is recorded as sent (FR-008, FR-009; depends on T007, T012, T013).
+- [X] T015 [US1] `packages/cli/src/feed-commands.ts` with its tests: `sort`, `clear`, `settings --sorting`, filters, output for reading, `--json` as in r53, confirmation before others can read; sorting again and turning it off (FR-003, FR-004; contract).
+- [X] T016 [US1] What came from an item says so and leads to the original, in the terminal: brief, roadmap inputs, *Needs you* (FR-010).
 
 **Checkpoint**: quickstart 2 and 3 pass in the terminal.
 

@@ -1,243 +1,177 @@
-// `kiln feed *` (r53, contracts/feed.md): capture/list/item/route/unroute are workshop-direct — reads/writes
-// the workshop's own `WorkshopStore` directly, the SAME "offline, whether or not an owner is running"
-// discipline `kiln health` already follows (`#server/feed-store.ts`, `cli` cannot import `workshop` directly,
-// checks/boundaries.json). Only `route`'s `gate-evidence`/`knowledge-page` destinations need a live factory
-// (`--store`) — every other destination is fully workshop-direct, including `not-now`'s true no-op.
-import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { extname } from "node:path";
+// `kiln feed` (r53, r54; contracts/feed.md): what a person dropped, what KILN drafted for it, and where they sent it. Every act is `feed-service.ts`; here it is only asked for and shown.
+// Text that is fed can come from anywhere, so nothing of it reaches the terminal with a character that a terminal obeys.
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { extname, resolve } from "node:path";
+import { actorFor } from "#contracts/events/grammar.ts";
+import { FEED_STEPS } from "#contracts/feed.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { openDesk } from "#bench/desk.ts";
+import { SORTER } from "#bench/feed-session.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import { readConfig } from "#record/config/read.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
-import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
-import { WorkshopStore, captureItem, routeItem, unrouteItem, withdrawRouting, writeRawContent, type FeedDestination, type FeedKind } from "#server/feed-store.ts";
-import { flags, need } from "./cli-flags.ts";
-import { feedDocument } from "./feed-document.ts";
+import { captureItem, mayHoldSecret, writeRawContent, type FeedKind, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { benchArgs, type BenchArgs } from "./bench-args.ts";
+import { Usage } from "./bench-client.ts";
+import { benchModelFor, benchVaults } from "./bench-port.ts";
+import { textOf } from "./feed-document.ts";
+import { FeedService, FeedUnreachable, isPlace, PLACES, placesOf, READ_BY_OTHERS, type FeedView, type Place, type Reach, type Standing } from "./feed-service.ts";
+import { terminal, type Asker } from "./spike-commands.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
-const CLOSED_LIST: readonly FeedDestination[] = ["roadmap-input", "gate-evidence", "knowledge-page", "step-question", "suggestion", "not-now"];
-const REVERSIBLE: readonly FeedDestination[] = ["roadmap-input", "gate-evidence", "step-question"];
-/** FR-005: no config surface exists yet for this cap (not resolved by research.md/data-model.md either) —
- * a fixed default, named so it is easy to find and raise later. */
+/** What one item may weigh. */
 const FEED_CAP_BYTES = 25 * 1024 * 1024;
+const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
+       kiln feed list [--waiting | --unsorted | --dealt-with]
+       kiln feed item --id <item>                              the original, the draft, where it went, and what can be chosen
+       kiln feed sort --id <item>                              again, or now; the running factory does it
+       kiln feed route --id <item> --destination <place> [--target <gate or step>] [--feature <feature>] [--yes]
+       kiln feed unroute --routing <choice>
+       kiln feed clear --id <item>                             you looked, and it holds no secret
+       kiln feed settings [--sorting local|elsewhere|off]
+       places: ${Object.keys(PLACES).join(", ")}
+       ${Object.entries(PLACES).filter(([, p]) => p.factory).map(([k]) => k).join(", ")}: with --store <dir> of the running factory
+       all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
+const VALUES = ["text", "file", "id", "destination", "target", "feature", "routing", "sorting", "state", "store", "by", "host-dir", "config-dir"];
+const SWITCHES = ["waiting", "unsorted", "dealt-with", "yes", "json"];
 
-const USAGE = `usage: kiln feed capture (--text <text> | --file <path>) --by <actor> [--host-dir <path>]
-       kiln feed list [--host-dir <path>] [--state <state>]
-       kiln feed item --id <item-id> [--host-dir <path>]
-       kiln feed route --id <item-id> --destination <destination> [--target <target>] --by <actor> [--host-dir <path>] [--store <factory-dir>] [--config-dir <path>]
-       kiln feed unroute --routing <routing-id> --by <actor> [--host-dir <path>] [--config-dir <path>]`;
+interface At { a: BenchArgs; feed: FeedService; hostDir: string; owner: string; asker: Asker; say(text: string, data: unknown): void }
+const plain = (t: string): string => inPlain(t).text;
+const line = (t: string): string => plain(t).replace(/\s*\n\s*/g, " ");
+const when = (at: number): string => { const d = new Date(at), p = (n: number): string => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const who = (p: string): string => line(p.replace(/^human@/, ""));
+const id = (a: BenchArgs): string => { const v = a.one("id"); if (!v) throw new Usage("name the item with --id"); return v; };
 
-function usage(why: string): number {
-  console.error(`${why}\n${USAGE}`);
-  return 2;
+export async function feedCommand(sub: string | undefined, args: string[], asker: Asker = terminal): Promise<number> {
+  const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
+  const a = benchArgs(args, { values: VALUES, switches: SWITCHES });
+  if ("error" in a) return usage(a.error);
+  const act = sub !== undefined && Object.hasOwn(ACTS, sub) ? ACTS[sub] : undefined;
+  if (!act) return usage(sub === undefined ? "say what to do" : `unknown feed command "${sub}"`);
+  if (a.words.length > 0) return usage(`"${a.words[0]}" was not expected`);
+  const hostDir = a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH, configDir = resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR), json = a.has("json");
+  let feed: FeedService | undefined;
+  try {
+    const desk = openDesk({ hostDir, configDir, by: a.one("by"), vaults: benchVaults() });
+    desk.store.close(); // only its owner's name is needed
+    feed = new FeedService({ hostDir, configDir, owner: desk.owner, sorter: () => { try { return benchModelFor(readConfig(configDir), "", SORTER); } catch { return null; } } });
+    await feed.carryOn(); // what needs no factory, and was ended half way
+    return await act({ a, feed, hostDir, owner: desk.owner, asker, say: (text, data) => console.log(json ? JSON.stringify(data) : text) });
+  } catch (e) {
+    if (e instanceof Usage) return usage(e.message);
+    const gone = e instanceof FeedUnreachable, detail = (e as Error).message;
+    if (json) console.log(JSON.stringify({ error: gone ? "unreachable" : "refused", detail }));
+    else console.error(line(detail));
+    return gone ? 3 : 1;
+  } finally { feed?.close(); }
 }
 
-function hostDirOf(f: Record<string, string>): string {
-  return f["host-dir"] ?? DEFAULT_HOST_STORE_PATH;
+/** The running factory, asked before anything is saved. */
+async function reached<T>(store: string, run: (r: Reach) => Promise<T>): Promise<T> {
+  const c = await connect(channelSocketPath(store)).catch((e: Error) => { throw new FeedUnreachable(`the factory at ${store} is not running, so nothing was done (start it with: kiln owner --store ${store}): ${e.message}`); });
+  try { return await run({ store: resolve(store), act: (key, command, by) => c.feedAct(key, command, by), ingest: (n, t, f, by) => c.wikiIngest(n, t, f, by) as ReturnType<NonNullable<Reach["ingest"]>> }); } finally { c.close(); }
 }
 
+// ── feeding ──
 function kindOfFile(path: string): FeedKind {
   const ext = extname(path).toLowerCase();
-  if ([".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(ext)) return "screenshot";
-  if ([".mp3", ".wav", ".m4a", ".ogg"].includes(ext)) return "voice";
-  return "file";
+  return [".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(ext) ? "screenshot" : [".mp3", ".wav", ".m4a", ".ogg"].includes(ext) ? "voice" : "file";
 }
-
-function capture(args: string[]): number {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["by"]);
-  if (bad) return usage(bad);
+async function capture({ a, feed, hostDir, owner, say }: At): Promise<number> {
+  const text = a.one("text"), file = a.one("file");
+  if (text !== undefined && file !== undefined) throw new Usage("give --text or --file, not both");
   let content: Buffer;
-  let kind: FeedKind;
-  let source: string;
-  if (f.text !== undefined) {
-    content = Buffer.from(f.text, "utf8");
-    kind = "text";
-    source = "cli-text";
-  } else if (f.file !== undefined) {
-    try {
-      content = readFileSync(f.file);
-    } catch (e) {
-      console.log(JSON.stringify({ error: "file-unreadable", detail: (e as Error).message }));
-      return 1;
-    }
-    kind = kindOfFile(f.file);
-    source = `cli-file:${f.file}`;
-  } else {
-    content = readFileSync(0); // stdin
-    kind = "text";
-    source = "cli-stdin";
-  }
-  if (content.length > FEED_CAP_BYTES) {
-    console.log(JSON.stringify({ error: "refused", detail: `content is ${content.length} bytes, over the ${FEED_CAP_BYTES}-byte cap`, cap: FEED_CAP_BYTES }));
-    return 1;
-  }
-  const contentHash = createHash("sha256").update(content).digest("hex");
-  const secretFlagged = kind === "text" ? findSecretLike(content.toString("utf8")) !== null : false;
-  const hostDir = hostDirOf(f);
-  const store = new WorkshopStore(hostDir);
-  try {
-    const item = captureItem(hostDir, store, { kind, contentHash, source, secretFlagged }, Date.now());
-    writeRawContent(hostDir, item.id, content);
-    console.log(JSON.stringify(item));
-    return 0;
-  } finally {
-    store.close();
-  }
+  if (text !== undefined) content = Buffer.from(text, "utf8");
+  else if (file !== undefined) {
+    const size = statSync(file).size;
+    if (size > FEED_CAP_BYTES) return tooLarge(size, say);
+    content = readFileSync(file);
+  } else content = readFileSync(0);
+  if (content.length > FEED_CAP_BYTES) return tooLarge(content.length, say);
+  if (content.length === 0) throw new Error("there is nothing in it");
+  const kind = file === undefined ? "text" : kindOfFile(file), readable = kind === "text" || (kind === "file" && !content.subarray(0, 8000).includes(0));
+  const item = captureItem(hostDir, feed.store, {
+    kind, contentHash: createHash("sha256").update(content).digest("hex"), source: file !== undefined ? `cli-file:${file}` : text !== undefined ? "cli-text" : "cli-stdin",
+    secretFlagged: readable && findSecretLike(content.toString("utf8")) !== null, way: "terminal", by: actorFor(owner),
+  }, Date.now());
+  writeRawContent(hostDir, item.id, content);
+  const v = feed.view(item);
+  say([`${item.id}  ${v.fedAgain > 0 ? "was fed before, so it is still one item" : "is in your Feed"}`, ...(mayHoldSecret(item) ? ["It may hold a secret. It stays on this machine."] : []), ...(v.note ? [v.note] : [])].join("\n"), item);
+  return 0;
+}
+function tooLarge(size: number, say: At["say"]): number {
+  const detail = `it is ${size} bytes: at most ${FEED_CAP_BYTES} (25 MB) can be fed`;
+  say(detail, { error: "refused", detail, cap: FEED_CAP_BYTES });
+  return 1;
 }
 
-function list(args: string[]): number {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const hostDir = hostDirOf(f);
-  const store = new WorkshopStore(hostDir);
-  try {
-    console.log(JSON.stringify(store.listItems(f.state ? { state: f.state as never } : {})));
-    return 0;
-  } finally {
-    store.close();
+// ── looking ──
+const STATE: Record<Standing, string> = { waiting: "waiting for you", unsorted: "not sorted", "dealt-with": "dealt with" };
+async function list({ a, feed, say }: At): Promise<number> {
+  const chosen = (["waiting", "unsorted", "dealt-with"] as const).filter((s) => a.has(s));
+  if (chosen.length > 1) throw new Usage("one filter at a time");
+  const views = feed.list(chosen[0]).filter((v) => a.one("state") === undefined || v.item.state === a.one("state"));
+  say(views.length === 0 ? (chosen.length > 0 ? `nothing is ${STATE[chosen[0]!]}` : "nothing was fed yet") : views.map((v) => `${v.item.id}  ${line(v.title)}\n    ${STATE[v.standing]}, ${v.item.kind}, fed ${when(v.item.capturedAt)}${v.standing === "unsorted" && v.note ? `\n    ${v.note}` : ""}`).join("\n"), views.map((v) => ({ ...v.item, standing: v.standing })));
+  return 0;
+}
+const BECAME: Record<FeedRouting["state"], string> = { sending: "is being sent", active: "stands", "taken-back": "taken back", used: "was used", withdrawn: "its place is gone", failed: "failed" };
+const placeName = (r: { destination: string; target: string | null }): string => `${isPlace(r.destination) ? PLACES[r.destination].name : r.destination === "candidate" ? "Feature candidate" : "Note"}${r.target ? ` (${line(r.target)})` : ""}`;
+const trailLine = (r: FeedRouting): string => `  ${r.id}  ${placeName(r)}: ${BECAME[r.state]}${r.detail.why ? `, ${line(r.detail.why)}` : ""}. By ${who(r.routedBy)}, ${when(r.routedAt)}${r.unroutedAt ? `, until ${when(r.unroutedAt)}` : ""}`;
+async function item(x: At): Promise<number> {
+  const { a, feed, hostDir, owner, say } = x, v = feed.view(feed.must(id(a))), text = textOf(hostDir, v.item), store = a.one("store");
+  const places = store ? await reached(store, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal;
+  say([
+    `${v.item.id}  ${line(v.title)}`, `${STATE[v.standing]}, ${v.item.kind}, fed ${when(v.item.capturedAt)}${v.fedAgain > 0 ? `, and ${v.fedAgain} more time${v.fedAgain === 1 ? "" : "s"}` : ""}`,
+    ...(mayHoldSecret(v.item) ? ["It may hold a secret. If you looked and it holds none: kiln feed clear"] : []), ...(v.note ? [v.note] : []),
+    `\nThe original\n${text === null ? "  (no text that KILN can read)" : plain(text).split("\n").map((l) => `  ${l}`).join("\n")}`,
+    ...(p ? [`\nDraft by ${line(p.model)}${p.locality === "local" ? ", on this machine" : p.locality ? ", elsewhere" : ""}, ${when(p.sortedAt)}\n  ${line(p.gist)}`, ...p.destinations.map((d) => `  ${placeName(d)}: ${line(d.wording)}${d.name ? `\n      ${line(d.name)}: ${line(d.sentence ?? "")}` : ""}`)] : []),
+    ...(v.trail.length > 0 ? [`\nWhere it went\n${v.trail.map(trailLine).join("\n")}`] : []),
+    `\nWhat you can choose (kiln feed route --id ${v.item.id} --destination …)\n${Object.entries(PLACES).map(([k, d]) => `  ${k}: ${d.does} ${d.back}`).join("\n")}`,
+    ...(places ? [`  gates that are open: ${places.gates.map((g) => `${g.id} (${line(g.title)})`).join(", ") || "none"}`] : ["  the gates that are open: add --store <dir>"]), `  steps: ${Object.entries(FEED_STEPS).map(([k, s]) => `${k} (${s.name})`).join(", ")}`,
+  ].join("\n"), { item: v.item, proposal: p, trail: v.trail, standing: v.standing, note: v.note, ...(places ? { places } : {}) });
+  return 0;
+}
+
+// ── acts ──
+async function route(x: At): Promise<number> {
+  const { a, feed, asker, say } = x, it = id(a), to = a.one("destination") ?? "", store = a.one("store"), target = a.one("target") ?? null, feature = a.one("feature") ?? null;
+  if (!isPlace(to)) throw new Usage(`--destination is one of ${Object.keys(PLACES).join(", ")}`);
+  if (PLACES[to].factory && !store) throw new Usage(`${to} is a place in a factory: name the running one with --store <dir>`);
+  if (feature !== null && to !== "step-question") throw new Usage("--feature belongs to step-question");
+  if (target === null && (READ_BY_OTHERS as readonly Place[]).includes(to)) throw new Usage(to === "gate-evidence" ? "name the gate with --target (kiln feed item --id … --store … lists them)" : `name the step with --target: ${Object.keys(FEED_STEPS).join(", ")}`);
+  if (READ_BY_OTHERS.includes(to)) {
+    const shown = plain(feed.shown(it, to, target, feature));
+    if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
+      const answer = a.has("json") ? null : await asker.ask(`${shown}\n\nSend it? [y/N] `);
+      if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was done. To agree: --yes` : "Nothing was done.", { needs: "yes", shown }); return 1; }
+    }
   }
+  const out = PLACES[to].factory ? await reached(store!, (r) => feed.route(it, to, { target, feature, reach: async () => r })) : await feed.route(it, to, { target });
+  const r = out.routing;
+  say(!r ? "Put aside. Nothing was created." : r.state === "sending" ? `${r.id}\nThe factory did not answer in time. KILN carries it on by itself.` : `${r.id}\n${placeName(r)}: done. ${PLACES[to].back}${to === "roadmap-input" || to === "suggestion" || READ_BY_OTHERS.includes(to) ? ` (kiln feed unroute --routing ${r.id}${store ? ` --store ${store}` : ""})` : ""}`, { routing: r, item: out.item, ...(out.effect !== undefined ? { effect: out.effect } : {}) });
+  return 0;
 }
-
-function item(args: string[]): number {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["id"]);
-  if (bad) return usage(bad);
-  const hostDir = hostDirOf(f);
-  const store = new WorkshopStore(hostDir);
-  try {
-    const it = store.getItem(f.id);
-    if (!it) {
-      console.log(JSON.stringify({ error: "not-found" }));
-      return 1;
-    }
-    console.log(JSON.stringify({ item: it, proposal: store.getProposal(f.id), trail: store.listRoutings(f.id) }));
-    return 0;
-  } finally {
-    store.close();
-  }
+async function unroute({ a, feed, say }: At): Promise<number> {
+  const choice = a.one("routing");
+  if (!choice) throw new Usage("name the choice with --routing");
+  const before = feed.store.getRouting(choice), at = before?.detail.store ?? a.one("store");
+  const work = (r?: Reach): Promise<FeedRouting> => feed.unroute(choice, r ? async () => r : undefined);
+  const r = at !== undefined && before?.detail.store !== undefined ? await reached(at, work) : await work();
+  say(`${placeName(r)}: taken back.${feed.view(feed.must(r.itemId)).standing === "dealt-with" ? "" : " The item waits again."}`, r);
+  return 0;
 }
-
-/** FR-021/022: roadmap input is a direct, synchronous file edit (`kiln.config/roadmap-brief.md`'s own
- * `pointers`) — no factory needed (research.md R5). */
-function appendToRoadmapPointers(configDir: string, label: string): void {
-  const brief = readRoadmapBrief(configDir);
-  writeRoadmapBrief(configDir, { ...brief, pointers: [...brief.pointers, label] });
+const told = (v: FeedView): string => `${v.item.id}  ${line(v.title)}\n${v.note ?? STATE[v.standing]}`;
+const sort = async ({ a, feed, say }: At): Promise<number> => { const v = feed.sort(id(a)); say(told(v), v.item); return 0; };
+const clear = async ({ a, feed, say }: At): Promise<number> => { const v = feed.clear(id(a)); say(`${told(v)}\nIt counts as holding no secret, because you looked.`, v.item); return 0; };
+const SORTING: Record<SortingSetting, string> = { local: "with a model on this machine only", elsewhere: "also with a model elsewhere, but never what may hold a secret", off: "turned off" };
+async function settings({ a, feed, say }: At): Promise<number> {
+  const to = a.one("sorting");
+  if (to !== undefined && !Object.hasOwn(SORTING, to)) throw new Usage(`--sorting is one of ${Object.keys(SORTING).join(", ")}`);
+  const s = feed.sorting(to as SortingSetting | undefined);
+  say(`Sorting: ${SORTING[s.sorting]}${s.by ? ` (${who(s.by)}, ${when(s.at!)})` : ""}`, s);
+  return 0;
 }
-function removeFromRoadmapPointers(configDir: string, label: string): void {
-  const brief = readRoadmapBrief(configDir);
-  writeRoadmapBrief(configDir, { ...brief, pointers: brief.pointers.filter((p) => p !== label) });
-}
-
-async function route(args: string[]): Promise<number> {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["id", "destination", "by"]);
-  if (bad) return usage(bad);
-  if (!CLOSED_LIST.includes(f.destination as FeedDestination)) return usage(`--destination must be one of ${CLOSED_LIST.join("|")}`);
-  const destination = f.destination as FeedDestination;
-  const hostDir = hostDirOf(f);
-  const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
-  const store = new WorkshopStore(hostDir);
-  try {
-    const it = store.getItem(f.id);
-    if (!it) {
-      console.log(JSON.stringify({ error: "not-found" }));
-      return 1;
-    }
-    // r56 (FR-066): looked at before the item is marked as sent: what cannot arrive is not said to have
-    const document = destination === "knowledge-page" ? feedDocument(hostDir, it.id) : null;
-    if (document && "why" in document) {
-      console.log(JSON.stringify({ error: "refused", detail: document.why }));
-      return 1;
-    }
-    // the factory is reached first: an item that no running factory took would stand there as sent
-    let early: Awaited<ReturnType<typeof connect>> | undefined;
-    if (document && f.store) {
-      try {
-        early = await connect(channelSocketPath(f.store));
-      } catch (e) {
-        console.log(JSON.stringify({ error: "unreachable", detail: (e as Error).message }));
-        return 3;
-      }
-    }
-    let routing;
-    try {
-      routing = routeItem(hostDir, store, f.id, destination, f.target ?? null, f.by, Date.now());
-    } catch (e) {
-      early?.close();
-      console.log(JSON.stringify({ error: "refused", detail: (e as Error).message }));
-      return 1;
-    }
-    const proposal = store.getProposal(f.id);
-    const label = `from your feed: ${proposal?.gist ?? it.kind} (item ${it.id})`;
-    if (destination === "roadmap-input") {
-      appendToRoadmapPointers(configDir, label);
-    } else if (destination === "gate-evidence" || destination === "knowledge-page") {
-      if (!f.store) {
-        console.log(JSON.stringify({ routing, effect: "pending", detail: `--store <factory-dir> is required to execute ${destination} (no live owner connection attempted)` }));
-        return 0;
-      }
-      const client = early ?? (await connect(channelSocketPath(f.store)));
-      try {
-        const result =
-          destination === "gate-evidence"
-            ? await client.feedGateEvidence(f.target ?? "", randomUUID(), it.id, f.by)
-            : await client.wikiIngest(document!.name, document!.text, document!.focus, f.by);
-        const refused = (result as { refused?: unknown }).refused !== undefined;
-        if (refused && document) routing = withdrawRouting(hostDir, store, routing.id, Date.now()) ?? routing; // it did not arrive: the item is free again
-        console.log(JSON.stringify({ routing, effect: result }));
-        return refused && document ? 1 : 0;
-      } finally {
-        client.close();
-      }
-    }
-    console.log(JSON.stringify({ routing }));
-    return 0;
-  } finally {
-    store.close();
-  }
-}
-
-function unroute(args: string[]): number {
-  const f = flags(args);
-  if ("error" in f) return usage(f.error);
-  const bad = need(f, ["routing", "by"]);
-  if (bad) return usage(bad);
-  const hostDir = hostDirOf(f);
-  const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
-  const store = new WorkshopStore(hostDir);
-  try {
-    const before = store.getRouting(f.routing);
-    if (!before) {
-      console.log(JSON.stringify({ error: "not-found" }));
-      return 1;
-    }
-    if (!REVERSIBLE.includes(before.destination)) {
-      console.log(JSON.stringify({ error: "refused", detail: `"${before.destination}" cannot be taken back` }));
-      return 1;
-    }
-    const taken = unrouteItem(hostDir, store, f.routing, f.by, Date.now());
-    if (before.destination === "roadmap-input") {
-      const item = store.getItem(before.itemId);
-      const proposal = store.getProposal(before.itemId);
-      removeFromRoadmapPointers(configDir, `from your feed: ${proposal?.gist ?? item?.kind} (item ${before.itemId})`);
-    }
-    console.log(JSON.stringify(taken));
-    return 0;
-  } finally {
-    store.close();
-  }
-}
-
-export async function feedCommand(sub: string | undefined, args: string[]): Promise<number> {
-  if (sub === "capture") return capture(args);
-  if (sub === "list") return list(args);
-  if (sub === "item") return item(args);
-  if (sub === "route") return route(args);
-  if (sub === "unroute") return unroute(args);
-  return usage(`unknown feed command "${String(sub)}"`);
-}
+const ACTS: Record<string, (x: At) => Promise<number>> = { capture, list, item, sort, route, unroute, clear, settings };

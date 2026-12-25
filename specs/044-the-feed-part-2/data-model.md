@@ -8,12 +8,12 @@
 |---|---|
 | `aside` | the person chose *not now* |
 | `cleared_at` | the person looked at what may be a secret and said that it is none |
-| `sorting_by`, `sorting_since` | which owner sorts it now |
+| `sorting_by`, `sorting_since` | the claim of the owner that sorts it now, renewed each minute. After five minutes without that, it is free |
 | `origin` | file, lines, commit and uncommitted changes; or the page it was fed from |
 
 What the screen shows is worked out and not stored: *waiting for you*, *not sorted*, *dealt with* (a choice stands, or it was put aside).
 
-**feed_routing**: `destination` gains `note` and `candidate`. New are `made` (the note, candidate or gate it led to) and `digest` (the note as it was made).
+**feed_routing**: `destination` gains `note` and `candidate`. New are `made` (the note, candidate or gate it led to), `digest` (the note as it was made), `detail` (what carrying on needs: the factory, the words that were confirmed, and why it failed) and `sender` (the process that is sending it).
 
 ```text
 sending → active → taken-back
@@ -21,6 +21,8 @@ sending → active → taken-back
    │         └───→ withdrawn     its target is gone
    └──→ failed                   nothing was created; the item waits again
 ```
+
+**feed_proposal** gains `locality`: where the model ran.
 
 **feed_share**: `item_id`, `shared_id`, `version`, `at`. Sharing is not a destination and does not make an item dealt with.
 
@@ -57,3 +59,5 @@ A shared result with `kind: item`. Everything else as in r35.
 | `feed.folder-changed`, `feed.sorting-changed` | workshop | the new value without the folder's name, person |
 | `feed.evidence-attached`, `feed.evidence-taken-back` | factory | gate, item, person |
 | `feed.question-asked`, `feed.question-read`, `feed.question-taken-back` | factory | question, step, person or unit |
+
+The events of r53 keep their version. The workshop's log carries none, and nothing checks an old line of it, so older lines are still read. A second version was not possible for `feed.sorted`: the check of the record demands that an old event can be brought to the new one without loss, and here losing the sentence is the purpose.

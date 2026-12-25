@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { kiln, json } from "./support/kiln.ts";
+import { kiln as raw, json } from "./support/kiln.ts";
+
+const kiln = (a: string[]) => raw([...a, "--json"]); // r54: without it the output is made for reading
 
 function world() {
   const hostDir = mkdtempSync(join(tmpdir(), "k53-feed-cli-host-"));
@@ -78,7 +80,7 @@ test("routing to not-now is a true no-op; routing to roadmap-input appends a lab
     const captured = json(await kiln(["feed", "capture", "--text", "roadmap worthy idea", "--by", "human@cli", "--host-dir", w.hostDir]));
 
     const notNow = json(await kiln(["feed", "route", "--id", captured.id, "--destination", "not-now", "--by", "human@cli", "--host-dir", w.hostDir]));
-    assert.equal(notNow.routing.state, "active");
+    assert.equal(notNow.routing, null, "r54: it is no place, so nothing stands there"); assert.ok(notNow.item.aside > 0);
 
     const routed = json(await kiln(["feed", "route", "--id", captured.id, "--destination", "roadmap-input", "--by", "human@cli", "--host-dir", w.hostDir, "--config-dir", w.configDir]));
     assert.equal(routed.routing.destination, "roadmap-input");
@@ -101,8 +103,8 @@ test("a second active routing to the same destination is refused (FR-027)", asyn
   const w = world();
   try {
     const captured = json(await kiln(["feed", "capture", "--text", "one at a time", "--by", "human@cli", "--host-dir", w.hostDir]));
-    await kiln(["feed", "route", "--id", captured.id, "--destination", "not-now", "--by", "human@cli", "--host-dir", w.hostDir]);
-    const second = await kiln(["feed", "route", "--id", captured.id, "--destination", "not-now", "--by", "human@cli", "--host-dir", w.hostDir]);
+    await kiln(["feed", "route", "--id", captured.id, "--destination", "suggestion", "--by", "human@cli", "--host-dir", w.hostDir]);
+    const second = await kiln(["feed", "route", "--id", captured.id, "--destination", "suggestion", "--by", "human@cli", "--host-dir", w.hostDir]);
     assert.equal(second.code, 1);
     assert.equal(json(second).error, "refused");
   } finally {
@@ -137,13 +139,28 @@ test("a capture over the size cap is refused, with the cap stated, nothing store
   }
 });
 
-test("a gate-evidence/knowledge-page routing without --store is recorded but its effect is honestly reported pending", async () => {
+test("without a running factory nothing stands as sent to one (r54, FR-008)", async () => {
   const w = world();
   try {
     const captured = json(await kiln(["feed", "capture", "--text", "needs a live owner", "--by", "human@cli", "--host-dir", w.hostDir]));
-    const r = json(await kiln(["feed", "route", "--id", captured.id, "--destination", "gate-evidence", "--target", "gate:f1:gate0:1", "--by", "human@cli", "--host-dir", w.hostDir]));
-    assert.equal(r.routing.state, "active");
-    assert.equal(r.effect, "pending");
+    const to = (...a: string[]) => kiln(["feed", "route", "--id", captured.id, "--destination", "gate-evidence", "--target", "gate:f1:gate0:1", "--by", "human@cli", "--host-dir", w.hostDir, ...a]);
+    assert.equal((await to("--yes")).code, 2);
+    const r = await to("--yes", "--store", join(w.hostDir, "nowhere"));
+    assert.equal(r.code, 3); assert.equal(json(r).error, "unreachable");
+    assert.deepEqual(json(await kiln(["feed", "item", "--id", captured.id, "--host-dir", w.hostDir])).trail, []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("what is shown for reading has no character that a terminal obeys, and says what each place does", async () => {
+  const w = world();
+  try {
+    const { id } = json(await kiln(["feed", "capture", "--text", "red \u001b[31mtext\nsecond", "--by", "human@cli", "--host-dir", w.hostDir]));
+    const item = await raw(["feed", "item", "--id", id, "--host-dir", w.hostDir, "--config-dir", w.configDir]), list = await raw(["feed", "list", "--unsorted", "--host-dir", w.hostDir, "--config-dir", w.configDir]);
+    assert.ok(!(item.stdout + list.stdout).includes("\u001b")); assert.match(item.stdout, /No judge sees it/); assert.match(item.stdout, /no model is set up for the role/); assert.match(list.stdout, /not sorted, text/);
+    assert.equal((await raw(["feed", "item", "--id", id, "--by", "human@other", "--host-dir", w.hostDir, "--config-dir", w.configDir])).code, 1, "it is one person's Feed");
+    assert.equal((await raw(["feed", "clear", "--id", id, "--host-dir", w.hostDir, "--config-dir", w.configDir])).code, 1);
   } finally {
     w.cleanup();
   }

@@ -1,7 +1,7 @@
 // r53 (FR-040, contracts/data-source-module.md): the web front door's `/feed` route reads real data in
 // exactly `data/s19-feed.js`'s own fixture shape — built here, workshop-direct (`WorkshopStore` at
 // `hostDir`), never through any one factory's own durable store.
-import { WorkshopStore, type FeedItem } from "#server/feed-store.ts";
+import { STANDS, WorkshopStore, type FeedItem } from "#server/feed-store.ts";
 
 const ICON_OF: Record<string, string> = { text: "NOTE", link: "LINK", screenshot: "IMG", file: "FILE", voice: "REC", ticket: "NOTE", folder: "FILE" };
 
@@ -16,10 +16,10 @@ export function feedScreenData(hostDir: string): unknown {
     const items = all.map((item) => {
       const proposal = store.getProposal(item.id);
       const trail = store.listRoutings(item.id);
-      const activeRouting = trail.find((r) => r.state === "active" && r.destination !== "not-now");
+      const activeRouting = trail.find((r) => STANDS.includes(r.state));
       const proposals = (proposal?.destinations ?? []).map((d) => ({ text: d.wording, muted: true }));
-      const statusKind = item.state === "waiting" && !activeRouting ? "wait" : activeRouting ? "ok" : "neutral";
-      const statusWord = item.state === "waiting" && !activeRouting ? "Waiting for you" : activeRouting ? `Routed · ${activeRouting.destination}` : item.state === "could-not-be-sorted" ? "Could not be sorted" : "Sorting soon";
+      const waits = item.state === "waiting" && !activeRouting && item.aside === null, statusKind = waits ? "wait" : activeRouting || item.aside !== null ? "ok" : "neutral";
+      const statusWord = waits ? "Waiting for you" : activeRouting ? `Routed · ${activeRouting.destination}` : item.aside !== null ? "Not now" : item.state === "could-not-be-sorted" ? "Could not be sorted" : "Sorting soon";
       return {
         id: item.id,
         icon: ICON_OF[item.kind] ?? "FILE",
