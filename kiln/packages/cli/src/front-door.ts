@@ -8,6 +8,8 @@ import { openDoor, type Door } from "#server/door/door.ts";
 import type { Known } from "#server/door/factories.ts";
 import { connect } from "#server/supervisor/channel/client.ts";
 import { FactoryListService, registries } from "./factory-service.ts";
+import { RosterService } from "./roster-service.ts";
+import { TeamService } from "./team-service.ts";
 import { HealthService, needsALook } from "./health-service.ts";
 import { PolicyService } from "./policy-service.ts";
 import { personHere } from "./web-operator.ts";
@@ -31,7 +33,7 @@ const ofWorkshop = (hostDir: string, configDir: string): Pick<Parameters<typeof 
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
     const me = (): string => personHere(hostDir, configDir), places = () => factories.places();
-    return [...new HealthService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes()];
+    return [...new HealthService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
 export const workshopDoor = (hostDir: string, configDir: string, port?: number): Promise<Door> => openDoor({ dir: hostDir, hostDir, me: () => personHere(hostDir, configDir), alone: false, factories: () => factoriesOf(hostDir, configDir), files: pageFiles(), started: "kiln workshop start", ...ofWorkshop(hostDir, configDir), ...(port === undefined ? {} : { port }) });
