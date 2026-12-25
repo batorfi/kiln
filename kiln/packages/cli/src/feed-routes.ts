@@ -8,7 +8,8 @@ import type { Factory } from "#durable/factory.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { readConfig } from "#record/config/read.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import { secretLines } from "./bench-team.ts";
 import { mayHoldSecret, readRawContent, realOf, sortingSetting, STANDS, type FeedItem, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type ServerResponse } from "#server/http.ts";
 import { faultIn, type Kind } from "./bench-fields.ts";
@@ -39,6 +40,11 @@ export const mayAskFeed = {
   unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text?", folder: "text?", confirmed: "text?" }, share: { id: "text", confirmed: "text?" },
 } satisfies Record<string, Record<string, Kind>>;
 type ActName = keyof typeof mayAskFeed;
+/** A model reads what a person cannot see. So where a text is shown before it goes on, such characters are counted, and shown by their codes. A picture character is made of several, and hides nothing. */
+export function unseen(text: string): { count: number; text: string } | null {
+  const { hidden, text: shown } = inPlain(text.replace(/\r\n/g, "\n").replace(/\t/g, "    ").replace(/^\uFEFF/, "")), pictures = [...text.matchAll(/\p{RGI_Emoji}/gv)].reduce((n, m) => n + inPlain(m[0]).hidden, 0);
+  return hidden > pictures ? { count: hidden - pictures, text: shown } : null;
+}
 
 /** By what a file is and never by its name: an SVG or a page of HTML can run code, so neither is on this list. */
 export function pictureType(b: Buffer): string | null {
@@ -114,7 +120,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     const i = feed.must(id), v = feed.view(i), text = textOf(d.hostDir, i), raw = readRawContent(d.hostDir, id), places = await placesOf(reach, desk.owner), ahead = await gatesAhead(d.storeDir), p = v.proposal;
     return {
       ...row(v), factory: d.f.factoryId, you: desk.owner.replace(/^human@/, ""), text: text === null ? null : text.slice(0, MOST_SHOWN), cut: text !== null && text.length > MOST_SHOWN, bytes: raw?.length ?? null, picture: raw !== null && pictureType(raw) !== null,
-      cleared: i.clearedAt, line: mayHoldSecret(i) && text !== null ? findSecretLike(text)?.line ?? null : null, times: feed.store.fedAgain(id).map((c) => ({ at: c.at, way: wayOf(c.source) })),
+      cleared: i.clearedAt, line: mayHoldSecret(i) && text !== null ? secretLines(text)[0] ?? null : null, times: feed.store.fedAgain(id).map((c) => ({ at: c.at, way: wayOf(c.source) })),
       draft: p ? { gist: p.gist, findings: (p.findings as { findings?: string[] } | null)?.findings ?? [], model: p.model, where: p.locality, at: p.sortedAt, places: p.destinations } : null,
       trail: v.trail.map((r) => ({ id: r.id, place: r.destination, target: r.target, targetName: targetName(r, places.gates), feature: r.detail.feature ?? null, state: r.state, at: r.routedAt, until: r.unroutedAt, by: r.routedBy.replace(/^human@/, ""), why: r.detail.why ? inPage(r.detail.why) : null, made: r.made, elsewhere: r.detail.store !== undefined && resolve(r.detail.store) !== own, back: r.state === "active" && r.destination !== "knowledge-page" })),
       places: Object.entries(PLACES).map(([place, w]) => ({ place, back: w.back })), gates: places.gates, sorting: sorting(x), sharing: feed.sharing(id),
@@ -148,13 +154,13 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
       const gate = to === "gate-evidence" ? (await placesOf(reach, x.desk.owner)).gates.find((g) => g.id === target) : null;
       if (gate === undefined) throw new Fault(409, "this gate does not wait for a decision any more");
       const seen = feed.toOthers(id, to);
-      return twice(a, { ...seen, target: gate?.title ?? FEED_STEPS[target as keyof typeof FEED_STEPS].name, feature }, [to, id, target, feature, seen], go);
+      return twice(a, { ...seen, unseen: unseen(seen.text), target: gate?.title ?? FEED_STEPS[target as keyof typeof FEED_STEPS].name, feature }, [to, id, target, feature, seen], go);
     }
     if (to === "knowledge-page") {
       const doc = feedDocument(d.hostDir, id), m = modelFor("keeper");
       if ("why" in doc) throw new FeedRefused(doc.why);
       if (!m) throw new FeedRefused("no model is set up that could write the pages");
-      return twice(a, { text: doc.text, secret: mayHoldSecret(feed.must(id)), model: m.model, where: m.locality }, [doc.name, doc.text, m.model, m.locality], () => behind(id));
+      return twice(a, { text: doc.text, unseen: unseen(doc.text), secret: mayHoldSecret(feed.must(id)), model: m.model, where: m.locality }, [doc.name, doc.text, m.model, m.locality], () => behind(id));
     }
     return go();
   }
@@ -169,7 +175,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
   /** FR-031: letter for letter what leaves. */
   async function share({ feed }: Asked, a: Fields): Promise<object> {
     const id = a.id as string, s = await feed.prepareShare(id), seen = { title: s.title, text: s.text, version: s.version, by: s.member };
-    return twice(a, seen, seen, async () => { const r = await feed.share(id, s); return { ...r, why: r.why === null ? null : inPage(r.why) }; });
+    return twice(a, { ...seen, unseen: unseen(s.text) }, seen, async () => { const r = await feed.share(id, s); return { ...r, why: r.why === null ? null : inPage(r.why) }; });
   }
   const DO: Record<ActName, (x: Asked, a: Fields) => Promise<object>> = {
     route, share,

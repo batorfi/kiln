@@ -9,6 +9,7 @@ import type { SortFailure } from "#contracts/feed.ts";
 import type { FeedPlaces } from "#durable/feed.ts";
 import { checkDraft, mayHoldSecret, recordSorted, recordSortFailed, sortingSetting, STANDS, WorkshopStore, type FeedItem, type SortingSetting } from "#server/feed-store.ts";
 import { textOf } from "./feed-document.ts";
+import { wordsOfRestricted } from "./restricted-words.ts";
 
 const LEFT_AFTER = 5 * 60_000; // renewed each minute
 const ACTIVE = ["planned", "waiting", "running", "asking"];
@@ -24,6 +25,8 @@ export interface FeedSortingDeps {
   places(): Promise<FeedPlaces>;
   steps: readonly string[];
   capReached(): boolean;
+  /** The knowledge bases whose restricted pages stay on this machine. */
+  vaults: readonly string[];
   start(session: string): Promise<{ refused?: string }>;
   cancel(session: string): Promise<unknown>;
   now?: () => number;
@@ -33,6 +36,8 @@ export interface FeedSorting { handler: SessionHandler; look(): Promise<void>; c
 export function makeFeedSorting(d: FeedSortingDeps): FeedSorting {
   const now = d.now ?? Date.now, { hostDir } = d;
   let open: WorkshopStore | undefined, closed = false, looking: Promise<void> | undefined;
+  /** The claims whose item was compared with the restricted pages. Another model may be set up after the claim, so it is asked for again where the text is handed out. */
+  const mayLeave = new Set<string>();
   const feed = (): WorkshopStore => (open ??= new WorkshopStore(hostDir));
   const mine = (t: SortTask): FeedItem | null => { const i = feed().getItem(t.item); return i && i.sortingBy === t.claim ? i : null; };
   const soon = (): void => { setTimeout(() => void look().catch(() => { /* the next minute looks again */ }), 50).unref(); };
@@ -41,7 +46,7 @@ export function makeFeedSorting(d: FeedSortingDeps): FeedSorting {
     store: d.store, model: d.model, contextOf: d.contextOf, steps: d.steps,
     item(t, locality) {
       const i = mine(t);
-      if (!i || i.aside !== null || !maySort(sortingSetting(feed()), locality) || (locality !== "local" && mayHoldSecret(i)) || feed().listRoutings(i.id).some((r) => STANDS.includes(r.state))) return null;
+      if (!i || i.aside !== null || !maySort(sortingSetting(feed()), locality) || (locality !== "local" && (mayHoldSecret(i) || !mayLeave.has(t.claim))) || feed().listRoutings(i.id).some((r) => STANDS.includes(r.state))) return null;
       const text = textOf(hostDir, i);
       return text === null ? null : { kind: i.kind, text };
     },
@@ -82,6 +87,11 @@ export function makeFeedSorting(d: FeedSortingDeps): FeedSorting {
       if (!item) return;
       const text = textOf(hostDir, item);
       if (text === null || text.trim() === "") { recordSortFailed(hostDir, f, item.id, "no-text"); continue; }
+      if (by.locality !== "local") {
+        const page = item.origin && "page" in item.origin ? item.origin.page : null;
+        if (await wordsOfRestricted(d.vaults, text, page).catch(() => "a page that could not be read") !== null) { recordSortFailed(hostDir, f, item.id, "egress-blocked"); continue; }
+        mayLeave.add(claim);
+      }
       try {
         const session = beginSorting(d.store, d.factoryId, { item: item.id, claim, gates: (await d.places()).gates.slice(0, 20).map((g, n) => ({ code: `g${n + 1}`, id: g.id, title: g.title.replace(/\s+/g, " ").slice(0, 120) })) });
         if ((await d.start(session.id)).refused !== undefined) { await d.cancel(session.id); f.releaseSorting(item.id, claim, null, now()); }

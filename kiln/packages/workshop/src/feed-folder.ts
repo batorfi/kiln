@@ -33,6 +33,7 @@ export function whyNotWatched(dir: string, places: readonly OwnPlace[], home: st
   if (inside) return `It holds ${inside.what}.`;
   const below = within(dir, own) ? dir.slice(own.length + 1).split(sep) : [basename(dir)];
   if (below.some((n) => n.startsWith("."))) return "It is hidden, and programs keep their settings and keys in such folders.";
+  if (below[0] === "Library" && within(dir, own) && !["Mobile Documents", "CloudStorage"].includes(below[1] ?? "")) return "It is in Library, where programs keep their settings and keys."; // a synchronised folder lies there too
   for (let at = dir; at !== own && dirname(at) !== at; at = dirname(at)) if (existsSync(join(at, ".git"))) return "It is in a repository.";
   return null;
 }

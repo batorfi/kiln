@@ -4,7 +4,7 @@
 // of). One file, `workshop.sqlite`, beside the supervisor's own `owner.lock` and `events.jsonl` inside
 // `DEFAULT_HOST_STORE_PATH`.
 import type { FolderFile } from "./feed-folder.ts";
-import { mkdirSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import { uuid7 } from "#contracts/events/id.ts";
@@ -317,7 +317,13 @@ export class WorkshopStore {
   private readonly db: DatabaseSync;
   constructor(dir: string) {
     mkdirSync(dir, { recursive: true });
-    this.db = openGuardedSqlite(join(dir, "workshop.sqlite"));
+    // What a person fed, and what was drafted about it, is theirs: closed to others on this machine before anything is written, also where r53 left it open. SQLite's journal copies the file's mode.
+    const file = join(dir, "workshop.sqlite"), fed = join(dir, "feed");
+    closeSync(openSync(file, "a", 0o600));
+    chmodSync(file, 0o600);
+    for (const f of [`${file}-wal`, `${file}-shm`]) try { chmodSync(f, 0o600); } catch { /* there is none */ }
+    if (existsSync(fed)) chmodSync(fed, 0o700);
+    this.db = openGuardedSqlite(file);
     this.db.exec(SCHEMA);
     this.bringUp();
   }

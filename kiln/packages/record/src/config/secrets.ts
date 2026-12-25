@@ -8,7 +8,7 @@ export interface SecretMatch {
 }
 
 /** A key whose value must be a reference, never the secret itself (concept doc §5.1: `credentials: keychain:<name>`). */
-const SECRET_KEY = /^\s*(credentials|password|api_key|secret|token)\s*:\s*(.+?)\s*$/i;
+const SECRET_KEY = /^\s*(credentials|password|api_key|secret|token)\s*:\s*(\S.*)$/i;
 /** The allowed reference forms: a named OS secret-store entry, or an environment variable's name, as `env:NAME` (r59: r34 and r33 document it, and this scan refused it) or `${NAME}`. A bare word is still
  * refused: it may be the secret. */
 const ALLOWED_REFERENCE = /^(keychain:\S+|env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})$/;

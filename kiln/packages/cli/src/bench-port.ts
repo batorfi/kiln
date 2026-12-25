@@ -115,7 +115,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const closed = async (id: string): Promise<boolean> => [...(await restrictedIn(vaults.factory)).paths].some((p) => isConceptPath(p) && p.endsWith(`/${linkName(id)}.md`));
   const feedSorting = makeFeedSorting({
-    hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
+    hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, vaults: [vaults.factory, vaults.workshop], model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
     capReached: () => capReached(store, researchPolicy(config()).caps) !== null, start: (id) => module.port.start(id), cancel: (id) => module.port.cancel(id),
   });
   const module: BenchModule = createBench({

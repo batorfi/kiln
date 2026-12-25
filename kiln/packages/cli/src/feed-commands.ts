@@ -44,7 +44,7 @@ const VALUES = ["text", "file", "code", "selected", "name", "sentence", "assumes
 const SWITCHES = ["waiting", "unsorted", "dealt-with", "yes", "json"];
 
 interface At { a: BenchArgs; feed: FeedService; hostDir: string; owner: string; asker: Asker; say(text: string, data: unknown): void }
-const plain = (t: string): string => inPlain(t).text;
+const plain = (t: string): string => inPlain(t.replace(/\r\n/g, "\n").replace(/\t/g, "    ")).text;
 const line = (t: string): string => plain(t).replace(/\s*\n\s*/g, " ");
 const when = (at: number): string => { const d = new Date(at), p = (n: number): string => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const who = (p: string): string => line(p.replace(/^human@/, ""));

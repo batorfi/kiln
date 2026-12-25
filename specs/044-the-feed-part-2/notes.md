@@ -107,3 +107,37 @@ A question for a step and a line for the roadmap were sent and taken back. A wor
 - The title that leaves is KILN's draft, if there is one. It is shown before with the text.
 - A shared item is no evidence for a candidate, as a fed item is none in the Feed. The other member can feed it to their own KILN with one button.
 - What was fed as a file is not shared, also when it is text. The person feeds the words that the others need.
+
+## T037 Security review of the row
+
+By the agent that built it; nobody else has reviewed it.
+
+| Looked at | Found |
+|---|---|
+| Orders inside items | the sorter has no tools, its answer is checked against a closed list, and nothing in it is chosen by itself. A step gets a question quoted, with the rule that it orders nothing and proves nothing. No judge gets a fed item |
+| Files | a picture is shown only when its first bytes say what it is. Everything else is a download, in a sandbox without scripts. A name that a page sends is never a path |
+| Links and addresses | a link is never opened. The name of a page is kept, and never its address |
+| The folder | read only, plain files directly in it, no link followed, and the same file from the first look to the last byte |
+| The session's secret | each route needs it, and each change needs it in a header that another site cannot send |
+| Texts on a page | from people, files and models they are set as text. The gate's page, which builds HTML, escapes them |
+| Scope (FR-061) | no phone, no plugin, no text out of pictures or speech, no tracker, no browser extension |
+
+Findings, all repaired, each with a test unless it says otherwise:
+
+1. **Other accounts of the machine could read the Feed**: the originals, and the store with titles and drafts. Now they are closed to others, also those that r53 left open.
+2. **The look for secrets on feeding was weaker than the one before sharing.** It did not know `sk-ant-…`, or a key inside a sentence. Such an item was not marked, so a model elsewhere could have sorted it. Both looks are the same now. What was fed before is not looked through again.
+3. **What may hold a secret could go to a model elsewhere by hand**: as input to the roadmap, with its first line as the title, and as a question for a step after a warning. Both are refused now until its owner has looked (SC-008). At a gate only people read it, so there the warning stays.
+4. **Sorting elsewhere did not look for restricted pages.** What repeats ten words of one stays on this machine now, as with sharing.
+5. **The stricter look for secrets took hours for a long line without spaces**, and the whole factory waited. Twenty megabytes take under a second now. The same patterns are used by sharing, spikes and the exploration of code.
+6. **Characters that nobody can see** were not mentioned where a person agrees to what others or a model will read. A web page can hide orders in them. They are counted and shown as codes.
+7. **The sorter's sentence went to the keeper as if the person had asked for it**, when an item became a knowledge page. It is written by a model from a text that anybody may have written. It is left out now (no test of its own).
+8. **A title at a gate** could carry control characters to the terminal, if a program other than KILN's own had put it there (no test of its own).
+9. **`~/Library`** could be watched. It is refused, except for the synchronised folders in it.
+
+What stays as it is, and is said:
+
+- The look for secrets goes by patterns. `password = correct horse` is not found.
+- What repeats a restricted page in other words is not found.
+- A knowledge page is written by the keeper's model, wherever that runs. The page names it before the person agrees, and does not compare the text with restricted pages.
+- **From Zed**, the selected text is an argument of a command that Zed gives to a shell. Zed quotes it (its source on GitHub, read on 2026-12-25: `crates/util/src/shell_builder.rs` and `shell.rs`). That is Zed's protection and not KILN's, and nobody has tried it with a hostile selection.
+- **From before this row**: a browser sends a cookie to every port of the same address. So another program that serves pages on 127.0.0.1 can get the session's secret when the person opens it in the same browser.

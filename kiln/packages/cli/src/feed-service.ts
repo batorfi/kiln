@@ -10,9 +10,8 @@ import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join } from "node:path";
 import { MOST_ASKED } from "#durable/walk/feed-question.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
 import {
-  beginRouting, captureItem, checkFolder, clearSecret, FeedRoutingAlreadyActive, finishRouting, leftOutNow, lookInFolder, mayHoldSecret, putAside, readRawContent, recordShared, setFolder, setSorting, sortingSetting, STANDS, unrouteItem, watchedFolder, withdrawRouting, WorkshopStore, writeRawContent,
+  beginRouting, captureItem, checkFolder, clearSecret, FeedRoutingAlreadyActive, finishRouting, leftOutNow, lookInFolder, mayHoldSecret, putAside, readBeginning, readRawContent, recordShared, setFolder, setSorting, sortingSetting, STANDS, unrouteItem, watchedFolder, withdrawRouting, WorkshopStore, writeRawContent,
   type FeedDestination, type FeedDetail, type FeedItem, type FeedKind, type FeedOrigin, type FeedProposal, type FeedRouting, type LeftOut, type OwnPlace, type SortingSetting,
 } from "#server/feed-store.ts";
 import { captureFed } from "#bench/capture.ts";
@@ -114,7 +113,7 @@ export class FeedService {
     if (o.bytes.length === 0) throw new FeedRefused("there is nothing in it");
     if (o.bytes.length > FEED_CAP_BYTES) throw new FeedRefused(`it is ${o.bytes.length} bytes: at most ${FEED_CAP_BYTES} (25 MB) can be fed`);
     const readable = o.kind === "text" || o.kind === "link" || (o.kind === "file" && !o.bytes.subarray(0, 8000).includes(0));
-    const item = captureItem(this.#o.hostDir, this.store, { kind: o.kind, contentHash: sha256(o.bytes), source: o.source, secretFlagged: readable && findSecretLike(o.bytes.toString("utf8")) !== null, way: o.way, ...(o.origin ? { origin: o.origin } : {}), by: this.#by }, this.#now());
+    const item = captureItem(this.#o.hostDir, this.store, { kind: o.kind, contentHash: sha256(o.bytes), source: o.source, secretFlagged: readable && secretLines(o.bytes.toString("utf8")).length > 0, way: o.way, ...(o.origin ? { origin: o.origin } : {}), by: this.#by }, this.#now());
     writeRawContent(this.#o.hostDir, item.id, o.bytes);
     return item;
   }
@@ -122,8 +121,13 @@ export class FeedService {
   title(i: FeedItem): string {
     const gist = this.store.getProposal(i.id)?.gist;
     if (gist) return gist;
-    const first = textOf(this.#o.hostDir, i)?.split("\n").map((l) => l.replace(/[\p{Cc}\p{Cf}]/gu, "").trim()).find((l) => l !== "");
+    const first = this.#beginning(i)?.split("\n").map((l) => l.replace(/[\p{Cc}\p{Cf}]/gu, "").trim()).find((l) => l !== "");
     return first ? (first.length > 80 ? `${first.slice(0, 79)}…` : first) : `a ${i.kind === "screenshot" ? "picture" : i.kind === "voice" ? "recording" : i.kind}`;
+  }
+  #beginning(i: FeedItem): string | null {
+    if (i.kind === "voice" || i.kind === "screenshot") return textOf(this.#o.hostDir, i);
+    const b = readBeginning(this.#o.hostDir, i.id, 4096), t = b?.toString("utf8").replace(/\uFFFD{1,3}$/, ""); // a letter that was cut in two
+    return t !== undefined && !/[\0\uFFFD]/.test(t) ? t : textOf(this.#o.hostDir, i);
   }
   view(i: FeedItem): FeedView {
     const trail = this.store.listRoutings(i.id), proposal = this.store.getProposal(i.id), dealt = i.aside !== null || trail.some((r) => STANDS.includes(r.state));
@@ -213,7 +217,7 @@ export class FeedService {
   }
 
   /** What other people, or a step, will read. Said before the choice is made. */
-  toOthers(id: string, to: "gate-evidence" | "step-question"): { title: string | null; text: string; secret: boolean } { const i = this.must(id); return { title: to === "gate-evidence" ? this.title(i) : null, text: this.#text(i, to), secret: mayHoldSecret(i) }; }
+  toOthers(id: string, to: "gate-evidence" | "step-question"): { title: string | null; text: string; secret: boolean } { const i = this.must(id); if (to === "step-question" && mayHoldSecret(i)) throw new FeedRefused("it may hold a secret, and the model of a step can be elsewhere. If you looked and it holds none, say so first (kiln feed clear)"); return { title: to === "gate-evidence" ? this.title(i) : null, text: this.#text(i, to), secret: mayHoldSecret(i) }; }
   shown(id: string, to: "gate-evidence" | "step-question", target: string | null, feature: string | null): string {
     const s = this.toOthers(id, to);
     const where = to === "gate-evidence" ? `Everybody at the gate ${target} will read this, with your name` : `The next step that ${target === "specify" ? "writes the specification" : target === "plan" ? "writes the plan" : "checks the work"}${feature ? ` of ${feature}` : ""} will read this, with your name`;
@@ -243,7 +247,7 @@ export class FeedService {
     if (text === null) throw new FeedRefused("what was fed is not there any more");
     if (i.clearedAt === null) {
       const [line] = secretLines(text), other = line === undefined && (i.secretFlagged || secretLines(title).length > 0);
-      if (line !== undefined || other) { this.store.flagSecret(id); throw new FeedSecret(line ?? findSecretLike(text)?.line ?? null); }
+      if (line !== undefined || other) { this.store.flagSecret(id); throw new FeedSecret(line ?? null); }
     }
     const page = i.origin && "page" in i.origin ? i.origin.page : null, from = await wordsOfRestricted(this.#vaults(vaults), `${title}\n${text}`, page);
     if (from !== null) throw new FeedRefused(`it holds words of "${from}", which is restricted, so it cannot go to the team`);
@@ -277,6 +281,7 @@ export class FeedService {
     }
     if (to === "gate-evidence" && !target) throw new FeedRefused("name the gate");
     if (to === "step-question" && !isFeedStep(target)) throw new FeedRefused(`name the step: ${Object.keys(FEED_STEPS).join(", ")}`);
+    if ((to === "step-question" || to === "roadmap-input") && mayHoldSecret(i)) throw new FeedRefused("it may hold a secret, and the model that reads it can be elsewhere. If you looked and it holds none, say so first (kiln feed clear)"); // SC-008
     if (to === "gate-evidence" || to === "step-question") this.#text(i, to);
     if (to === "note" && readRawContent(this.#o.hostDir, id) === null) throw new FeedRefused("what was fed is not there any more");
     if (to === "note") this.#desk().notebook.folder(); // there is one, and others cannot read it
@@ -339,7 +344,7 @@ export class FeedService {
           const doc = feedDocument(hostDir, r.itemId);
           if ("why" in doc) { this.store.failRouting(r.id, doc.why, this.#now()); return; }
           if (!at.ingest) return;
-          effect = await at.ingest(doc.name, doc.text, doc.focus, by);
+          effect = await at.ingest(doc.name, doc.text, undefined, by);
           made = doc.name;
         }
         const no = refusal(effect);

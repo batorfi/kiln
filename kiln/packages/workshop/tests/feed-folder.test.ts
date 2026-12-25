@@ -149,3 +149,9 @@ test("a file that is cut short while it is read is not kept", () => rig(async (r
   await r.look({ feed: (bytes, name) => { if (name === "a.txt") truncateSync(b, 2); else assert.equal(bytes.length, 2); return captureItem(r.host, r.store, { kind: "file", contentHash: name, source: `folder:${name}`, secretFlagged: false, way: "folder", by: ANNA }, r.now); } });
   assert.equal(r.store.listItems().length, 1); assert.equal(await r.settle(), 1);
 }));
+
+test("the folder where programs keep their settings is refused, and a synchronised folder in it is not", () => rig(async (r) => {
+  const at = (...p: string[]): string => { const d = join(r.home, "Library", ...p); mkdirSync(d, { recursive: true }); return d; };
+  for (const d of [at(), at("Application Support", "Shop"), at("Keychains")]) assert.match((checkFolder(d, r.places, r.home) as { why: string }).why, /in Library, where programs keep/);
+  for (const d of [at("Mobile Documents", "com~apple~CloudDocs", "KILN"), at("CloudStorage", "Drive", "KILN")]) assert.ok("path" in checkFolder(d, r.places, r.home), d);
+}));
