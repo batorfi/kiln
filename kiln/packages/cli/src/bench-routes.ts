@@ -23,15 +23,19 @@ import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type Serv
 import { faultIn, mayAsk, type ActName } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, draftReport, extend, forget, keepItem, keepWork, keptBranches, mayBeGiven, refuse, reportFromRecord, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
-import { askedView, commandView, digestOf, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest } from "./bench-views.ts";
+import { askedView, commandView, digestOf, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest, handOnView, sharedView, teamView, toShareView } from "./bench-views.ts";
 import { afterwards, asKept, CandidateError, candidatesOf, change, evidenceOf, evidencePage, linkTo, mustCandidate, prepare, propose, viewsOf, type Act } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
 import { focusOn, focusSeen, focusView, setFocus } from "./focus-service.ts";
 import { gatesAhead, linkToGate } from "./gate-links.ts";
-import { knowledgeAt, type KnowledgeCtx } from "./knowledge-service.ts";
+import { knowledgeAt, partsOf, type KnowledgeCtx } from "./knowledge-service.ts";
 import { factoryTiers, teamTier, type IngestAs } from "./promotion-tiers.ts";
 import { askedBy, depsFor } from "./research-commands.ts";
 import { stateOf } from "./spike-commands.ts";
+import { endTold, handOn, lookAtTeam, prepareHandOn, prepareShare, prepareToTeam, sayFinding, share, sharedNamed, takeOver, teamAt, tell, toTeam, waitingHere, type Sent } from "./bench-team.ts";
+import { findingId } from "#bench/spike/remote.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import { bodyOf } from "#bench/notebook.ts";
 
 export interface BenchRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
 class Fault extends Error { readonly status: number; readonly more: object; constructor(status: number, message: string, more: object = {}) { super(message); this.status = status; this.more = more; } }
@@ -41,7 +45,7 @@ type Fields = Record<string, unknown>;
 const MOST_BODY = 36 * 1024 * 1024;
 const ENDED = ["complete", "stopped", "cancelled"];
 /** What these say is meant for the person who asked. Anything else that goes wrong is KILN's own fault. */
-const SAID = new Set(["SpikeError", "NotebookError", "PromotionError", "PlanError", "CandidateError", "CaptureError", "WebError", "SourceError", "Refuse", "ConfigError"]);
+const SAID = new Set(["SpikeError", "NotebookError", "PromotionError", "PlanError", "CandidateError", "CaptureError", "WebError", "SourceError", "Refuse", "ConfigError", "TeamError", "TeamGitError"]);
 /** A page has buttons: from where a sentence turns to a command for the terminal, it is left out. */
 export function inPage(text: string): string {
   const kept = text.split(/(?<=[.!?])\s+/).flatMap((s) => {
@@ -250,8 +254,21 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
       const command: CandidateCommand = { kind: "to-roadmap", id: now.id, seen: now.digest, serves: list(a, "serves") };
       return twice(a, { candidate: now }, command, async () => { await change(act, command, x.by); return { id: now.id, row: (await mustCandidate(d.storeDir, now.id)).row }; });
     },
+    // in a team
+    "team tell": async ({ desk }, a) => sentOn(await tell(desk, d.configDir, text(a, "text"))),
+    "team end": async ({ desk }, a) => sentOn(await endTold(desk, d.configDir, text(a, "id"))),
+    "team look": async ({ desk }) => { const r = await lookAtTeam(desk, d.configDir); return { ...teamView(desk, d.configDir), ...(r.unreachable ? { unreachable: inPage(r.unreachable) } : {}) }; },
+    "team share": async ({ desk }, a) => { const s = prepareShare(desk, d.configDir, text(a, "id")); return twice(a, toShareView(s), s, async () => sentOn(await share(desk, d.configDir, s))); },
+    "spike hand-on": async ({ desk }, a) => {
+      const x = await prepareHandOn(desk, d.configDir, text(a, "id"), { to: text(a, "to"), outputs: a.outputs === true, notSecret: list(a, "notSecret") });
+      if (x.findings.length > 0) return { findings: x.findings.map((f) => ({ id: findingId(f), says: inPlain(sayFinding(f)).text })) };
+      return twice(a, handOnView(x), [x.handed, x.goesTo, x.tooLarge], async () => sentOn(await handOn(desk, d.configDir, x)));
+    },
+    "spike take": async ({ desk }, a) => ({ id: (await takeOver(desk, d.configDir, await about(), text(a, "id"), a.minutes as number | undefined)).id }),
+    "candidate to-team": async ({ desk, k: c }, a) => { const item = await prepareToTeam(desk, d.configDir, d.storeDir, c, text(a, "id")); return twice(a, { item }, item, async () => { const r = await toTeam(desk, d.configDir, item); return { ...sentOn(r), inForce: r.inForce, asked: r.asked }; }); },
     "candidate close": (x, a) => withReason(x, a, "close"), "candidate reopen": (x, a) => withReason(x, a, "reopen"),
   };
+  const sentOn = (r: Sent): object => ({ id: r.id, arrived: r.arrived, ...(r.why ? { why: inPage(r.why) } : {}) });
   async function withReason(x: Asked, a: Fields, kind: "close" | "reopen"): Promise<object> { await change(act, { kind, id: text(a, "id"), seen: text(a, "seen"), because: asKept("the reason", text(a, "because"), MOST.because) }, x.by); return { id: a.id }; }
   const promotion = (desk: Desk, id: string) => { const p = desk.store.promotion(id); if (!p) throw new Fault(404, `no promotion ${id.slice(0, 20)}`); return p; };
   async function suggest(desk: Desk, id: string, answer: "accepted" | "dismissed"): Promise<object> {
@@ -268,7 +285,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
       for (const s of spikes.spikes()) { if (isLive(s)) await recover(desk.store, s); else await tidy(desk, s).catch(() => { /* another look will do */ }); }
       const names = new Map(noteRows(desk, all, await gatesAhead(d.storeDir)).map((n) => [n.id, n]));
       return {
-        you: by.replace(/^human@/, ""), factory: d.f.factoryId, team: existsSync(desk.teamSpace), notes: [...names.values()].map(({ text: _t, ...n }) => n), suggestions: desk.store.setting("suggestions") === "off" ? [] : desk.store.suggestions("open").map((s) => ({ id: s.id, type: s.type, text: s.text, target: s.target, notes: s.noteIds.map((id) => ({ id, title: names.get(id)?.title ?? id })) })),
+        you: by.replace(/^human@/, ""), factory: d.f.factoryId, team: existsSync(desk.teamSpace), member: teamAt(desk, d.configDir)?.member ?? null, handed: waitingHere(desk, d.configDir).length, notes: [...names.values()].map(({ text: _t, ...n }) => n), suggestions: desk.store.setting("suggestions") === "off" ? [] : desk.store.suggestions("open").map((s) => ({ id: s.id, type: s.type, text: s.text, target: s.target, notes: s.noteIds.map((id) => ({ id, title: names.get(id)?.title ?? id })) })),
         research: sessions.map((s) => researchRow(desk, s)), asked: desk.store.sessions({ kind: "ask" }).toReversed().slice(0, 10).map((s) => ({ id: s.id, state: s.state, question: s.question, at: s.createdAt })), spikes: spikes.spikes().map((s) => spikeRow(desk, s)), candidates: await viewsOf(c, all),
         waiting: spikes.waiting().map((x) => ({ id: x.id, spike: x.spikeId, question: spikes.must(x.spikeId).question })), today: desk.store.spentToday(), caps, repo: { modelInUse: at.modelInUse ?? null }, researcher: modelFor("researcher"), keeper: modelFor("notebook-keeper"), engineer: modelFor("spike-engineer"), settings: settings(desk),
       };
@@ -285,6 +302,8 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
     look("/bench/spike", async ({ desk }, q) => { const s = desk.store.spikes.must(q("id")); if (isLive(s)) await recover(desk.store, s); else await tidy(desk, s).catch(() => { /* another look will do */ }); return { ...(await spikeView(desk, desk.store.spikes.must(s.id), await behindTheGuard(desk, s).catch(() => null))), engineer: modelFor("spike-engineer") }; }),
     look("/bench/command", async ({ desk }, q) => commandView(desk.store.spikes.mustCommand(q("id")))),
     look("/bench/candidate", async ({ desk, ...x }, q) => ({ ...(await shown({ desk, ...x }, q("id"))), mine: desk.store.links.all(q("id")).map((l) => ({ id: l.id, what: l.what })) })),
+    look("/bench/team", async ({ desk }) => teamView(desk, d.configDir)),
+    look("/bench/shared", async ({ desk }, q) => { const x = sharedNamed(desk, q("id")), me = teamAt(desk, d.configDir)?.member; return { ...sharedView(desk, x, x.member === me), parts: partsOf(bodyOf(x.text)) }; }),
     look("/bench/branches", async ({ desk }) => ({ means: UNGATED_MEANS, ungated: UNGATED, branches: (await keptBranches(desk)).map((b) => ({ branch: b.branch, commits: b.commits, bytes: b.bytes, at: b.at, spike: b.spike ? { id: b.spike.id, question: b.spike.question, live: isLive(b.spike), says: stateOf(b.spike) } : null })) })),
     { path: "/bench/act", method: "POST", handle: async (req, res) => {
       try {

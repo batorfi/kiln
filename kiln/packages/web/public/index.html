@@ -593,7 +593,7 @@
 
   // r35 (FR-050 to FR-055): what speaks for the planned features. For the gate brief and the Roadmap page. It recommends no move, and nothing here starts any work.
   var readinessPill = { ready: ["ok", "✓", "Ready"], thin: ["wait", "◷", "Thin"], unknown: ["neutral", "–", "Unknown"] };
-  function pageLink(ref, title) { return '<a href="s8-knowledge.html#' + ref.split("/").map(encodeURIComponent).join("/") + '">' + escapeHtml(title) + "</a>"; }
+  function pageLink(ref, title) { return '<a href="' + (ref.indexOf("shared/") === 0 ? "s17-bench.html#/" : "s8-knowledge.html#") + ref.split("/").map(encodeURIComponent).join("/") + '">' + escapeHtml(title) + "</a>"; }
   function dayOf(at) { return escapeHtml(new Date(at).toISOString().slice(0, 10)); }
   function evidenceHtml(e) {
     return "<li>" + pageLink(e.ref, e.title) + " (" + escapeHtml(e.labels || "the page is gone") + ")<br>" + escapeHtml(e.says) +

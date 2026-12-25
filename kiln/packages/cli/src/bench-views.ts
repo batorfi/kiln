@@ -8,11 +8,13 @@ import { describePageLabels, readPageLabels } from "#record/config/page-labels.t
 import type { Desk } from "#bench/desk.ts";
 import { gateLink } from "#bench/links.ts";
 import { bodyOf, OWN_FILE } from "#bench/notebook.ts";
+import { benchName, lookingNow } from "#team/bench.ts";
+import { isRevoked, readTrust } from "#team/trust.ts";
 import { describePlan, type PlanView } from "#bench/plan.ts";
 import { promotionText, wouldShare } from "#bench/promote.ts";
 import { draftIdOf, whyStopped } from "#bench/research.ts";
 import { inPlain, MOST_OUTPUT } from "#bench/spike/command.ts";
-import { isLive, isWaiting, secondsLeft, type Command, type Measurement, type Spike } from "#bench/spike/records.ts";
+import { isLive, isWaiting, secondsLeft, type CameFrom, type Command, type Measurement, type Spike } from "#bench/spike/records.ts";
 import { lastWords } from "#bench/spike/session.ts";
 import type { Note, Promotion, Session } from "#bench/store.ts";
 import { askedAnswer } from "#bench/tend.ts";
@@ -21,6 +23,8 @@ import { activeIn, changedFiles, NO_SANDBOX, reportOf, UNGATED, UNGATED_MEANS } 
 import { markHeld } from "./focus-service.ts";
 import type { FeatureGates } from "./gate-links.ts";
 import { partsOf } from "./knowledge-service.ts";
+import { teamAt, waitingHere, type ToHandOn, type ToShare } from "./bench-team.ts";
+import { refOfShared, toldIn, type Shared } from "./shared-results.ts";
 import { commandState, outcome, plain, stateOf } from "./spike-commands.ts";
 
 export const digestOf = (x: unknown): string => createHash("sha256").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex").slice(0, 16);
@@ -100,16 +104,32 @@ async function waitingView(desk: Desk, s: Spike, c: Command) {
 }
 export const commandView = (c: Command) => ({ ...commandRow(c), purpose: plain(c.purpose), digest: wordsDigest(c), output: plain(c.output), outcome: c.startedAt === null || c.state === "running" ? "" : outcome(c) });
 const measured = (m: Measurement) => ({ id: m.id, name: m.name, value: `${m.value}${m.unit ? ` ${m.unit.replace(/\*$/, "")}` : ""}`, from: m.commandIds, found: m.found, middle: m.median !== null, lowest: m.lowest, highest: m.highest, unitSeen: !m.unit?.endsWith("*") });
+/** Their words as they are, with nothing hidden in them. */
+const cameView = (f: CameFrom | null) => f && { by: f.by, at: f.at, leftOut: f.leftOut, measured: f.measured.map((m) => ({ name: plain(m.name), value: plain(m.value), unit: m.unit === null ? null : plain(m.unit) })), runs: f.runs.map((r) => ({ text: plain(r.text), exit: r.exit, state: r.state, output: r.output === undefined ? null : plain(r.output) })) };
 export async function spikeView(desk: Desk, s: Spike, guard: string | null) {
   const { spikes } = desk.store, all = spikes.commands(s.id), sessions = spikes.sessions(s.id), at = activeIn(desk, s.id), said = spikes.said(s.id), last = sessions.at(-1), drafting = desk.store.sessions({ kind: "report" }).find((x) => x.question === s.id && ACTIVE.includes(x.state));
   return {
     ...spikeRow(desk, s), judgedBy: s.judgedBy, branch: s.branch, base: s.base.slice(0, 7), baseName: s.baseName, folder: s.folder, secondsLeft: secondsLeft(s), warned: s.warnedAt !== null, candidate: s.candidate, factory: s.factoryId, live: isLive(s),
-    from: spikes.cameFrom(s.id), ungated: UNGATED, means: UNGATED_MEANS, noSandbox: NO_SANDBOX, guard,
+    from: cameView(spikes.cameFrom(s.id)), ungated: UNGATED, means: UNGATED_MEANS, noSandbox: NO_SANDBOX, guard,
     waiting: isLive(s) ? await Promise.all(all.filter((c) => isWaiting(c) && c.sessionId !== null).map((c) => waitingView(desk, s, c))) : [], commands: all.map(commandRow), measured: spikes.measurements(s.id).map(measured),
     said: said.map((x) => ({ text: x.text, at: x.at, heard: x.round !== null })), tasks: sessions.map((x) => ({ task: x.question ?? "", at: x.createdAt, model: x.model, place: spikes.placeOf(x.id), state: x.state, ...(x.stopCode ? { why: whyStopped(x.stopCode) } : {}) })),
     agent: at ? { state: at.state, model: at.model, place: spikes.placeOf(at.id) } : null, answered: last && !at ? lastWords(desk.store, last.id) : null, drafting: Boolean(drafting), cost: sessions.reduce((n, x) => n + desk.store.spentBy(x.id).usd, 0),
   };
 }
+
+// ── in a team ──
+export function sharedView(desk: Desk, x: Shared, mine: boolean) { const labels = readPageLabels(x.text); return { id: benchName(x), ref: refOfShared(x), title: x.title, by: x.member, at: Date.parse(x.at), kind: x.kind, version: x.version, labels: labels ? describePageLabels(labels) : "", mine }; }
+export function teamView(desk: Desk, configDir: string) {
+  const t = teamAt(desk, configDir); if (!t) return { member: null, looking: [], shared: [], handed: [], members: [], decider: false, asOf: null };
+  const trust = readTrust(t.repoPath), told = toldIn(desk.hostDir), seen = join(t.repoPath, ".git", "FETCH_HEAD");
+  return {
+    member: t.member, trusted: trust !== undefined, decider: trust?.roadmap.deciders.includes(t.member) ?? false, members: trust ? Object.keys(trust.members).filter((m) => m !== t.member && !isRevoked(trust, m)).sort() : [], asOf: existsSync(seen) ? lstatSync(seen).mtimeMs : null,
+    looking: lookingNow(told.looking, Date.now()).map((l) => ({ id: benchName(l), words: l.words, by: l.member, at: Date.parse(l.at), mine: l.member === t.member })), shared: told.shared.sort((p, q) => q.at.localeCompare(p.at)).map((x) => sharedView(desk, x, x.member === t.member)),
+    handed: waitingHere(desk, configDir).map((h) => ({ id: benchName(h), question: h.question, judgedBy: h.judgedBy, by: h.member, at: Date.parse(h.at), used: h.usedMinutes, runs: h.runs.length, branch: h.branch })),
+  };
+}
+export const toShareView = (x: ToShare) => ({ title: x.title, text: x.text, parts: partsOf(bodyOf(x.text)), says: [...x.labels.origins, "exploratory"].join(" · "), kind: x.kind, version: x.version, beside: x.beside, lines: bodyOf(x.text).trim().split("\n").length });
+export const handOnView = (x: ToHandOn) => ({ branch: x.handed.branch, commits: x.commits, goesTo: x.goesTo, to: x.handed.to, question: x.handed.question, judgedBy: x.handed.judgedBy, used: x.handed.usedMinutes, commit: x.handed.commit.slice(0, 7), measured: x.handed.measured, runs: x.handed.runs.map((r) => ({ text: inPlain(r.text).text, exit: r.exit, state: r.state, output: r.output === undefined ? null : inPlain(r.output).text })), leftOut: x.handed.leftOut, outputs: x.outputs, tooLarge: x.tooLarge.map(plain) });
 
 // ── what waits ──
 /** T041: a command that waits and a time box that is over, for the owner of this bench only. They come from the private store, never through the factory's record. */

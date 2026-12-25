@@ -34,6 +34,7 @@ test("a shared result is the text that was shown, signed; the notes beside it le
   await look(ben);
   assert.match(await ben.ok("team", "shared"), /Exports stream well\n {4}a note/); assert.match(await ben.ok("team", "shared", name), /Shared by ann[\s\S]*version 1[\s\S]*Three products use a cursor/);
   for (const at of [remote, ben.s.space, ann.s.space]) { const said = everSaid(at); assert.ok(said.includes("Three products use a cursor")); assert.ok(!said.includes(PRIVATE), at); assert.ok(!said.includes(mine), at); }
+  for (const b of [ann, ben]) assert.doesNotMatch(readFileSync(join(b.s.w.host, "events.jsonl"), "utf8"), /Three products|marmot/); // an event names it, and never holds its words
 
   const c = (await ben.data("candidate", "propose", "--name", "Fast exports", "--sentence", "Customers export in seconds.", "--yes")).id;
   await ben.no(/\(shared\/ann--n-[0-9a-f]{10}@1\)[\s\S]*Before {2}Unknown[\s\S]*After {3}Thin/, "candidate", "evidence", c, "--shared", name);

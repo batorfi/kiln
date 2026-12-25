@@ -21,6 +21,9 @@ export const mayAsk = fields({
   "candidate evidence": { id: "text", page: "text", says: "text?", proves: "list?", confirmed: "text?" },
   "candidate edit": { id: "text", seen: "text", name: "text?", sentence: "text?", assumes: "list?", unproven: "list?", without: "list?", confirmed: "text?" },
   "candidate merge": { id: "text", into: "text", confirmed: "text?" }, "candidate to-roadmap": { id: "text", serves: "list?", confirmed: "text?" },
+  "candidate to-team": { id: "text", confirmed: "text?" },
+  "team tell": { text: "text" }, "team end": { id: "text" }, "team look": {}, "team share": { id: "text", confirmed: "text?" },
+  "spike hand-on": { id: "text", to: "text", outputs: "yes?", /** Lines that were taken for a secret and are none. */ notSecret: "list?", confirmed: "text?" }, "spike take": { id: "text", minutes: "number?" },
   "candidate close": { id: "text", seen: "text", because: "text" }, "candidate reopen": { id: "text", seen: "text", because: "text" },
 });
 export type ActName = keyof typeof mayAsk;

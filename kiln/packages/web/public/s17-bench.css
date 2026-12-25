@@ -18,3 +18,5 @@
 .page-header > div { min-width: 0; } .page-header h1, .breadcrumb, .card p, .page-row a, .links { overflow-wrap: anywhere; }
 .stack > div:empty { display: none; } .prose th, .prose td { overflow-wrap: normal; } .prose th { white-space: nowrap; }
 .button + .side-note, .field + .button + .side-note { margin-top: var(--space-3); }
+/* A title can be one long word that somebody typed. */
+.doc-title { overflow-wrap: anywhere; }
