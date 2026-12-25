@@ -253,7 +253,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   if (m?.record || m?.withdrawn) return null;
 
   const feature = featureOf(gateId) ?? gateId;
-  const round = roundOf(gateId);
+  const round = /^roadmap-gate:/.test(g.openKey ?? "") ? 1 : roundOf(gateId); // the factory's own Roadmap gate ends in the number of its task
   const flow = await pinnedFlowOfGate(s, g, gateId);
   if (!flow) throw new Error(`gate ${gateId}'s own flow "${g.flow}" does not resolve against this workshop's configured flows`);
   const def = flow.gates.find((x) => x.key === g.gateKey)!;

@@ -49,6 +49,10 @@ function realPath(path: string): string {
   const full = resolve(path);
   return existsSync(full) ? realpathSync.native(full) : join(realPath(dirname(full)), basename(full));
 }
+/** Does a git repository hold this folder, itself or further up? */
+function inGit(folder: string): boolean {
+  for (let at = folder; ; at = dirname(at)) { if (existsSync(join(at, ".git"))) return true; if (dirname(at) === at) return false; }
+}
 /** What marks a folder as shared by what it contains, whether or not this workshop knows it. */
 function sharedByContent(folder: string): string | null {
   const has = (name: string): boolean => existsSync(join(folder, name));
@@ -126,8 +130,8 @@ export class Notebook {
     for (const s of this.#opts.shared) if (inside(real, realPath(s.path)) || inside(realPath(s.path), real)) throw new NotebookError(`${path} cannot be your notebook: it is, or contains, ${s.what} (${s.path}), which others can read`);
     for (let at = real; ; at = dirname(at)) {
       const what = sharedByContent(at);
-      // KILN's own folder may sit inside a repository only where that repository's git already ignores it
-      if (what && !(isDefault && what === "a factory's repository" && this.#ignored(at, real))) throw new NotebookError(`${path} cannot be your notebook: it is inside ${what} (${at}), which others can read`);
+      // KILN's own folder may sit inside a repository only where that repository's git already ignores it, and beside `kiln.config` in a folder that belongs to no repository: a home of KILN that `kiln init` made
+      if (what && !(isDefault && what === "a factory's repository" && (!inGit(at) || this.#ignored(at, real)))) throw new NotebookError(`${path} cannot be your notebook: it is inside ${what} (${at}), which others can read`);
       if (dirname(at) === at) return;
     }
   }

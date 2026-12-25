@@ -132,7 +132,7 @@ function needOf(i: NeedsYouItem, of: { id: string; name: string }, called: Map<s
   if (i.bench) return as("bench", inF(`bench#/spike/${names(i.bench.spike)}`), { ...workshop, from: "Your bench", about: i.bench.about });
   if (i.gateId) {
     const m = /^gate:([^:]+):([^:]+):/.exec(i.gateId), name = m ? called.get(m[1]!) ?? m[1]! : "", gate = m ? gateName(m[2]!) : "";
-    if (section === "waiting") return as("gate", inF(`gate#/${names(i.gateId)}`), { text: m?.[2] === "gate0" ? `May ${name} begin?` : `Is ${name} good enough to go on?`, about: gate });
+    if (section === "waiting") return as("gate", inF(`gate#/${names(i.gateId)}`), { text: m?.[2] === "gate0" ? (m[1] === of.id ? `Is the roadmap of ${of.name} right?` : `May ${name} begin?`) : `Is ${name} good enough to go on?`, about: gate });
     const how = /: ([a-z+-]+)$/.exec(i.headline)?.[1] ?? "", who = i.decidedBy ? whoIs(i.decidedBy, me) : "";
     return as("decided", inF(`feature#/${names(m?.[1] ?? "")}`), { text: `${gate} of ${name}: ${who ? `${who} ` : ""}${MOVED[how] ?? how}`, ...(who ? { decidedBy: who } : {}) });
   }

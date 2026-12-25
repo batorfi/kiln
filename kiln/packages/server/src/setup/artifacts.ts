@@ -13,8 +13,8 @@
 // filling Spec Kit's own template, each principle citing exactly which file it came from — without
 // synthesizing prose an LLM would; a later row can replace this heuristic fill with a real planner call
 // without changing this file's own read/write/approve/commit shape at all.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join, sep } from "node:path";
 
 export interface ConstitutionPrinciple {
   text: string;
@@ -35,11 +35,18 @@ const TEMPLATE_PLACEHOLDER = "[PROJECT_NAME] Constitution";
  * a real repository's own constitution is never still named that). */
 export function readExistingConstitution(worktreePath: string): string | undefined {
   const path = join(worktreePath, CONSTITUTION_REL);
-  if (!existsSync(path)) return undefined;
+  if (!ofRepository(worktreePath, path)) return undefined;
   const text = readFileSync(path, "utf8");
   return text.includes(TEMPLATE_PLACEHOLDER) ? undefined : text;
 }
 
+/** Is it a file of this repository, and not a link that leads to another one of this machine? */
+const ofRepository = (repoPath: string, path: string): boolean => existsSync(path) && realpathSync(path).startsWith(realpathSync(repoPath) + sep);
+/** The first paragraph that says something: no heading, no badge, no code. A name alone is no principle. */
+function firstWords(markdown: string): string {
+  const parts = markdown.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^(`{3,}|~{3,})[\s\S]*?^\1.*$/gm, "").replace(/^(#{1,6}[ \t].*|.+\n(?:=+|-+)[ \t]*)$/gm, "\n").split(/\n\s*\n/).map((p) => p.trim());
+  return (parts.find((p) => /\p{L}/u.test(p.replace(/!?\[(?:!\[[^\]]*\]\([^)]*\)|[^\]]*)\]\([^)]*\)/g, "").replace(/<[^>]*>/g, ""))) ?? "").slice(0, 500);
+}
 /** FR-047's draft path: one principle per source document actually found (README.md, CONTRIBUTING.md, an
  * existing `docs/` directory's own top-level files) — each citing exactly the file it came from, never
  * invented. An empty repository with none of these still gets a constitution: Spec Kit's own template
@@ -49,11 +56,9 @@ export function draftConstitution(repoPath: string): ConstitutionPrinciple[] {
   const principles: ConstitutionPrinciple[] = [];
   for (const rel of candidates) {
     const path = join(repoPath, rel);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8").trim();
-    if (!text) continue;
-    const firstPara = text.split(/\n\s*\n/)[0]?.trim().slice(0, 500) ?? "";
-    principles.push({ text: firstPara, citedFrom: rel });
+    if (!ofRepository(repoPath, path)) continue;
+    const text = firstWords(readFileSync(path, "utf8"));
+    if (text !== "") principles.push({ text, citedFrom: rel });
   }
   if (principles.length === 0) principles.push({ text: "No existing repository documents were found to draft from — write this project's own principles here before approving." });
   return principles;
