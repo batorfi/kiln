@@ -10,6 +10,7 @@ import { gateExists, type GateDocData, type MoveDocData } from "./documents.ts";
 import { featureOfGateId, flowOfGate } from "./flow.ts";
 import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
+import { inTime } from "./known.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -125,6 +126,8 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
     move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
+    // r35 (R11): read before the slot is taken, so that it goes into the same commit as the decision. It never holds one up: not by failing, and not by taking long
+    const known = g.gateKey === "gate0" && !ended?.record && s.evidence ? await inTime(s.evidence.forRoadmap(featureOfGateId(gateId))) : undefined;
     let how: "arrived" | "raced" = "arrived";
     for (let attempt = 0; attempt < 8; attempt++) {
       const doc = await s.store.snapshot<MoveDocData>("kiln.move", gateId);
@@ -153,7 +156,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
       slot.taken = true;
       let finish!: () => void;
       slot.inflight = new Promise<void>((r) => (finish = r));
-      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, done: resolve }));
+      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, ...(known !== undefined ? { known } : {}), done: resolve }));
       finish();
       if (typeof result === "object") return refused("store-error", { detail: result.error });
       if (result === "committed") {

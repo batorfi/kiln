@@ -7,7 +7,9 @@ import { Refuse } from "#durable/commands.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { Tx } from "#durable/store.ts";
-import { refused, type CandidateResult, type CommandApi, type CommandOutcome } from "#durable/types.ts";
+import { servesProblem } from "#durable/concept/coverage.ts";
+import { readPrd } from "#durable/concept/documents.ts";
+import { refused, type CandidateResult, type CommandApi, type CommandOutcome, type RowProposalDocData } from "#durable/types.ts";
 import { mayTendCandidates } from "#record/config/candidate-rights.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { runRetrying } from "../store.ts";
@@ -132,6 +134,18 @@ export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at
     await appendEvent(tx, { type: "bench.candidate-changed", ...event, data: { candidateId: x.id, what: "merged", into: y.id, by: who } });
     return result(y);
   }
+  if (c.kind === "to-roadmap") {
+    // FR-046: a proposal like any other. It waits for a person, and only their accept makes a row
+    seen(x, c.seen); mustBeOpen(x, "proposed");
+    const serves = Array.isArray(c.serves) ? [...new Set(c.serves)] : [], wrong = serves.length > 0 ? servesProblem(await readPrd((name, id) => tx.doc(name, id, {}) as never), serves) : null;
+    if (wrong) no(wrong);
+    const id = `row-${sha256Hex(`${x.id}:${x.version}`).slice(0, 10)}`;
+    Object.assign(await tx.doc<RowProposalDocData>("kiln.row-proposal", id, {}), { id, op: "add", short: x.name, serves, reason: x.sentence, from: { kind: "candidate", by }, candidate: x.id, state: "open", at });
+    x.state = "proposed"; x.row = id; changed(x);
+    await appendEvent(tx, { type: "roadmap.row-proposed", ...event, data: { proposalId: id, op: "add", from: "candidate" } });
+    await appendEvent(tx, { type: "bench.candidate-changed", ...event, data: { candidateId: x.id, what: "proposed", by: who } });
+    return result(x);
+  }
   if (c.kind === "close") {
     mayTend("close"); seen(x, c.seen); mustBeOpen(x, "closed");
     x.closed = { because: saidLine("the reason", c.because, MOST.because), by, at };
@@ -140,6 +154,22 @@ export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at
     return result(x);
   }
   return no("this is nothing that can be done with a candidate");
+}
+
+/** FR-052: a planner's proposal names the candidate it came from. It waits with the proposal, and cannot be proposed twice. */
+export async function proposedFrom(tx: Tx, id: string, proposalId: string, at: number, cause: string): Promise<void> {
+  const x = await tx.doc<Candidate>("kiln.candidate", id, {} as Candidate);
+  if (x.state !== "open") no(`the planner names the candidate ${id}, which ${x.id ? `is ${x.state} by now` : "does not exist"}. Nothing was taken from its reply; ask again`);
+  x.state = "proposed"; x.row = proposalId; x.version++;
+  await appendEvent(tx, { type: "bench.candidate-changed", subject: "factory", at, actor: "director", cause, data: { candidateId: id, what: "proposed" } });
+}
+/** What a person decided about the proposal. Declined, the candidate is open again. */
+export async function proposalDecided(tx: Tx, id: string, proposalId: string, rowId: string | undefined, by: string, at: number, cause: string): Promise<void> {
+  const x = await tx.doc<Candidate>("kiln.candidate", id, {} as Candidate);
+  if (x.state !== "proposed" || x.row !== proposalId) return;
+  if (rowId) { x.state = "on-roadmap"; x.row = rowId; } else { x.state = "open"; delete x.row; }
+  x.version++;
+  await appendEvent(tx, { type: "bench.candidate-changed", subject: "factory", at, actor: actorFor(by), cause, data: { candidateId: id, what: rowId ? "on-roadmap" : "declined", by: actorFor(by) } });
 }
 
 /** One act. Sent again after an answer that got lost, it answers as before: what was seen goes into its key, and changes with every act. */

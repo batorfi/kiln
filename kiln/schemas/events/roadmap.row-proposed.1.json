@@ -5,7 +5,8 @@
   "from": {
    "enum": [
     "planner",
-    "difference"
+    "difference",
+    "candidate"
    ],
    "type": "string"
   },

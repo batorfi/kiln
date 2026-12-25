@@ -121,6 +121,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "bench.spike-concluded": { spikeId: "sp-1", found: "partly", minutes: 84 },
   "bench.spike-abandoned": { spikeId: "sp-1", minutes: 12 },
   "bench.command-decided": { spikeId: "sp-1", commandId: "c-1", decision: "allowed" },
+  "roadmap.correction-flagged": { correctionId: "rc-1", rowId: "row-1", by: "human@ana" },
+  "roadmap.correction-settled": { correctionId: "rc-1", rowId: "row-1", by: "human@ana" },
   "bench.candidate-proposed": { candidateId: "cd-1", from: "note", by: "human@ana" },
   "bench.candidate-evidenced": { candidateId: "cd-1", page: "factory/exports", by: "human@ana" },
   "bench.candidate-changed": { candidateId: "cd-1", what: "merged", into: "cd-2", by: "human@ana" },

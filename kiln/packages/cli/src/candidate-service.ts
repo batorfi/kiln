@@ -15,7 +15,7 @@ export class CandidateError extends Error { override name = "CandidateError"; re
 /** The words as the factory will keep them, or why it will not. */
 export const asKept = (what: string, text: unknown, most: number): string => { try { return saidLine(what, text, most); } catch (e) { throw e instanceof Refuse ? new CandidateError(e.refusal.detail ?? e.message) : e; } };
 
-export interface EvidenceView { ref: string; /** Of the page; its name when it is gone. */ title: string; says: string; labels: string; answer?: SpikeAnswer; by: string; at: number; /** Why it does not count now. */ why?: string; flags: string[] }
+export interface EvidenceView { ref: string; /** Of the page; its name when it is gone. */ title: string; says: string; labels: string; /** It is what a spike found. */ spike?: true; answer?: SpikeAnswer; by: string; at: number; /** Why it does not count now. */ why?: string; flags: string[] }
 export interface CandidateView extends Omit<Candidate, "assumptions" | "evidence" | "work" | "version" | "others"> {
   /** Of what is shown here: a change carries it. */ digest: string; readiness: Readiness; assumptions: (Assumption & { proven: boolean })[]; evidence: EvidenceView[]; work: ReturnType<typeof workDone>; suggests?: string;
 }
@@ -36,7 +36,7 @@ export async function viewsOf(k: KnowledgeCtx, candidates: readonly Candidate[])
     const r = readiness(c.assumptions, [...stands.values()]), { version: _v, others: _o, work, ...rest } = c;
     return {
       ...rest, digest: candidateDigest(c), readiness: r, work: workDone(work), assumptions: c.assumptions.map((a) => ({ ...a, proven: !r.unproven.includes(a.text) })),
-      evidence: c.evidence.map((e): EvidenceView => { const p = known.get(e.ref), s = stands.get(e.ref)!, why = whyNot(s); return { ref: e.ref, title: p?.entry.title ?? split(e.ref)[1], says: e.says, labels: p ? describePageLabels(readPageLabels(p.entry.text)) : "", ...(s.answer ? { answer: s.answer } : {}), by: e.by, at: e.at, ...(why ? { why } : {}), flags: (p?.flags ?? []).filter((f) => f.flag !== "orphaned").map(sayFlag) }; }),
+      evidence: c.evidence.map((e): EvidenceView => { const p = known.get(e.ref), s = stands.get(e.ref)!, why = whyNot(s); return { ref: e.ref, title: p?.entry.title ?? split(e.ref)[1], says: e.says, labels: p ? describePageLabels(readPageLabels(p.entry.text)) : "", ...(s.answer !== undefined || s.origins.includes("spike-measured") ? { spike: true as const } : {}), ...(s.answer ? { answer: s.answer } : {}), by: e.by, at: e.at, ...(why ? { why } : {}), flags: (p?.flags ?? []).filter((f) => f.flag !== "orphaned").map(sayFlag) }; }),
       ...(c.state === "open" && [...stands.values()].some((s) => s.answer === "no" && whyNot(s) === null) ? { suggests: "A spike answered no. If that settles it, close the candidate and say why." } : {}),
     };
   });

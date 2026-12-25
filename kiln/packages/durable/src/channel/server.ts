@@ -2,6 +2,7 @@
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchPort, FiledAnswer, PromotionInfo, SpacePort } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
@@ -64,6 +65,7 @@ export interface ChannelHandlers {
   decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   /** r35 (FR-040 to FR-046): one act on a candidate of this factory. */
   candidate(command: CandidateCommand, by: string): Promise<CommandOutcome<CandidateResult> | Refusal>;
+  correction(command: CorrectionCommand, by: string): Promise<CommandOutcome<{ id: string }>>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -145,6 +147,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });
           case "roadmap.version.produce-after-proposal": return send({ id: req.id, ok: true, result: await handlers.produceRoadmapVersionAfterProposal(req.proposalId) });
           case "roadmap.row-proposal": return send({ id: req.id, ok: true, result: await handlers.decideRowProposal(req.proposalId, req.decision, req.by) });
+          case "roadmap.correction": return send({ id: req.id, ok: true, result: await handlers.correction(req.command, req.by) });
           case "roadmap.candidate": return send({ id: req.id, ok: true, result: await handlers.candidate(req.command, req.by) });
           case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });

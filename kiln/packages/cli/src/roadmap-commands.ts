@@ -9,6 +9,10 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { rowProposals } from "#director/roadmap/reshape.ts";
 import { ROADMAP_USAGE } from "./roadmap-usage.ts";
 import { flags, need } from "./cli-flags.ts";
+import { describeEvidence } from "./brief-text.ts";
+import { CandidateError } from "./candidate-service.ts";
+import { openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
+import { flagRow, roadmapEvidence, settleCorrection } from "./roadmap-evidence.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
@@ -191,6 +195,32 @@ async function rowProposal(decision: "accept" | "decline", id: string | undefine
   return "refused" in r || r.status === "refused" ? 1 : 0;
 }
 
+const ctx = (f: Record<string, string>): KnowledgeCtx => openKnowledge({ store: f.store, configDir: f["config-dir"], hostDir: f["host-dir"], vaultPath: f["vault-path"] });
+/** r35 (FR-050, FR-051): what the Roadmap gate shows, at any time and without a running factory. */
+async function evidence(args: string[]): Promise<number> {
+  const f = flags(args.filter((a) => a !== "--json"));
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store"]);
+  if (bad) return usage(bad);
+  const e = await roadmapEvidence(ctx(f), f.store);
+  console.log(args.includes("--json") ? JSON.stringify(e) : describeEvidence(e));
+  return 0;
+}
+/** r35 (FR-054): flag <row> --page <page> --because "…" | settle <correction> --because "…". */
+async function correction([action, id, ...args]: string[]): Promise<number> {
+  if ((action !== "flag" && action !== "settle") || id === undefined || id.startsWith("--")) return usage(`say what: correction flag <row> | settle <correction>`);
+  const f = flags(args);
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store", "by", "because", ...(action === "flag" ? ["page"] : [])]);
+  if (bad) return usage(bad);
+  const r = await withClient(f.store, async (c): Promise<object> => {
+    try { return action === "flag" ? await flagRow(ctx(f), (x, by) => c.correction(x, by), { row: id, page: f.page, because: f.because }, f.by) : await settleCorrection((x, by) => c.correction(x, by), id, f.because, f.by); } catch (e) { if (e instanceof CandidateError) return { refused: e.message }; throw e; }
+  });
+  if (typeof r === "number") return r;
+  console.log(JSON.stringify(r));
+  return "refused" in r ? 1 : 0;
+}
+
 async function proposalDecide(sub: "accept" | "reject", proposalId: string | undefined, args: string[]): Promise<number> {
   if (proposalId === undefined) return usage(`"${sub}" needs a proposal id`);
   const f = flags(args);
@@ -242,5 +272,7 @@ export async function roadmapCommand(sub: string | undefined, args: string[]): P
     if (action === "accept" || action === "reject") return proposalDecide(action, id, rest);
     return usage(`unknown "roadmap proposal" action "${String(action)}"`);
   }
+  if (sub === "evidence") return evidence(args);
+  if (sub === "correction") return correction(args);
   return usage(`unknown roadmap command "${String(sub)}"`);
 }

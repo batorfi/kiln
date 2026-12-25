@@ -78,6 +78,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                 s.hooks.fault("store-write");
                 const decidedAt = s.now();
                 md.record = plain({ gateId, key: request.key, move: { ...request.move }, decidedAt, seq: 1 as const });
+                if (request.known !== undefined) md.known = request.known;
                 await appendEvent(tx, { type: "move.committed", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { kind: request.move.kind, briefRef: request.move.briefRef, decidedBy: request.move.decidedBy } });
                 await s.hooks.at("move.commit-after-write"); // mid-commit: written in the callback, not yet stored
                 return { status: "terminal", outcome: { status: "completed", result: { key: request.key } } };

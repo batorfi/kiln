@@ -18,7 +18,10 @@
    "enum": [
     "edited",
     "merged",
-    "work"
+    "work",
+    "proposed",
+    "on-roadmap",
+    "declined"
    ],
    "type": "string"
   }

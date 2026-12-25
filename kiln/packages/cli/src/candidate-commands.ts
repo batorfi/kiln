@@ -21,9 +21,10 @@ const USAGE = `usage: kiln candidate list [--all]                               
        kiln candidate edit <candidate> [--name "…"] [--sentence "…"] [--assumes "…"]... [--drop <number>]... [--unproven <number>]... [--without <page>]... [--yes]
        kiln candidate merge <candidate> --into <candidate> [--yes]
        kiln candidate close <candidate> --because "…" | reopen <candidate> --because "…"
+       kiln candidate to-roadmap <candidate> [--serves <requirement>]... [--yes]      a proposed row that waits for a person
        all: --store <dir> [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]
        all but list and show need the factory running (--vault-path <dir>: its knowledge, for a list without it). Work that belongs to a candidate: kiln note link`;
-const VALUES = ["name", "sentence", "assumes", "from", "page", "says", "proves", "drop", "unproven", "without", "into", "because", "store", "vault-path", "by", "host-dir", "config-dir"];
+const VALUES = ["name", "sentence", "assumes", "from", "page", "says", "proves", "drop", "unproven", "without", "into", "because", "serves", "store", "vault-path", "by", "host-dir", "config-dir"];
 interface At { a: BenchArgs; desk: Desk; asker: Asker; store: string; say(text: string, data: unknown): void }
 
 export async function candidateCommand(args: string[], asker: Asker = terminal): Promise<number> {
@@ -54,7 +55,7 @@ const day = (at: number): string => { const d = new Date(at); return `${d.getFul
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const FROM: Record<Candidate["from"], string> = { note: "from a note", research: "from a research", spike: "from a spike", page: "from a knowledge page", feed: "from the Feed", gap: "from a gap that the planner named", person: "" };
 export const took = (w: CandidateView["work"]): string => (w.research + w.spikes === 0 ? "" : `${[w.research > 0 ? plural(w.research, "research", "researches") : "", w.spikes > 0 ? plural(w.spikes, "spike") : ""].filter(Boolean).join(", ")}: ${w.minutes < 60 ? `${w.minutes} min` : `${Math.floor(w.minutes / 60)} h ${w.minutes % 60} min`}, $${w.usd.toFixed(2)}`);
-const stateLine = (c: CandidateView): string => (c.state === "closed" ? `Closed by ${who(c.closed!.by)} on ${day(c.closed!.at)}: "${plain(c.closed!.because)}"` : c.state === "merged" ? `Merged into ${c.into}` : c.state === "proposed" ? "Proposed for the roadmap. A person decides" : c.state === "on-roadmap" ? `On the roadmap${c.row ? `, as row ${c.row}` : ""}` : "");
+const stateLine = (c: CandidateView): string => (c.state === "closed" ? `Closed by ${who(c.closed!.by)} on ${day(c.closed!.at)}: "${plain(c.closed!.because)}"` : c.state === "merged" ? `Merged into ${c.into}` : c.state === "proposed" ? `Proposed for the roadmap, as ${c.row}. A person decides` : c.state === "on-roadmap" ? `On the roadmap${c.row ? `, as row ${c.row}` : ""}` : "");
 /** What everybody in the factory sees of it. */
 export function text(c: CandidateView): string {
   const work = took(c.work), state = stateLine(c);
@@ -150,6 +151,18 @@ async function merge(x: At, rest: string[]): Promise<number> {
     return after(x, k, into, `${id} is part of ${into} now.`);
   });
 }
+async function toRoadmap(x: At, rest: string[]): Promise<number> {
+  const { a, desk, store } = x, id = only(rest);
+  return withFactory(a, desk, async (client, about) => {
+    const k = knowledgeAt(about, store), [now] = await viewsOf(k, [await mustCandidate(store, id)]);
+    if (now!.state !== "open") throw new Error(`${id}: ${stateLine(now!)}`);
+    const shown = `A new row is proposed:\n\n  ${plain(now!.name)}\n  ${plain(now!.sentence)}\n\n${now!.readiness.because}\nThe roadmap does not change until a person accepts it, and nothing is built until the Roadmap gate is approved.`;
+    if (!(await agree(x, shown, "Propose it?", { candidate: now }))) return 1;
+    await change(actOf(client), { kind: "to-roadmap", id, seen: now!.digest, serves: a.all("serves") }, desk.owner);
+    const c = await mustCandidate(store, id);
+    return after(x, k, id, `It waits as ${c.row}. To decide: kiln roadmap proposal accept|decline ${c.row} --store ${store} --by <person>`);
+  });
+}
 const withReason = (kind: "close" | "reopen", words: (id: string) => string) => async (x: At, rest: string[]): Promise<number> => {
   const { a, desk, store } = x, id = only(rest);
   if (!a.has("because")) throw new Usage('say why, for those who propose it again: --because "…"');
@@ -161,5 +174,5 @@ const withReason = (kind: "close" | "reopen", words: (id: string) => string) => 
 };
 
 const ACTS: Record<string, (x: At, rest: string[]) => Promise<number>> = {
-  list, show, propose, evidence, edit, merge, close: withReason("close", (id) => `${id} is closed. It stays in the list, with your reason: kiln candidate list --all`), reopen: withReason("reopen", (id) => `${id} is open again.`),
+  list, show, propose, evidence, edit, merge, "to-roadmap": toRoadmap, close: withReason("close", (id) => `${id} is closed. It stays in the list, with your reason: kiln candidate list --all`), reopen: withReason("reopen", (id) => `${id} is open again.`),
 };

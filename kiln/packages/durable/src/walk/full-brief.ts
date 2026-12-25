@@ -11,6 +11,7 @@ import type { BaselineDocData, CleanCloneDocData, RoadmapRowDocData, PullRequest
 import { choicesState, decisionsForBrief } from "../framing/docs.ts";
 import { evidenceCostOf } from "../gate/evidence.ts";
 import { feedEvidenceOf } from "../gate/feed-evidence.ts";
+import { inTime } from "../gate/known.ts";
 import { moveOptions } from "../gate/options.ts";
 import { collect, fromReader, interimView, readRecord, readRun } from "../record/read.ts";
 import type { Services } from "../services.ts";
@@ -302,7 +303,10 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   // r60 (FR-010, FR-011): what the feature's part of the concept set says, beside the yardstick and never in it. Absent where there is no set, so such a brief is what it was.
   const context = g.gateKey === "gate0" || !featureOf(gateId) ? null : await conceptContext(s, feature, g.gateKey as string);
   const judgeVerdict = context || verdictGiven?.findings ? markFindings(verdictGiven) : verdictGiven;
-  const evidence: Record<string, JSON> = { ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
+  // r35 (FR-055): a feature that came from a spike begins with what the spike found: at Concept and Architecture, and at the first gate it has when both are left out
+  const first = g.gateKey === "1-concept" || g.gateKey === "2-architecture" || !gateHistory.some((h) => h.gateId !== gateId && h.gateKey !== "gate0" && h.gateKey !== g.gateKey);
+  const began = s.evidence && g.gateKey !== "gate0" && first && featureOf(gateId) ? await inTime(s.evidence.beginningOf(feature) as Promise<JSON>) : null;
+  const evidence: Record<string, JSON> = { ...(began ? { beganWith: began } : {}), ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,
@@ -338,6 +342,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !inVersion || inVersion.has(r.id ?? ""));
     const beside = await conceptEvidence((name, key) => s.store.snapshot(name, key), rows);
     // r60 (FR-004): which waiting rows a change of the concept reaches since a Roadmap gate was last approved. It marks them, and stops nothing.
+    if (s.evidence) evidence.features = await inTime(s.evidence.forRoadmap(feature)); // r35 (FR-050, FR-051): no part of the state version, so no move goes stale because of it
     evidence.concepts = (beside ? { ...beside, ...(await gateMarks(s, await collect(readRecord(fromReader(s.store))), rows)) } : "not yet available") as unknown as JSON;
   }
   if (g.gateKey === "7-verification") {

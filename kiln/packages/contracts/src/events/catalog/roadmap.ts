@@ -26,7 +26,10 @@ export const roadmapEntries: CatalogEntry[] = [
   // FR-073: each feature becomes a real `kiln.roadmap-row` (`origin: "planner"`) in the SAME transaction a
   // `roadmap.version-produced` event already names — this event is the first-roadmap-specific fact on top.
   // r60 (FR-006, FR-033): a change to one row that a planner or a difference proposes, and what a person made of it. What it says is in `kiln.row-proposal`.
-  entry("roadmap.row-proposed", obj({ proposalId: nonEmpty, op: oneOfStr("add", "edit"), from: oneOfStr("planner", "difference") })),
+  entry("roadmap.row-proposed", obj({ proposalId: nonEmpty, op: oneOfStr("add", "edit"), from: oneOfStr("planner", "difference", "candidate") })),
   entry("roadmap.row-proposal-decided", obj({ proposalId: nonEmpty, decision: oneOfStr("accept", "decline"), by: nonEmpty })),
+  // r35 (FR-054): a finding that speaks against a planned feature, and that it no longer does. Its words are in `kiln.roadmap-correction`.
+  entry("roadmap.correction-flagged", obj({ correctionId: nonEmpty, rowId: nonEmpty, by: nonEmpty })),
+  entry("roadmap.correction-settled", obj({ correctionId: nonEmpty, rowId: nonEmpty, by: nonEmpty })),
   entry("roadmap.first-draft-accepted", obj({ draftId: nonEmpty, versionId: nonEmpty, rowIds: { type: "array", items: str }, by: nonEmpty }, ["draftId", "versionId", "rowIds", "by"])),
 ];

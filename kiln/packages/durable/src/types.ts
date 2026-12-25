@@ -358,7 +358,9 @@ export interface RowProposalDocData {
   reason?: string;
   /** The row's own content when this was proposed. */
   base?: string;
-  from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string };
+  from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string } | { kind: "candidate"; by: string };
+  /** r35 (FR-052): the candidate that the new row comes from. */
+  candidate?: string;
   state?: "open" | "accepted" | "declined";
   by?: string;
   at?: number;
@@ -409,6 +411,8 @@ export interface RoadmapRowDocData {
    * adoption is an ordinary person-authored row, this is simply an extra fact about where its content came
    * from). */
   teamSourceId?: string;
+  /** r35 (FR-052): the candidate it came from. Set once, when the row is made. */
+  candidate?: string;
   /** r28 (US4, data-model.md §11): set once, at a `origin: "planner"` row's own first-roadmap acceptance —
    * the SAME "readiness per feature and which inputs it answers" the-director.md §4.3 and FR-071 both name.
    * Absent for every row not created by `acceptFirstRoadmap` (the overwhelming majority, same precedent as
@@ -500,6 +504,14 @@ export interface CleanCloneDocData {
 export interface CharterApi {
   charter(): Promise<{ id: string; version: string; text: string } | null>;
   designSystem(): Promise<{ id: string; version: string } | null>;
+}
+// ── the evidence port (r35, FR-050 to FR-055; implemented in packages/cli from the candidates and the knowledge pages) ──
+/** What speaks for the features of a roadmap. It informs a person and nothing else: what cannot be read is said, and never stops a gate. */
+export interface EvidenceApi {
+  /** Of the rows that wait. `feature`: the one whose gate this is, first. */
+  forRoadmap(feature?: string): Promise<JSON>;
+  /** What a feature began with, when it came from a spike. */
+  beginningOf(feature: string): Promise<JSON | null>;
 }
 // ── the page-labels port (r34, FR-063; implemented in packages/cli from packages/knowledge) ──
 export interface LabelsApi {

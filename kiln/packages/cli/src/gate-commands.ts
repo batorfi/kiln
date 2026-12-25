@@ -19,6 +19,9 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { makeRealRoadmapPort } from "./roadmap-port.ts";
+import { flagRow, makeEvidencePort, roadmapEvidence, settleCorrection } from "./roadmap-evidence.ts";
+import { knowledgeAt, type KnowledgeCtx } from "./knowledge-service.ts";
+import { json } from "./concept-routes.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
 import { describeStanding, standingOf } from "#scan/claims-changed.ts";
 import { makeRealLabelsPort } from "./labels-port.ts";
@@ -128,7 +131,7 @@ async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch):
   return { status: 200, body: { applied: result.applied } };
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, knowledge: Route[]): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, knowledge: Route[], pages: () => KnowledgeCtx): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -384,6 +387,28 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
     {
+      // r35 (FR-050, FR-051): what speaks for each row that waits, what was learned, and what speaks against a planned feature.
+      path: "/roadmap/evidence",
+      handle: async (_req, res) => {
+        try { json(res, 200, await roadmapEvidence(pages(), storeDir)); } catch (e) { json(res, 500, { error: `the evidence could not be read: ${(e as Error).message}` }); }
+      },
+    },
+    {
+      // r35 (FR-054): what a person does there. By name, never a command line.
+      path: "/roadmap/act",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { command?: unknown; row?: string; page?: string; because?: string; id?: string };
+        try {
+          if (b.command !== "flag" && b.command !== "settle") return json(res, 400, { error: "this is nothing that can be done here" });
+          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, WEB_OPERATOR) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), WEB_OPERATOR);
+          json(res, 200, r);
+        } catch (e) { json(res, 422, { error: (e as Error).message }); }
+      },
+    },
+    {
       // r22 (US3): a direct row edit/pin — `by` is session-derived, never client-supplied (same discipline as `/gate/move`'s own `decidedBy`).
       path: "/roadmap/row",
       method: "POST",
@@ -609,7 +634,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    const benchAt = { vaults: { factory: vault, workshop: workshopVault }, hostDir, configDir: real.configDir, repoPath: repo }, knowledgeOf = (store: string) => knowledgeAt(benchAt, store); // r35
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -618,7 +644,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, known.routes);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, known.routes, () => knowledgeOf(f.store));
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));

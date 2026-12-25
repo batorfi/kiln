@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -445,6 +445,31 @@ test("r22: the real roadmap routes work through the live web front door (brief, 
 
   const noSecret = await rawGet(port, "/roadmap");
   assert.equal(noSecret.status, 403);
+});
+
+test("r35: the evidence of the features that wait, and a correction, through the live web front door", async (t) => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "k35web-"))), config = scratchConfigDir(dir), home = join(config, "factories", "alpha"), store = join(home, "store");
+  t.after(() => rmDirRetrying(dir));
+  // laid out as `kiln init` does, so that its knowledge bases are its own, and never the ones of this repository
+  for (const x of [store, join(home, "worktree"), join(home, "wiki", "pages"), join(config, "workshop", "wiki")]) mkdirSync(x, { recursive: true });
+  writeFileSync(join(config, "workshop", "workshop.sqlite"), "");
+  writeFileSync(join(home, "wiki", "pages", "limits.md"), '---\norigins: ["research step"]\nmaturity: exploratory\n---\n# Export limits\n\nTen calls a minute.\n');
+  const owner = startKilnOwner(store, {}, 20_000, config, ["--host-dir", join(dir, "host")]);
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
+  await owner.ready;
+  const { port, secret } = webUrlOf(owner), known = async () => { const r = await rawGet(port, `/roadmap/evidence?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); };
+  await rawPost(port, "/roadmap/row", { rowId: "r1", short: "Fast exports" }, { "x-kiln-secret": secret });
+  const first = await known();
+  assert.deepEqual([first.features.map((x: { rowId: string; readiness: { word: string } }) => [x.rowId, x.readiness.word]), first.learned.since, first.corrections], [[["r1", "unknown"]], null, []]);
+  const act = async (body: object, headers: Record<string, string> = { "x-kiln-secret": secret }) => rawPost(port, "/roadmap/act", body, headers);
+  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x", by: "human@somebody-else" });
+  assert.equal(none.status, 422); assert.match(JSON.parse(none.body).error, /there is no page/);
+  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute.", by: "human@somebody-else" }); assert.equal(marked.status, 200, marked.body);
+  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.doesNotMatch(c.by, /somebody-else/, "who it was comes from the session");
+  assert.equal((await act({ command: "settle", id: c.id, because: "" })).status, 422); assert.equal((await act({ command: "settle", id: c.id, because: "The limit was raised." })).status, 200); assert.deepEqual((await known()).corrections, []);
+  assert.equal((await act({ command: "settle", id: "rc-0", because: "x" })).status, 422); assert.equal((await act({ command: "allow" })).status, 400);
+  assert.equal((await act({ command: "settle", id: "rc-0", because: "x" }, { cookie: `kiln-secret=${secret}` })).status, 403);
+  assert.equal((await rawGet(port, "/roadmap/evidence")).status, 403);
 });
 
 // ── r33 (US6, T042/T043, data-model.md §12): S9 "Models & policy" backend-wired, end to end ───────────────

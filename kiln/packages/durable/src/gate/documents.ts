@@ -10,6 +10,8 @@ export interface BriefDocData {
 }
 export interface MoveDocData {
   record: MoveRecord | null;
+  /** r35 (research.md R11), at a Roadmap gate: the evidence and the readiness of the features as they were when a person decided. */
+  known?: JSON;
   /** r14: the gate ENDED WITHOUT being settled — a feature-level move withdrew it. At most one of `record` and `withdrawn` is ever set. */
   withdrawn?: { key: string; by: string; at: number; target: string; note: string };
 }

@@ -2,6 +2,7 @@
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, FiledAnswer, PromotionInfo } from "../types.ts";
 import net from "node:net";
@@ -72,6 +73,7 @@ export interface ChannelClient {
   decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   /** r35 (FR-040 to FR-046): one act on a candidate of this factory. */
   candidate(command: CandidateCommand, by: string): Promise<CommandOutcome<CandidateResult> | Refusal>;
+  correction(command: CorrectionCommand, by: string): Promise<CommandOutcome<{ id: string }>>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -253,6 +255,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     produceRoadmapVersionAfterProposal: async (proposalId) => answered(await request({ op: "roadmap.version.produce-after-proposal", proposalId }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal,
     decideRowProposal: async (proposalId, decision, by) => answered(await request({ op: "roadmap.row-proposal", proposalId, decision, by }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ChannelClient["decideRowProposal"]>>,
+    correction: async (command, by) => answered(await request({ op: "roadmap.correction", command, by }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ChannelClient["correction"]>>,
     candidate: async (command, by) => answered(await request({ op: "roadmap.candidate", command, by }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ChannelClient["candidate"]>>,
     shapeRoadmap: async (key, model, workspace, tier, sessionId) => {
       const r = await request({ op: "roadmap.shape", key, model, workspace, tier, sessionId }, 0);

@@ -12,7 +12,7 @@ export interface Evidence { ref: string; says: string; answer?: SpikeAnswer; by:
 export interface LinkedWork { kind: "research" | "spike"; minutes: number; usd: number }
 export interface Candidate {
   id: string; name: string; sentence: string; assumptions: Assumption[]; evidence: Evidence[]; from: CandidateFrom; by: string; at: number; state: CandidateState;
-  /** The candidate it was merged into. */ into?: string; /** Its row or proposal. */ row?: string; /** Why it was closed, by whom and when. */ closed?: { because: string; by: string; at: number };
+  /** The candidate it was merged into. */ into?: string; /** Its row; while it is proposed, the proposal that waits for a person. */ row?: string; /** Why it was closed, by whom and when. */ closed?: { because: string; by: string; at: number };
   /** Why it was opened again, the last time. */ reopened?: { because: string; by: string; at: number };
   /** Somebody other than its proposer has added to it or changed it. */ others: boolean;
   /** Goes up with every act but a new total of work. */ version: number;
@@ -27,6 +27,7 @@ export type CandidateCommand =
   | { kind: "edit"; id: string; seen: string; name?: string; sentence?: string; /** All of them, as they should be. */ assumptions?: string[]; /** Unproven again. */ unproven?: string[]; /** Evidence that is taken off. */ without?: string[] }
   | { kind: "merge"; id: string; seen: string; into: string; intoSeen: string }
   | { kind: "close" | "reopen"; id: string; seen: string; because: string }
+  | { kind: "to-roadmap"; id: string; seen: string; /** Requirements of the approved PRD. */ serves: string[] }
   | { kind: "work"; id: string; key: string; work: LinkedWork };
 
 /** What KILN found out about one piece of evidence just now. */
