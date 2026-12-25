@@ -41,7 +41,13 @@ kiln roadmap correction settle <correction> --because "…"        ●
 kiln note link <note|session|spike> --gate <feature>:<gate> | --candidate <candidate>
 kiln note link <note|session|spike> --gate <feature>:<gate> --off
 kiln note settings --focus on|off
-kiln team research say|end · kiln team share <note|spike> · kiln spike hand-on <spike> --to <member>
+kiln team research say "<words>" [--yes]           the team reads these words; gone after 14 days
+kiln team research end <id> | list
+kiln team share <note|research|spike> [--yes]      its whole text, labelled and signed
+kiln team shared [<id>] [--look]                   --look: fetches first
+kiln spike hand-on <spike> --to <member> [--outputs] [--not-secret <commit>:<file>:<line>]… [--yes]
+kiln spike take [<handed>] --store <dir> [--minutes <n>]     without a name: which wait for you
+kiln team roadmap show <proposal>                  what a vote would sign; signs nothing
 ```
 
 - `start` prints the worktree's folder. The person can open it in any editor.
@@ -81,6 +87,8 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/bench/command?id=` | one command with its output |
 | `/bench/candidate?id=` | one, with evidence and readiness |
 | `/bench/branches` | kept spike branches |
+| `/bench/team` | who looks into what, what was shared, spikes handed to this person; as of the last fetch |
+| `/bench/shared?id=` | one shared result |
 | `/bench/focus` | whether focus is on, since when, and what was held back |
 | `/bench/search?q=` | the notes that hold all these words |
 | `/bench/promotion?id=`, `/bench/asked?id=` | what a note would become as a page; the answer to a question to one's notes |

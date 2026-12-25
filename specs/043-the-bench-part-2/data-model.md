@@ -85,7 +85,15 @@ That the first group stays free of content is tested with a planted phrase (SC-0
 
 ## Team repository
 
-Signed by their author: `bench/claims/<id>.json` (words, since, ended), `bench/shared/<id>.md` with its labels and version, `bench/spikes/<id>.json` (question, base, branch, commit, chosen runs, for whom).
+Signed by their author, and named `<member>--<id>` so that nobody can put something under another's name:
+
+- `bench/claims/<name>.json`: words, since, ended.
+- `bench/shared/<name>.json` with its text beside it in `<name>.md`: title, kind, version, and the digest of the text. As evidence it is named `shared/<name>@<version>`: a newer version does not count until a person looks at it again.
+- `bench/spikes/<name>.json`: question, how it is judged, base, branch, commit, minutes used, runs, measured values, how many runs were left out, for whom.
+
+An item of `roadmap` may have `candidate`: its sentence, who proposed it, its readiness in words, its assumptions, and what each piece of evidence says, with its labels.
+
+A spike that was taken over has a row in `spike_from` of the private store: from whom, when, and their runs and values. Nothing is measured from those.
 
 ## When a time box ended
 

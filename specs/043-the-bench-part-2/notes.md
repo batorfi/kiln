@@ -113,3 +113,19 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **Nobody learns that somebody has focus on.** It is in no event and no document of the factory.
 - `packages/durable/src/notify.ts` keeps the choice of gate kinds, as before. The rules of focus are beside it, in `focus.ts`.
 - `s2-needs-you.html` still shows sample data. Focus stands on the live first page and on the Bench screen.
+
+## Phase 9: in a team (2026-12-25)
+
+- **What a push takes along is looked at whole**: every version of every file in the spike's commits, and their messages. A line that the base has already does not count, nor does a checksum. A finding names commit, file and line, never the text.
+- **Added to the design: a line that is no secret can be let through**, one by one, by its commit, file and line. Without it a false alarm would keep a spike here for good.
+- **The base must be with the team already.** Otherwise a push would take a person's other commits along unseen. KILN says to push the main branch first, and does not do it.
+- **What is pushed is the commit that was shown**, under the spike's own name and never with force. If the folder changed since, the digest is another one and nothing is pushed.
+- **Stopped halfway** (pushed, but the team space out of reach), it goes out with the next publication.
+- **A colleague gets a spike of their own**: new identifier, clock and folder, the same commit. No yes comes with it, and neither does "I read each command". The first runs are shown as the other's, and a report cannot take a figure from them.
+- **A shared result is the text that was shown.** The file beside a note, other notes and the outputs of runs stay. Sharing it again replaces it; the history of the team space keeps the old text, and the page says that it cannot be taken back.
+- **Its labels are its author's.** A report that a colleague shared as measured counts as measured here. The signature says who stands behind it; KILN here did not see the runs.
+- **A candidate for the team** takes what its evidence says along, since the others may not have those pages. A restricted page keeps the candidate here until that evidence is taken off. Only a Decider can propose, as with every change of that roadmap.
+- **`kiln team roadmap show`** is new: until now `vote` showed a proposal and signed it in one step. The Bench screen has no vote; it is given at the terminal.
+- **The Team page shows what was fetched last**, with the time. It fetches only when asked to.
+- A handed spike is announced on the Bench, not in *Needs you*.
+- Nobody has tried handing on over a real server; the tests use folders as servers.

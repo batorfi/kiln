@@ -104,10 +104,10 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 9: User Story 7 — Share bench work in a team (P3)
 
-- [ ] T046 [P] [US7] `packages/team/tests/bench.test.ts`: claims, shared results, signatures, a changed file (FR-070, FR-071).
-- [ ] T047 [US7] `packages/team/src/bench.ts` and the commands and screen parts for claims and sharing.
-- [ ] T048 [US7] Handing on: every commit checked for secrets, the push confirmed, the colleague goes on, earlier yeses do not travel, the guard holds there too (FR-072, R14).
-- [ ] T049 [US7] A candidate to the team roadmap with its evidence (FR-073).
+- [X] T046 [P] [US7] `packages/team/tests/bench.test.ts`: claims, shared results, signatures, a changed file (FR-070, FR-071).
+- [X] T047 [US7] `packages/team/src/bench.ts` and the commands and screen parts for claims and sharing.
+- [X] T048 [US7] Handing on: every commit checked for secrets, the push confirmed, the colleague goes on, earlier yeses do not travel, the guard holds there too (FR-072, R14).
+- [X] T049 [US7] A candidate to the team roadmap with its evidence (FR-073).
 
 ## Phase 10: Finish
 
