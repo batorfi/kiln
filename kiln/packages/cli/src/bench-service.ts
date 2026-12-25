@@ -7,11 +7,12 @@ import { readEvents } from "#durable/record/simple-log.ts";
 import type { BenchAbout, BenchPort } from "#durable/types.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
 import { researchPolicy } from "#record/config/research-policy.ts";
+import { CaptureError, captureItem } from "#bench/capture.ts";
 import type { Desk } from "#bench/desk.ts";
 import { spikeEvent } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
 import type { ModelChoice } from "#bench/promote.ts";
-import type { Session } from "#bench/store.ts";
+import type { Note, Session } from "#bench/store.ts";
 import { DEFAULT_MINUTES } from "#bench/spike/command.ts";
 import { isLive, SpikeError, type Answer, type Command, type Spike } from "#bench/spike/records.ts";
 import { checkReport, writeReport, type Checked } from "#bench/spike/report.ts";
@@ -20,6 +21,7 @@ import { SPIKE_ROLE } from "#bench/spike/session.ts";
 import { addWorktree, beginAt, branchName, changedSince, deleteBranch, git, removeWorktree, save, spikeBranches, type Branch } from "#bench/spike/worktree.ts";
 import { mainIsProtected } from "#server/pull-request-port.ts";
 import { benchModelFor } from "./bench-port.ts";
+import { feedDocument } from "./feed-document.ts";
 
 export const DEFAULT_BOX = 90;
 /** FR-021: beside every branch and folder of a spike. */
@@ -196,6 +198,13 @@ export function reportOf(desk: Desk, id: string): Checked & { note: string } {
   return { note: s.reportNote, ...checkReport(desk.store, s, bodyOf(desk.notebook.read(s.reportNote).text)) };
 }
 
+/** r35 (FR-062): something KILN shows, kept as a note: what `captureItem` knows, and `feed:<id>`, a Feed item's whole text. */
+export async function keepItem(desk: Desk, item: string, places: Parameters<typeof captureItem>[2]): Promise<Note> {
+  if (!item.startsWith("feed:")) return captureItem(desk.notebook, item, places);
+  const d = feedDocument(desk.hostDir, item.slice(5));
+  if ("why" in d) throw new CaptureError(d.why);
+  return desk.notebook.add({ source: "kiln-item", text: d.text, fields: { item } });
+}
 /** What a person chooses about their own bench. */
 export function changeSettings({ store, notebook }: Desk, o: { remoteKeeper?: "on" | "off"; suggestions?: "on" | "off"; folder?: string; transcriber?: string }): void {
   if (o.remoteKeeper) store.setSetting("remoteKeeper", o.remoteKeeper);

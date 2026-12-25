@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KILN — Bench</title>
 <link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="screen-kit.css">
+<link rel="stylesheet" href="s8-knowledge.css">
+<link rel="stylesheet" href="s17-bench.css">
 </head>
 <body>
 <div class="app">
@@ -21,8 +24,8 @@
   </div>
 
   <ul class="nav-rail__list">
-    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge" hidden></span></a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed</a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
     <li><a class="nav-rail__item" href="s21-concepts.html">Concepts</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
@@ -33,75 +36,17 @@
     <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
   </ul>
 
-  <p class="nav-rail__section-label">Factories</p>
-  <ul class="nav-rail__list" id="frame-factories-list">
-    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
-    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
-    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
-  </ul>
-
   <div class="nav-rail__spacer"></div>
-  <div class="nav-rail__host">
-    <strong>This machine</strong>
-    memory <span id="frame-host-memory">41 of 64 GB</span> in use
-    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
-  </div>
 </nav>
 
-<!-- S17 Bench — follows P1 (list + detail) — experiments on models and prompts -->
+<!-- S17 Bench (r35, experience charter 0.7.0): notes, research, spikes and candidates. Built by s17-bench.js from the front door's own routes; every text is set as text. -->
 <main class="content">
-  <div class="page-header">
-    <div>
-      <p class="breadcrumb">Bench</p>
-      <h1>Bench</h1>
-      <p class="page-header__subtext">Experiments on models and prompts, run side by side before they change a role.</p>
-    </div>
-    <button class="button button--primary" type="button">Feed KILN</button>
-  </div>
-
-  <div class="columns">
-    <section class="card" aria-label="Experiments list">
-      <table class="list-table">
-        <thead><tr><th>Experiment</th><th>Role</th><th>Candidates</th><th>Status</th></tr></thead>
-        <tbody id="s17-experiments-list"></tbody>
-      </table>
-    </section>
-
-    <section class="card" aria-label="Experiment detail" id="s17-detail"></section>
-  </div>
+  <p class="status-line" id="status" role="status"></p>
+  <div id="view"><p>Opening your bench…</p></div>
+  <noscript><p>This screen needs JavaScript. The same is in a terminal: <code>kiln note list</code></p></noscript>
 </main>
-
 </div>
-
-<script src="data/shared.js"></script>
-<script src="data/s17-bench.js"></script>
-<script>
-(function () {
-  var data = window.KILN_FIXTURES["s17-bench"];
-  renderFrame(window.KILN_FIXTURES["_frame"]);
-
-  function pill(kind, glyph, word) {
-    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
-      glyph + '</span> ' + escapeHtml(word) + '</span>';
-  }
-
-  document.getElementById("s17-experiments-list").innerHTML = data.experiments.map(function (e) {
-    return '<tr><td><strong>' + escapeHtml(e.name) + '</strong></td><td>' + escapeHtml(e.role) + '</td><td>' +
-      escapeHtml(e.candidates) + '</td><td>' + pill(e.statusKind, e.statusGlyph, e.statusWord) + '</td></tr>';
-  }).join("");
-
-  var d = data.detail;
-  document.getElementById("s17-detail").innerHTML =
-    '<p class="section-label">' + escapeHtml(d.name) + ' &middot; ' + escapeHtml(d.statusLabel) + '</p>' +
-    '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
-    '<p>' + escapeHtml(d.summary) + '</p>' +
-    d.rows.map(function (r, i) {
-      var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
-      return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
-    }).join("") +
-    '<p class="side-note" style="margin-top: var(--space-4)">' + escapeHtml(d.sideNotePrefix) +
-    '<a href="' + d.sideNoteHref + '">' + escapeHtml(d.sideNoteLinkText) + '</a>.</p>';
-})();
-</script>
+<script src="screen-kit.js"></script>
+<script src="s17-bench.js"></script>
 </body>
 </html>

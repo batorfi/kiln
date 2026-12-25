@@ -1,0 +1,20 @@
+/* S17 Bench (r35 T040): only what shared.css, screen-kit.css and s8-knowledge.css do not have. Every value is a design-system token. */
+.command { margin: var(--space-2) 0 var(--space-3); padding: var(--space-3) var(--space-4); background: var(--color-surface-rail); color: var(--color-text-on-rail); border-radius: var(--radius-md); font: .95rem/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.command .odd { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); border-radius: 3px; padding: 0 3px; }
+.output { margin: var(--space-2) 0 0; padding: var(--space-3); background: var(--color-surface-sunken); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); font: .82rem/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.big { font-family: var(--font-display); font-size: 1.6rem; margin: 0; }
+.time { height: 6px; border-radius: 3px; background: var(--color-surface-sunken); overflow: hidden; margin: var(--space-2) 0; } .time i { display: block; height: 100%; background: var(--color-action-primary); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log { list-style: none; margin: 0; padding: 0; } .log li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); } .log li:last-child { border-bottom: 0; } .log time { color: var(--color-text-muted); font-size: .84rem; } .log p { margin: 0; }
+.evidence { padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); } .evidence p { margin: var(--space-1) 0 0; }
+.facts + p, .output + .row, .stack + .side-note, .facts + .side-note, .row + .standing { margin-top: var(--space-3); }
+.card .stack > .button { text-align: center; justify-content: center; }
+.command .odd { font-weight: 600; } .output { max-height: 420px; overflow-y: auto; }
+.page-row .status-pill { margin-left: var(--space-2); } .card h2.command-title { font-size: 1.05rem; margin: 0 0 var(--space-2); }
+.output + *, .command + .standing, .standing + .standing, .stack > form + *, .card > * + details, .row + .field { margin-top: var(--space-4); }
+.card > details > summary { cursor: pointer; color: var(--color-text-link); font-weight: 600; } .card > details > :nth-child(2) { margin-top: var(--space-3); }
+.quoted { color: var(--color-text-secondary); }
+.line { display: block; }
+.page-header > div { min-width: 0; } .page-header h1, .breadcrumb, .card p, .page-row a, .links { overflow-wrap: anywhere; }
+.stack > div:empty { display: none; } .prose th, .prose td { overflow-wrap: normal; } .prose th { white-space: nowrap; }
+.button + .side-note, .field + .button + .side-note { margin-top: var(--space-3); }

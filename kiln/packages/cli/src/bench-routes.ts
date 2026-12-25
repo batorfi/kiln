@@ -7,7 +7,7 @@ import { join, sep } from "node:path";
 import { MOST, type CandidateCommand } from "#contracts/candidate.ts";
 import type { Factory } from "#durable/factory.ts";
 import type { BenchAbout, NeedsOrder, NeedsYouItem } from "#durable/types.ts";
-import { captureCode, captureItem, captureText, captureUpload, captureWeb } from "#bench/capture.ts";
+import { captureCode, captureText, captureUpload, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, notePromotedToTeam, researchRequested, webContacted } from "#bench/events.ts";
 import { askQuestion, editPlan, followUp, showPlan, type PlanWishes } from "#bench/plan.ts";
@@ -22,7 +22,7 @@ import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts"
 import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type ServerResponse } from "#server/http.ts";
 import { faultIn, mayAsk, type ActName } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
-import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, draftReport, extend, forget, keepWork, keptBranches, mayBeGiven, refuse, reportFromRecord, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
+import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, draftReport, extend, forget, keepItem, keepWork, keptBranches, mayBeGiven, refuse, reportFromRecord, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
 import { askedView, commandView, digestOf, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest } from "./bench-views.ts";
 import { afterwards, asKept, CandidateError, candidatesOf, change, evidenceOf, evidencePage, linkTo, mustCandidate, prepare, propose, viewsOf, type Act } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
@@ -100,7 +100,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
       if (what.length !== 1) throw new Fault(400, "keep one thing at a time");
       if (what[0] === "text") return keep(desk, captureText(notebook, text(a, "text")));
       if (what[0] === "file") return keep(desk, captureUpload(notebook, maybe(a, "name") ?? "file", Buffer.from(text(a, "file"), "base64")));
-      if (what[0] === "item") return keep(desk, await captureItem(notebook, text(a, "item"), { vaults: { ...d.vaults, team: join(desk.teamSpace, "knowledge") }, storeDir: d.storeDir }));
+      if (what[0] === "item") return keep(desk, await keepItem(desk, text(a, "item"), { vaults: { ...d.vaults, team: join(desk.teamSpace, "knowledge") }, storeDir: d.storeDir }));
       if (what[0] === "web") { const p = webPolicyFor(readConfig(d.configDir), d.f.factoryId, "researcher"); return keep(desk, await captureWeb(notebook, text(a, "web"), p, (noteId, host) => webContacted(desk.workshopLog, { noteId }, host, p.policy))); }
       const m = /^(.+?)(:\d+(?:-\d+)?)$/.exec(text(a, "code")), root = realpathSync.native(d.repoPath); // a path is one of this repository: a page names no other file of this machine
       let file = ""; try { file = m ? realpathSync.native(join(root, m[1]!)) : ""; } catch { /* said below */ }

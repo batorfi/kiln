@@ -482,6 +482,10 @@
     return "waited " + Math.floor(hours / 24) + " day" + (Math.floor(hours / 24) === 1 ? "" : "s");
   }
 
+  // r35 T041 (FR-061): a person's own spike. The command is shown whole and as text; the decision is made on the spike's page, where everything about it stands.
+  function benchLine(b) {
+    return (b.command ? '<pre class="bench-command">' + escapeHtml(b.command) + "</pre>" : "") + '<p class="gate-card__meta">' + escapeHtml(b.about) + '</p><p class="gate-card__meta">Only you see this.' + (b.command ? " You decide on the spike’s page." : "") + '</p><div class="gate-card__footer"><a class="button button--quiet" href="s17-bench.html#/spike/' + encodeURIComponent(b.spike) + '">' + (b.command ? "Read and decide" : "Open the spike") + "</a></div>";
+  }
   function renderNeeds(items) {
     var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
     items.forEach(function (i) { (bySection[i.section] || bySection.suggestions).push(i); });
@@ -505,7 +509,7 @@
           '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +
           '<p class="gate-card__question">' + escapeHtml(i.headline) + '</p>' +
           (i.blocks ? '<p class="gate-card__meta">blocks: ' + escapeHtml(i.blocks) + '</p>' : "") +
-          openLink + "</div>";
+          (i.bench ? benchLine(i.bench) : openLink) + "</div>";
       }).join("");
 
     ["suggestions", "worth-knowing"].forEach(function (section) {
@@ -589,7 +593,7 @@
         (x.evidence.length ? "<h4>Evidence</h4><ul>" + x.evidence.map(evidenceHtml).join("") + "</ul>" : "") +
         (open.length ? "<h4>Unproven assumptions</h4><ul>" + open.map(function (a) { return "<li>" + escapeHtml(a.text) + "</li>"; }).join("") + "</ul>" : "") +
         (x.evidence.some(function (y) { return y.spike; }) ? "<p>The spike’s code is not taken over.</p>" : "") +
-        (x.offers ? "<p>" + escapeHtml(x.offers.say) + " Nothing starts by itself. In a terminal you can begin:</p><pre>" + escapeHtml(x.offers.research + "\n" + x.offers.spike) + "</pre>" : "") + "</div></div>";
+        (x.offers ? "<p>" + escapeHtml(x.offers.say) + ' Nothing starts by itself.</p><p class="bench-links" data-ask="' + escapeHtml(x.offers.ask) + '"><a class="button button--secondary" href="s17-bench.html#/ask">Research this</a> <a class="button button--secondary" href="s17-bench.html#/start' + (x.offers.candidate ? "/candidate/" + encodeURIComponent(x.offers.candidate) : "") + '">Try it in a spike</a></p>' : "") + "</div></div>";
     });
     html += "<h4>" + (e.learned.since === null ? "Learned so far (this gate was never approved)" : "Learned since your last approval, on " + dayOf(e.learned.since)) + "</h4>" +
       (e.learned.pages.length ? "<ul>" + e.learned.pages.map(function (p) { return "<li>" + pageLink(p.ref, p.title) + " (" + escapeHtml(p.labels) + "), " + dayOf(p.at) + "</li>"; }).join("") + "</ul>" + (e.learned.more ? "<p>and " + e.learned.more + " more</p>" : "") : '<p class="empty">Nothing.</p>');
@@ -601,6 +605,8 @@
     }
     return html + "<p>" + escapeHtml(e.note) + "</p>";
   }
+  // r35 T042: the question goes with a link to the Bench in this tab's own storage, never in an address
+  document.addEventListener("click", function (e) { var at = e.target.closest && e.target.closest(".bench-links a"); if (at) try { sessionStorage.setItem("kiln_text:bench-ask", JSON.stringify(at.parentNode.getAttribute("data-ask"))); } catch (x) { /* no storage: it is asked for there */ } });
   function beganWithHtml(b) {
     if (b.problem) return '<p class="empty">' + escapeHtml(b.problem) + ". This stops no decision.</p>";
     return "<ul>" + b.reports.map(evidenceHtml).join("") + "</ul><p>" + escapeHtml(b.note) + "</p>";
@@ -649,6 +655,7 @@
       "</form>";
 
     html += '<div class="brief-part"><h3>10. Other actions</h3>';
+    if (currentGateId) html += '<p><a href="s17-bench.html#/keep/brief/' + encodeURIComponent(currentGateId) + '">Note this brief</a>: a copy for yourself. It changes nothing here.</p>'; // r35 T042
     var evCost = brief.otherActions && brief.otherActions.requestEvidence;
     html += '<div><h4>Request more evidence</h4>';
     if (evCost && evCost.available) {

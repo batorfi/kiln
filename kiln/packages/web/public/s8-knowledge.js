@@ -5,7 +5,7 @@
   /** Whose page the links in a text are read from: a name means the page beside it first. */
   var from = "factory";
   var kit = window.kilnScreen({ link: function (name, label) { var p = pageOf(name, from); return p ? linkTo(hrefOf(p), label || p.title) : [h("span", { cls: "none" }, label || name), h("span", { cls: "side-note" }, " (no page with this name yet)")]; } });
-  var h = kit.h, card = kit.card, button = kit.button, linkTo = kit.linkTo, note = kit.note, pill = kit.pill, field = kit.field, when = kit.when, many = kit.many, inline = kit.inline, say = kit.say, renew = kit.renew, run = kit.run;
+  var h = kit.h, card = kit.card, button = kit.button, linkTo = kit.linkTo, note = kit.note, pill = kit.pill, field = kit.field, when = kit.when, many = kit.many, inline = kit.inline, say = kit.say, renew = kit.renew, run = kit.run, standing = kit.standing, header = kit.header, sure = kit.sure, kept = kit.kept;
   /** What was asked for a place that was left in the meantime comes to nothing: it would be shown over the next one. */
   function get(path, q) { var mine = visit, here = function (go_on) { return mine === visit ? go_on() : new Promise(function () {}); }; return kit.get(path, q).then(function (r) { return here(function () { return r; }); }, function (e) { return here(function () { throw e; }); }); }
   /** `keep`: the same place once more, because something came of what runs; the focus stays where it was. */
@@ -26,14 +26,12 @@
   var person = function (who) { var n = String(who || "").replace(/^human@/, ""); return all && n === all.you ? "you" : n; };
   var kindOfFlag = function (f) { var k = FLAG[f.flag]; return f.state === "unknown" ? ["neutral", "?", k[2] + ": unknown"] : k; };
   function flags(list) { return list.length ? h("ul", { cls: "flags" }, list.map(function (f) { return h("li", {}, pill.apply(null, kindOfFlag(f)), h("small", {}, dot(f.reason))); })) : null; }
-  var standing = function (look, title, more) { return h("div", { cls: "standing" + (look ? " standing--" + look : "") }, h("p", {}, h("strong", {}, title), more ? [" ", more] : null)); };
   var slug = function (s) { return s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, ""); };
   /** "gemma, which runs on this machine". */
   var runs = function (m) { return [h("strong", {}, m.model), ", which runs " + m.place]; };
   var bases = function () { return all.bases.filter(function (b) { return b.scope !== "team"; }); };
 
   // ── the frame of every page ──
-  function header(crumbs, title, sub, actions) { return h("div", { cls: "page-header" }, h("div", {}, h("p", { cls: "breadcrumb" }, crumbs.flatMap(function (c, n) { return n ? [" › ", c] : [c]; })), h("h1", { tabindex: "-1" }, title), sub ? h("p", { cls: "page-header__subtext" }, sub) : null), actions ? h("div", { cls: "row" }, actions) : null); }
   var home = function () { return linkTo("/", "Knowledge"); };
   var two = function () { return [linkTo("/write", "Write a page", { cls: "button button--secondary" }), linkTo("/add", "Add knowledge", { cls: "button button--primary" })]; };
   function tabs(here) { var t = function (to, name, n) { return h("li", {}, linkTo(to, name + (n ? " (" + n + ")" : ""), here === to ? { "aria-current": "page" } : {})); }; return h("nav", { "aria-label": "Knowledge" }, h("ul", { cls: "tabs" }, t("/", "Pages"), t("/questions", "Questions"), t("/added", "Added"), t("/upkeep", "Upkeep", all.findings))); }
@@ -44,36 +42,9 @@
   function go(to) { if (location.hash === "#" + to) show(); else location.hash = to; }
   /** Looks again while something runs, and only while this place is open. */
   function again(run_, ms) { var mine = visit, t = setTimeout(function () { if (mine === visit) run_(); }, ms); leave = function () { clearTimeout(t); }; }
-  /** A second press is needed for what cannot be had back. */
-  function sure(text, ask, run_, look) { var armed = false, b = button(text, look || "quiet", function () { if (!armed) { armed = true; b.textContent = ask; b.className = "button button--danger"; setTimeout(function () { if (b.isConnected && !b.disabled) { armed = false; b.textContent = text; b.className = "button button--" + (look || "quiet"); } }, 6000); return; } run_(b); }); return b; }
 
   // ── a text ──
-  function text(parts, title, scope) {
-    from = scope || "factory";
-    var out = [], stack = [], level = 1, first = true;
-    parts.forEach(function (p) {
-      if (p.kind !== "item") stack = [];
-      if (p.kind === "heading") { if (first && title && p.level === 1) { first = false; return; } level = Math.min(Math.max(2, p.level), level + 1, 4); out.push(h("h" + level, {}, inline(p.text))); }
-      else if (p.kind === "item") {
-        while (stack.length && stack.at(-1).depth > p.depth) stack.pop();
-        var top = stack.at(-1);
-        if (!top || top.depth < p.depth || top.ordered !== p.ordered) {
-          if (top && top.depth === p.depth) { stack.pop(); top = stack.at(-1); }
-          var n = parseInt(p.mark, 10), list = h(p.ordered ? "ol" : "ul", p.ordered && n > 1 ? { start: n } : {});
-          if (top && top.list.lastElementChild) top.list.lastElementChild.append(list); else out.push(list);
-          stack.push({ depth: p.depth, ordered: p.ordered, list: list });
-        }
-        stack.at(-1).list.append(h("li", {}, inline(p.text)));
-      }
-      else if (p.kind === "table") out.push(h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": "Table, can be scrolled" }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, (p.rows[0] || []).map(function (c) { return h("th", { scope: "col" }, inline(c)); }))), h("tbody", {}, p.rows.slice(1).map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, inline(c)); })); })))));
-      else if (p.kind === "code") out.push(h("pre", { cls: "pre", tabindex: "0" }, p.text));
-      else if (p.kind === "picture") out.push(kit.figure(p.picture));
-      else if (p.kind === "rule") out.push(h("hr"));
-      else out.push(h(p.kind === "quote" ? "blockquote" : "p", {}, inline(p.text)));
-      first = false;
-    });
-    return h("div", { cls: "prose" }, out);
-  }
+  function text(parts, title, scope) { from = scope || "factory"; return kit.text(parts, title); }
 
   // ── the pages ──
   function row(p, around) { return h("div", { cls: "page-row" }, linkTo(hrefOf(p), p.title), around, h("p", { cls: "meta" }, WHOSE[p.scope] + " · " + (around ? KINDS[p.kind] : p.labels) + (p.at ? " · changed " + when(p.at) : "")), flags(p.flags)); }
@@ -119,11 +90,13 @@
       place([header([home(), KINDS[p.kind]], p.title, "Material for people and models. It decides nothing."), seek(), tabs("/"), h("div", { cls: "wide" },
         h("section", { cls: "card doc", "aria-label": "Page" }, p.concept ? h("div", { cls: "standing standing--info" }, h("p", {}, h("strong", {}, "This is a concept."), " It is approved and changed on the Concepts screen."), h("p", {}, h("a", { href: "s21-concepts.html#/c/" + encodeURIComponent(short(p.name)) }, "Open it there"))) : null,
           p.problem ? h("div", { cls: "standing standing--danger" }, h("p", {}, h("strong", {}, "The properties at the top of this file are broken."), " " + dot(p.problem) + " The text is shown as it is."), h("p", { cls: "path" }, p.path)) : null, p.flags.map(flagStanding), text(p.parts, p.title, p.scope)),
-        h("div", { cls: "stack" }, card("About this page", [h("dl", { cls: "facts" }, facts.map(function (f) { return [h("dt", {}, f[0]), h("dd", {}, f[1])]; })), p.edit.may ? h("div", { cls: "row" }, linkTo("/edit/" + me, "Edit", { cls: "button button--secondary" }), l.maturity === "validated" ? back : linkTo("/validate/" + me, "Mark as validated", { cls: "button button--quiet" })) : p.concept ? null : note(dot(p.edit.why))]),
+        h("div", { cls: "stack" }, card("About this page", [h("dl", { cls: "facts" }, facts.map(function (f) { return [h("dt", {}, f[0]), h("dd", {}, f[1])]; })), h("p", {}, noteThis("page/" + me, p.title)), p.edit.may ? h("div", { cls: "row" }, linkTo("/edit/" + me, "Edit", { cls: "button button--secondary" }), l.maturity === "validated" ? back : linkTo("/validate/" + me, "Mark as validated", { cls: "button button--quiet" })) : p.concept ? null : note(dot(p.edit.why))]),
           p.findings.length ? card("Findings", [p.findings.map(function (f) { return h("div", { cls: "page-row" }, h("p", {}, dot(f.text)), h("p", { cls: "meta" }, f.since ? "Since " + when(f.since) : null), all.bases[0].may ? h("div", { cls: "row" }, settleButton(f.id, again_)) : null); }), note("Settling closes the finding. It does not change the page.")]) : null,
           p.linkedFrom.length ? card("Linked from", h("ul", { cls: "checks" }, p.linkedFrom.map(function (x) { return h("li", {}, h("span", { "aria-hidden": "true" }, "→"), h("span", {}, linkTo(hrefOf(x), x.title), x.scope !== p.scope ? h("span", { cls: "side-note" }, " " + OF[x.scope]) : null)); }))) : null))]);
     });
   }
+  /** r35 T042: a copy of it for one's own notes. */
+  var noteThis = function (what, about) { return h("a", { href: "s17-bench.html#/keep/" + what, "aria-label": "Note this: " + about }, "Note this"); };
   function settleButton(id, then) { return button("Mark as settled", "quiet", function (e) { run(e.currentTarget, function () { return act("settle", { finding: id }); }, function () { say("The finding is settled. The page is as it was."); return then(); }, function (x) { if (x.status !== 409) return false; say(cap(x.message)); then(); return true; }); }, { "data-key": "settle-" + id }); }
 
   function seeValidate(scope, name) {
@@ -217,8 +190,6 @@
   }
 
   // ── adding a document ──
-  /** What was typed and not saved stays in this tab, and nowhere else. */
-  var kept = { read: function (k) { try { return JSON.parse(sessionStorage.getItem("kiln_text:" + k)); } catch (e) { return null; } }, write: function (k, v) { try { if (v) sessionStorage.setItem("kiln_text:" + k, JSON.stringify(v)); else sessionStorage.removeItem("kiln_text:" + k); } catch (e) { /* no room, or no storage: it is on the screen */ } } };
   var MOST = 1024 * 1024, sizeOf = function (s) { return new Blob([s]).size; };
   function seeAdd(o) {
     o = o || {}; var KEY = "add", had = o.text !== undefined ? o : kept.read(KEY) || {}, r = all.reader;
@@ -340,7 +311,7 @@
     return Promise.all([get("/knowledge/findings"), get("/knowledge/work"), get("/knowledge/learnings")]).then(function (r) {
       var f = r[0], checks = r[1].work.filter(function (w) { return w.what === "lint"; }), learn = r[2].learnings, c = all.checker, busy = checks.concat(r[1].work.filter(function (w) { return w.what === "learning"; })).some(function (w) { return w.state === "running" || w.state === "waiting"; });
       var LOOK = { contradiction: FLAG.contradicted, drift: FLAG.drifted, due: FLAG.due, claim: ["wait", "!", "Says too much"], form: ["wait", "!", "Form"], other: ["neutral", "·", "Seen by the model"] }, refresh = function () { return refreshed().then(function () { return seeUpkeep(); }); };
-      var one = function (x) { var k = LOOK[x.kind] || LOOK.other; return h("div", { cls: "page-row" }, x.page ? linkTo(hrefOf({ scope: x.scope, name: x.page.name }), x.page.title) : h("strong", {}, x.gone ? x.gone + ", which is gone" : "The knowledge base"), " ", pill(k[0], k[1], k[2]), h("p", {}, dot(x.text)), h("p", { cls: "meta" }, (x.since ? "Since " + when(x.since) + " · " : "") + OF[x.scope]), h("div", { cls: "row" }, x.page && (all.bases.find(function (b) { return b.scope === x.scope; }) || {}).may ? linkTo("/edit/" + hrefOf({ scope: x.scope, name: x.page.name }), "Correct the page", { cls: "button button--secondary" }) : null, f.settle.may ? settleButton(x.id, refresh) : null)); };
+      var one = function (x) { var k = LOOK[x.kind] || LOOK.other; return h("div", { cls: "page-row" }, x.page ? linkTo(hrefOf({ scope: x.scope, name: x.page.name }), x.page.title) : h("strong", {}, x.gone ? x.gone + ", which is gone" : "The knowledge base"), " ", pill(k[0], k[1], k[2]), h("p", {}, dot(x.text)), h("p", { cls: "meta" }, (x.since ? "Since " + when(x.since) + " · " : "") + OF[x.scope]), h("div", { cls: "row" }, x.page && (all.bases.find(function (b) { return b.scope === x.scope; }) || {}).may ? linkTo("/edit/" + hrefOf({ scope: x.scope, name: x.page.name }), "Correct the page", { cls: "button button--secondary" }) : null, f.settle.may ? settleButton(x.id, refresh) : null, noteThis("finding/" + encodeURIComponent(x.id), x.text))); };
       var last = function (b) { var w = checks.find(function (k) { return k.scope === b.scope; }); if (!w) return h("p", { cls: "meta" }, "Never checked."); if (w.state === "running" || w.state === "waiting") return h("p", {}, pill("info", "●", "Checking"), " You can leave this screen."); if (w.state === "failed") return h("p", {}, h("strong", {}, "The last check did not finish."), " " + dot(w.reason || "the model did not answer")); return h("p", { cls: "meta" }, "Last run " + when(w.at) + ": " + (w.found ? many(w.found, "finding") : "it found nothing") + "."); };
       var now = JSON.stringify([f, checks, learn]); if (keep && now === seeUpkeep.was) { if (busy) again(function () { seeUpkeep(true); }, 1500); return; }
       var draw = function () { place([header([home()], "Upkeep", null, two()), tabs("/upkeep"), h("div", { cls: "wide" },

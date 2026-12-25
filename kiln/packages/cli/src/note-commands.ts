@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
-import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
+import { captureCode, captureFile, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
@@ -15,13 +15,13 @@ import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { readConfig } from "#record/config/read.ts";
 import { webPolicyFor } from "#record/config/research-policy.ts";
 import { Usage, withFactory } from "./bench-client.ts";
-import { changeSettings } from "./bench-service.ts";
+import { changeSettings, keepItem } from "./bench-service.ts";
 import { linkTo } from "./candidate-service.ts";
 import { factoryTiers, teamTier } from "./promotion-tiers.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
-       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict>:<id> [--store <dir>])
+       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict|feed>:<id> [--store <dir>])
        kiln note add                                  keeps what is piped in
        kiln note list | show <note> | clear <note>    clear: a flagged text is not a secret
        kiln note promote <note>... --to <workshop|factory|team> --store <dir>
@@ -81,7 +81,7 @@ async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: stri
   else if (kinds[0] === "text") note = captureText(notebook, value!);
   else if (kinds[0] === "file") note = captureFile(notebook, value!);
   else if (kinds[0] === "code") note = captureCode(notebook, value!);
-  else if (kinds[0] === "item") note = await captureItem(notebook, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
+  else if (kinds[0] === "item") note = await keepItem(desk, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
   else if (kinds[0] === "web") {
     // whose policy? the researcher's, in the factory named, or the only one there is
     const configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;

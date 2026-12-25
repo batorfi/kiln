@@ -20,7 +20,7 @@ import type { KnowledgeCtx } from "./knowledge-service.ts";
 export interface RowEvidence {
   rowId: string; name: string; /** Where the row comes from, in words. */ from: string; candidate?: { id: string; name: string; sentence: string };
   readiness: Readiness; evidence: EvidenceView[]; assumptions: (Assumption & { proven: boolean })[];
-  /** FR-053: what a person can begin to find out more. Nothing starts by itself. */ offers?: { say: string; research: string; spike: string };
+  /** FR-053: what a person can begin to find out more. Nothing starts by itself. */ offers?: { say: string; /** The question, for a page. */ ask: string; /** The candidate it would be for. */ candidate?: string; research: string; spike: string };
 }
 export interface Learned { ref: string; title: string; labels: string; at: number }
 export interface CorrectionView { id: string; rowId: string; name: string; why: string; ref: string; title: string; by: string; at: number }
@@ -68,7 +68,7 @@ function rowEvidence(r: RoadmapRowDocData, c: Candidate | undefined, v: Candidat
   const say = readiness.word === "unknown" ? "There is no evidence, so its size cannot be told." : readiness.word === "thin" ? "More could be found out first." : undefined;
   return {
     rowId: r.id!, name, from: whence(r, c), ...(c ? { candidate: { id: c.id, name: c.name, sentence: c.sentence } } : {}), readiness, evidence: v?.evidence ?? [], assumptions: v?.assumptions ?? [],
-    ...(say ? { offers: { say, research: `kiln research ${quoted(ask)} --store ${quoted(store)}`, spike: `kiln spike start ${quoted(ask)}${c && ["open", "proposed", "on-roadmap"].includes(c.state) ? ` --for ${c.id}` : ""} --store ${quoted(store)}` } } : {}),
+    ...(say ? { offers: { say, ask, ...(c && ["open", "proposed", "on-roadmap"].includes(c.state) ? { candidate: c.id } : {}), research: `kiln research ${quoted(ask)} --store ${quoted(store)}`, spike: `kiln spike start ${quoted(ask)}${c && ["open", "proposed", "on-roadmap"].includes(c.state) ? ` --for ${c.id}` : ""} --store ${quoted(store)}` } } : {}),
   };
 }
 
