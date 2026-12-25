@@ -13,11 +13,12 @@ import { lastWords } from "#bench/spike/session.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage, withFactory } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
+import { mustCandidate } from "./candidate-service.ts";
 import { measure as takeMeasure } from "#bench/spike/report.ts";
 import { abandon, activeIn, allow, askAgent, behindTheGuard, changedFiles, conclude, draftReport, extend, forget, keepWork, keptBranches, NO_SANDBOX, refuse, reportFromRecord, reportOf, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
-const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer is recognised>" --store <dir> [--minutes 90] [--name <branch>]
+const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer is recognised>" --store <dir> [--minutes 90] [--name <branch>] [--for <candidate>]
        kiln spike list [--all] | show <spike or command> | commands <spike>
        kiln spike ask <spike> "<task>" --store <dir> [--yes] [--wait]     an agent works on it
        kiln spike steer <spike> "<text>"
@@ -32,7 +33,7 @@ const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer
        kiln spike abandon <spike> --because "<text>" [--yes]
        kiln spike branches | forget <spike> [--yes]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["judged-by", "minutes", "name", "store", "times", "limit", "env", "unit", "from", "answer", "because", "by", "host-dir", "config-dir"];
+const VALUES = ["judged-by", "minutes", "name", "for", "store", "times", "limit", "env", "unit", "from", "answer", "because", "by", "host-dir", "config-dir"];
 const SWITCHES = ["all", "yes", "wait", "again", "no-model", "json"];
 
 /** How a person is asked. Null: there is nobody to ask. */
@@ -116,9 +117,12 @@ async function start({ a, desk, say }: At, rest: string[]): Promise<number> {
   const question = rest.join(" ");
   if (question === "" || !a.has("judged-by")) throw new Usage('ask a question, and say how the answer will be recognised: --judged-by "…"');
   return withFactory(a, desk, async (_c, about) => {
-    const { spike: s, uncommitted } = await startSpike(desk, about, { question, judgedBy: a.one("judged-by"), minutes: a.one("minutes"), name: a.one("name") }), guard = await behindTheGuard(desk, s);
+    const candidate = a.has("for") ? await mustCandidate(a.one("store")!, a.one("for")!) : undefined;
+    if (candidate && ["merged", "closed"].includes(candidate.state)) throw new Error(`${candidate.id} is ${candidate.state}${candidate.into ? ` into ${candidate.into}` : ""}`);
+    const { spike: s, uncommitted } = await startSpike(desk, about, { question, judgedBy: a.one("judged-by"), minutes: a.one("minutes"), name: a.one("name"), candidate: candidate?.id }), guard = await behindTheGuard(desk, s);
     say([
       `${s.id} is open, for ${s.minutes} minutes in use.\n`, `Folder  ${s.folder}`, `Branch  ${s.branch} (${UNGATED}), from ${s.baseName} at ${s.base.slice(0, 7)}`,
+      ...(candidate ? [`For     ${candidate.id}, ${plain(candidate.name)}: its time and cost count there once it has ended, without your name`] : []),
       ...(uncommitted > 0 ? [`\n${plural(uncommitted, "uncommitted change")} in your own folder ${uncommitted === 1 ? "is" : "are"} not part of it.`] : []),
       `\n${UNGATED_MEANS}`, ...(guard ? [guard] : []),
       `\nWork in it yourself, or let an agent: kiln spike ask ${s.id} "…" --store ${a.one("store")}\nRun something and keep the result:    kiln spike run ${s.id} -- <command>`,

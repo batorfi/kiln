@@ -52,6 +52,7 @@ export async function startSpike(desk: Desk, about: BenchAbout, o: { question?: 
     spikes.drop(spike.id);
     throw e;
   }
+  if (spike.candidate) desk.store.links.add({ what: "spike", id: spike.id, to: spike.candidate, factoryId: about.factoryId });
   spikeEvent(desk.workshopLog, spike.id, desk.owner, { type: "bench.spike-started", factory: about.factoryId, minutes });
   return { spike, uncommitted: begin.uncommitted };
 }

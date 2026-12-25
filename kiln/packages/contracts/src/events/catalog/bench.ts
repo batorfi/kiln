@@ -20,4 +20,10 @@ export const benchEntries: CatalogEntry[] = [
   entry("bench.spike-concluded", obj({ spikeId: nonEmpty, found: oneOfStr("yes", "no", "partly"), minutes: count })),
   entry("bench.spike-abandoned", obj({ spikeId: nonEmpty, minutes: count })),
   entry("bench.command-decided", obj({ spikeId: nonEmpty, commandId: nonEmpty, decision: oneOfStr("allowed", "refused") })),
+  // r35 (FR-080): what happens to a candidate, which is the factory's. Its words are in `kiln.candidate`. A new total of work says nobody's name (FR-045).
+  entry("bench.candidate-proposed", obj({ candidateId: nonEmpty, from: oneOfStr("note", "research", "spike", "page", "feed", "gap", "person"), by: nonEmpty })),
+  entry("bench.candidate-evidenced", obj({ candidateId: nonEmpty, page: nonEmpty, by: nonEmpty })),
+  entry("bench.candidate-changed", obj({ candidateId: nonEmpty, what: oneOfStr("edited", "merged", "work"), into: nonEmpty, by: nonEmpty }, ["candidateId", "what"])),
+  entry("bench.candidate-closed", obj({ candidateId: nonEmpty, by: nonEmpty })),
+  entry("bench.candidate-reopened", obj({ candidateId: nonEmpty, by: nonEmpty })),
 ];

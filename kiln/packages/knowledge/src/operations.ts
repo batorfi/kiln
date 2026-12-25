@@ -119,6 +119,8 @@ export interface IngestExtras {
   fallbackPage?: string;
   /** r35: no keeper is asked. `fallbackPage` is written from the source as it is, and named in the index. */
   asWritten?: boolean;
+  /** With `asWritten`: what the page cites, as `path@commit`. */
+  code?: string[];
   /** r56 (FR-062, FR-065): a person gave it, by name. Other words under the same name are refused, and not left out without a word. */
   document?: true;
 }
@@ -177,7 +179,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
     pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
-      await writeVaultFile(vaultPath, stamp.fallbackPage, sourceContent);
+      await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
       pagesWritten = [stamp.fallbackPage];
       if (stamp.asWritten) await nameInIndex(vaultPath, stamp.fallbackPage, sourceContent);
     }

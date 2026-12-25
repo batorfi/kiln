@@ -180,8 +180,9 @@ export async function confirmPromotion(d: PromoteDeps, id: string, tiers: Tiers)
   if (text.replace(/^#.*$/gm, "").trim() === "") throw new PromotionError("the takeaways are empty: nothing was shared");
   if (p.state !== "writing") p = d.store.updatePromotion(id, { takeaways: text, state: "writing" });
 
+  const rests = spike ? d.store.spikes.rests(spike.id) : [];
   const info: PromotionInfo = {
-    id, origins, ...(spike ? { asWritten: true } : {}), promotedFrom: p.noteIds.filter((n) => text.includes(n)).map((n) => `private note (${d.owner}, ${n})`),
+    id, origins, ...(spike ? { asWritten: true, ...(rests.length > 0 ? { code: rests.map((f) => `${f}@${spike.base}`) } : {}) } : {}), promotedFrom: p.noteIds.filter((n) => text.includes(n)).map((n) => `private note (${d.owner}, ${n})`),
     ...(known.some((n) => n.restricted) ? { restricted: true } : {}),
   };
   if (info.promotedFrom.length === 0) info.promotedFrom = p.noteIds.map((n) => `private note (${d.owner}, ${n})`);

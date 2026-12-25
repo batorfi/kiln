@@ -30,7 +30,9 @@ import { bare, MAKER } from "#knowledge/concepts/page.ts";
 import { approvedPages, otherConcepts } from "./concept-port.ts";
 import { beginComparison, compareHandler, questionOf, type CompareDeps } from "#explore/compare.ts";
 import { recordComparison, readDifferences } from "#durable/concept/differences.ts";
-import { runCommand } from "#durable/commands.ts";
+import { makeCommandApi, runCommand } from "#durable/commands.ts";
+import { runCandidateCommand } from "#director/roadmap/candidates.ts";
+import { tellWork } from "./candidate-service.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
 import { writeDifferences } from "#knowledge/concepts/differences.ts";
 import { leftOutIn } from "./concept-as-is.ts";
@@ -127,7 +129,14 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined, clock: ReturnType<typeof setInterval> | undefined;
-  const tick = (): void => { try { store.spikes.tick(); } catch { /* a busy store: the next look counts this minute too */ } };
+  let telling = false;
+  // r35 (FR-045): what linked work took, once it has ended
+  const tell = async (): Promise<void> => {
+    if (telling || !factory) return;
+    telling = true;
+    try { const commands = makeCommandApi(services()); await tellWork(desk, o.factoryId, (c, by) => runCandidateCommand(commands, o.configDir, c, by)); } catch { /* the next look offers it again */ } finally { telling = false; }
+  };
+  const tick = (): void => { try { store.spikes.tick(); } catch { /* a busy store: the next look counts this minute too */ } void tell(); };
   const tend = async (): Promise<void> => {
     if (capReached(store, researchPolicy(config()).caps)) return;
     const session = beginTending(keeper, o.factoryId);

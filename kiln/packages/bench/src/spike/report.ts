@@ -8,7 +8,7 @@ import type { SessionHandler } from "../session-task.ts";
 import type { BenchStore, Note, Session } from "../store.ts";
 import { inPlain } from "./command.ts";
 import { SpikeError, type Command, type Measurement, type Spike } from "./records.ts";
-import { git } from "./worktree.ts";
+import { git, restsOn } from "./worktree.ts";
 import { lastWords } from "./session.ts";
 
 export const REPORT_SOURCE = "spike";
@@ -131,8 +131,10 @@ const unmark = (s: string): string => s.replace(/ \(not measured\)| \[(?:M\d+|c-
 /** What KILN says itself, written afresh each time. */
 function about(store: BenchStore, s: Spike, by: string): string {
   const runs = store.spikes.commands(s.id).filter((c) => c.startedAt !== null), took = (c: Command): string => (c.ms! < 1000 ? `${c.ms} ms` : `${(c.ms! / 1000).toFixed(2)} s`);
+  const rests = store.spikes.rests(s.id);
   return [
     `A spike of ${Math.round(s.usedSeconds / 60)} of ${s.minutes} minutes, begun at ${s.baseName} \`${s.base.slice(0, 7)}\`. Its code is on the branch \`${s.branch}\`. It is ungated: it passed no gate, no judge looked at it, and KILN does not let it merge.`, by,
+    ...(rests.length > 0 ? [`It changed ${rests.map((f) => `\`${f}\``).join(", ")}, as ${rests.length === 1 ? "it was" : "they were"} at \`${s.base.slice(0, 7)}\`. When the product's own ${rests.length === 1 ? "file changes" : "files change"}, KILN says that this report may no longer hold.`] : []),
     `**spike-measured** means that the value stands in a recorded run. In a sentence, [M1] leads to the table above, and a run in brackets to the run whose output shows the figure. Whether the run measured the right thing is for a person to judge.`,
     ...(runs.length > 0 ? [`| Run | Command | Commit | Result |\n|---|---|---|---|\n${runs.map((c) => `| \`${c.id}\` | ${secretIn(c.text) ? "left out: it may contain a secret" : code(c.text)} | \`${c.commit!.slice(0, 7)}\` | ${c.exit !== null && c.state !== "stopped" ? `exit ${c.exit}, ${took(c)}` : cell(c.because ?? c.state)} |`).join("\n")}`] : ["Nothing was run."]),
   ].join("\n\n");
@@ -215,6 +217,7 @@ export interface ReportDeps { store: BenchStore; notebook: Notebook }
 export async function writeReport(d: ReportDeps, s: Spike, draft: Draft | null, by: string): Promise<Note> {
   const id = reportIdOf(s), there = d.store.note(id);
   if (there) { d.store.spikes.setReport(s.id, id); return there; }
+  d.store.spikes.setRests(s.id, await restsOn(s.repo, s.base, s.branch).catch(() => [])); // now, as the branch may be deleted later
   const { text, measured } = await composeReport(d.store, s, draft, by);
   const note = d.notebook.add({ id, source: REPORT_SOURCE, text, lines: [`origins: ${JSON.stringify(originsFor(measured, draft !== null))}`, "maturity: exploratory", `spike: ${s.id}`, `answer: ${s.answer}`] });
   d.store.spikes.setReport(s.id, id);

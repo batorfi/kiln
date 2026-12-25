@@ -65,6 +65,10 @@ export async function changedSince(folder: string, commit: string): Promise<stri
   const [tracked, fresh] = await Promise.all([git(folder, "diff", "--name-only", "-z", "--no-ext-diff", commit), git(folder, "ls-files", "-z", "--others", "--exclude-standard")]);
   return [...new Set([...tracked.split("\0"), ...fresh.split("\0")])].filter(Boolean).sort();
 }
+/** The files that were there when a spike began and that it changed: what its result rests on. A page's list of code has no room for a name with these marks in it. */
+export async function restsOn(repo: string, base: string, branch: string, most = 20): Promise<string[]> {
+  return (await git(repo, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--diff-filter=MDT", `${base}..refs/heads/${branch}`)).split("\0").filter((f) => f !== "" && !/["',[\]\p{C}]/u.test(f)).slice(0, most);
+}
 /** The branch stays. What git ignored in the folder goes. */
 export async function removeWorktree(repo: string, folder: string): Promise<void> {
   if ((await git(repo, "worktree", "list", "--porcelain", "-z")).split("\0").some((l) => l.startsWith("worktree ") && same(l.slice(9), folder))) await git(repo, "worktree", "remove", "--force", folder);

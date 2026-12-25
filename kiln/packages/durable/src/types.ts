@@ -3,6 +3,7 @@
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
 import type { FindingBasis } from "#contracts/tools.ts";
+import type { CandidateState } from "#contracts/candidate.ts";
 import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
@@ -305,6 +306,8 @@ export interface PromotionInfo {
   promotedFrom: string[];
   /** r35: a report whose figures were checked. KILN writes the page as it is: a model would word it anew. */
   asWritten?: boolean;
+  /** With it: the code that it rests on, as `path@commit`. When that changes, the page is drifted. */
+  code?: string[];
   restricted?: boolean;
 }
 export interface BenchPort {
@@ -340,6 +343,9 @@ export type TurnResult = { kind: "continue"; checkpoint: UnitCheckpoint } | { ki
 export interface WorkersApi {
   runTurn(input: TurnInput): Promise<TurnResult>;
 }
+
+/** r35: what an act on a candidate made of it. `digest`: of the candidate as it is now, for the next act. */
+export interface CandidateResult { id: string; state: CandidateState; digest: string }
 
 /** `kiln.row-proposal` (r60, data-model.md §1): a change to one row that waits for a person. */
 export interface RowProposalDocData {

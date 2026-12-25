@@ -9,6 +9,7 @@ import type { Part } from "#durable/concept/documents.ts";
 import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 import { SPIKE_SCHEMA, SpikeRecords } from "./spike/records.ts";
+import { LINK_SCHEMA, Links } from "./links.ts";
 
 export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike" | "report"; // r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
 /** `asking` (r35): it waits for a person, without the lane. */
@@ -121,6 +122,8 @@ export class BenchStore {
   readonly #now: () => number;
   /** r35: spikes, their commands and what was measured. */
   readonly spikes: SpikeRecords;
+  /** r35: which work belongs to which candidate. */
+  readonly links: Links;
 
   constructor(kilnHome: string, opts: { now?: () => number } = {}) {
     this.dir = join(kilnHome, "bench");
@@ -133,7 +136,8 @@ export class BenchStore {
     chmodSync(file, 0o600);
     this.#db = openGuardedSqlite(file);
     this.#db.exec("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;");
-    this.#db.exec(SCHEMA + SPIKE_SCHEMA);
+    this.#db.exec(SCHEMA + SPIKE_SCHEMA + LINK_SCHEMA);
+    this.links = new Links({ all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), now: this.#now });
     this.spikes = new SpikeRecords({ get: (q, ...v) => this.#get(q, ...v), all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), tx: (c) => this.#tx(c), now: this.#now, id: newId, session: (id) => this.session(id), createSession: (n) => this.createSession(n) });
   }
   close(): void { this.#db.close(); }

@@ -10,6 +10,7 @@
 // charter at all (no journeys to cover), the honest default.
 import type { RoadmapApi } from "#durable/factory.ts";
 import type { ApprovedSet } from "#director/roadmap/first-draft.ts";
+import { runCandidateCommand } from "#director/roadmap/candidates.ts";
 import { decideRowProposal } from "#director/roadmap/reshape.ts";
 import { setForRoadmap } from "./framing-common.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
@@ -23,6 +24,7 @@ export function makeRealRoadmapPort(repoPath?: string, concepts?: { vault: strin
   return {
     editRow: (commands, storeDir, rowId, patch, by) => editRoadmapRow(commands, storeDir, rowId, patch, by, charterText()),
     decideRowProposal: (commands, storeDir, id, decision, by) => decideRowProposal(commands, storeDir, id, decision, by, charterText()),
+    candidate: (commands, _storeDir, configDir, command, by) => runCandidateCommand(commands, configDir, command, by),
     rows: (storeDir) => allRoadmapRows(storeDir),
     versions: (storeDir) => allRoadmapVersions(storeDir),
     diff: (a, b) => diffVersions(a, b) as unknown as import("#durable/types.ts").JSON,

@@ -27,8 +27,10 @@ kiln spike forget <spike>                        # deletes its branch; asks firs
 kiln candidate list [--all]
 kiln candidate show <candidate>
 kiln candidate propose [--from <note|spike>] --name "…" --sentence "…" [--assumes "…"]…   ●
-kiln candidate evidence <candidate> --page <page> | --shared <id>   ●
-kiln candidate edit|merge|close|reopen …         ●   close and reopen need --because
+kiln candidate evidence <candidate> --page <page> | --shared <id> [--says "…"] [--proves <n>]…   ●
+kiln candidate edit <candidate> [--name|--sentence|--assumes "…"] [--drop|--unproven <n>]… [--without <page>]…   ●
+kiln candidate merge <candidate> --into <candidate>   ●
+kiln candidate close|reopen <candidate> --because "…"   ●
 kiln candidate to-roadmap <candidate>            ●   a proposed row that waits for a person
 kiln candidate to-team <candidate>               ●
 

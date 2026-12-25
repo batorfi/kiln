@@ -70,11 +70,11 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 5: User Story 3 — Collect candidates with their evidence (P1)
 
-- [ ] T026 [P] [US3] Tests, then `packages/contracts/src/candidate.ts`: readiness for every prepared case, among them a *no*, a drifted and a contradicted page (R10, FR-043, SC-009).
-- [ ] T027 [P] [US3] `packages/director/tests/roadmap/candidates.test.ts`: propose, evidence, edit with an old digest, merge, close, reopen, rights, a similar closed one, the same act twice (FR-040 to FR-045).
-- [ ] T028 [US3] `packages/director/src/roadmap/candidates.ts`, its events, and the owner's channel (depends on T026, T027).
-- [ ] T029 [US3] `packages/cli/src/candidate-commands.ts`: what others will see is shown before it is sent; private evidence is refused with the way to promote it.
-- [ ] T030 [US3] Work linked to a candidate counts into its totals, without names (FR-045).
+- [X] T026 [P] [US3] Tests, then `packages/contracts/src/candidate.ts`: readiness for every prepared case, among them a *no*, a drifted and a contradicted page (R10, FR-043, SC-009).
+- [X] T027 [P] [US3] `packages/director/tests/roadmap/candidates.test.ts`: propose, evidence, edit with an old digest, merge, close, reopen, rights, a similar closed one, the same act twice (FR-040 to FR-045).
+- [X] T028 [US3] `packages/director/src/roadmap/candidates.ts`, its events, and the owner's channel (depends on T026, T027).
+- [X] T029 [US3] `packages/cli/src/candidate-commands.ts`: what others will see is shown before it is sent; private evidence is refused with the way to promote it.
+- [X] T030 [US3] Work linked to a candidate counts into its totals, without names (FR-045).
 
 ## Phase 6: User Story 4 — Decide the roadmap with evidence in view (P1)
 

@@ -17,6 +17,7 @@ import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { readConfig } from "#record/config/read.ts";
 import { webPolicyFor } from "#record/config/research-policy.ts";
 import { Usage, withFactory, type Client } from "./bench-client.ts";
+import { linkTo } from "./candidate-service.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
@@ -27,9 +28,10 @@ const USAGE = `usage: kiln note "text"
        kiln note promote (--show | --confirm | --cancel) <promotion> [--store <dir>]
        kiln note suggestions [--accept <id> | --dismiss <id>]
        kiln note ask "question" --store <dir>
+       kiln note link <note, research or spike> --candidate <candidate> --store <dir>    its time and cost count there, without your name
        kiln note settings [--folder <path>] [--remote-keeper on|off] [--suggestions on|off] [--transcriber <command>]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "accept", "dismiss", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "accept", "dismiss", "candidate", "by", "host-dir", "config-dir"];
 const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
 
 export async function noteCommand(args: string[]): Promise<number> {
@@ -51,6 +53,7 @@ export async function noteCommand(args: string[]): Promise<number> {
       case "settings": return settings(desk, a, say);
       case "suggestions": return suggestions(desk, a, rest, say);
       case "ask": return await ask(desk, a, rest.join(" "), say);
+      case "link": return await link(desk, a, id(rest), say);
       case "promote": return await promote(desk, a, rest, say);
       default: return await capture(desk, a, sub === "add" ? null : a.words.join(" "), rest, say);
     }
@@ -182,6 +185,17 @@ async function ask(desk: Desk, a: BenchArgs, question: string, say: Say): Promis
     if (s.state !== "complete") throw new Error(`no answer: ${whyStopped(s.stopCode ?? "cancelled")}${s.errorDetail ? ` (${s.errorDetail.split("\n")[0]})` : ""}`);
     const text = askedAnswer(desk.store, s);
     say(`\n${text}`, { id: s.id, answer: text });
+    return 0;
+  });
+}
+
+/** r35 (FR-045): the link itself stays at the person's own bench. */
+async function link(desk: Desk, a: BenchArgs, what: string, say: Say): Promise<number> {
+  const candidate = a.one("candidate");
+  if (!candidate) throw new Usage("say to what: --candidate <candidate>");
+  return withFactory(a, desk, async (c, { factoryId }) => {
+    const l = await linkTo(desk, a.one("store")!, factoryId, (command, by) => c.candidate(command, by), what, candidate);
+    say(`${what} is linked to ${candidate}. Only you see that.${l.what === "note" ? " A note has no time or cost to count." : l.counted ? " Its time and cost count into the totals, without your name." : " Its time and cost count once it has ended, without your name."}`, l);
     return 0;
   });
 }

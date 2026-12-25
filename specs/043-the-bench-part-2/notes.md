@@ -50,3 +50,15 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - In this repository no tier is set for `notebook-keeper`, so it is the strongest, a cloud model. It gets no private material unless the person allows it, and a report is then made from the record alone.
 
 **Whole suite after phase 4**, at `5a6c03e`: 2,569 tests, 13 failures, the same ones as in the baseline.
+
+## Phase 5: candidates (2026-12-25)
+
+- **Cannot be told counts as no.** A page of which KILN cannot tell whether its code changed, or whether another page contradicts it, does not count towards *ready*. R10 names only *drifted*, *contradicted* and *gone*.
+- **One *no* makes it thin**, also beside a *yes*. Who disagrees takes that report off the candidate, with a name in the record.
+- **An assumption is proven only while its proof counts.** When the page that proves it drifts, it is unproven again.
+- **A report did not drift**, because its page cited no code, although design 9 shows one that has. Now the page cites the product's files that the spike changed, at the commit where it began. New files are not cited, since the product does not have them. When a feature built from the spike changes these files, its report drifts too. That is right for the page, and worth knowing at later gates.
+- **Rights**: everybody proposes and adds evidence. The proposer edits until somebody else has touched it. Merging, closing and opening again need a Decider or a Curator, also for one's own candidate.
+- **Totals** reach the factory when the work has ended: at once when it is linked or proposed, otherwise within a minute, from the running factory. The event for it names nobody.
+- **`--shared`** comes with phase 9, `to-roadmap` with phase 6 and `to-team` with phase 9. The commands do not offer them yet.
+- `kiln note link --candidate` came forward from T044, as the totals need it. `--gate` stays there.
+- `kiln.correction` is taken by concepts, so phase 6 uses `kiln.roadmap-correction`.

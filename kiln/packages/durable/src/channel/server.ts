@@ -1,6 +1,7 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchPort, FiledAnswer, PromotionInfo, SpacePort } from "../types.ts";
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
@@ -9,7 +10,7 @@ import { dirname } from "node:path";
 import { userInfo } from "node:os";
 import { isMainThread } from "node:worker_threads";
 import { ensureSafeChannelDir, secureSocketFile, socketProblem } from "./path.ts";
-import { ChannelUnsafe, NO_GATES_HERE, type Channel, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
+import { ChannelUnsafe, NO_GATES_HERE, type Channel, type CandidateResult, type CommandOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData } from "../types.ts";
 import type { WalkApi } from "../walk/api.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
 import type { GateBriefResult } from "../walk/full-brief.ts";
@@ -61,6 +62,8 @@ export interface ChannelHandlers {
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
+  /** r35 (FR-040 to FR-046): one act on a candidate of this factory. */
+  candidate(command: CandidateCommand, by: string): Promise<CommandOutcome<CandidateResult> | Refusal>;
   shapeRoadmap(key: string, model: string, workspace: string, tier: string, sessionId: string): Promise<JSON | Refusal>;
   askRoadmap(sessionId: string, question: string, args: Record<string, string>, askedBy: string, model?: string, workspace?: string): Promise<JSON | Refusal>;
   alternativeRoadmap(sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string): Promise<JSON | Refusal>;
@@ -142,6 +145,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });
           case "roadmap.version.produce-after-proposal": return send({ id: req.id, ok: true, result: await handlers.produceRoadmapVersionAfterProposal(req.proposalId) });
           case "roadmap.row-proposal": return send({ id: req.id, ok: true, result: await handlers.decideRowProposal(req.proposalId, req.decision, req.by) });
+          case "roadmap.candidate": return send({ id: req.id, ok: true, result: await handlers.candidate(req.command, req.by) });
           case "roadmap.shape": return send({ id: req.id, ok: true, result: await handlers.shapeRoadmap(req.key, req.model, req.workspace, req.tier, req.sessionId) });
           case "roadmap.ask": return send({ id: req.id, ok: true, result: await handlers.askRoadmap(req.sessionId, req.question, req.args, req.askedBy, req.model, req.workspace) });
           case "roadmap.alternative": return send({ id: req.id, ok: true, result: await handlers.alternativeRoadmap(req.sessionId, req.request, req.requestedBy, req.model, req.workspace, req.tier) });

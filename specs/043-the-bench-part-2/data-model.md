@@ -52,7 +52,8 @@ A command is saved as *running* before it starts. After a restart one that is st
 | `by`, `at` | who proposed it |
 | `state` | open, proposed, on-roadmap, merged, closed |
 | `into`, `row`, `reason` | the candidate it was merged into, its row, why it was closed |
-| `spent` | minutes and dollars of linked work, as totals |
+| `work` | per linked work: its kind, minutes and dollars, under a random key that only its owner's private store can lead back. Shown as totals |
+| `others`, `version` | whether somebody but its proposer has touched it; goes up with every act |
 
 ```text
 open ⇄ proposed → on-roadmap
@@ -64,7 +65,7 @@ A declined proposal takes a candidate back to *open*.
 
 **Evidence**: `ref` (a knowledge page, or a shared result with its version), `by`, `at`, `says` (one line that its author confirmed), `answer` for a report. Origin, maturity and flags are read from the page each time, never copied.
 
-**kiln.correction**: `id`, `row`, `ref`, `why`, `by`, `at`, `state` (open, taken in, no longer applies).
+**kiln.roadmap-correction** (`kiln.correction` belongs to concepts already): `id`, `row`, `ref`, `why`, `by`, `at`, `state` (open, taken in, no longer applies).
 
 `kiln.row-proposal.from` gains `candidate`; a row keeps the candidate's id.
 

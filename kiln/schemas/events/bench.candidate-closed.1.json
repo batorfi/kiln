@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:bench.candidate-closed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "candidateId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "candidateId",
+  "by"
+ ],
+ "title": "bench.candidate-closed (version 1)",
+ "type": "object"
+}
