@@ -47,7 +47,7 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **"Between 7.5 and 7.7 ms" was marked *not measured***, though both stand in an output. A figure with a unit that only stands in an output now leads to that run.
 - **The search could begin inside a number**: `v143 MB` would have passed as 43 MB. Fixed, with a test.
 - It repeated the question under *what stays open*. A person has to correct that.
-- In this repository no tier is set for `notebook-keeper`, so it is the strongest, a cloud model. It gets no private material unless the person allows it, and a report is then made from the record alone.
+- In this repository no tier is set for `notebook-keeper`, so it is the strongest, a cloud model. It gets no private material unless the person allows it, and a report is then made from the record alone. Since 2026-12-25 its tier here is `local` (gemma4:12b).
 
 **Whole suite after phase 4**, at `5a6c03e`: 2,569 tests, 13 failures, the same ones as in the baseline.
 
@@ -62,3 +62,6 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 - **`--shared`** comes with phase 9, `to-roadmap` with phase 6 and `to-team` with phase 9. The commands do not offer them yet.
 - `kiln note link --candidate` came forward from T044, as the totals need it. `--gate` stays there.
 - `kiln.correction` is taken by concepts, so phase 6 uses `kiln.roadmap-correction`.
+- Evidence that is on a candidate already can prove an assumption that was added later: `kiln candidate evidence <candidate> --page <the same page> --proves <n>`.
+
+**Whole suite after phase 5**, at `e3acf0f`: 2,586 tests, 13 failures, the same ones as in the baseline. The last change after it (`ab9d668`) was tested with the candidate tests, the boundaries and the network list.
