@@ -493,6 +493,9 @@ there is no sandbox. The clipper in the browser (BENCH-1) is not built.*
 | FEED-6 | **Share to the team** is an explicit act on a single item and never changes a team artifact by itself. | Could |
 | FEED-7 | **Watched inbox folder** and capture from other surfaces (editor, phone) are opt-in and listed in *Models & policy → Changes* when turned on. | Could |
 
+*Built in r53 and r54, except: feeding from a phone (r37), text out of pictures and recordings, tickets from a tracker, and a folder
+as one item (FEED-1). Instead of a suggestion to the owners of the constitution, an item can become a reminder to oneself (FEED-2).*
+
 ### 6.25 Concept Engineering
 
 *Concept: [Concept Engineering](../concepts/concept-engineering.md).*

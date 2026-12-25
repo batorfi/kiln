@@ -337,7 +337,7 @@ KILN does not claim a guarantee it has not tried to break. These are the words o
 
 **Wiki (factory wiki / workshop wiki)** — LLM-written, person-curated interlinked markdown pages (a plain Obsidian vault) that inform decisions and are written back by factories (feature stories, overviews, explainers). **The wiki informs decisions; it never makes them** (constitution X: knowledge is context, never authority). **Curator** — the keeper role of a factory's knowledge. **See** [factory-wiki](./concepts/factory-wiki.md).
 
-**The Feed** — one place to drop any raw input (a half-sentence, a screenshot, a ticket link); KILN keeps it exactly as given, a planner step drafts where it could go, the person decides. Feeding decides nothing. **See** [the-feed](./concepts/the-feed.md).
+**The Feed** — one place to drop any raw input (a half-sentence, a screenshot, a ticket link); KILN keeps it exactly as given, a model drafts where it could go, the person decides. Feeding decides nothing. **See** [the-feed](./concepts/the-feed.md).
 
 **Bench** — each workshop's place for thinking beside the factories: a private **notebook** (notes mature into knowledge by *promotion*), **research steps** (legwork handed to spare capacity) and **spikes** (ungated experiments ending in a **spike report**). Nothing on the bench decides anything. **See** [the-bench](./concepts/the-bench.md).
 

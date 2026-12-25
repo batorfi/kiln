@@ -84,7 +84,7 @@ own — a threat model, a security review — without removing any. → [`the-fl
   risks, provenance, history, and what each move would do next.
 - **[Shape the roadmap](./docs/concepts/the-director.md)** — your goals and constraints first, then the planner's draft; edit, pin and decide together.
 - **[Think at the bench](./docs/concepts/the-bench.md)** — a private notebook, research steps, throwaway spikes and a list of candidates for the roadmap while factories work, in the browser or the terminal.
-- **[Feed KILN anything](./docs/concepts/the-feed.md)** — drop in a note, screenshot, link or file; KILN drafts where it belongs and you decide.
+- **[Feed KILN anything](./docs/concepts/the-feed.md)** — drop in a note, screenshot, link or file, in the browser, the terminal or from Zed, or let KILN watch a folder; it drafts where each thing belongs, and you decide.
 - **[Curate the knowledge](./docs/concepts/factory-wiki.md)** — keep each factory's knowledge base true: add documents, ask, write pages and settle findings, in the browser or with `kiln wiki`.
 - **[Configure](./docs/concepts/configuration.md)** — hosts, models, roles, flows and policies, as plain files.
 - **[Work with the team](./docs/concepts/team-space.md)** — a team roadmap, claims on code, reviews across workshops.

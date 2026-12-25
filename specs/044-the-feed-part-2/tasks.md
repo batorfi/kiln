@@ -92,9 +92,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 ## Phase 9: Polish
 
 - [x] T037 Security review of the whole change: orders inside items, files, links, addresses, the folder, the session's secret. Nothing of FR-061 was built. Findings and fixes in `notes.md`.
-- [ ] T038 Live walk with the local model: quickstart 1 to 7 in a scratch home.
-- [ ] T039 [P] Documents: `docs/concepts/the-feed.md` as built with its open questions, `open-decisions.md`, README, PRD note, `s19-feed` sample.
-- [ ] T040 The whole suite, the slow files with a local model, `npm run check`, compared with T004. `specs/ROADMAP.md`.
+- [x] T038 Live walk with the local model: quickstart 1 to 7 in a scratch home.
+- [x] T039 [P] Documents: `docs/concepts/the-feed.md` as built with its open questions, `open-decisions.md`, README, PRD note, `s19-feed` sample.
+- [x] T040 The whole suite, the slow files with a local model, `npm run check`, compared with T004. `specs/ROADMAP.md`.
 - [ ] T041 A person feeds from Zed, and somebody who has not used the Feed tries it (SC-012).
 
 ## Dependencies

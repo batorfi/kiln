@@ -465,7 +465,9 @@
     "r35",
     "r39"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/044-the-feed-part-2/spec.md",
+   "outcome": "@PR#50"
   },
   {
    "id": "r55",
@@ -639,7 +641,7 @@ is in [`explainers/`](./explainers/README.md).*
 | r59 | Concepts | **Concept Engineering, part 1** | r29, r33, r34 | CONC-1…8, CONC-16 (CLI) | in an empty repository a person and the `concept-maker` produce an approved vision, brief and PRD with every idea's origin shown; the first Roadmap gate admits nothing before that; each public source used is cited and recorded; a `local-only` factory does the same with nothing leaving. *Open after PR #37: the reader's test (SC-014) and the search trial (T062)* |
 | r60 | Concepts | **Concept Engineering, part 2** | r39, r43, r59 | CONC-9…15, CONC-16 (browser) | a concept revised during a feature leaves that feature's pinned version unchanged and flags the affected queued rows; an as-is concept set drafted from a scan labels every claim *measured* or *inferred*; a difference between concept and merged code is resolved only by a person. *Built in three parts (PR #39, #41, #43; repairs in #40 and #42). Open after PR #43: an engineer who knows a product marks how much of its as-is set is right (T056, SC-014); a small local model misses about half of the differences; nobody tried the screens with a screen reader* |
 | r35 | Bench | **The bench, part 2: spikes and candidates** | r34 | BENCH-5, 6, 8, 9, 10–12 | a spike's report becomes evidence on a candidate shown at the Roadmap gate; spike code never merges. *Open after PR #48: an engineer who has not used the bench tries it (T053, SC-011); handing a spike on was not tried over a real server; no real model has done the whole walk; nobody tried the screen with a screen reader* |
-| r54 | Workshop | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes* |
+| r54 | Workshop | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes*. *Open: a person feeds from Zed itself, and somebody who has not used the Feed tries it (T041, SC-012); sharing was not tried over a real server; nobody tried the screen with a screen reader* |
 | r36 | Observability | **Observability in full** | r27 | OBS-2, OBS-4, EVT-6, GATE-7 | one trace per feature; insights with counts and sample sizes; time travel to any moment |
 | r37 | kiln-v1.x | **Factories anywhere** | r32 | HOST-2 (separate), HOST-3…7, WEB-2 (network), CFG-5, TEAM-9 | a factory moves between hosts with handover; a network failure approves nothing |
 | r46 | kiln-v1.x | **Explore: as-is specifications** | r32 | EXPL-6, EXPL-7 | a module's as-is specification cites every requirement to code; a person confirms or corrects each; characterization-test proposals pin the confirmed ones |
