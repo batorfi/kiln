@@ -1,5 +1,6 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
+import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
@@ -83,10 +84,7 @@ export interface ChannelHandlers {
   wikiWorkshopIngest(sourceSlug: string, sourceContent: string, focus: string | undefined, by: string, promotion?: PromotionInfo): Promise<JSON | Refusal>;
   wikiWorkshopLint(by: string): Promise<JSON | Refusal>;
   wikiWorkshopRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
-  /** r53: the Feed's own two factory-needing ops — see `durable/src/factory.ts`'s `Factory.feed*` methods
-   * this just forwards to. */
-  feedSortPending(model: string | undefined, workspace: string): Promise<JSON | Refusal>;
-  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
+  feedAct(key: Key, command: FeedCommand, by: string): Promise<JSON>;
   bench: BenchPort;
   /** r43: present only for an explore space. */
   space?: SpacePort;
@@ -160,8 +158,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
           case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
-          case "feed.sort-pending": return send({ id: req.id, ok: true, result: await handlers.feedSortPending(req.model, req.workspace) });
-          case "feed.gate-evidence": return send({ id: req.id, ok: true, result: await handlers.feedGateEvidence(req.gateId, req.key, req.itemId, req.by) });
+          case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
           case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by, req.dir) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });

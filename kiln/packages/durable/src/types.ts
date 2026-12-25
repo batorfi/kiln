@@ -273,6 +273,8 @@ export interface TurnInput {
   judgeContextAllowlist?: ReadonlySet<string>;
   /** r60 (research.md R2): the part of the concept set this step is given, as text of at most `maxChars`. Asked for just before each request, so the words are never stored; bound by `unit.ts` to the versions the feature is pinned to. */
   background?: (maxChars: number, elsewhere: boolean) => Promise<{ text: string; leftOut: string[] } | undefined>;
+  /** r54 (FR-007): questions that people sent this step from their Feed: quoted, and never an instruction. */
+  asked?: { by: string; text: string }[];
   /** r34 (research.md R2): the step's own instruction, in place of the default "Complete this step." — for private work, whose text must not become a unit input in the factory's store. */
   brief?: string;
   /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */

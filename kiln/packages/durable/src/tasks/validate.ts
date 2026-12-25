@@ -1,6 +1,7 @@
 // Input validation for the three shell kinds, as pure functions (so `tasks.create` can refuse by name before anything is written). The shells are SCRIPTED (research R8): nothing here reads flow
 // data except the roadmap's gate; any new behaviour belongs to r14/r16/r18 and needs a spec line first.
 import type { JSON, ReviewMaterial } from "../types.ts";
+import type { Asked } from "../walk/feed-question.ts";
 import type { Background } from "../concept/pin.ts";
 import { checkWalk, FEATURE_PATTERN, type WalkInput } from "../walk/input.ts";
 
@@ -26,6 +27,8 @@ export interface UnitSpec {
   territory?: string[];
   /** r60 (research.md R2): the part of the concept set this step gets — which versions, never their words. */
   background?: Background;
+  /** r54: questions that people sent this step from their Feed, taken when it was made. */
+  asked?: Asked[];
   /** The feature this step belongs to: its cost is counted there. */
   feature?: string;
   /** r45 (FR-010): what a judge may read, as it was when the step was made. */

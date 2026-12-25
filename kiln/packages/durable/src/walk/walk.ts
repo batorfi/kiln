@@ -17,6 +17,7 @@ import { appendEvent } from "../record/append.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import { pairOf } from "../record/refs.ts";
 import type { Services } from "../services.ts";
+import { stepOf, takeFeedQuestions } from "./feed-question.ts";
 import { backgroundFor, pinFor, type ConceptPinDocData } from "../concept/pin.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
 import type { Admit, JSON, RoadmapRowDocData, TaskId, UnitResult, WorktreeHead } from "../types.ts";
@@ -283,15 +284,17 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // from) — and threaded in as plain data (`UnitSpec.territory`), never a live lookup inside `unit.ts`'s
     // own hot path.
     const territory = realBinding ? (await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", task.input.feature, {})).territory : undefined;
+    const step = realBinding ? stepOf(w.cursor, role) : undefined, waiting = step ? await takeFeedQuestions(tx, step, task.input.feature) : undefined; // r54: a scripted step reads nothing, so it uses up no question
     const id = await tx.createTask(
       "kiln.unit",
       {
-        label, steps: 1, ...(stepMs ? { stepMs } : {}),
+        label, steps: 1, ...(stepMs ? { stepMs } : {}), ...(waiting && waiting.asked.length > 0 ? { asked: waiting.asked } : {}),
         ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(review ? { review } : {}), ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );
     await appendUnitEvent(tx, s, "unit.queued", { unit: id, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `run:${task.input.feature}` });
+    await waiting?.read(id, s.now(), `task:${task.id}`);
     return { status: "waiting", checkpoint: { phase: "work", w, todo: rest, unitId: id }, on: [id] };
   });
   await s.hooks.at("walk.unit-created");

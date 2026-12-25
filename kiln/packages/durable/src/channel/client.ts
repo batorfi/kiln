@@ -1,5 +1,6 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
@@ -87,10 +88,7 @@ export interface ChannelClient {
   wikiRevert(ingestUnit: string, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
-  /** r53: the Feed's own two factory-needing ops — every other destination is workshop-direct or reuses
-   * `wikiIngest` as-is. */
-  feedSortPending(workspace: string, model?: string): Promise<JSON | Refusal>;
-  feedGateEvidence(gateId: string, key: Key, itemId: string, by: string): Promise<JSON | Refusal>;
+  feedAct(key: Key, command: FeedCommand, by: string): Promise<JSON>;
   /** r34: private sessions, by identifier only. */
   bench: Required<BenchPort>;
   /** r43: a command of an explore space. Throws with the space's own reason when it refuses. */
@@ -323,17 +321,11 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
     },
-    feedSortPending: async (workspace, model) => {
-      const r = await request({ op: "feed.sort-pending", workspace, ...(model ? { model } : {}) });
+    feedAct: async (key, command, by) => {
+      const r = await request({ op: "feed.act", key, command, by });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
-      return r.result as JSON | Refusal;
-    },
-    feedGateEvidence: async (gateId, key, itemId, by) => {
-      const r = await request({ op: "feed.gate-evidence", gateId, key, itemId, by });
-      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
-      if (!r.ok) throw new ChannelError("bad-request", r.error);
-      return r.result as JSON | Refusal;
+      return r.result as JSON;
     },
     conceptRecord: async (key, command, by) => answered(await request({ op: "concept.record", key, command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ConceptResult>,
     configApply: async (by, dir) => {
