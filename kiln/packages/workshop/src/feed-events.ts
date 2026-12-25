@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { appendEvent } from "#durable/record/simple-log.ts";
 import type { SortFailure } from "#contracts/feed.ts";
 import { EVENTS_LOG_NAME } from "./registry.ts";
+import { beginFolder, endFolder } from "./feed-folder.ts";
 import type { CaptureItemInput, FeedDestination, FeedDetail, FeedItem, FeedProposal, FeedProposalDestination, FeedRouting, WorkshopStore } from "./store.ts";
 
 type Clock = () => number;
@@ -82,3 +83,14 @@ export function setSorting(hostDir: string, store: WorkshopStore, to: SortingSet
   commit(hostDir, { type: "feed.sorting-changed", subject: "feed", actor: actor, data: { to } }, clock);
   return true;
 }
+/** FR-050: on for one folder, or off (null). The event says which of the two, and never the folder: others read it under *Changes*. */
+export function setFolder(hostDir: string, store: WorkshopStore, to: string | null, actor: string, now: number, clock: Clock = Date.now): boolean {
+  const done = to === null ? endFolder(store, actor, now) : beginFolder(store, to, actor, now);
+  if (done) commit(hostDir, { type: "feed.folder-changed", subject: "feed", actor, data: { to: to === null ? "off" : "on" } }, clock);
+  return done;
+}
+/** FR-060: that it left, and in which version; not what it says. */
+export const recordShared = (hostDir: string, store: WorkshopStore, itemId: string, version: number, actor: string, now: number, clock: Clock = Date.now): void => {
+  store.setShared(itemId, version, now);
+  commit(hostDir, { type: "feed.shared", subject: `feed:${itemId}`, actor, data: { itemId, version } }, clock);
+};

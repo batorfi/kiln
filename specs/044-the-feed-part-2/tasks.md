@@ -78,10 +78,10 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 7: User Story 4 — A folder that feeds (P3)
 
-- [ ] T030 [US4] `packages/workshop/tests/feed-folder.test.ts`: off at first; files from before; slow, renamed, changed, too large, empty, hidden, linked, a folder; 200 at once; a restart; the folder gone; two owners; the folder unchanged with its times; 1,000 files under 100 ms (FR-050 to FR-053, SC-006).
-- [ ] T031 [US4] `packages/workshop/src/feed-folder.ts` and the look in `packages/cli/src/bench-port.ts` (R9; depends on T030).
-- [ ] T032 [US4] Folders that are refused, by their real place and at every start (FR-054).
-- [ ] T033 [US4] `kiln feed settings --folder`, the folder on the settings page, and both settings under *Changes* without the folder's name.
+- [X] T030 [US4] `packages/workshop/tests/feed-folder.test.ts`: off at first; files from before; slow, renamed, changed, too large, empty, hidden, linked, a folder; 200 at once; a restart; the folder gone; two owners; the folder unchanged with its times; 1,000 files under 100 ms (FR-050 to FR-053, SC-006).
+- [X] T031 [US4] `packages/workshop/src/feed-folder.ts` and the look in `packages/cli/src/bench-port.ts` (R9; depends on T030).
+- [X] T032 [US4] Folders that are refused, by their real place and at every start (FR-054).
+- [X] T033 [US4] `kiln feed settings --folder`, the folder on the settings page, and both settings under *Changes* without the folder's name.
 
 ## Phase 8: User Story 5 — Share one item with the team (P3)
 

@@ -1,6 +1,7 @@
 // r54 T024 (contracts/feed.md, research.md R13): the Feed screen's own routes. Every act is `feed-service.ts`, as in the terminal, by the owner of this workshop's bench: a request never says who asks.
 // What others or a model will read takes two steps: the first answers with exactly that and its digest, the second carries the digest. What was fed is data: a picture of a known type is shown, and every other file is only ever a download.
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { FEED_STEPS } from "#contracts/feed.ts";
 import type { Factory } from "#durable/factory.ts";
@@ -8,7 +9,7 @@ import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { readConfig } from "#record/config/read.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
-import { mayHoldSecret, readRawContent, sortingSetting, STANDS, type FeedItem, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { mayHoldSecret, readRawContent, realOf, sortingSetting, STANDS, type FeedItem, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type ServerResponse } from "#server/http.ts";
 import { faultIn, type Kind } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
@@ -35,7 +36,7 @@ const PATIENCE = 1500;
 const SAID = new Set(["FeedRefused", "CandidateError", "NotebookError", "SpikeError", "ConfigError", "Refuse"]);
 export const mayAskFeed = {
   route: { id: "text", place: "text", target: "text?", feature: "text?", name: "text?", sentence: "text?", assumes: "list?", confirmed: "text?" },
-  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text" },
+  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text?", folder: "text?", confirmed: "text?" },
 } satisfies Record<string, Record<string, Kind>>;
 type ActName = keyof typeof mayAskFeed;
 
@@ -48,6 +49,8 @@ export function pictureType(b: Buffer): string | null {
 }
 const WAYS: [RegExp, string][] = [[/^cli-/, "terminal"], [/^web-/, "screen"], [/^code:/, "editor"], [/^folder:/, "folder"]];
 const wayOf = (source: string): string | null => WAYS.find(([re]) => re.test(source))?.[1] ?? null;
+/** A path as a person writes it. */
+const atHome = (path: string): string => { const home = realOf(homedir()); return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path; };
 const maybe = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 /** A page as the person knows it by name. Its address stays out: it can carry the secret of the session. */
 function pageOf(v: unknown): { origin?: FeedOrigin } {
@@ -62,7 +65,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
   async function as<T>(run: (x: Asked) => Promise<T>): Promise<T> {
     const desk = openDesk({ hostDir: d.hostDir, configDir: d.configDir, vaults: d.vaults });
     try {
-      const sorter = modelFor(SORTER), feed = new FeedService({ hostDir: d.hostDir, configDir: d.configDir, owner: desk.owner, desk, sorter: () => sorter });
+      const sorter = modelFor(SORTER), feed = new FeedService({ hostDir: d.hostDir, configDir: d.configDir, owner: desk.owner, desk, vaults: d.vaults, sorter: () => sorter });
       try { return await run({ desk, feed }); } finally { feed.close(); }
     } finally { desk.store.close(); }
   }
@@ -94,6 +97,8 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     without: v.without, secret: mayHoldSecret(v.item), drafts: (v.proposal?.destinations ?? []).map((p) => p.destination), went: v.trail.filter((r) => STANDS.includes(r.state)).map((r) => r.destination), again: v.fedAgain,
   });
   const sorting = ({ feed }: Asked): object => { const s = feed.sorting(), m = modelFor(SORTER); return { ...s, by: s.by?.replace(/^human@/, "") ?? null, model: m?.model ?? null, where: m?.locality ?? null }; };
+  /** Only its owner sees which folder it is. */
+  const folder = ({ feed }: Asked): object => { const f = feed.folder(); return { ...f, path: f.path === null ? null : atHome(f.path), by: f.by?.replace(/^human@/, "") ?? null }; };
   /** A gate by what a person calls it. One that is closed has no title any more. */
   const targetName = (r: FeedRouting, gates: { id: string; title: string }[]): string | null => {
     if (r.target === null) return null;
@@ -170,9 +175,16 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     sort: async ({ feed }, a) => ({ standing: feed.sort(a.id as string).standing }),
     clear: async ({ feed }, a) => ({ standing: feed.clear(a.id as string).standing }),
     async settings(x, a) {
+      const both = (): object => ({ ...sorting(x), folder: folder(x) });
+      if ((a.sorting === undefined) === (a.folder === undefined)) throw new Fault(400, "change one setting at a time");
+      if (a.folder === "off") { x.feed.setFolder(null); return both(); }
+      if (a.folder !== undefined) {
+        const p = x.feed.planFolder(a.folder as string), seen = { path: atHome(p.path), files: p.files, sorting: sortingSetting(x.feed.store) };
+        return twice(a, seen, [p, seen.sorting], async () => { x.feed.setFolder(p.path); return both(); });
+      }
       if (!["local", "elsewhere", "off"].includes(a.sorting as string)) throw new Fault(400, "sorting is on this machine, elsewhere or off");
       if (sortingSetting(x.feed.store) !== a.sorting) x.feed.sorting(a.sorting as SortingSetting);
-      return sorting(x);
+      return both();
     },
   };
   const kept = ({ feed }: Asked, i: FeedItem): object => ({ id: i.id, secret: mayHoldSecret(i), again: feed.store.fedAgain(i.id).length });
@@ -186,7 +198,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
         json(res, 200, await as(async (x) => {
           if (only) return { waiting: x.feed.waiting() };
           const all = x.feed.list(), of = (s: string): number => all.filter((v) => v.standing === s).length;
-          return { you: x.desk.owner.replace(/^human@/, ""), factory: d.f.factoryId, counts: { waiting: of("waiting"), unsorted: of("unsorted"), "dealt-with": of("dealt-with"), all: all.length }, items: all.map(row), sorting: sorting(x) };
+          return { you: x.desk.owner.replace(/^human@/, ""), factory: d.f.factoryId, counts: { waiting: of("waiting"), unsorted: of("unsorted"), "dealt-with": of("dealt-with"), all: all.length }, items: all.map(row), sorting: sorting(x), folder: folder(x) };
         }));
       } catch (e) { failed(res, e); }
     } },

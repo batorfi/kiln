@@ -10,6 +10,8 @@ import { v2 } from "#contracts/flow/v2.ts";
 import { currentConfig } from "#workers/config-roster.ts";
 import type { FactoryFile, ParsedConfig } from "#record/config/read.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
+import { join } from "node:path";
+import { readEvents } from "#durable/record/simple-log.ts";
 import { latestModelCheckedEvents, configChangeLog } from "#durable/record/config-events.ts";
 import { EGRESS_BLOCKED_CONDITION_KEY, spendForHost } from "#server/health/pause-rules.ts";
 import { WorkshopStore } from "#server/feed-store.ts";
@@ -104,13 +106,23 @@ function titleFor(file: string | undefined, role: string | undefined): string {
   return file;
 }
 
-async function changesOf(storeDir: string): Promise<unknown[]> {
-  const events = await configChangeLog(storeDir);
-  return events.map((e) => {
+const SORTS: Record<string, string> = { local: "only a model on this machine may sort", elsewhere: "a model elsewhere may sort", off: "turned off" };
+/** r54 (FR-050, research.md R10): the Feed's two settings are the workshop's, so they stand in its log. Which folder it is stands nowhere but in its owner's Feed. */
+function feedChanges(hostDir: string): { at: number; title: string; detail: string }[] {
+  return readEvents(join(hostDir, "events.jsonl")).flatMap((e) => {
+    const to = String((e.data as { to?: unknown } | null)?.to), at = Date.parse(e.time);
+    return e.type === "feed.folder-changed" ? [{ at, title: "Watched folder of the Feed", detail: `turned ${to === "on" ? "on" : "off"} · by ${e.actor}` }] : e.type === "feed.sorting-changed" ? [{ at, title: "Sorting of the Feed", detail: `${SORTS[to] ?? "changed"} · by ${e.actor}` }] : [];
+  });
+}
+
+async function changesOf(storeDir: string, hostDir: string): Promise<unknown[]> {
+  const events = await configChangeLog(storeDir), when = (at: number): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const own = events.map((e) => {
     const data = e.data as { file?: string; role?: string; fromVersion?: number | null; toVersion?: number };
     const detail = e.type === "agent.version-changed" ? `v${data.fromVersion ?? "none"} → v${data.toVersion} · by ${e.actor}` : `updated · by ${e.actor}`;
-    return { time: new Date(e.time).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), title: titleFor(data.file, data.role), detail };
+    return { at: new Date(e.time).getTime(), title: titleFor(data.file, data.role), detail };
   });
+  return [...own, ...feedChanges(hostDir).reverse()].sort((a, b) => b.at - a.at).map(({ at, ...c }) => ({ time: when(at), ...c }));
 }
 
 /** `GET /models-and-policy`'s own assembly (data-model.md §12): every region this screen's already-approved
@@ -122,7 +134,7 @@ export async function modelsAndPolicyScreenData(storeDir: string, hostDir: strin
   const factory = parsed.factories.get(factoryId);
   const profile = typeof factory?.profile === "string" ? factory.profile : "local-only";
   const roles = roleBindings(parsed, factoryId);
-  const [catalog, changes] = await Promise.all([catalogOf(storeDir, parsed), changesOf(storeDir)]);
+  const [catalog, changes] = await Promise.all([catalogOf(storeDir, parsed), changesOf(storeDir, hostDir)]);
   return {
     whereThingsRun: [{ name: factoryId, detail: `${profile} · ${PROFILE_SUMMARY[profile] ?? "nothing leaves"}` }],
     blockedCount: blockedCountOf(hostDir),

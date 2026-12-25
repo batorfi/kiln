@@ -3,6 +3,7 @@
 // composition root, `durable/src/factory.ts`, is deeply wired to gates/walks/roadmap/wiki this row needs none
 // of). One file, `workshop.sqlite`, beside the supervisor's own `owner.lock` and `events.jsonl` inside
 // `DEFAULT_HOST_STORE_PATH`.
+import type { FolderFile } from "./feed-folder.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
@@ -302,13 +303,14 @@ CREATE TABLE IF NOT EXISTS feed_routing (
 );
 `;
 
+export interface FeedShare { sharedId: string; /** 0: named, and nothing has left. */ version: number; at: number | null }
 /** r54: what a database of r53 does not have yet. */
 const FEED_2: Record<string, Record<string, string>> = {
   feed_item: { aside: "INTEGER", cleared_at: "INTEGER", sorting_by: "TEXT", sorting_since: "INTEGER", origin: "TEXT" },
   feed_proposal: { locality: "TEXT" },
   feed_routing: { made: "TEXT", digest: "TEXT", detail: "TEXT", sender: "INTEGER" },
 };
-const FEED_VERSION = 54;
+const FEED_VERSION = 55; // 55: the watched folder and what was shared
 const PAUSE_MS = 15 * 60_000; // before a model that did not answer is asked again
 
 export class WorkshopStore {
@@ -331,6 +333,8 @@ export class WorkshopStore {
       }
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS feed_setting (name TEXT PRIMARY KEY, value TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS feed_folder_file (seq INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, number TEXT NOT NULL, size INTEGER NOT NULL, changed TEXT NOT NULL, state TEXT NOT NULL, why TEXT, item_id TEXT);
+        CREATE TABLE IF NOT EXISTS feed_share (item_id TEXT PRIMARY KEY, shared_id TEXT NOT NULL UNIQUE, version INTEGER NOT NULL, at INTEGER);
         CREATE INDEX IF NOT EXISTS feed_routing_item ON feed_routing (item_id);
         UPDATE feed_item SET aside = (SELECT MAX(routed_at) FROM feed_routing r WHERE r.item_id = feed_item.id AND r.destination = 'not-now' AND r.state = 'active')
           WHERE id IN (SELECT item_id FROM feed_routing WHERE destination = 'not-now' AND state = 'active');
@@ -661,6 +665,31 @@ export class WorkshopStore {
   setFeedSetting(name: "sorting" | "folder", value: string, by: string, now: number): void {
     this.db.prepare("INSERT INTO feed_setting (name, value, changed_by, changed_at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value, changed_by = excluded.changed_by, changed_at = excluded.changed_at").run(name, value, by, now);
   }
+
+  // ── r54: the watched folder ──
+  folderFiles(): FolderFile[] { return this.db.prepare("SELECT seq, name, number, size, changed, state, why, item_id AS itemId FROM feed_folder_file ORDER BY seq").all() as unknown as FolderFile[]; }
+  addFolderFile(f: Pick<FolderFile, "name" | "number" | "size" | "changed" | "state">): void { this.db.prepare("INSERT INTO feed_folder_file (name, number, size, changed, state) VALUES (?, ?, ?, ?, ?)").run(f.name, f.number, f.size, f.changed, f.state); }
+  /** Nothing comes back that was cleared meanwhile. */
+  setFolderFile(seq: number, to: Partial<Omit<FolderFile, "seq">>): void {
+    const f = this.db.prepare("SELECT name, number, size, changed, state, why, item_id AS itemId FROM feed_folder_file WHERE seq = ?").get(seq) as Omit<FolderFile, "seq"> | undefined;
+    if (!f) return;
+    const n = { ...f, ...to };
+    this.db.prepare("UPDATE feed_folder_file SET name = ?, number = ?, size = ?, changed = ?, state = ?, why = ?, item_id = ? WHERE seq = ?").run(n.name, n.number, n.size, n.changed, n.state, n.why, n.itemId, seq);
+  }
+  clearFolder(): void { this.db.exec("DELETE FROM feed_folder_file"); }
+  /** One owner looks after the folder. Whoever has not said so for a while does not any more. */
+  claimWatch(by: string, now: number, lease: number): boolean {
+    return this.db.prepare("INSERT INTO feed_setting (name, value, changed_by, changed_at) VALUES ('watcher', ?1, 'system', ?2) ON CONFLICT (name) DO UPDATE SET value = ?1, changed_at = ?2 WHERE value = ?1 OR changed_at < ?3").run(by, now, now - lease).changes === 1;
+  }
+  endWatch(by: string): void { this.db.prepare("DELETE FROM feed_setting WHERE name = 'watcher' AND value = ?").run(by); }
+
+  // ── r54: what was shared with the team. Its name there says nothing about the item, nor how many there are. ──
+  shareOf(itemId: string): FeedShare | null { return (this.db.prepare("SELECT shared_id AS sharedId, version, at FROM feed_share WHERE item_id = ?").get(itemId) as FeedShare | undefined) ?? null; }
+  /** Kept before anything leaves, so that a second try has the same name. */
+  nameShare(itemId: string, sharedId: string): FeedShare { this.db.prepare("INSERT OR IGNORE INTO feed_share (item_id, shared_id, version, at) VALUES (?, ?, 0, NULL)").run(itemId, sharedId); return this.shareOf(itemId)!; }
+  setShared(itemId: string, version: number, now: number): void { this.db.prepare("UPDATE feed_share SET version = ?, at = ? WHERE item_id = ?").run(version, now, itemId); }
+  /** A closer look found what the first one did not. */
+  flagSecret(itemId: string): void { this.db.prepare("UPDATE feed_item SET secret_flagged = 1 WHERE id = ? AND cleared_at IS NULL").run(itemId); }
 
   getProposal(itemId: string): FeedProposal | null {
     const r = this.db.prepare("SELECT * FROM feed_proposal WHERE item_id = ?").get(itemId) as FeedProposalRow | undefined;

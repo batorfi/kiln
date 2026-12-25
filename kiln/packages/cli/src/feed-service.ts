@@ -4,14 +4,15 @@ import { actorFor } from "#contracts/events/grammar.ts";
 import { FEED_STEPS, isFeedStep, MOST_FED } from "#contracts/feed.ts";
 import type { FeedCommand, FeedPlaces } from "#durable/feed.ts";
 import type { JSON as Json } from "#durable/types.ts";
-import { readFileSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, extname, isAbsolute, join } from "node:path";
 import { MOST_ASKED } from "#durable/walk/feed-question.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import {
-  beginRouting, captureItem, clearSecret, FeedRoutingAlreadyActive, finishRouting, mayHoldSecret, putAside, readRawContent, setSorting, sortingSetting, STANDS, unrouteItem, withdrawRouting, WorkshopStore, writeRawContent,
-  type FeedDestination, type FeedDetail, type FeedItem, type FeedKind, type FeedOrigin, type FeedProposal, type FeedRouting, type SortingSetting,
+  beginRouting, captureItem, checkFolder, clearSecret, FeedRoutingAlreadyActive, finishRouting, leftOutNow, lookInFolder, mayHoldSecret, putAside, readRawContent, setFolder, setSorting, sortingSetting, STANDS, unrouteItem, watchedFolder, withdrawRouting, WorkshopStore, writeRawContent,
+  type FeedDestination, type FeedDetail, type FeedItem, type FeedKind, type FeedOrigin, type FeedProposal, type FeedRouting, type LeftOut, type OwnPlace, type SortingSetting,
 } from "#server/feed-store.ts";
 import { captureFed } from "#bench/capture.ts";
 import type { Desk } from "#bench/desk.ts";
@@ -23,6 +24,7 @@ import { candidateDigest } from "#director/roadmap/candidates.ts";
 import { feedDocument, textOf } from "./feed-document.ts";
 import { toldIn } from "./shared-results.ts";
 import { maySort } from "./feed-sorting.ts";
+import { codeOf, factoryHome } from "./factory-home.ts";
 
 /** A running factory, as the Feed needs it: over its channel, or in its own process. */
 export interface Reach {
@@ -70,7 +72,7 @@ export const FEED_CAP_BYTES = 25 * 1024 * 1024;
 const PICTURES = [".png", ".jpg", ".jpeg", ".gif", ".webp"], SOUNDS = [".mp3", ".wav", ".m4a", ".ogg"];
 export const kindOfFile = (name: string): FeedKind => { const ext = extname(name).toLowerCase(); return PICTURES.includes(ext) ? "screenshot" : SOUNDS.includes(ext) ? "voice" : "file"; };
 /** The name of the file it was, when it was one. */
-export const fileOf = (i: Pick<FeedItem, "source">): string | null => { const m = /^(?:cli|web)-file:([\s\S]+)$/.exec(i.source); return m ? basename(m[1]!) : null; };
+export const fileOf = (i: Pick<FeedItem, "source">): string | null => { const m = /^(?:(?:cli|web)-file|folder):([\s\S]+)$/.exec(i.source); return m ? basename(m[1]!) : null; };
 
 const label = (title: string, id: string): string => `from your feed: ${title} (item ${id})`;
 /** What a choice makes is named after the choice, so that it is made once. */
@@ -83,7 +85,13 @@ const refusal = (r: Json): { reason: string; detail: string } | null => {
   return typeof reason === "string" ? { reason, detail: typeof o.detail === "string" && o.detail !== "" ? o.detail : reason } : null;
 };
 
-export interface FeedServiceOptions { hostDir: string; configDir: string; owner: string; now?: () => number; /** The model that would sort, when it is known. */ sorter?: () => { locality: string } | null; /** The person's bench, for notes and candidates. Whoever opened it closes it. */ desk?: Desk }
+export interface FeedServiceOptions { hostDir: string; configDir: string; owner: string; now?: () => number; /** The model that would sort, when it is known. */ sorter?: () => { locality: string } | null; /** The person's bench, for notes and candidates. Whoever opened it closes it. */ desk?: Desk; /** The knowledge bases of the running factory: no folder of theirs is watched, and what is restricted in them is not shared. */ vaults?: { factory: string; workshop: string } }
+const megabytes = (n: number): string => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 100 * 1024 * 1024 ? 1 : 0)} MB`);
+const LEFT: Record<LeftOut, (size: number) => string> = {
+  link: () => "It is a link to another place.", folder: () => "It is a folder.", empty: () => "It is empty.", unreadable: () => "KILN may not read it.", "no-file": () => "It is no plain file.",
+  "too-large": (size) => `It is ${megabytes(size)}. The limit is 25 MB.`,
+};
+export interface FolderView { state: "off" | "on" | "gone" | "refused"; path: string | null; by: string | null; at: number | null; /** Why it is not read now. */ why: string | null; /** Files that were there when it was turned on. */ before: number; left: { name: string; why: string }[] }
 export interface Words { name?: string; sentence?: string; assumptions?: string[] }
 export class FeedService {
   readonly store: WorkshopStore;
@@ -95,7 +103,7 @@ export class FeedService {
 
   must(id: string): FeedItem { const i = this.store.getItem(id); if (!i) throw new FeedRefused(`there is no Feed item "${id.slice(0, 80)}"`, "absent"); return i; }
   /** One item, from wherever a person feeds. Whether it holds what looks like a secret is looked at before it is kept. */
-  capture(o: { bytes: Buffer; kind: FeedKind; source: string; way: "terminal" | "editor" | "screen"; origin?: FeedOrigin }): FeedItem {
+  capture(o: { bytes: Buffer; kind: FeedKind; source: string; way: "terminal" | "editor" | "screen" | "folder"; origin?: FeedOrigin }): FeedItem {
     if (o.bytes.length === 0) throw new FeedRefused("there is nothing in it");
     if (o.bytes.length > FEED_CAP_BYTES) throw new FeedRefused(`it is ${o.bytes.length} bytes: at most ${FEED_CAP_BYTES} (25 MB) can be fed`);
     const readable = o.kind === "text" || o.kind === "link" || (o.kind === "file" && !o.bytes.subarray(0, 8000).includes(0));
@@ -148,6 +156,53 @@ export class FeedService {
     if (to) setSorting(this.#o.hostDir, this.store, to, this.#by, this.#now());
     const s = this.store.feedSetting("sorting");
     return { sorting: sortingSetting(this.store), by: s?.by ?? null, at: s?.at ?? null };
+  }
+
+  // ── the watched folder ──
+  /** What KILN keeps, and what it works on: none of it is a folder for feeding. */
+  #places(): OwnPlace[] {
+    const { hostDir, configDir, desk } = this.#o, notebook = "your notebook, so your private notes would be fed", chosen = desk?.store.setting("notebookPath"), at: OwnPlace[] = [];
+    if (chosen) at.push({ path: chosen, what: notebook });
+    at.push({ path: join(configDir, "notebook"), what: notebook }, { path: join(hostDir, "notebook"), what: notebook });
+    for (const path of this.#vaults()) at.push({ path, what: "a knowledge base" });
+    at.push({ path: hostDir, what: "KILN's own folder" }, { path: configDir, what: "KILN's settings" });
+    for (const f of this.store.listFactories()) {
+      at.push({ path: f.store, what: "the record of a factory" });
+      try { const code = codeOf(f.store, configDir); if (existsSync(join(code, ".git"))) at.push({ path: code, what: "a repository that KILN works on" }); } catch { /* its folder is gone */ }
+    }
+    return at;
+  }
+  #vaults(): string[] {
+    const own = this.#o.vaults ? [this.#o.vaults.factory, this.#o.vaults.workshop] : [];
+    return [...new Set([...own, ...this.store.listFactories().flatMap((f) => { try { const h = factoryHome(f.store); return h ? [h.vault, h.workshopVault] : []; } catch { return []; } })])];
+  }
+  folder(): FolderView {
+    const s = this.store.feedSetting("folder"), path = watchedFolder(this.store), said = { by: s?.by ?? null, at: s?.at ?? null };
+    if (path === null) return { state: "off", path: null, ...said, why: null, before: 0, left: [] };
+    const c = checkFolder(path, this.#places(), homedir()), moved = "path" in c && c.path !== path;
+    return {
+      state: "why" in c ? (c.gone ? "gone" : "refused") : moved ? "refused" : "on", path, ...said, why: "why" in c ? c.why : moved ? "It leads to another place now." : null,
+      before: this.store.folderFiles().filter((f) => f.state === "there").length, left: leftOutNow(this.store, path).map((l) => ({ name: l.name, why: LEFT[l.why](l.size) })),
+    };
+  }
+  /** FR-054: the folder that would be watched, and how many files in it would not be fed, because they are there now. */
+  planFolder(given: string): { path: string; files: number } {
+    const whole = given.trim().replace(/^~(?=\/|$)/, homedir());
+    if (!isAbsolute(whole)) throw new FeedRefused("write the whole path of the folder, from / or ~");
+    const c = checkFolder(whole, this.#places(), homedir());
+    if ("why" in c) throw new FeedRefused(`KILN does not watch this folder. ${c.why}${c.gone ? " KILN creates none." : " Choose a folder that you use for nothing else."}`);
+    return c;
+  }
+  setFolder(given: string | null): FolderView { setFolder(this.#o.hostDir, this.store, given === null ? null : this.planFolder(given).path, this.#by, this.#now()); return this.folder(); }
+  /** The running factory's look, every few seconds. Says how many files were fed. */
+  lookInFolder(claim: string, stopped: () => boolean): Promise<number> {
+    if (watchedFolder(this.store) === null) return Promise.resolve(0);
+    const places = this.#places();
+    return lookInFolder({ store: this.store, claim, now: this.#now, places: () => places, home: homedir(), most: FEED_CAP_BYTES, stopped, feed: (bytes, name, again) => {
+      const source = `folder:${name}`, had = again ? this.store.findItemByHash(sha256(bytes)) : null;
+      if (had && (had.source === source || this.store.fedAgain(had.id).some((f) => f.source === source))) { writeRawContent(this.#o.hostDir, had.id, bytes); return had; } // KILN ended just after it was kept
+      return this.capture({ bytes, kind: kindOfFile(name), source, way: "folder" });
+    } });
   }
 
   /** What other people, or a step, will read. Said before the choice is made. */

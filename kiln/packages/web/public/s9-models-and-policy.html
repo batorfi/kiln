@@ -143,7 +143,7 @@
     document.getElementById("s9-changes").innerHTML = data.changes.map(function (c) {
       return '<div class="change-row"><span class="change-row__time">' + escapeHtml(c.time) + '</span>' +
         '<div><h3>' + escapeHtml(c.title) + '</h3><p>' + escapeHtml(c.detail) + '</p></div></div>';
-    }).join("");
+    }).join("") + (data.changes.some(function (c) { return c.title === "Watched folder of the Feed"; }) ? '<p class="side-note">Which folder it is stands only in your Feed.</p>' : "");
   }
 
   fetch(withSecret("/models-and-policy")).then(function (r) { return r.json(); }).then(renderModelsAndPolicy);

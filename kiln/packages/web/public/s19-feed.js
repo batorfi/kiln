@@ -30,7 +30,7 @@
   var ICON = { text: "TXT", link: "LINK", screenshot: "IMG", file: "FILE", voice: "REC", ticket: "TXT", folder: "FILE" };
   function camefrom(i) {
     var o = i.origin || {}, lines = o.lines ? ", lines " + o.lines.replace("-", " to ") : "";
-    return i.way === "editor" ? "From your editor" + (o.file ? " · " + (o.repo ? o.repo + ", " : "") + o.file + lines : "") : (i.file ? i.file : i.way === "terminal" ? "From a terminal" : i.way === "folder" ? "From the watched folder" : "Typed here") + (o.page ? " · on the page " + o.page : "");
+    return i.way === "folder" ? "From the watched folder" + (i.file ? " · " + i.file : "") : i.way === "editor" ? "From your editor" + (o.file ? " · " + (o.repo ? o.repo + ", " : "") + o.file + lines : "") : (i.file ? i.file : i.way === "terminal" ? "From a terminal" : "Typed here") + (o.page ? " · on the page " + o.page : "");
   }
   var fedBy = function (way) { return { terminal: "from a terminal", editor: "from your editor", folder: "from the watched folder", screen: "in KILN" }[way] || "by hand"; };
 
@@ -66,7 +66,7 @@
   }
   function sortingCard(all) {
     var s = all.sorting, n = all.items.filter(function (i) { return i.without && (i.without.is === "later" || i.without.is === "sorting"); }).length, off = s.sorting === "off", not = !s.model || (s.where !== "local" && s.sorting !== "elsewhere");
-    return card("Sorting", [off ? h("p", {}, "Off. You choose for each item by hand.") : not ? h("p", {}, "Nothing is sorted now. There is no model on this machine for it.") : h("p", {}, "On, with ", mono(s.model), " " + runs(s.where) + "."), !off && !not && n ? h("p", {}, many(n, "item") + (n === 1 ? " waits" : " wait") + ". The work of a factory goes first.") : null, linkTo("/settings", "Who sorts")]);
+    return card("Sorting", [off ? h("p", {}, "Off. You choose for each item by hand.") : not ? h("p", {}, "Nothing is sorted now. There is no model on this machine for it.") : h("p", {}, "On, with ", mono(s.model), " " + runs(s.where) + "."), !off && !not && n ? h("p", {}, many(n, "item") + (n === 1 ? " waits" : " wait") + ". The work of a factory goes first.") : null, linkTo("/settings", "Sorting and watched folder")]);
   }
   function seeList() {
     var head = h("div"), rows = h("div", { cls: "stack" }), side = h("div", { cls: "stack" }), was = "", all = null;
@@ -106,7 +106,7 @@
     return out;
   }
   function whyNot(i) {
-    var w = i.without, set = linkTo("/settings", "Who sorts", { cls: "button button--secondary" });
+    var w = i.without, set = linkTo("/settings", "Sorting and watched folder", { cls: "button button--secondary" });
     if (i.standing === "dealt-with") return null;
     if (i.kind === "screenshot" || i.kind === "voice") return i.text === null ? standing("quiet", "KILN cannot read " + (i.kind === "voice" ? "recordings" : "pictures") + " yet.", "You can still choose where it goes.") : null;
     if (!w) return null;
@@ -241,13 +241,36 @@
     return a.look();
   }
 
-  // ── who sorts ──
+  // ── who sorts, and the watched folder ──
+  var SORTED = { local: "What you feed is sorted on this machine.", elsewhere: "What you feed may be sorted by a model elsewhere, as you allowed.", off: "Nothing is sorted, because you turned that off." };
+  function folderCards(all) {
+    var out = h("div", { cls: "stack" }), f = all.folder, path = null, me = function (x) { return x.by === all.you ? "you" : x.by; };
+    var show_ = function (children, focus) { renew(out, children); if (focus) { var to = out.querySelector(focus); if (to) to.focus(); } };
+    var off = function () { return button("Turn it off", "secondary", function (e) { run(e.currentTarget, function () { return act("settings", { folder: "off" }); }, function (r) { f = r.folder; say("KILN does not look there any more."); draw("input"); }); }, { "data-key": "off" }); };
+    function draw(focus) {
+      if (f.state === "off") {
+        var given = h("input", { type: "text", value: path || "", autocomplete: "off", spellcheck: "false", placeholder: "~/Desktop/for-kiln", "data-key": "folder" }), why = h("div", { "aria-live": "polite" });
+        return show_([form("Watched folder", function (b) { path = given.value.trim(); if (!path) { say("Name a folder first."); return given.focus(); } renew(why, []); run(b, function () { return act("settings", { folder: path }); }, function (r) { before(r); }, function (e) { if (e.status !== 422) return false; renew(why, [standing("danger", "Not this folder.", dot(e.message))]); given.focus(); return true; }); },
+          [h("p", { cls: "section-label" }, "Watched folder"), h("p", {}, pill("neutral", "○", "Off")), h("p", {}, "KILN can feed itself every file you put into one folder of your choice."), field("Folder", given, "The whole path. Use a folder for nothing else."), why, h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Look at it first"))])], focus);
+      }
+      show_([card("Watched folder", [h("p", {}, f.state === "on" ? pill("ok", "✓", "On") : pill("wait", "◷", "Not read now"), " ", mono(f.path)), h("p", { cls: "side-note" }, "Turned on by " + me(f) + ", " + when(f.at)),
+        f.state === "gone" ? standing("info", f.path + " is not there.", "KILN creates nothing, and goes on when it is back.") : f.state === "refused" ? standing("danger", "KILN does not read this folder now.", dot(f.why)) : h("p", {}, "KILN copies each new file from here into your Feed. It never moves, changes or deletes a file in it."), h("div", { cls: "row" }, off())]),
+        f.state === "on" && (f.left.length || f.before) ? card("Left out", [f.left.length ? h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "File"), h("th", { scope: "col" }, "Why"))), h("tbody", {}, f.left.map(function (l) { return h("tr", {}, h("td", { cls: "path" }, l.name), h("td", {}, l.why)); }))) : h("p", {}, "Nothing since you turned it on."), f.before ? note(f.before === 1 ? "The file that was there before you turned it on was not fed." : "The " + f.before + " files that were there before you turned it on were not fed.") : null]) : null], focus);
+    }
+    function before(r, changed) {
+      var s = r.seen, li = function (words_) { return h("li", {}, h("span", { cls: "shown", "aria-hidden": "true" }, "•"), words_); };
+      show_([h("section", { cls: "card", "aria-label": "Before it is on" }, changed ? standing("", "It changed while you looked.", "This is how it is now.") : null, h("h2", { cls: "doc-title", tabindex: "-1" }, "Watch " + s.path + "?"),
+        h("ul", { cls: "checks" }, [li("Every file you put there from now on is copied into your Feed."), li(s.files === 0 ? "No file is there now." : s.files === 1 ? "The file that is there now is not." : "The " + s.files + " files that are there now are not."), li("KILN only reads there. Your files stay as they are."), li(SORTED[s.sorting])]), note("This is recorded, and stands under Changes in Models & policy, without the name of the folder."),
+        h("div", { cls: "row" }, button("Turn it on", "primary", function (e) { run(e.currentTarget, function () { return act("settings", { folder: path, confirmed: r.digest }); }, function (d) { f = d.folder; path = null; say("It is on. KILN looks there every few seconds."); draw("button"); }, function (e_) { if (e_.status !== 409 || !e_.body.seen) return false; before(e_.body, true); say("It changed while you looked. Nothing was turned on."); return true; }); }), button("Cancel", "quiet", function () { draw("input"); })))], "h2");
+    }
+    draw(); return out;
+  }
   function seeSettings() {
     return get("/feed").then(function (all) {
       var s = all.sorting, here = s.where === "local", to = s.sorting, box = function (value, label, more) { var r = radio("sorting", value, label, more, function () { to = value; }); if (value === s.sorting) r.querySelector("input").checked = true; return r; };
-      place([header([linkTo("/", "Feed")], "Who sorts"), h("div", { cls: "halves" }, form("Sorting", function (b) { run(b, function () { return act("settings", { sorting: to }); }, function () { say("Saved."); return seeSettings(); }); }, [h("p", { cls: "section-label" }, "Sorting"), h("fieldset", {}, h("legend", {}, "Who sorts what you feed?"),
+      place([header([linkTo("/", "Feed")], "Sorting and watched folder"), h("div", { cls: "halves" }, form("Sorting", function (b) { run(b, function () { return act("settings", { sorting: to }); }, function () { say("Saved."); return seeSettings(); }); }, [h("p", { cls: "section-label" }, "Sorting"), h("fieldset", {}, h("legend", {}, "Who sorts what you feed?"),
         box("local", "A model on this machine", (here ? s.model + ". " : "None is set up for it now, so nothing is sorted. ") + "Nothing you feed leaves this machine for it."), box("elsewhere", "Also a model elsewhere", (s.model && !here ? s.model + ", " + runs(s.where) + ". What you feed is sent there." : "Only if one is set up for it. Then what you feed is sent there.") + " Never what may hold a secret."), box("off", "Nobody", "Items are kept, and you choose for each by hand.")),
-        note("Sorting waits while a factory has other work."), h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Save"))]), card("Last changed", s.by ? h("p", {}, (s.by === all.you ? "By you" : "By " + s.by) + ", " + when(s.at) + ".") : h("p", {}, "Never. It is as KILN came.")))]);
+        note("Sorting waits while a factory has other work."), h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Save")), note(s.by ? "Last changed by " + (s.by === all.you ? "you" : s.by) + ", " + when(s.at) + "." : "Never changed. It is as KILN came.")]), folderCards(all))]);
     });
   }
 
