@@ -10,6 +10,7 @@ import { rowsInOrder } from "#director/roadmap/versions.ts";
 import { listPages } from "#knowledge/find.ts";
 import { readTeamConfig } from "#record/config/read.ts";
 import { restrictedIn } from "#record/config/restricted.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
 import type { Route } from "#server/http.ts";
 import { featuresOf } from "#server/records.ts";
 import { ADVISORY_EXPIRE_MS, isExpired as claimIsOver, isStale, overlapsWith, type Claim } from "#team/claims.ts";
@@ -31,7 +32,7 @@ import { act, look, only, query, text, type Fields } from "./web-acts.ts";
 export interface TeamDeps { hostDir: string; configDir: string; me: () => string; /** The factories of this workshop. `store`: where its record is. */ factories: () => { id: string; name: string; store: string }[]; changed: () => void; now?: () => number }
 const MOST_SHOWN = 20_000, bad = (field: string, m: string): Fault => new Fault(400, m, { field }), gone = (m = "it is not there any more"): Fault => new Fault(409, m, { stale: true });
 /** A password in an address would be kept in the settings and shown on this page. */
-const withoutPassword = (remote: string): string => remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
+const withoutPassword = (said: string): string => said.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]*@/gi, "$1");
 
 export class TeamService {
   private readonly d: TeamDeps;
@@ -104,9 +105,9 @@ export class TeamService {
     const { title, says } = changeWords(trust, p); return { ...base, title, says, lines: wholeChange(trust, p), can: o.status === "pending" && o.asked.includes(t.member), completes: o.status === "pending" && o.signedBy.length + 1 >= o.needed };
   }
   /** What stands here and has not reached the team. */
-  private async unsent(t: Here, trust: TeamState): Promise<{ file: string; what: string; text: string; cut: boolean }[]> {
+  private async unsent(t: Here, trust: TeamState): Promise<{ file: string; what: string; text: string; cut: boolean; /** Also of what is too long to be shown. */ whole: string }[]> {
     const all = [...new Set([...(await pendingFiles(t.repoPath)), ...(await unpushedFiles(t.repoPath))])].sort();
-    return all.map((file) => { const text = readPlainFile(t.repoPath, file), what = this.fileSaid(t, trust, file); return { file: plain(file), what: text === undefined ? `${what}, which is taken away` : what, text: plain((text ?? "").slice(0, MOST_SHOWN)), cut: (text ?? "").length > MOST_SHOWN }; });
+    return all.map((file) => { const text = readPlainFile(t.repoPath, file), what = this.fileSaid(t, trust, file); return { file: plain(file), what: text === undefined ? `${what}, which is taken away` : what, text: plain((text ?? "").slice(0, MOST_SHOWN)), cut: (text ?? "").length > MOST_SHOWN, whole: digestOf([file, text ?? null]) }; });
   }
   private fileSaid(t: Here, trust: TeamState, file: string): string {
     return fileWords(file, file.endsWith(".json") ? readJson(t.repoPath, file) : undefined, t.member, (id) => { const p = readProposal(t.repoPath, id); if (!p || isConceptProposal(p)) return p ? "a shared concept" : undefined; return headProblem(p.target as "roadmap" | "rules", p.content) ? undefined : changeWords(trust, p).title; });
@@ -139,7 +140,7 @@ export class TeamService {
   private path(said: string): string { return said.startsWith("~/") ? join(homedir(), said.slice(2)) : said; }
   private address(a: Fields): string {
     const s = this.path(text(a, "address", 1000, true, "name the address of the team’s repository")!.trim());
-    if (/^-|^[A-Za-z0-9+.-]+::|[\p{Cc}\p{Cf}]/u.test(s)) throw bad("address", "this is no address that KILN fetches from"); if (/^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/@]*@/i.test(s)) throw bad("address", "leave the password out of the address. Git uses the access that this machine has already");
+    if (/^-|^[A-Za-z0-9+.-]+::|[\p{Cc}\p{Cf}]/u.test(s)) throw bad("address", "this is no address that KILN fetches from"); const user = /^[a-z][a-z0-9+.-]*:\/\/([^/@]*)@/i.exec(s)?.[1] ?? ""; if (user.includes(":") || user.length > 30 || findSecretLike(user)) throw bad("address", "leave the password out of the address. Git uses the access that this machine has already");
     if (!isAbsolute(s) && !/^(?:https?|ssh|git|file):\/\//i.test(s) && !/^[^/\s:]+:[^\s]+$/.test(s)) throw bad("address", "write the whole address, or the whole path of a folder on this machine"); return s;
   }
   /** Nothing half done stays: what this attempt made is taken away again when it fails, so that the next one can begin. */
@@ -183,7 +184,7 @@ export class TeamService {
     only(a, ["keep", "seen"]); const t = this.there(this.here()), trust = needTrust(t.repoPath), keep = this.keep(a); if (isRevoked(trust, t.member)) throw new Fault(403, "you are not in this team any more, so nothing of yours goes to it");
     if (keep) { await this.sameConflict(t, a, async () => { const r = await fetchTeam(t); return r.status === "conflict" ? r.files : null; }); const r = await publishTeam(t, { keep }).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0, ...(r?.saved ? { saved: plain(r.saved) } : {}) }; }
     readyToPublish(t); const files = await this.unsent(t, trust); if (files.length === 0) return { done: "publish", count: 0 };
-    return twice(a, { title: files.length === 1 ? "Publish this to the team?" : `Publish these ${files.length} things to the team?`, says: ["Every member gets it, and nobody can take it back.", "What the team published in the meantime is fetched with it."], files }, files, async () => { const r = await publishTeam(t).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0 }; });
+    return twice(a, { title: files.length === 1 ? "Publish this to the team?" : `Publish these ${files.length} things to the team?`, says: ["Every member gets it, and nobody can take it back.", "What the team published in the meantime is fetched with it."], files }, files.map((f) => [f.file, f.whole]), async () => { const r = await publishTeam(t).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0 }; });
   }
   private async publishPage(a: Fields): Promise<object> {
     only(a, ["factory", "page", "feature", "keep", "seen"]); const t = this.there(this.here()), f = await this.vaultOf(text(a, "factory", 200, true, "choose a factory")!), page = text(a, "page", 500, true, "choose a page")!, feature = text(a, "feature", 200, true, "say which feature it is about")!.trim(), keep = this.keep(a);
