@@ -134,6 +134,10 @@ export async function bring(path: string, keep?: Keep): Promise<Brought> {
   return { status: "ok", ...(saved ? { saved } : {}) };
 }
 
+/** The last publications, newest first. The words are those of whoever published. */
+export async function lastPublications(path: string, most: number): Promise<{ at: number; words: string }[]> {
+  const out = await git(path, ["log", `--max-count=${most}`, "--format=%ct%x09%s", "@{u}"]).catch(() => ""); return out.split("\n").filter(Boolean).map((l) => { const n = l.indexOf("\t"); return { at: Number(l.slice(0, n)) * 1000, words: l.slice(n + 1) }; });
+}
 /** What the team has published at `file`, as of the last fetch; null when it has none. */
 export const theirsOf = (path: string, file: string): Promise<Buffer | null> => gitBytes(path, ["cat-file", "blob", `@{u}:${file}`]).catch(() => null);
 

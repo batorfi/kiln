@@ -1,6 +1,6 @@
 // r61 T008 (research R1 to R4, contracts/front-door.md): the front door. One address for all factories of the workshop, or for the one factory of an owner that runs alone. It serves the pages, says what is going on, and passes on what belongs to a factory.
 import { startWebServer, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "../http.ts";
-import { AtHand, Unknown } from "./at-hand.ts";
+import { AtHand, Unknown, type Asked } from "./at-hand.ts";
 import { atKeptPort, keepAddress } from "./address.ts";
 import { Factories, type Known } from "./factories.ts";
 import { Frames, type Frame } from "./frame.ts";
@@ -21,6 +21,8 @@ export interface DoorOptions {
   memory?: () => Frame["memory"];
   /** r61 part 4: what belongs to the workshop and to no factory: Health, the settings, the list of factories. It is made with the door in hand, because a change is seen on every page. */
   workshop?: (door: Pick<Door, "look" | "factories">) => Route[];
+  /** r61 part 5 (FR-042): what the team asks of the person here, each with its own page. It waits also when no factory runs. */
+  asked?: () => Asked[];
   /** How many entries of Health need a look. */
   health?: () => number;
 }
@@ -37,13 +39,13 @@ function readSeen(x: unknown): { at: number; seen: Record<string, number> } {
 }
 
 export async function openDoor(o: DoorOptions): Promise<Door> {
-  let last: string | null = null, fed: number | null = null, health: number | null = null, keep = (): void => {};
-  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed, health }), o.memory);
-  const countHealth = (): void => { try { health = o.health?.() ?? null; } catch { health = null; } };
+  let last: string | null = null, fed: number | null = null, health: number | null = null, asked: Asked[] = [], keep = (): void => {};
+  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed, health, asks: asked.length }), o.memory);
+  const countHealth = (): void => { try { health = o.health?.() ?? null; } catch { health = null; } try { asked = o.asked?.() ?? []; } catch { asked = []; } };
   const factories: Factories = new Factories({ list: o.factories, changed: () => { frames.changed(); }, turned: () => void countFed() });
   const countFed = async (): Promise<void> => { const id = factories.usual(last), to = id === null ? null : factories.behind(id), r = to && (await ask<{ waiting: number }>(to, "/feed?only=count")); fed = r && Number.isInteger(r.waiting) ? r.waiting : null; frames.changed(); };
 
-  const atHand = new AtHand({ hostDir: o.hostDir, me: o.me, factories: () => factories });
+  const atHand = new AtHand({ hostDir: o.hostDir, me: o.me, factories: () => factories, ...(o.asked ? { asked: o.asked } : {}) });
   const here = (): void => { void atHand.here().catch(() => {}); }; // it is only where an account begins
   const answer = (res: ServerResponse, status: number, body: object): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
   /** What the door knows by itself. False: it is something else. `id`: in the address of a factory. */
@@ -86,9 +88,9 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
       if (path === "/frame/events" && req.method === "GET") return frames.follow(req, res);
       if (await own(req, res, path)) return;
       const mine = ofWorkshop.find((r) => r.path === path && (r.method ?? "GET") === req.method); if (mine) return void (await mine.handle(req, res));
-      // what belongs to the workshop is answered by the factory used last: the Feed, the team, the settings
+      // the Feed belongs to the workshop, and the factory used last answers for it
       const id = factories.usual(last);
-      if (isFeed(path) || ["/team-space", "/people"].includes(path)) return id === null ? say(res, 503, "no factory is running. Start one in a terminal with kiln owner") : pass(req, res, id, path);
+      if (isFeed(path)) return id === null ? say(res, 503, "no factory is running. Start one in a terminal with kiln owner") : pass(req, res, id, path);
       return nothing(res, true, "KILN does not know this");
     }
     const m = /^\/f\/([^/]+)(?:\/(.*))?$/.exec(pathname);

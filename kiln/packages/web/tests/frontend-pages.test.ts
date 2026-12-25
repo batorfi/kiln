@@ -91,7 +91,7 @@ test("the screens that are built by a script: nothing in them is run, fetched fr
     assert.doesNotMatch(html, new RegExp(`\\sstyle=|<style|\\son[a-z]+=|<script(?![^>]*\\ssrc="/(?:frame|screen-kit|${name})\\.js")`, "i"), name); assert.equal(html.match(/<script/g)!.length, 3, name);
     assert.doesNotMatch(codeOf(name), /\bfetch\(/, "only the part they share asks the server");
   }
-  for (const js of [...BUILT, "screen-kit", "feed-dialog", "workshop-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
+  for (const js of [...BUILT, "screen-kit", "feed-dialog", "team-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
   for (const js of [...BUILT, "screen-kit", "work-pages", "factory-pages"].map(codeOf)) {
     assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
     assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|\bkit\.(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
@@ -115,5 +115,5 @@ test("no sample data is left of the Feed screen, it has words for every place, a
   assert.deepEqual(places.map((p) => p[0]).sort(), [...FEED_PLACES].sort()); for (const p of places) assert.match(p[2]!, /aken back|creates nothing/, p[0]); assert.doesNotMatch(code, /button--primary[^\n]*Choose/);
 });
 test("Feed KILN works on every page that shows it", () => {
-  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "roles.html", "health.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); for (const c of ["workshop-pages", "policy-pages", "health-pages", "work-pages", "factory-kit"]) assert.match(codeOf(c), /kilnFeed/);
+  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "roles.html", "health.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); for (const c of ["team-pages", "policy-pages", "health-pages", "work-pages", "factory-kit"]) assert.match(codeOf(c), /kilnFeed/);
 });

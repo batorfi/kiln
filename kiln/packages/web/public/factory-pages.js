@@ -104,10 +104,16 @@
       } } }, h("fieldset", {}, h("legend", {}, "Nothing is chosen for you"), radios), place, h("label", { cls: "field" }, h("span", {}, "Your note"), why, needs), h("div", { cls: "row" }, send), out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name."));
       return card("9. Your move", form);
     }
+    /** Somebody else of this workshop is asked to decide. Whoever could decide before still can. */
+    function colleague(d) {
+      var o = d.others, key = kit.newKey(), who = h("select", { "aria-label": "Whom" }, o.can.map(function (p) { return h("option", { value: p.value }, p.name); }));
+      return h("li", {}, h("strong", {}, "Hand this gate to somebody"), o.to ? h("p", {}, (o.by.charAt(0).toUpperCase() + o.by.slice(1)) + " handed it to " + o.to + " on " + kit.clock(o.at) + ".") : null, o.can.length ? [h("p", { cls: "meta" }, "They are named as the one who decides here. You still can."), h("div", { cls: "row row--gap" }, who, button("Hand it over", "secondary", function (e) { kit.run(e.currentTarget, function () { return kiln.post("/gate/act", { act: "to-colleague", gateId: id, key: key, to: who.value }); }, function (r) { key = kit.newKey(); return read().then(draw).then(function () { kit.say("Handed to " + r.to + "."); }); }); }))] : h("p", { cls: "meta" }, "Nobody else may decide in this workshop. ", a("/people", "People and roles")), o.team ? h("p", {}, a("/team#/ask", "Ask a colleague in the team")) : null);
+    }
     function other(d) {
       var ask = function (x, act, words, title, done) { var out = h("div", {}), key = kit.newKey(); return h("li", {}, h("strong", {}, title), x.can ? [h("p", { cls: "meta" }, x.model + ", " + x.place + ". It costs: " + x.price + "."), h("div", { cls: "row row--gap" }, button(words + "…", "secondary", function (e) { kit.twice(e.currentTarget, out, words, function (c) { return kiln.post("/gate/act", Object.assign({ act: act, gateId: id, key: key }, c)); }, function (r) { key = kit.newKey(); return done(r, out); }); })), out] : h("p", { cls: "meta" }, "Not possible: " + x.why + ".")); };
       return card("10. Other actions", h("ul", { cls: "plain-list" }, ask(d.evidence, "more-evidence", "Gather it", "Ask for more evidence", function (r) { kit.say(r.ready ? "It is there. Read the brief again." : "It is being gathered. This page says when it is there."); soonAgain(); }),
         ask(d.opinion, "opinion", "Ask it", "Ask for KILN’s opinion", function (r, out) { out.replaceChildren(h("div", { cls: "said", tabindex: "-1" }, h("p", {}, h("strong", {}, "What " + r.model + " thinks. It decides nothing.")), h("p", { cls: "as-written" }, r.text))); out.firstChild.focus(); }),
+        colleague(d),
         h("li", {}, h("strong", {}, "Keep a note for yourself"), h("p", { cls: "meta" }, "On your bench. Only you see it."), h("p", {}, a(to("bench#/keep/brief/" + encodeURIComponent(id)), "Note this brief")))));
     }
     read().then(draw).catch(failed("Gate brief")); kiln.again(function () { if (soonAgain) soonAgain(); });

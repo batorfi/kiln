@@ -128,3 +128,6 @@ h1:focus { outline: none; }
 @media (max-width: 719px) { .item { grid-template-columns: minmax(0, 1fr); } .item > .row { justify-content: flex-start; } }
 /* r61 part 4: a path may break anywhere; what comes below a row of buttons has room above it */
 main code { overflow-wrap: anywhere; } .halves + .side-note, .row + div + div > details:first-child { margin-top: var(--space-3); } .row + div > .standing:first-child, .row + div > details:first-child, .card > .row + details, .card .said + .side-note, .card .said + details { margin-top: var(--space-3); } details > .field:first-of-type { margin-top: var(--space-3); }
+/* r61 part 5: an address or a path may break anywhere */
+.page-header__subtext, .meta { overflow-wrap: anywhere; }
+.session > .card + .card, .wide > .card + .card { margin-top: 0; } #conflict > .card { margin-bottom: var(--space-5); } .row + .standing { margin-top: var(--space-2); }

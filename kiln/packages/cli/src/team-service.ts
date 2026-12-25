@@ -14,7 +14,7 @@ import type { Route } from "#server/http.ts";
 import { featuresOf } from "#server/records.ts";
 import { ADVISORY_EXPIRE_MS, isExpired as claimIsOver, isStale, overlapsWith, type Claim } from "#team/claims.ts";
 import { isConceptProposal } from "#team/concepts.ts";
-import { clone, innerRepositories, linksIn, pendingFiles, TeamGitError, theirsOf, unattended, unpushedFiles, type Keep } from "#team/git.ts";
+import { clone, innerRepositories, lastPublications, linksIn, pendingFiles, TeamGitError, theirsOf, unattended, unpushedFiles, type Keep } from "#team/git.ts";
 import { defaultPrivateKeyPath } from "#team/keys.ts";
 import { checkQuorum, defaultQuorum, PROPOSAL_EXPIRY_MS } from "#team/quorum.ts";
 import { contentDigest, headProblem, isName, listProposals, listVotes, readJson, readProposal, type Proposal, type RoadmapHead, type RulesHead, type TeamRoadmapItem, type TeamRule } from "#team/repository.ts";
@@ -54,13 +54,13 @@ export class TeamService {
     const t = this.here(), acts = actsOf(t), now = this.now(), mine = (who: string): boolean => who === c.member, claims = acts.claims.filter((x) => !x.releasedAt && !claimIsOver(x, now)), requests = acts.requests.filter((r) => !r.revokedAt), proposals = this.proposals(t, trust), asks = this.waiting(t, trust), here = await this.taken(trust.roadmap.items);
     const grants = requests.filter((r) => mine(r.from) && isActiveGrant(r, acts.responses.get(r.requestId), now));
     return {
-      state: "in use", ...base, fetched, left: isRevoked(trust, c.member), decides: decidersOf(trust).includes(c.member), needs: trust.roadmap.quorum, people: peopleOf(trust).map((x) => ({ ...x, you: mine(x.id) })), trusted: { by: trust.confirmedBy.replace(/^human@/, ""), at: trust.confirmedAt },
+      state: "in use", ...base, fetched, left: isRevoked(trust, c.member), decides: decidersOf(trust).includes(c.member), needs: trust.roadmap.quorum, people: peopleOf(trust).map((x) => ({ ...x, you: mine(x.id) })), code: stateCode(trust), trusted: { by: trust.confirmedBy.replace(/^human@/, ""), at: trust.confirmedAt },
       waits: { proposals: proposals.filter((x) => x.yours), requests: asks }, signed: proposals.filter((x) => !x.yours),
       roadmap: trust.roadmap.items.map((i) => { const by = claims.filter((x) => x.itemId === i.id); return { id: i.id, name: named(i.short), needs: i.deps.map((d) => named(trust.roadmap.items.find((x) => x.id === d)?.short ?? d)), deps: i.deps, owner: i.owner ? named(i.owner) : null, ownerId: i.owner ?? null, candidate: i.candidate ? changeWords({ ...trust, roadmap: { ...trust.roadmap, items: [] } }, { target: "roadmap", content: { ...trust.roadmap, items: [i] } }).says.slice(1) : null, who: by.map((x) => ({ name: named(x.workshop), you: mine(x.workshop) })), here: here.get(i.id) ?? [] }; }),
       claims: claims.map((x) => this.claim(x, claims, trust, c.member)), asked: requests.filter((r) => mine(r.from)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => this.request(r, acts.responses.get(r.requestId), c.member)),
       grants: grants.map((r) => ({ name: named(r.to), feature: named(r.feature), until: r.expiresAt ?? null })), rules: trust.rules.rules.map((r, n) => ({ n, says: ruleWords(r), seen: digestOf(JSON.stringify(r)) })), unsent: (await this.unsent(t, trust)).map((f) => f.what), notUsed: trust.notUsed.map((m) => saidPlainly(m)),
       other: "problem" in p ? { problem: asSaid } : sameTeam(p.state, trust) ? null : { says: asSaid, lines: [...wholeChange(trust, { target: "roadmap", content: p.state.roadmap }), ...wholeChange(trust, { target: "rules", content: p.state.rules })].some((l) => l.cls !== null) ? { roadmap: wholeChange(trust, { target: "roadmap", content: p.state.roadmap }), rules: wholeChange(trust, { target: "rules", content: p.state.rules }) } : null, keys: Object.keys(p.state.members).filter((id) => own(trust!.members, id) !== undefined && shortKey(p.state, id) !== shortKey(trust!, id)).map((id) => named(id)) },
-      pages: (await listPages([{ scope: "team", path: join(w.repoPath, "knowledge") }]).catch(() => [])).length, factories: this.d.factories().map(({ id, name }) => ({ id, name })),
+      lately: (await lastPublications(w.repoPath, 5)).map((x) => ({ at: x.at, words: named(x.words) })), pages: (await listPages([{ scope: "team", path: join(w.repoPath, "knowledge") }]).catch(() => [])).length, factories: this.d.factories().map(({ id, name }) => ({ id, name })),
     };
   }
   private said(s: TeamState): object { return { people: peopleOf(s), needs: s.roadmap.quorum, of: decidersOf(s).length, features: s.roadmap.items.length, rules: s.rules.rules.map(ruleWords), concepts: Object.keys(s.concepts ?? {}).sort().map((x) => named(x)), code: stateCode(s) }; }
@@ -85,6 +85,14 @@ export class TeamService {
       const p = readProposal(t.repoPath, id); if (!p || isConceptProposal(p)) return []; const o = checkQuorum(t.repoPath, id, () => this.now(), trust); if (o.status !== "pending") return [];
       return [{ id, title: changeWords(trust, p).title, by: named(p.proposedBy), at: p.proposedAt, signed: o.signedBy.length, needed: o.needed, yours: o.asked.includes(t.member), asked: o.asked.map((x) => named(x)) }];
     });
+  }
+  /** For Needs you: what waits for a signature or an answer, and where. What cannot be read asks nothing. */
+  asked(): { text: string; about: string; to: string; since: number }[] {
+    try {
+      const c = this.config(), w = this.workshop(), trust = c && existsSync(w.repoPath) ? readTrust(w.repoPath) : undefined; if (!trust) return []; const t = this.here();
+      return [...this.proposals(t, trust).filter((p) => p.yours).map((p) => ({ text: `${p.by} proposes ${p.title}`, about: `${p.signed} of ${p.needed} signatures`, to: `/team#/proposal/${encodeURIComponent(p.id)}`, since: Date.parse(p.at) || 0 })),
+        ...(this.waiting(t, trust) as { id: string; from: string; asks: string; feature: string; at: string }[]).map((r) => ({ text: `${r.from} ${r.asks} ${r.feature}`, about: "A yes, a no or your opinion", to: `/team#/request/${encodeURIComponent(r.id)}`, since: Date.parse(r.at) || 0 }))];
+    } catch { return []; }
   }
   /** All that a signature is over. */
   private seenOf(p: Proposal): string { return contentDigest({ id: p.id, target: p.target, base: p.base, content: p.content, proposedBy: p.proposedBy, proposedAt: p.proposedAt }); }
@@ -159,7 +167,7 @@ export class TeamService {
   }
 
   // ── acts ──
-  private async fetch(a: Fields): Promise<object> {
+  private async bring(a: Fields): Promise<object> {
     only(a, ["keep", "seen"]); const t = this.here(), keep = this.keep(a), had = existsSync(t.repoPath);
     if (keep) await this.sameConflict(t, a, async () => { const r = await fetchTeam(t); return r.status === "conflict" ? r.files : null; });
     const r = await fetchTeam(t, keep); if (r.status === "conflict") throw await this.sides(t, r.files); const saved = r.saved ? { saved: plain(r.saved) } : {}; if (r.status === "unconfirmed") return { done: had ? "fetch" : "copy", ...saved, news: [] };
@@ -245,8 +253,11 @@ export class TeamService {
   async act(a: Fields): Promise<object> {
     const go = async (): Promise<object> => {
       switch (a.act) {
-        case "found": return this.found(a); case "join": return this.join(a); case "fetch": return this.fetch(a); case "publish": return this.publish(a); case "publish-page": return this.publishPage(a); case "propose": return this.propose(a); case "sign": return this.sign(a); case "ask": return this.ask(a); case "answer": return this.answer(a); case "adopt": return this.adopt(a);
-        case "trust": { only(a, ["code"]); await trustTeam(this.there(this.here()), text(a, "code", 200, true)!); return { done: "trust" }; }
+        case "found": return this.found(a); case "join": return this.join(a); case "fetch": return this.bring(a); case "publish": return this.publish(a); case "publish-page": return this.publishPage(a); case "propose": return this.propose(a); case "sign": return this.sign(a); case "ask": return this.ask(a); case "answer": return this.answer(a); case "adopt": return this.adopt(a);
+        case "trust": {
+          only(a, ["code"]); const t = this.there(this.here()), code = text(a, "code", 200, true)!, had = readTrust(t.repoPath), take = async (): Promise<object> => { await trustTeam(t, code); return { done: "trust" }; }; if (!had) return take();
+          return twice(a, { title: "Go by what the team space says now?", says: ["No signatures that KILN knows of agreed to it. Ask a colleague first whether it is right, and not in the team space.", "From then on it counts here: who decides, whose signatures are asked for, and the rules."] }, [code, had.confirmedAt], take);
+        }
         case "restore": { only(a, []); const files = restoreTeam(this.there(this.here())); return { done: "restore", count: files.length }; }
         case "claim": { only(a, ["item"]); const t = this.there(this.here()), i = teamItem(t, text(a, "item", 200, true)!); this.stillIn(t); await endOldClaims(t); return { done: "claim", id: await claimItem(t, i.id) }; }
         case "narrow": { only(a, ["claim", "paths"]); const t = this.there(this.here()), paths = this.paths(a, "paths", true); this.stillIn(t); await endOldClaims(t); const r = await narrowClaim(t, text(a, "claim", 300, true)!, paths); return { done: "narrow", alone: r.kind === "exclusive", overlaps: r.overlaps.map((c) => ({ by: named(c.workshop), paths: c.paths.map(plain) })) }; }

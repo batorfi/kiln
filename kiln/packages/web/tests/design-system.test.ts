@@ -61,7 +61,7 @@ test("T008: status-pill rules exist for every status role, each pairing a -bg/-f
 
 test("T009: every status-pill glyph is its own aria-hidden node, separate from the word", () => {
   assert.match(script, /status-pill__glyph", "aria-hidden": "true" \}, glyph\), " " \+ text/);
-  for (const js of [script, pages, read("work-pages.js"), read("workshop-pages.js")]) assert.equal((js.match(/status-pill__glyph/g) ?? []).length, js === script ? 1 : 0, "a pill is made in one place");
+  for (const js of [script, pages, read("work-pages.js"), read("team-pages.js")]) assert.equal((js.match(/status-pill__glyph/g) ?? []).length, js === script ? 1 : 0, "a pill is made in one place");
 });
 
 test("T014: button role classes and a site-wide focus-visible ring are defined", () => {

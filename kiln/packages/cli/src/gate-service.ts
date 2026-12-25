@@ -4,14 +4,17 @@ import { earlierThan, flowOf, CURRENT_FLOW } from "#contracts/flow/index.ts";
 import type { FlowDefinition, GateDefinition } from "#contracts/flow/types.ts";
 import { isJudge } from "#contracts/roles.ts";
 import type { Factory } from "#durable/factory.ts";
+import { actorFor } from "#contracts/events/grammar.ts";
 import type { DelegationDocData } from "#durable/gate/delegation.ts";
+import type { HandOverDocData } from "#durable/gate/hand-over.ts";
 import type { GateDocData, MoveDocData } from "#durable/gate/documents.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { NotifyPrefsDocData, Refusal } from "#durable/types.ts";
 import type { WalkDoc } from "#durable/walk/doc.ts";
 import { pinsOf, type WalkState } from "#durable/walk/state.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
-import { readConfig, type ParsedConfig } from "#record/config/read.ts";
+import { readConfig, readTeamConfig, readWorkshopConfig, type ParsedConfig } from "#record/config/read.ts";
+import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { gateName, inWords, whoIs } from "#server/in-words.ts";
 import { featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
 import type { Route } from "#server/http.ts";
@@ -76,6 +79,7 @@ export class GateService {
       not: def.key === "gate0" ? [] : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
       ...(def.key === "gate0" ? { settings: this.settings(c, k.flow, (b.orientation as any).triage) } : {}),
       evidence: cost.available && cost.cost && c ? { ...modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
+      others: await this.others(gateId),
       opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
     };
   }
@@ -85,6 +89,12 @@ export class GateService {
   private async settled(gateId: string): Promise<object> {
     const feature = featureIn(gateId), k = feature === undefined ? null : await this.known(feature), line = k?.record?.gates.findLast((x) => x.gateId === gateId); if (!feature || !k?.record || !line) throw new Fault(404, NOT_HERE);
     return { state: "decided", gateId, gate: line.name, feature, name: k.name, round: line.round, by: line.by ?? null, move: line.move ?? (line.state === "sent back" ? "sent the work back" : null), at: line.ended, note: line.note ?? null, target: line.target ?? null, ...(line.gateKey === "3-spec" && line.move === "approved" ? { handOver: await this.handOver(feature, k) } : {}) };
+  }
+  /** r61 T052 (HITL-4): who else may decide here, and to whom this gate was handed. It changes who is expected to decide, not who may. */
+  private async others(gateId: string): Promise<{ can: { value: string; name: string }[]; to: string | null; by: string | null; at: number | null; team: boolean }> {
+    const me = this.d.me(), doc = await this.read<HandOverDocData>("kiln.hand-over", gateId); let can: { value: string; name: string }[] = [], team = false;
+    try { const all = rosterEntries(readWorkshopConfig(this.d.configDir)); can = all.map((e) => actorFor(String(e.person))).filter((p, n, list) => p !== me && list.indexOf(p) === n && roleFor(all, p, "Decider")).map((p) => ({ value: p, name: whoIs(p, me) })); team = readTeamConfig(this.d.configDir) !== undefined; } catch { /* the settings are said to be unreadable where they matter */ }
+    return { can, to: doc?.to ? whoIs(doc.to, me) : null, by: doc?.from ? whoIs(doc.from, me) : null, at: doc?.handedAt ?? null, team };
   }
   private settings(c: ParsedConfig | null, flow: FlowDefinition, triage: unknown): object {
     const mine = c?.factories.get(this.d.f.factoryId), cap = flow.gates.find((g) => g.mitigationCap)?.mitigationCap;
@@ -185,6 +195,10 @@ export class GateService {
         const h = await this.handOver(feature, k) as { state: string; why?: string; covers: string[]; withMerge: string[] }; if (h.state !== "can") throw new Fault(409, h.why ? h.why.charAt(0).toLowerCase() + h.why.slice(1) : "this feature was handed over before. That is possible once", { stale: true });
         const spec = k.record!.gates.findLast((g) => g.gateKey === "3-spec" && g.move === "approved")!.gateId, merge = a.merge === true;
         return twice(a, { title: `Hand over the rest of ${k.name}?`, says: [`KILN approves these gates in your name as long as no judge objects: ${(merge ? h.withMerge : h.covers).join(", ")}.`, merge ? "It is merged without asking you." : "The merge stays with you.", "It ends at the first objection, and you can end it at any time. A feature can be handed over once."] }, [feature, spec, merge, merge ? h.withMerge : h.covers], async () => { did(await this.d.f.armDelegation(feature, spec, key, this.d.me(), merge)); return { done: "hand-over" }; });
+      }
+      case "to-colleague": {
+        only(a, ["gateId", "key", "to"]); const { gateId } = await this.openGate(a), key = keyOf(a), to = (await this.others(gateId)).can.find((p) => p.value === a.to); if (!to) throw new Fault(400, "choose somebody who may decide in this workshop", { field: "to" });
+        did(await this.d.f.handOver(gateId, key as never, this.d.me(), to.value)); return { done: "to-colleague", to: to.name };
       }
       case "end-hand-over": { only(a, ["feature", "key"]); did(await this.d.f.disarmDelegation(this.text(a, "feature", 200, true)!, keyOf(a), this.d.me())); return { done: "end-hand-over" }; }
       case "steer": { only(a, ["unit", "text"]); const text = this.text(a, "text", 10_000, true)!; if (!Number.isSafeInteger(a.unit)) throw new Fault(400, "say which step"); did(await this.d.f.steer(a.unit as number, text, this.d.me())); return { done: "steer" }; }

@@ -29,7 +29,8 @@ export function factoriesOf(hostDir: string, configDir: string): Known[] {
   return out;
 }
 /** r61 part 4: what the front door answers for the workshop, whether a factory runs or not: Health, the settings, and which factories there are. */
-const ofWorkshop = (hostDir: string, configDir: string): Pick<Parameters<typeof openDoor>[0], "workshop" | "health"> => ({
+const ofWorkshop = (hostDir: string, configDir: string): Pick<Parameters<typeof openDoor>[0], "workshop" | "health" | "asked"> => ({
+  asked: () => new TeamService({ hostDir, configDir, me: () => personHere(hostDir, configDir), factories: () => [], changed: () => {} }).asked(),
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
     const me = (): string => personHere(hostDir, configDir), places = () => factories.places();
