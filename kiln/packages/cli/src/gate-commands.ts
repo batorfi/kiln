@@ -58,10 +58,7 @@ import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
-import { feedScreenData } from "./feed-screen.ts";
-import { createHash } from "node:crypto";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { WorkshopStore, captureItem, writeRawContent } from "#server/feed-store.ts";
+import { feedRoutes } from "./feed-routes.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
@@ -86,7 +83,7 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
     .map((entry) => {
       const contents = readFileSync(join(dirPath, entry.name), "utf8");
       const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
+      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html", "s19-feed.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
       return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
     });
 }
@@ -183,44 +180,6 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         }
         const items = bench.needs(await factory.needs(raw as NeedsOrder | undefined), raw as NeedsOrder | undefined); // r35 (FR-061): what waits at this person's own bench is added here, for them alone
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
-      },
-    },
-    {
-      // r53 (FR-040, contracts/feed.md): S19 Feed's own real data, read directly from the workshop's own
-      // store (`hostDir` — workshop-level, never any one factory's own durable store, same reasoning as
-      // `kiln health`'s offline precedent) — the SAME shape `data/s19-feed.js`'s own fixture used
-      // (contracts/data-source-module.md FR-006: a fixture is a subset, never a different shape).
-      path: "/feed",
-      handle: async (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(feedScreenData(hostDir)));
-      },
-    },
-    {
-      // r53 (FR-001's web surface, text only): `readJsonBody`'s own 1 MiB cap (http.ts) is "not a file upload
-      // surface" by its own doc comment — a screenshot/voice/file capture from the browser needs a new
-      // binary-upload convention this row does not invent (flagged in the implementation report, not silently
-      // dropped). A free-text note is the common case and fits the existing convention untouched.
-      path: "/feed/capture",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { text?: string };
-        if (typeof b.text !== "string" || b.text.length === 0) {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "text is required" }));
-          return;
-        }
-        const content = Buffer.from(b.text, "utf8");
-        const contentHash = createHash("sha256").update(content).digest("hex");
-        const secretFlagged = findSecretLike(b.text) !== null;
-        const store = new WorkshopStore(hostDir);
-        try {
-          const item = captureItem(hostDir, store, { kind: "text", contentHash, source: "web-text", secretFlagged }, Date.now());
-          writeRawContent(hostDir, item.id, content);
-          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(item));
-        } finally {
-          store.close();
-        }
       },
     },
     {
@@ -603,7 +562,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let real;
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
-  let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined;
+  let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
   let secret = "", knowledge = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
@@ -650,7 +609,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     secret = await loadOrCreateSecret(owner.factory.commands);
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
     atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes], () => knowledgeOf(f.store), atBench);
+    atFeed = feedRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r54
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
@@ -695,7 +655,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });

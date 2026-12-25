@@ -5,12 +5,13 @@ import { FEED_STEPS, isFeedStep, MOST_FED } from "#contracts/feed.ts";
 import type { FeedCommand, FeedPlaces } from "#durable/feed.ts";
 import type { JSON as Json } from "#durable/types.ts";
 import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { MOST_ASKED } from "#durable/walk/feed-question.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
 import {
-  beginRouting, clearSecret, FeedRoutingAlreadyActive, finishRouting, mayHoldSecret, putAside, readRawContent, setSorting, sortingSetting, STANDS, unrouteItem, withdrawRouting, WorkshopStore,
-  type FeedDestination, type FeedDetail, type FeedItem, type FeedProposal, type FeedRouting, type SortingSetting,
+  beginRouting, captureItem, clearSecret, FeedRoutingAlreadyActive, finishRouting, mayHoldSecret, putAside, readRawContent, setSorting, sortingSetting, STANDS, unrouteItem, withdrawRouting, WorkshopStore, writeRawContent,
+  type FeedDestination, type FeedDetail, type FeedItem, type FeedKind, type FeedOrigin, type FeedProposal, type FeedRouting, type SortingSetting,
 } from "#server/feed-store.ts";
 import { captureFed } from "#bench/capture.ts";
 import type { Desk } from "#bench/desk.ts";
@@ -33,8 +34,8 @@ export interface Reach {
   candidate?: Act;
   ingest?(name: string, text: string, focus: string | undefined, by: string): Promise<Json>;
 }
-/** What was refused, and why, in words for the person. */
-export class FeedRefused extends Error { override name = "FeedRefused"; }
+/** What was refused, and why, in words for the person. `absent`: there is no such thing. `taken`: somebody was faster. */
+export class FeedRefused extends Error { override name = "FeedRefused"; readonly kind: "absent" | "taken" | null; constructor(message: string, kind: "absent" | "taken" | null = null) { super(message); this.kind = kind; } }
 /** No factory answers, so nothing was done. */
 export class FeedUnreachable extends Error { override name = "FeedUnreachable"; }
 
@@ -60,7 +61,16 @@ const WHY: Record<string, string> = {
   timeout: "the model took too long", "model-unavailable": "the model did not answer: KILN tries again later", "egress-blocked": "a rule kept it on this machine", stopped: "it was stopped", internal: "something went wrong in KILN",
 };
 export type Standing = "waiting" | "unsorted" | "dealt-with";
-export interface FeedView { item: FeedItem; proposal: FeedProposal | null; trail: FeedRouting[]; standing: Standing; title: string; /** Why it has no draft, if it has none. */ note: string | null; fedAgain: number }
+/** Why an item has no draft, for a surface that says it in its own words. `failed`: `reason` says what happened. */
+export type NoDraft = "failed" | "sorting" | "off" | "no-model" | "elsewhere" | "secret" | "later";
+export interface FeedView { item: FeedItem; proposal: FeedProposal | null; trail: FeedRouting[]; standing: Standing; title: string; /** Why it has no draft, if it has none: in words, and as a name with what happened. */ note: string | null; without: { is: NoDraft; reason: string | null } | null; fedAgain: number }
+
+/** What one item may weigh. */
+export const FEED_CAP_BYTES = 25 * 1024 * 1024;
+const PICTURES = [".png", ".jpg", ".jpeg", ".gif", ".webp"], SOUNDS = [".mp3", ".wav", ".m4a", ".ogg"];
+export const kindOfFile = (name: string): FeedKind => { const ext = extname(name).toLowerCase(); return PICTURES.includes(ext) ? "screenshot" : SOUNDS.includes(ext) ? "voice" : "file"; };
+/** The name of the file it was, when it was one. */
+export const fileOf = (i: Pick<FeedItem, "source">): string | null => { const m = /^(?:cli|web)-file:([\s\S]+)$/.exec(i.source); return m ? basename(m[1]!) : null; };
 
 const label = (title: string, id: string): string => `from your feed: ${title} (item ${id})`;
 /** What a choice makes is named after the choice, so that it is made once. */
@@ -83,7 +93,16 @@ export class FeedService {
   constructor(o: FeedServiceOptions) { this.#o = o; this.store = new WorkshopStore(o.hostDir); this.#by = actorFor(o.owner); this.#now = o.now ?? Date.now; }
   close(): void { this.store.close(); }
 
-  must(id: string): FeedItem { const i = this.store.getItem(id); if (!i) throw new FeedRefused(`there is no Feed item "${id.slice(0, 80)}"`); return i; }
+  must(id: string): FeedItem { const i = this.store.getItem(id); if (!i) throw new FeedRefused(`there is no Feed item "${id.slice(0, 80)}"`, "absent"); return i; }
+  /** One item, from wherever a person feeds. Whether it holds what looks like a secret is looked at before it is kept. */
+  capture(o: { bytes: Buffer; kind: FeedKind; source: string; way: "terminal" | "editor" | "screen"; origin?: FeedOrigin }): FeedItem {
+    if (o.bytes.length === 0) throw new FeedRefused("there is nothing in it");
+    if (o.bytes.length > FEED_CAP_BYTES) throw new FeedRefused(`it is ${o.bytes.length} bytes: at most ${FEED_CAP_BYTES} (25 MB) can be fed`);
+    const readable = o.kind === "text" || o.kind === "link" || (o.kind === "file" && !o.bytes.subarray(0, 8000).includes(0));
+    const item = captureItem(this.#o.hostDir, this.store, { kind: o.kind, contentHash: sha256(o.bytes), source: o.source, secretFlagged: readable && findSecretLike(o.bytes.toString("utf8")) !== null, way: o.way, ...(o.origin ? { origin: o.origin } : {}), by: this.#by }, this.#now());
+    writeRawContent(this.#o.hostDir, item.id, o.bytes);
+    return item;
+  }
   /** One line about it: the draft's, else how it begins. */
   title(i: FeedItem): string {
     const gist = this.store.getProposal(i.id)?.gist;
@@ -93,20 +112,23 @@ export class FeedService {
   }
   view(i: FeedItem): FeedView {
     const trail = this.store.listRoutings(i.id), proposal = this.store.getProposal(i.id), dealt = i.aside !== null || trail.some((r) => STANDS.includes(r.state));
-    return { item: i, proposal, trail, standing: dealt ? "dealt-with" : proposal && i.state === "waiting" ? "waiting" : "unsorted", title: this.title(i), note: this.#note(i), fedAgain: this.store.fedAgain(i.id).length };
+    return { item: i, proposal, trail, standing: dealt ? "dealt-with" : proposal && i.state === "waiting" ? "waiting" : "unsorted", title: this.title(i), ...this.#without(i), fedAgain: this.store.fedAgain(i.id).length };
   }
   list(standing?: Standing): FeedView[] { return this.store.listItems().map((i) => this.view(i)).filter((v) => !standing || v.standing === standing); }
-  #note(i: FeedItem): string | null {
-    if (i.state === "waiting") return null;
-    if (i.state === "could-not-be-sorted") return `Could not be sorted: ${WHY[i.sortFailReason ?? ""] ?? i.sortFailReason ?? "no reason was kept"}.`;
-    if (i.sortingBy) return "It is being sorted.";
+  /** How many wait for the person, without reading what they are. */
+  waiting(): number { return this.store.countWaiting(); }
+  #without(i: FeedItem): Pick<FeedView, "note" | "without"> {
+    const no = (is: NoDraft, note: string, reason: string | null = null): Pick<FeedView, "note" | "without"> => ({ note, without: { is, reason } }), why = i.sortFailReason ? WHY[i.sortFailReason] ?? i.sortFailReason : null;
+    if (i.state === "waiting") return { note: null, without: null };
+    if (i.state === "could-not-be-sorted") return no("failed", `Could not be sorted: ${why ?? "no reason was kept"}.`, why);
+    if (i.sortingBy) return no("sorting", "It is being sorted.");
     const setting = sortingSetting(this.store), locality = this.#o.sorter?.()?.locality;
-    if (setting === "off") return "Not sorted: sorting is turned off.";
-    if (this.#o.sorter && locality === undefined) return `Not sorted: no model is set up for the role "feed-sorter".`;
-    if (locality !== undefined && !maySort(setting, locality)) return "Not sorted: the model for it runs elsewhere, and you have not allowed that (kiln feed settings --sorting elsewhere).";
-    if (locality !== undefined && locality !== "local" && mayHoldSecret(i)) return "Not sorted: it may hold a secret, and the model runs elsewhere. If you looked and it holds none: kiln feed clear.";
-    if (i.sortFailReason) return `Not sorted yet: ${WHY[i.sortFailReason] ?? i.sortFailReason}.`;
-    return "Not sorted yet: a running factory does it when no feature work waits.";
+    if (setting === "off") return no("off", "Not sorted: sorting is turned off.");
+    if (this.#o.sorter && locality === undefined) return no("no-model", `Not sorted: no model is set up for the role "feed-sorter".`);
+    if (locality !== undefined && !maySort(setting, locality)) return no("elsewhere", "Not sorted: the model for it runs elsewhere, and you have not allowed that (kiln feed settings --sorting elsewhere).");
+    if (locality !== undefined && locality !== "local" && mayHoldSecret(i)) return no("secret", "Not sorted: it may hold a secret, and the model runs elsewhere. If you looked and it holds none: kiln feed clear.");
+    if (why) return no("later", `Not sorted yet: ${why}.`, why);
+    return no("later", "Not sorted yet: a running factory does it when no feature work waits.");
   }
 
   sort(id: string): FeedView {
@@ -129,10 +151,11 @@ export class FeedService {
   }
 
   /** What other people, or a step, will read. Said before the choice is made. */
-  shown(id: string, to: Place, target: string | null, feature: string | null): string {
-    const i = this.must(id), text = this.#text(i, to);
+  toOthers(id: string, to: "gate-evidence" | "step-question"): { title: string | null; text: string; secret: boolean } { const i = this.must(id); return { title: to === "gate-evidence" ? this.title(i) : null, text: this.#text(i, to), secret: mayHoldSecret(i) }; }
+  shown(id: string, to: "gate-evidence" | "step-question", target: string | null, feature: string | null): string {
+    const s = this.toOthers(id, to);
     const where = to === "gate-evidence" ? `Everybody at the gate ${target} will read this, with your name` : `The next step that ${target === "specify" ? "writes the specification" : target === "plan" ? "writes the plan" : "checks the work"}${feature ? ` of ${feature}` : ""} will read this, with your name`;
-    return `${where}. It stays in the factory's record.${mayHoldSecret(i) ? "\nIt may hold a secret: look closely." : ""}\n\n${to === "gate-evidence" ? `${this.title(i)}\n\n` : ""}${text}`;
+    return `${where}. It stays in the factory's record.${s.secret ? "\nIt may hold a secret: look closely." : ""}\n\n${s.title !== null ? `${s.title}\n\n` : ""}${s.text}`;
   }
   #text(i: FeedItem, to: Place): string {
     const text = textOf(this.#o.hostDir, i);
@@ -146,7 +169,7 @@ export class FeedService {
   /** FR-021: exactly what others would see of the candidate. What is not said is taken from KILN's draft. Nothing is written. */
   async candidate(id: string, at: Reach, words: Words): Promise<Proposal> {
     const i = this.must(id), draft = this.store.getProposal(id)?.destinations.find((d) => d.destination === "candidate");
-    if (mayHoldSecret(i)) throw new FeedRefused("it may hold a secret. If you looked and it holds none: kiln feed clear");
+    if (mayHoldSecret(i)) throw new FeedRefused("it may hold a secret. If you looked and it holds none, say so first (kiln feed clear)");
     if (!at.factoryId || !at.candidate) throw new FeedRefused("this factory keeps no candidates");
     try { return await prepare(this.#desk(), at.store, at.factoryId, named("cd", id), { name: words.name ?? draft?.name ?? undefined, sentence: words.sentence ?? draft?.sentence ?? undefined, assumptions: words.assumptions ?? [], fed: id }); } catch (e) { throw e instanceof CandidateError ? new FeedRefused(e.message) : e; }
   }
@@ -155,7 +178,7 @@ export class FeedService {
   async route(id: string, to: Place, o: { target?: string | null; feature?: string | null; words?: Words; reach?: () => Promise<Reach> } = {}): Promise<{ routing: FeedRouting | null; item: FeedItem; effect?: Json }> {
     const i = this.must(id), target = o.target ?? null, feature = o.feature ?? null;
     if (to === "not-now") {
-      if (this.store.listRoutings(id).some((r) => STANDS.includes(r.state))) throw new FeedRefused("it is dealt with already");
+      if (this.store.listRoutings(id).some((r) => STANDS.includes(r.state))) throw new FeedRefused("it is dealt with already", "taken");
       putAside(this.#o.hostDir, this.store, id, this.#by, this.#now());
       return { routing: null, item: this.must(id) };
     }
@@ -174,7 +197,7 @@ export class FeedService {
     const detail: FeedDetail = { title: this.title(i), feature, ...(at ? { store: at.store } : {}), ...(to === "roadmap-input" ? { configDir: this.#o.configDir } : {}), ...(made ? { name: made.name, sentence: made.sentence, assumptions: made.assumptions } : {}) };
     let r: FeedRouting;
     try { r = beginRouting(this.store, id, to, target, this.#by, this.#now(), { detail, sender: process.pid }); } catch (e) {
-      if (e instanceof FeedRoutingAlreadyActive) throw new FeedRefused(e.message);
+      if (e instanceof FeedRoutingAlreadyActive) throw new FeedRefused(e.message, "taken");
       throw e;
     }
     const effect = await this.#carry(r, at, false);
@@ -239,7 +262,7 @@ export class FeedService {
   #keep(desk: Desk, r: FeedRouting): { id: string; digest: string } | null {
     const { hostDir } = this.#o, i = this.must(r.itemId), bytes = readRawContent(hostDir, i.id), id = named("n", r.id), from = i.origin, before = desk.notebook.list().some((n) => n.id === id);
     if (bytes === null) return null;
-    const file = i.source.startsWith("cli-file:") || i.source.startsWith("web-file:") ? basename(i.source.slice(9)) : null;
+    const file = fileOf(i);
     const note = captureFed(desk.notebook, {
       id, item: i.id, bytes, name: file ?? "original", read: textOf(hostDir, i),
       fields: from && "file" in from ? { file: from.file, ...(from.lines ? { lines: from.lines } : {}), ...(from.commit ? { commit: from.commit } : {}), ...(from.uncommitted ? { uncommitted: "true" } : {}) } : file ? { file } : {},
@@ -281,12 +304,12 @@ export class FeedService {
   /** What the choice created goes first, and only then the item waits again. */
   async unroute(choice: string, reach?: (store: string) => Promise<Reach>): Promise<FeedRouting> {
     let stays: string | undefined, r = this.store.getRouting(choice);
-    if (!r) throw new FeedRefused("there is no such choice");
+    if (!r) throw new FeedRefused("there is no such choice", "absent");
     if (r.destination === "knowledge-page") throw new FeedRefused(`"knowledge-page" cannot be taken back here: undo the ingest in the knowledge base`);
     const there = r.detail.store !== undefined ? await (reach ?? (() => { throw new FeedUnreachable("the factory it was sent to is needed for that"); }))(r.detail.store) : undefined;
     if (r.state === "sending") { await this.carryOn(there); r = this.store.getRouting(choice)!; }
     if (r.state === "sending") throw new FeedRefused("it is still being sent: try again in a moment");
-    if (r.state !== "active") throw new FeedRefused(r.state === "used" ? "it was used already, and stays" : "it does not stand any more");
+    if (r.state !== "active") throw new FeedRefused(r.state === "used" ? "it was used already, and stays" : "it does not stand any more", "taken");
     if (r.destination === "note") {
       const desk = this.#desk(), note = desk.notebook.list().find((n) => n.id === r!.made);
       if (!note) stays = "the note was not in your notebook any more";

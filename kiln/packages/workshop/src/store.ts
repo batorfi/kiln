@@ -604,6 +604,12 @@ export class WorkshopStore {
     return rows.map((r) => this.rowToItem(r));
   }
 
+  /** r54: those with a draft that stand nowhere yet and were not put aside. */
+  countWaiting(): number {
+    return (this.db.prepare(`SELECT COUNT(*) AS n FROM feed_item i WHERE state = 'waiting' AND aside IS NULL AND EXISTS (SELECT 1 FROM feed_proposal p WHERE p.item_id = i.id)
+      AND NOT EXISTS (SELECT 1 FROM feed_routing r WHERE r.item_id = i.id AND r.state IN ('sending', 'active', 'used'))`).get() as { n: number }).n;
+  }
+
   /** FR-012: a `feed_proposal` row is written only for a checked, trustworthy draft — the sorting step
    * (`feed-sort.ts`) never calls this for an output that failed its own closed-list/target-existence check;
    * it calls `rejectProposal` instead. One row per item — a re-sort replaces it (`INSERT OR REPLACE`). */

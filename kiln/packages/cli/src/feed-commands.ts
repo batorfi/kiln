@@ -1,8 +1,7 @@
 // `kiln feed` (r53, r54; contracts/feed.md): what a person dropped, what KILN drafted for it, and where they sent it. Every act is `feed-service.ts`; here it is only asked for and shown.
 // Text that is fed can come from anywhere, so nothing of it reaches the terminal with a character that a terminal obeys.
-import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { basename, extname, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { FEED_STEPS } from "#contracts/feed.ts";
 import { connect } from "#durable/channel/client.ts";
@@ -14,20 +13,17 @@ import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { readConfig } from "#record/config/read.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { captureItem, mayHoldSecret, writeRawContent, type FeedKind, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { mayHoldSecret, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor, benchVaults } from "./bench-port.ts";
 import { actOf, proposalText } from "./candidate-commands.ts";
 import { textOf } from "./feed-document.ts";
 import { knowledgeAt } from "./knowledge-service.ts";
-import { FeedService, FeedUnreachable, isPlace, PLACES, placesOf, READ_BY_OTHERS, type FeedView, type Place, type Reach, type Standing } from "./feed-service.ts";
+import { FEED_CAP_BYTES, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, READ_BY_OTHERS, type FeedView, type Place, type Reach, type Standing } from "./feed-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
-/** What one item may weigh. */
-const FEED_CAP_BYTES = 25 * 1024 * 1024;
 const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
        kiln feed capture --code <file>:<first>-<last>          lines of a file, with their commit. From an editor: --code <file>:<line> --selected "…"
        kiln feed list [--waiting | --unsorted | --dealt-with]
@@ -76,7 +72,7 @@ export async function feedCommand(sub: string | undefined, args: string[], asker
 }
 
 /** The running factory, asked before anything is saved. */
-async function reached<T>(store: string, hostDir: string, run: (r: Reach, about: BenchAbout | null) => Promise<T>): Promise<T> {
+export async function reached<T>(store: string, hostDir: string, run: (r: Reach, about: BenchAbout | null) => Promise<T>): Promise<T> {
   const c = await connect(channelSocketPath(store)).catch((e: Error) => { throw new FeedUnreachable(`the factory at ${store} is not running, so nothing was done (start it with: kiln owner --store ${store}): ${e.message}`); });
   try {
     const said = await c.bench.about(), about = "refused" in said ? null : said;
@@ -86,11 +82,7 @@ async function reached<T>(store: string, hostDir: string, run: (r: Reach, about:
 }
 
 // ── feeding ──
-function kindOfFile(path: string): FeedKind {
-  const ext = extname(path).toLowerCase();
-  return [".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(ext) ? "screenshot" : [".mp3", ".wav", ".m4a", ".ogg"].includes(ext) ? "voice" : "file";
-}
-async function capture({ a, feed, hostDir, owner, say }: At): Promise<number> {
+async function capture({ a, feed, say }: At): Promise<number> {
   const text = a.one("text"), file = a.one("file"), code = a.one("code");
   if ([text, file, code].filter((x) => x !== undefined).length > 1) throw new Usage("feed one thing at a time: --text, --file or --code");
   if (a.has("selected") && code === undefined) throw new Usage("--selected belongs to --code <file>:<line>");
@@ -107,13 +99,7 @@ async function capture({ a, feed, hostDir, owner, say }: At): Promise<number> {
     content = readFileSync(file);
   } else content = readFileSync(0);
   if (content.length > FEED_CAP_BYTES) return tooLarge(content.length, say);
-  if (content.length === 0) throw new Error("there is nothing in it");
-  const kind = file === undefined ? "text" : kindOfFile(file), readable = kind === "text" || (kind === "file" && !content.subarray(0, 8000).includes(0));
-  const item = captureItem(hostDir, feed.store, {
-    kind, contentHash: createHash("sha256").update(content).digest("hex"), source: origin && "file" in origin ? `code:${origin.file}:${origin.lines}` : file !== undefined ? `cli-file:${file}` : text !== undefined ? "cli-text" : "cli-stdin",
-    secretFlagged: readable && findSecretLike(content.toString("utf8")) !== null, way: origin ? "editor" : "terminal", ...(origin ? { origin } : {}), by: actorFor(owner),
-  }, Date.now());
-  writeRawContent(hostDir, item.id, content);
+  const item = feed.capture({ bytes: content, kind: file === undefined ? "text" : kindOfFile(file), source: origin && "file" in origin ? `code:${origin.file}:${origin.lines}` : file !== undefined ? `cli-file:${file}` : text !== undefined ? "cli-text" : "cli-stdin", way: origin ? "editor" : "terminal", ...(origin ? { origin } : {}) });
   const v = feed.view(item);
   say([`${item.id}  ${v.fedAgain > 0 ? "was fed before, so it is still one item" : "is in your Feed"}`, ...(mayHoldSecret(item) ? ["It may hold a secret. It stays on this machine."] : []), ...(v.note ? [v.note] : [])].join("\n"), item);
   return 0;
@@ -162,7 +148,7 @@ async function route(x: At): Promise<number> {
   if (target === null && (to === "gate-evidence" || to === "step-question")) throw new Usage(to === "gate-evidence" ? "name the gate with --target (kiln feed item --id … --store … lists them)" : `name the step with --target: ${Object.keys(FEED_STEPS).join(", ")}`);
   if (to !== "candidate" && ["name", "sentence", "assumes"].some((f) => a.has(f))) throw new Usage("--name, --sentence and --assumes belong to candidate");
   if (to === "candidate") return candidate(x, it, store!);
-  if (READ_BY_OTHERS.includes(to)) {
+  if (to === "gate-evidence" || to === "step-question") {
     const shown = plain(feed.shown(it, to, target, feature));
     if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
       const answer = a.has("json") ? null : await asker.ask(`${shown}\n\nSend it? [y/N] `);
