@@ -121,6 +121,8 @@ export function makeSpikeTools(d: SpikeDeps, session: Session, round: number, el
       if (typeof a.content !== "string") throw new Refused("give the whole file as content");
       if (Buffer.byteLength(a.content) > FILE_MAX) throw new Refused("that is too large for one file");
       const { path, real } = placeIn(folder, String(a.path ?? ""));
+      // T051: a model made a folder "code" out of the "code:" before every name, and then could not find its own file
+      if (path.startsWith("code/") && !existsSync(join(folder, "code"))) throw new Refused(`there is no folder "code" here: "code:" stands before a name and is no part of it. Did you mean ${path.slice(5)}?`);
       if (d.isExcluded(path)) throw new Refused(`${path} is left out by .gitignore or .kilnignore, so it would not be kept: use another name`);
       if (lstatSync(real, { throwIfNoEntry: false })?.isDirectory()) throw new Refused(`${path} is a folder`);
       const text = elsewhere ? await gate.written(real, a.content) : a.content;
@@ -164,7 +166,7 @@ function brief(d: SpikeDeps, s: Spike, session: Session, round: number, progress
   if (earlier.length > 0) parts.push(`Earlier in this spike:\n${earlier.slice(-3).join("\n\n")}`);
   const elsewhere = spikes.placeOf(session.id) !== "local";
   const ran = spikes.commands(s.id).filter((c) => c.sessionId !== session.id && c.exit !== null).slice(-8);
-  if (ran.length > 0) parts.push(`Commands that were run before you began, by the person or in earlier work:\n${ran.map((c) => `$ ${cut(c.text, 300)}\n${elsewhere && c.secretFlag && c.clearedAt === null ? "(its output is withheld)" : `exit ${c.exit}, ${took(c.ms ?? 0)}\n${cut(c.output.trim(), 600)}`}`).join("\n\n")}`);
+  if (ran.length > 0) parts.push(`Commands that were run before you began, by the person or in earlier work:\n${ran.map((c) => `$ ${elsewhere && secretIn(c.text) ? "(a command that is withheld: something in it looks like a secret)" : cut(c.text, 300)}\n${elsewhere && c.secretFlag && c.clearedAt === null ? "(its output is withheld)" : `exit ${c.exit}, ${took(c.ms ?? 0)}\n${cut(c.output.trim(), 600)}`}`).join("\n\n")}`);
   const said = spikes.said(s.id).filter((x) => x.sessionId === session.id && x.round !== null && x.round < round);
   if (said.length > 0) parts.push(`While you worked, the person said:\n${said.map((x) => `- ${x.text}`).join("\n")}`);
   if (round >= LATE) parts.push("You have used most of your steps. Finish now: answer with what you have, and name what stays open.");

@@ -8,7 +8,7 @@ export const REMOTE = "origin";
 const QUIET = ["-c", "core.hooksPath=/dev/null", "-c", "credential.interactive=false", "-c", "protocol.ext.allow=never"];
 /** Unlike the local calls it keeps how this person's git reaches a server, and it ends by itself. */
 function far(cwd: string, ...args: string[]): Promise<string> {
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(?!SSH|ASKPASS)/.test(k))), GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(?!SSH|ASKPASS)/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C" };
   return new Promise((resolve, reject) => { execFile("git", [...QUIET, ...args], { cwd, env, maxBuffer: 16 * 1024 * 1024, encoding: "utf8", timeout: 180_000 }, (e, out, err) => (e ? reject(new SpikeError(`git ${args[0]} failed: ${withoutKeys((err || e.message).trim()).slice(0, 500)}`)) : resolve(out))); });
 }
 /** An address may carry a name and a password. */
@@ -30,7 +30,7 @@ export const findingId = (f: Finding): string => `${f.commit.slice(0, 7)}:${f.fi
 /** `look`: the lines of a text that may hold a secret. */
 export async function secretsOnTheWay(repo: string, base: string, tip: string, look: (text: string, path: string) => number[]): Promise<Finding[]> {
   const found: Finding[] = [];
-  for (const m of (await git(repo, "log", "--format=%H%x00%B%x01", tip, `^${base}`)).split("\x01")) { const [commit, text] = m.trimStart().split("\0"); if (commit && text) for (const line of look(text, "")) found.push({ commit, file: "", line, gone: false }); }
+  for (const m of (await git(repo, "log", "-z", "--no-show-signature", "--format=%H%n%an <%ae>%n%B", tip, `^${base}`)).split("\0")) { const commit = m.slice(0, m.indexOf("\n")), text = m.slice(m.indexOf("\n") + 1); if (commit) for (const line of look(text, "")) found.push({ commit, file: "", line: Math.max(1, line - 1), gone: false }); }
   const objects = (await git(repo, "rev-list", "--objects", "--filter=object:type=blob", "--filter-provided-objects", tip, `^${base}`)).split("\n").filter(Boolean).map((l): [string, string] => { const at = l.indexOf(" "); return at < 0 ? [l, ""] : [l.slice(0, at), l.slice(at + 1)]; });
   const now = new Set((await git(repo, "ls-tree", "-r", "-z", tip)).split("\0").filter(Boolean).map((l) => l.split(/[ \t]/)[2]!));
   let next = 0; const blobs: { commit: string; file: string; line: number; words: string; now: boolean }[] = [];

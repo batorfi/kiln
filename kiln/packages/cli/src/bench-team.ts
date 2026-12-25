@@ -59,7 +59,11 @@ export async function lookAtTeam(desk: Desk, configDir: string): Promise<{ unrea
 const CHECKSUM = /\bsha(?:1|256|384|512)[-:][A-Za-z0-9+/=_-]+|(?<![A-Za-z0-9])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![A-Za-z0-9])/g;
 /** The lines that may hold a secret. */
 export function secretLines(text: string, path = ""): number[] {
-  const t = text.replace(CHECKSUM, "x"), lines = new Set(withholdSecrets(t, path).lines), first = path === "" ? findSecretLike(t) : null;
+  // a line that speaks of a key is taken at its word: many keys look like a checksum
+  const all = text.split("\n"), speaks = all.map((l) => /secret|token|passw|credential|api.?key|access.?key|private.?key|auth/i.test(l)), t = all.map((l, i) => (speaks[i] ? l : l.replace(CHECKSUM, "x"))).join("\n");
+  const lines = new Set(withholdSecrets(t, path).lines);
+  all.forEach((l, i) => { if (speaks[i] && /[:=]\s*["']?[0-9a-f]{32,}\b/i.test(l)) lines.add(i + 1); });
+  const first = path === "" ? findSecretLike(t) : null;
   if (first) lines.add(first.line);
   return [...lines].sort((a, b) => a - b);
 }
@@ -95,7 +99,7 @@ export function prepareShare(desk: Desk, configDir: string, given: string): ToSh
   checkNotes([note], "shared", "team");
   const spike = l.what === "spike" ? desk.store.spikes.must(l.id) : undefined, checked = spike ? checkReport(desk.store, spike, bodyOf(whole)) : undefined, body = printable(checked?.text ?? bodyOf(whole)).trim();
   if (body === "") throw new TeamError(`there are no words in ${note.id} to share`);
-  noSecret("it", body);
+  if (note.clearedAt === null) noSecret("it", body); // its owner looked at what was found, and said that it is none
   const origins = (checked ? reportOrigins(checked.measured, whole) : originsOf(note, whole)) as Origin[], text = `${writePageLabels(body, { origins, maturity: "exploratory" }).trim()}\n`;
   const title = ((/^# (.+)$/m.exec(body)?.[1] ?? firstWords(body)) || body.split("\n")[0]!).replace(/\s+/g, " ").trim().slice(0, 120) || "A note", before = toldIn(desk.hostDir).shared.find((x) => x.member === t.member && x.id === note.id);
   if (before?.text === text) throw new TeamError("the team has it already, as it is");
@@ -122,7 +126,7 @@ export async function prepareHandOn(desk: Desk, configDir: string, id: string, o
   if (below > 0) throw new SpikeError(`the spike began from ${below === 1 ? "a commit" : `${below} commits`} of ${s.baseName} that the team's repository does not have, and a push would take ${below === 1 ? "it" : "them"} along. Push ${s.baseName} first, or fetch if it is there already`);
   const { tooLarge } = await keepWork(s), commit = await tipOf(s.repo, s.branch);
   for (const [what, text] of [["the question", s.question], ["how the answer is recognised", s.judgedBy]] as const) noSecret(what, text);
-  const ran = spikes.commands(id).filter((c) => c.startedAt !== null), hides = new Set(ran.filter((c) => (c.secretFlag && c.clearedAt === null) || secretLines(c.text).length > 0).map((c) => c.id)), going = ran.filter((c) => !hides.has(c.id));
+  const ran = spikes.commands(id).filter((c) => c.startedAt !== null), hides = new Set(ran.filter((c) => (c.secretFlag && c.clearedAt === null) || secretLines(c.text).length > 0 || (o.outputs === true && c.clearedAt === null && secretLines(c.output).length > 0)).map((c) => c.id)), going = ran.filter((c) => !hides.has(c.id));
   const runs = going.map((c) => ({ text: c.text, state: c.state, exit: c.exit, ms: c.ms, ...(o.outputs && c.output !== "" ? { output: c.output.slice(0, MOST_OUTPUT_SENT), outputCut: c.outputCut || c.output.length > MOST_OUTPUT_SENT } : {}) }));
   const measured = spikes.measurements(id).filter((m) => !m.commandIds.some((c) => hides.has(c)) && secretLines(`${m.name} ${m.value}`).length === 0).map(({ name, value, unit }) => ({ name, value, unit }));
   const cleared = new Set(o.notSecret ?? []), findings = (await secretsOnTheWay(s.repo, s.base, commit, secretLines)).filter((f) => !cleared.has(findingId(f)));

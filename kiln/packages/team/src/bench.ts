@@ -27,10 +27,12 @@ const isNumber = (v: unknown): boolean => v === null || (typeof v === "number" &
 const isCommit = (v: unknown): boolean => isText(v) && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(v);
 /** Goes into git's command line on a colleague's machine. */
 const isRef = (v: unknown): v is string => isText(v) && v.length <= 200 && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v) && !/\.\.|\/\/|\/\.|\/$|\.$|\.lock(?:\/|$)/.test(v);
+/** As KILN writes it. `Date.parse` alone takes any words in brackets, and a terminal would obey what stands in them. */
+const isMoment = (v: unknown): v is string => isText(v) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v));
 const isLine = (v: unknown, most: number): boolean => isText(v) && v.trim() !== "" && v.length <= most && !/[\r\n]/.test(v);
-const isRun = (r: unknown): boolean => isObject(r) && isText(r.text) && isText(r.state) && isNumber(r.exit) && isNumber(r.ms) && (r.output === undefined || isText(r.output)) && (r.outputCut === undefined || typeof r.outputCut === "boolean");
+const isRun = (r: unknown): boolean => isObject(r) && isText(r.text) && ["done", "failed", "stopped", "interrupted"].includes(r.state as string) && isNumber(r.exit) && isNumber(r.ms) && (r.output === undefined || isText(r.output)) && (r.outputCut === undefined || typeof r.outputCut === "boolean");
 const SHAPE: Record<BenchKind, (x: Record<string, unknown>) => boolean> = {
-  claim: (x) => isLine(x.words, MOST_WORDS) && (x.ended === undefined || isText(x.ended)),
+  claim: (x) => isLine(x.words, MOST_WORDS) && (x.ended === undefined || isMoment(x.ended)),
   shared: (x) => ["note", "research", "report"].includes(x.kind as string) && isLine(x.title, 200) && isCount(x.version) && (x.version as number) > 0 && isText(x.digest),
   spike: (x) => isName(x.to) && isText(x.question) && isText(x.judgedBy) && isCommit(x.base) && isCommit(x.commit) && isRef(x.baseName) && isRef(x.branch) && x.branch.startsWith("spike/") && isCount(x.usedMinutes) && isCount(x.leftOut)
     && Array.isArray(x.runs) && x.runs.every(isRun) && Array.isArray(x.measured) && x.measured.every((m) => isObject(m) && isText(m.name) && isText(m.value) && (m.unit === null || isText(m.unit))),
@@ -43,7 +45,7 @@ const signed = (kind: BenchKind, { signature: _s, ...x }: Act): string => canoni
 
 export function readBench<K extends BenchKind>(repoPath: string, kind: K, name: string): Of[K] | undefined {
   const x = isName(name) ? readJson(repoPath, fileOf(kind, name)) : undefined;
-  return x && isName(x.id) && isName(x.member) && isText(x.at) && !Number.isNaN(Date.parse(x.at)) && isText(x.signature) && name === `${x.member}--${x.id}` && SHAPE[kind](x) ? (x as unknown as Of[K]) : undefined;
+  return x && isName(x.id) && isName(x.member) && isMoment(x.at) && isText(x.signature) && name === `${x.member}--${x.id}` && SHAPE[kind](x) ? (x as unknown as Of[K]) : undefined;
 }
 /** As filed. What a workshop may go by is in `acts.ts`. */
 export const listBench = <K extends BenchKind>(repoPath: string, kind: K): Of[K][] => namesIn(repoPath, BENCH_DIRS[kind], ".json").flatMap((n) => readBench(repoPath, kind, n) ?? []);

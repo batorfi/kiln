@@ -150,8 +150,9 @@ test("it reaches nothing outside the spike's folder and none of git's data, what
 test("a model elsewhere is not shown what looks like a secret; one of this machine is", async () => {
   for (const place of ["remote", "local"] as const) await room(async (r) => {
     writeFileSync(join(r.spike.folder, "keys.txt"), "token sk-abcdefghijklmnopqrstuv\n");
+    const typed = r.bed.bench.spikes.addOwn({ spikeId: r.spike.id, text: "true sk-typedbyaperson0123456789", commit: null, minutes: 1 }); await runRecorded(r.bed.bench, typed.id); r.bed.bench.spikes.clear(typed.id); // its output is cleared, its words are not
     await r.open([{ tool: "read-source", args: { ref: "code:keys.txt" } }, run("cat keys.txt"), "Yes."]); r.yes(await r.asked()); await r.ended();
-    assert.equal(r.seen.at(-1)!.text.includes("sk-abcdefghijklmnop"), place === "local"); assert.notEqual(r.command(0).secretFlag, null);
+    assert.equal(r.seen.at(-1)!.text.includes("sk-abcdefghijklmnop"), place === "local"); assert.equal(r.seen[0]!.text.includes("sk-typedbyaperson"), place === "local"); assert.notEqual(r.command(1).secretFlag, null);
   }, { place });
 });
 test("the role's model moved elsewhere since the person agreed: nothing is sent there", () => room(async (r) => {
@@ -165,4 +166,8 @@ test("the person's own run needs no yes, is recorded the same way, and an agent'
   const { spikes } = r.bed.bench, own = spikes.addOwn({ spikeId: r.spike.id, text: "sleep 1; echo mine", commit: null, minutes: 1 }), running = runRecorded(r.bed.bench, own.id);
   await until("it runs", () => r.command(0).state === "running"); await r.open([run("echo a"), "Yes."]); r.yes(await r.asked()); await wait(350); assert.equal(r.command(1).state, "allowed");
   const { command } = await running; assert.deepEqual([command.state, command.output, command.busy], ["done", "mine\n", null]); await r.ended(); assert.equal(r.command(1).state, "done");
+}));
+test("a name with code/ before it is no new folder: the agent hears which name was meant; where there is such a folder it is one", () => room(async (r) => {
+  await r.open([file("code/src/new.mjs", "1\n"), "Done."]); await r.ended();
+  assert.match(r.seen.at(-1)!.text, /there is no folder \"?"code\"?" here.*Did you mean src\/new\.mjs\?/s); assert.equal(existsSync(join(r.spike.folder, "code")), false);
 }));

@@ -44,8 +44,11 @@ test("a shared result is what its author signed: a changed text, a changed title
 test("one act cannot be passed off as another, and a branch or commit that git would read as something else is no handed-on spike", () => team((repo, keys) => {
   handOver(repo, SPIKE, keys.ann!.privateKeyPem);
   assert.deepEqual(acts(repo).bench.spikes.map(({ at: _a, signature: _s, ...x }) => x), [SPIKE]);
-  for (const bad of [{ branch: "main" }, { branch: "spike/--upload-pack=x y" }, { branch: "spike/../main" }, { branch: "-spike/x" }, { commit: "HEAD" }, { base: "--all" }, { baseName: "-x" }, { to: "../x" }]) assert.throws(() => handOver(repo, { ...SPIKE, id: "sp-2", ...bad }, keys.ann!.privateKeyPem), /not the form/, JSON.stringify(bad));
+  for (const bad of [{ branch: "main" }, { branch: "spike/--upload-pack=x y" }, { branch: "spike/../main" }, { branch: "-spike/x" }, { commit: "HEAD" }, { base: "--all" }, { baseName: "-x" }, { to: "../x" }, { runs: [{ text: "x", state: "\x1b[2J", exit: null, ms: null }] }]) assert.throws(() => handOver(repo, { ...SPIKE, id: "sp-2", ...bad }, keys.ann!.privateKeyPem), /not the form/, JSON.stringify(bad));
   assert.ok(!existsSync(join(repo, "bench/spikes/ann--sp-2.json")));
+  // a date is one as KILN writes it: `Date.parse` takes any words in brackets, and a terminal would obey them
+  const file = join(repo, "bench/spikes/ann--sp-1.json"), odd = "(\x1b[2J)2026-12-25"; assert.ok(!Number.isNaN(Date.parse(odd)));
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), at: odd })); assert.equal(acts(repo).bench.spikes.length, 0);
 }));
 
 test("what a member said before they were revoked stays, and what comes after does not", () => team((repo, keys) => {

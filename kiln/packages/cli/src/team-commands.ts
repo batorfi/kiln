@@ -5,6 +5,7 @@
 // never `durable/src/admin.ts`'s per-factory writer. Every act here is a person's own signed one; none of it
 // needs a live `kiln owner` channel (only `kiln team adopt`, a later task, does — it edits ONE factory's own
 // roadmap row).
+import { inPlain } from "#bench/spike/command.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -97,7 +98,7 @@ function proposalLines(s: TeamState, p: Proposal): string[] {
   const changed = [...new Set([...Object.keys(now), ...Object.keys(next)])].filter((k) => k !== "from" && k !== "concepts" && JSON.stringify(now[k]) !== JSON.stringify(next[k]));
   const said = (t: string): string => JSON.stringify(t), had = new Set(s.roadmap.items.map((i) => i.id)), fresh = p.target === "roadmap" ? (p.content as RoadmapHead).items.flatMap((i) => (i.candidate && !had.has(i.id) ? [{ ...i, candidate: i.candidate }] : [])) : [];
   const candidates = fresh.flatMap(({ short, candidate: c }) => [`the candidate ${said(short)}: ${said(c.sentence)}`, `  ${said(c.readiness)}`, ...c.evidence.map((e) => `  evidence ${said(e.title)} (${said(e.labels)}): ${said(e.says)}${e.why ? `; it did not count: ${said(e.why)}` : ""}`), ...c.assumptions.map((a) => `  assumes ${said(a.text)}${a.proven ? "" : " (unproven)"}`)]);
-  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...candidates, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`), ...(next.concepts !== undefined && JSON.stringify(now.concepts) !== JSON.stringify(next.concepts) ? [`  it also confirms how far these shared concepts have come: ${Object.keys(next.concepts as object).map((c) => JSON.stringify(c)).join(", ")}`] : [])];
+  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...candidates, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`), ...(next.concepts !== undefined && JSON.stringify(now.concepts) !== JSON.stringify(next.concepts) ? [`  it also confirms how far these shared concepts have come: ${Object.keys(next.concepts as object).map((c) => JSON.stringify(c)).join(", ")}`] : [])].map((l) => inPlain(l).text); // JSON leaves marks in place that turn or hide what follows
 }
 function askToConfirm(repoPath: string): string {
   const p = publishedState(repoPath);

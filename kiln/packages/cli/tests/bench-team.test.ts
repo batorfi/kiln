@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { secretLines } from "../src/bench-team.ts";
 import { needTrust } from "#team/trust.ts";
 import { everSaid, twoBenches, type Bench } from "./support/bench-shops.ts";
 
@@ -22,12 +23,20 @@ test("saying what one looks into: shown first, seen by the others, ended only by
   assert.doesNotMatch(await ben.ok("team", "research", "list"), /ann/);
 }));
 
+test("a key that looks like a checksum is found where the line speaks of one, and a checksum is let be", () => {
+  const hex = "9f3c1a7be24d5806c1f7a9d2be03457f".repeat(2);
+  for (const l of [`API_TOKEN=${hex}`, `const secret = "${hex}"`, `password: "${hex.slice(0, 40)}"`]) assert.deepEqual(secretLines(`one\n${l}\n`, "a.txt"), [2], l.slice(0, 12));
+  for (const l of [`"integrity": "sha512-${hex}${hex}=="`, `resolved ${hex}`, `commit ${hex.slice(0, 40)}`, "  token: string;", "authorName: string"]) assert.deepEqual(secretLines(`${l}\n`, "a.ts"), [], l.slice(0, 20));
+});
+
 test("a shared result is the text that was shown, signed; the notes beside it leave nothing behind, and as evidence it counts in the version that was looked at", () => twoBenches(async ({ ann, ben, remote }) => {
   const PRIVATE = "the marmot sleeps under the quiet stairs", mine = await ann.note(`${PRIVATE}\n`), note = await ann.note("# Exports stream well\n\nThree products use a cursor and one stream.\n");
   const shown = await ann.no(/To agree: --yes/, "team", "share", note);
   assert.match(shown, /This is what leaves[\s\S]*maturity: exploratory[\s\S]*Three products use a cursor[\s\S]*No secret was found/);
   await ann.no(/may contain a secret/, "team", "share", await ann.note(`# Notes\n\nkey ${KEY}\n`), "--yes");
   await ann.no(/is no note, research or spike of yours/, "team", "share", "n-0000000000", "--yes");
+  const fine = await ann.note("# Tokens\n\ntoken: is a word of the exam\n"); await ann.no(/may contain a secret/, "team", "share", fine, "--yes"); await ann.ok("note", "clear", fine);
+  assert.match(await ann.no(/To agree: --yes/, "team", "share", fine), /is a word of the exam/, "its owner said that it is none");
   const name = (await ann.data("team", "share", note, "--yes")).id;
   assert.equal(name, `ann--${note}`);
   await ann.no(/the team has it already/, "team", "share", note, "--yes");
