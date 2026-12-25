@@ -26,7 +26,7 @@ export class RosterService {
 
   async page(): Promise<object> {
     const entries = this.entries(), me = this.d.me(), t = this.trust(), rows = entries.map((e) => ({ id: String(e.person), name: named(bare(String(e.person))), you: bare(String(e.person)) === bare(me), here: true, roles: [...new Set(e.roles.map((r) => roleOf(String(r))).filter((r): r is Role => r !== undefined))], more: e.roles.map(String).filter((r) => !roleOf(r)).map((r) => named(r)) }));
-    const seen = new Set<string>(), of = (id: string): string | null => (!t ? null : t.trust.members[id] === undefined ? null : isRevoked(t.trust, id) ? "taken out" : decidersOf(t.trust).includes(id) ? "decides" : "member");
+    const seen = new Set<string>(), of = (id: string): string | null => (!t ? null : !Object.hasOwn(t.trust.members, id) ? null : isRevoked(t.trust, id) ? "taken out" : decidersOf(t.trust).includes(id) ? "decides" : "member");
     const people = rows.map((r) => { const id = r.you && t ? t.member : bare(r.id); seen.add(id); return { ...r, team: of(id), member: of(id) ? id : null }; });
     const others = t ? Object.keys(t.trust.members).filter((id) => !seen.has(id)).sort().map((id) => ({ id: actorFor(id), name: named(id), you: false, here: false, roles: [] as Role[], more: [], team: of(id), member: id })) : [];
     return { people: [...people, ...others], roles: ROLES.map((r) => ({ name: r, means: MEANS[r] })), can: canEditRoster(entries, me), inTeam: t !== null, decidesInTeam: t !== null && decidersOf(t.trust).includes(t.member) };

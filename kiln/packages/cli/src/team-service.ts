@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
-import { plainKind, readPlainFile } from "#durable/plain-path.ts";
+import { readPlainFile } from "#durable/plain-path.ts";
 import { rowsInOrder } from "#director/roadmap/versions.ts";
 import { listPages } from "#knowledge/find.ts";
 import { readTeamConfig } from "#record/config/read.ts";
@@ -170,7 +170,7 @@ export class TeamService {
   // ── acts ──
   private async bring(a: Fields): Promise<object> {
     only(a, ["keep", "seen"]); const t = this.here(), keep = this.keep(a), had = existsSync(t.repoPath);
-    if (keep) await this.sameConflict(t, a, async () => { const r = await fetchTeam(t); return r.status === "conflict" ? r.files : null; });
+    if (keep) await this.sameConflict(t, a);
     const r = await fetchTeam(t, keep); if (r.status === "conflict") throw await this.sides(t, r.files); const saved = r.saved ? { saved: plain(r.saved) } : {}; if (r.status === "unconfirmed") return { done: had ? "fetch" : "copy", ...saved, news: [] };
     const many = (n: number, one: string, more: string): string[] => (n === 0 ? [] : [n === 1 ? `one ${one}` : `${n} ${more}`]);
     return { done: "fetch", ...saved, news: [...(r.roadmap ? ["the team roadmap changed"] : []), ...(r.rules ? ["the rules changed"] : []), ...many(r.newMembers.length, "new member", "new members"), ...many(r.claimsChanged.added.length + r.claimsChanged.updated.length, "claim", "claims"), ...many(r.requestsAdded.length, "new request", "new requests"), ...r.concepts.map(({ step }) => (step.kind === "version" ? `${named(step.concept)}, version ${step.version}, was agreed` : `${named(step.concept)} belongs to ${named(step.owner)} now`))] };
@@ -178,21 +178,23 @@ export class TeamService {
   private keep(a: Fields): Keep | undefined { if (a.keep === undefined) return undefined; if (a.keep !== "mine" && a.keep !== "theirs") throw bad("keep", "say whether yours or the team’s goes on"); if (typeof a.seen !== "string") throw new Fault(400, "look at both sides first"); return a.keep; }
   private async sides(t: Here, files: string[]): Promise<Fault> { return new Fault(409, "you and the team changed the same thing. Nothing was touched", { conflict: await this.conflict(t, files) }); }
   /** A choice between two texts is about the two that were shown. */
-  private async sameConflict(t: Here, a: Fields, find: () => Promise<string[] | null>): Promise<void> { const files = await find(); if (files === null) return; if ((await this.conflict(t, files)).digest !== a.seen) throw await this.sides(t, files); }
+  private async sameConflict(t: Here, a: Fields): Promise<string[]> { const r = await fetchTeam(t); if (r.status !== "conflict") return []; if ((await this.conflict(t, r.files)).digest !== a.seen) throw await this.sides(t, r.files); return r.files; }
   private notSent(t: Here) { return async (e: unknown): Promise<never> => { const r = e instanceof TeamNo && e.code === "not-published" ? (e.more as { result?: { status: string; files?: string[]; folders?: string[]; detail?: string } }).result : undefined; if (!r) throw e; if (r.status === "conflict" && r.files!.length > 0) throw await this.sides(t, r.files!); if (r.status === "inner-repository") throw new Fault(422, `${r.folders!.map(plain).join(", ")} is a git repository of its own inside the team space, so its pages cannot reach the team. Move its .git folder away first`); throw new Fault(422, r.status === "conflict" ? "the team space keeps changing, or it does not take this change. What is yours stays here. Try again in a moment" : saidPlainly(r.detail ?? "it did not arrive")); }; }
   private async publish(a: Fields): Promise<object> {
     only(a, ["keep", "seen"]); const t = this.there(this.here()), trust = needTrust(t.repoPath), keep = this.keep(a); if (isRevoked(trust, t.member)) throw new Fault(403, "you are not in this team any more, so nothing of yours goes to it");
-    if (keep) { await this.sameConflict(t, a, async () => { const r = await fetchTeam(t); return r.status === "conflict" ? r.files : null; }); const r = await publishTeam(t, { keep }).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0, ...(r?.saved ? { saved: plain(r.saved) } : {}) }; }
-    readyToPublish(t); const files = await this.unsent(t, trust); if (files.length === 0) return { done: "publish", count: 0 };
-    return twice(a, { title: files.length === 1 ? "Publish this to the team?" : `Publish these ${files.length} things to the team?`, says: ["Every member gets it, and nobody can take it back.", "What the team published in the meantime is fetched with it."], files }, files.map((f) => [f.file, f.whole]), async () => { const r = await publishTeam(t).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0 }; });
+    // a choice between two texts is no yes to whatever else would leave with it: that is shown again, as it is by now
+    const both = keep ? await this.sameConflict(t, a) : [], o = both.length > 0 ? { keep } : {}, go = async (): Promise<object> => { const r = await publishTeam(t, o).catch(this.notSent(t)); return { done: "publish", count: r?.files.length ?? 0, ...(r?.saved ? { saved: plain(r.saved) } : {}) }; };
+    readyToPublish(t); const files = (await this.unsent(t, trust)).filter((f) => keep !== "theirs" || !both.includes(f.file)); if (files.length === 0) return both.length > 0 ? go() : { done: "publish", count: 0 };
+    return twice(a, { title: files.length === 1 ? "Publish this to the team?" : `Publish these ${files.length} things to the team?`, says: ["Every member gets it, and nobody can take it back.", "What the team published in the meantime is fetched with it.", ...(both.length > 0 ? [keep === "mine" ? "Where both changed the same, yours takes the place of the team’s." : "Where both changed the same, the team’s goes on, and yours is not sent."] : [])], files }, [o, both, files.map((f) => [f.file, f.whole])], go);
   }
   private async publishPage(a: Fields): Promise<object> {
     only(a, ["factory", "page", "feature", "keep", "seen"]); const t = this.there(this.here()), f = await this.vaultOf(text(a, "factory", 200, true, "choose a factory")!), page = text(a, "page", 500, true, "choose a page")!, feature = text(a, "feature", 200, true, "say which feature it is about")!.trim(), keep = this.keep(a);
     if (isRevoked(needTrust(t.repoPath), t.member)) throw new Fault(403, "you are not in this team any more, so nothing of yours goes to it");
     const known = (await listPages([{ scope: "factory", path: f.vault }])).find((p) => p.path === page); if (!known) throw bad("page", "there is no such page any more"); const { text: body } = await pageForTeam(t, f.vault, page), o = { vault: f.vault, page, feature }, sent = (new_: boolean): object => ({ done: "publish-page", title: named(known.title), already: !new_ });
-    const file = join("knowledge", page), has = plainKind(t.repoPath, file) === "file" ? readPlainFile(t.repoPath, file)! : null;
-    if (keep) { await this.sameConflict(t, a, async () => (body === has || (await theirsOf(t.repoPath, file)) === null ? null : [file])); return sent(await publishPage(t, { ...o, keep }).catch(this.notSent(t))); }
-    return twice(a, { title: `Publish “${named(known.title)}” to the team?`, says: ["Every member gets the whole page, and nobody can take it back.", has === null ? "The team has no page of this name yet." : has === body ? "The team has it already, word for word." : "The team has a page of this name. Yours takes its place.", "Nothing in it is marked as restricted, and nothing looks like a password."], files: [{ file: plain(page), what: `the page “${named(known.title)}”`, text: plain(body.slice(0, MOST_SHOWN)), cut: body.length > MOST_SHOWN }] }, [page, body, feature, has], async () => sent(await publishPage(t, o).catch(this.notSent(t))));
+    const file = join("knowledge", page), both = keep ? await this.sameConflict(t, a) : [], has = (await theirsOf(t.repoPath, file))?.toString("utf8") ?? null;
+    // what an earlier attempt could not send goes with it, so it is named too
+    const late = (await unpushedFiles(t.repoPath)).filter((x) => x !== file), others = (await this.unsent(t, needTrust(t.repoPath))).filter((x) => late.includes(x.file)); if (both.length > 0 && keep === "theirs") return sent(await publishPage(t, { ...o, keep }).catch(this.notSent(t)));
+    return twice(a, { title: `Publish “${named(known.title)}” to the team?`, says: ["Every member gets the whole page, and nobody can take it back.", has === null ? "The team has no page of this name yet." : has === body ? "The team has it already, word for word." : "The team has a page of this name. Yours takes its place.", "Nothing in it is marked as restricted, and nothing looks like a password."], files: [{ file: plain(page), what: `the page “${named(known.title)}”`, text: plain(body.slice(0, MOST_SHOWN)), cut: body.length > MOST_SHOWN }, ...others] }, [page, body, feature, has, both, others.map((x) => [x.file, x.whole])], async () => sent(await publishPage(t, both.length > 0 ? { ...o, keep } : o).catch(this.notSent(t))));
   }
 
   /** What a person wants changed, as the whole new state that a proposal holds. */

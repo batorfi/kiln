@@ -16,7 +16,7 @@ export interface Pages { /** Where the browser is, and nowhere else. */ origin: 
 export async function pagesOf(server: { port: number }, secret: string): Promise<Pages> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k61-pages-"))), store = join(dir, "shop"); mkdirSync(store); writeFileSync(join(store, STORE_FILE), "");
   const channel = await startChannel(channelSocketPath(store), { ready: () => true, webDoor: () => ({ factoryId: "shop", port: server.port, secret }) } as unknown as ChannelHandlers);
-  const door = await openDoor({ dir: join(dir, "host"), alone: false, factories: () => [{ id: "shop", name: "shop", store }], files: pageFiles(), started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }) }), origin = `http://127.0.0.1:${door.port}`;
+  const door = await openDoor({ dir: join(dir, "host"), hostDir: join(dir, "host"), me: () => "human@anna", alone: false, factories: () => [{ id: "shop", name: "shop", store }], files: pageFiles(), started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }) }), origin = `http://127.0.0.1:${door.port}`;
   return { origin, at: (page) => { const [path, hash] = page.split("#"); return `${origin}/${path}?secret=${door.secret}${hash === undefined ? "" : `#${hash}`}`; }, stop: async () => { await door.close(); await channel.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 /** A browser at `page` of the front door before the server at `origin`. `at` is the door's own address. */
