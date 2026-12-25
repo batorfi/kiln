@@ -78,13 +78,13 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 6: User Story 4 — Decide the roadmap with evidence in view (P1)
 
-- [ ] T031 [P] [US4] Tests: the brief with each kind of evidence, with none, with what was learned since the last approval, with a correction; every move possible at every readiness; nothing settles by waiting (FR-050 to FR-056, SC-009, SC-012).
-- [ ] T032 [US4] A candidate becomes a proposed row and its state follows: `packages/director/src/roadmap/{candidates,reshape}.ts` (FR-046).
-- [ ] T033 [US4] The planner reads open candidates as material and names the one a row came from; an unknown one is refused (FR-052).
-- [ ] T034 [US4] Corrections: flag, settle, *worth knowing*, the next brief (FR-054).
-- [ ] T035 [US4] Evidence in `kiln brief`, `/roadmap/evidence`, the live Roadmap page and gate brief in `packages/web/public/index.html`; saved with the decision (R11).
-- [ ] T036 [US4] The Concept or Architecture brief begins with the report (FR-055).
-- [ ] T037 [US4] The walk of quickstart 1 with a played model, from question to gate, in one test (SC-001).
+- [X] T031 [P] [US4] Tests: the brief with each kind of evidence, with none, with what was learned since the last approval, with a correction; every move possible at every readiness; nothing settles by waiting (FR-050 to FR-056, SC-009, SC-012).
+- [X] T032 [US4] A candidate becomes a proposed row and its state follows: `packages/director/src/roadmap/{candidates,reshape}.ts` (FR-046).
+- [X] T033 [US4] The planner reads open candidates as material and names the one a row came from; an unknown one is refused (FR-052).
+- [X] T034 [US4] Corrections: flag, settle, *worth knowing*, the next brief (FR-054).
+- [X] T035 [US4] Evidence in `kiln brief`, `/roadmap/evidence`, the live Roadmap page and gate brief in `packages/web/public/index.html`; saved with the decision (R11).
+- [X] T036 [US4] The Concept or Architecture brief begins with the report (FR-055).
+- [X] T037 [US4] The walk of quickstart 1 with a played model, from question to gate, in one test (SC-001).
 
 **Checkpoint**: the row's proof stands. If the rest should wait, the row can be closed here.
 

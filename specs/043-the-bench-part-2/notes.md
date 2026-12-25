@@ -67,3 +67,19 @@ A spike and commands of ours, and gemma4:12b for the draft. Four tries, of which
 **Whole suite after phase 5**, at `e3acf0f`: 2,586 tests, 13 failures, the same ones as in the baseline. The last change after it (`ab9d668`) was tested with the candidate tests, the boundaries and the network list.
 
 **Slow files after phase 5**, one after another with the installed gemma4:12b: 48 tests, 2 failures, both in `walk/real-worker-walk`. In one the model needed more than the 120 seconds it has for the checkpoint. In the other it called `list_files`, a tool that the reviewer does not have. r60's notes already say that this walk was never run to its end with a local model. It was not run on `main` for comparison.
+
+## Phase 6: the Roadmap gate (2026-12-25)
+
+- **What is saved is what was known at the decision**, read again at that moment, in the same document as the move. R11 says "what the person saw". If a page changed between reading and deciding, the two differ. The move does not become stale because of it, since evidence is no part of the state version (FR-056).
+- **Nothing here can hold a gate up.** Reading takes ten seconds at most. After that, or when it fails, the brief and the record say that the evidence could not be read, and the move goes through.
+- **A candidate becomes a proposal like any other**: it waits, a person accepts or declines, and a decline opens the candidate again.
+- **The planner** is not shown evidence from a restricted page when its model runs elsewhere. It sees that there is some. Candidates that do not fit into the model's memory are left out from the end, and the planner is told how many. The very first roadmap does not include candidates.
+- **A reply that names a candidate the planner was not given** is refused as a whole.
+- **"Its size cannot be told"** follows from there being no evidence, never from a model's opinion.
+- **Research and spikes are offered as commands to copy.** The buttons of design 11 come with the Bench screen (phase 7).
+- **A correction** can be marked on a planned row only, by a person, and with a page. The keeper does not suggest any: R12 allows it, and no requirement needs it.
+- **The page** is the plain front door (`index.html`), not the look of designs 11 and 11b. It was looked at in Chrome with sample data; a correction was settled there.
+- **Seen on the way**: a command of one's own in a spike, started at the moment the agent's work is being saved, can fail with git's message that its index is locked. Trying again works. Not changed.
+- The walk of quickstart 1 is `cli/tests/bench-walk.test.ts`, with a played model. No real model has done the whole walk.
+
+**Whole suite after phase 6**, at `75e0fbb`: 2,602 tests, 13 failures, the same ones as in the baseline. After it only one line of style changed. The slow files with a local model were not run again.

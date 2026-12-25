@@ -65,7 +65,9 @@ A declined proposal takes a candidate back to *open*.
 
 **Evidence**: `ref` (a knowledge page, or a shared result with its version), `by`, `at`, `says` (one line that its author confirmed), `answer` for a report. Origin, maturity and flags are read from the page each time, never copied.
 
-**kiln.roadmap-correction** (`kiln.correction` belongs to concepts already): `id`, `row`, `ref`, `why`, `by`, `at`, `state` (open, taken in, no longer applies).
+**kiln.roadmap-correction** (`kiln.correction` belongs to concepts already): `id`, `row`, `ref`, `why`, `by`, `at`, `base` (what the row said then), `settled` (because, by, at). *Taken in* is not stored: it is so when the row says something else than `base`.
+
+**kiln.row-proposal** and **kiln.roadmap-row** gain `candidate`. **kiln.move** gains `known` at a Roadmap gate: the evidence and readiness at the moment of the decision.
 
 `kiln.row-proposal.from` gains `candidate`; a row keeps the candidate's id.
 

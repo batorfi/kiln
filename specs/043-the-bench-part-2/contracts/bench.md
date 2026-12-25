@@ -31,9 +31,10 @@ kiln candidate evidence <candidate> --page <page> | --shared <id> [--says "…"]
 kiln candidate edit <candidate> [--name|--sentence|--assumes "…"] [--drop|--unproven <n>]… [--without <page>]…   ●
 kiln candidate merge <candidate> --into <candidate>   ●
 kiln candidate close|reopen <candidate> --because "…"   ●
-kiln candidate to-roadmap <candidate>            ●   a proposed row that waits for a person
+kiln candidate to-roadmap <candidate> [--serves <requirement>]…   ●   a proposed row that waits for a person
 kiln candidate to-team <candidate>               ●
 
+kiln roadmap evidence [--json]                       what speaks for each planned feature; without a running factory
 kiln roadmap correction flag <row> --page <page> --because "…"   ●
 kiln roadmap correction settle <correction> --because "…"        ●
 
@@ -80,6 +81,7 @@ All need the page's secret. Reads are GET and never cause a model call.
 | `/bench/candidate?id=` | one, with evidence and readiness |
 | `/bench/branches` | kept spike branches |
 | `/roadmap/evidence` | per row: candidate, evidence, assumptions, readiness; what was learned; corrections |
+| `/roadmap/act` (POST) | `flag` and `settle` a correction. By name, never a command line |
 
 `POST /bench/act` takes `{ command, … }` with the names of the terminal. What leaves the bench takes two steps: the first answers with what others will see and its digest, the second carries that digest. 409 when it would now be something else.
 
