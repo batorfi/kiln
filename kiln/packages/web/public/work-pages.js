@@ -26,18 +26,30 @@
     if (x.state === "cannot be read") return h("p", {}, "Its folder is not there, or another KILN made it. KILN changed nothing there.");
     return h("p", {}, "It works when a feature is chosen.");
   }
+  /** Which factories stand here. Neither act touches a file of a factory. */
+  function adding(after) {
+    var box = h("div", {}), folder = h("input", { type: "text", autocomplete: "off", spellcheck: "false" }), name = h("input", { type: "text", autocomplete: "off", maxlength: "60" }), off = h("div", {}), done = function (said) { return function () { box.replaceChildren(); after(said); }; };
+    var add = function (e, body, said) { kit.run(e.currentTarget, function () { return kiln.post("/factories/act", Object.assign({ act: "add" }, body)); }, done(said)); };
+    var open = button("Add a factory", "secondary", function () {
+      if (box.firstChild) { box.replaceChildren(); return; }
+      box.replaceChildren(card("Add a factory", [h("p", {}, "A factory that is on this machine already, and not on the list. Nothing in its folder is changed."), h("div", { cls: "two" }, kit.field("Its folder", folder, "The whole path, for example /Users/anna/kiln/factories/shop"), kit.field("Its name", name)), h("div", { cls: "row" }, button("Put it on the list", "primary", function (e) { add(e, { folder: folder.value, name: name.value }, "It is on the list."); })), off, note("A new factory is made in a terminal: ", h("code", {}, "kiln init"))])); folder.focus();
+      kiln.get("/factories").then(function (l) { off.replaceChildren.apply(off, l.off.length ? [h("p", { cls: "section-label" }, "Taken off before"), h("ul", { cls: "plain-list" }, l.off.map(function (f) { return h("li", { cls: "row row--between" }, h("div", {}, h("strong", {}, f.name), h("p", { cls: "meta" }, f.folder)), f.there ? button("Put it back", "quiet", function (e) { add(e, { folder: f.folder, name: f.name }, f.name + " is on the list again."); }, { "aria-label": "Put " + f.name + " back" }) : h("span", { cls: "meta" }, "its folder is not there")); }))] : []); }).catch(function (e) { off.replaceChildren(note("What was taken off before cannot be read: " + e.message)); });
+    }, { "data-key": "add" });
+    return { button: open, box: box };
+  }
+  function taking(x, after) { var out = h("div", {}); return [h("details", { "data-key": "more:" + x.id }, h("summary", {}, "More"), h("div", { cls: "row row--gap" }, button("Take it off the list", "quiet", function (e) { kit.twice(e.currentTarget, out, "Yes, take it off", function (yes) { return kiln.post("/factories/act", Object.assign({ act: "take-off", factory: x.id }, yes)); }, function () { after(x.name + " is off the list. Its files stay where they are."); }); }, { "aria-label": "Take " + x.name + " off the list", "data-key": "off:" + x.id })), out)]; }
   function overview() {
-    var frame = null, today = null, shown = "";
+    var frame = null, today = null, shown = "", told = function (said) { kit.say(said); }, more = adding(told);
     function draw() {
       if (!frame) return; var key = JSON.stringify([frame.factories, frame.waits, today]); if (key === shown) return; shown = key; var away = today && today.away;
       show(header(["Workshop"], title(frame), frame.waits ? [a("/needs", many(frame.waits, "thing waits", "things wait") + " for you"), "."] : null, [feed()]), [
         away ? h("div", { cls: "standing" }, h("p", {}, h("strong", {}, "You were away since " + kit.clock(away.since) + "."), " " + (away.delegated ? many(away.delegated, "gate was", "gates were") + " decided under your delegation." : "Nothing was decided for you."), " ", a("/coming-back", "What happened"))) : null,
         frame.factories.length ? h("div", { cls: "thirds" }, frame.factories.map(function (x) {
           var p = PILL[x.state] || ["neutral", "–", x.state], off = x.state === "not running";
-          return h("section", { cls: "card", "aria-label": x.name }, h("div", { cls: "row row--between" }, h("h2", { cls: "doc-title" }, x.name), pill(p[0], p[1], p[2])), doing(x), x.state === "cannot be read" ? null : h("div", { cls: "row" }, h("a", { cls: "button button--secondary", href: kiln.to(off ? "record" : "", x.id), "data-key": "open:" + x.id, "aria-label": (off ? "Read the record of " : "Open ") + x.name }, off ? "Read its record" : "Open")));
+          return h("section", { cls: "card", "aria-label": x.name }, h("div", { cls: "row row--between" }, h("h2", { cls: "doc-title" }, x.name), pill(p[0], p[1], p[2])), doing(x), x.state === "cannot be read" ? null : h("div", { cls: "row" }, h("a", { cls: "button button--secondary", href: kiln.to(off ? "record" : "", x.id), "data-key": "open:" + x.id, "aria-label": (off ? "Read the record of " : "Open ") + x.name }, off ? "Read its record" : "Open")), taking(x, told));
         })) : card("Your first factory", [h("p", {}, "A factory builds one product. It belongs to a folder with your code."), note("In the terminal: ", h("code", {}, "kiln init"))]),
         today && today.factories.length ? card("Today", kit.table("Today, can be scrolled", ["Factory", "Steps finished", "Gates decided", "Left this machine", "Spent"], today.factories.map(function (t) { return t.trouble ? [t.name, t.trouble, "", "", ""] : [t.name, String(t.steps), String(t.gates), many(t.left, "request"), kit.usd(t.usd)]; }))) : null,
-        h("div", { cls: "row row--gap" }, a("/coming-back", "Coming back", "quiet"), a("/records", "Records", "quiet"))]);
+        h("div", { cls: "row row--gap" }, a("/coming-back", "Coming back", "quiet"), a("/records", "Records", "quiet"), frame.alone ? null : more.button), more.box]);
     }
     var read = function () { return kiln.get("/today").then(function (t) { today = t; draw(); }, function (e) { kit.say("What happened today cannot be shown: " + e.message); }); }, soon = kit.live(read);
     kiln.watch(function (f) { frame = f; draw(); soon(); }); kiln.again(read);

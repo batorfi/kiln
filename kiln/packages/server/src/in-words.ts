@@ -19,4 +19,4 @@ export function whoIs(actor: string, me?: string): string {
   return actor.replace(/^human@/, "");
 }
 export const MOVED: Record<string, string> = { approve: "approved", revise: "asked for a revision", reject: "rejected", restart: "restarted", "split+revise": "split the work", mitigate: "repaired by itself", "edit-rows": "edited rows", "add-row": "added a row", "drop-row": "dropped a row" };
-export const placeWord = (locality: unknown): string => locality === "local" ? "on this machine" : locality === "private" ? "on a machine of yours" : locality === "remote" ? "elsewhere" : "place not known";
+export const placeWord = (locality: unknown): string => locality === "local" ? "on this machine" : locality === "private" ? "on your own network" : locality === "remote" ? "elsewhere" : "place not known";

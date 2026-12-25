@@ -40,7 +40,7 @@ window.kiln = (function () {
     var badge = function (n, what) { return n ? h("span", { "class": "nav-rail__badge", "aria-label": n + " " + what }, String(n)) : null; };
     var items = f.menu.filter(function (m) { return !m.ofFactory || factory || f.usual; }).map(function (m) {
       var href = m.ofFactory ? to(m.to) : m.to;
-      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : null));
+      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : m.to === "/health" ? badge(f.health, f.health === 1 ? "needs a look" : "need a look") : null));
     });
     var all = f.factories.map(function (x) {
       var s = STATE[x.state] || [x.state, "off"];

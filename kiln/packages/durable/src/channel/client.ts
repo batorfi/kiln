@@ -2,6 +2,7 @@
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import type { ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
@@ -97,6 +98,8 @@ export interface ChannelClient {
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   /** r59: records what changed in the configuration the factory runs with. */
   configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
+  /** r61: what a check of a model found, recorded by the factory itself. */
+  modelChecked(key: Key, checked: ModelChecked, by: string): Promise<CommandOutcome<any>>;
   webDoor(): Promise<WebDoor | null>;
   /** r61: resolves when the connection ends, by either side. The owner has ended then, or this client was closed. */
   ended: Promise<void>;
@@ -332,6 +335,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       return r.result as JSON;
     },
     conceptRecord: async (key, command, by) => answered(await request({ op: "concept.record", key, command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<ConceptResult>,
+    modelChecked: async (key, checked, by) => answered(await request({ op: "model.checked", key, checked, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<any>,
     configApply: async (by, dir) => {
       const r = await request({ op: "config.apply", by, ...(dir === undefined ? {} : { dir }) });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

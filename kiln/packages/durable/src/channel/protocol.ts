@@ -2,6 +2,7 @@
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
+import type { ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
@@ -91,6 +92,7 @@ export type ChannelRequest =
   | { id: number; op: "roadmap.correction"; command: CorrectionCommand; by: string }
   | { id: number; op: "roadmap.candidate"; command: CandidateCommand; by: string }
   | { id: number; op: "concept.record"; key: Key; command: ConceptCommand; by: string }
+  | { id: number; op: "model.checked"; key: Key; checked: ModelChecked; by: string }
   // r59: records what changed in the factory's own configuration directory. The files are read there; nothing of them travels here.
   | { id: number; op: "web.door" }
   | { id: number; op: "config.apply"; by: string; /** Which tree the caller means; another than the factory's own is refused. */ dir?: string };
@@ -104,7 +106,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["web.door", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
+const OPS = ["web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

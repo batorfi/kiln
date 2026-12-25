@@ -1,11 +1,14 @@
 // r59 T047 (FR-050, FR-053, research.md R9, R18): `kiln concept setup` — a person says on which model the concept-maker runs, and whether research may read and search the public web. Until then no session
 // begins. Nothing is written or sent before they accept; the choice is recorded as an ordinary change of configuration.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { applyConfigChange } from "#durable/record/config-apply.ts";
 import { sourceInfo } from "#bench/search.ts";
 import { MAKER } from "#knowledge/concepts/page.ts";
+import { v2 } from "#contracts/flow/v2.ts";
+import { checkConfig, walkAllFiles, type CheckConfigResult } from "#record/config/check.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
 import { readConfig, writeFactoryFile, writeSearchPolicy, type FactoryFile, type ParsedConfig } from "#record/config/read.ts";
 import { researchPolicy, SEARCHES_PER_MONTH, webChosen, webPolicyFor, withWebChoice, WEB_ROLES, type SearchSource, type WebChoice } from "#record/config/research-policy.ts";
@@ -112,6 +115,25 @@ export async function conceptSetup(w: SetupWishes, say: (text: string, data: unk
     [research, yes] = [(said || "search") as WebChoice, true]; // they have just read what it means
   }
 
+  const plan = planSetup({ ...w, research });
+  if (plan.toConfirm.length > 0 && !yes) {
+    say(`${plan.toConfirm.join("\n\n")}\n\nNothing was changed. To accept this, run the same command with --yes.`, { changed: false, accept: "--yes" });
+    return 1;
+  }
+  const { model, locality, source, noKey, searchByDefault } = await settleSetup(w, plan), { makeDefault } = plan;
+  say([
+    `Recorded for "${w.factoryId}", by ${w.by}.`, `Model:    ${model}, ${WHERE[locality]}`,
+    ...(research ? [`Research: ${research === "off" ? "off: nothing leaves this machine for it" : research === "named" ? "only pages you name, and links in them" : `public search with ${sourceInfo(source!).name}`}`] : []),
+    ...(makeDefault ? ["New factories in this workshop start with search, unless they are created as local-only."] : []),
+    ...(noKey ? [`${source!.credentialEnv} is not set in this terminal. Set it where the factory runs; until then research reads only the pages you name. KILN never asks for the key.`] : []),
+  ].join("\n"), { changed: true, model, locality, ...(research ? { research } : {}), searchByDefault });
+  return 0;
+}
+
+export interface SetupPlan { settings: Settings; /** What a person has to know before they accept it. Empty: nothing new leaves this machine. */ toConfirm: string[]; research?: WebChoice; firstSearch: boolean; makeDefault: boolean }
+/** r61 T041: what a choice would come to. Nothing is written. */
+export function planSetup(w: SetupWishes): SetupPlan {
+  const p = readConfig(w.configDir), f = p.factories.get(w.factoryId), research = w.research as WebChoice | undefined;
   let settings: Settings = { profile: f?.profile, egress: f?.egress, budget: f?.budget, tierOverrides: f?.tierOverrides };
   const toConfirm: string[] = [];
   const firstSearch = research === "search" && !researchPolicy(p).search;
@@ -125,21 +147,28 @@ export async function conceptSetup(w: SetupWishes, say: (text: string, data: unk
     if (web && settings.profile !== "local-only") settings = withWebChoice(p, { ...settings, file: "" }, web);
     if (m.sends) toConfirm.push(m.sends);
   }
-  if (toConfirm.length > 0 && !yes) {
-    say(`${toConfirm.join("\n\n")}\n\nNothing was changed. To accept this, run the same command with --yes.`, { changed: false, accept: "--yes" });
-    return 1;
-  }
-
-  // both files or neither
+  return { settings, toConfirm, research, firstSearch, makeDefault };
+}
+/** All that a choice writes. Returns the roles that were not there before. */
+function writeSetup(dir: string, factoryId: string, { settings, firstSearch, makeDefault }: SetupPlan): string[] {
+  const added = ensureBenchRoles(dir);
+  if (firstSearch) writeSearchPolicy(dir, { provider: "parallel", default: makeDefault ? "on" : "off", credentials: "env:PARALLEL_API_KEY", searches_per_month: SEARCHES_PER_MONTH });
+  else if (makeDefault) writeSearchPolicy(dir, { default: "on" });
+  writeFactoryFile(dir, factoryId, settings); return added;
+}
+/** r61 T041: the choice, tried on a copy of the settings: whether it would be accepted, before anything of it is written. */
+export function trySetup(w: SetupWishes, plan: SetupPlan): { check: CheckConfigResult; added: string[] } {
+  const copy = mkdtempSync(join(tmpdir(), "kiln-settings-"));
+  try { for (const f of walkAllFiles(w.configDir)) { mkdirSync(dirname(join(copy, f)), { recursive: true }); copyFileSync(join(w.configDir, f), join(copy, f)); } const added = writeSetup(copy, w.factoryId, plan); return { check: checkConfig(copy, v2.roster), added }; } finally { rmSync(copy, { recursive: true, force: true }); }
+}
+/** Does exactly that: both files or neither. */
+export async function settleSetup(w: SetupWishes, plan: SetupPlan): Promise<{ model: string; locality: "local" | "private" | "remote"; source?: SearchSource; noKey: boolean; searchByDefault: boolean }> {
   const paths = [join(w.configDir, "policies", "research.yaml"), join(w.configDir, "factories", `${w.factoryId}.yaml`)];
   const before = paths.map((x) => (existsSync(x) ? readFileSync(x) : null));
   const undo = (): void => paths.forEach((x, i) => { if (before[i]) writeFileSync(x, before[i]); else rmSync(x, { force: true }); });
   let out: Awaited<ReturnType<typeof applyConfigChange>>;
   try {
-    ensureBenchRoles(w.configDir);
-    if (firstSearch) writeSearchPolicy(w.configDir, { provider: "parallel", default: makeDefault ? "on" : "off", credentials: "env:PARALLEL_API_KEY", searches_per_month: SEARCHES_PER_MONTH });
-    else if (makeDefault) writeSearchPolicy(w.configDir, { default: "on" });
-    writeFactoryFile(w.configDir, w.factoryId, settings);
+    writeSetup(w.configDir, w.factoryId, plan);
     out = w.client ? await w.client.configApply(w.by) : await applyConfigChange(w.store, w.configDir, w.by);
   } catch (e) { undo(); throw e; }
   if ("refused" in out) {
@@ -148,13 +177,6 @@ export async function conceptSetup(w: SetupWishes, say: (text: string, data: unk
   }
   const now = readConfig(w.configDir);
   const m = benchModelFor(now, w.factoryId, MAKER);
-  const source = research === "search" ? researchPolicy(now).search : undefined;
-  const noKey = source?.credentialEnv && !(w.env ?? process.env)[source.credentialEnv];
-  say([
-    `Recorded for "${w.factoryId}", by ${w.by}.`, `Model:    ${m.model}, ${WHERE[m.locality]}`,
-    ...(research ? [`Research: ${research === "off" ? "off: nothing leaves this machine for it" : research === "named" ? "only pages you name, and links in them" : `public search with ${sourceInfo(source!).name}`}`] : []),
-    ...(makeDefault ? ["New factories in this workshop start with search, unless they are created as local-only."] : []),
-    ...(noKey ? [`${source!.credentialEnv} is not set in this terminal. Set it where the factory runs; until then research reads only the pages you name. KILN never asks for the key.`] : []),
-  ].join("\n"), { changed: true, model: m.model, locality: m.locality, ...(research ? { research } : {}), searchByDefault: researchPolicy(now).searchByDefault });
-  return 0;
+  const source = plan.research === "search" ? researchPolicy(now).search : undefined;
+  return { model: m.model, locality: m.locality, source, noKey: Boolean(source?.credentialEnv && !(w.env ?? process.env)[source.credentialEnv]), searchByDefault: researchPolicy(now).searchByDefault };
 }

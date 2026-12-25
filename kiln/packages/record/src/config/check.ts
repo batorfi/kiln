@@ -97,7 +97,7 @@ function checkLocality(parsed: ParsedConfig, faults: Fault[]): void {
 
 /** `checkConfig(dir)`: validates everything in one pass, before anything applies. Returns every fault found
  * (never stops at the first); never-vacuous (FR-032); `parsed` present only when `ok: true`. */
-export function checkConfig(dir: string, flowRoster: FlowRoster): CheckConfigResult {
+export function checkConfig(dir: string, flowRoster: FlowRoster, /** r61 (FR-032): the settings of one factory as they would be, before its file is written. */ instead?: { factoryId: string; file: FactoryFile }): CheckConfigResult {
   const failures: Fault[] = [];
   const notes: string[] = [];
 
@@ -111,6 +111,7 @@ export function checkConfig(dir: string, flowRoster: FlowRoster): CheckConfigRes
     throw e;
   }
 
+  if (instead) parsed.factories.set(instead.factoryId, instead.file);
   failures.push(...validateShape(parsed));
   failures.push(...checkJudgeTier(parsed, flowRoster));
   failures.push(...checkCrossFamilyJudging(parsed, flowRoster));

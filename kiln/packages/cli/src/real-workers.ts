@@ -58,14 +58,16 @@ export interface OnThisMachine { hostDir: string; name: string; givesWay?: boole
  * whole tree — on EVERY call, including every gate-brief read); `config-watch.ts`'s poll keeps that cache
  * current within its own interval of any real change, so this is still never a stale snapshot, at the cost
  * of no re-parse of its own. */
-export function resolveModelFor(parsed: ParsedConfig, role: string): string | null {
+/** r61 T041: `factoryId`: a role of this factory may have a model of its own (`tier_overrides`). A judge never has. */
+export function resolveModelFor(parsed: ParsedConfig, role: string, factoryId?: string): string | null {
   // r23 (research.md R8): a `kind: "planner"` or `kind: "keeper"` role with NO `tiers.yaml` entry at all
   // silently defaults to "strongest" — the SAME default `workers/src/config-roster.ts`'s own `entryFor`
   // already applies for the conversation itself; found here too (a planner's model was always typed
   // explicitly via `--model` until this row's keeper needed this port to resolve one on its own).
   // Such a role judges nothing, so tiers.yaml may give it another tier, and then it runs on that tier's model. Before 2026-12-24 that was no model at all, and the knowledge base silently stood still.
   const free = ["planner", "keeper", "researcher"].includes(String(parsed.roles.get(role)?.kind ?? ""));
-  const tier = parsed.tiers[role] ?? (free ? "strongest" : undefined);
+  const overrides = free && factoryId !== undefined ? parsed.factories.get(factoryId)?.tierOverrides : undefined, own = typeof overrides === "object" && overrides !== null ? (overrides as Record<string, unknown>)[role] : undefined;
+  const tier = own ?? parsed.tiers[role] ?? (free ? "strongest" : undefined);
   if (tier === undefined || (tier !== "strongest" && !free)) return null;
   const model = [...parsed.models.values()].find((m) => m.tier === tier);
   return model ? String(model.id) : null;
@@ -150,7 +152,7 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: On
   const policy: PolicyApi = {
     resolveModelFor: (role) => {
       try {
-        return resolveModelFor(currentConfig(), role);
+        return resolveModelFor(currentConfig(), role, machine?.name);
       } catch {
         return null; // the tree no longer parses/validates: an honest gap, never thrown through this port
       }

@@ -5,6 +5,7 @@ import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
 import { startChannel } from "./channel/server.ts";
 import { applyThrough, treeAt, type ApplyRefusal, type ApplyResult } from "./record/config-apply.ts";
+import { recordModelCheck } from "./record/model-check.ts";
 import { makeCommandApi, runCommand } from "./commands.ts";
 import { openGate } from "./gate/open.ts";
 import { submitMove } from "./gate/move.ts";
@@ -490,6 +491,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         ...(opts.space ? { space: opts.space } : {}),
         conceptRecord: (key, command, by) => runConceptCommand(commands, key, command, by),
         configApply: (by, dir) => factory.configApply(by, dir),
+        modelChecked: (key, checked, by) => recordModelCheck((k, kind, request, effect, actor) => runCommand(services, k, kind, request, effect, actor), key, checked, by),
         webDoor: () => door,
       });
       return channel;
