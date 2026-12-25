@@ -1,5 +1,6 @@
 // `cli/src/bench-port.ts` (r34 T024): the running factory's side of the bench — the private sessions it can run, on which model. Built here because `cli` alone may reach `bench`,
 // `workers` and the configuration together; handed to `openFactory` as `bench` and `tasks`, exactly like the other real ports.
+import { randomBytes } from "node:crypto";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { isConceptPath, linkName } from "#record/config/concept-paths.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
@@ -81,11 +82,13 @@ export interface RealBench extends BenchModule {
   merged: Consumer;
   /** From now until `close`: `tend` and `compareMerged` at once, then every hour. */
   startTending(/** How the knowledge base takes a document (r54). */ ingest?: Reach["ingest"]): void;
+  /** r54: one look into the watched folder. The clock asks for one every five seconds. Says how many files were fed. */
+  lookInFolder(): Promise<number>;
   /** r54: what the clock does for the Feed each minute. */
   feedDue(): Promise<void>;
   close(): void;
 }
-const HOUR = 3_600_000;
+const HOUR = 3_600_000, FOLDER_LOOK = 5_000;
 export async function makeRealBench(o: { hostDir: string; configDir: string; repoPath: string; factoryId: string; vaults?: { factory: string; workshop: string }; config?: () => ParsedConfig; /** Test seams of the web module. */ net?: WebDeps["net"] }): Promise<RealBench> {
   const vaults = o.vaults ?? benchVaults();
   const config = o.config ?? currentConfig;
@@ -112,7 +115,7 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const closed = async (id: string): Promise<boolean> => [...(await restrictedIn(vaults.factory)).paths].some((p) => isConceptPath(p) && p.endsWith(`/${linkName(id)}.md`));
   const feedSorting = makeFeedSorting({
-    hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
+    hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, vaults: [vaults.factory, vaults.workshop], model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
     capReached: () => capReached(store, researchPolicy(config()).caps) !== null, start: (id) => module.port.start(id), cancel: (id) => module.port.cancel(id),
   });
   const module: BenchModule = createBench({
@@ -150,6 +153,21 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     const s = services(), service = new FeedService({ hostDir: o.hostDir, configDir: o.configDir, owner: desk.owner, desk });
     try { await service.carryOn({ store: s.storeDir, factoryId: o.factoryId, candidate: (c, by) => runCandidateCommand(makeCommandApi(s), o.configDir, c, by), act: (key, c, by) => feedAct(s, key, c, by) as Promise<JsonValue>, ...(ingest ? { ingest } : {}) }); } finally { service.close(); }
   };
+  // r54 (R9): the watched folder. One look at a time, and by one owner of the workshop at a time
+  const watcher = `${process.pid}-${randomBytes(4).toString("hex")}`;
+  let folder: FeedService | undefined, folderClock: ReturnType<typeof setInterval> | undefined, inFolder: Promise<number> | undefined, ended = false;
+  const lookInFolder = (): Promise<number> => {
+    if (ended) return Promise.resolve(0);
+    folder ??= new FeedService({ hostDir: o.hostDir, configDir: o.configDir, owner: desk.owner, desk, vaults });
+    const service = folder;
+    return (inFolder ??= service.lookInFolder(watcher, () => ended).finally(() => { inFolder = undefined; }));
+  };
+  const endFolder = (): void => {
+    ended = true; clearInterval(folderClock);
+    const service = folder, end = (): void => { try { service?.store.endWatch(watcher); } catch { /* another owner takes over a little later */ } finally { service?.close(); } };
+    if (inFolder) void inFolder.then(end, end); else end();
+  };
+  const folderDue = (): void => void lookInFolder().catch(() => { /* a file or the store could not be used now: the next look tries again */ });
   // r35 (FR-045): what linked work took, once it has ended
   const tell = async (): Promise<void> => {
     if (telling || !factory) return;
@@ -184,5 +202,5 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const merged: Consumer = { name: "concept-compare", version: 1, mode: "effect", async deliver(batch) { if (batch.some((e) => e.type === "walk.completed")) lookAtMerges(); } };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, port, merged, compareMerged, feedDue, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: (i) => { ingest = i; clock ??= setInterval(tick, 60_000).unref(); tick(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); feedSorting.close(); store.close(); } };
+  return { ...module, port, merged, compareMerged, feedDue, lookInFolder, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: (i) => { ingest = i; clock ??= setInterval(tick, 60_000).unref(); tick(); folderClock ??= setInterval(folderDue, FOLDER_LOOK).unref(); folderDue(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); endFolder(); feedSorting.close(); store.close(); } };
 }

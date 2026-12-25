@@ -13,7 +13,7 @@ import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { readConfig } from "#record/config/read.ts";
-import { mayHoldSecret, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { mayHoldSecret, sortingSetting, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor, benchVaults } from "./bench-port.ts";
@@ -33,16 +33,18 @@ const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
        kiln feed route --id <item> --destination candidate [--name "…"] [--sentence "…"] [--assumes "…"]... --store <dir> [--yes]
                                                                what you leave out is taken from KILN's draft
        kiln feed unroute --routing <choice>
+       kiln feed share --id <item> [--store <dir>] [--yes]     its text goes to the team, signed by you. --store: of a factory whose restricted pages are looked at
        kiln feed clear --id <item>                             you looked, and it holds no secret
-       kiln feed settings [--sorting local|elsewhere|off]
+       kiln feed settings [--sorting local|elsewhere|off] [--folder <path> [--yes] | --folder off]
+                                                               every new file in this folder is fed; KILN only reads there
        places: ${Object.keys(PLACES).join(", ")}
        ${Object.entries(PLACES).filter(([, p]) => p.factory).map(([k]) => k).join(", ")}: with --store <dir> of the running factory
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "code", "selected", "name", "sentence", "assumes", "id", "destination", "target", "feature", "routing", "sorting", "state", "store", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "selected", "name", "sentence", "assumes", "id", "destination", "target", "feature", "routing", "sorting", "folder", "state", "store", "by", "host-dir", "config-dir"];
 const SWITCHES = ["waiting", "unsorted", "dealt-with", "yes", "json"];
 
 interface At { a: BenchArgs; feed: FeedService; hostDir: string; owner: string; asker: Asker; say(text: string, data: unknown): void }
-const plain = (t: string): string => inPlain(t).text;
+const plain = (t: string): string => inPlain(t.replace(/\r\n/g, "\n").replace(/\t/g, "    ")).text;
 const line = (t: string): string => plain(t).replace(/\s*\n\s*/g, " ");
 const when = (at: number): string => { const d = new Date(at), p = (n: number): string => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const who = (p: string): string => line(p.replace(/^human@/, ""));
@@ -59,7 +61,7 @@ export async function feedCommand(sub: string | undefined, args: string[], asker
   let feed: FeedService | undefined, desk: Desk | undefined;
   try {
     desk = openDesk({ hostDir, configDir, by: a.one("by"), vaults: benchVaults() });
-    feed = new FeedService({ hostDir, configDir, owner: desk.owner, desk, sorter: () => { try { return benchModelFor(readConfig(configDir), "", SORTER); } catch { return null; } } });
+    feed = new FeedService({ hostDir, configDir, owner: desk.owner, desk, vaults: benchVaults(), sorter: () => { try { return benchModelFor(readConfig(configDir), "", SORTER); } catch { return null; } } });
     await feed.carryOn(); // what needs no factory, and was ended half way
     return await act({ a, feed, hostDir, owner: desk.owner, asker, say: (text, data) => console.log(json ? JSON.stringify(data) : text) });
   } catch (e) {
@@ -126,16 +128,17 @@ const placeName = (r: { destination: string; target: string | null; made?: strin
 const trailLine = (r: FeedRouting): string => `  ${r.id}  ${placeName(r)}: ${BECAME[r.state]}${r.detail.why ? `, ${line(r.detail.why)}` : ""}. By ${who(r.routedBy)}, ${when(r.routedAt)}${r.unroutedAt ? `, until ${when(r.unroutedAt)}` : ""}`;
 async function item(x: At): Promise<number> {
   const { a, feed, hostDir, owner, say } = x, v = feed.view(feed.must(id(a))), text = textOf(hostDir, v.item), store = a.one("store");
-  const places = store ? await reached(store, hostDir, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal;
+  const places = store ? await reached(store, hostDir, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal, { shared } = feed.sharing(v.item.id);
   say([
     `${v.item.id}  ${line(v.title)}`, `${STATE[v.standing]}, ${v.item.kind}, fed ${when(v.item.capturedAt)}${v.fedAgain > 0 ? `, and ${v.fedAgain} more time${v.fedAgain === 1 ? "" : "s"}` : ""}`,
     ...(v.item.origin ? [originLine(v.item.origin)] : []), ...(mayHoldSecret(v.item) ? ["It may hold a secret. If you looked and it holds none: kiln feed clear"] : []), ...(v.note ? [v.note] : []),
     `\nThe original\n${text === null ? "  (no text that KILN can read)" : plain(text).split("\n").map((l) => `  ${l}`).join("\n")}`,
     ...(p ? [`\nDraft by ${line(p.model)}${p.locality === "local" ? ", on this machine" : p.locality ? ", elsewhere" : ""}, ${when(p.sortedAt)}\n  ${line(p.gist)}`, ...p.destinations.map((d) => `  ${placeName(d)}: ${line(d.wording)}${d.name ? `\n      ${line(d.name)}: ${line(d.sentence ?? "")}` : ""}`)] : []),
     ...(v.trail.length > 0 ? [`\nWhere it went\n${v.trail.map(trailLine).join("\n")}`] : []),
+    ...(shared ? [`\nShared with the team: version ${shared.version}, ${when(shared.at)}`] : []),
     `\nWhat you can choose (kiln feed route --id ${v.item.id} --destination …)\n${Object.entries(PLACES).map(([k, d]) => `  ${k}: ${d.does} ${d.back}`).join("\n")}`,
     ...(places ? [`  gates that are open: ${places.gates.map((g) => `${g.id} (${line(g.title)})`).join(", ") || "none"}`] : ["  the gates that are open: add --store <dir>"]), `  steps: ${Object.entries(FEED_STEPS).map(([k, s]) => `${k} (${s.name})`).join(", ")}`,
-  ].join("\n"), { item: v.item, proposal: p, trail: v.trail, standing: v.standing, note: v.note, ...(places ? { places } : {}) });
+  ].join("\n"), { item: v.item, proposal: p, trail: v.trail, standing: v.standing, note: v.note, shared, ...(places ? { places } : {}) });
   return 0;
 }
 
@@ -190,12 +193,40 @@ async function unroute({ a, feed, hostDir, say }: At): Promise<number> {
 const told = (v: FeedView): string => `${v.item.id}  ${line(v.title)}\n${v.note ?? STATE[v.standing]}`;
 const sort = async ({ a, feed, say }: At): Promise<number> => { const v = feed.sort(id(a)); say(told(v), v.item); return 0; };
 const clear = async ({ a, feed, say }: At): Promise<number> => { const v = feed.clear(id(a)); say(`${told(v)}\nIt counts as holding no secret, because you looked.`, v.item); return 0; };
-const SORTING: Record<SortingSetting, string> = { local: "with a model on this machine only", elsewhere: "also with a model elsewhere, but never what may hold a secret", off: "turned off" };
-async function settings({ a, feed, say }: At): Promise<number> {
-  const to = a.one("sorting");
-  if (to !== undefined && !Object.hasOwn(SORTING, to)) throw new Usage(`--sorting is one of ${Object.keys(SORTING).join(", ")}`);
-  const s = feed.sorting(to as SortingSetting | undefined);
-  say(`Sorting: ${SORTING[s.sorting]}${s.by ? ` (${who(s.by)}, ${when(s.at!)})` : ""}`, s);
+/** FR-030 to FR-034: one item, exactly as the others will have it, and only after a yes. */
+async function share({ a, feed, hostDir, asker, say }: At): Promise<number> {
+  const it = id(a), store = a.one("store"), s = store ? await reached(store, hostDir, (_r, about) => feed.prepareShare(it, about?.vaults as { factory: string; workshop: string } | undefined)) : await feed.prepareShare(it);
+  const shown = `This is what leaves:\n\n${line(s.title)}\n\n${plain(s.text).trimEnd()}\n\nNo secret was found, and nothing restricted. It is signed by you (${s.member}). It changes no roadmap, knowledge or rule of the team.\nYou cannot take it back completely: the team space keeps its history.${s.version > 1 ? `\nIt takes the place of version ${s.version - 1}.` : ""}`;
+  if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
+    const answer = a.has("json") ? null : await asker.ask(`${shown}\n\nShare it? [y/N] `);
+    if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was sent. To agree: --yes` : "Nothing was sent.", { needs: "yes", shown }); return 1; }
+  }
+  const r = await feed.share(it, s);
+  say(`Shared as ${r.id}, version ${r.version}.${r.arrived ? "" : `\nSigned and ready. It leaves with the next exchange with the team (kiln team publish), because their repository does not answer now: ${line(r.why ?? "no reason was given")}`}`, r);
   return 0;
 }
-const ACTS: Record<string, (x: At) => Promise<number>> = { capture, list, item, sort, route, unroute, clear, settings };
+const SORTING: Record<SortingSetting, string> = { local: "with a model on this machine only", elsewhere: "also with a model elsewhere, but never what may hold a secret", off: "turned off" };
+async function settings({ a, feed, asker, say }: At): Promise<number> {
+  const to = a.one("sorting");
+  if (to !== undefined && !Object.hasOwn(SORTING, to)) throw new Usage(`--sorting is one of ${Object.keys(SORTING).join(", ")}`);
+  const folder = a.one("folder");
+  if (folder === "") throw new Usage("name the folder, or: --folder off");
+  const plan = folder === undefined || folder === "off" ? null : feed.planFolder(folder.startsWith("~") ? folder : resolve(folder));
+  const already = plan !== null && feed.folder().path === plan.path;
+  if (plan && !already) {
+    const now = sortingSetting(feed.store), shown = [`Watch ${line(plan.path)}?`, "  Every file you put there from now on is copied into your Feed.", plan.files === 0 ? "  No file is there now." : `  The ${plan.files === 1 ? "file that is there now is" : `${plan.files} files that are there now are`} not.`, "  KILN only reads there. Your files stay as they are.", `  ${WHERE_SORTED[now]}`, "  This is recorded, and others see it without the name of the folder."].join("\n");
+    if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
+      const answer = a.has("json") ? null : await asker.ask(`${shown}\n\nTurn it on? [y/N] `);
+      if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was done. To agree: --yes` : "Nothing was done.", { needs: "yes", shown, ...plan }); return 1; }
+    }
+  }
+  const s = feed.sorting(to as SortingSetting | undefined), f = folder === "off" ? feed.setFolder(null) : plan && !already ? feed.setFolder(plan.path) : feed.folder(), said = (x: { by: string | null; at: number | null }): string => (x.by ? ` (${who(x.by)}, ${when(x.at!)})` : "");
+  say([
+    `Sorting: ${SORTING[s.sorting]}${said(s)}`, `Watched folder: ${f.path === null ? "off" : line(f.path)}${said(f)}`,
+    ...(f.state === "gone" ? ["  It is not there. KILN creates nothing, and goes on when it is back."] : f.state === "refused" ? [`  KILN does not read it. ${line(f.why!)}`] : f.state === "on" ? ["  A running factory looks there every few seconds."] : []),
+    ...(f.left.length > 0 ? ["  Left out:", ...f.left.map((l) => `    ${line(l.name)}: ${l.why}`)] : []),
+  ].join("\n"), { ...s, folder: f });
+  return 0;
+}
+const WHERE_SORTED: Record<SortingSetting, string> = { local: "What you feed is sorted on this machine.", elsewhere: "What you feed may be sorted by a model elsewhere, as you allowed.", off: "Nothing is sorted, because you turned that off." };
+const ACTS: Record<string, (x: At) => Promise<number>> = { capture, list, item, sort, route, unroute, clear, share, settings };

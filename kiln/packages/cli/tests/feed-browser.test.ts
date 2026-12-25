@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { captureItem, WorkshopStore, writeRawContent, type FeedProposalDestination } from "#server/feed-store.ts";
 import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
 import { feedWeb, SECRET, type FeedWeb } from "./support/feed-web.ts";
@@ -49,8 +51,9 @@ test("with the keyboard alone: feed, keep as a note, take it back, propose a can
   await press("Choose…: Evidence for a gate"); await at("Which gate?"); await press("Put it on the gate"); await p.until("document.activeElement.type === 'radio'"); assert.deepEqual((await x.get(`/feed/item?id=${id}`)).body.trail.filter((t: any) => t.place === "gate-evidence"), []); await p.key(" "); await at("What they will read"); await press("Put it on the gate"); await at("It stands at");
   await press("Choose…: Question for a step"); await at("Which step"); await to("The next specification"); await p.key(" "); await at("What they will read"); await press("Ask it"); await at("The next specification reads it.");
   const other = await x.feedText("Another thought"); await open(`/item/${other}`, has("Where it could go")); await press("Put aside: Not now"); await at("Put aside.");
-  await open("/settings", has("Who sorts what")); await to("A model on this machine"); await p.key(" "); await p.run("document.querySelector('input[value=off]').focus();"); await p.key(" "); await press("Save"); await at("By you"); assert.equal((await x.get("/feed")).body.sorting.sorting, "off");
-  assert.deepEqual([...new Set(unseen)], []); clean(p, x);
+  await open("/settings", has("Who sorts what")); await to("A model on this machine"); await p.key(" "); await p.run("document.querySelector('input[value=off]').focus();"); await p.key(" "); await press("Save"); await at("Last changed by you"); assert.equal((await x.get("/feed")).body.sorting.sorting, "off");
+  const dir = realpathSync(mkdtempSync(join(x.w.root, "drop-"))); await to("Folder"); await p.type("drop"); await press("Look at it first"); await at("Not this folder."); await p.run("const i = document.querySelector('[data-key=folder]'); i.value = ''; i.focus();"); await p.type(dir); await press("Look at it first"); await at("No file is there now."); assert.equal(await p.run("return document.activeElement.tagName;"), "H2"); await press("Turn it on"); await at("Turned on by you"); assert.equal((await x.get("/feed")).body.folder.state, "on"); await press("Turn it off"); await at("Look at it first");
+  assert.deepEqual([...new Set(unseen)], []); clean(p, x, /favicon|status of 422/); // a folder that is refused
 }, { before: async (x) => { await x.gate(); } }));
 
 test("Feed KILN from another screen: it says where the person was, or not; Escape leaves it, and the focus is back on its button", { skip: none }, () => screen(async (p, x) => {

@@ -78,23 +78,23 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 7: User Story 4 — A folder that feeds (P3)
 
-- [ ] T030 [US4] `packages/workshop/tests/feed-folder.test.ts`: off at first; files from before; slow, renamed, changed, too large, empty, hidden, linked, a folder; 200 at once; a restart; the folder gone; two owners; the folder unchanged with its times; 1,000 files under 100 ms (FR-050 to FR-053, SC-006).
-- [ ] T031 [US4] `packages/workshop/src/feed-folder.ts` and the look in `packages/cli/src/bench-port.ts` (R9; depends on T030).
-- [ ] T032 [US4] Folders that are refused, by their real place and at every start (FR-054).
-- [ ] T033 [US4] `kiln feed settings --folder`, the folder on the settings page, and both settings under *Changes* without the folder's name.
+- [X] T030 [US4] `packages/workshop/tests/feed-folder.test.ts`: off at first; files from before; slow, renamed, changed, too large, empty, hidden, linked, a folder; 200 at once; a restart; the folder gone; two owners; the folder unchanged with its times; 1,000 files under 100 ms (FR-050 to FR-053, SC-006).
+- [X] T031 [US4] `packages/workshop/src/feed-folder.ts` and the look in `packages/cli/src/bench-port.ts` (R9; depends on T030).
+- [X] T032 [US4] Folders that are refused, by their real place and at every start (FR-054).
+- [X] T033 [US4] `kiln feed settings --folder`, the folder on the settings page, and both settings under *Changes* without the folder's name.
 
 ## Phase 8: User Story 5 — Share one item with the team (P3)
 
-- [ ] T034 [US5] Tests, then `packages/team/src/bench.ts` and `packages/cli/src/feed-service.ts`: kind `item`; preview, secret, restricted material, signature; a file refused; an older KILN skips it; the team space unreachable (FR-030 to FR-034, R8).
-- [ ] T035 [US5] The team's roadmap, knowledge, claims and rules are the same, byte for byte (SC-005).
-- [ ] T036 [US5] `kiln feed share`, the page before sharing, and the item in the team space.
+- [X] T034 [US5] Tests, then `packages/team/src/bench.ts` and `packages/cli/src/feed-service.ts`: kind `item`; preview, secret, restricted material, signature; a file refused; an older KILN skips it; the team space unreachable (FR-030 to FR-034, R8).
+- [X] T035 [US5] The team's roadmap, knowledge, claims and rules are the same, byte for byte (SC-005).
+- [X] T036 [US5] `kiln feed share`, the page before sharing, and the item in the team space.
 
 ## Phase 9: Polish
 
-- [ ] T037 Security review of the whole change: orders inside items, files, links, addresses, the folder, the session's secret. Nothing of FR-061 was built. Findings and fixes in `notes.md`.
-- [ ] T038 Live walk with the local model: quickstart 1 to 7 in a scratch home.
-- [ ] T039 [P] Documents: `docs/concepts/the-feed.md` as built with its open questions, `open-decisions.md`, README, PRD note, `s19-feed` sample.
-- [ ] T040 The whole suite, the slow files with a local model, `npm run check`, compared with T004. `specs/ROADMAP.md`.
+- [x] T037 Security review of the whole change: orders inside items, files, links, addresses, the folder, the session's secret. Nothing of FR-061 was built. Findings and fixes in `notes.md`.
+- [x] T038 Live walk with the local model: quickstart 1 to 7 in a scratch home.
+- [x] T039 [P] Documents: `docs/concepts/the-feed.md` as built with its open questions, `open-decisions.md`, README, PRD note, `s19-feed` sample.
+- [x] T040 The whole suite, the slow files with a local model, `npm run check`, compared with T004. `specs/ROADMAP.md`.
 - [ ] T041 A person feeds from Zed, and somebody who has not used the Feed tries it (SC-012).
 
 ## Dependencies

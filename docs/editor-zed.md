@@ -49,6 +49,7 @@ Without a key, run `task: spawn` and choose *Feed KILN*.
 - It saves the file first. KILN reads the lines from the file, so that the item and the file agree.
 - When these lines were changed since the last commit, the item says so.
 - The task is offered only while something is selected.
+- Zed runs the task in a shell, and puts the selected text in quotes so that the shell runs nothing of it. Keep Zed up to date, and `"command"` and `"args"` apart as above.
 - The Feed belongs to you. Nobody else sees the lines until you send them somewhere.
 
 When nothing could be fed, the terminal stays open with the reason:

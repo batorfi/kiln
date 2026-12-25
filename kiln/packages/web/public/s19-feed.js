@@ -30,7 +30,7 @@
   var ICON = { text: "TXT", link: "LINK", screenshot: "IMG", file: "FILE", voice: "REC", ticket: "TXT", folder: "FILE" };
   function camefrom(i) {
     var o = i.origin || {}, lines = o.lines ? ", lines " + o.lines.replace("-", " to ") : "";
-    return i.way === "editor" ? "From your editor" + (o.file ? " · " + (o.repo ? o.repo + ", " : "") + o.file + lines : "") : (i.file ? i.file : i.way === "terminal" ? "From a terminal" : i.way === "folder" ? "From the watched folder" : "Typed here") + (o.page ? " · on the page " + o.page : "");
+    return i.way === "folder" ? "From the watched folder" + (i.file ? " · " + i.file : "") : i.way === "editor" ? "From your editor" + (o.file ? " · " + (o.repo ? o.repo + ", " : "") + o.file + lines : "") : (i.file ? i.file : i.way === "terminal" ? "From a terminal" : "Typed here") + (o.page ? " · on the page " + o.page : "");
   }
   var fedBy = function (way) { return { terminal: "from a terminal", editor: "from your editor", folder: "from the watched folder", screen: "in KILN" }[way] || "by hand"; };
 
@@ -66,7 +66,7 @@
   }
   function sortingCard(all) {
     var s = all.sorting, n = all.items.filter(function (i) { return i.without && (i.without.is === "later" || i.without.is === "sorting"); }).length, off = s.sorting === "off", not = !s.model || (s.where !== "local" && s.sorting !== "elsewhere");
-    return card("Sorting", [off ? h("p", {}, "Off. You choose for each item by hand.") : not ? h("p", {}, "Nothing is sorted now. There is no model on this machine for it.") : h("p", {}, "On, with ", mono(s.model), " " + runs(s.where) + "."), !off && !not && n ? h("p", {}, many(n, "item") + (n === 1 ? " waits" : " wait") + ". The work of a factory goes first.") : null, linkTo("/settings", "Who sorts")]);
+    return card("Sorting", [off ? h("p", {}, "Off. You choose for each item by hand.") : not ? h("p", {}, "Nothing is sorted now. There is no model on this machine for it.") : h("p", {}, "On, with ", mono(s.model), " " + runs(s.where) + "."), !off && !not && n ? h("p", {}, many(n, "item") + (n === 1 ? " waits" : " wait") + ". The work of a factory goes first.") : null, linkTo("/settings", "Sorting and watched folder")]);
   }
   function seeList() {
     var head = h("div"), rows = h("div", { cls: "stack" }), side = h("div", { cls: "stack" }), was = "", all = null;
@@ -106,7 +106,7 @@
     return out;
   }
   function whyNot(i) {
-    var w = i.without, set = linkTo("/settings", "Who sorts", { cls: "button button--secondary" });
+    var w = i.without, set = linkTo("/settings", "Sorting and watched folder", { cls: "button button--secondary" });
     if (i.standing === "dealt-with") return null;
     if (i.kind === "screenshot" || i.kind === "voice") return i.text === null ? standing("quiet", "KILN cannot read " + (i.kind === "voice" ? "recordings" : "pictures") + " yet.", "You can still choose where it goes.") : null;
     if (!w) return null;
@@ -151,6 +151,7 @@
     if (i.aside) rows.push([i.aside, "Put aside by you"]);
     if (i.cleared) rows.push([i.cleared, "You said that it holds no secret"]);
     if (i.draft) rows.push([i.draft.at, ["Sorted by ", mono(i.draft.model), i.draft.where ? " " + runs(i.draft.where) : null]]);
+    if (i.sharing.shared) rows.push([i.sharing.shared.at, "Shared with the team by you" + (i.sharing.shared.version > 1 ? ", version " + i.sharing.shared.version : "")]);
     i.times.forEach(function (t) { rows.push([t.at, "Fed again " + fedBy(t.way)]); });
     rows.sort(function (a, b) { return b[0] - a[0]; }); rows.push([i.at, "Fed " + fedBy(i.way)]);
     return card("Its trail", [i.trail.length || i.aside ? null : h("p", {}, "You have chosen nothing yet. Whatever you choose stands here, with what became of it."), h("ul", { cls: "log" }, rows.map(function (r) { return h("li", {}, h("time", { datetime: new Date(r[0]).toISOString() }, when(r[0])), h("p", {}, r[1])); }))]);
@@ -166,11 +167,39 @@
         button(label, "secondary", function (e) { run(e.currentTarget, function () { return act("route", { id: i.id, place: id }); }, function () { say({ note: "Kept as a note.", "roadmap-input": "The planner reads it next time.", suggestion: "It stands in Needs you.", "not-now": "Put aside. Nothing was created." }[id]); kit.needs(); return seeItem(i.id, true).then(top); }, retaken(i.id)); }, { "aria-label": label + ": " + name, "data-key": "p" + id }));
     }));
   }
+  /** Only for somebody who is in a team. It is no place of the item: it can wait here and be shared, or be dealt with and not. */
+  function teamCard(i) {
+    var s = i.sharing; if (!s.team) return null;
+    return card("Your team", [s.shared ? h("p", {}, "You shared it " + when(s.shared.at) + ".") : h("p", {}, "You can share this one item. You see first what leaves."), s.no ? h("p", { cls: "side-note" }, dot(s.no)) : h("div", { cls: "row" }, linkTo("/item/" + i.id + "/share", s.shared ? "Share it again…" : "Share with the team…", { cls: "button button--secondary" }))]);
+  }
+  function seeShare(id) {
+    return get("/feed/item", { id: id }).then(function (i) {
+      var crumbs = [linkTo("/", "Feed"), linkTo("/item/" + id, cut(i.title, 60))], back = function (words_) { return linkTo("/item/" + id, words_, { cls: "button button--quiet" }); };
+      var page = function (children) { place([header(crumbs, "Share with the team"), h("div", { cls: "stack narrow" }, children)]); };
+      function draw(r, changed) {
+        var s = r.seen, li = function (words_) { return h("li", {}, h("span", { cls: "ok", "aria-hidden": "true" }, "✓"), words_); };
+        page([changed ? standing("", "It changed while you looked.", "This is what would leave now. Nothing was shared.") : null, h("section", { cls: "card", "aria-label": "This is what leaves" }, h("h2", { cls: "doc-title" }, "This is what leaves"), h("p", {}, h("strong", {}, s.title)), unseenIn(s), h("pre", { cls: "given", tabindex: "0", "aria-label": "The text" }, s.unseen ? s.unseen.text : s.text), h("ul", { cls: "checks" }, li("No secret found"), li("Nothing restricted in it")),
+          h("p", {}, "It is signed by you, as " + s.by + ". It changes no roadmap, knowledge or rule of the team."), s.version > 1 ? h("p", {}, "It takes the place of version " + (s.version - 1) + ".") : null, standing("info", "You cannot take it back completely.", "The team space keeps its history."),
+          h("div", { cls: "row" }, button("Share it, signed by you", "primary", function (e) { run(e.currentTarget, function () { return act("share", { id: id, confirmed: r.digest }); }, function (d) {
+            if (d.arrived) { say("Shared with the team."); return go("/item/" + id); }
+            page([standing("info", "Signed and ready.", "It leaves with the next exchange with the team, because their repository does not answer now."), d.why ? note(dot(d.why)) : null, h("div", { cls: "row" }, back("Back to the item"))]); say("Signed and ready. It has not left yet.");
+          }, function (e_) { if (e_.status === 409 && e_.body.seen) { draw(e_.body, true); return true; } if (e_.status === 422) { no(e_); return true; } return false; }); }), back("Cancel")))]);
+      }
+      function no(e) {
+        var b = e.body || {}; if (!b.secret) return page([standing("danger", "This was not shared.", dot(e.message)), h("div", { cls: "row" }, back("Back to the item"))]);
+        var lines = b.line && i.text ? i.text.split("\n") : [], line_ = lines[b.line - 1], show_ = h("div");
+        page([standing("danger", "This was not shared.", (b.line ? "Line " + b.line : "It") + " looks like a password or a key."), h("div", { cls: "row" }, line_ !== undefined ? button("Show line " + b.line, "secondary", function () { renew(show_, [h("pre", { cls: "given", tabindex: "-1", id: "line", "aria-label": "Line " + b.line }, line_)]); document.getElementById("line").focus(); }) : null,
+          button("I looked: it is no secret", "secondary", function (e_) { run(e_.currentTarget, function () { return act("clear", { id: id }); }, function () { say("It counts as holding no secret, because you looked."); return ask(); }); }), back("Cancel")), show_]);
+      }
+      function ask() { return act("share", { id: id }).then(function (r) { draw(r); }, function (e) { if (e.status !== 422) throw e; no(e); }); }
+      return ask();
+    });
+  }
   /** After a choice the page begins with what came of it. */
   function top() { var h1 = kit.view.querySelector("h1"); if (h1) { h1.focus({ preventScroll: true }); window.scrollTo(0, 0); } }
   function seeItem(id, keep) {
     return get("/feed/item", { id: id }).then(function (i) {
-      var all = [header([linkTo("/", "Feed")], i.title), h("div", {}, standsNow(i)), h("div", { cls: "halves" }, h("div", { cls: "stack" }, h("div", {}, secretOf(i), whyNot(i)), whatYouFed(i), draftOf(i), trailOf(i)), places(i))];
+      var all = [header([linkTo("/", "Feed")], i.title), h("div", {}, standsNow(i)), h("div", { cls: "halves" }, h("div", { cls: "stack" }, h("div", {}, secretOf(i), whyNot(i)), whatYouFed(i), draftOf(i), trailOf(i)), h("div", { cls: "stack" }, places(i), teamCard(i)))];
       if (keep) { renew(kit.view, all); document.title = "KILN — " + i.title; } else place(all);
       var busy = i.trail.some(function (t) { return t.state === "sending"; }), soon = i.without && ["sorting", "later"].indexOf(i.without.is) >= 0 && i.standing === "unsorted";
       if (busy || soon) { var was = JSON.stringify(i), look = function () { again(function () { get("/feed/item", { id: id }).then(function (n) { if (JSON.stringify(n) !== was) return seeItem(id, true); look(); }, look); }, busy ? 1500 : 5000); }; look(); }
@@ -199,25 +228,26 @@
   var form = function (name, submit, children) { return h("form", { cls: "card", "aria-label": name, on: { submit: function (e) { e.preventDefault(); submit(e.submitter); } } }, children); };
   var buttons = function (id, words_) { return h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--primary" }, words_), linkTo("/item/" + id, "Cancel", { cls: "button button--quiet" })); };
   var radio = function (group, value, label, more, on) { return h("label", { cls: "choice" }, h("input", { type: "radio", name: group, value: value, on: { change: on } }), label, more ? h("span", {}, more) : null); };
-  function read(title, text, warn) { return [h("section", { cls: "card", "aria-label": "What they will read" }, h("p", { cls: "section-label" }, "What they will read"), title ? h("p", {}, h("strong", {}, title)) : null, h("pre", { cls: "given", tabindex: "0", "aria-label": "The text" }, text)), warn ? standing("danger", "It may hold a secret.", "Look closely before you agree.") : null]; }
+  function unseenIn(s) { return s.unseen ? standing("danger", "It holds " + (s.unseen.count === 1 ? "a character" : s.unseen.count + " characters") + " that nobody can see.", "A model reads them all the same. They stand here as codes, such as <U+200B>.") : null; }
+  function read(title, text, warn, s) { return [unseenIn(s), h("section", { cls: "card", "aria-label": "What they will read" }, h("p", { cls: "section-label" }, "What they will read"), title ? h("p", {}, h("strong", {}, title)) : null, h("pre", { cls: "given", tabindex: "0", "aria-label": "The text" }, text)), warn ? standing("danger", "It may hold a secret.", "Look closely before you agree.") : null]; }
   function seeChoose(id, to) {
     return get("/feed/item", { id: id }).then(function (i) {
       var crumbs = [linkTo("/", "Feed"), linkTo("/item/" + id, cut(i.title, 60))], a, ground = { id: id, place: to };
       var page = function (title, left, right) { place([header(crumbs, title), h("div", { cls: "halves" }, left, right)]); };
       if (to === "gate-evidence") {
         var gate = "", first = null;
-        a = agree({ id: id, ask: function () { return gate ? Object.assign({ target: gate }, ground) : null; }, missing: function () { say("Choose a gate first."); first.focus(); }, done: function () { say("It stands at the gate."); }, see: function (s) { return read(s.title, s.text, s.secret); } });
+        a = agree({ id: id, ask: function () { return gate ? Object.assign({ target: gate }, ground) : null; }, missing: function () { say("Choose a gate first."); first.focus(); }, done: function () { say("It stands at the gate."); }, see: function (s) { return read(s.title, s.unseen ? s.unseen.text : s.text, s.secret, s); } });
         var set = h("fieldset", {}, h("legend", {}, "Which gate?"), i.gates.length ? i.gates.map(function (g) { return radio("gate", g.id, g.title, i.factory, function () { gate = g.id; a.look(); }); }) : h("p", {}, "No gate is open now.")); first = set.querySelector("input");
         return page("Choose where it goes", form("Evidence for a gate", a.send, [set, standing("info", "Everybody who can open this gate reads the item,", "all of it, with your name. It stays in the factory’s record."), h("p", {}, "It approves nothing, and no judge is asked again."), i.gates.length ? buttons(id, "Put it on the gate") : linkTo("/item/" + id, "Back", { cls: "button button--quiet" })]), a.out);
       }
       if (to === "step-question") {
         var step = null, pick = h("select", { on: { change: function () { a.look(); } } }), which = field("For which feature?", pick), begin = null; which.hidden = true;
-        a = agree({ id: id, ask: function () { return step ? Object.assign({ target: step.step }, pick.value ? { feature: pick.value } : {}, ground) : null; }, missing: function () { say("Choose a step first."); begin.focus(); }, done: function () { say("The next " + step.name + " reads it."); }, see: function (s) { return read(null, s.text, s.secret); } });
+        a = agree({ id: id, ask: function () { return step ? Object.assign({ target: step.step }, pick.value ? { feature: pick.value } : {}, ground) : null; }, missing: function () { say("Choose a step first."); begin.focus(); }, done: function () { say("The next " + step.name + " reads it."); }, see: function (s) { return read(null, s.unseen ? s.unseen.text : s.text, s.secret, s); } });
         var steps = h("fieldset", {}, h("legend", {}, "Which step should read it?"), i.steps.map(function (s) { return radio("step", s.step, "The next " + s.name, null, function () { step = s; pick.replaceChildren(h("option", { value: "" }, "Whichever comes first"), s.features.map(function (f) { return h("option", { value: f.id }, f.name); }).reduce(function (all, o) { all.append(o); return all; }, document.createDocumentFragment())); which.hidden = false; a.look(); }); })); begin = steps.querySelector("input");
         return page("Choose where it goes", form("Question for a step", a.send, [steps, which, standing("info", "It becomes part of that feature’s record,", "marked as from the Feed, with your name."), buttons(id, "Ask it")]), a.out);
       }
       if (to === "knowledge-page") {
-        a = agree({ id: id, ask: function () { return ground; }, missing: function () {}, done: function () { say("It is being read. You can leave this screen."); }, see: function (s) { return [s.where === "local" ? standing("info", "The text stays on this machine.", s.model + " runs here.") : standing("info", "The text goes to " + s.model + ",", runs(s.where) + "."), read(null, s.text, s.secret)]; } });
+        a = agree({ id: id, ask: function () { return ground; }, missing: function () {}, done: function () { say("It is being read. You can leave this screen."); }, see: function (s) { return [s.where === "local" ? standing("info", "The text stays on this machine.", s.model + " runs here.") : standing("info", "The text goes to " + s.model + ",", runs(s.where) + "."), read(null, s.unseen ? s.unseen.text : s.text, s.secret, s)]; } });
         page("Make it knowledge", form("Knowledge page", a.send, [h("p", {}, "KILN keeps this text unchanged as a source, and a model writes or updates pages from it. Everybody who reads the factory’s knowledge can read them."), h("p", {}, "You see every page it changed on the Knowledge screen, and can take it all back there."), buttons(id, "Send it")]), a.out);
         return a.look();
       }
@@ -241,19 +271,42 @@
     return a.look();
   }
 
-  // ── who sorts ──
+  // ── who sorts, and the watched folder ──
+  var SORTED = { local: "What you feed is sorted on this machine.", elsewhere: "What you feed may be sorted by a model elsewhere, as you allowed.", off: "Nothing is sorted, because you turned that off." };
+  function folderCards(all) {
+    var out = h("div", { cls: "stack" }), f = all.folder, path = null, me = function (x) { return x.by === all.you ? "you" : x.by; };
+    var show_ = function (children, focus) { renew(out, children); if (focus) { var to = out.querySelector(focus); if (to) to.focus(); } };
+    var off = function () { return button("Turn it off", "secondary", function (e) { run(e.currentTarget, function () { return act("settings", { folder: "off" }); }, function (r) { f = r.folder; say("KILN does not look there any more."); draw("input"); }); }, { "data-key": "off" }); };
+    function draw(focus) {
+      if (f.state === "off") {
+        var given = h("input", { type: "text", value: path || "", autocomplete: "off", spellcheck: "false", placeholder: "~/Desktop/for-kiln", "data-key": "folder" }), why = h("div", { "aria-live": "polite" });
+        return show_([form("Watched folder", function (b) { path = given.value.trim(); if (!path) { say("Name a folder first."); return given.focus(); } renew(why, []); run(b, function () { return act("settings", { folder: path }); }, function (r) { before(r); }, function (e) { if (e.status !== 422) return false; renew(why, [standing("danger", "Not this folder.", dot(e.message))]); given.focus(); return true; }); },
+          [h("p", { cls: "section-label" }, "Watched folder"), h("p", {}, pill("neutral", "○", "Off")), h("p", {}, "KILN can feed itself every file you put into one folder of your choice."), field("Folder", given, "The whole path. Use a folder for nothing else."), why, h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Look at it first"))])], focus);
+      }
+      show_([card("Watched folder", [h("p", {}, f.state === "on" ? pill("ok", "✓", "On") : pill("wait", "◷", "Not read now"), " ", mono(f.path)), h("p", { cls: "side-note" }, "Turned on by " + me(f) + ", " + when(f.at)),
+        f.state === "gone" ? standing("info", f.path + " is not there.", "KILN creates nothing, and goes on when it is back.") : f.state === "refused" ? standing("danger", "KILN does not read this folder now.", dot(f.why)) : h("p", {}, "KILN copies each new file from here into your Feed. It never moves, changes or deletes a file in it."), h("div", { cls: "row" }, off())]),
+        f.state === "on" && (f.left.length || f.before) ? card("Left out", [f.left.length ? h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "File"), h("th", { scope: "col" }, "Why"))), h("tbody", {}, f.left.map(function (l) { return h("tr", {}, h("td", { cls: "path" }, l.name), h("td", {}, l.why)); }))) : h("p", {}, "Nothing since you turned it on."), f.before ? note(f.before === 1 ? "The file that was there before you turned it on was not fed." : "The " + f.before + " files that were there before you turned it on were not fed.") : null]) : null], focus);
+    }
+    function before(r, changed) {
+      var s = r.seen, li = function (words_) { return h("li", {}, h("span", { cls: "shown", "aria-hidden": "true" }, "•"), words_); };
+      show_([h("section", { cls: "card", "aria-label": "Before it is on" }, changed ? standing("", "It changed while you looked.", "This is how it is now.") : null, h("h2", { cls: "doc-title", tabindex: "-1" }, "Watch " + s.path + "?"),
+        h("ul", { cls: "checks" }, [li("Every file you put there from now on is copied into your Feed."), li(s.files === 0 ? "No file is there now." : s.files === 1 ? "The file that is there now is not." : "The " + s.files + " files that are there now are not."), li("KILN only reads there. Your files stay as they are."), li(SORTED[s.sorting])]), note("This is recorded, and stands under Changes in Models & policy, without the name of the folder."),
+        h("div", { cls: "row" }, button("Turn it on", "primary", function (e) { run(e.currentTarget, function () { return act("settings", { folder: path, confirmed: r.digest }); }, function (d) { f = d.folder; path = null; say("It is on. KILN looks there every few seconds."); draw("button"); }, function (e_) { if (e_.status !== 409 || !e_.body.seen) return false; before(e_.body, true); say("It changed while you looked. Nothing was turned on."); return true; }); }), button("Cancel", "quiet", function () { draw("input"); })))], "h2");
+    }
+    draw(); return out;
+  }
   function seeSettings() {
     return get("/feed").then(function (all) {
       var s = all.sorting, here = s.where === "local", to = s.sorting, box = function (value, label, more) { var r = radio("sorting", value, label, more, function () { to = value; }); if (value === s.sorting) r.querySelector("input").checked = true; return r; };
-      place([header([linkTo("/", "Feed")], "Who sorts"), h("div", { cls: "halves" }, form("Sorting", function (b) { run(b, function () { return act("settings", { sorting: to }); }, function () { say("Saved."); return seeSettings(); }); }, [h("p", { cls: "section-label" }, "Sorting"), h("fieldset", {}, h("legend", {}, "Who sorts what you feed?"),
+      place([header([linkTo("/", "Feed")], "Sorting and watched folder"), h("div", { cls: "halves" }, form("Sorting", function (b) { run(b, function () { return act("settings", { sorting: to }); }, function () { say("Saved."); return seeSettings(); }); }, [h("p", { cls: "section-label" }, "Sorting"), h("fieldset", {}, h("legend", {}, "Who sorts what you feed?"),
         box("local", "A model on this machine", (here ? s.model + ". " : "None is set up for it now, so nothing is sorted. ") + "Nothing you feed leaves this machine for it."), box("elsewhere", "Also a model elsewhere", (s.model && !here ? s.model + ", " + runs(s.where) + ". What you feed is sent there." : "Only if one is set up for it. Then what you feed is sent there.") + " Never what may hold a secret."), box("off", "Nobody", "Items are kept, and you choose for each by hand.")),
-        note("Sorting waits while a factory has other work."), h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Save"))]), card("Last changed", s.by ? h("p", {}, (s.by === all.you ? "By you" : "By " + s.by) + ", " + when(s.at) + ".") : h("p", {}, "Never. It is as KILN came.")))]);
+        note("Sorting waits while a factory has other work."), h("div", { cls: "row" }, h("button", { type: "submit", cls: "button button--secondary" }, "Save")), note(s.by ? "Last changed by " + (s.by === all.you ? "you" : s.by) + ", " + when(s.at) + "." : "Never changed. It is as KILN came.")]), folderCards(all))]);
     });
   }
 
   function show() {
     var mine = ++visit, at = location.hash.replace(/^#\/?/, "").split("/").map(function (s) { try { return decodeURIComponent(s); } catch (e) { return s; } }); clearTimeout(timer); kit.quiet();
-    var see = at[0] === "item" && at[1] ? (at[2] ? seeChoose(at[1], at[2]) : seeItem(at[1])) : at[0] === "settings" ? seeSettings() : seeList();
+    var see = at[0] === "item" && at[1] ? (at[2] === "share" ? seeShare(at[1]) : at[2] ? seeChoose(at[1], at[2]) : seeItem(at[1])) : at[0] === "settings" ? seeSettings() : seeList();
     return see.catch(function (e) {
       if (mine !== visit) return;
       if (e.status === 404) return place([header([linkTo("/", "Feed")], "It is not there", dot(e.message)), h("p", {}, linkTo("/", "See what you fed"))]);

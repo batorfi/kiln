@@ -1,0 +1,18 @@
+{
+ "$id": "kiln:event:feed.folder-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "to": {
+   "enum": [
+    "on",
+    "off"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "to"
+ ],
+ "title": "feed.folder-changed (version 1)",
+ "type": "object"
+}

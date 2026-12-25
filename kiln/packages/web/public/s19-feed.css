@@ -18,3 +18,4 @@
   .feed-item { flex-wrap: wrap; } .feed-item__side { width: 100%; align-items: flex-start; text-align: left; }
   .place { grid-template-columns: minmax(0, 1fr); } .place > .button, .place > .place__is { grid-column: 1; grid-row: auto; justify-self: start; }
 }
+.narrow { max-width: 760px; }

@@ -105,9 +105,16 @@ export function prepareShare(desk: Desk, configDir: string, given: string): ToSh
   if (before?.text === text) throw new TeamError("the team has it already, as it is");
   return { id: note.id, kind: l.what === "spike" ? "report" : l.what === "session" ? "research" : "note", title, text, version: (before?.version ?? 0) + 1, member: t.member, labels: { origins }, beside: note.attachment !== null };
 }
+/** r54 (FR-030 to FR-034): something fed, as a text of its own. Who asks has looked for secrets and for restricted words. `id` is its name in the team, which says nothing about the item. */
+export function prepareItem(desk: Desk, configDir: string, i: { id: string | null; title: string; text: string }): ToShare {
+  const t = signing(desk, configDir), text = `${printable(i.text).trim()}\n`, title = printable(i.title).replace(/\s+/g, " ").trim().slice(0, 120) || "Something they fed", before = i.id === null ? undefined : toldIn(desk.hostDir).shared.find((x) => x.member === t.member && x.id === i.id);
+  if (text === "\n") throw new TeamError("there are no words in it to share");
+  if (before?.text === text) throw new TeamError("the team has it already, as it is");
+  return { id: i.id ?? "", kind: "item", title, text, version: (before?.version ?? 0) + 1, member: t.member, labels: { origins: [] }, beside: false };
+}
 export async function share(desk: Desk, configDir: string, x: ToShare): Promise<Sent> {
-  const t = signing(desk, configDir), files = shareResult(t.repoPath, { id: x.id, member: t.member, kind: x.kind, title: x.title, version: x.version, text: x.text }, t.key()), sent = await arrives(t, files, `${t.member} shares a ${x.kind === "note" ? "note" : x.kind === "report" ? "spike report" : "research result"}`);
-  toldTeam(desk.workshopLog, x.kind, x.id, desk.owner);
+  const t = signing(desk, configDir), files = shareResult(t.repoPath, { id: x.id, member: t.member, kind: x.kind, title: x.title, version: x.version, text: x.text }, t.key()), sent = await arrives(t, files, `${t.member} shares a ${x.kind === "note" ? "note" : x.kind === "report" ? "spike report" : x.kind === "item" ? "fed item" : "research result"}`);
+  if (x.kind !== "item") toldTeam(desk.workshopLog, x.kind, x.id, desk.owner); // the Feed records its own
   return { id: `${t.member}--${x.id}`, ...sent };
 }
 export const sharedNamed = (desk: Desk, given: string) => sharedResult(toldIn(desk.hostDir).shared, given.replace(/^shared\//, ""));

@@ -16,6 +16,8 @@ export const feedEntries: CatalogEntry[] = [
   entry("feed.put-aside", obj({ itemId: nonEmpty })),
   entry("feed.cleared", obj({ itemId: nonEmpty })),
   entry("feed.sorting-changed", obj({ to: oneOfStr("local", "elsewhere", "off") })),
+  entry("feed.folder-changed", obj({ to: oneOfStr("on", "off") })), // not which folder: others read this
+  entry("feed.shared", obj({ itemId: nonEmpty, version: int })),
   entry("feed.evidence-attached", obj({ itemId: nonEmpty })), // its subject is the gate
   entry("feed.evidence-taken-back", obj({ itemId: nonEmpty })),
   entry("feed.question-asked", obj({ questionId: nonEmpty, step })),

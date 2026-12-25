@@ -1,14 +1,16 @@
 // r54 T024 (contracts/feed.md, research.md R13): the Feed screen's own routes. Every act is `feed-service.ts`, as in the terminal, by the owner of this workshop's bench: a request never says who asks.
 // What others or a model will read takes two steps: the first answers with exactly that and its digest, the second carries the digest. What was fed is data: a picture of a known type is shown, and every other file is only ever a download.
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { FEED_STEPS } from "#contracts/feed.ts";
 import type { Factory } from "#durable/factory.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { readConfig } from "#record/config/read.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { mayHoldSecret, readRawContent, sortingSetting, STANDS, type FeedItem, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import { secretLines } from "./bench-team.ts";
+import { mayHoldSecret, readRawContent, realOf, sortingSetting, STANDS, type FeedItem, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type ServerResponse } from "#server/http.ts";
 import { faultIn, type Kind } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
@@ -18,7 +20,7 @@ import { CandidateError, viewsOf } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
 import { reached } from "./feed-commands.ts";
 import { feedDocument, textOf } from "./feed-document.ts";
-import { fileOf, FeedRefused, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, type FeedView, type Reach } from "./feed-service.ts";
+import { fileOf, FeedRefused, FeedSecret, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, type FeedView, type Reach } from "./feed-service.ts";
 import { gatesAhead } from "./gate-links.ts";
 import { knowledgeAt } from "./knowledge-service.ts";
 
@@ -35,9 +37,14 @@ const PATIENCE = 1500;
 const SAID = new Set(["FeedRefused", "CandidateError", "NotebookError", "SpikeError", "ConfigError", "Refuse"]);
 export const mayAskFeed = {
   route: { id: "text", place: "text", target: "text?", feature: "text?", name: "text?", sentence: "text?", assumes: "list?", confirmed: "text?" },
-  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text" },
+  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text?", folder: "text?", confirmed: "text?" }, share: { id: "text", confirmed: "text?" },
 } satisfies Record<string, Record<string, Kind>>;
 type ActName = keyof typeof mayAskFeed;
+/** A model reads what a person cannot see. So where a text is shown before it goes on, such characters are counted, and shown by their codes. A picture character is made of several, and hides nothing. */
+export function unseen(text: string): { count: number; text: string } | null {
+  const { hidden, text: shown } = inPlain(text.replace(/\r\n/g, "\n").replace(/\t/g, "    ").replace(/^\uFEFF/, "")), pictures = [...text.matchAll(/\p{RGI_Emoji}/gv)].reduce((n, m) => n + inPlain(m[0]).hidden, 0);
+  return hidden > pictures ? { count: hidden - pictures, text: shown } : null;
+}
 
 /** By what a file is and never by its name: an SVG or a page of HTML can run code, so neither is on this list. */
 export function pictureType(b: Buffer): string | null {
@@ -48,6 +55,8 @@ export function pictureType(b: Buffer): string | null {
 }
 const WAYS: [RegExp, string][] = [[/^cli-/, "terminal"], [/^web-/, "screen"], [/^code:/, "editor"], [/^folder:/, "folder"]];
 const wayOf = (source: string): string | null => WAYS.find(([re]) => re.test(source))?.[1] ?? null;
+/** A path as a person writes it. */
+const atHome = (path: string): string => { const home = realOf(homedir()); return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path; };
 const maybe = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 /** A page as the person knows it by name. Its address stays out: it can carry the secret of the session. */
 function pageOf(v: unknown): { origin?: FeedOrigin } {
@@ -62,7 +71,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
   async function as<T>(run: (x: Asked) => Promise<T>): Promise<T> {
     const desk = openDesk({ hostDir: d.hostDir, configDir: d.configDir, vaults: d.vaults });
     try {
-      const sorter = modelFor(SORTER), feed = new FeedService({ hostDir: d.hostDir, configDir: d.configDir, owner: desk.owner, desk, sorter: () => sorter });
+      const sorter = modelFor(SORTER), feed = new FeedService({ hostDir: d.hostDir, configDir: d.configDir, owner: desk.owner, desk, vaults: d.vaults, sorter: () => sorter });
       try { return await run({ desk, feed }); } finally { feed.close(); }
     } finally { desk.store.close(); }
   }
@@ -71,6 +80,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     if (e instanceof BodyTooLarge) return json(res, 413, { error: "it is larger than 25 MB" });
     if (e instanceof Fault) return json(res, e.status, { error, ...e.more });
     if (e instanceof FeedUnreachable) return json(res, 503, { error: "the factory it was sent to does not answer. Nothing was changed" });
+    if (e instanceof FeedSecret) return json(res, 422, { error, secret: true, line: e.line });
     if (e instanceof FeedRefused && e.kind) return json(res, e.kind === "absent" ? 404 : 409, { error });
     if (x.name === "DeskError") return json(res, 403, { error });
     if (x.name === "NoteChanged" || (e instanceof CandidateError && e.stale)) return json(res, 409, { error });
@@ -94,6 +104,8 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     without: v.without, secret: mayHoldSecret(v.item), drafts: (v.proposal?.destinations ?? []).map((p) => p.destination), went: v.trail.filter((r) => STANDS.includes(r.state)).map((r) => r.destination), again: v.fedAgain,
   });
   const sorting = ({ feed }: Asked): object => { const s = feed.sorting(), m = modelFor(SORTER); return { ...s, by: s.by?.replace(/^human@/, "") ?? null, model: m?.model ?? null, where: m?.locality ?? null }; };
+  /** Only its owner sees which folder it is. */
+  const folder = ({ feed }: Asked): object => { const f = feed.folder(); return { ...f, path: f.path === null ? null : atHome(f.path), by: f.by?.replace(/^human@/, "") ?? null }; };
   /** A gate by what a person calls it. One that is closed has no title any more. */
   const targetName = (r: FeedRouting, gates: { id: string; title: string }[]): string | null => {
     if (r.target === null) return null;
@@ -108,10 +120,10 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     const i = feed.must(id), v = feed.view(i), text = textOf(d.hostDir, i), raw = readRawContent(d.hostDir, id), places = await placesOf(reach, desk.owner), ahead = await gatesAhead(d.storeDir), p = v.proposal;
     return {
       ...row(v), factory: d.f.factoryId, you: desk.owner.replace(/^human@/, ""), text: text === null ? null : text.slice(0, MOST_SHOWN), cut: text !== null && text.length > MOST_SHOWN, bytes: raw?.length ?? null, picture: raw !== null && pictureType(raw) !== null,
-      cleared: i.clearedAt, line: mayHoldSecret(i) && text !== null ? findSecretLike(text)?.line ?? null : null, times: feed.store.fedAgain(id).map((c) => ({ at: c.at, way: wayOf(c.source) })),
+      cleared: i.clearedAt, line: mayHoldSecret(i) && text !== null ? secretLines(text)[0] ?? null : null, times: feed.store.fedAgain(id).map((c) => ({ at: c.at, way: wayOf(c.source) })),
       draft: p ? { gist: p.gist, findings: (p.findings as { findings?: string[] } | null)?.findings ?? [], model: p.model, where: p.locality, at: p.sortedAt, places: p.destinations } : null,
       trail: v.trail.map((r) => ({ id: r.id, place: r.destination, target: r.target, targetName: targetName(r, places.gates), feature: r.detail.feature ?? null, state: r.state, at: r.routedAt, until: r.unroutedAt, by: r.routedBy.replace(/^human@/, ""), why: r.detail.why ? inPage(r.detail.why) : null, made: r.made, elsewhere: r.detail.store !== undefined && resolve(r.detail.store) !== own, back: r.state === "active" && r.destination !== "knowledge-page" })),
-      places: Object.entries(PLACES).map(([place, w]) => ({ place, back: w.back })), gates: places.gates, sorting: sorting(x),
+      places: Object.entries(PLACES).map(([place, w]) => ({ place, back: w.back })), gates: places.gates, sorting: sorting(x), sharing: feed.sharing(id),
       steps: Object.entries(FEED_STEPS).map(([step, s]) => ({ step, name: s.name, features: ahead.filter((f) => f.gates.some((g) => g.key === s.gate)).map((f) => ({ id: f.id, name: f.name })) })),
     };
   }
@@ -142,13 +154,13 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
       const gate = to === "gate-evidence" ? (await placesOf(reach, x.desk.owner)).gates.find((g) => g.id === target) : null;
       if (gate === undefined) throw new Fault(409, "this gate does not wait for a decision any more");
       const seen = feed.toOthers(id, to);
-      return twice(a, { ...seen, target: gate?.title ?? FEED_STEPS[target as keyof typeof FEED_STEPS].name, feature }, [to, id, target, feature, seen], go);
+      return twice(a, { ...seen, unseen: unseen(seen.text), target: gate?.title ?? FEED_STEPS[target as keyof typeof FEED_STEPS].name, feature }, [to, id, target, feature, seen], go);
     }
     if (to === "knowledge-page") {
       const doc = feedDocument(d.hostDir, id), m = modelFor("keeper");
       if ("why" in doc) throw new FeedRefused(doc.why);
       if (!m) throw new FeedRefused("no model is set up that could write the pages");
-      return twice(a, { text: doc.text, secret: mayHoldSecret(feed.must(id)), model: m.model, where: m.locality }, [doc.name, doc.text, m.model, m.locality], () => behind(id));
+      return twice(a, { text: doc.text, unseen: unseen(doc.text), secret: mayHoldSecret(feed.must(id)), model: m.model, where: m.locality }, [doc.name, doc.text, m.model, m.locality], () => behind(id));
     }
     return go();
   }
@@ -160,8 +172,13 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     let timer: ReturnType<typeof setTimeout>;
     return Promise.race([work, new Promise<object>((r) => { timer = setTimeout(() => r({ choice: null, state: "sending", made: null }), PATIENCE); })]).finally(() => clearTimeout(timer));
   }
+  /** FR-031: letter for letter what leaves. */
+  async function share({ feed }: Asked, a: Fields): Promise<object> {
+    const id = a.id as string, s = await feed.prepareShare(id), seen = { title: s.title, text: s.text, version: s.version, by: s.member };
+    return twice(a, { ...seen, unseen: unseen(s.text) }, seen, async () => { const r = await feed.share(id, s); return { ...r, why: r.why === null ? null : inPage(r.why) }; });
+  }
   const DO: Record<ActName, (x: Asked, a: Fields) => Promise<object>> = {
-    route,
+    route, share,
     async unroute({ feed, desk }, a) {
       const choice = a.choice as string, there = feed.store.getRouting(choice)?.detail.store, back = (r: Reach): Promise<FeedRouting> => feed.unroute(choice, async () => r);
       const r = there === undefined || resolve(there) === own ? await back(reach) : existsSync(there) ? await reached(there, desk.hostDir, back) : (() => { throw new FeedUnreachable("its factory is gone"); })();
@@ -170,9 +187,16 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     sort: async ({ feed }, a) => ({ standing: feed.sort(a.id as string).standing }),
     clear: async ({ feed }, a) => ({ standing: feed.clear(a.id as string).standing }),
     async settings(x, a) {
+      const both = (): object => ({ ...sorting(x), folder: folder(x) });
+      if ((a.sorting === undefined) === (a.folder === undefined)) throw new Fault(400, "change one setting at a time");
+      if (a.folder === "off") { x.feed.setFolder(null); return both(); }
+      if (a.folder !== undefined) {
+        const p = x.feed.planFolder(a.folder as string), seen = { path: atHome(p.path), files: p.files, sorting: sortingSetting(x.feed.store) };
+        return twice(a, seen, [p, seen.sorting], async () => { x.feed.setFolder(p.path); return both(); });
+      }
       if (!["local", "elsewhere", "off"].includes(a.sorting as string)) throw new Fault(400, "sorting is on this machine, elsewhere or off");
       if (sortingSetting(x.feed.store) !== a.sorting) x.feed.sorting(a.sorting as SortingSetting);
-      return sorting(x);
+      return both();
     },
   };
   const kept = ({ feed }: Asked, i: FeedItem): object => ({ id: i.id, secret: mayHoldSecret(i), again: feed.store.fedAgain(i.id).length });
@@ -186,7 +210,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
         json(res, 200, await as(async (x) => {
           if (only) return { waiting: x.feed.waiting() };
           const all = x.feed.list(), of = (s: string): number => all.filter((v) => v.standing === s).length;
-          return { you: x.desk.owner.replace(/^human@/, ""), factory: d.f.factoryId, counts: { waiting: of("waiting"), unsorted: of("unsorted"), "dealt-with": of("dealt-with"), all: all.length }, items: all.map(row), sorting: sorting(x) };
+          return { you: x.desk.owner.replace(/^human@/, ""), factory: d.f.factoryId, counts: { waiting: of("waiting"), unsorted: of("unsorted"), "dealt-with": of("dealt-with"), all: all.length }, items: all.map(row), sorting: sorting(x), folder: folder(x) };
         }));
       } catch (e) { failed(res, e); }
     } },

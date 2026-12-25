@@ -24,7 +24,7 @@ import { markHeld } from "./focus-service.ts";
 import type { FeatureGates } from "./gate-links.ts";
 import { partsOf } from "./knowledge-service.ts";
 import { teamAt, waitingHere, type ToHandOn, type ToShare } from "./bench-team.ts";
-import { refOfShared, toldIn, type Shared } from "./shared-results.ts";
+import { labelsIn, refOfShared, toldIn, type Shared } from "./shared-results.ts";
 import { commandState, outcome, plain, stateOf } from "./spike-commands.ts";
 
 export const digestOf = (x: unknown): string => createHash("sha256").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex").slice(0, 16);
@@ -119,7 +119,7 @@ export async function spikeView(desk: Desk, s: Spike, guard: string | null) {
 }
 
 // ── in a team ──
-export function sharedView(desk: Desk, x: Shared, mine: boolean) { const labels = readPageLabels(x.text); return { id: benchName(x), ref: refOfShared(x), title: x.title, by: x.member, at: Date.parse(x.at), kind: x.kind, version: x.version, labels: labels ? describePageLabels(labels) : "", mine }; }
+export function sharedView(desk: Desk, x: Shared, mine: boolean) { const labels = labelsIn(x); return { id: benchName(x), ref: refOfShared(x), title: x.title, by: x.member, at: Date.parse(x.at), kind: x.kind, version: x.version, labels: labels ? describePageLabels(labels) : "", mine }; }
 export function teamView(desk: Desk, configDir: string) {
   const t = teamAt(desk, configDir); if (!t) return { member: null, looking: [], shared: [], handed: [], members: [], decider: false, asOf: null };
   const trust = readTrust(t.repoPath), told = toldIn(desk.hostDir), seen = join(t.repoPath, ".git", "FETCH_HEAD");

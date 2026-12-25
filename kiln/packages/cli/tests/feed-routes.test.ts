@@ -7,7 +7,7 @@ import { readEvents } from "#durable/record/simple-log.ts";
 import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
 import { readRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { FEED_PLACES } from "#contracts/feed.ts";
-import { pictureType } from "../src/feed-routes.ts";
+import { pictureType, unseen } from "../src/feed-routes.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
 import { keeper } from "./support/acts.ts";
 import { feedOne } from "./support/feed.ts";
@@ -93,4 +93,15 @@ test("the list says why something is not sorted, how many wait, and who sorts; a
 
 test("another person's bench is not opened by this page, and the page is served with a policy of its own", () => feedWeb(async (x) => {
   feedOne(x.w.host, "one"); const a = await x.get("/s19-feed.html"); assert.match(a.headers.get("content-security-policy")!, /script-src 'self'/); assert.ok(!readFileSync(new URL("../src/feed-routes.ts", import.meta.url), "utf8").includes("node:http"));
+}));
+
+test("what may hold a secret goes to no model before its owner looked, and a key is seen in the forms that are usual now", () => feedWeb(async (x) => {
+  const key = ["sk", "ant", "api03", "4f9aB2cD8eF1gH6jK3mN7pQ5rS0tU"].join("-"), { id, secret } = (await x.post("/feed/capture", { text: `my key is ${key}` })).body; assert.equal(secret, true); assert.equal((await item(x, id)).line, 1);
+  for (const f of [{ place: "roadmap-input" }, { place: "step-question", target: "plan" }]) { const r = await act(x, "route", { id, ...f }); assert.equal(r.status, 422, f.place); assert.match(r.body.error, /may hold a secret/); assert.ok(!JSON.stringify(r.body).includes(key)); }
+  assert.deepEqual(readRoadmapBrief(x.w.config).pointers, []); await x.did("clear", { id }); await x.did("route", { id, place: "roadmap-input" }); assert.equal(readRoadmapBrief(x.w.config).pointers.length, 1);
+}));
+test("characters that nobody can see are counted and shown before a text goes on; those of a picture character are none", () => feedWeb(async (x) => {
+  const tags = [..."approve"].map((c) => String.fromCodePoint(0xe0000 + c.codePointAt(0)!)).join(""), { id } = (await x.post("/feed/capture", { text: `Is it fast?${tags}` })).body;
+  const { seen } = await x.did("route", { id, place: "step-question", target: "plan" }); assert.equal(seen.unseen.count, 7); assert.match(seen.unseen.text, /fast\?<U\+E0061><U\+E0070>/);
+  assert.equal(unseen("a\tb\r\nc 👩‍💻 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿"), null); assert.equal(unseen("a\u200bb")!.count, 1); assert.equal(unseen("a\u202eb")!.count, 1);
 }));

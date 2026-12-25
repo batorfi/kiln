@@ -111,7 +111,7 @@ export function describeConcepts(e: ConceptEvidence, questions: Map<string, stri
 /** r54 (FR-012): beside the evidence and never in it: a person put it there, and no judge has seen it. */
 export function describeFed(facts: { itemId: string; attachedBy: string; attachedAt: number; title?: string; text?: string }[]): string {
   return facts.map((f) => [
-    `  ${f.title ? `${f.title}\n    ` : ""}${f.attachedBy.replace(/^human@/, "")} put it here on ${new Date(f.attachedAt).toISOString().slice(0, 10)}. No judge has seen it. Where it is from: kiln feed item --id ${f.itemId}`,
+    `  ${f.title ? `${inPlain(f.title).text.replace(/\n/g, " ")}\n    ` : ""}${inPlain(f.attachedBy.replace(/^human@/, "")).text} put it here on ${new Date(f.attachedAt).toISOString().slice(0, 10)}. No judge has seen it. Where it is from: kiln feed item --id ${f.itemId}`,
     ...(f.text === undefined ? ["    Its text was not kept."] : inPlain(f.text).text.split("\n").map((l) => `    | ${l}`)),
   ].join("\n")).join("\n");
 }

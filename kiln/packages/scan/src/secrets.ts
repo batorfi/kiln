@@ -17,10 +17,11 @@ const isSecretName = (name: string): boolean => SECRET_WORD.test(name.replace(/(
 const REFERENCE = /^(keychain:\S+|env:\w+|\$\{?\{?[^}]*\}?\}?|\$\w+|%\w+%|<[^>]*>|\{\{[^}]*\}\}|)$/;
 const PLAIN = /^(true|false|null|none|yes|no|~|-?\d{1,6}|[|>][+-]?|[[{].*)$/i;
 
-const VENDOR = /\b(sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|A[KS]IA[A-Z0-9]{12,}|AIza[\w-]{30,}|xox[abeprs]-[A-Za-z0-9-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})/g;
-const IN_ADDRESS = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"'`]*:)([^\s@/"'`]+)(@)/gi;
+// Each of these is bounded, or begins only where a word begins: a text of many megabytes in one line is looked through in seconds, and not in hours.
+const VENDOR = /\b(sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|A[KS]IA[A-Z0-9]{12,}|AIza[\w-]{30,}|xox[abeprs]-[A-Za-z0-9-]{10,}|eyJ[\w-]{10,1000}\.[\w-]{10,}\.[\w-]{5,})/g;
+const IN_ADDRESS = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@"'`]*:)([^\s@/"'`]+)(@)/gi;
 /** name, an optional type, `=`, `:` or `:=`, and a text in quotes. */
-const QUOTED = /([\w.-]+)(["']?\]?\s*(?::\s*[\w<>[\]|?. ]+?\s*)?(?::=|=>|=|:)\s*[@$bfru]{0,2})(["'`])((?:\\.|(?!\3)[^\\])*)\3/g;
+const QUOTED = /(?<![\w.-])([\w.-]+)(["']?\]?\s{0,200}(?::\s{0,20}[\w<>[\]|?. ]{1,200}?\s{0,20})?(?::=|=>|=|:)\s{0,200}[@$bfru]{0,2})(["'`])((?:\\.|(?!\3)[^\\])*)\3/g;
 const BARE = /^(\s*(?:export\s+|-\s+)?)([\w.-]+)(\s*[=:]\s*)([^"'\s#][^#]*?)(\s*(?:#.*)?)$/;
 const LONG = /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9+/_-]{32,}={0,2}$/;
 const looksLikePath = (v: string): boolean => /^(\/|\.\.?\/|~\/)/.test(v);

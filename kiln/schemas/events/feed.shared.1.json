@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:feed.shared/1",
+ "additionalProperties": false,
+ "properties": {
+  "itemId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "version": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "itemId",
+  "version"
+ ],
+ "title": "feed.shared (version 1)",
+ "type": "object"
+}

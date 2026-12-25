@@ -40,3 +40,10 @@ test("ordinary code is not touched", () => {
   assert.equal(r.text, code);
   assert.deepEqual(r.lines, []);
 });
+
+test("a text of a million letters in one line is looked through at once, whatever it is made of", () => {
+  for (const unit of ["a", "0f", "Ab1+", "a.b-c_", "eyJ-", "a: ", " ", "http://a:", 'a="']) for (const text of [unit.repeat(1e6 / unit.length), `password: a${unit.repeat(1e6 / unit.length)}b`]) {
+    const at = performance.now(); withholdSecrets(text); const ms = performance.now() - at;
+    assert.ok(ms < 5000, `${JSON.stringify(unit)}: ${Math.round(ms)} ms`); // it took minutes
+  }
+});

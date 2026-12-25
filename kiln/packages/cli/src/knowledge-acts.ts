@@ -200,7 +200,7 @@ export class KnowledgeActs {
   fromFeed(o: { item: string; in: Own; name?: string }): Ingest {
     const d = feedDocument(this.#d.hostDir, o.item);
     if ("why" in d) throw new ActError(d.missing ? 404 : 400, d.why);
-    return { in: o.in, name: o.name ?? d.name, text: d.text, ...(d.focus ? { focus: d.focus } : {}) };
+    return { in: o.in, name: o.name ?? d.name, text: d.text };
   }
 }
 const LEFT = "KILN was stopped before it was finished";

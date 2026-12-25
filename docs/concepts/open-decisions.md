@@ -48,6 +48,7 @@ needed before rows fire* table carry the same decisions.
 | 31 | **Public search for research** (2026-12-23) — Parallel Search on its EU endpoint, `fast` mode, behind KILN's own web module; the default, accepted once per workshop by a person | [search-providers](./search-providers.md) | r59 |
 | 32 | **Explore space, as built** (2026-12-23) — six parsed languages: Python, Rust, C#, Go, TypeScript and JavaScript; a question is private until its author keeps the answer; running the repository's own tests is optional and off by default | [code-exploration](./code-exploration.md) §5.4 · `specs/040-explore-space/` | r43 |
 | 33 | **Spikes, as built** (2026-12-25) — every command of an agent waits for a person's yes, and there is no sandbox; spike work waits behind feature work and is limited by its time box; branches of ended spikes stay until their owner deletes them | [the-bench](./the-bench.md) §5.7, §11 · `specs/043-the-bench-part-2/` | r35 |
+| 34 | **The Feed, as built** (2026-12-25) — sorting starts by itself, after feature work, on this machine unless the person allows a model elsewhere; a fed item never makes a candidate ready and is no evidence to a judge; the watched folder is only read; an item is shared only after its owner saw exactly what leaves | [the-feed](./the-feed.md) §18.1, §19 · `specs/044-the-feed-part-2/` | r54 |
 
 ## 2. Still open
 

@@ -9,7 +9,7 @@ import { linkable, sendWork, type Linked } from "#bench/links.ts";
 import { checkNotes, promotionsOf } from "#bench/promote.ts";
 import { listPages, pageNamed, type Entry } from "#knowledge/find.ts";
 import { sayFlag, type Flag } from "#knowledge/flags.ts";
-import { refOfShared, sharedAt, type Shared } from "./shared-results.ts";
+import { NO_EVIDENCE, refOfShared, sharedAt, type Shared } from "./shared-results.ts";
 import { judges, SCOPES, type KnowledgeCtx } from "./knowledge-service.ts";
 
 export class CandidateError extends Error { override name = "CandidateError"; readonly stale: boolean; constructor(message: string, stale = false) { super(message); this.stale = stale; } }
@@ -139,7 +139,9 @@ export async function evidencePage(desk: Desk, k: KnowledgeCtx, given: string): 
     ref = pages[0]!;
   }
   if (ref.startsWith("shared/")) {
-    const x = sharedResult(k.shared?.() ?? [], ref.slice(7)), answer = answerIn(x.text);
+    const x = sharedResult(k.shared?.() ?? [], ref.slice(7));
+    if (x.kind === "item") throw new CandidateError(`${ref} cannot stand there: ${NO_EVIDENCE}`);
+    const answer = answerIn(x.text);
     return { ref: refOfShared(x), title: x.title, labels: describePageLabels(readPageLabels(x.text)), says: firstWords(x.text) || x.title, ...(answer ? { answer } : {}) };
   }
   const all = await listPages(k.bases), scoped = (SCOPES as readonly string[]).includes(split(ref)[0]), entry = scoped ? pageNamed(all, ...split(ref)) : pageNamed(all, "factory", ref.replace(/^pages\//, ""));

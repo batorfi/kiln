@@ -166,6 +166,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "feed.put-aside": { itemId: "i1" },
   "feed.cleared": { itemId: "i1" },
   "feed.sorting-changed": { to: "off" },
+  "feed.folder-changed": { to: "on" },
+  "feed.shared": { itemId: "01990000-0000-7000-8000-000000000001", version: 1 },
   "feed.evidence-attached": { itemId: "i1" },
   "feed.evidence-taken-back": { itemId: "i1" },
   "feed.question-asked": { questionId: "q1", step: "plan" },

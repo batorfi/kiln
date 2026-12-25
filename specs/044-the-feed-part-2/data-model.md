@@ -24,11 +24,11 @@ sending → active → taken-back
 
 **feed_proposal** gains `locality`: where the model ran.
 
-**feed_share**: `item_id`, `shared_id`, `version`, `at`. Sharing is not a destination and does not make an item dealt with.
+**feed_share**: `item_id`, `shared_id`, `version`, `at`. `shared_id` is made up for the team, so that it says nothing about the item. It is saved before anything leaves (version 0), so a second try has the same name. Sharing is not a destination and does not make an item dealt with.
 
 **feed_setting**: `sorting` (*local*, *elsewhere*, *off*; at first *local*) and `folder` with who turned it on and when.
 
-**feed_folder_file**: `name`, `size`, `changed`, `file_number`, `state` (*there before*, *seen once*, *fed*, *left out*), `why`, `item_id`. It is emptied when the folder is turned off.
+**feed_folder_file**: `name`, `size`, `changed`, `file_number`, `state` (*there before*, *seen once*, *being read*, *fed*, *left out*), `why`, `item_id`. It is emptied when the folder is turned off.
 
 A database of r53 gains the columns and tables when it is opened. Routings to `not-now` become `aside`.
 
@@ -46,7 +46,7 @@ The note and the candidate of a choice are named after the choice, so carrying i
 
 ## Team repository
 
-A shared result with `kind: item`. Everything else as in r35.
+A shared result with `kind: item`. Its text is letter for letter what was fed: it carries no labels, whatever stands at its top, and it is no evidence for a candidate. Everything else as in r35.
 
 ## Events
 

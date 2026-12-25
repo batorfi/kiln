@@ -1,7 +1,7 @@
 // r54 T010, T011 (FR-001 to FR-003, SC-002, SC-008, SC-009): fed items get a draft without anybody asking, or say why they have none.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FEED_SORTER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { captureItem, setSorting, WorkshopStore, writeRawContent, type FeedKind } from "#server/feed-store.ts";
@@ -87,4 +87,13 @@ test("feature work goes first: with fifty items waiting it has the model after t
     assert.ok(order.indexOf("worker") >= 0 && order.indexOf("worker") <= 2, order.join(", "));
     setSorting(r.w.host, r.feed, "off", ANNA, 1); await r.o.bench.feedDue();
   }, async (i) => { order.push(i.role); if (order.length === 1) await held; return i.role === "worker" ? said("done") : draft("G"); });
+});
+
+test("what repeats a restricted page is not sorted elsewhere, and on this machine it is", async () => {
+  const words = "the other side does not know that we will not go on with the heron contract", page = (w: World): void => { mkdirSync(join(w.root, "wiki", "pages"), { recursive: true }); writeFileSync(join(w.root, "wiki", "pages", "closed.md"), `---\nrestricted: true\n---\n# Closed\n\n${words}\n`); };
+  await rig(async (r) => {
+    await r.run("settings", "--sorting", "elsewhere"); const id = r.add(`I read: ${words}. So?`), open = r.add("plain"); await r.settle();
+    assert.deepEqual([r.feed.getItem(id)!.state, r.feed.getItem(id)!.sortFailReason, r.feed.getItem(open)!.state], ["could-not-be-sorted", "egress-blocked", "waiting"]); assert.equal(r.seen.length, 1); assert.ok(!r.seen[0]!.brief!.includes("heron"));
+  }, undefined, (w) => { elsewhere(w); page(w); });
+  await rig(async (r) => { const id = r.add(`I read: ${words}. So?`); await r.settle(); assert.equal(r.feed.getItem(id)!.state, "waiting"); }, undefined, page);
 });

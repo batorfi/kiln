@@ -58,7 +58,7 @@ async function act(x: Shows, desk: Desk, configDir: string, [sub, ...rest]: stri
     if (rest.length > 0) { const s = sharedNamed(desk, one("shared result")); x.say(`${line(s.title)}\nShared by ${s.member} on ${s.at.slice(0, 10)}, version ${s.version}\n\n${plain(s.text)}`, { ...s, ref: refOfShared(s) }); return 0; }
     needTrust(desk.teamSpace);
     const all = toldIn(desk.hostDir).shared.sort((p, q) => q.at.localeCompare(p.at));
-    x.say(all.length === 0 ? "Nobody shared a result yet." : all.map((s) => `${benchName(s)}  ${line(s.title)}\n    ${s.kind === "note" ? "a note" : s.kind === "report" ? "a spike's report" : "a research result"}, ${s.at.slice(0, 10)}`).join("\n"), all.map(({ text: _t, signature: _s, ...s }) => ({ ...s, ref: refOfShared(s) })));
+    x.say(all.length === 0 ? "Nobody shared a result yet." : all.map((s) => `${benchName(s)}  ${line(s.title)}\n    ${s.kind === "note" ? "a note" : s.kind === "report" ? "a spike's report" : s.kind === "item" ? "from their Feed" : "a research result"}, ${s.at.slice(0, 10)}`).join("\n"), all.map(({ text: _t, signature: _s, ...s }) => ({ ...s, ref: refOfShared(s) })));
     return 0;
   }
   const [what, ...more] = rest;

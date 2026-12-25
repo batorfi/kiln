@@ -263,14 +263,44 @@ suggestions to the constitution, charter and design system, and *not now*. **Row
 destinations that need it — *keep as a note* in the notebook and *feature candidate* — plus sharing a single item to the team and
 the watched inbox (FEED-6, 7). Both rows are admitted at the Roadmap gate; the program re-opens there to take them.
 
+### 18.1 As built (r53, r54)
+
+`kiln feed …` in the terminal, the Feed screen (S19), and *Feed KILN* on every other screen. From Zed with a task
+([editor-zed](../editor-zed.md)). Where this text and the build differ, the build is as follows:
+
+- **Sorting starts by itself**, one item at a time in the whole workshop, when no feature work waits. A model on this machine
+  does it. A model elsewhere does it only after the person turned that on, and never gets what may hold a secret or repeats
+  a restricted page. The model is asked to read, has no tools, and its answer is checked against the closed list. The role is
+  its own, `feed-sorter`, and not the planner.
+- **Eight places**: note, feature candidate, input for the roadmap, evidence at a gate, question for a step, knowledge page,
+  reminder and *not now*. The reminder stands in the person's own *Needs you*. It is not sent to the owners of the
+  constitution, the charter or the design system.
+- **What others or a model will read is shown first**, word for word, and needs a yes: at a gate, for a step, as a candidate,
+  as a knowledge page and for the team. Input for the roadmap is one line, and needs none.
+- **Fed evidence is no evidence to a judge.** At a gate it stands beside the evidence, for the people who decide. A candidate
+  that came from the Feed stays *unknown* until it has evidence of its own.
+- **Taking back**: a note that was changed or used stays, and KILN says why. A knowledge page is undone in the knowledge base.
+  Evidence stays once the gate is decided, and a question once a step has read it.
+- **The watched folder** is off until a person turns it on for one folder. KILN only reads there. What was there before is not
+  fed, and each new file is fed once. *Changes* shows who turned it on, and not which folder it is.
+- **Sharing with the team**: the text of one item, signed. A file is not shared. What was shared cannot be taken back
+  completely, because the team space keeps its history.
+- **The states are three**: *waiting for you*, *not sorted* with the reason, and *dealt with*. The events are those in
+  `specs/044-the-feed-part-2/data-model.md`. They carry no word of an item.
+
+Not built: feeding from a phone (r37); a plugin for editors (r44); reading text out of pictures, recordings and PDF files;
+fetching a linked page; tickets from a tracker; one item with several parts; a whole folder as one item; a new version of an item.
+
 ## 19. Open questions
 
-- **Q1 · Voice:** local transcription only, or may a configured hybrid model transcribe when egress allows?
+- **Q1 · Voice:** *(open: a recording is kept and not read)* local transcription only, or may a configured hybrid model transcribe when egress allows?
 - **Q2 · Retention:** the record never forgets; may the author **redact** an item's content (keeping hashes and a tombstone) — and does that need a team rule?
-- **Q3 · Ticket connectors:** which trackers first, and are they read-only (recommended)?
-- **Q4 · Capture from outside:** how does a phone feed a workshop that is not reachable (queue on the device and send later)?
-- **Q5 · Batching:** should sorting wait for an idle host by default, or sort at once on a small local model when one is resident?
-- **Q6 · Sharing:** should *share to the team* ever be offered as a default for items that mention a teammate's claim?
+- **Q3 · Ticket connectors:** *(open: none is built)* which trackers first, and are they read-only (recommended)?
+- **Q4 · Capture from outside:** *(goes with r37)* how does a phone feed a workshop that is not reachable (queue on the device and send later)?
+- ~~**Q5 · Batching:** should sorting wait for an idle host by default, or sort at once on a small local model when one is resident?~~
+  It waits until no feature work waits, and then sorts one item at a time (r54).
+- ~~**Q6 · Sharing:** should *share to the team* ever be offered as a default for items that mention a teammate's claim?~~
+  No. It is a separate act on one item, and KILN never suggests it (r54).
 
 ## 20. Sources
 
