@@ -6,12 +6,13 @@
 
 ```text
 kiln feed capture --text "…" | --file <path> | --code <file>:<first>-<last> | < input
+kiln feed capture --code <file>:<line> --selected "…"      from an editor that knows only the line of the cursor
 kiln feed list [--waiting|--unsorted|--dealt-with]
 kiln feed item --id <item>                          the original, the draft, the trail, and what can be chosen
 kiln feed sort --id <item>                          again, or for the first time; the running factory does it
 kiln feed route --id <item> --destination <place> [--target <gate|step>] [--feature <feature>]
 kiln feed route --id <item> --destination note
-kiln feed route --id <item> --destination candidate --name "…" --sentence "…" [--assumes "…"]… [--yes]   ●
+kiln feed route --id <item> --destination candidate [--name "…"] [--sentence "…"] [--assumes "…"]… [--yes]   ●
 kiln feed unroute --routing <choice>
 kiln feed clear --id <item>                         you looked, and it holds no secret
 kiln feed share --id <item> [--yes]

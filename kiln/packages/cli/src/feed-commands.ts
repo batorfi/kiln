@@ -2,22 +2,26 @@
 // Text that is fed can come from anywhere, so nothing of it reaches the terminal with a character that a terminal obeys.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { basename, extname, resolve } from "node:path";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { FEED_STEPS } from "#contracts/feed.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+import type { BenchAbout } from "#durable/types.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
-import { openDesk } from "#bench/desk.ts";
+import { codeLines } from "#bench/capture.ts";
+import { openDesk, type Desk } from "#bench/desk.ts";
 import { SORTER } from "#bench/feed-session.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { readConfig } from "#record/config/read.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
-import { captureItem, mayHoldSecret, writeRawContent, type FeedKind, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
+import { captureItem, mayHoldSecret, writeRawContent, type FeedKind, type FeedOrigin, type FeedRouting, type SortingSetting } from "#server/feed-store.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage } from "./bench-client.ts";
 import { benchModelFor, benchVaults } from "./bench-port.ts";
+import { actOf, proposalText } from "./candidate-commands.ts";
 import { textOf } from "./feed-document.ts";
+import { knowledgeAt } from "./knowledge-service.ts";
 import { FeedService, FeedUnreachable, isPlace, PLACES, placesOf, READ_BY_OTHERS, type FeedView, type Place, type Reach, type Standing } from "./feed-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
@@ -25,17 +29,20 @@ const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).
 /** What one item may weigh. */
 const FEED_CAP_BYTES = 25 * 1024 * 1024;
 const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
+       kiln feed capture --code <file>:<first>-<last>          lines of a file, with their commit. From an editor: --code <file>:<line> --selected "…"
        kiln feed list [--waiting | --unsorted | --dealt-with]
        kiln feed item --id <item>                              the original, the draft, where it went, and what can be chosen
        kiln feed sort --id <item>                              again, or now; the running factory does it
        kiln feed route --id <item> --destination <place> [--target <gate or step>] [--feature <feature>] [--yes]
+       kiln feed route --id <item> --destination candidate [--name "…"] [--sentence "…"] [--assumes "…"]... --store <dir> [--yes]
+                                                               what you leave out is taken from KILN's draft
        kiln feed unroute --routing <choice>
        kiln feed clear --id <item>                             you looked, and it holds no secret
        kiln feed settings [--sorting local|elsewhere|off]
        places: ${Object.keys(PLACES).join(", ")}
        ${Object.entries(PLACES).filter(([, p]) => p.factory).map(([k]) => k).join(", ")}: with --store <dir> of the running factory
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "id", "destination", "target", "feature", "routing", "sorting", "state", "store", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "selected", "name", "sentence", "assumes", "id", "destination", "target", "feature", "routing", "sorting", "state", "store", "by", "host-dir", "config-dir"];
 const SWITCHES = ["waiting", "unsorted", "dealt-with", "yes", "json"];
 
 interface At { a: BenchArgs; feed: FeedService; hostDir: string; owner: string; asker: Asker; say(text: string, data: unknown): void }
@@ -53,11 +60,10 @@ export async function feedCommand(sub: string | undefined, args: string[], asker
   if (!act) return usage(sub === undefined ? "say what to do" : `unknown feed command "${sub}"`);
   if (a.words.length > 0) return usage(`"${a.words[0]}" was not expected`);
   const hostDir = a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH, configDir = resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR), json = a.has("json");
-  let feed: FeedService | undefined;
+  let feed: FeedService | undefined, desk: Desk | undefined;
   try {
-    const desk = openDesk({ hostDir, configDir, by: a.one("by"), vaults: benchVaults() });
-    desk.store.close(); // only its owner's name is needed
-    feed = new FeedService({ hostDir, configDir, owner: desk.owner, sorter: () => { try { return benchModelFor(readConfig(configDir), "", SORTER); } catch { return null; } } });
+    desk = openDesk({ hostDir, configDir, by: a.one("by"), vaults: benchVaults() });
+    feed = new FeedService({ hostDir, configDir, owner: desk.owner, desk, sorter: () => { try { return benchModelFor(readConfig(configDir), "", SORTER); } catch { return null; } } });
     await feed.carryOn(); // what needs no factory, and was ended half way
     return await act({ a, feed, hostDir, owner: desk.owner, asker, say: (text, data) => console.log(json ? JSON.stringify(data) : text) });
   } catch (e) {
@@ -66,13 +72,17 @@ export async function feedCommand(sub: string | undefined, args: string[], asker
     if (json) console.log(JSON.stringify({ error: gone ? "unreachable" : "refused", detail }));
     else console.error(line(detail));
     return gone ? 3 : 1;
-  } finally { feed?.close(); }
+  } finally { feed?.close(); desk?.store.close(); }
 }
 
 /** The running factory, asked before anything is saved. */
-async function reached<T>(store: string, run: (r: Reach) => Promise<T>): Promise<T> {
+async function reached<T>(store: string, hostDir: string, run: (r: Reach, about: BenchAbout | null) => Promise<T>): Promise<T> {
   const c = await connect(channelSocketPath(store)).catch((e: Error) => { throw new FeedUnreachable(`the factory at ${store} is not running, so nothing was done (start it with: kiln owner --store ${store}): ${e.message}`); });
-  try { return await run({ store: resolve(store), act: (key, command, by) => c.feedAct(key, command, by), ingest: (n, t, f, by) => c.wikiIngest(n, t, f, by) as ReturnType<NonNullable<Reach["ingest"]>> }); } finally { c.close(); }
+  try {
+    const said = await c.bench.about(), about = "refused" in said ? null : said;
+    if (about && resolve(about.hostDir) !== resolve(hostDir)) throw new Error(`that factory uses another bench: add --host-dir ${about.hostDir}`);
+    return await run({ store: resolve(store), ...(about ? { factoryId: about.factoryId, candidate: actOf(c) } : {}), act: (key, command, by) => c.feedAct(key, command, by), ingest: (n, t, f, by) => c.wikiIngest(n, t, f, by) as ReturnType<NonNullable<Reach["ingest"]>> }, about);
+  } finally { c.close(); }
 }
 
 // ── feeding ──
@@ -81,10 +91,16 @@ function kindOfFile(path: string): FeedKind {
   return [".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(ext) ? "screenshot" : [".mp3", ".wav", ".m4a", ".ogg"].includes(ext) ? "voice" : "file";
 }
 async function capture({ a, feed, hostDir, owner, say }: At): Promise<number> {
-  const text = a.one("text"), file = a.one("file");
-  if (text !== undefined && file !== undefined) throw new Usage("give --text or --file, not both");
-  let content: Buffer;
-  if (text !== undefined) content = Buffer.from(text, "utf8");
+  const text = a.one("text"), file = a.one("file"), code = a.one("code");
+  if ([text, file, code].filter((x) => x !== undefined).length > 1) throw new Usage("feed one thing at a time: --text, --file or --code");
+  if (a.has("selected") && code === undefined) throw new Usage("--selected belongs to --code <file>:<line>");
+  let content: Buffer, origin: FeedOrigin | undefined;
+  if (code !== undefined) {
+    const c = codeLines(code, a.one("selected"));
+    if (!c.root) throw new Error("this file is in no repository, so nothing was fed. For a file as it is: --file");
+    content = Buffer.from(c.text, "utf8");
+    origin = { file: c.file, lines: c.lines, ...(c.commit ? { commit: c.commit } : {}), ...(c.uncommitted ? { uncommitted: true } : {}), repo: basename(c.root) };
+  } else if (text !== undefined) content = Buffer.from(text, "utf8");
   else if (file !== undefined) {
     const size = statSync(file).size;
     if (size > FEED_CAP_BYTES) return tooLarge(size, say);
@@ -94,8 +110,8 @@ async function capture({ a, feed, hostDir, owner, say }: At): Promise<number> {
   if (content.length === 0) throw new Error("there is nothing in it");
   const kind = file === undefined ? "text" : kindOfFile(file), readable = kind === "text" || (kind === "file" && !content.subarray(0, 8000).includes(0));
   const item = captureItem(hostDir, feed.store, {
-    kind, contentHash: createHash("sha256").update(content).digest("hex"), source: file !== undefined ? `cli-file:${file}` : text !== undefined ? "cli-text" : "cli-stdin",
-    secretFlagged: readable && findSecretLike(content.toString("utf8")) !== null, way: "terminal", by: actorFor(owner),
+    kind, contentHash: createHash("sha256").update(content).digest("hex"), source: origin && "file" in origin ? `code:${origin.file}:${origin.lines}` : file !== undefined ? `cli-file:${file}` : text !== undefined ? "cli-text" : "cli-stdin",
+    secretFlagged: readable && findSecretLike(content.toString("utf8")) !== null, way: origin ? "editor" : "terminal", ...(origin ? { origin } : {}), by: actorFor(owner),
   }, Date.now());
   writeRawContent(hostDir, item.id, content);
   const v = feed.view(item);
@@ -118,14 +134,16 @@ async function list({ a, feed, say }: At): Promise<number> {
   return 0;
 }
 const BECAME: Record<FeedRouting["state"], string> = { sending: "is being sent", active: "stands", "taken-back": "taken back", used: "was used", withdrawn: "its place is gone", failed: "failed" };
-const placeName = (r: { destination: string; target: string | null }): string => `${isPlace(r.destination) ? PLACES[r.destination].name : r.destination === "candidate" ? "Feature candidate" : "Note"}${r.target ? ` (${line(r.target)})` : ""}`;
+/** Where it was before it was fed. */
+export const originLine = (o: FeedOrigin): string => ("page" in o ? `Fed from the page ${line(o.page)}` : `From ${o.repo ? `${line(o.repo)}, ` : ""}${line(o.file)}${o.lines ? `, lines ${o.lines.replace("-", " to ")}` : ""}${o.commit ? `, at ${o.commit.slice(0, 7)}${o.uncommitted ? ", with changes that were not committed" : ""}` : ", not committed"}`);
+const placeName = (r: { destination: string; target: string | null; made?: string | null }): string => `${isPlace(r.destination) ? PLACES[r.destination].name : line(r.destination)}${r.target ? ` (${line(r.target)})` : r.made && (r.destination === "note" || r.destination === "candidate") ? ` (${r.made})` : ""}`;
 const trailLine = (r: FeedRouting): string => `  ${r.id}  ${placeName(r)}: ${BECAME[r.state]}${r.detail.why ? `, ${line(r.detail.why)}` : ""}. By ${who(r.routedBy)}, ${when(r.routedAt)}${r.unroutedAt ? `, until ${when(r.unroutedAt)}` : ""}`;
 async function item(x: At): Promise<number> {
   const { a, feed, hostDir, owner, say } = x, v = feed.view(feed.must(id(a))), text = textOf(hostDir, v.item), store = a.one("store");
-  const places = store ? await reached(store, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal;
+  const places = store ? await reached(store, hostDir, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal;
   say([
     `${v.item.id}  ${line(v.title)}`, `${STATE[v.standing]}, ${v.item.kind}, fed ${when(v.item.capturedAt)}${v.fedAgain > 0 ? `, and ${v.fedAgain} more time${v.fedAgain === 1 ? "" : "s"}` : ""}`,
-    ...(mayHoldSecret(v.item) ? ["It may hold a secret. If you looked and it holds none: kiln feed clear"] : []), ...(v.note ? [v.note] : []),
+    ...(v.item.origin ? [originLine(v.item.origin)] : []), ...(mayHoldSecret(v.item) ? ["It may hold a secret. If you looked and it holds none: kiln feed clear"] : []), ...(v.note ? [v.note] : []),
     `\nThe original\n${text === null ? "  (no text that KILN can read)" : plain(text).split("\n").map((l) => `  ${l}`).join("\n")}`,
     ...(p ? [`\nDraft by ${line(p.model)}${p.locality === "local" ? ", on this machine" : p.locality ? ", elsewhere" : ""}, ${when(p.sortedAt)}\n  ${line(p.gist)}`, ...p.destinations.map((d) => `  ${placeName(d)}: ${line(d.wording)}${d.name ? `\n      ${line(d.name)}: ${line(d.sentence ?? "")}` : ""}`)] : []),
     ...(v.trail.length > 0 ? [`\nWhere it went\n${v.trail.map(trailLine).join("\n")}`] : []),
@@ -141,7 +159,9 @@ async function route(x: At): Promise<number> {
   if (!isPlace(to)) throw new Usage(`--destination is one of ${Object.keys(PLACES).join(", ")}`);
   if (PLACES[to].factory && !store) throw new Usage(`${to} is a place in a factory: name the running one with --store <dir>`);
   if (feature !== null && to !== "step-question") throw new Usage("--feature belongs to step-question");
-  if (target === null && (READ_BY_OTHERS as readonly Place[]).includes(to)) throw new Usage(to === "gate-evidence" ? "name the gate with --target (kiln feed item --id … --store … lists them)" : `name the step with --target: ${Object.keys(FEED_STEPS).join(", ")}`);
+  if (target === null && (to === "gate-evidence" || to === "step-question")) throw new Usage(to === "gate-evidence" ? "name the gate with --target (kiln feed item --id … --store … lists them)" : `name the step with --target: ${Object.keys(FEED_STEPS).join(", ")}`);
+  if (to !== "candidate" && ["name", "sentence", "assumes"].some((f) => a.has(f))) throw new Usage("--name, --sentence and --assumes belong to candidate");
+  if (to === "candidate") return candidate(x, it, store!);
   if (READ_BY_OTHERS.includes(to)) {
     const shown = plain(feed.shown(it, to, target, feature));
     if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
@@ -149,18 +169,36 @@ async function route(x: At): Promise<number> {
       if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was done. To agree: --yes` : "Nothing was done.", { needs: "yes", shown }); return 1; }
     }
   }
-  const out = PLACES[to].factory ? await reached(store!, (r) => feed.route(it, to, { target, feature, reach: async () => r })) : await feed.route(it, to, { target });
+  const out = PLACES[to].factory ? await reached(store!, x.hostDir, (r) => feed.route(it, to, { target, feature, reach: async () => r })) : await feed.route(it, to, { target });
   const r = out.routing;
-  say(!r ? "Put aside. Nothing was created." : r.state === "sending" ? `${r.id}\nThe factory did not answer in time. KILN carries it on by itself.` : `${r.id}\n${placeName(r)}: done. ${PLACES[to].back}${to === "roadmap-input" || to === "suggestion" || READ_BY_OTHERS.includes(to) ? ` (kiln feed unroute --routing ${r.id}${store ? ` --store ${store}` : ""})` : ""}`, { routing: r, item: out.item, ...(out.effect !== undefined ? { effect: out.effect } : {}) });
+  if (r?.state === "sending") return onItsWay(x, r, out.item);
+  say(!r ? "Put aside. Nothing was created." : `${r.id}\n${placeName(r)}: done. ${PLACES[to].back}${to === "note" || to === "roadmap-input" || to === "suggestion" || READ_BY_OTHERS.includes(to) ? ` (kiln feed unroute --routing ${r.id}${store ? ` --store ${store}` : ""})` : ""}`, { routing: r, item: out.item, ...(out.effect !== undefined ? { effect: out.effect } : {}) });
   return 0;
 }
-async function unroute({ a, feed, say }: At): Promise<number> {
+function onItsWay({ say }: At, r: FeedRouting, item: object): number { say(`${r.id}\nIt is not there yet. KILN carries it on by itself.`, { routing: r, item }); return 0; }
+/** FR-021: the exact words first, and nothing before the yes. */
+async function candidate(x: At, it: string, store: string): Promise<number> {
+  const { a, feed, asker, say } = x;
+  return reached(store, x.hostDir, async (r, about) => {
+    if (!about) throw new Error("this factory keeps no candidates");
+    const p = await feed.candidate(it, r, { name: a.one("name"), sentence: a.one("sentence"), assumptions: a.all("assumes") }), s = await proposalText(knowledgeAt(about, store), p), shown = { shown: s.shown, candidate: s.candidate, like: s.like };
+    if (a.has("yes")) { if (!a.has("json")) console.log(`${s.shown}\n`); } else {
+      const answer = a.has("json") ? null : await asker.ask(`${s.shown}\n\nPropose it? [y/N] `);
+      if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${s.shown}\n\nNothing was done. To agree: --yes` : "Nothing was done.", { needs: "yes", ...shown }); return 1; }
+    }
+    const { name, sentence, assumptions } = p.command, out = await feed.route(it, "candidate", { words: { name, sentence, assumptions }, reach: async () => r }), c = out.routing!;
+    if (c.state === "sending") return onItsWay(x, c, out.item);
+    say(`${c.id}\n${c.made} is a candidate now. Everybody in this factory sees it. ${PLACES.candidate.back} (kiln feed unroute --routing ${c.id} --store ${store})`, { routing: c, item: out.item });
+    return 0;
+  });
+}
+async function unroute({ a, feed, hostDir, say }: At): Promise<number> {
   const choice = a.one("routing");
   if (!choice) throw new Usage("name the choice with --routing");
   const before = feed.store.getRouting(choice), at = before?.detail.store ?? a.one("store");
   const work = (r?: Reach): Promise<FeedRouting> => feed.unroute(choice, r ? async () => r : undefined);
-  const r = at !== undefined && before?.detail.store !== undefined ? await reached(at, work) : await work();
-  say(`${placeName(r)}: taken back.${feed.view(feed.must(r.itemId)).standing === "dealt-with" ? "" : " The item waits again."}`, r);
+  const r = at !== undefined && before?.detail.store !== undefined ? await reached(at, hostDir, work) : await work();
+  say(`${placeName(r)}: taken back.${r.detail.why ? ` But ${line(r.detail.why)}.` : ""}${feed.view(feed.must(r.itemId)).standing === "dealt-with" ? "" : " The item waits again."}`, r);
   return 0;
 }
 const told = (v: FeedView): string => `${v.item.id}  ${line(v.title)}\n${v.note ?? STATE[v.standing]}`;

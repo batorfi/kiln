@@ -156,6 +156,7 @@ export class Notebook {
       mkdirSync(dir, { recursive: true });
       if (!inside(realPath(dir), root)) throw new NotebookError(`${dir} leads outside your notebook`);
       const file = join(dir, `${id}${extname(n.attachment.name).replace(/[^.\w]/g, "").slice(0, 12)}`);
+      if (n.id !== undefined) rmSync(file, { force: true }); // KILN was ended while it wrote this one: there is no note with it yet
       if ("bytes" in n.attachment) writeFileSync(file, n.attachment.bytes, { flag: "wx" });
       else copyFileSync(n.attachment.from, file, 1 /* COPYFILE_EXCL */);
       attachment = relative(root, file);
@@ -168,7 +169,12 @@ export class Notebook {
     if (attachment) lines.push(`attachment: ${attachment}`);
     const text = `---\n${lines.join("\n")}\n---\n${n.text}`;
     const file = join(folder, `${new Date(at).toISOString().slice(0, 10)}-${id}.md`);
-    writeFileSync(file, text, { flag: "wx" });
+    if (n.id === undefined) writeFileSync(file, text, { flag: "wx" });
+    else { // whole or not at all: after a break the file that is there is taken as the note
+      const temporary = join(folder, `.${basename(file)}.kiln-new`);
+      writeFileSync(temporary, text);
+      renameSync(temporary, file);
+    }
     const note = this.#store.addNote({
       id, path: relative(root, file), digest: sha256(text), source: n.source, capturedAt: at, attachment,
       secretFlag: secretIn(text) ?? (n.alsoCheck ? (findSecretLike(n.alsoCheck)?.pattern ?? null) : null), sourceVault: n.sourceVault ?? null, restricted: n.restricted === true,

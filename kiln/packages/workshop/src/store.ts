@@ -698,7 +698,11 @@ export class WorkshopStore {
   openRoutings(): FeedRouting[] { return (this.db.prepare("SELECT * FROM feed_routing WHERE state IN ('sending', 'active') ORDER BY seq").all() as FeedRoutingRow[]).map((r) => this.rowToRouting(r)); }
 
   /** FR-032: a person's own take-back of a reversible, still-`"active"` routing. Null when it does not stand there. */
-  unrouteItem(routingId: string, now: number): FeedRouting | null { return this.endRouting(routingId, "taken-back", now); }
+  unrouteItem(routingId: string, now: number, why?: string): FeedRouting | null {
+    const r = why === undefined ? null : this.getRouting(routingId);
+    if (r) this.db.prepare("UPDATE feed_routing SET detail = ? WHERE id = ? AND state = 'active'").run(JSON.stringify({ ...r.detail, why: why! }), routingId);
+    return this.endRouting(routingId, "taken-back", now);
+  }
   /** FR-033: the routing's own target disappeared before being used — a system act, not a person's own
    * take-back; kept as its own `"withdrawn"` state so the two are never confused in the trail (data-model.md §3). */
   withdrawRouting(routingId: string, now: number): FeedRouting | null { return this.endRouting(routingId, "withdrawn", now); }

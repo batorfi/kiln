@@ -93,6 +93,8 @@ From reading the code on 2026-12-25, and one try at the terminal with a scratch 
 
 **Decision**: `kiln feed capture --code <file>:<first>-<last>`, with the code that `kiln note add --code` uses. Zed runs it as a task with its variables for file and lines. The exact variables are looked up in Zed's documentation when the page is written, and tried in Zed by a person.
 
+**Found when the page was written** (2026-12-25, zed.dev/docs/tasks): Zed gives a task the line of the cursor and the selected text, and no first and last line. So the command also takes `--code <file>:<line> --selected "…"`. KILN looks the text up in the file as it is saved, takes the place nearest to the cursor, and feeds whole lines. When the text is not there, nothing is fed and the person is told to save the file.
+
 ## R13 Files from the browser
 
 **Decision**: the upload that the bench uses for *Attach a file*, with the Feed's limit of 25 MB. The route `/feed/capture` stays for text.

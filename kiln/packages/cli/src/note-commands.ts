@@ -104,7 +104,7 @@ async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: stri
     if (process.stdin.isTTY) throw new Usage("pipe something in, or say what to keep");
     note = capturePiped(notebook, readFileSync(0));
   }
-  noteCaptured(desk.workshopLog, note, desk.owner);
+  if (note.source !== "fed") noteCaptured(desk.workshopLog, note, desk.owner); // the Feed said it itself
   if (note.secretFlag) warning = `it may contain a secret (${note.secretFlag}): it stays here, and is not promoted or shown to a model until you run "kiln note clear ${note.id}"`;
   if (notebook.historyProblem) warning ??= `kept, but not in the notebook's history: ${notebook.historyProblem}`;
   say(`kept ${note.id}${warning ? `\n${warning}` : ""}`, { id: note.id, path: join(notebook.folder(), note.path), ...(warning ? { warning } : {}) });

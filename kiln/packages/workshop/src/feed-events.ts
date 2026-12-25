@@ -52,8 +52,8 @@ export function finishRouting(hostDir: string, store: WorkshopStore, routingId: 
   }
   return r;
 }
-export function unrouteItem(hostDir: string, store: WorkshopStore, routingId: string, actor: string, now: number, clock: Clock = Date.now): FeedRouting | null {
-  const routing = store.unrouteItem(routingId, now);
+export function unrouteItem(hostDir: string, store: WorkshopStore, routingId: string, actor: string, now: number, /** What stays there all the same. */ why?: string, clock: Clock = Date.now): FeedRouting | null {
+  const routing = store.unrouteItem(routingId, now, why);
   if (routing) commit(hostDir, { type: "feed.unrouted", subject: `feed:${routing.itemId}`, actor: actor, data: { itemId: routing.itemId, destination: routing.destination, choice: routing.id } }, clock);
   return routing;
 }

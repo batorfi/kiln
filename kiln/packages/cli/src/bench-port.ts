@@ -147,8 +147,8 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const feedDue = async (): Promise<void> => {
     if (!factory) return;
     await feedSorting.look();
-    const s = services(), service = new FeedService({ hostDir: o.hostDir, configDir: o.configDir, owner: desk.owner });
-    try { await service.carryOn({ store: s.storeDir, act: (key, c, by) => feedAct(s, key, c, by) as Promise<JsonValue>, ...(ingest ? { ingest } : {}) }); } finally { service.close(); }
+    const s = services(), service = new FeedService({ hostDir: o.hostDir, configDir: o.configDir, owner: desk.owner, desk });
+    try { await service.carryOn({ store: s.storeDir, factoryId: o.factoryId, candidate: (c, by) => runCandidateCommand(makeCommandApi(s), o.configDir, c, by), act: (key, c, by) => feedAct(s, key, c, by) as Promise<JsonValue>, ...(ingest ? { ingest } : {}) }); } finally { service.close(); }
   };
   // r35 (FR-045): what linked work took, once it has ended
   const tell = async (): Promise<void> => {

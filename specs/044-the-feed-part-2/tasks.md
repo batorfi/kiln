@@ -52,16 +52,16 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 4: User Story 2 — Keep it as a note, or make it a candidate (P1)
 
-- [ ] T017 [P] [US2] `packages/cli/tests/feed-note.test.ts`: every kind of item; the label *fed*; a file beside the note, unchanged; taken back; changed, linked, promoted or shared since, so it stays; ended in between (FR-020, FR-025).
-- [ ] T018 [US2] The note in `packages/cli/src/feed-service.ts`; *Note this* uses the same act (R6; depends on T007, T017).
-- [ ] T019 [P] [US2] `packages/cli/tests/feed-candidate.test.ts`: the exact words are shown first; readiness with and without items in every prepared case; taken back; refused when somebody else worked on it or it is on the roadmap (FR-021 to FR-024, SC-004).
-- [ ] T020 [US2] The candidate in `packages/cli/src/feed-service.ts` (R7; depends on T007, T019).
-- [ ] T021 [US2] Privacy: a phrase planted in items is in no event, log, error, factory record or candidate; after one was sent to a gate it is there only (SC-007).
+- [X] T017 [P] [US2] `packages/cli/tests/feed-note.test.ts`: every kind of item; the label *fed*; a file beside the note, unchanged; taken back; changed, linked, promoted or shared since, so it stays; ended in between (FR-020, FR-025).
+- [X] T018 [US2] The note in `packages/cli/src/feed-service.ts`; *Note this* uses the same act (R6; depends on T007, T017).
+- [X] T019 [P] [US2] `packages/cli/tests/feed-candidate.test.ts`: the exact words are shown first; readiness with and without items in every prepared case; taken back; refused when somebody else worked on it or it is on the roadmap (FR-021 to FR-024, SC-004).
+- [X] T020 [US2] The candidate in `packages/cli/src/feed-service.ts` (R7; depends on T007, T019).
+- [X] T021 [US2] Privacy: a phrase planted in items is in no event, log, error, factory record or candidate; after one was sent to a gate it is there only (SC-007).
 
 ## Phase 5: User Story 3 — Feed from the editor (P2)
 
-- [ ] T022 [US3] Tests, then `kiln feed capture --code`: lines, commit, uncommitted changes, a path outside, lines that do not exist (FR-040, R12).
-- [ ] T023 [US3] `docs/editor-zed.md`: the task and a key for it, with the variables from Zed's own documentation.
+- [X] T022 [US3] Tests, then `kiln feed capture --code`: lines, commit, uncommitted changes, a path outside, lines that do not exist (FR-040, R12).
+- [X] T023 [US3] `docs/editor-zed.md`: the task and a key for it, with the variables from Zed's own documentation.
 
 **Checkpoint**: quickstart 1 passes, and the first part of the row's proof stands (SC-001). A first pull request is possible here.
 

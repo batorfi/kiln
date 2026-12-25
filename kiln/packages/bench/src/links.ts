@@ -7,7 +7,8 @@ import type { BenchStore } from "./store.ts";
 /** r35 (FR-065): a gate of a feature, whichever round it is in. */
 export const gateLink = (feature: string, gateKey: string): string => `gate:${feature}:${gateKey}`;
 export const isGate = (to: string): boolean => to.startsWith("gate:");
-export type Linked = "note" | "session" | "spike";
+/** r54: `feed`: the fed item that a candidate came from. */
+export type Linked = "note" | "session" | "spike" | "feed";
 export interface Link { what: Linked; id: string; to: string; factoryId: string; /** Random: it leads nowhere but here. */ key: string; /** The total that the factory has. */ sent: string | null; at: number }
 export const LINK_SCHEMA = `
 CREATE TABLE IF NOT EXISTS bench_link (what TEXT NOT NULL, id TEXT NOT NULL, "to" TEXT NOT NULL, factoryId TEXT NOT NULL, key TEXT NOT NULL UNIQUE, sent TEXT, at INTEGER NOT NULL, PRIMARY KEY (what, id, "to"));

@@ -36,6 +36,8 @@ A database of r53 gains the columns and tables when it is opened. Routings to `n
 
 `session.kind` gains `feed`. The link from a candidate to its item is an ordinary private link with `what: feed`.
 
+The note and the candidate of a choice are named after the choice, so carrying it on finds the one that is there. A note that KILN may not delete any more stays, and `detail.why` of the choice says why.
+
 ## Factory's record
 
 **kiln.feed-evidence**: each fact gains `text` (up to 100,000 characters), `title`, and `takenBack` with who and when. A fact without `text` is from r53 and is shown as "its text was not kept".

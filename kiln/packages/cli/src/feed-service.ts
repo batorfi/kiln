@@ -4,13 +4,23 @@ import { actorFor } from "#contracts/events/grammar.ts";
 import { FEED_STEPS, isFeedStep, MOST_FED } from "#contracts/feed.ts";
 import type { FeedCommand, FeedPlaces } from "#durable/feed.ts";
 import type { JSON as Json } from "#durable/types.ts";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { MOST_ASKED } from "#durable/walk/feed-question.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import {
-  beginRouting, clearSecret, FeedRoutingAlreadyActive, finishRouting, mayHoldSecret, putAside, setSorting, sortingSetting, STANDS, unrouteItem, withdrawRouting, WorkshopStore,
+  beginRouting, clearSecret, FeedRoutingAlreadyActive, finishRouting, mayHoldSecret, putAside, readRawContent, setSorting, sortingSetting, STANDS, unrouteItem, withdrawRouting, WorkshopStore,
   type FeedDestination, type FeedDetail, type FeedItem, type FeedProposal, type FeedRouting, type SortingSetting,
 } from "#server/feed-store.ts";
+import { captureFed } from "#bench/capture.ts";
+import type { Desk } from "#bench/desk.ts";
+import { noteCaptured } from "#bench/events.ts";
+import { bodyOf, NoteChanged } from "#bench/notebook.ts";
+import { sha256, type Note } from "#bench/store.ts";
+import { CandidateError, candidatesOf, change, prepare, propose, type Act, type Proposal } from "./candidate-service.ts";
+import { candidateDigest } from "#director/roadmap/candidates.ts";
 import { feedDocument, textOf } from "./feed-document.ts";
+import { toldIn } from "./shared-results.ts";
 import { maySort } from "./feed-sorting.ts";
 
 /** A running factory, as the Feed needs it: over its channel, or in its own process. */
@@ -18,6 +28,9 @@ export interface Reach {
   /** Its store directory, as an absolute path. */
   store: string;
   act(key: string, command: FeedCommand, by: string): Promise<Json>;
+  /** Which factory it is, and an act on its candidates. */
+  factoryId?: string;
+  candidate?: Act;
   ingest?(name: string, text: string, focus: string | undefined, by: string): Promise<Json>;
 }
 /** What was refused, and why, in words for the person. */
@@ -26,7 +39,9 @@ export class FeedRefused extends Error { override name = "FeedRefused"; }
 export class FeedUnreachable extends Error { override name = "FeedUnreachable"; }
 
 /** FR-006: what each place does, in one line, and whether it can be taken back. */
-export const PLACES: Record<Exclude<FeedDestination, "note" | "candidate">, { name: string; does: string; back: string; factory: boolean }> = {
+export const PLACES: Record<FeedDestination, { name: string; does: string; back: string; factory: boolean }> = {
+  note: { name: "Note", does: "A copy of it goes into your notebook. Only you see it.", back: "Can be taken back: the note goes, unless you changed or used it since.", factory: false },
+  candidate: { name: "Feature candidate", does: "A name and one sentence, which you confirm, stand on the factory's list of possible features. Others see that it came from the Feed, not the item.", back: "Can be taken back, which closes it, until somebody else works on it or it is on the roadmap.", factory: true },
   "roadmap-input": { name: "Input for the roadmap", does: "The planner reads one line about it when it drafts the next roadmap.", back: "Can be taken back.", factory: false },
   "gate-evidence": { name: "Evidence at a gate", does: "Its text stands at one open gate. Everybody at that gate reads it, and it stays in the factory's record. No judge sees it.", back: "Can be taken back until the gate is decided.", factory: true },
   "step-question": { name: "Question for a step", does: "The next such step reads its text once and answers it. It stays in the factory's record.", back: "Can be taken back until a step has read it.", factory: true },
@@ -37,7 +52,7 @@ export const PLACES: Record<Exclude<FeedDestination, "note" | "candidate">, { na
 export type Place = keyof typeof PLACES;
 export const isPlace = (v: string): v is Place => Object.hasOwn(PLACES, v);
 /** Others read these, so the person sees first what they will read (FR-012). */
-export const READ_BY_OTHERS: readonly Place[] = ["gate-evidence", "step-question"];
+export const READ_BY_OTHERS: readonly Place[] = ["gate-evidence", "step-question", "candidate"];
 
 const WHY: Record<string, string> = {
   "no-text": "it has no text that KILN can read", "unreadable-answer": "the model's answer could not be read", "place-not-on-list": "the model named a place that does not exist", "place-twice": "the model named one place twice",
@@ -48,6 +63,8 @@ export type Standing = "waiting" | "unsorted" | "dealt-with";
 export interface FeedView { item: FeedItem; proposal: FeedProposal | null; trail: FeedRouting[]; standing: Standing; title: string; /** Why it has no draft, if it has none. */ note: string | null; fedAgain: number }
 
 const label = (title: string, id: string): string => `from your feed: ${title} (item ${id})`;
+/** What a choice makes is named after the choice, so that it is made once. */
+const named = (prefix: string, choice: string): string => `${prefix}-${sha256(choice).slice(0, 10)}`;
 const running = new Set<string>(); // the choices that this process is carrying out now
 const alive = (pid: number | null): boolean => { if (pid === null) return false; try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
 const refusal = (r: Json): { reason: string; detail: string } | null => {
@@ -56,7 +73,8 @@ const refusal = (r: Json): { reason: string; detail: string } | null => {
   return typeof reason === "string" ? { reason, detail: typeof o.detail === "string" && o.detail !== "" ? o.detail : reason } : null;
 };
 
-export interface FeedServiceOptions { hostDir: string; configDir: string; owner: string; now?: () => number; /** The model that would sort, when it is known. */ sorter?: () => { locality: string } | null }
+export interface FeedServiceOptions { hostDir: string; configDir: string; owner: string; now?: () => number; /** The model that would sort, when it is known. */ sorter?: () => { locality: string } | null; /** The person's bench, for notes and candidates. Whoever opened it closes it. */ desk?: Desk }
+export interface Words { name?: string; sentence?: string; assumptions?: string[] }
 export class FeedService {
   readonly store: WorkshopStore;
   readonly #o: FeedServiceOptions;
@@ -124,8 +142,17 @@ export class FeedService {
     return text;
   }
 
+  #desk(): Desk { if (!this.#o.desk) throw new FeedRefused("your bench is needed for that, and it is not open here"); return this.#o.desk; }
+  /** FR-021: exactly what others would see of the candidate. What is not said is taken from KILN's draft. Nothing is written. */
+  async candidate(id: string, at: Reach, words: Words): Promise<Proposal> {
+    const i = this.must(id), draft = this.store.getProposal(id)?.destinations.find((d) => d.destination === "candidate");
+    if (mayHoldSecret(i)) throw new FeedRefused("it may hold a secret. If you looked and it holds none: kiln feed clear");
+    if (!at.factoryId || !at.candidate) throw new FeedRefused("this factory keeps no candidates");
+    try { return await prepare(this.#desk(), at.store, at.factoryId, named("cd", id), { name: words.name ?? draft?.name ?? undefined, sentence: words.sentence ?? draft?.sentence ?? undefined, assumptions: words.assumptions ?? [], fed: id }); } catch (e) { throw e instanceof CandidateError ? new FeedRefused(e.message) : e; }
+  }
+
   /** One choice. `reach` is only asked when the place is in a factory, and before anything is saved: without a running factory nothing stands as sent. */
-  async route(id: string, to: Place, o: { target?: string | null; feature?: string | null; reach?: () => Promise<Reach> } = {}): Promise<{ routing: FeedRouting | null; item: FeedItem; effect?: Json }> {
+  async route(id: string, to: Place, o: { target?: string | null; feature?: string | null; words?: Words; reach?: () => Promise<Reach> } = {}): Promise<{ routing: FeedRouting | null; item: FeedItem; effect?: Json }> {
     const i = this.must(id), target = o.target ?? null, feature = o.feature ?? null;
     if (to === "not-now") {
       if (this.store.listRoutings(id).some((r) => STANDS.includes(r.state))) throw new FeedRefused("it is dealt with already");
@@ -134,14 +161,17 @@ export class FeedService {
     }
     if (to === "gate-evidence" && !target) throw new FeedRefused("name the gate");
     if (to === "step-question" && !isFeedStep(target)) throw new FeedRefused(`name the step: ${Object.keys(FEED_STEPS).join(", ")}`);
-    if (READ_BY_OTHERS.includes(to)) this.#text(i, to);
+    if (to === "gate-evidence" || to === "step-question") this.#text(i, to);
+    if (to === "note" && readRawContent(this.#o.hostDir, id) === null) throw new FeedRefused("what was fed is not there any more");
+    if (to === "note") this.#desk().notebook.folder(); // there is one, and others cannot read it
     if (to === "knowledge-page") { const doc = feedDocument(this.#o.hostDir, id); if ("why" in doc) throw new FeedRefused(doc.why); }
     let at: Reach | undefined;
     if (PLACES[to].factory) {
       if (!o.reach) throw new FeedRefused("name the running factory");
       at = await o.reach(); // throws FeedUnreachable
     }
-    const detail: FeedDetail = { title: this.title(i), feature, ...(at ? { store: at.store } : {}), ...(to === "roadmap-input" ? { configDir: this.#o.configDir } : {}) };
+    const made = to === "candidate" ? (await this.candidate(id, at!, o.words ?? {})).command : null;
+    const detail: FeedDetail = { title: this.title(i), feature, ...(at ? { store: at.store } : {}), ...(to === "roadmap-input" ? { configDir: this.#o.configDir } : {}), ...(made ? { name: made.name, sentence: made.sentence, assumptions: made.assumptions } : {}) };
     let r: FeedRouting;
     try { r = beginRouting(this.store, id, to, target, this.#by, this.#now(), { detail, sender: process.pid }); } catch (e) {
       if (e instanceof FeedRoutingAlreadyActive) throw new FeedRefused(e.message);
@@ -159,6 +189,13 @@ export class FeedService {
     running.add(r.id);
     try {
       let made: string | null = r.target, effect: Json | undefined;
+      if (r.destination === "note") {
+        if (!this.#o.desk) return;
+        const note = this.#keep(this.#o.desk, r);
+        if (note) finishRouting(hostDir, this.store, r.id, note.id, note.digest);
+        else this.store.failRouting(r.id, "what was fed is not there any more", this.#now());
+        return;
+      }
       if (r.destination === "roadmap-input") {
         const dir = r.detail.configDir ?? this.#o.configDir;
         const bad = this.store.alone(() => {
@@ -173,7 +210,16 @@ export class FeedService {
         const item = this.must(r.itemId);
         if (r.destination === "gate-evidence") effect = await at.act(r.id, { do: "attach", gateId: r.target!, itemId: r.itemId, title: (r.detail.title ?? "").slice(0, 400), text: this.#text(item, "gate-evidence") }, by);
         else if (r.destination === "step-question") effect = await at.act(r.id, { do: "ask", step: r.target!, feature: r.detail.feature ?? null, text: this.#text(item, "step-question") }, by);
-        else {
+        else if (r.destination === "candidate") {
+          if (!at.candidate || !at.factoryId || !this.#o.desk) return;
+          const { name = "", sentence = "", assumptions = [] } = r.detail;
+          made = named("cd", r.id);
+          try { effect = (await propose(this.#o.desk, at.factoryId, at.candidate, { command: { kind: "propose", id: made, name, sentence, assumptions, from: "feed" }, link: { what: "feed", id: r.itemId } })) as unknown as Json; } catch (e) {
+            if (!(e instanceof CandidateError)) throw e;
+            this.store.failRouting(r.id, e.message, this.#now());
+            return;
+          }
+        } else {
           const doc = feedDocument(hostDir, r.itemId);
           if ("why" in doc) { this.store.failRouting(r.id, doc.why, this.#now()); return; }
           if (!at.ingest) return;
@@ -187,6 +233,31 @@ export class FeedService {
       finishRouting(hostDir, this.store, r.id, made);
       return effect;
     } finally { running.delete(r.id); }
+  }
+
+  /** FR-020: the note, made once. Its digest is empty when it was made before a break and changed since: then it is not KILN's to delete. */
+  #keep(desk: Desk, r: FeedRouting): { id: string; digest: string } | null {
+    const { hostDir } = this.#o, i = this.must(r.itemId), bytes = readRawContent(hostDir, i.id), id = named("n", r.id), from = i.origin, before = desk.notebook.list().some((n) => n.id === id);
+    if (bytes === null) return null;
+    const file = i.source.startsWith("cli-file:") || i.source.startsWith("web-file:") ? basename(i.source.slice(9)) : null;
+    const note = captureFed(desk.notebook, {
+      id, item: i.id, bytes, name: file ?? "original", read: textOf(hostDir, i),
+      fields: from && "file" in from ? { file: from.file, ...(from.lines ? { lines: from.lines } : {}), ...(from.commit ? { commit: from.commit } : {}), ...(from.uncommitted ? { uncommitted: "true" } : {}) } : file ? { file } : {},
+    });
+    if (!before) noteCaptured(desk.workshopLog, note, desk.owner);
+    const asFed = !before || note.attachment !== null || bodyOf(desk.notebook.read(id).text) === bytes.toString("utf8");
+    return { id, digest: asFed ? note.digest : "" };
+  }
+  /** Why the note stays, or null: then it is as KILN made it, and nothing leads to it. */
+  #stays(desk: Desk, note: Note, r: FeedRouting): string | null {
+    const root = desk.notebook.folder(), words = (n: Note): string => readFileSync(join(root, n.path), "utf8"), text = words(note), { store } = desk, others = desk.notebook.list().filter((n) => n.id !== note.id);
+    if (r.digest === null || sha256(text) !== r.digest) return "you changed it";
+    if (note.attachment !== null) { const now = readFileSync(join(root, note.attachment)), was = readRawContent(this.#o.hostDir, r.itemId); if (!was || !now.equals(was)) return "you changed the file beside it"; }
+    if (store.links.all().some((l) => l.id === note.id)) return "it is linked to a candidate or a gate";
+    if (store.promotions().some((p) => p.noteIds.includes(note.id) && !["cancelled", "refused"].includes(p.state))) return "it was made knowledge, or is about to be";
+    if (toldIn(desk.hostDir).shared.some((x) => x.id === note.id)) return "it was shared with the team";
+    if (others.some((n) => words(n).includes(note.id))) return "another note names it";
+    return null;
   }
 
   /** After a break, and for what a factory has used since: every choice that can be looked after from here. */
@@ -209,14 +280,23 @@ export class FeedService {
 
   /** What the choice created goes first, and only then the item waits again. */
   async unroute(choice: string, reach?: (store: string) => Promise<Reach>): Promise<FeedRouting> {
-    let r = this.store.getRouting(choice);
+    let stays: string | undefined, r = this.store.getRouting(choice);
     if (!r) throw new FeedRefused("there is no such choice");
     if (r.destination === "knowledge-page") throw new FeedRefused(`"knowledge-page" cannot be taken back here: undo the ingest in the knowledge base`);
     const there = r.detail.store !== undefined ? await (reach ?? (() => { throw new FeedUnreachable("the factory it was sent to is needed for that"); }))(r.detail.store) : undefined;
     if (r.state === "sending") { await this.carryOn(there); r = this.store.getRouting(choice)!; }
     if (r.state === "sending") throw new FeedRefused("it is still being sent: try again in a moment");
     if (r.state !== "active") throw new FeedRefused(r.state === "used" ? "it was used already, and stays" : "it does not stand any more");
-    if (r.destination === "roadmap-input") {
+    if (r.destination === "note") {
+      const desk = this.#desk(), note = desk.notebook.list().find((n) => n.id === r!.made);
+      if (!note) stays = "the note was not in your notebook any more";
+      else {
+        let why = this.#stays(desk, note, r);
+        if (why === null) try { if (!desk.notebook.remove(note.id, r.digest!).inHistory) stays = "the note is deleted, and no history keeps it"; } catch (e) { if (!(e instanceof NoteChanged)) throw e; why = "you changed it"; }
+        if (why !== null) stays = `the note ${note.id} stays, because ${why}`;
+      }
+    } else if (r.destination === "candidate") await this.#close(there!, r.made!);
+    else if (r.destination === "roadmap-input") {
       const dir = r.detail.configDir ?? this.#o.configDir;
       this.store.alone(() => {
         const brief = readRoadmapBrief(dir), pointers = brief.pointers.filter((p) => !p.includes(`(item ${r!.itemId})`)); // by its identifier: the line's words change when it is sorted again
@@ -230,7 +310,17 @@ export class FeedService {
       }
       if (no && no.reason !== "unknown-target") throw new FeedRefused(no.detail); // it is gone there already: then it only has to be said here
     }
-    return unrouteItem(this.#o.hostDir, this.store, choice, this.#by, this.#now()) ?? this.store.getRouting(choice)!;
+    return unrouteItem(this.#o.hostDir, this.store, choice, this.#by, this.#now(), stays) ?? this.store.getRouting(choice)!;
+  }
+  /** FR-024: closed with its history, and only while it is still this person's alone. The factory checks it again. */
+  async #close(at: Reach, id: string): Promise<void> {
+    const c = (await candidatesOf(at.store)).find((x) => x.id === id);
+    if (!c || c.state === "closed") return;
+    if (c.state === "merged") throw new FeedRefused(`it stays: it became part of ${c.into}`);
+    if (c.state !== "open") throw new FeedRefused(c.state === "proposed" ? "it stays: it is proposed for the roadmap" : "it stays: it is on the roadmap");
+    if (c.others) throw new FeedRefused("it stays: somebody else has worked on it. A Decider or a Curator can close it");
+    if (!at.candidate) throw new FeedRefused("this factory keeps no candidates");
+    try { await change(at.candidate, { kind: "close", id, seen: candidateDigest(c), because: "Taken back to the Feed" }, this.#desk().owner); } catch (e) { throw e instanceof CandidateError ? new FeedRefused(e.message) : e; }
   }
 }
 export const placesOf = async (at: Reach, by: string): Promise<FeedPlaces> => (await at.act("look", { do: "places" }, by)) as unknown as FeedPlaces;

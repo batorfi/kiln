@@ -56,3 +56,17 @@ A question for a step and a line for the roadmap were sent and taken back. A wor
 - When the model does not answer, all items wait 15 minutes, unless a person asks again for the item it failed on.
 - A factory that stops in the middle of sorting keeps its claim for five minutes. Until then no other factory sorts.
 - Drafts for *note* and *candidate* are shown and cannot be chosen yet: phase 4.
+
+## T017 to T023 Note, candidate and editor
+
+**Whole suite**: 2,699 tests, no failure that is not in the baseline. `npm run check`: the one known failure.
+
+**Quickstart 1, with a real owner and `gemma4:12b`** in a scratch home. The task was taken from `docs/editor-zed.md` as it stands there, with Zed's variables filled in as Zed would. Six lines came into the Feed with file, lines and commit. They were drafted as a note, kept as one, and taken back. A bug report was drafted as a candidate, proposed in other words, shown as *from the Feed* and *Unknown*, and closed again. A word planted in the report was found in the Feed's store, the item's original and the private bench, and in nothing of the factory. **Not done**: the task was not run inside Zed. That needs a person.
+
+**Differences from the plan**
+
+- Zed does not tell a task which lines are selected, only the line of the cursor and the text (research.md, R12).
+- A person who made a candidate from their Feed can close it by taking it back, also without being a Decider or a Curator, as long as nobody else has worked on it. For every other candidate the rule of r35 stands.
+- An item that may hold a secret cannot become a candidate until its owner has looked, although only the confirmed words would go. A note in the same state is refused in the same way.
+- A note stays when it was changed, linked, shared, made knowledge, or named in another note. The item waits again all the same.
+- *Note this* on an item that is a note already answers with that note, and makes no second one.
