@@ -48,9 +48,14 @@ export function noteCaptured(workshopLog: string, note: Note, by: string, now?: 
 }
 
 /** r35: acts at a person's own spike, in the workshop's record. */
-export function spikeEvent(workshopLog: string, spikeId: string, by: string, e: { type: "bench.spike-started"; factory: string; minutes: number } | { type: "bench.spike-extended"; minutes: number } | { type: "bench.spike-concluded"; found: Answer; minutes: number } | { type: "bench.spike-abandoned"; minutes: number } | { type: "bench.command-decided"; commandId: string; decision: "allowed" | "refused" }, now?: () => number): void {
+export function spikeEvent(workshopLog: string, spikeId: string, by: string, e: { type: "bench.spike-started"; factory: string; minutes: number } | { type: "bench.spike-extended"; minutes: number } | { type: "bench.spike-concluded"; found: Answer; minutes: number } | { type: "bench.spike-handed-on"; minutes: number } | { type: "bench.spike-abandoned"; minutes: number } | { type: "bench.command-decided"; commandId: string; decision: "allowed" | "refused" }, now?: () => number): void {
   const { type, ...data } = e;
   appendWorkshopEvent(workshopLog, { type, subject: `bench:${spikeId}`, actor: actorFor(by), data: { spikeId, ...data } }, now);
+}
+
+/** r35 (FR-080): told to the team. */
+export function toldTeam(workshopLog: string, kind: "claim" | "note" | "research" | "report" | "candidate", id: string, by: string, now?: () => number): void {
+  appendWorkshopEvent(workshopLog, { type: "bench.shared", subject: `bench:${id}`, actor: actorFor(by), data: { kind, id } }, now);
 }
 
 /** A promotion into the factory's or workshop's knowledge, in the factory that wrote it. Once, however often it is asked for. */

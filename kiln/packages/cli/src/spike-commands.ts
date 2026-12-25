@@ -13,6 +13,10 @@ import { lastWords } from "#bench/spike/session.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage, withFactory } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
+import { findingId } from "#bench/spike/remote.ts";
+import { benchName } from "#team/bench.ts";
+import { agreed, arrival } from "./bench-team-commands.ts";
+import { handOn, prepareHandOn, sayFinding, takeOver, waitingHere } from "./bench-team.ts";
 import { mustCandidate } from "./candidate-service.ts";
 import { measure as takeMeasure } from "#bench/spike/report.ts";
 import { abandon, activeIn, allow, askAgent, behindTheGuard, changedFiles, conclude, draftReport, extend, forget, keepWork, keptBranches, mayBeGiven, NO_SANDBOX, refuse, reportFromRecord, reportOf, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
@@ -31,10 +35,13 @@ const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer
        kiln spike conclude <spike> --answer yes|no|partly --store <dir>   the keeper drafts the report; --no-model: from the record alone, without --store
        kiln spike report <spike>                                          with every figure looked up again
        kiln spike abandon <spike> --because "<text>" [--yes]
+       kiln spike hand-on <spike> --to <member> [--outputs] [--yes]       pushes its branch to the team's repository; --outputs: what its runs printed goes along
+                          [--not-secret <finding>]...                     a line that was taken for a secret and is none
+       kiln spike take [<spike>] --store <dir> [--minutes 90]             goes on with one that was handed to you; without a name: which there are
        kiln spike branches | forget <spike> [--yes]
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["judged-by", "minutes", "name", "for", "store", "times", "limit", "env", "unit", "from", "answer", "because", "by", "host-dir", "config-dir"];
-const SWITCHES = ["all", "yes", "wait", "again", "no-model", "json"];
+const VALUES = ["judged-by", "minutes", "name", "for", "store", "times", "limit", "env", "unit", "from", "answer", "because", "to", "not-secret", "by", "host-dir", "config-dir"];
+const SWITCHES = ["all", "yes", "wait", "again", "no-model", "outputs", "json"];
 
 /** How a person is asked. Null: there is nobody to ask. */
 export interface Asker { ask(question: string): Promise<string | null> }
@@ -136,6 +143,11 @@ async function list({ a, desk, say }: At): Promise<number> {
   say(all.length === 0 ? (a.has("all") ? "no spike yet" : "no spike is open (ended ones: --all)") : all.map((s) => { const now = doing(desk, s); return `${s.id}  ${stateOf(s).padEnd(16)}  ${timeOf(s)}  ${oneLine(s.question, 70)}\n              ${s.branch} (${UNGATED})${now ? `\n              ${now}` : ""}`; }).join("\n"), all.map((s) => spikeData(desk, s)));
   return 0;
 }
+/** What came with a spike of a colleague. Their runs are theirs: a report here takes no figure from them. */
+function cameText(desk: Desk, id: string): string[] {
+  const f = desk.store.spikes.cameFrom(id);
+  return f ? [`From         ${plain(f.by)}, on ${f.at.slice(0, 10)}. Read its code before you run it: it is somebody else's`, ...f.measured.map((m) => `             they measured ${oneLine(m.name, 60)}: ${oneLine(`${m.value}${m.unit ? ` ${m.unit}` : ""}`, 60)}`), ...f.runs.map((r) => `             they ran ${oneLine(r.text, 90)}  (${r.exit === null ? r.state : `exit ${r.exit}`}${r.ms === null ? "" : `, ${time(r.ms)}`})${r.output ? `\n${indented(indented(plain(r.output)))}` : ""}`), ...(f.leftOut > 0 ? [`             ${plural(f.leftOut, "run")} left out: it may hold a secret`] : [])] : [];
+}
 async function show(x: At, rest: string[]): Promise<number> {
   const { desk, say } = x, id = only(rest, "spike or command"), { spikes } = desk.store;
   if (id.startsWith("c-")) {
@@ -148,7 +160,7 @@ async function show(x: At, rest: string[]): Promise<number> {
   const now = spikes.must(id), sessions = spikes.sessions(id), last = sessions.at(-1), said = last ? lastWords(desk.store, last.id) : null, commands = spikes.commands(id), doingNow = doing(desk, now);
   say([
     `${s.id}, ${stateOf(now)}\n`, `Question     ${plain(s.question)}`, `Judged by    ${plain(s.judgedBy)}`, `Time         ${timeOf(now)}`, `Branch       ${s.branch} (${UNGATED}), from ${s.baseName} at ${s.base.slice(0, 7)}`,
-    `Folder       ${now.folder ?? "removed: what was in it is on the branch"}`, ...(now.because ? [`Why          ${plain(now.because)}`] : []), ...(now.state === "concluded" ? [`Report       ${now.reportNote ? `${now.reportNote}: kiln spike report ${s.id}` : `none yet: kiln spike conclude ${s.id} --answer ${now.answer}`}`] : []), ...(doingNow ? [`Now          ${doingNow}`] : []),
+    `Folder       ${now.folder ?? "removed: what was in it is on the branch"}`, ...(now.because ? [`${now.state === "handed-on" ? "Handed on   " : "Why         "} ${plain(now.because)}`] : []), ...cameText(desk, id), ...(now.state === "concluded" ? [`Report       ${now.reportNote ? `${now.reportNote}: kiln spike report ${s.id}` : `none yet: kiln spike conclude ${s.id} --answer ${now.answer}`}`] : []), ...(doingNow ? [`Now          ${doingNow}`] : []),
     ...(commands.length > 0 ? [`\nCommands\n${commands.slice(-10).map((c) => `  ${c.id}  ${commandState(c).padEnd(22)}  ${oneLine(c.text, 90)}`).join("\n")}`] : []),
     ...(last ? [`\nAsked of the agent: ${plain(last.question!)}\n${last.stopCode ? `It stopped: ${whyStopped(last.stopCode)}.` : said !== null ? `It answered (its words, not checked):\n${indented(plain(said))}` : last.state === "cancelled" ? "It was stopped." : "It has not answered yet."}`] : []),
     `\n${UNGATED_MEANS}`,
@@ -336,6 +348,36 @@ async function forgetting({ a, desk, asker, say }: At, rest: string[]): Promise<
   return 0;
 }
 
+/** FR-072: everything that leaves, then one yes for the push and the word to the team. */
+async function handingOn({ a, desk, asker, say }: At, rest: string[]): Promise<number> {
+  const id = only(rest, "spike"), configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR, to = a.one("to");
+  if (!to) throw new Usage("say to whom: --to <member>");
+  const x = await prepareHandOn(desk, configDir, id, { to, outputs: a.has("outputs"), notSecret: a.all("not-secret") }), h = x.handed;
+  if (x.findings.length > 0) { say(`The branch was not pushed.\n${x.findings.map((f) => `${plain(sayFinding(f))}\n  If it is none: --not-secret ${plain(findingId(f))}`).join("\n")}`, { findings: x.findings.map((f) => ({ ...f, id: findingId(f) })) }); return 1; }
+  const shown = [
+    `Handing ${id} on to ${to}\n`, `This pushes the branch ${h.branch} with its ${plural(x.commits, "commit")} to`, ...x.goesTo.map((g) => `  ${plain(g)}`), "Everybody who can read that repository sees the code. It stays a spike there too, and KILN opens no pull request with it.",
+    `\nThe team space gets, signed by you:\n`, `  Question   ${plain(h.question)}`, `  Judged by  ${plain(h.judgedBy)}`, `  Commit     ${h.commit}, from ${h.baseName} at ${h.base.slice(0, 7)}`, `  Time       ${h.usedMinutes} minutes used`,
+    ...h.measured.map((m) => `  Measured   ${oneLine(m.name, 60)}: ${oneLine(`${m.value}${m.unit ? ` ${m.unit}` : ""}`, 60)}`), ...h.runs.map((r) => `  Run        ${plain(r.text)}  (${r.exit === null ? r.state : `exit ${r.exit}`}${r.ms === null ? "" : `, ${time(r.ms)}`})${r.output ? `\n${indented(indented(plain(r.output)))}` : ""}`),
+    ...(x.outputs > 0 && !a.has("outputs") ? [`\nWhat ${plural(x.outputs, "run")} printed stays here. To send it along: --outputs`] : []), ...(h.leftOut > 0 ? [`\n${plural(h.leftOut, "run")} left out: it may hold a secret.`] : []), ...(x.tooLarge.length > 0 ? [`\nToo large for the branch, and gone with the folder: ${x.tooLarge.map(plain).join(", ")}`] : []), "\nHere the spike ends. No secret was found in its commits.",
+  ].join("\n");
+  if (!(await agreed({ a, asker, say }, shown, "Push it and hand it on?", { handOn: x }))) return 1;
+  const sent = await handOn(desk, configDir, x);
+  say(`Pushed, and handed on to ${to} as ${sent.id}.${arrival(sent)}`, sent);
+  return 0;
+}
+async function taking({ a, desk, say }: At, rest: string[]): Promise<number> {
+  const configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;
+  if (rest.length === 0) {
+    const all = waitingHere(desk, configDir);
+    say(all.length === 0 ? "No spike waits for you here. A newer one comes with: kiln team shared --look" : all.map((h) => `${benchName(h)}  ${oneLine(h.question, 90)}\n    from ${h.member}, ${h.at.slice(0, 10)}, ${plural(h.runs.length, "run")}`).join("\n"), all);
+    return 0;
+  }
+  return withFactory(a, desk, async (_c, about) => {
+    const s = await takeOver(desk, configDir, about, only(rest, "spike"), a.one("minutes")), from = desk.store.spikes.cameFrom(s.id)!;
+    say(`${s.id} is yours now, on the commit where ${from.by} left it.\nFolder  ${s.folder}\nIt is somebody else's code: read it before you run it. You allow each command anew.\nSee what they found: kiln spike show ${s.id}`, spikeData(desk, s));
+    return 0;
+  });
+}
 const ACTS: Record<string, (x: At, rest: string[]) => Promise<number>> = {
-  start, list, show, commands, ask, steer: steering, run, allow: allowing, refuse: refusing, extend: extending, pause: pausing(true), resume: pausing(false), stop: stopping, measure: measuring, clear: clearing, conclude: concluding, report: reporting, abandon: abandoning, branches, forget: forgetting,
+  "hand-on": handingOn, take: taking, start, list, show, commands, ask, steer: steering, run, allow: allowing, refuse: refusing, extend: extending, pause: pausing(true), resume: pausing(false), stop: stopping, measure: measuring, clear: clearing, conclude: concluding, report: reporting, abandon: abandoning, branches, forget: forgetting,
 };

@@ -6,7 +6,7 @@ export type CandidateFrom = (typeof CANDIDATE_FROM)[number];
 export type SpikeAnswer = "yes" | "no" | "partly";
 /** `proof`: the evidence that a person says proved it. None: unproven. */
 export interface Assumption { text: string; proof?: string }
-/** `ref`: a page that others can read, as `factory/exports`. Its origin and maturity are read from the page each time and never kept here (data-model.md). */
+/** `ref`: a page that others can read, as `factory/exports`, or a result that was shared with the team in one version, as `shared/ann--n-1@2`. Its origin and maturity are read from the page each time and never kept here (data-model.md). */
 export interface Evidence { ref: string; says: string; answer?: SpikeAnswer; by: string; at: number }
 /** What its owner linked: a key that only their private store can lead back, and what it took. */
 export interface LinkedWork { kind: "research" | "spike"; minutes: number; usd: number }
@@ -31,13 +31,13 @@ export type CandidateCommand =
   | { kind: "work"; id: string; key: string; work: LinkedWork };
 
 /** What KILN found out about one piece of evidence just now. */
-export interface Standing { ref: string; found: boolean; origins: readonly string[]; maturity: string | null; /** The code it describes. `unknown`: it cannot be told. */ drifted: "no" | "yes" | "unknown"; contradicted: "no" | "yes" | "unknown"; answer?: SpikeAnswer }
+export interface Standing { ref: string; found: boolean; /** Why it is not there, when more is known than that. */ gone?: string; origins: readonly string[]; maturity: string | null; /** The code it describes. `unknown`: it cannot be told. */ drifted: "no" | "yes" | "unknown"; contradicted: "no" | "yes" | "unknown"; answer?: SpikeAnswer }
 export type ReadinessWord = "ready" | "thin" | "unknown";
 export interface Readiness { word: ReadinessWord; /** A whole sentence. */ because: string; /** Assumptions without a proof that still stands. */ unproven: string[]; /** Evidence that does not count, and why. */ discounted: { ref: string; why: string }[] }
 
 /** Why a piece of evidence cannot be relied on now. Null: it counts. */
 export function whyNot(s: Standing): string | null {
-  if (!s.found) return "the page is not there any more";
+  if (!s.found) return s.gone ?? "the page is not there any more";
   if (s.contradicted === "yes") return "another page contradicts it";
   if (s.drifted === "yes") return "the code it describes has changed";
   if (s.contradicted === "unknown") return "it cannot be told whether another page contradicts it";

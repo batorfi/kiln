@@ -24,6 +24,8 @@ export interface Command {
 export interface Measurement { id: string; spikeId: string; name: string; value: string; unit: string | null; commandIds: string[]; found: "ran" | "output"; median: number | null; lowest: number | null; highest: number | null }
 export interface Said { n: number; spikeId: string; sessionId: string; text: string; /** The round it was given to the model in. */ round: number | null; at: number }
 
+/** r35 (FR-072): what came with a spike that a colleague handed on. Their runs are theirs: they are shown, and never measured from. */
+export interface CameFrom { ref: string; by: string; at: string; runs: { text: string; state: string; exit: number | null; ms: number | null; output?: string; outputCut?: boolean }[]; measured: { name: string; value: string; unit: string | null }[]; leftOut: number }
 export type Place = "local" | "private" | "remote";
 
 export class SpikeError extends Error { override name = "SpikeError"; }
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS spike_command (id TEXT PRIMARY KEY, spikeId TEXT NOT 
 CREATE TABLE IF NOT EXISTS spike_measurement (id TEXT PRIMARY KEY, spikeId TEXT NOT NULL REFERENCES spike(id), name TEXT NOT NULL, content TEXT NOT NULL, UNIQUE (spikeId, name));
 CREATE TABLE IF NOT EXISTS spike_rests (spikeId TEXT NOT NULL REFERENCES spike(id), path TEXT NOT NULL, PRIMARY KEY (spikeId, path));
 CREATE TABLE IF NOT EXISTS spike_up (spikeId TEXT PRIMARY KEY REFERENCES spike(id), at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS spike_from (spikeId TEXT PRIMARY KEY REFERENCES spike(id), content TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS spike_said (spikeId TEXT NOT NULL REFERENCES spike(id), n INTEGER NOT NULL, sessionId TEXT NOT NULL, text TEXT NOT NULL, round INTEGER, at INTEGER NOT NULL, PRIMARY KEY (spikeId, n));
 `;
 type Row = Record<string, unknown>;
@@ -63,7 +66,7 @@ export class SpikeRecords {
     return this.spike(id)!;
   }
   /** It could not be set up: as if it had never been. */
-  drop(id: string): void { this.#db.run("DELETE FROM spike_rests WHERE spikeId = ?", id); this.#db.run("DELETE FROM spike WHERE id = ?", id); }
+  drop(id: string): void { this.#db.run("DELETE FROM spike_from WHERE spikeId = ?", id); this.#db.run("DELETE FROM spike_rests WHERE spikeId = ?", id); this.#db.run("DELETE FROM spike WHERE id = ?", id); }
   #spike(r: Row | undefined): Spike | undefined { return r && ({ ...r, paused: r.paused === 1 } as unknown as Spike); }
   spike(id: string): Spike | undefined { return this.#spike(this.#db.get("SELECT * FROM spike WHERE id = ?", id)); }
   must(id: string): Spike { const s = this.spike(id); if (!s) throw new SpikeError(`no spike ${id}`); return s; }
@@ -89,6 +92,8 @@ export class SpikeRecords {
       return this.spike(id)!;
     });
   }
+  setFrom(id: string, f: CameFrom): void { this.#db.run("INSERT INTO spike_from (spikeId, content) VALUES (?, ?)", id, JSON.stringify(f)); }
+  cameFrom(id: string): CameFrom | null { const r = this.#db.get("SELECT content FROM spike_from WHERE spikeId = ?", id); return r ? (JSON.parse(r.content as string) as CameFrom) : null; }
   setReport(id: string, noteId: string): void { this.#db.run("UPDATE spike SET reportNote = ? WHERE id = ?", noteId, id); }
   /** Files of the product that the spike changed, as they were where it began. When they change, what it measured may no longer hold. */
   setRests(id: string, paths: string[]): void { this.#db.tx(() => { this.#db.run("DELETE FROM spike_rests WHERE spikeId = ?", id); for (const p of paths) this.#db.run("INSERT INTO spike_rests (spikeId, path) VALUES (?, ?)", id, p); }); }

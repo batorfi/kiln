@@ -9,6 +9,7 @@ import { linkable, sendWork, type Linked } from "#bench/links.ts";
 import { checkNotes, promotionsOf } from "#bench/promote.ts";
 import { listPages, pageNamed, type Entry } from "#knowledge/find.ts";
 import { sayFlag, type Flag } from "#knowledge/flags.ts";
+import { refOfShared, sharedAt, type Shared } from "./shared-results.ts";
 import { judges, SCOPES, type KnowledgeCtx } from "./knowledge-service.ts";
 
 export class CandidateError extends Error { override name = "CandidateError"; readonly stale: boolean; constructor(message: string, stale = false) { super(message); this.stale = stale; } }
@@ -22,21 +23,22 @@ export interface CandidateView extends Omit<Candidate, "assumptions" | "evidence
 const split = (ref: string): [string, string] => { const i = ref.indexOf("/"); return [ref.slice(0, i), ref.slice(i + 1)]; };
 /** The pages are read once for all of them, and judged as everywhere else in KILN. */
 export async function viewsOf(k: KnowledgeCtx, candidates: readonly Candidate[]): Promise<CandidateView[]> {
-  const refs = [...new Set(candidates.flatMap((c) => c.evidence.map((e) => e.ref)))], known = new Map<string, { entry: Entry; flags: Flag[] }>();
-  if (refs.length > 0) {
+  const refs = [...new Set(candidates.flatMap((c) => c.evidence.map((e) => e.ref)))], known = new Map<string, { entry: Pick<Entry, "title" | "text">; flags: Flag[] }>(), gone = new Map<string, string>(), isShared = (ref: string): boolean => ref.startsWith("shared/");
+  if (refs.some(isShared)) { const told = k.shared?.() ?? []; for (const ref of refs.filter(isShared)) { const x = sharedAt(told, ref); if ("gone" in x) gone.set(ref, x.gone); else known.set(ref, { entry: x.result, flags: [] }); } }
+  if (!refs.every(isShared)) {
     const all = await listPages(k.bases), of = await judges(k);
-    for (const ref of refs) { const entry = pageNamed(all, ...split(ref)); if (entry) known.set(ref, { entry, flags: await of(entry) }); }
+    for (const ref of refs.filter((r) => !isShared(r))) { const entry = pageNamed(all, ...split(ref)); if (entry) known.set(ref, { entry, flags: await of(entry) }); }
   }
   return candidates.map((c): CandidateView => {
     const stands = new Map<string, Standing>(), state = (flags: Flag[], name: string): "no" | "yes" | "unknown" => flags.find((f) => f.flag === name)?.state ?? "no";
     for (const e of c.evidence) {
       const p = known.get(e.ref), labels = p ? readPageLabels(p.entry.text) : null, answer = (p && answerIn(p.entry.text)) ?? e.answer;
-      stands.set(e.ref, { ref: e.ref, found: p !== undefined, origins: labels?.origins ?? [], maturity: labels?.maturity ?? null, drifted: p ? state(p.flags, "drifted") : "no", contradicted: p ? state(p.flags, "contradicted") : "no", ...(answer ? { answer } : {}) });
+      stands.set(e.ref, { ref: e.ref, found: p !== undefined, ...(gone.has(e.ref) ? { gone: gone.get(e.ref)! } : {}), origins: labels?.origins ?? [], maturity: labels?.maturity ?? null, drifted: p ? state(p.flags, "drifted") : "no", contradicted: p ? state(p.flags, "contradicted") : "no", ...(answer ? { answer } : {}) });
     }
     const r = readiness(c.assumptions, [...stands.values()]), { version: _v, others: _o, work, ...rest } = c;
     return {
       ...rest, digest: candidateDigest(c), readiness: r, work: workDone(work), assumptions: c.assumptions.map((a) => ({ ...a, proven: !r.unproven.includes(a.text) })),
-      evidence: c.evidence.map((e): EvidenceView => { const p = known.get(e.ref), s = stands.get(e.ref)!, why = whyNot(s); return { ref: e.ref, title: p?.entry.title ?? split(e.ref)[1], says: e.says, labels: p ? describePageLabels(readPageLabels(p.entry.text)) : "", ...(s.answer !== undefined || s.origins.includes("spike-measured") ? { spike: true as const } : {}), ...(s.answer ? { answer: s.answer } : {}), by: e.by, at: e.at, ...(why ? { why } : {}), flags: (p?.flags ?? []).filter((f) => f.flag !== "orphaned").map(sayFlag) }; }),
+      evidence: c.evidence.map((e): EvidenceView => { const p = known.get(e.ref), s = stands.get(e.ref)!, why = whyNot(s); return { ref: e.ref, title: p?.entry.title ?? split(e.ref)[1].replace(/@\d+$/, ""), says: e.says, labels: p ? describePageLabels(readPageLabels(p.entry.text)) : "", ...(s.answer !== undefined || s.origins.includes("spike-measured") ? { spike: true as const } : {}), ...(s.answer ? { answer: s.answer } : {}), by: e.by, at: e.at, ...(why ? { why } : {}), flags: (p?.flags ?? []).filter((f) => f.flag !== "orphaned").map(sayFlag) }; }),
       ...(c.state === "open" && [...stands.values()].some((s) => s.answer === "no" && whyNot(s) === null) ? { suggests: "A spike answered no. If that settles it, close the candidate and say why." } : {}),
     };
   });
@@ -115,6 +117,14 @@ export function firstWords(text: string): string {
 }
 /** The pages that were made from a note, as `factory/<page>`. */
 export const pagesFrom = (desk: Desk, note: string): string[] => [...new Set(promotionsOf(desk.store, note).flatMap((p) => p.pages.map((page) => `${p.tier}/${page.replace(/^(?:pages|knowledge)\//, "").replace(/\.md$/, "")}`)))];
+/** `n-1`, `ann--n-1`, with or without its version. */
+export function sharedResult(all: readonly Shared[], given: string): Shared {
+  const [name, version] = given.split("@"), found = all.filter((x) => `${x.member}--${x.id}` === name || x.id === name);
+  if (found.length === 0) throw new CandidateError(`there is no shared result "${name}" here. A newer one comes with the next look at the team space: kiln team shared --look`);
+  if (found.length > 1) throw new CandidateError(`more than one member shared "${name}": ${found.map((x) => `${x.member}--${x.id}`).join(", ")}`);
+  if (version !== undefined && Number(version) !== found[0]!.version) throw new CandidateError(`${found[0]!.member} has shared another version of it since: look at it again`);
+  return found[0]!;
+}
 /** FR-042: a page that others can read. What is still private is named with the way to promote it. */
 export async function evidencePage(desk: Desk, k: KnowledgeCtx, given: string): Promise<{ ref: string; title: string; labels: string; says: string; answer?: SpikeAnswer }> {
   let ref = given.replace(/\.md$/i, "").replace(/^\[\[|\]\]$/g, "");
@@ -123,9 +133,13 @@ export async function evidencePage(desk: Desk, k: KnowledgeCtx, given: string): 
     const { what, note } = linkable(desk.store, ref);
     if (!note) throw new CandidateError(what === "spike" ? `${ref} has no report yet: conclude it first, with "kiln spike conclude ${ref}", and promote the report` : `${ref} has no result yet`);
     const pages = pagesFrom(desk, note);
-    if (pages.length === 0) throw new CandidateError(`${ref} is private, so it is no evidence yet. Make it knowledge first: kiln note promote ${note} --to factory --store <dir>`);
+    if (pages.length === 0) throw new CandidateError(`${ref} is private, so it is no evidence yet. Make it knowledge first: kiln note promote ${note} --to factory --store <dir>, or share it with the team: kiln team share ${note}`);
     if (pages.length > 1) throw new CandidateError(`${ref} is in several pages. Name one: ${pages.join(", ")}`);
     ref = pages[0]!;
+  }
+  if (ref.startsWith("shared/")) {
+    const x = sharedResult(k.shared?.() ?? [], ref.slice(7)), answer = answerIn(x.text);
+    return { ref: refOfShared(x), title: x.title, labels: describePageLabels(readPageLabels(x.text)), says: firstWords(x.text) || x.title, ...(answer ? { answer } : {}) };
   }
   const all = await listPages(k.bases), scoped = (SCOPES as readonly string[]).includes(split(ref)[0]), entry = scoped ? pageNamed(all, ...split(ref)) : pageNamed(all, "factory", ref.replace(/^pages\//, ""));
   if (!entry) throw new CandidateError(`there is no page "${ref}" in this factory's knowledge, the workshop's or the team's. Find it with "kiln wiki search"`);

@@ -127,6 +127,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/bench/src/spike/remote.ts",
+      "reason": "r35 (FR-072, research.md R14): the SAME precedent as `team/src/git.ts` above — shells to the system's own `git` binary for one push of one spike branch, after its owner confirmed it, and one fetch of one that a colleague handed on; the remote is the repository's own `origin`, never parsed, constructed, or compared as a URL inside this file; no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/bench/src/spike/worktree.ts",
       "reason": "r35 (BENCH-5, research.md R5): shells to the system's own `git` binary (worktree, add, commit, diff, for-each-ref, branch) against the person's local repository only, without its hooks; no remote is contacted, no URL or network literal anywhere in the file.",
       "loopbackOnly": true

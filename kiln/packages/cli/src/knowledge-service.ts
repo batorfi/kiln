@@ -14,6 +14,7 @@ import { lastPageCommits } from "#knowledge/vault.ts";
 import { git } from "#scan/git.ts";
 import { pictureView, type PictureView } from "./concept-view.ts";
 import { basesAt, factoryHome, vaultOf } from "./factory-home.ts";
+import { toldIn, type Shared } from "./shared-results.ts";
 import { judgesFor } from "./labels-port.ts";
 import { reviewAges } from "./wiki-port.ts";
 
@@ -21,6 +22,8 @@ export const SCOPES = ["factory", "workshop", "team"] as const satisfies readonl
 export const SCOPE_WORDS: Record<Scope, string> = { factory: "this factory", workshop: "the workshop", team: "the team" };
 export interface KnowledgeCtx {
   bases: Base[];
+  /** r35: results that members of the team shared. They are evidence, and no pages of a knowledge base. */
+  shared?(): Shared[];
   /** The product's repository. */
   code: string;
   configDir: string;
@@ -34,11 +37,11 @@ export function openKnowledge(o: { store?: string; configDir?: string; hostDir?:
   const home = o.store === undefined ? undefined : factoryHome(o.store), configDir = resolve(home?.configDir ?? o.configDir ?? DEFAULT_CONFIG_DIR), hostDir = resolve(o.hostDir ?? DEFAULT_HOST_STORE_PATH);
   // opening a store that is not there would make one. A new factory has none yet, and so no findings; any other folder was named by mistake
   const findings: KnowledgeCtx["findings"] = async () => (o.store === undefined ? undefined : existsSync(join(o.store, "factory.sqlite")) ? listFindings(o.store).catch(() => null) : home ? [] : null);
-  return { bases: basesAt({ factory: vaultOf(home, o.vaultPath, DEFAULT_FACTORY_VAULT_PATH), workshop: home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH }, hostDir, configDir), code: home?.repo ?? dirname(configDir), configDir, findings };
+  return { bases: basesAt({ factory: vaultOf(home, o.vaultPath, DEFAULT_FACTORY_VAULT_PATH), workshop: home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH }, hostDir, configDir), code: home?.repo ?? dirname(configDir), configDir, findings, shared: () => toldIn(hostDir).shared };
 }
 
 /** The same, as the running factory says it is. */
-export const knowledgeAt = (about: Pick<BenchAbout, "vaults" | "hostDir" | "configDir" | "repoPath">, store: string): KnowledgeCtx => ({ bases: basesAt(about.vaults as { factory: string; workshop: string }, about.hostDir, about.configDir), code: about.repoPath, configDir: about.configDir, findings: () => listFindings(store).catch(() => null) });
+export const knowledgeAt = (about: Pick<BenchAbout, "vaults" | "hostDir" | "configDir" | "repoPath">, store: string): KnowledgeCtx => ({ bases: basesAt(about.vaults as { factory: string; workshop: string }, about.hostDir, about.configDir), code: about.repoPath, configDir: about.configDir, shared: () => toldIn(about.hostDir).shared, findings: () => listFindings(store).catch(() => null) });
 
 export type { Right } from "#record/config/knowledge-rights.ts";
 export const mayWrite = (c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right => mayWriteKnowledge(c.configDir, scope, person);

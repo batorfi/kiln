@@ -62,7 +62,7 @@ export interface PromoteDeps { store: BenchStore; notebook: Notebook; owner: str
 
 const writeDraft = (store: BenchStore, id: string, text: string): void => { mkdirSync(join(store.dir, "promotions"), { recursive: true, mode: 0o700 }); writeFileSync(draftFile(store, id), `${HELP}\n${text.trim()}\n`, { mode: 0o600 }); };
 /** Whoever wrote the words, and *spike-measured* while a figure of it still stands in a run. */
-const reportOrigins = (measured: number, note: string): Origin[] => { const found = originsFor(measured, /^Drafted by /m.test(note)); return ORIGINS.filter((o) => found.includes(o)); };
+export const reportOrigins = (measured: number, note: string): Origin[] => { const found = originsFor(measured, /^Drafted by /m.test(note)); return ORIGINS.filter((o) => found.includes(o)); };
 
 /** Starts a promotion: checks the notes, and leaves the session that will draft the takeaways to be started. */
 export function beginPromotion(d: PromoteDeps, noteIds: string[], tier: Tier, factoryId: string): { promotion: Promotion; /** None for a report: it is drafted already. */ session?: Session } {

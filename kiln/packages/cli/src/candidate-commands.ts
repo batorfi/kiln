@@ -10,6 +10,8 @@ import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage, withFactory, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
 import { afterwards, asKept, candidatesOf, change, evidenceOf, evidencePage, mustCandidate, prepare, propose as send, type Act, type CandidateView, viewsOf } from "./candidate-service.ts";
+import { agreed, arrival } from "./bench-team-commands.ts";
+import { prepareToTeam, toTeam } from "./bench-team.ts";
 import { knowledgeAt, openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
@@ -17,14 +19,15 @@ const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).
 const USAGE = `usage: kiln candidate list [--all]                                 --all: merged and closed ones too
        kiln candidate show <candidate>
        kiln candidate propose --name "…" --sentence "…" [--assumes "…"]... [--from <note, research or spike>] [--yes]
-       kiln candidate evidence <candidate> --page <page> [--says "…"] [--proves <number of an assumption>]... [--yes]
+       kiln candidate evidence <candidate> --page <page> | --shared <id> [--says "…"] [--proves <number of an assumption>]... [--yes]
        kiln candidate edit <candidate> [--name "…"] [--sentence "…"] [--assumes "…"]... [--drop <number>]... [--unproven <number>]... [--without <page>]... [--yes]
        kiln candidate merge <candidate> --into <candidate> [--yes]
        kiln candidate close <candidate> --because "…" | reopen <candidate> --because "…"
        kiln candidate to-roadmap <candidate> [--serves <requirement>]... [--yes]      a proposed row that waits for a person
+       kiln candidate to-team <candidate> [--yes]                                     a proposal that the Deciders of the team sign
        all: --store <dir> [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]
        all but list and show need the factory running (--vault-path <dir>: its knowledge, for a list without it). Work that belongs to a candidate: kiln note link`;
-const VALUES = ["name", "sentence", "assumes", "from", "page", "says", "proves", "drop", "unproven", "without", "into", "because", "serves", "store", "vault-path", "by", "host-dir", "config-dir"];
+const VALUES = ["name", "sentence", "assumes", "from", "page", "shared", "says", "proves", "drop", "unproven", "without", "into", "because", "serves", "store", "vault-path", "by", "host-dir", "config-dir"];
 interface At { a: BenchArgs; desk: Desk; asker: Asker; store: string; say(text: string, data: unknown): void }
 
 export async function candidateCommand(args: string[], asker: Asker = terminal): Promise<number> {
@@ -114,9 +117,10 @@ async function propose(x: At, rest: string[]): Promise<number> {
 }
 async function evidence(x: At, rest: string[]): Promise<number> {
   const { a, desk, store } = x, id = only(rest);
-  if (!a.has("page")) throw new Usage("name a page that others can read: --page factory/<page>");
+  if (a.has("page") === a.has("shared")) throw new Usage("name a page that others can read, --page factory/<page>, or a result that was shared with the team, --shared <id>");
+  const given = a.has("page") ? a.one("page")! : `shared/${a.one("shared")!.replace(/^shared\//, "")}`;
   return withFactory(a, desk, async (client, about) => {
-    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, a.one("page")!), [now] = await viewsOf(k, [c]), command = evidenceOf(c, now!.digest, page, { says: a.one("says"), proves }), says = command.says, [then] = await viewsOf(k, [afterwards(c, command, desk.owner)]);
+    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, given), [now] = await viewsOf(k, [c]), command = evidenceOf(c, now!.digest, page, { says: a.one("says"), proves }), says = command.says, [then] = await viewsOf(k, [afterwards(c, command, desk.owner)]);
     const shown = [`For ${c.id}, ${plain(c.name)}:\n`, `  ${plain(page.title)}  (${plain(page.ref)})`, `    ${page.labels}`, `    ${plain(says)}`, ...proves.map((t) => `    proves: ${plain(t)}`), `\nBefore  ${now!.readiness.because}`, `After   ${then!.readiness.because}`].join("\n");
     if (!(await agree(x, shown, "Add it?", { candidate: now, after: then }))) return 1;
     await change(actOf(client), command, desk.owner);
@@ -171,6 +175,16 @@ const withReason = (kind: "close" | "reopen", words: (id: string) => string) => 
   });
 };
 
+/** FR-073: the team decides over its own roadmap. Here the candidate stays as it is. */
+async function toTheTeam(x: At, rest: string[]): Promise<number> {
+  const { a, desk, store } = x, id = only(rest), configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;
+  const item = await prepareToTeam(desk, configDir, store, await knowledge(x), id), c = item.candidate!;
+  const shown = [`This is what everybody in the team will see:\n`, plain(item.short), plain(c.sentence), `\n${c.readiness}`, ...(c.evidence.length > 0 ? [`\nEvidence\n${c.evidence.map((e) => `  ${plain(e.title)}  (${plain(e.ref)})\n    ${[e.labels, plain(e.says), ...(e.why ? [`It does not count: ${plain(e.why)}`] : [])].filter(Boolean).join("\n    ")}`).join("\n")}`] : []), ...(c.assumptions.length > 0 ? [`\nAssumptions\n${c.assumptions.map((s) => `  ${plain(s.text)}  (${s.proven ? "proven" : "unproven"})`).join("\n")}`] : []), `\nProposed here by ${who(c.by)}. It is on the team's roadmap once enough of its Deciders have signed.`].join("\n");
+  if (!(await agreed(x, shown, "Propose it to the team?", { item }))) return 1;
+  const sent = await toTeam(desk, configDir, item);
+  x.say(`${sent.inForce ? "It is on the team's roadmap: yours was the only signature it needed." : `Proposed as ${sent.proposal}. It waits for ${sent.asked.join(", ")}. They read it with kiln team roadmap show ${sent.proposal}, and sign it with kiln team roadmap vote ${sent.proposal}`}${arrival(sent)}`, sent);
+  return 0;
+}
 const ACTS: Record<string, (x: At, rest: string[]) => Promise<number>> = {
-  list, show, propose, evidence, edit, merge, "to-roadmap": toRoadmap, close: withReason("close", (id) => `${id} is closed. It stays in the list, with your reason: kiln candidate list --all`), reopen: withReason("reopen", (id) => `${id} is open again.`),
+  list, show, propose, evidence, edit, merge, "to-team": toTheTeam, "to-roadmap": toRoadmap, close: withReason("close", (id) => `${id} is closed. It stays in the list, with your reason: kiln candidate list --all`), reopen: withReason("reopen", (id) => `${id} is open again.`),
 };

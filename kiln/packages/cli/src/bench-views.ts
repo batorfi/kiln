@@ -104,7 +104,7 @@ export async function spikeView(desk: Desk, s: Spike, guard: string | null) {
   const { spikes } = desk.store, all = spikes.commands(s.id), sessions = spikes.sessions(s.id), at = activeIn(desk, s.id), said = spikes.said(s.id), last = sessions.at(-1), drafting = desk.store.sessions({ kind: "report" }).find((x) => x.question === s.id && ACTIVE.includes(x.state));
   return {
     ...spikeRow(desk, s), judgedBy: s.judgedBy, branch: s.branch, base: s.base.slice(0, 7), baseName: s.baseName, folder: s.folder, secondsLeft: secondsLeft(s), warned: s.warnedAt !== null, candidate: s.candidate, factory: s.factoryId, live: isLive(s),
-    ungated: UNGATED, means: UNGATED_MEANS, noSandbox: NO_SANDBOX, guard,
+    from: spikes.cameFrom(s.id), ungated: UNGATED, means: UNGATED_MEANS, noSandbox: NO_SANDBOX, guard,
     waiting: isLive(s) ? await Promise.all(all.filter((c) => isWaiting(c) && c.sessionId !== null).map((c) => waitingView(desk, s, c))) : [], commands: all.map(commandRow), measured: spikes.measurements(s.id).map(measured),
     said: said.map((x) => ({ text: x.text, at: x.at, heard: x.round !== null })), tasks: sessions.map((x) => ({ task: x.question ?? "", at: x.createdAt, model: x.model, place: spikes.placeOf(x.id), state: x.state, ...(x.stopCode ? { why: whyStopped(x.stopCode) } : {}) })),
     agent: at ? { state: at.state, model: at.model, place: spikes.placeOf(at.id) } : null, answered: last && !at ? lastWords(desk.store, last.id) : null, drafting: Boolean(drafting), cost: sessions.reduce((n, x) => n + desk.store.spentBy(x.id).usd, 0),

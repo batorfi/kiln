@@ -19,6 +19,9 @@ export const benchEntries: CatalogEntry[] = [
   entry("bench.spike-extended", obj({ spikeId: nonEmpty, minutes: count })),
   entry("bench.spike-concluded", obj({ spikeId: nonEmpty, found: oneOfStr("yes", "no", "partly"), minutes: count })),
   entry("bench.spike-abandoned", obj({ spikeId: nonEmpty, minutes: count })),
+  entry("bench.spike-handed-on", obj({ spikeId: nonEmpty, minutes: count })),
+  // r35 (FR-080): something of a bench was told to the team: what kind, and its identifier there
+  entry("bench.shared", obj({ kind: oneOfStr("claim", "note", "research", "report", "candidate"), id: nonEmpty })),
   entry("bench.command-decided", obj({ spikeId: nonEmpty, commandId: nonEmpty, decision: oneOfStr("allowed", "refused") })),
   // r35 (FR-080): what happens to a candidate, which is the factory's. Its words are in `kiln.candidate`. A new total of work says nobody's name (FR-045).
   entry("bench.candidate-proposed", obj({ candidateId: nonEmpty, from: oneOfStr("note", "research", "spike", "page", "feed", "gap", "person"), by: nonEmpty })),

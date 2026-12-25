@@ -41,6 +41,7 @@ const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [
        kiln team members admit <memberId> --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
        kiln team members revoke <memberId> --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
        kiln team roadmap propose --file <path> --by <actor> [--path <dir>] [--config-dir <dir>]
+       kiln team roadmap show <proposalId> [--path <dir>]    what a vote would sign; signs nothing
        kiln team roadmap vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team rules propose --file <path> --by <actor> [--path <dir>] [--config-dir <dir>]
        kiln team rules vote <proposalId> --by <actor> [--path <dir>] [--config-dir <dir>]
@@ -55,7 +56,8 @@ const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [
        kiln team request revoke <requestId> --by <actor> [--path <dir>] [--host-dir <dir>]
        kiln team request list --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
        kiln team knowledge publish --feature <id> --page <pageName> --by <actor> [--vault-path <dir>] [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
-       kiln team knowledge check [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]`;
+       kiln team knowledge check [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
+       kiln team research say|end|list, kiln team share <note, research or spike>, kiln team shared [<id>]    from your bench (kiln team share --help)`;
 
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);
@@ -93,7 +95,9 @@ function stateLines(s: TeamState): string[] {
 function proposalLines(s: TeamState, p: Proposal): string[] {
   const [now, next] = [(p.target === "roadmap" ? s.roadmap : s.rules) as unknown as Record<string, unknown>, p.content as unknown as Record<string, unknown>];
   const changed = [...new Set([...Object.keys(now), ...Object.keys(next)])].filter((k) => k !== "from" && k !== "concepts" && JSON.stringify(now[k]) !== JSON.stringify(next[k]));
-  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`), ...(next.concepts !== undefined && JSON.stringify(now.concepts) !== JSON.stringify(next.concepts) ? [`  it also confirms how far these shared concepts have come: ${Object.keys(next.concepts as object).map((c) => JSON.stringify(c)).join(", ")}`] : [])];
+  const said = (t: string): string => JSON.stringify(t), had = new Set(s.roadmap.items.map((i) => i.id)), fresh = p.target === "roadmap" ? (p.content as RoadmapHead).items.flatMap((i) => (i.candidate && !had.has(i.id) ? [{ ...i, candidate: i.candidate }] : [])) : [];
+  const candidates = fresh.flatMap(({ short, candidate: c }) => [`the candidate ${said(short)}: ${said(c.sentence)}`, `  ${said(c.readiness)}`, ...c.evidence.map((e) => `  evidence ${said(e.title)} (${said(e.labels)}): ${said(e.says)}${e.why ? `; it did not count: ${said(e.why)}` : ""}`), ...c.assumptions.map((a) => `  assumes ${said(a.text)}${a.proven ? "" : " (unproven)"}`)]);
+  return [`proposed by ${JSON.stringify(p.proposedBy)}, a change of the team ${p.target}:`, ...candidates, ...changed.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(now[k]) ?? "nothing"} → ${JSON.stringify(next[k]) ?? "nothing"}`), ...(next.concepts !== undefined && JSON.stringify(now.concepts) !== JSON.stringify(next.concepts) ? [`  it also confirms how far these shared concepts have come: ${Object.keys(next.concepts as object).map((c) => JSON.stringify(c)).join(", ")}`] : [])];
 }
 function askToConfirm(repoPath: string): string {
   const p = publishedState(repoPath);
@@ -101,6 +105,7 @@ function askToConfirm(repoPath: string): string {
   return ["This is what the team space says. It cannot vouch for itself: compare the keys with a teammate, by phone or in person.", ...stateLines(p.state), `If it is right: kiln team trust confirm ${stateCode(p.state)} --by <actor>`].join("\n");
 }
 export async function teamCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "research" || sub === "share" || sub === "shared") return import("./bench-team-commands.ts").then((m) => m.benchTeamCommand([sub, ...args])); // r35
   // Positionals come before `--flags` (the SAME convention `roadmap-commands.ts`'s own `row`/`version`
   // dispatch already follows) — peeled off per-subcommand BEFORE `flags()` ever sees the rest, since `flags()`
   // itself only understands `--name value` pairs and would misparse a leading bare token.
@@ -108,7 +113,7 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
   let positional2: string | undefined;
   let flagArgs = args;
   if (sub === "join" || sub === "roadmap" || sub === "rules" || sub === "adopt" || sub === "hand-over" || (sub === "trust" && args[0] !== undefined && !args[0].startsWith("--"))) [positional1, ...flagArgs] = args;
-  if ((sub === "roadmap" || sub === "rules") && positional1 === "vote") [positional2, ...flagArgs] = flagArgs;
+  if ((sub === "roadmap" || sub === "rules") && (positional1 === "vote" || positional1 === "show")) [positional2, ...flagArgs] = flagArgs;
   if (sub === "trust" && positional1 === "confirm") [positional2, ...flagArgs] = flagArgs;
   if (sub === "members") [positional1, positional2, ...flagArgs] = args;
   if (sub === "claim" || sub === "request" || sub === "knowledge") [positional1, ...flagArgs] = args;
@@ -393,6 +398,12 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
           return 1;
         }
         console.log(`proposal ${result.proposalId} recorded`);
+        return 0;
+      }
+      if (action === "show") { // r35: a person reads it before they sign it
+        const proposal = positional2 ? readProposal(repoPath, positional2) : undefined;
+        if (!proposal || proposal.target !== target) { console.error(`no open ${target} proposal "${positional2 ?? ""}" in ${repoPath}`); return 1; }
+        console.log(proposalLines(needTrust(repoPath), proposal).join("\n"));
         return 0;
       }
       if (action === "vote") {

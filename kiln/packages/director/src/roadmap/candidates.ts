@@ -36,7 +36,7 @@ const assumed = (all: unknown): string[] => {
   if (!Array.isArray(all) || all.length > MOST.assumptions) no(`a candidate has up to ${MOST.assumptions} assumptions`);
   return [...new Set((all as unknown[]).map((t) => saidLine("an assumption", t, MOST.assumption)))];
 };
-const ID = /^cd-[0-9a-f]{10}$/, REF = /^(?:factory|workshop|team)\/[^\n\r]{1,300}$/;
+const ID = /^cd-[0-9a-f]{10}$/, REF = /^(?:factory|workshop|team|shared)\/[^\n\r]{1,300}$/;
 
 export interface Acting { by: string; key: string; at: number; /** Whether they may change what somebody else proposed; if not, who may. */ tends: ReturnType<typeof mayTendCandidates> }
 export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at, tends }: Acting): Promise<CandidateResult> {
@@ -73,7 +73,7 @@ export async function candidateEffect(tx: Tx, c: CandidateCommand, { by, key, at
     seen(x, c.seen);
     if (x.state === "closed" || x.state === "merged") no(x.state === "merged" ? `${x.id} was merged into ${x.into}: add it there` : `${x.id} is closed: open it again first`);
     // FR-042: what is still private is no evidence. The names of private things never look like a page's
-    if (typeof c.ref !== "string" || !REF.test(c.ref)) no("evidence is a page that others can read: factory/<page>, workshop/<page> or team/<page>");
+    if (typeof c.ref !== "string" || !REF.test(c.ref)) no("evidence is a page that others can read: factory/<page>, workshop/<page> or team/<page>, or a result that was shared with the team");
     const proves = Array.isArray(c.proves) ? c.proves : [], unknown = proves.find((t) => !x.assumptions.some((a) => a.text === t));
     if (unknown !== undefined) no(`it does not assume "${String(unknown).slice(0, 80)}"`);
     if (x.evidence.some((e) => e.ref === c.ref)) {

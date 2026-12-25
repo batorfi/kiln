@@ -1,0 +1,26 @@
+{
+ "$id": "kiln:event:bench.shared/1",
+ "additionalProperties": false,
+ "properties": {
+  "id": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "claim",
+    "note",
+    "research",
+    "report",
+    "candidate"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "kind",
+  "id"
+ ],
+ "title": "bench.shared (version 1)",
+ "type": "object"
+}

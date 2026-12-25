@@ -119,6 +119,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "bench.spike-started": { spikeId: "sp-1", factory: "alpha", minutes: 90 },
   "bench.spike-extended": { spikeId: "sp-1", minutes: 30 },
   "bench.spike-concluded": { spikeId: "sp-1", found: "partly", minutes: 84 },
+  "bench.spike-handed-on": { spikeId: "sp-1", minutes: 12 },
+  "bench.shared": { kind: "report", id: "n-1" },
   "bench.spike-abandoned": { spikeId: "sp-1", minutes: 12 },
   "bench.command-decided": { spikeId: "sp-1", commandId: "c-1", decision: "allowed" },
   "roadmap.correction-flagged": { correctionId: "rc-1", rowId: "row-1", by: "human@ana" },
