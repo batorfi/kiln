@@ -11,7 +11,7 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/policy/roles": { name: "Agents", file: "roles.html" },
   "/team": { name: "Team space", file: "team.html", menu: true },
   "/people": { name: "People", file: "people.html" },
-  "/explore": { name: "Explore", part: 6, until: "In the terminal: kiln explore" },
+  "/explore": { name: "Explore", file: "explore.html", menu: true },
   "/setup": { name: "Setup", part: 6, until: "In the terminal: kiln init" },
 };
 export const FACTORY_PAGES: Record<string, PageAt> = {

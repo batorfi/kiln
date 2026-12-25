@@ -39,7 +39,7 @@ test("T002c: every sample loads data/shared.js and, if it has one, its own data;
 // r61 T012, T013 (FR-001, FR-002, FR-011)
 const PAGES = readdirSync(publicDir).filter((f) => f.endsWith(".html")), SERVED = readdirSync(publicDir);
 test("what KILN serves is its pages, their scripts and styles, and nothing in a page is a script or a style", () => {
-  assert.deepEqual(SERVED.filter((f) => !/\.(?:html|js|css)$/.test(f)), []); assert.equal(PAGES.length, 18);
+  assert.deepEqual(SERVED.filter((f) => !/\.(?:html|js|css)$/.test(f)), []); assert.equal(PAGES.length, 19);
   for (const f of PAGES) {
     const html = read(publicDir + f); assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc="\/[a-z0-9-]+\.js"><\/script>)/i, f); assert.doesNotMatch(html, /href="#"/, f);
     for (const [, file] of html.matchAll(/(?:src|href)="\/([a-z0-9-]+\.(?:js|css))"/g)) assert.ok(SERVED.includes(file!), `${f}: ${file}`); assert.match(html, /<script src="\/frame\.js">/, f); assert.match(html, /<nav class="nav-rail" aria-label="KILN">/, f);
@@ -91,7 +91,7 @@ test("the screens that are built by a script: nothing in them is run, fetched fr
     assert.doesNotMatch(html, new RegExp(`\\sstyle=|<style|\\son[a-z]+=|<script(?![^>]*\\ssrc="/(?:frame|screen-kit|${name})\\.js")`, "i"), name); assert.equal(html.match(/<script/g)!.length, 3, name);
     assert.doesNotMatch(codeOf(name), /\bfetch\(/, "only the part they share asks the server");
   }
-  for (const js of [...BUILT, "screen-kit", "feed-dialog", "team-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
+  for (const js of [...BUILT, "screen-kit", "feed-dialog", "team-pages", "explore-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
   for (const js of [...BUILT, "screen-kit", "work-pages", "factory-pages"].map(codeOf)) {
     assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
     assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|\bkit\.(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
@@ -115,5 +115,5 @@ test("no sample data is left of the Feed screen, it has words for every place, a
   assert.deepEqual(places.map((p) => p[0]).sort(), [...FEED_PLACES].sort()); for (const p of places) assert.match(p[2]!, /aken back|creates nothing/, p[0]); assert.doesNotMatch(code, /button--primary[^\n]*Choose/);
 });
 test("Feed KILN works on every page that shows it", () => {
-  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "roles.html", "health.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); for (const c of ["team-pages", "policy-pages", "health-pages", "work-pages", "factory-kit"]) assert.match(codeOf(c), /kilnFeed/);
+  for (const f of ["factories.html", "needs.html", "coming-back.html", "records.html", "now.html", "gate.html", "feature.html", "record.html", "roadmap.html", "policy.html", "roles.html", "health.html", "explore.html", "team.html", "people.html"]) assert.match(read(publicDir + f), /<script src="\/feed-dialog\.js"><\/script>/, f); for (const c of ["team-pages", "policy-pages", "health-pages", "work-pages", "factory-kit"]) assert.match(codeOf(c), /kilnFeed/);
 });

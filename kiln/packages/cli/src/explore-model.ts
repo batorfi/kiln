@@ -6,8 +6,8 @@ import { flows } from "#contracts/flow/index.ts";
 import { EXPLORER } from "#explore/ask.ts";
 import { ExploreError } from "#explore/clone.ts";
 import type { SpaceModel } from "#explore/model.ts";
-import { factoryIdOf } from "#explore/serve.ts";
-import type { Space } from "#explore/space.ts";
+import { factoryIdOf, withSpace } from "#explore/serve.ts";
+import type { Home, Space } from "#explore/space.ts";
 import { openHostLane } from "#lane/giving-way.ts";
 import { checkConfig } from "#record/config/check.ts";
 import { localityOf, modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
@@ -104,6 +104,13 @@ export function choose(s: Space, o: { configDir: string; hostDir: string }, id: 
     return { id, locality, to: whereOf(from, entry), take: async () => write(s, from, { entry, locality }) };
   }
   return { id, locality, take: async () => { const why = await takeLocal(s, o, id); if (why !== null) throw new ExploreError(`the model "${id}" cannot be used: ${why}`); } };
+}
+
+/** Makes it the space's model. What may leave is recorded first: it is never allowed without a record of who allowed it. */
+export async function takeModel(home: Home, s: Space, by: string, pick: Chosen): Promise<void> {
+  if (pick.to === undefined) await pick.take();
+  await withSpace(home, s.name, { by }, (x) => x.run({ do: "model", key: `model:${s.id}:${Date.now()}`, id: pick.id, locality: pick.locality }));
+  if (pick.to !== undefined) await pick.take();
 }
 
 /** How much its model can be given at once. */

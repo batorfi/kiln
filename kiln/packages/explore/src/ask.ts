@@ -112,7 +112,7 @@ export function questionNamed(store: BenchStore, name: string): Mine {
 }
 
 /** Asks, and stays until there is an answer. The question itself never leaves the private store: the process that has the space open is told its identifier. */
-export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask" | "trace"; commit?: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void }): Promise<Mine> {
+export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask" | "trace"; commit?: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void; /** Told once the question is in the private store and is being answered. */ onAsked?: (sessionId: string) => void }): Promise<Mine> {
   const question = o.question.trim();
   if (question === "") throw new ExploreError("say what you want to know");
   if (question.length > 2000) throw new ExploreError("a question can have at most 2,000 characters");
@@ -129,6 +129,7 @@ export async function ask(home: Home, name: string, o: ServeOptions & { question
         if (e instanceof ExploreError) store.forgetExplore(id); // it was never begun
         throw e;
       }
+      o.onAsked?.(id);
       for (let waits = 0; ; waits++) {
         const q = mine(store, store.exploreQuestion(id) ?? (() => { throw new ExploreError("the question was deleted"); })());
         if (q.state === "complete") return q;
@@ -148,7 +149,7 @@ export async function ask(home: Home, name: string, o: ServeOptions & { question
 /** There is no trace, but KILN has followed the calls without the model. */
 export class NoTrace extends ExploreError { override name = "NoTrace"; readonly outline: Trace; constructor(why: string, outline: Trace) { super(why); this.outline = outline; } }
 /** Follows something from its entry point. Where it starts is settled first, without a model: when a name could be several, the person chooses. */
-export async function trace(home: Home, name: string, o: ServeOptions & { from: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void }): Promise<Mine> {
+export async function trace(home: Home, name: string, o: ServeOptions & { from: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void; onAsked?: (sessionId: string) => void }): Promise<Mine> {
   const { m } = await scannedMaterial(await findSpace(home, name)), start = await startOf(m, o.from);
   try {
     return await ask(home, name, { ...o, mode: "trace", question: titleOf(start), commit: m.commit });

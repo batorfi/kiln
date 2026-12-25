@@ -127,9 +127,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 ### Explore
 
-- [ ] T063 [P] [US6] `packages/cli/src/explore-service.ts` out of `explore-commands.ts`, its tests unchanged.
-- [ ] T064 [US6] *Explore* (designs 6d, 6e): spaces, map with its list, ask, entries, hot spots, tests after a yes to exactly these commands, questions, traces, keep, correct, forget (FR-053, FR-054; depends on T063, T015).
-- [ ] T065 [US6] Nothing is written into the explored repository, proven for every act.
+- [x] T063 [P] [US6] `packages/cli/src/explore-service.ts` out of `explore-commands.ts`, its tests unchanged.
+- [x] T064 [US6] *Explore* (designs 6d, 6e): spaces, map with its list, ask, entries, hot spots, tests after a yes to exactly these commands, questions, traces, keep, correct, forget (FR-053, FR-054; depends on T063, T015).
+- [x] T065 [US6] Nothing is written into the explored repository, proven for every act.
 - [ ] T066 [US6] From an empty home to the first Roadmap gate in the browser with a played model, for an existing and an empty repository.
 - [ ] T067 [US6] Security review, suite, documents, pull request 6.
 
