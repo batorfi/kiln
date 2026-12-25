@@ -229,6 +229,7 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | WEB-4 | A reconnecting browser resumes from its last `seq`; no polling. | Must |
 | WEB-5 | Notifications are information only — never decisions. Waiting gates never escalate or time out; each person chooses which gate kinds may interrupt them. | Must |
 | WEB-6 | **The CLI is the terminal surface**: `kiln status`, `kiln needs` and `kiln gate` show the same projections as the browser, the gate brief as plain text, and make moves through the same move intake under the same rules — a move only where the full brief has been shown, bound to the state version it was made against. | Must |
+| WEB-7 | **The browser can do what the terminal can**: every `kiln` command has its place in the browser, with the same rules and results, or a stated reason why it has none (starting KILN, commands for scripts, repair of the record). In a real factory no screen shows sample data. *(Added 2026-12-25, r61.)* | Must |
 
 ### 6.8 The gate brief
 
@@ -686,7 +687,7 @@ Each milestone is a candidate roadmap row with its own gates. Every milestone en
 **`kiln-v1`** = M0–M8 and **M12 (the team space, without shared hosts)** plus the *Must* items of M9, M15, M16, **M17,
 M18 and M19** — M12 joined on 2026-10-21, when a small team became the primary user; the Musts of M17 (the explore space) and M18
 (links, tasks, vaults, read-only MCP) joined on 2026-10-22, and the Musts of M19 (the Feed) on 2026-10-25. **M20 (Concept
-Engineering) joined on 2026-12-22**, as rows r59 and r60. M10, M11 and M13 (and TEAM-9, shared hosts) can follow
+Engineering) joined on 2026-12-22**, as rows r59 and r60, and WEB-7 on 2026-12-25, as row r61. M10, M11 and M13 (and TEAM-9, shared hosts) can follow
 as `kiln-v1.x` without changing anything built before them, because the single-machine, local-only workshop is their
 degenerate case.
 
