@@ -2,51 +2,27 @@
  "$id": "kiln:event:feed.sorted/1",
  "additionalProperties": false,
  "properties": {
-  "destinations": {
-   "items": {
-    "additionalProperties": false,
-    "properties": {
-     "destination": {
-      "minLength": 1,
-      "type": "string"
-     },
-     "target": {
-      "oneOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "wording": {
-      "minLength": 1,
-      "type": "string"
-     }
-    },
-    "required": [
-     "destination",
-     "target",
-     "wording"
-    ],
-    "type": "object"
-   },
-   "type": "array"
+  "drafts": {
+   "type": "integer"
   },
-  "gist": {
+  "itemId": {
    "minLength": 1,
    "type": "string"
   },
-  "itemId": {
+  "locality": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
    "minLength": 1,
    "type": "string"
   }
  },
  "required": [
   "itemId",
-  "gist",
-  "destinations"
+  "drafts",
+  "model",
+  "locality"
  ],
  "title": "feed.sorted (version 1)",
  "type": "object"

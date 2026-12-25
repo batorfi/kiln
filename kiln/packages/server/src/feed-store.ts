@@ -2,10 +2,10 @@
 // `health/store.ts` already documents): a thin re-export, nothing more — every real method lives in
 // `workshop/src/store.ts`/`feed-events.ts`/`feed-raw-store.ts`.
 export {
-  WorkshopStore, FeedRoutingAlreadyActive,
-  type FeedItem, type FeedKind, type FeedItemState, type FeedDestination, type FeedProposal,
+  WorkshopStore, FeedRoutingAlreadyActive, mayHoldSecret, STANDS,
+  type FeedItem, type FeedKind, type FeedItemState, type FeedDestination, type FeedDetail, type FeedOrigin, type FeedProposal,
   type FeedProposalDestination, type FeedRouting, type FeedRoutingState, type CaptureItemInput,
 } from "#workshop/store.ts";
-export { captureItem, recordSorted, recordSortFailed, routeItem, unrouteItem, withdrawRouting } from "#workshop/feed-events.ts";
+export { beginRouting, captureItem, clearSecret, finishRouting, putAside, recordSorted, recordSortFailed, setSorting, sortingSetting, unrouteItem, withdrawRouting, type FeedWay, type SortingSetting } from "#workshop/feed-events.ts";
 export { writeRawContent, readRawContent, writeExtractedText, readExtractedText } from "#workshop/feed-raw-store.ts";
-export { scheduleFeedSortUnit, awaitFeedSortOutput, validateSorterOutput, type FeedSorterOutput } from "#workshop/feed-sort.ts";
+export { checkDraft, type Draft, type Places } from "#workshop/feed-sort.ts";

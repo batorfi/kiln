@@ -2,10 +2,6 @@
  "$id": "kiln:event:feed.captured/1",
  "additionalProperties": false,
  "properties": {
-  "contentHash": {
-   "minLength": 1,
-   "type": "string"
-  },
   "duplicate": {
    "type": "boolean"
   },
@@ -20,16 +16,20 @@
   "secretFlagged": {
    "type": "boolean"
   },
-  "source": {
-   "minLength": 1,
+  "way": {
+   "enum": [
+    "terminal",
+    "screen",
+    "editor",
+    "folder"
+   ],
    "type": "string"
   }
  },
  "required": [
   "itemId",
   "kind",
-  "contentHash",
-  "source",
+  "way",
   "secretFlagged",
   "duplicate"
  ],

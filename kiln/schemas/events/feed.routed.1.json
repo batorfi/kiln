@@ -2,7 +2,7 @@
  "$id": "kiln:event:feed.routed/1",
  "additionalProperties": false,
  "properties": {
-  "actor": {
+  "choice": {
    "minLength": 1,
    "type": "string"
   },
@@ -13,23 +13,12 @@
   "itemId": {
    "minLength": 1,
    "type": "string"
-  },
-  "target": {
-   "oneOf": [
-    {
-     "type": "string"
-    },
-    {
-     "type": "null"
-    }
-   ]
   }
  },
  "required": [
   "itemId",
   "destination",
-  "target",
-  "actor"
+  "choice"
  ],
  "title": "feed.routed (version 1)",
  "type": "object"
