@@ -162,5 +162,3 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
     } },
   ];
 }
-/** R16: text is set and never inserted as markup; this is the second barrier. Nothing but this server's own files runs, and nothing is fetched from elsewhere. */
-export const CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

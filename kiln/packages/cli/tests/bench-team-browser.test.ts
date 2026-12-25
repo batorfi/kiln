@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { benchScreen, twoBenches } from "./support/bench-shops.ts";
 import { SECRET } from "./support/bench-web.ts";
-import { AUDIT, CHROME, withChrome } from "./support/chrome.ts";
+import { AUDIT, CHROME } from "./support/chrome.ts";
+import { onPage } from "./support/door.ts";
 
 const BAD = `<img src=x onerror="document.title='owned'">`;
 test("the pages: read and used in light and dark, wide and narrow, and what others wrote is text", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => twoBenches(async ({ ann, ben }) => {
@@ -13,7 +14,7 @@ test("the pages: read and used in light and dark, wide and narrow, and what othe
   const own = await ann.data("spike", "start", "Can it be faster?", "--judged-by", "under a second"); await ann.ok("spike", "run", own.id, "--", "echo", "12 ms");
   await benchScreen(ann, async (x) => {
     await x.did("team look");
-    await withChrome(`${x.origin}/s17-bench.html?secret=${SECRET}`, async (p) => {
+    await onPage(x.origin, SECRET, "f/shop/bench", async (p) => {
       const has = (t: string) => `document.querySelector('main') && document.querySelector('main').textContent.includes(${JSON.stringify(t)})`, press = (name: string) => p.run(`const b = [...document.querySelectorAll("main button")].find((e) => e.textContent.trim() === ${JSON.stringify(name)}); if (!b) throw new Error("no button " + ${JSON.stringify(name)}); b.click();`);
       const found: string[] = [], check = async (at: string): Promise<void> => { assert.equal(await p.run("return document.querySelectorAll('main img').length;"), 0, at); for (const [width, dark] of [[1280, false], [1280, true], [400, false], [400, true]] as const) { await p.look(width, dark); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `${at} ${width} ${dark ? "dark" : "light"}: ${f}`)); } };
       const open = async (at: string, ready: string): Promise<void> => { await p.run(`document.getElementById("view").replaceChildren(); location.hash = ${JSON.stringify(`#${at}`)};`); await p.until(has(ready)); };

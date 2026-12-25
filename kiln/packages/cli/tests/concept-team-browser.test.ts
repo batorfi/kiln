@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
+import { onPage } from "./support/door.ts";
 import { page, shared, withScreen, withShops, type Shop, type Web } from "./support/shops.ts";
 import { reply } from "./support/research.ts";
 
@@ -12,7 +13,7 @@ const SHOTS = process.env.KILN_SHOTS;
 type Open = (at: string, ready?: string) => Promise<void>;
 const secondModel = (s: Shop): void => writeFileSync(join(s.w.config, "models.yaml"), readFileSync(join(s.w.config, "models.yaml"), "utf8") + `- id: second\n  provider: local\n  family: second\n  version: "1"\n  tier: other\n  capabilities: { toolCalling: true, streaming: true, usageAccounting: true, contextWindow: 8192 }\n`);
 const REMARKS = JSON.stringify({ remarks: [{ kind: "premise", ideas: ["i1"], why: "Nobody measured thirty days.", instead: "A note is kept until it is sent." }, { kind: "missing", ideas: ["i1"], why: "Who may delete a note is not said." }] });
-const screen = (s: Shop, run: (p: Page, x: Web, open: Open) => Promise<void>, said = REMARKS): Promise<void> => withScreen(s, (x) => withChrome(`${x.origin}/s21-concepts.html?secret=test-secret`, async (p) => {
+const screen = (s: Shop, run: (p: Page, x: Web, open: Open) => Promise<void>, said = REMARKS): Promise<void> => withScreen(s, (x) => onPage(x.origin, "test-secret", "f/shop/concepts", async (p) => {
   await p.until("document.querySelector('h1')");
   await run(p, x, async (at, ready = "document.querySelector('h1')") => { await p.run(`document.getElementById("view").replaceChildren(); location.hash = "#/start-again"; location.hash = ${JSON.stringify(`#${at}`)};`); await p.until(`location.hash === ${JSON.stringify(`#${at}`)} && (${ready}) && !document.querySelector('h1').textContent.includes('no such page')`); });
 }), (i) => reply(i, [i.model === "second" ? said : '{"say": "Good."}']));
@@ -133,7 +134,7 @@ test("a harmful page from another member does nothing: no request leaves for ano
     p.requests.length = 0;
     const quiet = async (): Promise<void> => {
       await new Promise((r) => setTimeout(r, 300));
-      assert.deepEqual(await p.run("return [window.taken ?? null, document.querySelectorAll('main img, main script, main iframe, main object, main foreignObject, main image, main use, main style').length, [...document.querySelectorAll('main a')].filter((a) => !/^(#|\\/|s8-knowledge\\.html#)/.test(a.getAttribute('href'))).length, [...document.querySelectorAll('main *')].flatMap((e) => e.getAttributeNames()).filter((n) => n.startsWith('on')).length];"), [null, 0, 0, 0]);
+      assert.deepEqual(await p.run("return [window.taken ?? null, document.querySelectorAll('main img, main script, main iframe, main object, main foreignObject, main image, main use, main style').length, [...document.querySelectorAll('main a')].filter((a) => !/^(#|\\/|knowledge#)/.test(a.getAttribute('href'))).length, [...document.querySelectorAll('main *')].flatMap((e) => e.getAttributeNames()).filter((n) => n.startsWith('on')).length];"), [null, 0, 0, 0]);
     };
     await open(`/proposal/${id}`); await p.run("document.querySelectorAll('details').forEach((d) => { d.open = true; });"); await quiet();
     assert.match(await p.run("return document.querySelector('main').textContent;"), /<img src=/, "it is shown as the text it is");
@@ -141,6 +142,6 @@ test("a harmful page from another member does nothing: no request leaves for ano
     await x.team(["agree", id], { digest: (await x.get(`/concepts/proposal?id=${id}`)).body.digest });
     for (const at of ["/c/capture", "/"]) { await open(at); await quiet(); }
     assert.ok(p.requests.length > 3);
-    assert.deepEqual([p.requests.filter((u) => !u.startsWith(`${x.origin}/`)), p.dialogs], [[], []]);
+    assert.deepEqual([p.requests.filter((u) => !u.startsWith(`${p.place}/`)), p.dialogs], [[], []]);
   });
 }));

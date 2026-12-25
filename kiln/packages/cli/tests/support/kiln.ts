@@ -42,7 +42,7 @@ export interface KilnOwner {
 }
 /** `kiln owner --store <dir>` as a child. */
 export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string, extraArgs: string[] = []): KilnOwner {
-  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...extraArgs];
+  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...(extraArgs.includes("--host-dir") ? [] : ["--host-dir", `${store}.host`]), ...extraArgs]; // never the workshop of the person who runs the tests
   const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";

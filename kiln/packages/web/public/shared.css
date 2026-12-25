@@ -24,6 +24,7 @@
   --color-action-subtle: #DCEEEA;
   --color-action-on-rail: #2DD4BF;
   --color-action-on-rail-tint: #173633;
+  --color-status-wait-on-rail: #F2B24A; --color-status-info-on-rail: #8FB0F5; --color-status-danger-on-rail: #F59E92; /* the dots of the factories: the rail is dark in both looks */
   --color-focus-ring: #0F766E;
   --color-status-wait-fg: #8A4B04;
   --color-status-wait-bg: #FBEBCB;

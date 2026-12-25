@@ -5,12 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureItem, WorkshopStore, writeRawContent } from "#server/feed-store.ts";
 import { filesOf, git, said } from "./support/acts.ts";
-import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
+import { onPage } from "./support/door.ts";
 import { ANSWER, PAGES, SECRET, withWeb, type Web } from "./support/knowledge-web.ts";
 
 const none = CHROME ? false : "there is no Chrome on this machine";
 type Open = (at: string, ready?: string) => Promise<void>;
-const screen = (run: (p: Page, x: Web, open: Open) => Promise<void>, o: Parameters<typeof withWeb>[1] = {}): Promise<void> => withWeb((x) => withChrome(`${x.origin}/s8-knowledge.html?secret=${SECRET}`, async (p) => {
+const screen = (run: (p: Page, x: Web, open: Open) => Promise<void>, o: Parameters<typeof withWeb>[1] = {}): Promise<void> => withWeb((x) => onPage(x.origin, SECRET, "f/shop/knowledge", async (p) => {
   await p.until("document.querySelector('h1')");
   await run(p, x, async (at, ready = "true") => { await p.run(`document.getElementById("view").replaceChildren(); if (location.hash === ${JSON.stringify(`#${at}`)}) location.reload(); else location.hash = ${JSON.stringify(`#${at}`)};`).catch(() => {}); await p.until(`document.querySelector('h1') && (${ready})`); });
 }), o);
@@ -80,5 +81,5 @@ const HARM = `<img src=x onerror="document.title='run'"> <script>document.title=
 test("a harmful page, question or answer does nothing: no request leaves for another place, nothing is run, no markup comes about", { skip: none }, () => screen(async (p, x, open) => {
   const id = (await x.act("ask", { text: `How long? ${HARM}` })).body.done.id; await x.ended(id);
   for (const at of ["/", "factory/harm", "/questions", `/question/${id}`, `/question/${id}/file`, "/edit/factory/harm"]) { await open(at); await new Promise((r) => setTimeout(r, 250)); assert.equal(await p.run("return document.querySelectorAll('main img, main iframe, main script, main [onerror], main a[href^=javascript], main a[href^=http]').length;"), 0, at); assert.notEqual(await p.run("return document.title;"), "run", at); }
-  await open("factory/harm"); assert.match(await text(p), /<img src=x onerror/); assert.deepEqual(p.requests.filter((u) => !u.startsWith(`${x.origin}/`)), []); assert.deepEqual(p.dialogs, []);
+  await open("factory/harm"); assert.match(await text(p), /<img src=x onerror/); assert.deepEqual(p.requests.filter((u) => !u.startsWith(`${p.place}/`)), []); assert.deepEqual(p.dialogs, []);
 }, { pages: { ...PAGES, "pages/harm.md": `# Harm ${HARM}\n\n${HARM}\n\n- ${HARM}\n\n| ${HARM} |\n|---|\n| ${HARM} |\n` }, answer: () => JSON.stringify({ operation: "query", answer: HARM, citedPages: ["factory:harm", "factory:leases"] }) }));

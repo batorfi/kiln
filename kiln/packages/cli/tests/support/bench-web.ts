@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { startWebServer } from "#server/http.ts";
 import { benchRoutes } from "../../src/bench-routes.ts";
 import { feedRoutes } from "../../src/feed-routes.ts";
-import { staticFileRoutes } from "../../src/gate-commands.ts";
+import { quietEvents } from "./door.ts";
 import { knowledgeRoutes } from "../../src/knowledge-routes.ts";
 import { room, type Room } from "./spike-room.ts";
 
@@ -15,7 +15,7 @@ export async function benchWeb(go: (x: BenchWeb) => Promise<void>, o: Parameters
   await room(async (r) => {
     const deps = { f: r.f, storeDir: r.w.storeDir, hostDir: r.w.host, configDir: r.w.config, repoPath: r.w.repo, vaults: { factory: join(r.w.root, "wiki"), workshop: join(r.w.root, "shop") } }, bench = benchRoutes(deps);
     const needs = { path: "/needs", handle: async (_q: unknown, a: any) => { a.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(bench.needs(await r.f.needs()))); } };
-    const s = await startWebServer({ secret: SECRET, routes: [...bench.routes, ...feedRoutes(deps).routes, ...knowledgeRoutes(deps).routes, needs, ...staticFileRoutes()] }), origin = `http://127.0.0.1:${s.port}`;
+    const s = await startWebServer({ secret: SECRET, routes: [...bench.routes, ...feedRoutes(deps).routes, ...knowledgeRoutes(deps).routes, needs, quietEvents] }), origin = `http://127.0.0.1:${s.port}`;
     const heard = async (a: Response): Promise<Answer> => { const t = await a.text(); let body: any = t; try { body = JSON.parse(t); } catch { /* not JSON: as it is */ } return { status: a.status, body, headers: a.headers }; };
     const x: BenchWeb = Object.assign(r, {
       origin, get: async (path: string, secret = SECRET) => heard(await fetch(origin + path, { headers: secret ? { "x-kiln-secret": secret } : {} })),

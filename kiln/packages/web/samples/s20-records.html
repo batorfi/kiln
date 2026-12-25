@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KILN — Insights</title>
-<link rel="stylesheet" href="shared.css">
+<title>KILN — Records</title>
+<link rel="stylesheet" href="../public/shared.css">
 </head>
 <body>
 <div class="app">
@@ -22,14 +22,14 @@
 
   <ul class="nav-rail__list">
     <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="#">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
-    <li><a class="nav-rail__item" href="s21-concepts.html">Concepts</a></li>
+    <li><a class="nav-rail__item" href="#">Concepts</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
-    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
-    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
-    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
-    <li><a class="nav-rail__item" href="s16-insights.html" aria-current="page">Insights</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html" aria-current="page">Record</a></li>
+    <li><a class="nav-rail__item" href="#">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="#">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
     <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
   </ul>
 
@@ -48,53 +48,50 @@
   </div>
 </nav>
 
-<!-- S16 Insights — follows P1 (list + chart), linked from S5 — measurements over time -->
+<!-- S20 Records — new screen, proposed 2026-12-16: the list every other nav destination already has; "Open" leads to S5, the single-feature detail -->
 <main class="content">
   <div class="page-header">
     <div>
-      <p class="breadcrumb">Insights</p>
-      <h1>Insights</h1>
-      <p class="page-header__subtext">What's measured across features, over time. Never a score that substitutes for a person.</p>
+      <p class="breadcrumb">Record</p>
+      <h1>Records</h1>
+      <p class="page-header__subtext">Every finished or in-review feature, across every factory, rebuilt from the record alone.</p>
     </div>
     <button class="button button--primary" type="button" data-feed>Feed KILN</button>
   </div>
 
-  <div class="columns">
-    <section class="card" aria-label="Measurements list">
-      <table class="list-table">
-        <thead><tr><th>Measure</th><th>This month</th><th>Last month</th><th>Trend</th></tr></thead>
-        <tbody id="s16-measurements-list"></tbody>
-      </table>
-    </section>
-
-    <section class="card" aria-label="Time to merge, by week">
-      <p class="section-label">Time to merge, by week</p>
-      <div class="bar-chart" id="s16-bar-chart"></div>
-      <p class="side-note">Measured from gate record timestamps alone — nothing inferred.</p>
-    </section>
-  </div>
+  <section class="card" aria-label="Records list">
+    <div class="search-bar" style="margin-bottom: var(--space-4)">
+      <input type="search" placeholder="Search by feature name&hellip;" aria-label="Search records">
+    </div>
+    <table class="list-table">
+      <thead><tr><th>Feature</th><th>Factory</th><th>Outcome</th><th>Merged</th><th>Deciders</th></tr></thead>
+      <tbody id="s20-records-list"></tbody>
+    </table>
+  </section>
 </main>
 
 </div>
 
 <script src="data/shared.js"></script>
-<script src="data/s16-insights.js"></script>
+<script src="data/s20-records.js"></script>
 <script>
 (function () {
-  var data = window.KILN_FIXTURES["s16-insights"];
+  var data = window.KILN_FIXTURES["s20-records"];
   renderFrame(window.KILN_FIXTURES["_frame"]);
 
-  document.getElementById("s16-measurements-list").innerHTML = data.measurements.map(function (m) {
-    return "<tr><td><strong>" + escapeHtml(m.name) + "</strong></td><td>" + escapeHtml(m.thisMonth) +
-      "</td><td>" + escapeHtml(m.lastMonth) + "</td><td>" + escapeHtml(m.trend) + "</td></tr>";
-  }).join("");
+  function pill(kind, glyph, word) {
+    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
+      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  }
 
-  document.getElementById("s16-bar-chart").innerHTML = data.weeklyBars.map(function (b) {
-    return '<div class="bar-chart__col"><div class="bar-chart__bar" style="height:' + b.heightPct + '%"></div>' +
-      '<span class="bar-chart__label">' + escapeHtml(b.label) + '</span></div>';
+  document.getElementById("s20-records-list").innerHTML = data.records.map(function (r) {
+    return '<tr><td><a href="' + r.href + '"><strong>' + escapeHtml(r.name) + '</strong></a></td>' +
+      '<td>' + escapeHtml(r.factory) + '</td>' +
+      '<td>' + pill(r.outcomeKind, r.outcomeGlyph, r.outcomeWord) + '</td>' +
+      '<td>' + escapeHtml(r.merged) + '</td>' +
+      '<td>' + escapeHtml(r.deciders) + '</td></tr>';
   }).join("");
 })();
 </script>
-<script src="feed-dialog.js"></script>
 </body>
 </html>

@@ -38,6 +38,7 @@ export const OLD: Record<string, { page: string; ofFactory: boolean }> = {
   "/s8-knowledge.html": { page: "knowledge", ofFactory: true }, "/s9-models-and-policy.html": { page: "/policy", ofFactory: false }, "/s10-team-space.html": { page: "/team", ofFactory: false }, "/s11-first-run.html": { page: "/setup", ofFactory: false },
   "/s12-agents.html": { page: "/policy/roles", ofFactory: false }, "/s15-health.html": { page: "/health", ofFactory: false }, "/s17-bench.html": { page: "bench", ofFactory: true }, "/s18-people.html": { page: "/people", ofFactory: false },
   "/s19-feed.html": { page: "/feed", ofFactory: false }, "/s20-records.html": { page: "/records", ofFactory: false }, "/s21-concepts.html": { page: "concepts", ofFactory: true },
+  "/now": { page: "", ofFactory: true },
   "/knowledge": { page: "knowledge", ofFactory: true }, "/bench": { page: "bench", ofFactory: true }, "/concepts": { page: "concepts", ofFactory: true },
 };
 
@@ -57,7 +58,17 @@ export const saying = (title: string, sentences: string[]): string => `<!doctype
 </head>
 <body>
 <div class="app">
-<nav class="nav-rail" aria-label="KILN"></nav>
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+</nav>
 <main class="content">
   <div class="page-header"><h1>${escape(title)}</h1></div>
   <section class="card">${sentences.map((s) => `<p>${escape(s)}</p>`).join("")}<p><a href="/">See your factories</a></p></section>

@@ -38,7 +38,7 @@
   function composer(fed) {
     var KEY = "feed", area = h("textarea", { rows: "3", value: kept.read(KEY) || "", "data-key": "feed" }), pick = h("input", { type: "file", hidden: true, tabindex: "-1", "aria-label": "A file", on: { change: function () { var f = pick.files[0]; pick.value = ""; if (f) attach(f); } } });
     area.addEventListener("input", function () { kept.write(KEY, area.value.length < 2e6 && area.value ? area.value : null); });
-    var done = function (r) { say(r.again ? "You fed this before. It is still one item." : r.secret ? "It is in your Feed. It may hold a secret." : "It is in your Feed."); kit.needs(); return fed(r); };
+    var done = function (r) { say(r.again ? "You fed this before. It is still one item." : r.secret ? "It is in your Feed. It may hold a secret." : "It is in your Feed."); return fed(r); };
     function attach(f) {
       if (f.size > 25 * 1024 * 1024) return kit.trouble(new Error(f.name + " is larger than 25 MB."));
       var r = new FileReader(); r.onerror = function () { kit.trouble(new Error("the file could not be read")); };
@@ -88,13 +88,13 @@
   // ── one item ──
   /** What a choice came to, said at the top while it stands. */
   function stands(t, i) {
-    var at = t.targetName || "the gate", open = { note: ["s17-bench.html#/note/" + t.made, "Open the note"], candidate: ["s17-bench.html#/candidate/" + t.made, "Open the candidate"], "knowledge-page": ["s8-knowledge.html#/added", "See the pages"], suggestion: ["index.html", "Open Needs you"] }[t.place];
+    var at = t.targetName || "the gate", open = { note: ["/bench#/note/" + t.made, "Open the note"], candidate: ["/bench#/candidate/" + t.made, "Open the candidate"], "knowledge-page": ["/knowledge#/added", "See the pages"], suggestion: ["/now", "Open Needs you"] }[t.place];
     var says = t.state === "sending" ? (t.place === "knowledge-page" ? ["A model reads it now.", "You can leave this screen."] : ["It is on its way.", "KILN carries it on by itself."]) : t.state === "used" ? (t.place === "gate-evidence" ? ["Used at " + at + ",", "which was decided. It stays there as part of the record."] : ["The next " + at + " has read it.", "It stays in the record."]) : {
       note: ["Kept as a note.", "It is a copy, and only you see it."], candidate: ["It is a candidate.", "Others see that it came from something you fed, not what it says."], "roadmap-input": ["It is input to the roadmap.", "The planner reads it when it next proposes features."],
       "gate-evidence": ["It stands at " + at + ".", "Everybody who can open this gate reads it, with your name. It approves nothing."], "step-question": ["The next " + at + (t.feature ? " of " + t.feature : "") + " reads it.", "It becomes part of that feature’s record, marked as from the Feed."], "knowledge-page": ["It is in the knowledge base.", "You can take it back there."], suggestion: ["It stands in Needs you.", "Under “Worth knowing”, until you take it back."],
     }[t.place];
     return h("div", { cls: "standing standing--" + (t.state === "used" ? "quiet" : "info") }, h("div", { cls: "row row--between" }, h("p", {}, h("strong", {}, says[0]), " " + says[1]), h("div", { cls: "row" }, open && t.state !== "sending" ? h("a", { cls: "button button--secondary", href: open[0], "aria-label": open[1] }, open[1]) : null,
-      t.back ? button("Take it back", "quiet", function (e) { run(e.currentTarget, function () { return act("unroute", { choice: t.id }); }, function (r) { say(r.stays ? "Taken back, but " + r.stays + "." : "Taken back."); kit.needs(); return seeItem(i.id, true); }, retaken(i.id)); }, { "data-key": "b" + t.id, "aria-label": "Take it back: " + nameOf(t.place) }) : null)));
+      t.back ? button("Take it back", "quiet", function (e) { run(e.currentTarget, function () { return act("unroute", { choice: t.id }); }, function (r) { say(r.stays ? "Taken back, but " + r.stays + "." : "Taken back."); return seeItem(i.id, true); }, retaken(i.id)); }, { "data-key": "b" + t.id, "aria-label": "Take it back: " + nameOf(t.place) }) : null)));
   }
   /** Another window was faster, or the thing has been used: the page shows how it is, with the reason above it. */
   function retaken(id) { return function (e) { if (e.status !== 409 || e.body && e.body.seen) return false; seeItem(id, true).then(function () { var n = standing("info", "Nothing was done.", dot(e.message)); n.setAttribute("role", "alert"); n.tabIndex = -1; var first = kit.view.firstElementChild; first.after(n); n.focus(); say("Nothing was done: " + e.message); }); return true; }; }
@@ -124,7 +124,7 @@
       h("div", { cls: "row" }, i.line ? button("Show line " + i.line, "secondary", function () { var l = document.getElementById("line"); if (l) { l.focus(); l.scrollIntoView({ block: "center" }); } }) : null, button("It is no secret", "secondary", function (e) { run(e.currentTarget, function () { return act("clear", { id: i.id }); }, function () { say("It counts as holding no secret, because you looked."); return seeItem(i.id, true); }); }, { "data-key": "clear" }))];
   }
   function original(i) {
-    var src = "/feed/original?id=" + encodeURIComponent(i.id);
+    var src = window.kiln.api("/feed/original") + "?id=" + encodeURIComponent(i.id);
     if (i.picture) return h("img", { cls: "picture", src: src, alt: "The picture you fed" + (i.file ? ": " + i.file : "") });
     if (i.text === null) return h("p", {}, i.bytes === null ? "What you fed is not there any more." : "KILN cannot show this file here.");
     var lines = i.line ? i.text.split("\n") : null;
@@ -132,7 +132,7 @@
   }
   var size = function (n) { return n < 1024 ? n + " bytes" : n < 1024 * 1024 ? (n / 1024).toFixed(1) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB"; };
   function whatYouFed(i) {
-    var o = i.origin || {}, get_ = i.bytes === null ? null : h("a", { href: "/feed/original?save=1&id=" + encodeURIComponent(i.id), download: "" }, "Save the original");
+    var o = i.origin || {}, get_ = i.bytes === null ? null : h("a", { href: window.kiln.api("/feed/original") + "?save=1&id=" + encodeURIComponent(i.id), download: "" }, "Save the original");
     return card("What you fed", [original(i), i.cut ? note("This is the beginning. The whole text is in the original.") : null, facts([["Fed", when(i.at) + ", " + (i.way === "screen" && !i.file ? "typed here" : fedBy(i.way))], i.times.length ? ["Fed again", i.times.map(function (t) { return when(t.at) + " " + fedBy(t.way); }).join(", ") + ". It is one item."] : null,
       o.page ? ["On the page", o.page] : o.file ? ["From", [o.repo ? o.repo + ", " : null, mono(o.file), o.lines ? ", lines " + o.lines.replace("-", " to ") : null]] : i.file ? ["File", [i.file, i.bytes !== null ? ", " + size(i.bytes) : null]] : null, o.file ? ["Commit", o.commit ? o.commit.slice(0, 7) + (o.uncommitted ? ", and the file had changes that were not committed" : "") : "none yet"] : null,
       i.text !== null || i.secret ? ["Secrets", i.secret ? "it may hold one" : i.cleared ? "none, you said" : "none found"] : null, get_ ? ["Original", get_] : null])]);
@@ -164,7 +164,7 @@
       var label = id === "not-now" ? "Put aside" : ask ? "Choose…" : "Choose";
       return h("div", { cls: "place" }, h("p", {}, h("strong", {}, name), drafts.indexOf(id) >= 0 ? [" ", h("span", { cls: "draft" }, "→ KILN’s draft")] : null), h("p", { cls: "side-note" }, p[2]), no ? h("span", { cls: "place__is" }, no) :
         ask ? linkTo("/item/" + i.id + "/" + id, label, { cls: "button button--secondary", "aria-label": label + ": " + name }) :
-        button(label, "secondary", function (e) { run(e.currentTarget, function () { return act("route", { id: i.id, place: id }); }, function () { say({ note: "Kept as a note.", "roadmap-input": "The planner reads it next time.", suggestion: "It stands in Needs you.", "not-now": "Put aside. Nothing was created." }[id]); kit.needs(); return seeItem(i.id, true).then(top); }, retaken(i.id)); }, { "aria-label": label + ": " + name, "data-key": "p" + id }));
+        button(label, "secondary", function (e) { run(e.currentTarget, function () { return act("route", { id: i.id, place: id }); }, function () { say({ note: "Kept as a note.", "roadmap-input": "The planner reads it next time.", suggestion: "It stands in Needs you.", "not-now": "Put aside. Nothing was created." }[id]); return seeItem(i.id, true).then(top); }, retaken(i.id)); }, { "aria-label": label + ": " + name, "data-key": "p" + id }));
     }));
   }
   /** Only for somebody who is in a team. It is no place of the item: it can wait here and be shared, or be dealt with and not. */
@@ -221,7 +221,7 @@
     function send(b) {
       var f = o.ask(); if (!f) return o.missing();
       if (!seen || !same(f, fields)) return run(b, look, function (r) { if (r) say("This is what they will read. Press again to agree."); });
-      return run(b, function () { return act("route", Object.assign({}, f, { confirmed: seen.digest })); }, function (r) { o.done(r); kit.needs(); go("/item/" + o.id); }, function (e) { if (e.status === 409 && e.body.seen) { draw(e.body, true); say("It changed while you looked. Nothing was done."); return true; } return false; });
+      return run(b, function () { return act("route", Object.assign({}, f, { confirmed: seen.digest })); }, function (r) { o.done(r); go("/item/" + o.id); }, function (e) { if (e.status === 409 && e.body.seen) { draw(e.body, true); say("It changed while you looked. Nothing was done."); return true; } return false; });
     }
     return { out: out, look: look, send: send };
   }
@@ -315,5 +315,5 @@
     });
   }
   window.addEventListener("hashchange", show);
-  show(); kit.needs();
+  window.kiln.again(show); show();
 })();

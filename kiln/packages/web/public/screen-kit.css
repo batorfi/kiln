@@ -97,3 +97,14 @@ h1:focus { outline: none; }
 .content section:focus:not(:focus-visible), .content #view:focus { outline: none; }
 .linklike:focus-visible, .button:focus-visible, .tabs a:focus-visible, .content a:focus-visible, .content summary:focus-visible, .content textarea:focus-visible, .content input:focus-visible, .content select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .choice label { display: block; font-weight: inherit; cursor: pointer; } .choice details { margin: var(--space-2) 0 0 22px; } .choice summary { cursor: pointer; color: var(--color-text-link); } .choice details span { margin: 0; } .choice .doc-part { font-size: 16px; }
+
+/* r61: the frame that frame.js builds */
+.nav-rail__dot--ok { background: var(--color-action-on-rail); } .nav-rail__dot--wait { background: var(--color-status-wait-on-rail); } .nav-rail__dot--info { background: var(--color-status-info-on-rail); } .nav-rail__dot--off { background: var(--color-text-muted-on-rail); } .nav-rail__dot--bad { background: var(--color-status-danger-on-rail); }
+.nav-rail__factory[aria-current="true"] { background: var(--color-surface-rail-raised); }
+body[data-away] main button { opacity: .55; cursor: not-allowed; }
+.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+@media (max-width: 1100px) { .halves { grid-template-columns: minmax(0, 1fr); } }
+.thirds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-5); align-items: start; margin-bottom: var(--space-5); }
+.halves + .card { margin-top: var(--space-5); }
+.plain-list { list-style: none; margin: 0; padding: 0; } .plain-list > li { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); } .plain-list > li:last-child { border-bottom: 0; }
+.card .meta { color: var(--color-text-muted); font-size: .84rem; margin: 0; }

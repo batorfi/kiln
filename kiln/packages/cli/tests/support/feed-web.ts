@@ -2,7 +2,7 @@
 import { startWebServer } from "#server/http.ts";
 import { benchRoutes } from "../../src/bench-routes.ts";
 import { feedRoutes } from "../../src/feed-routes.ts";
-import { staticFileRoutes } from "../../src/gate-commands.ts";
+import { quietEvents } from "./door.ts";
 import { knowledgeRoutes } from "../../src/knowledge-routes.ts";
 import { withActs, type ActRig } from "./acts.ts";
 
@@ -14,7 +14,7 @@ export async function feedWeb(go: (x: FeedWeb) => Promise<void>, o: Parameters<t
     const deps = { f: r.o.f, storeDir: r.w.storeDir, hostDir: r.w.host, configDir: r.w.config, repoPath: r.w.repo, vaults: { factory: r.wiki, workshop: r.shop } }, bench = benchRoutes(deps), feed = feedRoutes(deps);
     const needs = { path: "/needs", handle: async (_q: unknown, a: any) => { a.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(bench.needs(await r.o.f.needs()))); } };
     const gate = { path: "/gate", handle: async (q: any, a: any) => { a.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await r.o.f.brief(new URL(q.url, "http://x").searchParams.get("id")!))); } };
-    const s = await startWebServer({ secret: SECRET, routes: [...feed.routes, ...bench.routes, ...knowledgeRoutes(deps).routes, needs, gate, ...staticFileRoutes()] }), origin = `http://127.0.0.1:${s.port}`;
+    const s = await startWebServer({ secret: SECRET, routes: [...feed.routes, ...bench.routes, ...knowledgeRoutes(deps).routes, needs, gate, quietEvents] }), origin = `http://127.0.0.1:${s.port}`;
     const heard = async (a: Response): Promise<Answer> => { const bytes = Buffer.from(await a.arrayBuffer()); let body: any = bytes.toString("utf8"); try { body = JSON.parse(body); } catch { /* not JSON: as it is */ } return { status: a.status, body, headers: a.headers, bytes }; };
     const x: FeedWeb = Object.assign(r, {
       origin, get: async (path: string, secret = SECRET) => heard(await fetch(origin + path, { headers: secret ? { "x-kiln-secret": secret } : {} })),

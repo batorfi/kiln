@@ -37,7 +37,8 @@ import { makeRealBaselinePort } from "./baseline-port.ts";
 import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealBench, type RealBench } from "./bench-port.ts";
-import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
+import { conceptRoutes } from "./concept-routes.ts";
+import { doorForOwner } from "./front-door.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { rings } from "#durable/focus.ts";
 import { WEB_OPERATOR } from "./web-operator.ts";
@@ -64,40 +65,6 @@ import { writeFactoryFile } from "#record/config/read.ts";
 import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
 import { peopleScreenData } from "./people-screen.ts";
 import { teamSpaceScreenData } from "./team-space-screen.ts";
-
-// `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
-// all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
-const INDEX_HTML_PATH = fileURLToPath(new URL("../../web/public/index.html", import.meta.url));
-
-// r58 (research.md R1/R2): the 20 screens r57 built, and r60's Concepts, plus their shared stylesheet and data fixtures.
-const PUBLIC_DIR = fileURLToPath(new URL("../../web/public/", import.meta.url));
-const STATIC_CONTENT_TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
-
-/** r58 (research.md R1): a fixed route per eligible file, read once — never a request-time path resolved
- * against the filesystem, so path traversal is closed as a class rather than checked for per request. Only
- * the top-level entries of `dirPath` are walked (confirmed flat: `public/` and `public/data/` are the only two
- * directories, research.md R2); `exclude` keeps a file (e.g. `index.html`) at its own existing route only. */
-function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: ReadonlySet<string> = new Set()): Route[] {
-  return readdirSync(dirPath, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && extname(entry.name) in STATIC_CONTENT_TYPES && !exclude.has(entry.name))
-    .map((entry) => {
-      const contents = readFileSync(join(dirPath, entry.name), "utf8");
-      const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html", "s19-feed.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
-      return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
-    });
-}
-
-/** r58 (research.md R3, data-model.md §2): `index.html` and `s1-workshop-overview.html` are two separately-
- * authored implementations of S1 — this is the one route whose handler is a redirect, never a file read, so
- * following it (from any of the 21 screens' own nav-rail "Factories" link) always lands on the one, real, live
- * Workshop overview `/` already serves. The file on disk is untouched; opened any other way it still renders
- * its own full, real mock content exactly as r57 left it. */
-export function staticFileRoutes(): Route[] {
-  const routes = [...staticRoutesForDir(PUBLIC_DIR, "/", new Set(["index.html"])), ...staticRoutesForDir(join(PUBLIC_DIR, "data"), "/data/")].filter((r) => r.path !== "/s1-workshop-overview.html");
-  routes.push({ path: "/s1-workshop-overview.html", handle: (_req, res) => { res.writeHead(302, { location: "/" }).end(); } });
-  return routes;
-}
 
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
@@ -141,9 +108,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
   const notifySet = new Set<string>();
   const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
   const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
-  const indexHtml = readFileSync(INDEX_HTML_PATH, "utf8");
   const routes: Route[] = [
-    { path: "/", handle: (_req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(indexHtml); } },
     { path: "/events", handle: (req, res) => sseHub.handle(req, res) },
     {
       path: "/feature",
@@ -548,7 +513,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own, ...staticFileRoutes()], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -563,7 +528,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
   let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
-  let secret = "", knowledge = "";
+  let secret = "", knowledge = "", front: Awaited<ReturnType<typeof doorForOwner>> | undefined;
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
@@ -639,11 +604,13 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.
     await waitForCaughtUp(owner.factory.backbone, "web-read-model");
     web = await startWebServer({ secret, routes });
+    owner.factory.serveAt({ port: web.port, secret }); // r61: for the front door, over the factory's own socket
+    front = await doorForOwner({ storeDir: f.store, hostDir, configDir: real.configDir, factoryId });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
     // r19: startOwner can succeed and a LATER step (the secret, the static asset read, the web server itself)
     // can still throw — owner must be stopped too, or its channel socket/lease stays held for nothing.
-    await Promise.all([owner?.stop(), web?.stop()]);
+    await Promise.all([front?.door?.close(), owner?.stop(), web?.stop()]);
     bench?.close();
     real?.close();
     return 1;
@@ -656,19 +623,20 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([front?.door?.close(), owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
   console.log("listening");
-  console.log(`web: http://127.0.0.1:${web.port}/?secret=${secret}`);
+  for (const n of front.notes) console.error(`note: ${n}`);
+  console.log(`web: ${front.url}`);
   console.log(`knowledge base: ${knowledge}`); // a page that is approved here is written there
   try {
     await owner.ready;
   } catch (e) {
     console.error(`not ready: ${(e as Error).message}`);
     configWatch.stop();
-    await Promise.all([owner.stop(), web.stop(), atBench?.stop()]);
+    await Promise.all([front.door?.close(), owner.stop(), web.stop(), atBench?.stop()]);
     bench?.close();
     real?.close();
     return 1;

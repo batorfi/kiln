@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KILN — Records</title>
-<link rel="stylesheet" href="shared.css">
+<title>KILN — People</title>
+<link rel="stylesheet" href="../public/shared.css">
 </head>
 <body>
 <div class="app">
@@ -22,13 +22,13 @@
 
   <ul class="nav-rail__list">
     <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="#">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
     <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
-    <li><a class="nav-rail__item" href="s21-concepts.html">Concepts</a></li>
-    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
-    <li><a class="nav-rail__item" href="s20-records.html" aria-current="page">Record</a></li>
-    <li><a class="nav-rail__item" href="s8-knowledge.html">Knowledge</a></li>
-    <li><a class="nav-rail__item" href="s17-bench.html">Bench</a></li>
+    <li><a class="nav-rail__item" href="#">Concepts</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html" aria-current="page">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="#">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="#">Bench</a></li>
     <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
     <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
   </ul>
@@ -48,51 +48,62 @@
   </div>
 </nav>
 
-<!-- S20 Records — new screen, proposed 2026-12-16: the list every other nav destination already has; "Open" leads to S5, the single-feature detail -->
+<!-- S18 People — follows P1 (list), linked from S10 — members and roles -->
 <main class="content">
   <div class="page-header">
     <div>
-      <p class="breadcrumb">Record</p>
-      <h1>Records</h1>
-      <p class="page-header__subtext">Every finished or in-review feature, across every factory, rebuilt from the record alone.</p>
+      <p class="breadcrumb"><a href="s10-team-space.html">Team space</a> &rsaquo; People</p>
+      <h1>People</h1>
+      <p class="page-header__subtext">Everyone with a workshop in this team space.</p>
     </div>
     <button class="button button--primary" type="button" data-feed>Feed KILN</button>
   </div>
 
-  <section class="card" aria-label="Records list">
-    <div class="search-bar" style="margin-bottom: var(--space-4)">
-      <input type="search" placeholder="Search by feature name&hellip;" aria-label="Search records">
-    </div>
+  <section class="card" aria-label="People list">
     <table class="list-table">
-      <thead><tr><th>Feature</th><th>Factory</th><th>Outcome</th><th>Merged</th><th>Deciders</th></tr></thead>
-      <tbody id="s20-records-list"></tbody>
+      <thead><tr><th>Person</th><th>Factories</th><th>Host</th><th>Role</th></tr></thead>
+      <tbody id="s18-people-list"></tbody>
     </table>
   </section>
+
+  <section class="card" aria-label="Zsolt detail" style="margin-top: var(--space-6); max-width: 480px" id="s18-detail"></section>
 </main>
 
 </div>
 
 <script src="data/shared.js"></script>
-<script src="data/s20-records.js"></script>
 <script>
 (function () {
-  var data = window.KILN_FIXTURES["s20-records"];
   renderFrame(window.KILN_FIXTURES["_frame"]);
 
-  function pill(kind, glyph, word) {
-    return '<span class="status-pill status-pill--' + kind + '"><span class="status-pill__glyph" aria-hidden="true">' +
-      glyph + '</span> ' + escapeHtml(word) + '</span>';
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
+
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
   }
 
-  document.getElementById("s20-records-list").innerHTML = data.records.map(function (r) {
-    return '<tr><td><a href="' + r.href + '"><strong>' + escapeHtml(r.name) + '</strong></a></td>' +
-      '<td>' + escapeHtml(r.factory) + '</td>' +
-      '<td>' + pill(r.outcomeKind, r.outcomeGlyph, r.outcomeWord) + '</td>' +
-      '<td>' + escapeHtml(r.merged) + '</td>' +
-      '<td>' + escapeHtml(r.deciders) + '</td></tr>';
-  }).join("");
+  function renderPeople(data) {
+    document.getElementById("s18-people-list").innerHTML = data.people.map(function (p) {
+      return '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + escapeHtml(p.factories) +
+        '</td><td>' + escapeHtml(p.host) + '</td><td>' + escapeHtml(p.role) + '</td></tr>';
+    }).join("");
+
+    var d = data.detail;
+    document.getElementById("s18-detail").innerHTML = d ? (
+      '<p class="section-label">' + escapeHtml(d.name) + '</p>' +
+      '<h2 style="margin:0 0 var(--space-3); font-family: var(--font-display); font-size:1.4rem">' + escapeHtml(d.name) + '</h2>' +
+      d.rows.map(function (r, i) {
+        var border = i === d.rows.length - 1 ? ' style="border-bottom:none"' : '';
+        return '<div class="role-row"' + border + '><h3>' + escapeHtml(r.label) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+      }).join("")
+    ) : '';
+  }
+
+  fetch(withSecret("/people")).then(function (r) { return r.json(); }).then(renderPeople);
 })();
 </script>
-<script src="feed-dialog.js"></script>
 </body>
 </html>

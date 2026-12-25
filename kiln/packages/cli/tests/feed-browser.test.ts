@@ -5,13 +5,14 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { captureItem, WorkshopStore, writeRawContent, type FeedProposalDestination } from "#server/feed-store.ts";
-import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
+import { onPage } from "./support/door.ts";
 import { feedWeb, SECRET, type FeedWeb } from "./support/feed-web.ts";
 
 const none = CHROME ? false : "there is no Chrome on this machine", BAD = `<img src=x onerror="document.title='owned'"><script>document.title='owned'</script>`;
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 type Open = (at: string, ready?: string) => Promise<void>;
-const screen = (go: (p: Page, x: FeedWeb, open: Open) => Promise<void>, o: { at?: string; before?: (x: FeedWeb) => Promise<void> } = {}): Promise<void> => feedWeb(async (x) => { await o.before?.(x); await withChrome(`${x.origin}/${o.at ?? "s19-feed.html"}?secret=${SECRET}`, async (p) => {
+const screen = (go: (p: Page, x: FeedWeb, open: Open) => Promise<void>, o: { at?: string; before?: (x: FeedWeb) => Promise<void> } = {}): Promise<void> => feedWeb(async (x) => { await o.before?.(x); await onPage(x.origin, SECRET, o.at ?? "feed", async (p) => {
   await p.until("document.querySelector('h1')");
   await go(p, x, async (at, ready = "true") => { await p.run(`document.getElementById("view").replaceChildren(); if (location.hash === ${JSON.stringify(`#${at}`)}) location.reload(); else location.hash = ${JSON.stringify(`#${at}`)};`).catch(() => {}); await p.until(`document.querySelector('h1') && (${ready})`); });
 }); });
@@ -23,7 +24,7 @@ const walker = (p: Page, unseen: string[]) => async (name: string): Promise<void
   for (let i = 0; i < 160; i++) { await p.key("Tab"); const f = await p.run<{ name: string; shown: boolean }>(NAME); if (!f.shown) unseen.push(f.name.slice(0, 40)); if (f.name.startsWith(name)) return; }
   throw new Error(`"${name}" cannot be reached with the Tab key\n${(await text(p)).slice(0, 1500)}`);
 };
-const clean = (p: Page, x: FeedWeb, but = /favicon/): void => { assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !but.test(e)), []); assert.ok(p.requests.every((u) => u.startsWith(x.origin) || u === "about:blank"), "nothing is asked of another machine"); };
+const clean = (p: Page, x: FeedWeb, but = /favicon/): void => { assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !but.test(e)), []); assert.ok(p.requests.every((u) => u.startsWith(p.place!) || u === "about:blank"), "nothing is asked of another machine"); };
 const drafted = (x: FeedWeb, id: string, gist: string, to: FeedProposalDestination[]): void => { const s = new WorkshopStore(x.w.host); try { s.writeProposal(id, gist, { findings: ["“more than 50,000”"] }, to, "gemma4:12b", Date.now(), "local"); } finally { s.close(); } };
 const DRAFTS: FeedProposalDestination[] = [{ destination: "candidate", target: null, wording: "Exports are complete", name: "Complete exports", sentence: "Every row, however many." }, { destination: "note", target: null, wording: "Keep the mail" }];
 
@@ -64,7 +65,7 @@ test("Feed KILN from another screen: it says where the person was, or not; Escap
   assert.equal((await x.get("/feed")).body.items.find((v: any) => v.title === "Without a place").origin, null);
   assert.deepEqual(await p.run("const d = document.querySelector('dialog'), b = document.querySelector('[data-feed]'), t = d.querySelector('textarea'); d.close(); b.click(); const at = document.activeElement === t; t.value = 'typed at once'; return new Promise((r) => setTimeout(() => r([at, d.open, document.activeElement === t, t.value, t.offsetParent !== null]), 200));"), [true, true, true, "typed at once", true], "closed and opened again at once, it is ready to type into");
   assert.equal(await p.run("return document.documentElement.scrollWidth <= innerWidth || document.querySelector('dialog').getBoundingClientRect().right <= innerWidth;"), true); assert.deepEqual([...new Set(unseen)], []); assert.doesNotMatch(await p.run("return document.title;"), /^owned/); clean(p, x);
-}, { at: "s5-feature-record.html" }));
+}, { at: "" }));
 
 test("with 1,000 items the list is there in under a second, and shows them a hundred at a time", { skip: none }, () => screen(async (p, x, open) => {
   const took: number[] = [];

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { TurnInput, TurnResult } from "#durable/types.ts";
 import { startWebServer } from "#server/http.ts";
 import { conceptRoutes } from "../../src/concept-routes.ts";
-import { staticFileRoutes } from "../../src/gate-commands.ts";
+import { quietEvents } from "./door.ts";
 import { json, kiln, type Ran } from "./kiln.ts";
 import { makeWorld, openResearch, reply, type World } from "./research.ts";
 
@@ -48,7 +48,7 @@ export interface Web { origin: string; get(path: string): Promise<{ status: numb
 export async function withScreen(s: Shop, run: (x: Web) => Promise<void>, script: (i: TurnInput) => Promise<TurnResult> = (i) => reply(i, ['{"say": "Good."}'])): Promise<void> {
   for (const k of ["AUTHOR", "COMMITTER"]) { process.env[`GIT_${k}_NAME`] = s.name; process.env[`GIT_${k}_EMAIL`] = `${s.name}@test`; }
   const home = process.env.HOME; process.env.HOME = join(s.w.root, "home"); // its member key is there
-  const o = await openResearch(s.w, script), web = await startWebServer({ secret: "test-secret", routes: [...conceptRoutes({ storeDir: s.w.storeDir, hostDir: s.w.host, configDir: s.w.config }), { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, ...staticFileRoutes()] });
+  const o = await openResearch(s.w, script), web = await startWebServer({ secret: "test-secret", routes: [...conceptRoutes({ storeDir: s.w.storeDir, hostDir: s.w.host, configDir: s.w.config }), { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, quietEvents] });
   const origin = `http://127.0.0.1:${web.port}`, told = async (r: Response) => ({ status: r.status, body: await r.json() });
   const act: Web["act"] = async (command, name, more = {}) => told(await fetch(`${origin}/concepts/act`, { method: "POST", headers: { "x-kiln-secret": "test-secret", "content-type": "application/json" }, body: JSON.stringify({ command, name, ...more }) }));
   try { await run({ origin, act, team: (words, options = {}) => act("team", "", { words, options }), get: async (path) => told(await fetch(`${origin}${path}`, { headers: { cookie: "kiln_secret=test-secret" } })) }); } finally { process.env.HOME = home; await web.stop(); await o.close(); }
