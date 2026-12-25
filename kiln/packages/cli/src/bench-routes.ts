@@ -23,7 +23,7 @@ import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type Serv
 import { faultIn, mayAsk, type ActName } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, draftReport, extend, forget, keepItem, keepWork, keptBranches, mayBeGiven, refuse, reportFromRecord, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
-import { askedView, commandView, digestOf, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest, handOnView, sharedView, teamView, toShareView } from "./bench-views.ts";
+import { askedView, commandView, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest, handOnView, sharedView, teamView, toShareView } from "./bench-views.ts";
 import { afterwards, asKept, CandidateError, candidatesOf, change, evidenceOf, evidencePage, linkTo, mustCandidate, prepare, propose, viewsOf, type Act } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
 import { focusOn, focusSeen, focusView, setFocus } from "./focus-service.ts";
@@ -37,9 +37,9 @@ import { endTold, handOn, lookAtTeam, prepareHandOn, prepareShare, prepareToTeam
 import { findingId } from "#bench/spike/remote.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { bodyOf } from "#bench/notebook.ts";
+import { Fault, twice } from "./confirm.ts";
 
 export interface BenchRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
-class Fault extends Error { readonly status: number; readonly more: object; constructor(status: number, message: string, more: object = {}) { super(message); this.status = status; this.more = more; } }
 interface Asked { desk: Desk; by: string; k: KnowledgeCtx }
 type Fields = Record<string, unknown>;
 /** A file of 25 MB as base64, with room for its other fields. What a text may be is checked where it is kept. */
@@ -82,13 +82,6 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
 
   // ── what several acts share ──
   const text = (a: Fields, key: string): string => a[key] as string, maybe = (a: Fields, key: string): string | undefined => (typeof a[key] === "string" && (a[key] as string).trim() !== "" ? (a[key] as string) : undefined), list = (a: Fields, key: string): string[] => ((a[key] as string[] | undefined) ?? []).filter((s) => s.trim() !== "");
-  /** The first time it says what would be; with the digest of exactly that, it is done. */
-  async function twice<T>(a: Fields, seen: object, of: unknown, go: () => Promise<T>): Promise<T | { seen: object; digest: string }> {
-    const digest = digestOf(of);
-    if (a.confirmed === undefined) return { seen, digest };
-    if (a.confirmed !== digest) throw new Fault(409, "it would be something else now: look at it again", { seen, digest });
-    return go();
-  }
   const wishes = (a: Fields): PlanWishes => ({ noteIds: list(a, "notes"), codePaths: list(a, "paths"), addresses: list(a, "web"), noWeb: a.noWeb === true });
   const started = async (id: string): Promise<void> => { const r = await d.f.bench.start(id); if ("refused" in r) throw new Fault(409, r.detail); };
   const research = (desk: Desk, id: string) => { const s = desk.store.session(id); if (!s || s.kind !== "research") throw new Fault(404, `no research ${id.slice(0, 20)}`); return s; };

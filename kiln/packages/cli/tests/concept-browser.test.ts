@@ -1,10 +1,11 @@
 // r60 T075 (FR-051, FR-055–FR-057, SC-009, SC-010): the Concepts screen in the Chrome of this machine: contrast, names, focus, the keyboard alone, and what a harmful page can do. Left out, and said so, where there is no Chrome.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conceptRoutes, CONTENT_POLICY } from "../src/concept-routes.ts";
-import { staticFileRoutes } from "../src/gate-commands.ts";
+import { conceptRoutes } from "../src/concept-routes.ts";
+import { CONTENT_POLICY } from "#server/door/pages.ts";
+import { onPage, quietEvents } from "./support/door.ts";
 import { startWebServer } from "#server/http.ts";
-import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
 import { FOUND, merged, withFactory, type C } from "./support/concept.ts";
 
 const none = CHROME ? false : "there is no Chrome on this machine";
@@ -15,22 +16,22 @@ const ANSWER = JSON.stringify({ say: "Two things are not decided.", question: { 
 async function screen(run: (p: Page, c: C, origin: string, open: (at: string, ready?: string) => Promise<void>) => Promise<void>): Promise<void> {
   await withFactory(async (c) => {
     Object.defineProperty(c.reply, "now", { get: () => (c.asked.at(-1)!.role === "explorer" ? FOUND : ANSWER) });
-    const s = await startWebServer({ secret: "test-secret", routes: [...conceptRoutes({ storeDir: c.w.storeDir, hostDir: c.w.host, configDir: c.w.config }), { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, ...staticFileRoutes()] });
+    const s = await startWebServer({ secret: "test-secret", routes: [...conceptRoutes({ storeDir: c.w.storeDir, hostDir: c.w.host, configDir: c.w.config }), { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, quietEvents] });
     const origin = `http://127.0.0.1:${s.port}`;
     try {
-      await withChrome(`${origin}/s21-concepts.html?secret=test-secret`, async (p) => {
+      await onPage(origin, "test-secret", "f/shop/concepts", async (p, at_) => {
         await p.until("document.querySelector('h1')");
-        await run(p, c, origin, async (at, ready = "document.querySelector('h1')") => { await p.run(`document.getElementById("view").replaceChildren(); location.hash = "#/start-again"; location.hash = ${JSON.stringify(`#${at}`)};`); await p.until(`location.hash === ${JSON.stringify(`#${at}`)} && (${ready}) && !document.querySelector('h1').textContent.includes('no such page')`); });
+        await run(p, c, at_, async (at, ready = "document.querySelector('h1')") => { await p.run(`document.getElementById("view").replaceChildren(); location.hash = "#/start-again"; location.hash = ${JSON.stringify(`#${at}`)};`); await p.until(`location.hash === ${JSON.stringify(`#${at}`)} && (${ready}) && !document.querySelector('h1').textContent.includes('no such page')`); });
       });
     } finally { await s.stop(); }
   });
 }
-const act = (p: Page, command: string, name: string, more: object = {}) => p.run(`const d = await fetch("/concepts/draft?name=${name}").then((r) => (r.ok ? r.json() : {})); const r = await fetch("/concepts/act", { method: "POST", headers: { "content-type": "application/json", "x-kiln-secret": sessionStorage.getItem("kiln_secret") }, body: JSON.stringify({ command: ${JSON.stringify(command)}, name: ${JSON.stringify(name)}, read: d.digest, ...${JSON.stringify(more)} }) }); if (!r.ok) throw new Error(JSON.stringify(await r.json())); return r.json();`);
+const act = (p: Page, command: string, name: string, more: object = {}) => p.run(`const d = await window.kiln.raw("/concepts/draft?name=${name}").then((r) => (r.ok ? r.json() : {})); const r = await window.kiln.raw("/concepts/act", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: ${JSON.stringify(command)}, name: ${JSON.stringify(name)}, read: d.digest, ...${JSON.stringify(more)} }) }); if (!r.ok) throw new Error(JSON.stringify(await r.json())); return r.json();`);
 
 test("every page of the screen can be read and used: light and dark, wide and narrow", { skip: none }, () => screen(async (p, c, _origin, open) => {
   await merged(c); await c.settled();
   await act(p, "start", "notes"); await act(p, "text", "notes", { options: { text: "# Notes\n\nKept, see [[capture]].\n\n## Principles\n\n- None is lost.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n**In one sentence:** Kept.\n" } });
-  await act(p, "share", "notes"); await p.run("const c = await fetch('/concepts/check?name=notes').then((r) => r.json()); window.digest = c.digest;");
+  await act(p, "share", "notes"); await p.run("const c = await window.kiln.raw('/concepts/check?name=notes').then((r) => r.json()); window.digest = c.digest;");
   await act(p, "start", "capture"); await act(p, "text", "capture", { options: { text: "# Capture\n\nA deleted note can be brought back for 60 days. ^i1\n\n## Principles\n\n- None is lost.\n\n**In one sentence:** Capture.\n" } }); await act(p, "say", "capture", { words: ["Nothing may be lost."] });
   const pages: [string, string?][] = [["/", "document.querySelector('.scene')"], ["/start"], ["/import"], ["/as-is"], ["/prd", "document.querySelector('table')"], ["/differences", "document.querySelector('.said')"], ["/c/capture", "document.querySelector('.trail')"], ["/c/capture/versions"], ["/feature/one", "document.querySelector('.trail')"], ["/c/capture/work", "document.querySelectorAll('.idea--suggested').length === 3"], ["/c/capture/picture/s3", "document.querySelector('#source')"], ["/c/capture/approve", "document.querySelector('.checks')"], ["/c/nowhere"], ["/c/notes/shared", "document.querySelector('.doc table')"], ["/c/notes", "document.querySelector('.doc table')"]];
   const found: string[] = [];

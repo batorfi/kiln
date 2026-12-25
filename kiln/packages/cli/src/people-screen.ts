@@ -8,6 +8,7 @@
 // machine — real rosters (`RosterEntry`) name only a person and their roles: every entry here shares the SAME
 // one workshop, so `factories`/`host` are shown once, for real, and repeated identically for every person —
 // never fabricated per-person state `rosterEntries()` does not carry.
+import { actorFor } from "#contracts/events/grammar.ts";
 import { hostname } from "node:os";
 import type { RosterEntry } from "#record/config/roster.ts";
 import { WorkshopStore } from "#server/feed-store.ts";
@@ -37,7 +38,7 @@ export function peopleScreenData(entries: RosterEntry[], hostDir: string, curren
   const factories = factoriesOf(hostDir);
   const host = hostname();
   const people = entries.map((e) => ({ name: e.person, factories, host, role: roleLabel(e) }));
-  const selected = entries.find((e) => e.person === currentPerson) ?? entries[0];
+  const selected = entries.find((e) => actorFor(e.person) === actorFor(currentPerson)) ?? entries[0];
   const detail = selected
     ? {
         name: selected.person,

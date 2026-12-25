@@ -10,7 +10,7 @@ import { startOwner } from "#durable/owner.ts";
 import type { Factory } from "#durable/factory.ts";
 import { loadOrCreateSecret } from "#server/session.ts";
 import { startWebServer, readJsonBody, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "#server/http.ts";
-import { makeReadModelConsumer, newReadModel, waitForCaughtUp, type ReadModel } from "#server/read-model.ts";
+import { fillFromRecord, historyOf, makeReadModelConsumer, newReadModel, waitForCaughtUp, type ReadModel } from "#server/read-model.ts";
 import { makeSseHub } from "#server/sse.ts";
 import { makeNeedsApi } from "#server/needs.ts";
 import { teamNeeds } from "./concept-team-view.ts";
@@ -37,10 +37,11 @@ import { makeRealBaselinePort } from "./baseline-port.ts";
 import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealBench, type RealBench } from "./bench-port.ts";
-import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
+import { conceptRoutes } from "./concept-routes.ts";
+import { doorForOwner } from "./front-door.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { rings } from "#durable/focus.ts";
-import { WEB_OPERATOR } from "./web-operator.ts";
+import { namesSomebody, NO_NAME, personHere } from "./web-operator.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { benchRoutes } from "./bench-routes.ts";
 import { pagesFor } from "./gate-links.ts";
@@ -65,40 +66,6 @@ import { modelsAndPolicyScreenData } from "./models-and-policy-screen.ts";
 import { peopleScreenData } from "./people-screen.ts";
 import { teamSpaceScreenData } from "./team-space-screen.ts";
 
-// `packages/web/public/index.html` — read once at startup (r19 T018/T026/T032: the one static page serving
-// all three in-scope screens as regions, never a second routing/build mechanism, WEB-1's own words).
-const INDEX_HTML_PATH = fileURLToPath(new URL("../../web/public/index.html", import.meta.url));
-
-// r58 (research.md R1/R2): the 20 screens r57 built, and r60's Concepts, plus their shared stylesheet and data fixtures.
-const PUBLIC_DIR = fileURLToPath(new URL("../../web/public/", import.meta.url));
-const STATIC_CONTENT_TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
-
-/** r58 (research.md R1): a fixed route per eligible file, read once — never a request-time path resolved
- * against the filesystem, so path traversal is closed as a class rather than checked for per request. Only
- * the top-level entries of `dirPath` are walked (confirmed flat: `public/` and `public/data/` are the only two
- * directories, research.md R2); `exclude` keeps a file (e.g. `index.html`) at its own existing route only. */
-function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: ReadonlySet<string> = new Set()): Route[] {
-  return readdirSync(dirPath, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && extname(entry.name) in STATIC_CONTENT_TYPES && !exclude.has(entry.name))
-    .map((entry) => {
-      const contents = readFileSync(join(dirPath, entry.name), "utf8");
-      const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html", "s19-feed.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
-      return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
-    });
-}
-
-/** r58 (research.md R3, data-model.md §2): `index.html` and `s1-workshop-overview.html` are two separately-
- * authored implementations of S1 — this is the one route whose handler is a redirect, never a file read, so
- * following it (from any of the 21 screens' own nav-rail "Factories" link) always lands on the one, real, live
- * Workshop overview `/` already serves. The file on disk is untouched; opened any other way it still renders
- * its own full, real mock content exactly as r57 left it. */
-export function staticFileRoutes(): Route[] {
-  const routes = [...staticRoutesForDir(PUBLIC_DIR, "/", new Set(["index.html"])), ...staticRoutesForDir(join(PUBLIC_DIR, "data"), "/data/")].filter((r) => r.path !== "/s1-workshop-overview.html");
-  routes.push({ path: "/s1-workshop-overview.html", handle: (_req, res) => { res.writeHead(302, { location: "/" }).end(); } });
-  return routes;
-}
-
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
 // `decidedBy` from this one, fixed, named actor, never from a value the request body supplies (FR-031).
@@ -109,7 +76,10 @@ export function staticFileRoutes(): Route[] {
  * the caller returns at once without reading `res` again. */
 async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unknown | undefined> {
   try {
-    return await readJsonBody(req);
+    const body = await readJsonBody(req);
+    if (!namesSomebody(body)) return body; // r61 (FR-008)
+    res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: NO_NAME }));
+    return undefined;
   } catch {
     res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request" }));
     return undefined;
@@ -123,16 +93,17 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
  * "one seam, not two"). `factoryId` is always THIS running process's own factory (`factory.factoryId`), never
  * a client-supplied value — `kiln owner` is single-factory per process, so there is no other factory a web
  * request against THIS front door could legitimately name. */
-async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch): Promise<{ status: number; body: unknown }> {
+async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch, by: string): Promise<{ status: number; body: unknown }> {
   const { configDir, factoryId } = factory, prepared = prepareFactorySettings(configDir, factoryId, patch);
   if (!prepared.ok) return { status: 400, body: { error: "refused", detail: prepared.detail } };
   writeFactoryFile(configDir, factoryId, prepared.file);
-  const result = await factory.configApply(WEB_OPERATOR);
+  const result = await factory.configApply(by);
   if ("refused" in result) return { status: 400, body: { error: "refused", detail: result.refused } };
   return { status: 200, body: { applied: result.applied } };
 }
 
 function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+  const me = (): string => personHere(hostDir, configDir); // looked at each time: the settings can be changed while this runs
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -141,16 +112,14 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
   const notifySet = new Set<string>();
   const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
   const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
-  const indexHtml = readFileSync(INDEX_HTML_PATH, "utf8");
   const routes: Route[] = [
-    { path: "/", handle: (_req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(indexHtml); } },
     { path: "/events", handle: (req, res) => sseHub.handle(req, res) },
     {
       path: "/feature",
-      handle: (req, res) => {
+      handle: async (req, res) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         const name = url.searchParams.get("name") ?? "";
-        const history = model.features.get(name);
+        const history = model.features.has(name) ? await historyOf(storeDir, name) : undefined;
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(history ? { found: true, ...history } : { found: false }));
       },
     },
@@ -197,7 +166,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           return;
         }
         const outcome = await factory.gates.submit(b.gateId, b.key, {
-          kind: b.kind as never, decidedBy: WEB_OPERATOR, briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
+          kind: b.kind as never, decidedBy: me(), briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
           ...(b.note !== undefined ? { note: b.note } : {}), ...(b.target !== undefined ? { target: b.target as never } : {}), ...(b.admit !== undefined ? { admit: b.admit as never } : {}),
         });
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
@@ -216,7 +185,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
           return;
         }
-        const outcome = await factory.requestEvidence(b.gateId, b.key, WEB_OPERATOR, b.model, b.workspace);
+        const outcome = await factory.requestEvidence(b.gateId, b.key, me(), b.model, b.workspace);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -252,7 +221,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature, specGateId and key are required" }));
           return;
         }
-        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, WEB_OPERATOR, b.mergeIncluded === true);
+        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, me(), b.mergeIncluded === true);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -267,7 +236,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature and key are required" }));
           return;
         }
-        const outcome = await factory.disarmDelegation(b.feature, b.key, WEB_OPERATOR);
+        const outcome = await factory.disarmDelegation(b.feature, b.key, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -283,7 +252,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit and a non-empty text are required" }));
           return;
         }
-        const outcome = await factory.steer(b.unit, b.text, WEB_OPERATOR);
+        const outcome = await factory.steer(b.unit, b.text, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -299,7 +268,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit, callId, tool and decision (allow|refuse) are required" }));
           return;
         }
-        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, WEB_OPERATOR);
+        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -315,7 +284,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "notifyOn is a list of gate keys" }));
           return;
         }
-        const outcome = await factory.setNotifyPrefs(WEB_OPERATOR, b.notifyOn as string[]);
+        const outcome = await factory.setNotifyPrefs(me(), b.notifyOn as string[]);
         notifySet.clear();
         for (const k of b.notifyOn as string[]) notifySet.add(k);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
@@ -367,7 +336,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const b = body as { command?: unknown; row?: string; page?: string; because?: string; id?: string };
         try {
           if (b.command !== "flag" && b.command !== "settle") return json(res, 400, { error: "this is nothing that can be done here" });
-          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, WEB_OPERATOR) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), WEB_OPERATOR);
+          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, me()) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), me());
           json(res, 200, r);
         } catch (e) { json(res, 422, { error: (e as Error).message }); }
       },
@@ -390,7 +359,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         if (b.pinned !== undefined) patch.pinned = b.pinned;
         // r31 (BROWN-3): territory is set through this SAME direct-row-edit endpoint, like short/deps/pinned above.
         if (b.territory !== undefined) patch.territory = b.territory;
-        const outcome = await factory.editRoadmapRow(b.rowId, patch, WEB_OPERATOR);
+        const outcome = await factory.editRoadmapRow(b.rowId, patch, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -422,7 +391,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId and question are required" }));
           return;
         }
-        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, WEB_OPERATOR, b.model, b.workspace);
+        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, me(), b.model, b.workspace);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
       },
     },
@@ -438,7 +407,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId, request, model, workspace and tier are required" }));
           return;
         }
-        const result = await factory.alternativeRoadmap(b.sessionId, b.request, WEB_OPERATOR, b.model, b.workspace, b.tier);
+        const result = await factory.alternativeRoadmap(b.sessionId, b.request, me(), b.model, b.workspace, b.tier);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
       },
     },
@@ -456,7 +425,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "draftId, proposalId, decision and key are required" }));
           return;
         }
-        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, WEB_OPERATOR);
+        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, me());
         if (b.decision === "accepted" && outcome.status !== "refused") await factory.produceRoadmapVersionAfterProposal(b.proposalId);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
@@ -493,7 +462,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       handle: (_req, res) => {
         const workshop = readWorkshopConfig(configDir);
         const entries = rosterEntries(workshop);
-        const data = peopleScreenData(entries, hostDir, WEB_OPERATOR);
+        const data = peopleScreenData(entries, hostDir, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
       },
     },
@@ -507,7 +476,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { profile?: unknown };
-        const result = await applyFactoryPatch(factory, { profile: b.profile });
+        const result = await applyFactoryPatch(factory, { profile: b.profile }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -518,7 +487,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { egress?: unknown };
-        const result = await applyFactoryPatch(factory, { egress: b.egress });
+        const result = await applyFactoryPatch(factory, { egress: b.egress }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -529,7 +498,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { budget?: unknown };
-        const result = await applyFactoryPatch(factory, { budget: b.budget });
+        const result = await applyFactoryPatch(factory, { budget: b.budget }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -543,12 +512,12 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { tierOverrides?: unknown };
-        const result = await applyFactoryPatch(factory, { tierOverrides: b.tierOverrides });
+        const result = await applyFactoryPatch(factory, { tierOverrides: b.tierOverrides }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own, ...staticFileRoutes()], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -563,7 +532,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
   let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
-  let secret = "", knowledge = "";
+  let secret = "", knowledge = "", front: Awaited<ReturnType<typeof doorForOwner>> | undefined;
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
     // somewhere to acquire a lease and open a conversation — additive, never required: a feature with no `role`
@@ -613,6 +582,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes, ...atFeed.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
+    await fillFromRecord(model, f.store); // r61: before the consumer, which only knows what it has not read yet
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
     // r24 (research.md R5): the automatic digest/learning trigger — registered right alongside the read-model
     // consumer above, the SAME `Factory["backbone"].register` extension point, no new walk-engine hook.
@@ -638,11 +608,13 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // web server never accepts a connection whose snapshot could reflect a still-backfilling read model.
     await waitForCaughtUp(owner.factory.backbone, "web-read-model");
     web = await startWebServer({ secret, routes });
+    owner.factory.serveAt({ port: web.port, secret }); // r61: for the front door, over the factory's own socket
+    front = await doorForOwner({ storeDir: f.store, hostDir, configDir: real.configDir, factoryId });
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
     // r19: startOwner can succeed and a LATER step (the secret, the static asset read, the web server itself)
     // can still throw — owner must be stopped too, or its channel socket/lease stays held for nothing.
-    await Promise.all([owner?.stop(), web?.stop()]);
+    await Promise.all([front?.door?.close(), owner?.stop(), web?.stop()]);
     bench?.close();
     real?.close();
     return 1;
@@ -655,19 +627,20 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([front?.door?.close(), owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
   console.log("listening");
-  console.log(`web: http://127.0.0.1:${web.port}/?secret=${secret}`);
+  for (const n of front.notes) console.error(`note: ${n}`);
+  console.log(`web: ${front.url}`);
   console.log(`knowledge base: ${knowledge}`); // a page that is approved here is written there
   try {
     await owner.ready;
   } catch (e) {
     console.error(`not ready: ${(e as Error).message}`);
     configWatch.stop();
-    await Promise.all([owner.stop(), web.stop(), atBench?.stop()]);
+    await Promise.all([front.door?.close(), owner.stop(), web.stop(), atBench?.stop()]);
     bench?.close();
     real?.close();
     return 1;

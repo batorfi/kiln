@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const html = readFileSync(fileURLToPath(new URL("../public/index.html", import.meta.url)), "utf8");
-const style = /<style>([\s\S]*?)<\/style>/.exec(html)![1];
-const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+const read = (name: string): string => readFileSync(fileURLToPath(new URL(`../public/${name}`, import.meta.url)), "utf8"); // r61: out of index.html, which holds no style and no script any more
+const style = read("now.css"), script = read("now.js");
 
 const LIGHT_COLOR_PROPS = [
   "--color-surface-page", "--color-surface-raised", "--color-surface-sunken", "--color-surface-rail",

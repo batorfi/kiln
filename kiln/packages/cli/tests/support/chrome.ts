@@ -7,7 +7,7 @@ import { join } from "node:path";
 export const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => existsSync(p));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
-export interface Page { requests: string[]; dialogs: string[]; errors: string[]; send(method: string, params?: object): Promise<Any>; run<T = Any>(code: string): Promise<T>; until(code: string): Promise<void>; key(name: string, modifiers?: number): Promise<void>; type(text: string): Promise<void>; look(width: number, dark: boolean): Promise<void> }
+export interface Page { /** The address of KILN that it was opened at. */ place?: string; requests: string[]; dialogs: string[]; errors: string[]; send(method: string, params?: object): Promise<Any>; run<T = Any>(code: string): Promise<T>; until(code: string): Promise<void>; key(name: string, modifiers?: number): Promise<void>; type(text: string): Promise<void>; look(width: number, dark: boolean): Promise<void> }
 const CODES: Record<string, [number, string?]> = { Tab: [9], Enter: [13, "\r"], Escape: [27], " ": [32, " "] };
 
 export async function withChrome(url: string, run: (p: Page) => Promise<void>): Promise<void> {

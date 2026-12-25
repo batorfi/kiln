@@ -26,12 +26,16 @@ const unixFiles = (pid: number): string => spawnSync("lsof", ["-nP", "-a", "-U",
 
 /** r19: the owner may now hold exactly one TCP listener — the web front door — and it must be loopback-only.
  * An empty answer is still fine (whatever moment this is sampled at); any non-empty line must be a LISTEN on
- * 127.0.0.1, never an established connection, never 0.0.0.0, never any other interface. */
+ * 127.0.0.1, never 0.0.0.0, never any other interface. r61: an owner that runs alone holds the front door too,
+ * and the door talks to the owner: a connection is allowed only where one end is a port this very process listens on. */
 function assertOnlyLoopbackListener(pid: number, label: string): void {
   const seen = networkFiles(pid);
   if (seen === "") return;
+  const own = new Set([...seen.matchAll(/TCP 127\.0\.0\.1:(\d+)\s*\(LISTEN\)/g)].map((m) => m[1]!));
   for (const line of seen.split("\n")) {
     if (line.trim() === "") continue;
+    const link = /TCP 127\.0\.0\.1:(\d+)->127\.0\.0\.1:(\d+)\s*\([A-Z_0-9]+\)$/.exec(line);
+    if (link && (own.has(link[1]!) || own.has(link[2]!))) continue;
     assert.match(line, /TCP 127\.0\.0\.1:\d+\s*\(LISTEN\)/, `${label}: a network socket that is not a loopback LISTEN: "${line}"`);
   }
 }

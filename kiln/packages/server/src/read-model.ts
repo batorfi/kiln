@@ -5,6 +5,8 @@
 import type { Backbone } from "#durable/record/backbone.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
 import type { Event } from "#contracts/events/types.ts";
+import { openReader } from "#durable/library/open.ts";
+import { fromReader, readRecord, readRun } from "#durable/record/read.ts";
 
 export interface GateEntry {
   gateId: string;
@@ -42,15 +44,25 @@ export interface Metric {
  * at all, which is different from, and not a violation of, "zero reads as zero"). */
 export const TRACKED_METRIC_TYPES = ["gate.opened", "gate.settled", "unit.queued", "unit.started", "unit.settled", "unit.failed", "unit.aborted"] as const;
 
+export interface OpenGate { gateId: string; gateKey: string; feature: string | null; since: number }
+export interface RunningStep { unit: string; label: string; feature?: string; awaitingApproval?: { callId: string; tool: string } }
+
 export interface ReadModel {
   /** data-model.md §2 — single-factory this row (no `workshop`/`host` package exists yet, Assumptions). */
   workshop: { factoryCount: 1; needsAttention: boolean };
+  /** r61 (research R5): the number of the last event in here. One that is delivered again is not counted again. */
+  lastSeq: number;
+  /** r61: every step of a feature, or its last one only. All of them are read from the record when somebody opens the feature. */
+  everyStep: boolean;
   factory: {
+    /** r61: every gate that waits, the oldest first. `liveGate` is the newest of them, for the page of before. */
+    openGates: OpenGate[];
+    running: RunningStep[];
     liveGate: { gateId: string; gateKey: string } | null;
     /** r21 (HITL-2, T031): `awaitingApproval` is set while this unit's own risky call is paused on a
      * person's decision (`tool-approval.requested`), cleared the moment it is decided — never a THIRD
      * running-step shape, just an optional overlay on the existing one. */
-    runningStep: { unit: string; label: string; awaitingApproval?: { callId: string; tool: string } } | null;
+    runningStep: RunningStep | null;
     /** Queued (`unit.queued`), not yet started — in the order queued; data-model.md §2's own "upNext". */
     upNext: { unit: string; label: string }[];
   };
@@ -59,11 +71,13 @@ export interface ReadModel {
   metrics: Map<string, Metric>;
 }
 
-export function newReadModel(): ReadModel {
+export function newReadModel(everyStep = false): ReadModel {
   const metrics = new Map<string, Metric>(TRACKED_METRIC_TYPES.map((t) => [t, { count: 0, lastAt: null }]));
   return {
     workshop: { factoryCount: 1, needsAttention: false },
-    factory: { liveGate: null, runningStep: null, upNext: [] },
+    lastSeq: 0,
+    everyStep,
+    factory: { openGates: [], running: [], liveGate: null, runningStep: null, upNext: [] },
     // (upNext is tracked purely from unit.queued/unit.started — no walk/flow lookahead this row)
     features: new Map(),
     metrics,
@@ -87,6 +101,8 @@ function featureNameOf(e: Event): string | undefined {
  * reason this isn't exported as a fully pure function returning a new model is that the cache is deliberately
  * mutated, never rebuilt whole on every event (cheap, since there is only ever one reader: this process). */
 export function fold(model: ReadModel, e: Event): void {
+  if (e.seq <= model.lastSeq) return;
+  if (e.seq > 0) model.lastSeq = e.seq;
   const metric = model.metrics.get(e.type); // present only for a TRACKED_METRIC_TYPES entry (pre-seeded at 0)
   if (metric) {
     metric.count += 1;
@@ -98,15 +114,13 @@ export function fold(model: ReadModel, e: Event): void {
   switch (e.type) {
     case "gate.opened": {
       const data = e.data as { gateKey: string };
-      model.factory.liveGate = { gateId: e.subject, gateKey: data.gateKey };
-      model.workshop.needsAttention = true;
+      gatesNow(model, [...model.factory.openGates.filter((g) => g.gateId !== e.subject), { gateId: e.subject, gateKey: data.gateKey, feature: feature ?? null, since: Date.parse(e.time) }]);
       if (feature) featureOf(model, feature).gates.push({ gateId: e.subject, gateKey: data.gateKey });
       break;
     }
     case "gate.settled": {
       const data = e.data as { move: string; decidedBy: string };
-      if (model.factory.liveGate?.gateId === e.subject) model.factory.liveGate = null;
-      model.workshop.needsAttention = false;
+      gatesNow(model, model.factory.openGates.filter((g) => g.gateId !== e.subject));
       if (feature) {
         const gate = featureOf(model, feature).gates.find((g) => g.gateId === e.subject);
         if (gate) {
@@ -125,9 +139,12 @@ export function fold(model: ReadModel, e: Event): void {
     case "unit.started": {
       const data = e.data as { unit: number; label: string };
       const unit = String(data.unit);
-      model.factory.runningStep = { unit, label: data.label };
+      runningNow(model, [...model.factory.running.filter((r) => r.unit !== unit), { unit, label: data.label, ...(feature ? { feature } : {}) }]);
       model.factory.upNext = model.factory.upNext.filter((u) => u.unit !== unit);
-      if (feature) featureOf(model, feature).steps.push({ unit, label: data.label, status: "running" });
+      if (feature) {
+        const f = featureOf(model, feature), step: StepEntry = { unit, label: data.label, status: "running" };
+        f.steps = [...(model.everyStep ? f.steps.filter((s) => s.unit !== unit) : []), step]; // a step that is started again after a stop is the same step
+      }
       break;
     }
     case "unit.settled":
@@ -135,7 +152,8 @@ export function fold(model: ReadModel, e: Event): void {
     case "unit.aborted": {
       const data = e.data as { unit: number; label: string };
       const unit = String(data.unit);
-      if (model.factory.runningStep?.unit === unit) model.factory.runningStep = null;
+      runningNow(model, model.factory.running.filter((r) => r.unit !== unit));
+      model.factory.upNext = model.factory.upNext.filter((u) => u.unit !== unit); // stopped before it began
       if (feature) {
         const step = featureOf(model, feature).steps.find((s) => s.unit === unit);
         if (step && e.type === "unit.failed") Object.assign(step, { reason: (data as { reason?: string }).reason, failedAt: Date.parse(e.time) });
@@ -145,19 +163,42 @@ export function fold(model: ReadModel, e: Event): void {
     }
     case "tool-approval.requested": {
       const data = e.data as { unit: number; tool: string; callId: string };
-      const unit = String(data.unit);
-      if (model.factory.runningStep?.unit === unit) model.factory.runningStep.awaitingApproval = { callId: data.callId, tool: data.tool };
+      const step = model.factory.running.find((r) => r.unit === String(data.unit));
+      if (step) step.awaitingApproval = { callId: data.callId, tool: data.tool };
       break;
     }
     case "tool-approval.decided": {
       const data = e.data as { unit: number };
-      const unit = String(data.unit);
-      if (model.factory.runningStep?.unit === unit) delete model.factory.runningStep.awaitingApproval;
+      const step = model.factory.running.find((r) => r.unit === String(data.unit));
+      if (step) delete step.awaitingApproval;
       break;
     }
     default:
       break;
   }
+}
+
+function gatesNow(model: ReadModel, open: OpenGate[]): void {
+  const last = open.at(-1);
+  model.factory.openGates = open;
+  model.factory.liveGate = last ? { gateId: last.gateId, gateKey: last.gateKey } : null;
+  model.workshop.needsAttention = open.length > 0;
+}
+function runningNow(model: ReadModel, running: RunningStep[]): void {
+  model.factory.running = running;
+  model.factory.runningStep = running.at(-1) ?? null;
+}
+
+/** r61 (research R5): the whole record, once, before the consumer adds what is newer. The consumer remembers how far it read, so after a restart it alone would begin in the middle, with every count and every feature gone. */
+export async function fillFromRecord(model: ReadModel, storeDir: string): Promise<void> {
+  const reader = await openReader(storeDir);
+  try { for await (const e of readRecord(fromReader(reader))) fold(model, e); } finally { await reader.close(); }
+}
+/** One feature with all its gates and steps, from the record. */
+export async function historyOf(storeDir: string, feature: string): Promise<FeatureHistory | undefined> {
+  const reader = await openReader(storeDir), model = newReadModel(true);
+  try { for await (const e of readRun(fromReader(reader), feature)) fold(model, e); } finally { await reader.close(); }
+  return model.features.get(feature);
 }
 
 /** The new consumer itself (research R1/R4) — registered the same way `factory-log.ts`'s own consumer
@@ -169,8 +210,9 @@ export function makeReadModelConsumer(model: ReadModel, onBatch?: (batch: readon
     version: 1,
     mode: "effect",
     async deliver(batch) {
-      for (const e of batch) fold(model, e);
-      onBatch?.(batch);
+      const fresh = batch.filter((e) => e.seq > model.lastSeq);
+      for (const e of fresh) fold(model, e);
+      if (fresh.length > 0) onBatch?.(fresh);
     },
   };
 }
@@ -180,6 +222,7 @@ export function makeReadModelConsumer(model: ReadModel, onBatch?: (batch: readon
 export function workshopStatusOf(model: ReadModel): unknown {
   return {
     workshop: model.workshop,
+    lastSeq: model.lastSeq,
     factory: model.factory,
     features: [...model.features.values()],
     metrics: Object.fromEntries(model.metrics),

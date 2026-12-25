@@ -1,6 +1,7 @@
 // `packages/server/src/http.ts` (r19 T006/T010): a bare `node:http` server — loopback only, no routing
 // framework (WEB-1's own words), no new dependency (research R2). Every route passes through `session.ts`'s
 // `checkRequest` first; a failing check short-circuits before any route handler ever runs.
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { checkRequest, type SessionCheckRequest } from "./session.ts";
 
@@ -55,6 +56,33 @@ export interface WebServerOptions {
   /** 0 = an ephemeral port chosen by the OS (the default — matches the per-launch, per-store nature of this
    * server; no fixed port is reserved for it). */
   port?: number;
+  /** r61: this is the front door that browsers use, and not a factory behind it. */
+  door?: {
+    /** Answers everything that has no route of its own. */
+    other: Route["handle"];
+    /** Which addresses a browser may read without the header: pages and their files. For the rest a cookie is not enough, because a browser sends it to every port of this machine. */
+    byCookie(pathname: string): boolean;
+    /** What somebody reads who has no right to be here. */
+    refusal: string;
+  };
+}
+
+/** What the cookie of a front door holds. It opens pages, which hold nothing of anybody, and the secret cannot be found from it. */
+const pageKey = (secret: string): string => createHash("sha256").update(`kiln page ${secret}`).digest("hex");
+const same = (a: string, b: string): boolean => { const [x, y] = [a, b].map((v) => createHash("sha256").update(v).digest()); return timingSafeEqual(x!, y!); };
+/** At a front door host and origin fit to the port too: another program of this machine is another place. */
+function mayEnter(req: IncomingMessage, secret: string, port: number, door: NonNullable<WebServerOptions["door"]>): boolean {
+  const hosts = ["127.0.0.1", "localhost", "[::1]"].map((h) => `${h}:${port}`), { host, origin } = req.headers, reading = req.method === "GET";
+  if (host === undefined || !hosts.includes(host) || (origin !== undefined && origin !== `http://${host}`)) return false;
+  const header = req.headers[SECRET_HEADER];
+  if (header !== undefined) return typeof header === "string" && same(header, secret);
+  let url: URL;
+  try { url = new URL(req.url ?? "/", "http://127.0.0.1"); } catch { return false; }
+  if (!reading || !door.byCookie(url.pathname)) return false;
+  const asked = url.searchParams.get("secret");
+  if (asked !== null) return same(asked, secret);
+  const cookie = new RegExp(`(?:^|;\\s*)kiln_${port}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.cookie ?? "");
+  return cookie !== null && same(cookie[1]!, pageKey(secret));
 }
 
 export interface WebServer {
@@ -83,10 +111,20 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
   const routes = new Map<string, Route["handle"]>();
   for (const r of opts.routes ?? []) routes.set(routeKey(r.method ?? "GET", r.path), r.handle);
 
+  let port = 0;
   const server: Server = createServer((req, res) => {
+    // r61: an address or a cookie that cannot be read is somebody's request too, and comes before any check. It must not end this process.
+    const refused = (): void => { if (res.headersSent) { res.destroy(); return; } res.writeHead(403, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" }).end(opts.door?.refusal ?? "refused"); };
     void (async () => {
       const method = (req.method ?? "GET").toUpperCase();
       const stateChanging = method !== "GET";
+      if (opts.door) {
+        if (!mayEnter(req, opts.secret, port, opts.door)) { refused(); return; }
+        const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1");
+        if (opts.door.byCookie(pathname)) res.setHeader("set-cookie", `kiln_${port}=${pageKey(opts.secret)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`); // an address that was kept opens again (FR-005)
+        try { await (routes.get(routeKey(method, pathname)) ?? opts.door.other)(req, res); } catch { if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: "KILN could not do this" })); else res.destroy(); }
+        return;
+      }
       const { secret, fromHeader } = extractSecret(req);
       const sessionReq: SessionCheckRequest = { host: req.headers.host, origin: req.headers.origin, secret, secretFromHeader: fromHeader };
       if (!checkRequest(sessionReq, opts.secret, undefined, stateChanging).ok) {
@@ -112,7 +150,7 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
       } catch {
         if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" }).end("internal error");
       }
-    })();
+    })().catch(refused);
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -120,13 +158,13 @@ export async function startWebServer(opts: WebServerOptions): Promise<WebServer>
     server.listen(opts.port ?? 0, LOOPBACK_HOST, () => resolve());
   });
   const address = server.address();
-  const port = typeof address === "object" && address ? address.port : 0;
+  port = typeof address === "object" && address ? address.port : 0;
 
   return {
     port,
     addRoute(route) {
       routes.set(routeKey(route.method ?? "GET", route.path), route.handle);
     },
-    stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    stop: () => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }), // r61: a page that listens would hold the end up for ever
   };
 }

@@ -3,15 +3,7 @@
 /** `own.link(name, label)`: what a link to another page becomes: an element, or the text alone where there is no such page. */
 window.kilnScreen = function (own) {
   var view = document.getElementById("view"), status = document.getElementById("status"), saidAt = 0;
-  // ── the front door ──
-  var KEY = "kiln_secret", asked = new URLSearchParams(location.search).get("secret");
-  var secret = asked || "";
-  try { if (asked) sessionStorage.setItem(KEY, asked); else secret = sessionStorage.getItem(KEY) || ""; } catch (e) { /* no storage: it is known until the page is left */ }
-  if (asked) history.replaceState(null, "", location.pathname + location.hash); // it does not stay in the address
-  function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? "KILN refused this. Open KILN again from the address that `kiln owner` printed." : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
-  function away() { var e = new Error("KILN cannot be reached. Is `kiln owner` still running?"); e.status = 0; throw e; }
-  function get(path, q) { var u = new URLSearchParams(q || {}).toString(); return fetch(path + (u ? "?" + u : ""), { headers: secret ? { "X-Kiln-Secret": secret } : {}, cache: "no-store" }).then(told, away); }
-  function post(path, body) { return fetch(path, { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify(body) }).then(told, away); }
+  var secret = window.kiln.secret, get = window.kiln.get, post = window.kiln.post;
 
   // ── elements ──
   function h(tag, props) {
@@ -92,8 +84,6 @@ window.kilnScreen = function (own) {
     var n = notice("danger", "Not done: " + e.message, [e.body && e.body.findings ? h("ul", { cls: "links" }, e.body.findings.filter(function (f) { return f.stops; }).map(function (f) { return h("li", {}, f.text); })) : null, h("div", { cls: "row" }, button("Close", "quiet", function () { n.remove(); }))]);
     n.id = "trouble"; view.prepend(n); n.scrollIntoView({ block: "nearest" });
   }
-  function needs() { get("/needs").then(function (items) { var n = items.filter(function (i) { return i.section === "waiting-on-you" && !i.held; }).length, b = document.getElementById("frame-needs-badge"); b.hidden = n === 0; b.textContent = String(n); b.setAttribute("aria-label", n + " waiting"); }, function () { /* the badge stays away */ });
-    get("/feed", { only: "count" }).then(function (r) { var b = document.getElementById("frame-feed-badge"); b.hidden = r.waiting === 0; b.textContent = String(r.waiting); b.setAttribute("aria-label", r.waiting + " waiting"); }, function () { /* the badge stays away */ }); }
   /** The few marks a page uses inside a line: bold, code, and a link to another page. Everything else stays the text it is. */
   function inline(text) {
     var out = [], re = /\[\[([^\]|#\n]+)(?:#[^\]|\n]+)?(?:\\?\|([^\]\n]*))?\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, at = 0, m;
@@ -139,5 +129,5 @@ window.kilnScreen = function (own) {
   /** What was typed and not saved stays in this tab, and nowhere else. */
   var kept = { read: function (k) { try { return JSON.parse(sessionStorage.getItem("kiln_text:" + k)); } catch (e) { return null; } }, write: function (k, v) { try { if (v) sessionStorage.setItem("kiln_text:" + k, JSON.stringify(v)); else sessionStorage.removeItem("kiln_text:" + k); } catch (e) { /* no room, or no storage: it is on the screen */ } } };
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, run: run, trouble: trouble, needs: needs, MOCK: MOCK, text: text, standing: standing, header: header, sure: sure, kept: kept };
+  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, run: run, trouble: trouble, MOCK: MOCK, text: text, standing: standing, header: header, sure: sure, kept: kept };
 };

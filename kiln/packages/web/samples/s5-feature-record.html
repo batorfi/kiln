@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — billing — Invoice retries — Feature record</title>
+<link rel="stylesheet" href="../public/shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="#">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="#">Concepts</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="#">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="#">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S5 Feature record — R1 Page header · R2 Totals · R3 Gates · R4 What left the machine · R5 Steps -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb" id="s5-breadcrumb"></p>
+      <h1 id="s5-headline"></h1>
+      <p class="page-header__subtext" id="s5-subtext"></p>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
+      <button class="button button--primary" type="button" data-feed>Feed KILN</button>
+      <div style="display:flex; gap: var(--space-2); align-items:center">
+        <span id="s5-status"></span>
+        <span class="chip" id="s5-run-chip"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="totals-row" id="s5-totals"></div>
+
+  <div class="columns">
+    <section class="card" aria-label="Gates">
+      <p class="section-label">Gates</p>
+      <div id="s5-gates"></div>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap: var(--space-4)">
+      <section class="card" aria-label="What left the machine">
+        <p class="section-label">What left the machine</p>
+        <ul class="timeline timeline--inline" style="margin:0" id="s5-left-machine"></ul>
+        <p class="note-ok" id="s5-secrets-note"></p>
+        <p id="s5-blocked-note"></p>
+      </section>
+
+      <section class="card" aria-label="Steps">
+        <p class="section-label">Steps</p>
+        <div class="stack-list" id="s5-steps"></div>
+        <p class="note-ok" id="s5-judge-note"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script src="data/s5-feature-record.js"></script>
+<script>
+(function () {
+  var data = window.KILN_FIXTURES["s5-feature-record"];
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  document.getElementById("s5-breadcrumb").innerHTML = '<a href="s20-records.html">Record</a> &rsaquo; ' + escapeHtml(data.factoryName);
+  document.getElementById("s5-headline").textContent = data.headline;
+  document.getElementById("s5-subtext").textContent = data.subtext;
+  document.getElementById("s5-status").outerHTML = statusPill(data.status.kind, data.status.glyph, data.status.word);
+  document.getElementById("s5-run-chip").textContent = data.runChip;
+
+  document.getElementById("s5-totals").innerHTML = data.totals.map(function (t) {
+    return '<div class="card"><p class="big-stat__value">' + escapeHtml(t.value) + '</p><p class="big-stat__label">' + escapeHtml(t.label) + '</p></div>';
+  }).join("");
+
+  document.getElementById("s5-gates").innerHTML = data.gates.map(function (g, i) {
+    return '<div class="record-gate"' + (i === data.gates.length - 1 ? ' style="margin-bottom:0"' : '') + '>' +
+      '<div class="record-gate__top"><h3>' + escapeHtml(g.name) + '</h3><span class="record-gate__decider">' + escapeHtml(g.decider) + '</span></div>' +
+      statusPill(g.statusKind, g.statusGlyph, g.statusWord) +
+      '<p class="record-gate__detail">' + escapeHtml(g.detail) + '</p></div>';
+  }).join("");
+
+  document.getElementById("s5-left-machine").innerHTML = data.leftMachine.map(function (l) {
+    return '<li><strong>' + escapeHtml(l.time) + '</strong><span>' + escapeHtml(l.detail) + '</span></li>';
+  }).join("");
+  document.getElementById("s5-secrets-note").textContent = data.secretsNote;
+  document.getElementById("s5-blocked-note").textContent = data.blockedNote;
+
+  document.getElementById("s5-steps").innerHTML = data.steps.map(function (s) {
+    return '<div><h4>' + escapeHtml(s.name) + '</h4><p>' + escapeHtml(s.detail) + '</p></div>';
+  }).join("");
+  document.getElementById("s5-judge-note").textContent = data.judgeNote;
+})();
+</script>
+</body>
+</html>

@@ -22,7 +22,7 @@ import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
 import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
-import { MAX_LINE, SPACE_OPS, encode, parseRequest, type ChannelReply } from "./protocol.ts";
+import { MAX_LINE, SPACE_OPS, encode, parseRequest, type ChannelReply, type WebDoor } from "./protocol.ts";
 
 export interface ChannelHandlers {
   ready(): boolean;
@@ -90,6 +90,7 @@ export interface ChannelHandlers {
   space?: SpacePort;
   conceptRecord(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
   configApply(by: string, dir?: string): Promise<ApplyResult | ApplyRefusal>;
+  webDoor?(): WebDoor | null;
 }
 
 export async function startChannel(socketPath: string, handlers: ChannelHandlers): Promise<Channel> {
@@ -160,6 +161,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
+          case "web.door": return send({ id: req.id, ok: true, result: handlers.webDoor?.() ?? null });
           case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by, req.dir) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
           case "bench.compare": return send({ id: req.id, ok: true, result: typeof req.feature === "string" && handlers.bench.compare ? await handlers.bench.compare(req.feature) : { refused: "invalid-move", detail: "this factory cannot compare a feature with the concept" } });

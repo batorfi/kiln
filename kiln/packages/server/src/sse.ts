@@ -86,7 +86,7 @@ export function makeSseHub(model: ReadModel, storeDir: string, notifyWorthy?: (g
           // no Last-Event-ID, or one the record never reached (stale/corrupted client state) — the SAME
           // full-snapshot fallback either way, never an error, never a guess (contracts/web-live-push.md)
           res.write(`event: snapshot\ndata: ${JSON.stringify(serializeModel(model))}\n\n`);
-          state.lastSeq = next - 1;
+          state.lastSeq = model.lastSeq; // r61: what the snapshot knows, not where the record ends: what lies between still comes, and must not be taken for sent
         }
       } finally {
         await reader.close();

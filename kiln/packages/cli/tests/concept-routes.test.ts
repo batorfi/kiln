@@ -158,6 +158,7 @@ test("from an idea to its requirement, row and feature, and back; the PRD with w
   assert.equal((await x.get("/concepts/page?name=sync&version=1")).body.version, 1);
   assert.equal((await x.act("defer", "", { words: ["SYNC-2"], options: { reason: "later" } })).status, 200);
   assert.equal((await x.get("/concepts/prd")).body.requirements[1].state, "deferred");
+  assert.equal((await x.act("decline", "")).status, 200, "r61: the page can say that no set is wanted");
 }));
 
 test("everything a page holds is shown, what is no idea too; what changed is told by words, and in a source by lines", () => {

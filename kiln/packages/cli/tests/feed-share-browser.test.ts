@@ -5,7 +5,8 @@ import { mkdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 
 import { join } from "node:path";
 import { benchScreen, twoBenches } from "./support/bench-shops.ts";
 import { SECRET } from "./support/bench-web.ts";
-import { AUDIT, CHROME, withChrome } from "./support/chrome.ts";
+import { AUDIT, CHROME } from "./support/chrome.ts";
+import { onPage } from "./support/door.ts";
 
 const BAD = `<img src=x onerror="document.title='owned'">`, KEY = ["AKIA", "Z7Q2M4X9", "K1T8W3PD"].join("");
 test("a folder turned on and off, and an item shared, with a secret, without the team, and as the other member sees it", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => twoBenches(async ({ ann, ben, remote }) => {
@@ -13,7 +14,7 @@ test("a folder turned on and off, and an item shared, with a secret, without the
   const dir = join(realpathSync(ann.s.w.root), "for-kiln"); mkdirSync(dir); writeFileSync(join(dir, "before.txt"), "x");
   await benchScreen(ann, async (x) => {
     await x.did("team look");
-    await withChrome(`${x.origin}/s19-feed.html?secret=${SECRET}`, async (p) => {
+    await onPage(x.origin, SECRET, "feed", async (p) => {
       const has = (t: string) => `document.querySelector('main') && document.querySelector('main').textContent.includes(${JSON.stringify(t)})`, press = (name: string) => p.run(`const b = [...document.querySelectorAll("main button")].find((e) => e.textContent.trim() === ${JSON.stringify(name)}); if (!b) throw new Error("no button " + ${JSON.stringify(name)} + ": " + document.querySelector("main").textContent.slice(0, 600)); b.click();`);
       const found: string[] = [], check = async (at: string): Promise<void> => { assert.equal(await p.run("return document.querySelectorAll('main img').length;"), 0, at); for (const [width, dark] of [[1280, false], [1280, true], [390, false], [390, true]] as const) { await p.look(width, dark); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `${at} ${width} ${dark ? "dark" : "light"}: ${f}`)); } };
       const open = async (at: string, ready: string): Promise<void> => { await p.run(`document.getElementById("view").replaceChildren(); if (location.hash === ${JSON.stringify(`#${at}`)}) location.reload(); else location.hash = ${JSON.stringify(`#${at}`)};`).catch(() => {}); await p.until(has(ready)); };
@@ -29,7 +30,7 @@ test("a folder turned on and off, and an item shared, with a secret, without the
       await open(`/item/${later}/share`, "This is what leaves"); renameSync(remote, `${remote}-away`); await press("Share it, signed by you"); await p.until(has("Signed and ready.")); await check("later"); renameSync(`${remote}-away`, remote);
       assert.doesNotMatch(await p.run("return document.title;"), /^owned/); assert.deepEqual(p.errors.filter((e) => !/favicon|status of 422/.test(e)), []); assert.deepEqual([...new Set(found)], []);
     });
-    await withChrome(`${x.origin}/s17-bench.html?secret=${SECRET}#/shared/${theirs}`, async (p) => {
+    await onPage(x.origin, SECRET, `f/shop/bench#/shared/${theirs}`, async (p) => {
       await p.until("document.querySelector('main')?.textContent.includes('Feed it to my KILN')"); const found: string[] = []; for (const [w, dark] of [[1280, false], [390, true]] as const) { await p.look(w, dark); found.push(...await p.run<string[]>(AUDIT)); } assert.deepEqual(found, []); assert.equal(await p.run("return document.querySelectorAll('main img').length;"), 0);
       await p.run("[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Feed it to my KILN').click();"); await p.until("document.body.textContent.includes('It is in your Feed.')"); assert.equal((await x.get("/feed")).items[0].origin.page, "Shared by ben"); assert.deepEqual(p.errors.filter((e) => !/favicon/.test(e)), []);
     });

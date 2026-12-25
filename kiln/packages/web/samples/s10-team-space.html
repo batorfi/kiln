@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Team space</title>
+<link rel="stylesheet" href="../public/shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="#">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="#">Concepts</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html" aria-current="page">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="#">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="#">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S10 Team space — R1 Page header · R2 Workshops · R3 Team roadmap · R4 Claims · R5 Requests · R6 Published · R7 Team rules -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Team space</p>
+      <h1>The kiln team — three workshops, one codebase</h1>
+      <p class="page-header__subtext">Each person keeps their own workshop and gates.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap: var(--space-2)">
+      <button class="button button--primary" type="button" data-feed>Feed KILN</button>
+      <div style="display:flex; gap: var(--space-2)" id="s10-header-pills"></div>
+    </div>
+  </div>
+
+  <div class="workshop-row" id="s10-workshops"></div>
+
+  <div class="columns">
+    <section class="card" aria-label="Team roadmap">
+      <p class="section-label">Team roadmap</p>
+      <div id="s10-team-roadmap"></div>
+
+      <div class="proposal-box">
+        <p class="proposal-box__title" id="s10-proposal-title">Proposed change: add &ldquo;Export to CSV&rdquo; — signed by Anna, Bence</p>
+        <p id="s10-proposal-note">1 of 2 needed &middot; your signature makes the quorum</p>
+        <div class="proposal-box__actions">
+          <button class="button button--secondary" type="button">Comment</button>
+          <button class="button button--primary" type="button">Sign the change</button>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" aria-label="Requests">
+        <p class="section-label">Requests</p>
+        <p style="margin:0" id="s10-requests-note">Anna asks your opinion on the retry settings design. Your answer is her evidence — never a decision for her.</p>
+      </section>
+
+      <section class="card" aria-label="Published" style="margin-top: var(--space-4)">
+        <p class="section-label">Published</p>
+        <div id="s10-published"></div>
+      </section>
+
+      <section class="card" aria-label="Team rules" style="margin-top: var(--space-4)">
+        <p class="section-label">Team rules</p>
+        <p style="margin:0" id="s10-team-rules-note">Merge needs one other approval &middot; policy floor: local-only for secrets &middot; protected paths include the constitution, charter and design system — changes by pull request, approved by their named owners.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" aria-label="Claims" style="margin-top: var(--space-6)">
+    <p class="section-label">Claims</p>
+    <div id="s10-claims"></div>
+  </section>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script>
+(function () {
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
+
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
+
+  function renderTeamSpace(data) {
+    document.getElementById("s10-header-pills").innerHTML = data.headerPills.map(function (p) {
+      return statusPill(p.kind, p.glyph, p.word);
+    }).join("");
+
+    document.getElementById("s10-workshops").innerHTML = data.workshops.map(function (w) {
+      return '<div class="card workshop-card"><h3>' + escapeHtml(w.name) + '</h3><p>' + escapeHtml(w.factories) + '</p>' +
+        '<p class="muted">' + escapeHtml(w.host) + '</p></div>';
+    }).join("");
+
+    document.getElementById("s10-team-roadmap").innerHTML = data.teamRoadmap.map(function (r, i) {
+      var style = i === data.teamRoadmap.length - 1 ? ' style="margin-bottom:0"' : '';
+      return '<div class="roadmap-item"' + style + '><div><p class="roadmap-item__title">' + escapeHtml(r.title) + '</p>' +
+        '<p class="roadmap-item__tag">' + escapeHtml(r.tag) + '</p></div>' + statusPill(r.kind, r.glyph, r.word) + '</div>';
+    }).join("");
+
+    // r39: a real workshop has no outstanding proposal most of the time — honestly hidden, never a
+    // fabricated standing example, unlike the static mock this replaces.
+    var proposalBox = document.querySelector(".proposal-box");
+    if (data.proposal) {
+      if (proposalBox) proposalBox.style.display = "";
+      document.getElementById("s10-proposal-title").textContent = data.proposal.title;
+      document.getElementById("s10-proposal-note").textContent = data.proposal.note;
+    } else if (proposalBox) {
+      proposalBox.style.display = "none";
+    }
+
+    var requestsNoteEl = document.getElementById("s10-requests-note");
+    requestsNoteEl.textContent = data.requestsNote || "No open request asks for your opinion right now.";
+
+    document.getElementById("s10-published").innerHTML = data.published.length > 0
+      ? data.published.map(function (p, i) {
+          var style = i === 0 ? "margin:0" : "margin:var(--space-2) 0 0";
+          return '<p style="' + style + '">' + escapeHtml(p) + '</p>';
+        }).join("")
+      : '<p style="margin:0" class="muted">Nothing published yet.</p>';
+
+    document.getElementById("s10-team-rules-note").textContent = data.teamRulesNote;
+
+    document.getElementById("s10-claims").innerHTML = data.claims.length > 0
+      ? data.claims.map(function (c) {
+          return '<div class="claim-row"><span class="claim-row__path">' + escapeHtml(c.path) + '</span>' +
+            '<span class="claim-row__owner">' + escapeHtml(c.owner) + '</span>' + statusPill(c.kind, c.glyph, c.word) + '</div>';
+        }).join("")
+      : '<p class="muted">No active claims.</p>';
+  }
+
+  fetch(withSecret("/team-space")).then(function (r) { return r.json(); }).then(renderTeamSpace);
+})();
+</script>
+</body>
+</html>

@@ -24,8 +24,6 @@
 .answer { font-size: 1.08rem; line-height: 1.6; max-width: 66ch; white-space: pre-line; overflow-wrap: anywhere; }
 .cite { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); } .cite p { margin: 0; }
 .cite--out { color: var(--color-text-muted); }
-.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
-@media (max-width: 1100px) { .halves { grid-template-columns: minmax(0, 1fr); } }
 .steps { list-style: none; margin: var(--space-3) 0; padding: 0; } .steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-1) 0; }
 .field textarea { min-height: 72px; } .field textarea.long { min-height: 260px; } .field textarea.md { font: .84rem/1.6 var(--font-mono); min-height: 380px; }
 .field small { display: block; color: var(--color-text-muted); margin-top: var(--space-1); } .field legend { margin-bottom: var(--space-2); }

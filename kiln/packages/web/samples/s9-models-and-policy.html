@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN — Models &amp; policy</title>
+<link rel="stylesheet" href="../public/shared.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="nav-rail" aria-label="KILN">
+  <div>
+    <div class="nav-rail__brand">
+      <span class="nav-rail__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V11a8 8 0 0 1 16 0v9" stroke="#2DD4BF"/><path d="M8 20v-7a4 4 0 0 1 8 0v7" stroke="#2DD4BF"/></svg>
+      </span>
+      <span class="nav-rail__wordmark">KILN</span>
+    </div>
+    <p class="nav-rail__context">Workshop · this machine</p>
+  </div>
+
+  <ul class="nav-rail__list">
+    <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge">3</span></a></li>
+    <li><a class="nav-rail__item" href="#">Feed <span class="nav-rail__badge" id="frame-feed-badge">4</span></a></li>
+    <li><a class="nav-rail__item" href="s1-workshop-overview.html">Factories</a></li>
+    <li><a class="nav-rail__item" href="#">Concepts</a></li>
+    <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
+    <li><a class="nav-rail__item" href="s20-records.html">Record</a></li>
+    <li><a class="nav-rail__item" href="#">Knowledge</a></li>
+    <li><a class="nav-rail__item" href="#">Bench</a></li>
+    <li><a class="nav-rail__item" href="s16-insights.html">Insights</a></li>
+    <li><a class="nav-rail__item" href="s9-models-and-policy.html" aria-current="page">Models &amp; policy</a></li>
+  </ul>
+
+  <p class="nav-rail__section-label">Factories</p>
+  <ul class="nav-rail__list" id="frame-factories-list">
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=orders-api"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#2DD4BF"></span><span class="nav-rail__factory-name">orders-api</span></span><span class="nav-rail__factory-state">working</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=billing"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#F2B24A"></span><span class="nav-rail__factory-name">billing</span></span><span class="nav-rail__factory-state">waiting</span></a></li>
+    <li><a class="nav-rail__factory" href="s4-factory-live.html?f=mobile"><span class="nav-rail__factory-row"><span class="nav-rail__dot" style="background:#8FB0F5"></span><span class="nav-rail__factory-name">mobile</span></span><span class="nav-rail__factory-state">new</span></a></li>
+  </ul>
+
+  <div class="nav-rail__spacer"></div>
+  <div class="nav-rail__host">
+    <strong>This machine</strong>
+    memory <span id="frame-host-memory">41 of 64 GB</span> in use
+    <div class="nav-rail__meter"><div class="nav-rail__meter-fill" id="frame-host-meter" style="width:64%"></div></div>
+  </div>
+</nav>
+
+<!-- S9 Models & policy — R1 Page header · R2 Where things run · R3 Roles and models · R4 Budgets and spend · R5 Model catalog and checks · R6 Changes -->
+<main class="content">
+  <div class="page-header">
+    <div>
+      <p class="breadcrumb">Models &amp; policy</p>
+      <h1>Where your models run, and what may leave</h1>
+      <p class="page-header__subtext">Set per factory. Enforced — not advice.</p>
+    </div>
+    <button class="button button--primary" type="button" data-feed>Feed KILN</button>
+  </div>
+
+  <div class="columns" style="grid-template-columns: 1fr 1fr">
+    <section class="card" aria-label="Where things run">
+      <p class="section-label">Where things run</p>
+      <div id="s9-where-things-run"></div>
+      <p class="danger-text" id="s9-blocked-count">Requests blocked so far: 3</p>
+    </section>
+
+    <section class="card" aria-label="Roles and models">
+      <p class="section-label">Roles and models</p>
+      <div id="s9-roles"></div>
+      <div class="policy-note">
+        <span id="s9-policy-pill"></span>
+        <p id="s9-policy-text">Judges are pinned to the strongest model.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="columns" style="grid-template-columns: 1fr 1fr; margin-top: var(--space-6)">
+    <section class="card" aria-label="Budgets and spend">
+      <p class="section-label">Budgets and spend</p>
+      <div id="s9-budgets"></div>
+    </section>
+
+    <section class="card" aria-label="Model catalog and checks">
+      <p class="section-label">Model catalog and checks</p>
+      <div id="s9-catalog"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="Changes" style="margin-top: var(--space-6)">
+    <p class="section-label">Changes</p>
+    <div id="s9-changes"></div>
+  </section>
+</main>
+
+</div>
+
+<script src="data/shared.js"></script>
+<script>
+(function () {
+  renderFrame(window.KILN_FIXTURES["_frame"]);
+
+  var qs = new URLSearchParams(location.search);
+  var secret = qs.get("secret") || "";
+
+  function withSecret(path) {
+    var u = new URL(path, location.origin);
+    if (secret) u.searchParams.set("secret", secret);
+    return u.toString();
+  }
+
+  function renderModelsAndPolicy(data) {
+    document.getElementById("s9-where-things-run").innerHTML = data.whereThingsRun.map(function (r) {
+      return '<div class="run-item"><h3>' + escapeHtml(r.name) + '</h3><p>' + escapeHtml(r.detail) + '</p></div>';
+    }).join("");
+    document.getElementById("s9-blocked-count").textContent = "Requests blocked so far: " + data.blockedCount;
+
+    document.getElementById("s9-roles").innerHTML = data.roles.map(function (r) {
+      return '<div class="role-row"><h3>' + escapeHtml(r.name) + '</h3><span class="role-row__meta">' + escapeHtml(r.meta) + '</span></div>';
+    }).join("");
+    // r33: `policyNote` is honestly absent (null) until a real judge-served-model-mismatch has ever been
+    // raised here — never a fabricated standing note, unlike the static mock this replaces.
+    var noteEl = document.querySelector(".policy-note");
+    if (data.policyNote) {
+      if (noteEl) noteEl.style.display = "";
+      document.getElementById("s9-policy-pill").innerHTML = statusPill(data.policyNote.pill.kind, data.policyNote.pill.glyph, data.policyNote.pill.word);
+      document.getElementById("s9-policy-text").textContent = data.policyNote.text;
+    } else if (noteEl) {
+      noteEl.style.display = "none";
+    }
+
+    document.getElementById("s9-budgets").innerHTML = data.budgets.map(function (b) {
+      return '<div class="budget-row"><div class="budget-row__top"><h3>' + escapeHtml(b.name) + '</h3><span>' + escapeHtml(b.spent) + '</span></div>' +
+        '<div class="budget-bar"><div class="budget-bar__fill" style="width:' + b.percent + '%"></div></div></div>';
+    }).join("");
+
+    document.getElementById("s9-catalog").innerHTML = data.catalog.map(function (c) {
+      return '<div class="catalog-row"><div><h3>' + escapeHtml(c.name) + '</h3><p>' + escapeHtml(c.detail) + '</p></div>' +
+        statusPill(c.kind, c.glyph, c.word) + '</div>';
+    }).join("");
+
+    document.getElementById("s9-changes").innerHTML = data.changes.map(function (c) {
+      return '<div class="change-row"><span class="change-row__time">' + escapeHtml(c.time) + '</span>' +
+        '<div><h3>' + escapeHtml(c.title) + '</h3><p>' + escapeHtml(c.detail) + '</p></div></div>';
+    }).join("") + (data.changes.some(function (c) { return c.title === "Watched folder of the Feed"; }) ? '<p class="side-note">Which folder it is stands only in your Feed.</p>' : "");
+  }
+
+  fetch(withSecret("/models-and-policy")).then(function (r) { return r.json(); }).then(renderModelsAndPolicy);
+})();
+</script>
+</body>
+</html>

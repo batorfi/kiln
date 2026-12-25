@@ -1,0 +1,28 @@
+// r61 T008 (FR-003): what every page shows around itself: the factories as they are, how much waits, and the memory of this machine. Measured, or said to be unknown. One stream tells each page when something changed.
+import { totalmem } from "node:os";
+import type { IncomingMessage, ServerResponse } from "../http.ts";
+import type { FactoryNow } from "./factories.ts";
+import { menu, type MenuEntry } from "./pages.ts";
+
+export interface Frame { /** One factory without a workshop around it, or all of them. */ alone: boolean; factories: FactoryNow[]; usual: string | null; /** What waits in all factories that run. */ waits: number; /** Null: no factory runs that could say it. */ fed: number | null; memory: { used: number; total: number } | null; menu: MenuEntry[] }
+/** In whole gigabytes, so that the frame does not change with every breath of the machine. Null: this system does not say it. */
+export function memoryNow(): Frame["memory"] {
+  try { const total = totalmem(), free = process.availableMemory(), gb = (n: number): number => Math.round(n / 1024 ** 3); return total > 0 && free > 0 && free <= total ? { used: gb(total - free), total: gb(total) } : null; } catch { return null; }
+}
+export class Frames {
+  private readonly open = new Set<ServerResponse>();
+  private last = "";
+  private waiting: NodeJS.Timeout | null = null;
+  private readonly make: () => Omit<Frame, "menu" | "memory" | "waits">;
+  private readonly memory: () => Frame["memory"];
+  constructor(make: () => Omit<Frame, "menu" | "memory" | "waits">, memory = memoryNow) { this.make = make; this.memory = memory; }
+  now(): Frame { const f = this.make(); return { ...f, waits: f.factories.reduce((n, x) => n + (x.waits ?? x.gates.length), 0), memory: this.memory(), menu: menu() }; }
+  /** Many changes at once are one message, and none that says nothing new. */
+  changed(): void { this.waiting ??= setTimeout(() => { this.waiting = null; const text = JSON.stringify(this.now()); if (text === this.last) return; this.last = text; for (const r of this.open) r.write(`data: ${text}\n\n`); }, 50).unref(); }
+  follow(req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    this.open.add(res); res.on("close", () => this.open.delete(res)); req.resume();
+    res.write(`data: ${JSON.stringify(this.now())}\n\n`);
+  }
+  close(): void { if (this.waiting) clearTimeout(this.waiting); for (const r of this.open) r.end(); this.open.clear(); }
+}

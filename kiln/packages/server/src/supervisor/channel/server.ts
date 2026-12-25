@@ -16,6 +16,7 @@ export interface SupervisorHandlers {
   listFactories(): unknown[];
   crossFactoryNeeds(order?: string): Promise<unknown[]>;
   listOverlaps(): unknown[];
+  ownerUp(factory: string, store: string): Promise<{ address: string } | null>;
   requestLease(factoryId: string, model: string, pin?: boolean): Promise<{ loaded: boolean; shared: boolean }>;
   releaseLease(factoryId: string, model: string): Promise<{ unloaded: boolean }>;
   probe(model: string): Promise<unknown>;
@@ -45,6 +46,10 @@ export async function startSupervisorChannel(socketPath: string, handlers: Super
           case "workshop.retire": handlers.retireFactory(req.factoryId); return send({ id: req.id, ok: true, result: { status: "retired" } });
           case "workshop.registry.list": return send({ id: req.id, ok: true, result: handlers.listFactories() });
           case "workshop.needs": return send({ id: req.id, ok: true, result: await handlers.crossFactoryNeeds(req.order) });
+          case "workshop.owner-up": {
+            if (typeof req.factory !== "string" || typeof req.store !== "string") return send({ id: req.id, ok: false, error: "bad-request: a factory and its store are needed" });
+            return send({ id: req.id, ok: true, result: await handlers.ownerUp(req.factory, req.store) });
+          }
           case "workshop.overlaps.list": return send({ id: req.id, ok: true, result: handlers.listOverlaps() });
           case "host.lease.request": return send({ id: req.id, ok: true, result: await handlers.requestLease(req.factoryId, req.model, req.pin) });
           case "host.lease.release": return send({ id: req.id, ok: true, result: await handlers.releaseLease(req.factoryId, req.model) });

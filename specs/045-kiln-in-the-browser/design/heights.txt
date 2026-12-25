@@ -1,0 +1,22 @@
+1-overview 1030
+1b-states 1030
+2-needs-you 1095
+2b-gate 1616
+2c-roadmap-gate 1120
+2d-live 1162
+2e-records 1030
+3-roadmap 1030
+3b-compare 1030
+4-health 1030
+4b-policy 1030
+4c-agents 1030
+5-team 1119
+5b-sign 1030
+5c-join 1104
+5d-people 1030
+6-setup 911
+6b-foundations 1105
+6c-scan 1030
+6d-explore 1030
+6e-ask 1030
+7-narrow 1300 1690

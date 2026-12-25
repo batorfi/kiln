@@ -24,6 +24,7 @@
   --color-action-subtle: #DCEEEA;
   --color-action-on-rail: #2DD4BF;
   --color-action-on-rail-tint: #173633;
+  --color-status-wait-on-rail: #F2B24A; --color-status-info-on-rail: #8FB0F5; --color-status-danger-on-rail: #F59E92; /* the dots of the factories: the rail is dark in both looks */
   --color-focus-ring: #0F766E;
   --color-status-wait-fg: #8A4B04;
   --color-status-wait-bg: #FBEBCB;
@@ -507,3 +508,21 @@ table.list-table tbody tr:hover { background: var(--color-surface-sunken); }
 .feed-dialog__row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0 0 var(--space-3); }
 .feed-dialog__trouble { color: var(--color-status-danger-fg); margin: 0 0 var(--space-3); } .feed-dialog__trouble:empty { display: none; }
 .feed-dialog :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* r61: the frame that frame.js builds */
+.nav-rail__dot--ok { background: var(--color-action-on-rail); } .nav-rail__dot--wait { background: var(--color-status-wait-on-rail); } .nav-rail__dot--info { background: var(--color-status-info-on-rail); } .nav-rail__dot--off { background: var(--color-text-muted-on-rail); } .nav-rail__dot--bad { background: var(--color-status-danger-on-rail); }
+.nav-rail__factory[aria-current="true"] { background: var(--color-surface-rail-raised); }
+body[data-away] main button { opacity: .55; cursor: not-allowed; }
+/* the menu and the machine stay in view on a long page */
+@media (min-width: 720px) { .app > .nav-rail { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; } }
+/* compact: the rail becomes a top bar */
+@media (max-width: 719px) { .app { grid-template-columns: minmax(0, 1fr); } .content { padding: var(--space-5) var(--space-4); } .nav-rail__section-label, .nav-rail__spacer, .nav-rail__host, .nav-rail__list--factories { display: none; } .page-header { flex-wrap: wrap; } }
+@media (max-width: 719px) {
+  .app { grid-template-rows: auto 1fr; }
+  .nav-rail { padding: var(--space-3) var(--space-4); gap: var(--space-2); min-width: 0; }
+  .nav-rail__context { display: none; }
+  .nav-rail__list { flex-direction: row; overflow-x: auto; }
+  .nav-rail__item { white-space: nowrap; }
+  .actions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+}
+.after { margin-top: var(--space-4); }

@@ -4,12 +4,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+import { actorFor } from "#contracts/events/grammar.ts";
+
+/** Whoever uses a workshop first is its person, when its settings name nobody. */
+const ME = actorFor(userInfo().username);
 
 /** A SIGKILL'd `kiln owner` never runs SQLite's own clean-close, so its `factory.sqlite-wal` file can still be
  * unlinking on the OS side for a few ms after `owner.exited` resolves — rarely, but enough to lose the race
@@ -64,10 +68,16 @@ async function stateVersionOf(store: string, gate: string): Promise<string> {
   }
 }
 
+/** The address that a person opens (r61: the front door). */
 function webUrlOf(owner: KilnOwner): { port: number; secret: string } {
   const m = /web: http:\/\/127\.0\.0\.1:(\d+)\/\?secret=([0-9a-f]+)/.exec(owner.stdout());
   if (!m) throw new Error(`no web front door URL found in stdout:\n${owner.stdout()}`);
   return { port: Number(m[1]), secret: m[2] };
+}
+/** The factory's own server behind it, which these tests are about. The front door learns it the same way. */
+async function insideOf(store: string): Promise<{ port: number; secret: string }> {
+  const c = await connect(channelSocketPath(store));
+  try { const d = await c.webDoor(); assert.ok(d); return { port: d.port, secret: d.secret }; } finally { c.close(); }
 }
 
 function rawGet(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
@@ -112,7 +122,8 @@ test("the real web front door: session refused identically for no/wrong/mismatch
   const badHost = await rawGet(port, `/?secret=${secret}`, { host: "evil.example" });
   assert.equal(badHost.status, 403);
 
-  const ok = await rawGet(port, `/?secret=${secret}`);
+  const { factoryId } = await connect(channelSocketPath(store)).then(async (c) => { try { return (await c.webDoor())!; } finally { c.close(); } });
+  const ok = await rawGet(port, `/f/${factoryId}/?secret=${secret}`);
   assert.equal(ok.status, 200);
   assert.match(ok.body, /KILN/);
 
@@ -132,7 +143,7 @@ test("a real gate opening, moved through the unchanged kiln gate CLI, reaches th
   const owner = startKilnOwner(store);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   // connect to the live push BEFORE the real move, over a raw request (fetch can't do SSE streaming reads as cleanly)
   const frames: unknown[] = [];
@@ -200,7 +211,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   const owner1 = startKilnOwner(store);
   t.after(async () => { owner1.kill("SIGKILL"); await owner1.exited; });
   await owner1.ready;
-  const first = webUrlOf(owner1);
+  const first = await insideOf(store);
 
   const openResult = json(await kiln(["gate", "open", "--store", store, "--key", "k1", "--gate", "gate:f1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief]));
   assert.equal(openResult.status, "opened");
@@ -214,7 +225,7 @@ test("a full owner restart (same store) keeps the same secret and lets a reconne
   const owner2 = startKilnOwner(store);
   t.after(async () => { owner2.kill("SIGKILL"); await owner2.exited; });
   await owner2.ready;
-  const second = webUrlOf(owner2);
+  const second = await insideOf(store);
   assert.equal(second.secret, first.secret, "the SAME store must reuse the SAME secret across a restart (Clarifications)");
 
   // reconnect naming the seq already seen before the restart — everything since must still replay, never lost
@@ -261,7 +272,7 @@ test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move co
   const owner = startKilnOwner(store);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:demo:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief, "--by", "factory"]));
   assert.equal(opened.status, "opened");
@@ -277,12 +288,14 @@ test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move co
   const cookieOnly = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m-cookie", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { cookie: `kiln_secret=${secret}` });
   assert.equal(cookieOnly.status, 403);
 
-  // a decidedBy the body supplies is ignored: the session derives it, never the client (FR-031)
-  const withForgedDecider = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
-  assert.equal(withForgedDecider.status, 200);
-  const outcome = JSON.parse(withForgedDecider.body);
+  // r61 (FR-008): a name in the request is refused; the person is the one whose workshop it is
+  const forged = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  assert.equal(forged.status, 400); assert.match(forged.body, /cannot name the person/);
+  const moved = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  assert.equal(moved.status, 200);
+  const outcome = JSON.parse(moved.body);
   assert.equal(outcome.status, "committed");
-  assert.equal(outcome.record.move.decidedBy, "human@web", "the forged decidedBy in the body never reaches the record");
+  assert.equal(outcome.record.move.decidedBy, ME, "and no act is recorded as human@web any more");
 
   const settled = await rawGet(port, `/gate?id=gate:demo:gate0:1&secret=${secret}`);
   assert.equal(settled.body, "null", "a settled gate has no brief left to show");
@@ -298,7 +311,7 @@ test("r20 US3: GET /needs and `kiln needs`/`kiln status` agree — waiting-on-yo
   const owner = startKilnOwner(store);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:f1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", brief, "--by", "factory"]));
   assert.equal(opened.status, "opened");
@@ -343,7 +356,7 @@ test("r20 US6 (T049, a dedicated security pass): POST /gate/evidence refuses a c
   const owner = startKilnOwner(store);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:demo:6-review:1", "--gate-key", "6-review", "--flow", "v2", "--brief", brief, "--by", "factory"]));
   assert.equal(opened.status, "opened");
@@ -368,7 +381,7 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   const owner = startKilnOwner(store);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   // the SAME CSRF rule every other state-changing route gets, structurally (http.ts derives `stateChanging`
   // from the HTTP method alone, never a per-route list) — proven directly for each of this row's own routes,
@@ -398,16 +411,17 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   const briefText = await kiln(["gate", "brief", "--store", store, "--gate", "gate:sec:3-spec:1"]);
   const sv = /^state-version: (.+)$/m.exec(briefText.stdout)?.[1];
   assert.ok(sv, briefText.stdout);
-  const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", "human@web", "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
+  const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", ME, "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
   assert.equal(approved.status, "committed", JSON.stringify(approved));
 
-  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  assert.equal((await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm0", by: "human@attacker" }, { "x-kiln-secret": secret })).status, 400);
+  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1" }, { "x-kiln-secret": secret });
   assert.equal(armed.status, 200);
   const armedOut = JSON.parse(armed.body);
   assert.equal(armedOut.status, "applied");
-  assert.equal(armedOut.armedBy, "human@web", "the SESSION-derived actor armed it, never the attacker-supplied body field");
+  assert.equal(armedOut.armedBy, ME);
 
-  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1" }, { "x-kiln-secret": secret });
   assert.equal(disarmed.status, 200);
   assert.equal(JSON.parse(disarmed.body).status, "applied");
 });
@@ -420,7 +434,7 @@ test("r22: the real roadmap routes work through the live web front door (brief, 
   const owner = startKilnOwner(store, {}, 20_000, config);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const briefBefore = await rawGet(port, `/roadmap/brief?secret=${secret}`);
   assert.equal(briefBefore.status, 200);
@@ -457,15 +471,15 @@ test("r35: the evidence of the features that wait, and a correction, through the
   const owner = startKilnOwner(store, {}, 20_000, config, ["--host-dir", join(dir, "host")]);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner), known = async () => { const r = await rawGet(port, `/roadmap/evidence?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); };
+  const { port, secret } = await insideOf(store), known = async () => { const r = await rawGet(port, `/roadmap/evidence?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); };
   await rawPost(port, "/roadmap/row", { rowId: "r1", short: "Fast exports" }, { "x-kiln-secret": secret });
   const first = await known();
   assert.deepEqual([first.features.map((x: { rowId: string; readiness: { word: string } }) => [x.rowId, x.readiness.word]), first.learned.since, first.corrections], [[["r1", "unknown"]], null, []]);
   const act = async (body: object, headers: Record<string, string> = { "x-kiln-secret": secret }) => rawPost(port, "/roadmap/act", body, headers);
-  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x", by: "human@somebody-else" });
+  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x" });
   assert.equal(none.status, 422); assert.match(JSON.parse(none.body).error, /there is no page/);
-  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute.", by: "human@somebody-else" }); assert.equal(marked.status, 200, marked.body);
-  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.doesNotMatch(c.by, /somebody-else/, "who it was comes from the session");
+  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute." }); assert.equal(marked.status, 200, marked.body);
+  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.equal(c.by, ME.replace(/^human@/, ""), "who it was comes from the workshop"); assert.equal((await act({ command: "flag", row: "r1", page: "factory/limits", because: "x", by: "human@somebody-else" })).status, 400);
   assert.equal((await act({ command: "settle", id: c.id, because: "" })).status, 422); assert.equal((await act({ command: "settle", id: c.id, because: "The limit was raised." })).status, 200); assert.deepEqual((await known()).corrections, []);
   assert.equal((await act({ command: "settle", id: "rc-0", because: "x" })).status, 422); assert.equal((await act({ command: "allow" })).status, 400);
   assert.equal((await act({ command: "settle", id: "rc-0", because: "x" }, { cookie: `kiln-secret=${secret}` })).status, 403);
@@ -483,7 +497,7 @@ test("r33 US6 T042: GET /models-and-policy matches the S9 fixture's own field sh
   const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const res = await rawGet(port, `/models-and-policy?secret=${secret}`);
   assert.equal(res.status, 200);
@@ -537,7 +551,7 @@ test("r33 US6 T043: POST /factory/profile refuses local-only while egress/tierOv
   const owner = startKilnOwner(store, {}, 20_000, config, ["--factory-id", "billing", "--host-dir", hostDir]);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = webUrlOf(owner);
+  const { port, secret } = await insideOf(store);
 
   const refused = await rawPost(port, "/factory/profile", { profile: "local-only" }, { "x-kiln-secret": secret });
   assert.equal(refused.status, 400);

@@ -7,7 +7,7 @@ import type { Factory } from "#durable/factory.ts";
 import { startWebServer } from "#server/http.ts";
 import { benchRoutes } from "../../src/bench-routes.ts";
 import { feedRoutes } from "../../src/feed-routes.ts";
-import { staticFileRoutes } from "../../src/gate-commands.ts";
+import { quietEvents } from "./door.ts";
 import { knowledgeRoutes } from "../../src/knowledge-routes.ts";
 import { SECRET } from "./bench-web.ts";
 import { runGit } from "../../../bench/tests/support/spike.ts";
@@ -51,7 +51,7 @@ export async function twoBenches(go: (t: Two) => Promise<void>): Promise<void> {
 export async function benchScreen(b: Bench, go: (x: { origin: string; get(path: string): Promise<Any>; did(command: string, fields?: object): Promise<Any>; act(command: string, fields?: object): Promise<{ status: number; body: Any }> }) => Promise<void>): Promise<void> {
   const had = { ...process.env }, w = b.s.w; process.env.HOME = join(w.root, "home"); for (const k of ["AUTHOR", "COMMITTER"]) { process.env[`GIT_${k}_NAME`] = b.s.name; process.env[`GIT_${k}_EMAIL`] = `${b.s.name}@test`; }
   const deps = { f: b.f, storeDir: w.storeDir, hostDir: w.host, configDir: w.config, repoPath: w.repo, vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") } }, bench = benchRoutes(deps);
-  const s = await startWebServer({ secret: SECRET, routes: [...bench.routes, ...feedRoutes(deps).routes, ...knowledgeRoutes(deps).routes, { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, ...staticFileRoutes()] }), origin = `http://127.0.0.1:${s.port}`, headers = { "x-kiln-secret": SECRET, "content-type": "application/json" };
+  const s = await startWebServer({ secret: SECRET, routes: [...bench.routes, ...feedRoutes(deps).routes, ...knowledgeRoutes(deps).routes, { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, quietEvents] }), origin = `http://127.0.0.1:${s.port}`, headers = { "x-kiln-secret": SECRET, "content-type": "application/json" };
   const act = async (command: string, fields: object = {}) => { const r = await fetch(`${origin}/bench/act`, { method: "POST", headers, body: JSON.stringify({ command, ...fields }) }); return { status: r.status, body: await r.json() as Any }; };
   try { await go({ origin, act, get: async (path) => (await fetch(origin + path, { headers })).json(), did: async (c, f) => { const r = await act(c, f); assert.equal(r.status, 200, `${c}: ${JSON.stringify(r.body)}`); return r.body.done; } }); } finally { await bench.stop(); await s.stop(); for (const k of ["HOME", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]) if (had[k] === undefined) delete process.env[k]; else process.env[k] = had[k]; }
 }
