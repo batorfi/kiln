@@ -63,6 +63,17 @@ export function ask<T>(to: Behind, path: string, waitMs = 5000): Promise<T | nul
     r.on("timeout", () => r.destroy()); r.on("error", () => resolve(null)); r.end();
   });
 }
+/** An act that the front door asks of a factory itself. Status 0: it does not answer. */
+export function tell(to: Behind, path: string, body: object, waitMs = 60_000): Promise<{ status: number; body: Record<string, unknown> }> {
+  return new Promise((resolve) => {
+    const text = JSON.stringify(body), none = (): void => resolve({ status: 0, body: { error: "this factory does not answer" } });
+    const r = request({ host: LOOPBACK_HOST, port: to.port, method: "POST", path, headers: { [SECRET_HEADER]: to.secret, "content-type": "application/json", "content-length": Buffer.byteLength(text) }, agent: false, timeout: waitMs }, (a) => {
+      let said = ""; a.setEncoding("utf8"); a.on("data", (c: string) => { said += c; }); a.on("error", none);
+      a.on("end", () => { try { resolve({ status: a.statusCode ?? 0, body: JSON.parse(said) as Record<string, unknown> }); } catch { none(); } });
+    });
+    r.on("timeout", () => r.destroy()); r.on("error", none); r.end(text);
+  });
+}
 /** Follows what a factory does. `ended` is called once, also when it never began. */
 export function follow(to: Behind, on: { snapshot(s: unknown): void; event(e: Event): void; ended(): void }): { stop(): void } {
   let over = false;

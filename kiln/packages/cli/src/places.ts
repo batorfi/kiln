@@ -2,8 +2,6 @@
 export type Place =
   /** `at`: the page. `asks`: the path it uses, and `act`: the act there, where it has one. */
   | { at: string; asks: string; act?: string }
-  /** Not yet: it comes with this part of r61. */
-  | { part: 6 }
   | { none: "starts KILN" | "for scripts" | "repairs the record" };
 
 const bench = (act: string): Place => ({ at: "/f/x/bench", asks: "/bench/act", act }), shownAtBench = (asks: string): Place => ({ at: "/f/x/bench", asks });
@@ -26,7 +24,7 @@ export const PLACES: Record<string, Place> = {
   "factory set-profile": { at: "/policy", asks: "/policy/act", act: "change" }, "check config": { at: "/policy", asks: "/policy/act", act: "use" }, "check model": { at: "/policy", asks: "/policy/act", act: "try" }, "concept setup": { at: "/policy", asks: "/policy/act", act: "concepts" },
   "team init": team("found"), "team join": team("join"), "team trust": team("trust"), "team subscribe": team("fetch"), "team publish": team("publish"), "team members": team("propose"), "team rules": team("propose"), "team roadmap": team("sign"), "team adopt": team("adopt"), "team claim": team("claim"), "team request": team("ask"), "team knowledge": team("publish-page"),
   "team hand-over": { at: "/f/x/gate", asks: "/gate/act", act: "to-colleague" }, "roster show": { at: "/people", asks: "/people" }, "roster grant": { at: "/people", asks: "/people/act", act: "give" }, "roster revoke": { at: "/people", asks: "/people/act", act: "take" },
-  ...each({ part: 6 }, "init", "doctor"), "brief draft": concept("write-up"), "brief show": seenInConcepts("/concepts/page"), "brief approve": concept("approve"),
+  init: { at: "/setup", asks: "/setup/act", act: "factory" }, doctor: { at: "/setup", asks: "/setup/act", act: "measure" }, "brief draft": concept("write-up"), "brief show": seenInConcepts("/concepts/page"), "brief approve": concept("approve"),
   ...each(founded("draft"), "constitution draft", "charter draft", "design-system draft", "decision propose"), ...each(founded("approve"), "constitution approve", "charter approve", "design-system approve"), "decision decide": founded("decide"), "decision approve-list": founded("choices"), ...each({ at: "/f/x/foundations", asks: "/foundations" }, "decision list", "decision show"), "skeleton init": founded("skeleton"), "skeleton verify": founded("check"),
   "scan start": { at: "/f/x/code", asks: "/scan/act", act: "start" }, "scan correct": { at: "/f/x/code", asks: "/scan/act", act: "correct" }, ...each({ at: "/f/x/code", asks: "/scan" }, "scan status", "scan report", "scan profile"),
   "explore open": explore("open"), "explore scan": explore("scan"), "explore ask": explore("ask"), "explore trace": explore("trace"), "explore tests": explore("tests"), "explore correct": explore("correct"), "explore keep": explore("keep"), "explore forget": explore("forget"), "explore model": explore("model"), "explore remove": explore("remove"),

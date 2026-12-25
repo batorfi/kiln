@@ -65,10 +65,10 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
   const lead = (req: IncomingMessage, res: ServerResponse, to: string): void => { res.writeHead(302, { location: to + new URL(req.url ?? "/", "http://127.0.0.1").search, "cache-control": "no-store" }).end(); };
   const inFactory = (id: string, page: string): string => `/f/${encodeURIComponent(id)}/${page}`;
   const page = (res: ServerResponse, p: PageAt): void => {
-    const file = p.file && o.files.get(p.file);
+    const file = o.files.get(p.file);
     here();
     if (file) return html(res, 200, file.body);
-    html(res, 200, saying(p.name, [`This page is not built yet. It comes with part ${p.part} of the work on the browser.`, ...(p.until ? [`${p.until}.`] : [])]));
+    html(res, 500, saying(p.name, ["A file of KILN is missing, so this page cannot be shown."]));
   };
   const nothing = (res: ServerResponse, api: boolean, what: string): void => (api ? say(res, 404, what) : html(res, 404, saying("There is no such page", [`${what[0]!.toUpperCase()}${what.slice(1)}.`])));
 
@@ -113,7 +113,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
     if (Object.hasOwn(OLD, pathname)) {
       const to = OLD[pathname]!, id = to.ofFactory ? factories.usual(last) : null;
       if (!to.ofFactory) return lead(req, res, to.page);
-      return id === null ? html(res, 200, saying("No factory yet", ["This page belongs to a factory, and there is none in this workshop. In the terminal: kiln init."])) : lead(req, res, inFactory(id, to.page));
+      return id === null ? html(res, 200, saying("No factory yet", ["This page belongs to a factory, and there is none in this workshop. Setup makes the first one: open the page /setup."])) : lead(req, res, inFactory(id, to.page));
     }
     const file = pathname.endsWith(".html") ? undefined : o.files.get(pathname.slice(1));
     if (file) { res.writeHead(200, { "content-type": file.type, "x-content-type-options": "nosniff", "cache-control": "no-cache" }).end(file.body); return; }

@@ -162,7 +162,7 @@ test("init founds a team space; join registers a pending member; admit (self-quo
       // `writeWorkshopConfig` real commit site `server/setup/registry.ts` itself uses.
       const { writeWorkshopConfig } = await import("#record/config/read.ts");
       writeWorkshopConfig(a.configDir, { name: "a", owner: "human@zsolt", roles: ["Decider", "Operator", "Curator", "Observer", "Auditor"], keyId: "k1", publicKey: "pk", privateKeyPath: "/pk" });
-      const grant = await kiln(["roster", "grant", "human@mira", "--role", "Decider", "--by", "human@zsolt", "--config-dir", a.configDir]);
+      const grant = await kiln(["roster", "grant", "human@mira", "--role", "Decider", "--by", "human@zsolt", "--config-dir", a.configDir, "--host-dir", a.hostDir]);
       assert.equal(grant.code, 0, grant.stdout + grant.stderr);
 
       const opened = await kiln(["gate", "open", "--store", factoryStore, "--key", "o1", "--gate", "gate:feat1:gate0:1", "--gate-key", "gate0", "--flow", "v2", "--brief", DEMO_BRIEF, "--by", "factory"], a.env);

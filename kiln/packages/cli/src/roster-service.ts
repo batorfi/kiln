@@ -21,7 +21,7 @@ export class RosterService {
   private readonly d: RosterDeps;
   private turn: Promise<unknown> = Promise.resolve();
   constructor(d: RosterDeps) { this.d = d; }
-  private entries(): RosterEntry[] { const w = readWorkshopConfig(this.d.configDir); if (!w) throw new Fault(404, "this workshop has no settings yet. In the terminal: kiln init"); return rosterEntries(w); }
+  private entries(): RosterEntry[] { const w = readWorkshopConfig(this.d.configDir); if (!w) throw new Fault(404, "this workshop has no settings yet. The page Setup makes them"); return rosterEntries(w); }
   private trust(): { trust: Trust; member: string } | null { try { const c = readTeamConfig(this.d.configDir), at = join(this.d.hostDir, "team-space"), trust = c && existsSync(at) ? readTrust(at) : undefined; return trust ? { trust, member: String(c!.memberId) } : null; } catch { return null; } }
 
   async page(): Promise<object> {
@@ -45,7 +45,7 @@ export class RosterService {
   routes(): Route[] {
     return [look("/people", () => this.page()), act("/people/act", async (a) => {
       const mine = this.turn.then(() => this.act(a)); this.turn = mine.catch(() => {});
-      try { return await mine; } catch (e) { if (!(e instanceof RosterNo)) throw e; throw e.code === "no-right" ? new Fault(403, "only a Decider gives roles in this workshop") : e.code === "last" ? new Fault(422, "this is the only Decider. Give the role to someone else first") : new Fault(404, "this workshop has no settings yet. In the terminal: kiln init"); }
+      try { return await mine; } catch (e) { if (!(e instanceof RosterNo)) throw e; throw e.code === "no-right" ? new Fault(403, "only a Decider gives roles in this workshop") : e.code === "last" ? new Fault(422, "this is the only Decider. Give the role to someone else first") : new Fault(404, "this workshop has no settings yet. The page Setup makes them"); }
     })];
   }
 }

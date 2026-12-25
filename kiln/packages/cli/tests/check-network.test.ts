@@ -36,7 +36,7 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   // r43 adds packages/explore/src/tests.ts and packages/cli/src/explore-commands.ts, to 25.
   // r35 adds the spike's command.ts and worktree.ts and workshop/src/spike-guard.ts; explore/src/tests.ts starts nothing itself any more: 28.
   // r61 part 5 takes packages/cli/src/team-space-screen.ts away again: its page asks the team space through team/src/git.ts.
-  assert.match(r.stdout, /note: allowlist: 29 entries/);
+  assert.match(r.stdout, /note: allowlist: 32 entries/);
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {

@@ -233,6 +233,9 @@ export async function ownerCommand(args: string[]): Promise<number> {
   if ("error" in f) return usage(f.error);
   const wrong = need(f, ["store"]) ?? unknown(f, ["store", "config-dir", "host-dir", "factory-id", "vault-path"]);
   if (wrong) return usage(wrong);
+  // r61 T058: setup has started this one and keeps a line to it. When that breaks, whoever setup was is gone
+  let alone = (): void => process.exit(0);
+  if (process.channel) process.once("disconnect", () => alone());
   let owner;
   let real;
   let web: WebServer | undefined;
@@ -334,7 +337,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([front?.door?.close(), owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([front?.door?.close(), owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); alone = () => {}; if (process.connected) process.disconnect(); resolve(); });
+    alone = stop;
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });

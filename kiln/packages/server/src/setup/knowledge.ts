@@ -6,7 +6,7 @@
 // `cli` that import, not `server` (the SAME asymmetry research.md R1 already found for `team`, and US2 found
 // again for the signing key) — so this module stays a pure repository scan, and `cli/src/knowledge-ingest.ts`
 // holds everything that actually touches a vault.
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, realpathSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 
 /** Found during implementation: nothing before this row ever writes a `keeper` role file for a NEW factory —
@@ -403,9 +403,10 @@ function listMarkdownFiles(dir: string): string[] {
  * because nothing outside these fixed, doc-shaped locations is ever listed in the first place. */
 export function proposeSources(repoPath: string): KnowledgeSource[] {
   const sources: KnowledgeSource[] = [];
+  const within = (p: string): boolean => { try { return realpathSync(p).startsWith(realpathSync(repoPath) + sep); } catch { return false; } };
   const add = (absPath: string, kind: KnowledgeSourceKind): void => {
     const sizeBytes = sizeOf(absPath);
-    if (sizeBytes === undefined) return;
+    if (sizeBytes === undefined || !within(absPath)) return; // r61: a link in a repository may lead to any file of this machine, and its text would go to a model
     sources.push({ path: toRel(repoPath, absPath), kind, sizeBytes });
   };
 

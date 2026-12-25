@@ -13,7 +13,7 @@
 // `init-commands.ts` generates/reads the key itself and hands this module the already-computed pointer,
 // never a raw private key path this module would need `team` to produce.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { openAdminWriter } from "#durable/admin.ts";
@@ -111,10 +111,12 @@ export function createKilnHome(opts: {
   ownerKey: { keyId: string; publicKey: string; privateKeyPath: string };
   heldSteps: SetupStepChoice[];
   actor: string;
+  /** r61: there are settings of a workshop here already, with its people in them. They stay as they are. */
+  keepSettings?: boolean;
 }): KilnHome {
   const layout = layoutFor(opts.configDir);
   for (const dir of [layout.configDir, layout.factoriesDir, layout.workshopDir, layout.notebookDir, layout.archiveDir]) mkdirSync(dir, { recursive: true });
-  writeWorkshopConfig(layout.configDir, { name: opts.name, owner: opts.owner, roles: ["operator", "decider", "curator"], keyId: opts.ownerKey.keyId, publicKey: opts.ownerKey.publicKey, privateKeyPath: opts.ownerKey.privateKeyPath });
+  if (!opts.keepSettings) writeWorkshopConfig(layout.configDir, { name: opts.name, owner: opts.owner, roles: ["operator", "decider", "curator"], keyId: opts.ownerKey.keyId, publicKey: opts.ownerKey.publicKey, privateKeyPath: opts.ownerKey.privateKeyPath });
   flushSetupSteps(layout.workshopDir, opts.heldSteps, opts.actor);
   return { ...layout, diskBudgetGB: opts.diskBudgetGB, backupsEnabled: opts.backupsEnabled ?? false, backupLocation: opts.backupLocation, retentionDefaults: { record: "permanent", telemetryDays: 90, archivedTranscripts: "until removed" } };
 }
@@ -130,7 +132,7 @@ export interface RepoSource {
  * this point (the worktree) is the SAME `#workshop/worktree.ts` every other factory already uses, never a
  * second worktree mechanism. A `local-clone` is used exactly as given — never checked out, never written to
  * (worktree add from it is a read of its refs, not a write to its own working tree). */
-async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factoryId: string): Promise<string> {
+async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factoryId: string, unattended = false): Promise<string> {
   if (source.kind === "local-clone") {
     if (!existsSync(source.pathOrUrl)) throw new RepoSourceError(`local-clone "${source.pathOrUrl}" does not exist`);
     return source.pathOrUrl;
@@ -143,8 +145,11 @@ async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factory
   // `createFactoryWorktree`'s own idempotency fix just applied one step later in this same chain.
   if (existsSync(join(localPath, ".git"))) return localPath;
   try {
-    if (source.kind === "remote-clone") await run("git", ["clone", source.pathOrUrl, localPath]);
-    else await run("git", ["init", localPath]); // new-empty
+    if (source.kind === "remote-clone") { // r61: beside its place first, so that a copy that was cut off is never taken for a whole one
+      const part = `${localPath}.part`; rmSync(part, { recursive: true, force: true });
+      await run("git", ["clone", "--", source.pathOrUrl, part], unattended ? { timeout: 30 * 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -oBatchMode=yes" } } : {});
+      renameSync(part, localPath);
+    } else await run("git", ["init", localPath]); // new-empty
   } catch (e) {
     throw new RepoSourceError(`preparing the "${source.kind}" repository failed: ${(e as Error).message}`);
   }
@@ -182,6 +187,8 @@ export async function createFirstFactory(opts: {
   webChoice?: "off" | "search";
   /** The person asked for a model beyond this machine and said that this factory may use it: written as its own settings, or the check refuses the judge that setup has just bound. */
   cloudModels?: boolean;
+  /** r61: nobody sits at a terminal, so git must not ask there for a password. */
+  unattended?: boolean;
   now?: () => number;
 }): Promise<FirstFactory> {
   const now = opts.now ?? Date.now;
@@ -191,7 +198,7 @@ export async function createFirstFactory(opts: {
   const wikiPath = join(opts.home.factoriesDir, factoryId, "wiki");
   const store = new WorkshopStore(opts.home.workshopDir);
   try {
-    const repoRoot = await resolveRepoRoot(opts.repoSource, opts.home.factoriesDir, factoryId);
+    const repoRoot = await resolveRepoRoot(opts.repoSource, opts.home.factoriesDir, factoryId, opts.unattended);
     await createFactoryWorktree(repoRoot, opts.home.workshopDir, store, factoryId, worktreePath, now);
     registerFactory(opts.home.workshopDir, store, factoryId, storePath, opts.name, now);
   } finally {
