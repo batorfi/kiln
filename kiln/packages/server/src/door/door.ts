@@ -25,7 +25,7 @@ export interface Door { readonly port: number; readonly secret: string; /** With
 const NOT_RUNNING = "this factory is not running. Start it in a terminal with kiln owner, and this page goes on by itself", LOOK_MS = 30_000;
 
 /** Whoever decides was here, so the account of what happened begins again. */
-const DECIDES = new Set(["/gate/move", "/unit/decide-risky"]);
+const DECIDES = new Set(["/gate/decide", "/gate/move", "/unit/decide-risky"]);
 async function readJson(req: IncomingMessage): Promise<unknown> { let text = ""; req.setEncoding("utf8"); for await (const c of req) { text += c as string; if (text.length > 64 * 1024) throw new RangeError("this is too large"); } try { return JSON.parse(text || "{}"); } catch { throw new RangeError("this is not JSON"); } }
 function readSeen(x: unknown): { at: number; seen: Record<string, number> } {
   const v = x as { at?: unknown; seen?: unknown } | null; if (typeof v !== "object" || v === null || Object.keys(v).some((k) => k !== "at" && k !== "seen") || !Number.isSafeInteger(v.at) || typeof v.seen !== "object" || v.seen === null || Object.values(v.seen).some((n) => !Number.isSafeInteger(n) || (n as number) < 0)) throw new RangeError("say up to where it was read");
