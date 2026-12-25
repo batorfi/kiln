@@ -67,12 +67,12 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 6: The Feed screen (US1 to US3)
 
-- [ ] T024 Tests, then `packages/cli/src/feed-routes.ts`: the addresses of the contract; the person from the session; two calls with a digest; only known pictures shown, everything else a download (R13).
-- [ ] T025 `packages/web/public/s19-feed.{html,js,css}`: list, feeding, files, filters, the page of one item, its trail, taking back, every state of `design/5-states`; nothing is selected beforehand, and each place says what it does (FR-004, FR-006).
-- [ ] T026 The candidate's form, choosing a gate and a step, and the settings page, without the folder.
-- [ ] T027 `packages/web/public/feed-dialog.js`: *Feed KILN* on every screen that shows it, with the page it was fed from (FR-005).
-- [ ] T028 The gate page shows what came from the Feed (FR-012), and the rail shows how many wait.
-- [ ] T029 `packages/web/tests/s19-feed.browser.test.ts`: all of it with the keyboard alone, at 390 px, in dark; markup in an item is text; no request to another machine; opens under one second with 1,000 items (FR-011, SC-003, SC-011).
+- [x] T024 Tests, then `packages/cli/src/feed-routes.ts`: the addresses of the contract; the person from the session; two calls with a digest; only known pictures shown, everything else a download (R13).
+- [x] T025 `packages/web/public/s19-feed.{html,js,css}`: list, feeding, files, filters, the page of one item, its trail, taking back, every state of `design/5-states`; nothing is selected beforehand, and each place says what it does (FR-004, FR-006).
+- [x] T026 The candidate's form, choosing a gate and a step, and the settings page, without the folder.
+- [x] T027 `packages/web/public/feed-dialog.js`: *Feed KILN* on every screen that shows it, with the page it was fed from (FR-005).
+- [x] T028 The gate page shows what came from the Feed (FR-012), and the rail shows how many wait.
+- [x] T029 `packages/cli/tests/feed-browser.test.ts`: all of it with the keyboard alone, at 390 px, in dark; markup in an item is text; no request to another machine; opens under one second with 1,000 items (FR-011, SC-003, SC-011).
 
 **Checkpoint**: a second pull request is possible here.
 

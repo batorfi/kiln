@@ -34,6 +34,7 @@ All need the session's secret. The person comes from the session, never from the
 | Address | Does |
 |---|---|
 | `GET /feed` | the list, its counts, the state of sorting and folder |
+| `GET /feed?only=count` | how many wait, for the number in the rail |
 | `GET /feed/item?id=` | one item with its text, draft, trail and possible places |
 | `GET /feed/original?id=` | the file: a picture of a known type, or a download |
 | `POST /feed/capture` | text, with the page it was fed from |

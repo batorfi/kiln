@@ -70,3 +70,22 @@ A question for a step and a line for the roadmap were sent and taken back. A wor
 - An item that may hold a secret cannot become a candidate until its owner has looked, although only the confirmed words would go. A note in the same state is refused in the same way.
 - A note stays when it was changed, linked, shared, made knowledge, or named in another note. The item waits again all the same.
 - *Note this* on an item that is a note already answers with that note, and makes no second one.
+
+## T024 to T029 The Feed screen
+
+**Whole suite**: 2,713 tests. The last whole run had three failures that are not in the baseline. One was the number of entries in the network list, now 30, corrected afterwards. One was a temporary folder that could not be deleted (`full-brief.wiki`); it passed three times alone. One was `owner-wiring`, which uses the local model: KILN refused to work while another program's model was loaded in Ollama. With the model free it passed three of three. The whole suite was not run again after that. Of the slow files with a local model, `real-worker-walk` fails as before this feature; the others pass. `npm run check`: the one known failure.
+
+**Found by the suite and repaired**: *Feed KILN*, closed and opened again at once, could lose what was being typed. The dialog is now in the reviewed list of files that may make a network call; it asks only the KILN that served it. `owner-budget` read a file before it was there, and hung.
+
+**In Chrome, by tests**: every page of the screen at 1280 and 390 px, light and dark; with the keyboard alone: feeding text, a note, a candidate, a gate, a step, taking back, putting aside and who sorts (not a file, the roadmap, a suggestion or a knowledge page); markup in an item, a file name and a page name stays text; no request to another machine; the list with 1,000 items opens in under one second (the best of three).
+
+**In Chrome, by hand**, with a real owner in the scratch home of T017 and what `gemma4:12b` had drafted there: the list, an item, an item with something like a key, the candidate form, the knowledge page, the settings and *Feed KILN* on another screen were looked at. One item was kept as a note and taken back. **Not done**: no screen reader, and nobody who does not know the screen has tried it.
+
+**Differences from the plan**
+
+- The browser test stands in `packages/cli/tests`, beside those of the other screens, because it needs the routes.
+- The list shows a hundred items at a time.
+- The settings page is called *Who sorts* until the watched folder is there (phase 7).
+- *Feed KILN* sends the name of the page, never its address, because an address can carry the secret of the session.
+- The number of waiting items stands in the rail of every screen that has a rail. Most of those screens still show sample data, so there the number is real and the rest is not.
+- The gate page and *Needs you* lead to the item. Only the person who fed it can open it there.

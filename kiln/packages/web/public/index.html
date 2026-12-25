@@ -159,7 +159,7 @@
 
   <ul class="nav-rail__list">
     <li><a class="nav-rail__item" href="s2-needs-you.html">Needs you <span class="nav-rail__badge" id="frame-needs-badge"></span></a></li>
-    <li><a class="nav-rail__item" href="s19-feed.html">Feed</a></li>
+    <li><a class="nav-rail__item" href="s19-feed.html">Feed <span class="nav-rail__badge" id="frame-feed-badge" hidden></span></a></li>
     <li><a class="nav-rail__item" href="/" aria-current="page">Factories</a></li>
     <li><a class="nav-rail__item" href="s21-concepts.html">Concepts</a></li>
     <li><a class="nav-rail__item" href="s10-team-space.html">Team space</a></li>
@@ -176,6 +176,7 @@
 <main class="content">
 <header>
   <h1>KILN — Workshop overview</h1>
+  <button class="button button--secondary" type="button" data-feed>Feed KILN</button>
   <p class="status-line" id="workshop-status">connecting…</p>
 </header>
 
@@ -487,6 +488,8 @@
   function benchLine(b) {
     return (b.command ? '<pre class="bench-command">' + escapeHtml(b.command) + "</pre>" : "") + '<p class="gate-card__meta">' + escapeHtml(b.about) + '</p><p class="gate-card__meta">Only you see this.' + (b.command ? " You decide on the spike’s page." : "") + '</p><div class="gate-card__footer"><a class="button button--quiet" href="s17-bench.html#/spike/' + encodeURIComponent(b.spike) + '">' + (b.command ? "Read and decide" : "Open the spike") + "</a></div>";
   }
+  /** r54 (FR-010): a reminder from the Feed leads to its item, not to a command. */
+  function fedLine(text) { var m = /^(From your feed: [\s\S]*) \(kiln feed item --id ([0-9a-f-]+)\)$/.exec(text); return m ? escapeHtml(m[1]) + ' <a href="s19-feed.html#/item/' + m[2] + '">Open it in the Feed</a>' : escapeHtml(text); }
   function renderNeeds(items) {
     var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
     items.forEach(function (i) { (bySection[i.section] || bySection.suggestions).push(i); });
@@ -518,7 +521,7 @@
       var rows = bySection[section];
       el.innerHTML = !rows.length ? '<p class="empty-state">' + escapeHtml(needsEmptyText[section]) + "</p>" :
         rows.map(function (i) {
-          return '<div class="card note-card"><h3>' + escapeHtml(i.headline) + "</h3>" + (i.blocks ? "<p>blocks: " + escapeHtml(i.blocks) + "</p>" : "") + "</div>";
+          return '<div class="card note-card"><h3>' + fedLine(i.headline) + "</h3>" + (i.blocks ? "<p>blocks: " + escapeHtml(i.blocks) + "</p>" : "") + "</div>";
         }).join("");
     });
   }
@@ -636,6 +639,13 @@
     }).join("") + "<p>" + escapeHtml(b.note) + "</p>" : "");
   }
 
+  /** r54 (FR-012): what a person put here. It stands beside the evidence and not in it. */
+  function fromFeedHtml(facts) {
+    return facts.map(function (f) {
+      return "<div><p><strong>" + escapeHtml(f.title || "An item from the Feed") + "</strong></p><p>Put here by " + escapeHtml(String(f.attachedBy).replace(/^human@/, "")) + ", " + dayOf(f.attachedAt) + ". Not checked by KILN, and no judge has seen it. " +
+        '<a href="s19-feed.html#/item/' + encodeURIComponent(f.itemId) + '">Where it is from</a></p>' + (f.text === undefined ? "<p>Its text was not kept.</p>" : "<details open><summary>What it says</summary><pre>" + escapeHtml(f.text) + "</pre></details>") + "</div>";
+    }).join("");
+  }
   function renderGateBrief(brief) {
     var region = document.getElementById("gate-brief-region");
     // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
@@ -645,6 +655,7 @@
     var html = "", known = brief.evidence || {};
     if (known.beganWith) html += '<div class="brief-part"><h3>It began with a spike</h3>' + beganWithHtml(known.beganWith) + "</div>";
     if (known.bench) html += '<div class="brief-part"><h3>From the bench, for this gate</h3>' + forGateHtml(known.bench) + "</div>";
+    if (known.fromFeed && known.fromFeed.length) html += '<div class="brief-part"><h3>From the Feed</h3>' + fromFeedHtml(known.fromFeed) + "</div>"; // r54 (FR-012)
     for (var i = 0; i < briefPartLabels.length; i++) {
       var key = briefPartLabels[i][0], label = briefPartLabels[i][1];
       if (key === "options" || key === "otherActions") continue; // rendered as their own forms below, not as raw JSON
@@ -659,7 +670,7 @@
       }
       if (key === "evidence" && brief.evidence && brief.evidence.addsToKnowledge) html += knowledgeLinks(brief.evidence.addsToKnowledge.pageLabels || {});
       if (key === "evidence" && known.features) html += "<h4>The planned features, with their evidence</h4>" + roadmapEvidenceHtml(known.features, false);
-      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], function (k, v) { return this === brief.evidence && (k === "features" || k === "beganWith" || k === "bench") ? undefined : v; }, 2)) + "</pre></div>";
+      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], function (k, v) { return this === brief.evidence && (k === "features" || k === "beganWith" || k === "bench" || k === "fromFeed") ? undefined : v; }, 2)) + "</pre></div>";
     }
     html += '<div class="brief-part"><h3>9. The options</h3>';
     if (brief.options.unavailable && brief.options.unavailable.length) {
@@ -1053,5 +1064,6 @@
   });
 })();
 </script>
+<script src="feed-dialog.js"></script>
 </body>
 </html>

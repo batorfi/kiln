@@ -3,6 +3,7 @@ import { startWebServer } from "#server/http.ts";
 import type { TurnInput } from "#durable/types.ts";
 import { commitUnitWork } from "#knowledge/vault.ts";
 import { put } from "../../../knowledge/tests/support/vaults.ts";
+import { feedRoutes } from "../../src/feed-routes.ts";
 import { staticFileRoutes } from "../../src/gate-commands.ts";
 import { knowledgeRoutes } from "../../src/knowledge-routes.ts";
 import { keeper, withActs, type ActRig, type Script } from "./acts.ts";
@@ -23,7 +24,7 @@ export async function withWeb(run: (x: Web) => Promise<void>, o: { script?: Scri
   await withActs(async (r) => {
     put(r.wiki, o.pages ?? PAGES); await commitUnitWork(r.wiki, "u", ["pages", "index.md"], "pages");
     let made = knowledgeRoutes({ f: r.o.f, storeDir: r.w.storeDir, hostDir: r.w.host, configDir: r.w.config, repoPath: r.w.repo, vaults: { factory: r.wiki, workshop: r.shop } });
-    const s = await startWebServer({ secret: SECRET, routes: [...made.routes, { path: "/needs", handle: (_q, a) => { a.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, ...staticFileRoutes()] }), origin = `http://127.0.0.1:${s.port}`;
+    const s = await startWebServer({ secret: SECRET, routes: [...made.routes, ...feedRoutes({ f: r.o.f, storeDir: r.w.storeDir, hostDir: r.w.host, configDir: r.w.config, repoPath: r.w.repo, vaults: { factory: r.wiki, workshop: r.shop } }).routes, { path: "/needs", handle: (_q, a) => { a.writeHead(200, { "content-type": "application/json" }).end("[]"); } }, ...staticFileRoutes()] }), origin = `http://127.0.0.1:${s.port}`;
     r.acts = made.acts;
     const heard = async (a: Response): Promise<Answer> => { const t = await a.text(); let body: unknown = t; try { body = JSON.parse(t); } catch { /* not JSON: as it is */ } return { status: a.status, body, headers: a.headers }; };
     const x: Web = Object.assign(r, {

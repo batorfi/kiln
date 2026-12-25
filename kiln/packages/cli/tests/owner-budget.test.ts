@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,7 +71,7 @@ test("the owner gives a judge its files and records what its request cost under 
   const end = Date.now() + 25_000;
   while (asked.length === 0) { assert.ok(Date.now() < end, `no judge asked anything\n${owner.stdout()}${owner.stderr()}`); await new Promise((r) => setTimeout(r, 100)); }
   assert.match(asked[0]!, /You judge the feature/); assert.match(asked[0]!, /- changed\.ts/);
-  const settled = () => readFileSync(join(hostDir, "events.jsonl"), "utf8").split("\n").filter((l) => l.includes("model.request-settled")).map((l) => JSON.parse(l) as { data: { row: string; role: string } });
+  const settled = () => (existsSync(join(hostDir, "events.jsonl")) ? readFileSync(join(hostDir, "events.jsonl"), "utf8") : "").split("\n").filter((l) => l.includes("model.request-settled")).map((l) => JSON.parse(l) as { data: { row: string; role: string } });
   while (settled().length === 0) { assert.ok(Date.now() < end, "the request was not recorded"); await new Promise((r) => setTimeout(r, 100)); }
   assert.equal(settled()[0]!.data.row, "demo"); assert.equal(settled()[0]!.data.role, "code-reviewer");
   owner.kill(); await driving;

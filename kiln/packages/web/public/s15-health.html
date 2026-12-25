@@ -56,7 +56,7 @@
       <h1>Health</h1>
       <p class="page-header__subtext">What KILN checks before it runs, and the state of the last recovery.</p>
     </div>
-    <button class="button button--primary" type="button">Feed KILN</button>
+    <button class="button button--primary" type="button" data-feed>Feed KILN</button>
   </div>
 
   <div class="columns">
@@ -89,5 +89,6 @@
   document.getElementById("s15-recovery-summary").textContent = data.recoverySummary;
 })();
 </script>
+<script src="feed-dialog.js"></script>
 </body>
 </html>
