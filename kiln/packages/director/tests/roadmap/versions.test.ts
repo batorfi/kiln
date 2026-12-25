@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { RoadmapRowDocData } from "#durable/types.ts";
-import { allRoadmapVersions, diffVersions, latestPassingVersion, produceVersion, rowOwnerOf } from "#director/roadmap/versions.ts";
+import { editRoadmapRow } from "#director/roadmap/rows.ts";
+import { allRoadmapVersions, diffVersions, latestPassingVersion, produceVersion, rowOwnerOf, rowsInOrder } from "#director/roadmap/versions.ts";
 
 async function withFactory(run: (f: Factory, store: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "r22-versions-"));
@@ -105,3 +106,13 @@ test("diffVersions reports added, removed, reordered and changed rows", () => {
   assert.deepEqual(diff.find((d) => d.rowId === "r3"), { rowId: "r3", change: "added" });
   assert.deepEqual(diff.find((d) => d.rowId === "r2"), { rowId: "r2", change: "changed" });
 });
+
+test("a row that is changed keeps its place, and a version keeps what each row said (r61)", () => withFactory(async (f, store) => {
+  for (const [id, short] of [["b", "Card payments"], ["a", "Export"], ["c", "Reminders"]]) await editRoadmapRow(f.commands, store, id!, { short: short! }, "human@anna");
+  await editRoadmapRow(f.commands, store, "b", { short: "Card payments, without storing the number", deps: ["a"] }, "human@anna");
+  await produceVersion(f.commands, store, { kind: "direct-edit", by: "human@anna" });
+  const v = (await allRoadmapVersions(store)).sort((x, y) => x.at! - y.at!); assert.equal(v.length, 5);
+  assert.deepEqual(v.slice(2).map((x) => x.ordering), [["b", "a", "c"], ["b", "a", "c"], ["b", "a", "c"]]); assert.deepEqual(diffVersions(v[2]!, v[3]!).map((d) => d.change), ["changed", "unchanged", "unchanged"]);
+  assert.equal(v[2]!.said!.b!.short, "Card payments"); assert.deepEqual(v[3]!.said!.b, { short: "Card payments, without storing the number", deps: ["a"], pinned: false, serves: [] });
+  assert.deepEqual((await rowsInOrder(store)).map((r) => r.id), ["b", "a", "c"]);
+}));

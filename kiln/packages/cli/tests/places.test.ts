@@ -33,7 +33,7 @@ test("every command that a usage text names is on the list, with its second word
   assert.ok(seen > 120, String(seen)); assert.deepEqual([...missing], []);
 });
 test("every place is a page that is built, whose script asks for that path and does that act, and the front door lets it through", () => {
-  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
+  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service", "roadmap-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
   for (const [name, p] of real) {
     const page = pageOf(p.at); if (!page?.file) { bad.push(`${name}: ${p.at} is not built`); continue; }
     const js = code(page.file); if (!js.includes(`"${p.asks}`)) bad.push(`${name}: ${page.file} does not ask for ${p.asks}`);
@@ -44,7 +44,7 @@ test("every place is a page that is built, whose script asks for that path and d
   assert.deepEqual(bad, []);
 });
 test("what is not there yet has a part, and that part has a page that says so", () => {
-  const parts = new Set(Object.values(PLACES).flatMap((p) => ("part" in p ? [p.part] : []))); assert.deepEqual([...parts].sort(), [3, 4, 5, 6]);
-  const waiting = new Set([...Object.values(WORKSHOP_PAGES), ...Object.values(FACTORY_PAGES)].flatMap((p) => (p.file ? [] : [p.part]))); assert.deepEqual([...waiting].sort(), [4, 6], "parts 3 and 5 work on pages that are there: the Roadmap, Team space and People");
+  const parts = new Set(Object.values(PLACES).flatMap((p) => ("part" in p ? [p.part] : []))); assert.deepEqual([...parts].sort(), [4, 5, 6]);
+  const waiting = new Set([...Object.values(WORKSHOP_PAGES), ...Object.values(FACTORY_PAGES)].flatMap((p) => (p.file ? [] : [p.part]))); assert.deepEqual([...waiting].sort(), [4, 6], "part 5 works on pages that are there: Team space and People");
   assert.deepEqual([...new Set(Object.values(PLACES).flatMap((p) => ("none" in p ? [p.none] : [])))].sort(), ["for scripts", "repairs the record", "starts KILN"]);
 });

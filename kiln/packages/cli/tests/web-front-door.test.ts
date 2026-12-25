@@ -409,7 +409,7 @@ test("r21 T041 (a dedicated security pass): every act at a gate or a step refuse
   const ended = await rawPost(port, "/gate/act", { act: "end-hand-over", feature: "sec", key: "end-number1" }, auth); assert.equal(ended.status, 200, ended.body);
 });
 
-test("r22: the real roadmap routes work through the live web front door (brief, row edit, state read)", async (t) => {
+test("r22: the real roadmap routes work through the live web front door (inputs, a new feature, the page)", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k22web-"));
   const store = join(dir, "s");
   const config = scratchConfigDir(dir);
@@ -419,29 +419,12 @@ test("r22: the real roadmap routes work through the live web front door (brief, 
   await owner.ready;
   const { port, secret } = await insideOf(store);
 
-  const briefBefore = await rawGet(port, `/roadmap/brief?secret=${secret}`);
-  assert.equal(briefBefore.status, 200);
-  assert.deepEqual(JSON.parse(briefBefore.body).goals, []);
-
-  const briefSaved = await rawPost(port, "/roadmap/brief", { goals: ["ship r22"] }, { "x-kiln-secret": secret });
-  assert.equal(briefSaved.status, 200);
-  assert.equal(JSON.parse(briefSaved.body).ok, true);
-  const briefAfter = await rawGet(port, `/roadmap/brief?secret=${secret}`);
-  assert.deepEqual(JSON.parse(briefAfter.body).goals, ["ship r22"]);
-
-  const rowSaved = await rawPost(port, "/roadmap/row", { rowId: "r1", short: "a real row through the live front door" }, { "x-kiln-secret": secret });
-  assert.equal(rowSaved.status, 200);
-  assert.equal(JSON.parse(rowSaved.body).status, "applied");
-
-  const state = await rawGet(port, `/roadmap?secret=${secret}`);
-  assert.equal(state.status, 200);
-  const parsed = JSON.parse(state.body);
-  assert.equal(parsed.rows.length, 1);
-  assert.equal(parsed.rows[0].short, "a real row through the live front door");
-  assert.equal(parsed.versions.length, 1);
-
-  const noSecret = await rawGet(port, "/roadmap");
-  assert.equal(noSecret.status, 403);
+  const read = async () => { const r = await rawGet(port, `/roadmap?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); }, act = (body: object) => rawPost(port, "/roadmap/act", body, { "x-kiln-secret": secret });
+  const before = await read(); assert.deepEqual([before.brief.goals, before.planned, before.version], [[], [], null]);
+  const saved = await act({ act: "inputs", seen: before.brief.seen, goals: ["ship r22"] }); assert.equal(saved.status, 200, saved.body); assert.deepEqual((await read()).brief.goals, ["ship r22"]);
+  const added = await act({ act: "add", key: "the-first-1", name: "a real feature through the live front door" }); assert.equal(added.status, 200, added.body);
+  const after = await read(); assert.deepEqual([after.planned.map((f: { name: string }) => f.name), after.version.n], [["a real feature through the live front door"], 1]);
+  assert.equal((await rawGet(port, "/roadmap")).status, 403); for (const old of ["/roadmap/row", "/roadmap/brief", "/roadmap/ask"]) assert.equal((await rawPost(port, old, {}, { "x-kiln-secret": secret })).status, 404, old);
 });
 
 test("r35: the evidence of the features that wait, and a correction, through the live web front door", async (t) => {
@@ -454,19 +437,19 @@ test("r35: the evidence of the features that wait, and a correction, through the
   const owner = startKilnOwner(store, {}, 20_000, config, ["--host-dir", join(dir, "host")]);
   t.after(async () => { owner.kill("SIGKILL"); await owner.exited; });
   await owner.ready;
-  const { port, secret } = await insideOf(store), known = async () => { const r = await rawGet(port, `/roadmap/evidence?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); };
-  await rawPost(port, "/roadmap/row", { rowId: "r1", short: "Fast exports" }, { "x-kiln-secret": secret });
+  const { port, secret } = await insideOf(store), known = async () => { const r = await rawGet(port, `/roadmap?secret=${secret}`); assert.equal(r.status, 200, r.body); return JSON.parse(r.body); };
+  const id = JSON.parse((await rawPost(port, "/roadmap/act", { act: "add", key: "fast-exports-1", name: "Fast exports" }, { "x-kiln-secret": secret })).body).id;
   const first = await known();
-  assert.deepEqual([first.features.map((x: { rowId: string; readiness: { word: string } }) => [x.rowId, x.readiness.word]), first.learned.since, first.corrections], [[["r1", "unknown"]], null, []]);
+  assert.deepEqual([first.planned.map((x: { id: string; readiness: { word: string } }) => [x.id, x.readiness.word]), first.learned.since, first.corrections], [[[id, "unknown"]], null, []]);
   const act = async (body: object, headers: Record<string, string> = { "x-kiln-secret": secret }) => rawPost(port, "/roadmap/act", body, headers);
-  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x" });
+  const none = await act({ act: "flag", id, page: "factory/no-such-page-at-all", because: "x" });
   assert.equal(none.status, 422); assert.match(JSON.parse(none.body).error, /there is no page/);
-  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute." }); assert.equal(marked.status, 200, marked.body);
-  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.equal(c.by, ME.replace(/^human@/, ""), "who it was comes from the workshop"); assert.equal((await act({ command: "flag", row: "r1", page: "factory/limits", because: "x", by: "human@somebody-else" })).status, 400);
-  assert.equal((await act({ command: "settle", id: c.id, because: "" })).status, 422); assert.equal((await act({ command: "settle", id: c.id, because: "The limit was raised." })).status, 200); assert.deepEqual((await known()).corrections, []);
-  assert.equal((await act({ command: "settle", id: "rc-0", because: "x" })).status, 422); assert.equal((await act({ command: "allow" })).status, 400);
-  assert.equal((await act({ command: "settle", id: "rc-0", because: "x" }, { cookie: `kiln-secret=${secret}` })).status, 403);
-  assert.equal((await rawGet(port, "/roadmap/evidence")).status, 403);
+  const marked = await act({ act: "flag", id, page: "factory/limits", because: "Only ten calls a minute." }); assert.equal(marked.status, 200, marked.body);
+  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.equal(c.by, ME.replace(/^human@/, ""), "who it was comes from the workshop"); assert.equal((await act({ act: "flag", id, page: "factory/limits", because: "x", by: "human@somebody-else" })).status, 400);
+  assert.equal((await act({ act: "settle", id: c.id, because: "" })).status, 400); assert.equal((await act({ act: "settle", id: c.id, because: "The limit was raised." })).status, 200); assert.deepEqual((await known()).corrections, []);
+  assert.equal((await act({ act: "settle", id: "rc-0", because: "x" })).status, 422); assert.equal((await act({ act: "allow" })).status, 400);
+  assert.equal((await act({ act: "settle", id: "rc-0", because: "x" }, { cookie: `kiln-secret=${secret}` })).status, 403);
+  assert.equal((await rawGet(port, "/roadmap/why")).status, 403);
 });
 
 // ── r33 (US6, T042/T043, data-model.md §12): S9 "Models & policy" backend-wired, end to end ───────────────

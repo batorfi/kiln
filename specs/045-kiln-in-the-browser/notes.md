@@ -61,3 +61,42 @@ Looked at and in order: host, origin and header on every path; how paths are wri
 Looked at and in order: every act needs the header and refuses a name; a command is allowed only as it was shown; a gate is decided only with the brief that was read; notes, commands and names are always set as text; the lists read records and change nothing.
 
 **What stays**: pressing a button that asks once more already counts as being here, so *Coming back* begins again also when the person then says *Not now*. A review by a second person is still missing, and so is a trial with a screen reader.
+
+## Part 3
+
+**The roadmap without ids (T032 to T035)**: the page asks `/roadmap`, `/roadmap/compare`, `/roadmap/why` and `/roadmap/pages`, and changes with `/roadmap/act` alone. Seven older paths are gone (`brief`, `evidence`, `row`, `shape`, `ask`, `alternative` and `proposal`), and `/roadmap` and `/roadmap/act` got a new content. Of the old ones, five had to be told an id, a session, a model or a folder. The old page with its form of ids went with them.
+
+**Differences from the designs**:
+
+- The planner asks in one sentence and gives no answers to choose from, so there are no ready buttons, only *In my words*. The answer is added to what the person gave the planner, which reads it when it is asked again. It is not asked again by itself, because that can cost money.
+- An alternative is a group of proposals, because that is what the planner makes. *Accept all* stands where the design has *Put to the gate*, *Drop* declines them all, and each can be decided alone. The comparison shows what the roadmap would be with all of them.
+- What the planner costs is said as the price of a million tokens and as the factory's budget. A highest price would be a guess, because the planner may look into files.
+- The director's questions are chosen: why a feature waits, what happened since then, what is under way, and, at an entry of the record, why it is there. They are answered from the record. Any other question goes to a model, after KILN has said which one, where and at what price.
+- A planned feature cannot be removed or put at another place. There is no command for it in the terminal either. *Moved* appears between older versions, in which a changed feature went to the end (see 1 below).
+- A draft of an older shaping session has a card of its own. Accepting it is written into the record and makes a version, but the words of the feature stay as they are. That was so before, and the page says it.
+- Proposals that were decided are not listed again on the page. They stand in the record.
+
+**The same record (T036)**: every act of `kiln roadmap` and `kiln director` was done once with the real commands and once in Chrome, with the same answers of a planner that the test plays. Both records hold the same events of the roadmap and of the director. On the page nobody typed an id, a model or a folder. `cli/tests/roadmap-browser.test.ts` holds it.
+
+**Found by it, and repaired at the source, so that the terminal has it too**:
+
+1. A feature that was changed went to the end of the order. It keeps its place now.
+2. A version kept only checksums, so nobody could see what was reworded. New versions keep the words. Of older ones the page says that no wording was kept.
+3. The planner was told the name of the file with the person's inputs, which does not stand in the folder where it works. A free question reached it without the plan. It gets both as text now.
+4. A draft whose feature had changed since could not be declined, so it waited for ever. Only accepting needs the unchanged feature now.
+5. An answer of the director went away when the page renewed itself. It stays until the next question.
+6. The page could say that the planner was done before it showed what the planner made. It reads that first now.
+
+**Security review of part 3 (T037)**, by the one who built it. Looked at and in order:
+
+- Every act needs the header, and refuses a field that it does not know, so a name, a model or a folder in the request is refused and not ignored.
+- A model is asked only after a second press, bound to the model, its place and price, the budget, the wish and the person's inputs. If one of them changes in between, the question comes again. While the planner works, nothing else is asked.
+- A change carries what the person read, so nobody writes over what somebody else wrote meanwhile. The same press sent twice makes one feature.
+- What the planner, a page or a person wrote is always set as text. A title with markup in it was accepted in the test and stood there as it was written.
+- What the person gave the planner stands in a marked place of the prompt, and cannot close it. It can hold lines from the Feed that somebody else wrote. The planner can only propose, so the worst that such a line does is a bad proposal, which waits for a person.
+- No word of a question or of a plan is in an address, and no message names a folder.
+- A file with inputs that cannot be read is never written over.
+
+**What stays**: a review by a second person and a trial with a screen reader. No real model was asked in this part. The planner's answers were played.
+
+**Checks**: the whole suite ran on a copy. It shows the failures known from before, and one test that had passed its checks and then could not delete its scratch folder (`full-brief.wiki`, 4 of 4 passes alone). Of the tests with the local model, one fails as before (`init-commands`, a judge on the strongest tier). `npm run check` shows its one known failure.

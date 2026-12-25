@@ -42,9 +42,9 @@ test("a body that is too large is refused, whether it says so or not, and the fa
   assert.match(status, / 413 /); assert.deepEqual(a.heard, []); assert.equal((await post("/f/a/api/bench/act", { still: "works" })).status, 200);
 }));
 test("an owner that ends in the middle of an answer or of a stream leaves the door standing, and the page hears a sentence", () => withDoor(async ({ door, get, post, add, until }) => {
-  let cut: () => void = () => {}; const a = await add("a", [{ path: "/bench", handle: (q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.write("{"); cut = () => q.socket.destroy(); } }, { path: "/roadmap/ask", method: "POST", handle: (q) => { q.socket.destroy(); } }]);
+  let cut: () => void = () => {}; const a = await add("a", [{ path: "/bench", handle: (q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.write("{"); cut = () => q.socket.destroy(); } }, { path: "/roadmap/act", method: "POST", handle: (q) => { q.socket.destroy(); } }]);
   await door.factories.up({ id: "a", name: "a", store: a.store }); const half = get("/f/a/api/bench"); await until("the answer to begin", () => cut.toString().includes("destroy")); cut(); await assert.rejects(half);
-  const r = await post("/f/a/api/roadmap/ask"); assert.equal(r.status, 503); assert.match(r.json.error, /does not answer/);
+  const r = await post("/f/a/api/roadmap/act"); assert.equal(r.status, 503); assert.match(r.json.error, /does not answer/);
   await a.stop(); await until("the end to be seen", () => door.factories.now()[0]!.state === "not running"); const gone = await get("/f/a/api/gate"); assert.equal(gone.status, 503); assert.match(gone.json.error, /is not running/); assert.ok(!gone.text.includes(a.store));
 }));
 /** One request as it is written, by nobody in particular. */

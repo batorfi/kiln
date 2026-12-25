@@ -54,7 +54,7 @@ test("each feature with its evidence: ready, thin and unknown, a no, a page that
   const of = (id: string) => e.features.find((x) => x.rowId === id)!;
   assert.deepEqual([of(a).offers, of(a).evidence[0]!.ref, of(a).evidence[0]!.spike, of(b).assumptions], [undefined, "factory/fast", true, [{ text: "It fits in memory", proven: false }]]);
   assert.match(of(b).offers!.research, /^kiln research 'It fits in memory' --store/); assert.match(of(b).offers!.spike, new RegExp(`--for ${B}`)); assert.match(of(c).readiness.because, /a spike answered no/);
-  assert.deepEqual([of("typed").from, of("typed").evidence, of("typed").offers!.say], ["A person added the row.", [], "There is no evidence, so its size cannot be told."]);
+  assert.deepEqual([of("typed").from, of("typed").evidence, of("typed").offers!.say], ["A person added it.", [], "There is no evidence, so its size cannot be told."]);
   const text = describeEvidence(e);
   for (const x of [/About fast {2}\(factory\/fast\) {2}\[spike-measured · exploratory\]/, /The spike's code is not taken over/, /Unproven: It fits in memory/, /Nothing starts by itself/, /You can approve, revise or reject whatever it says/]) assert.match(text, x);
   assert.doesNotMatch(text, /recommend|should approve/i);

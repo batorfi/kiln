@@ -1,4 +1,4 @@
-// r55: static text-scan checks against the stylesheet of the old page of a factory (r61: roadmap.css) and the script that all pages share — no
+// r55: static text-scan checks against the stylesheet that all pages share (r61: shared.css) and the script that all pages share — no
 // build step, no DOM rendering (plan.md's own Technical Context) — the same discipline `kiln check
 // legacy/network/boundaries` already use, just scoped to this row's own token-mapping and component-
 // markup contracts (specs/021-design-system-web-front-door/contracts/).
@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const read = (name: string): string => readFileSync(fileURLToPath(new URL(`../public/${name}`, import.meta.url)), "utf8"); // r61: out of index.html, which holds no style and no script any more
-const style = read("roadmap.css"), script = read("screen-kit.js"), pages = read("factory-pages.js");
+const style = read("shared.css"), script = read("screen-kit.js"), pages = read("factory-pages.js");
 
 const LIGHT_COLOR_PROPS = [
   "--color-surface-page", "--color-surface-raised", "--color-surface-sunken", "--color-surface-rail",

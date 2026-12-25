@@ -34,8 +34,8 @@ export function makeRealRoadmapPort(repoPath?: string, concepts?: { vault: strin
     diff: (a, b) => diffVersions(a, b) as unknown as import("#durable/types.ts").JSON,
     produceVersionAfterProposal: (commands, storeDir, proposalId) => produceVersion(commands, storeDir, { kind: "proposal-decision", proposalId }, "director", charterText()),
     shape: async (f, storeDir, configDir, key, model, workspace, tier, sessionId) => runRoadmapShapeUnit(f, storeDir, configDir, key, model, workspace, tier, sessionId, await approved(storeDir, model), await candidates(storeDir, model)) as unknown as Promise<import("#durable/types.ts").JSON>,
-    ask: (f, storeDir, sessionId, question, args, askedBy, model, workspace) => ask(f, storeDir, sessionId, question, args, askedBy, model, workspace) as unknown as Promise<import("#durable/types.ts").JSON>,
-    alternative: async (f, storeDir, sessionId, request, requestedBy, model, workspace, tier) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier, charterText(), await approved(storeDir, model), await candidates(storeDir, model)) as unknown as Promise<import("#durable/types.ts").JSON>,
+    ask: (f, storeDir, sessionId, question, args, askedBy, model, workspace, configDir) => ask(f, storeDir, sessionId, question, args, askedBy, model, workspace, configDir) as unknown as Promise<import("#durable/types.ts").JSON>,
+    alternative: async (f, storeDir, sessionId, request, requestedBy, model, workspace, tier, configDir) => requestAlternative(f, storeDir, sessionId, request, requestedBy, model, workspace, tier, charterText(), await approved(storeDir, model), await candidates(storeDir, model), configDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   };
 }
 

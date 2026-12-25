@@ -561,6 +561,8 @@ export interface RoadmapVersionDocData {
    * this — `diffVersions` is pure over two versions alone, never re-fetching "live" content that may have
    * moved past either one). Keyed by bare row id. */
   rowDigests?: Record<string, string>;
+  /** r61 (FR-028): what each row said then, so that two versions can be compared in words. Versions made before it have only the digests. */
+  said?: Record<string, { short: string; deps: string[]; pinned: boolean; serves: string[] }>;
   at?: number;
 }
 /** `kiln.roadmap-session`, keyed by sessionId (r22 data-model.md §6, found during implementation: the

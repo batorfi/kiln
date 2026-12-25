@@ -127,6 +127,8 @@ test("accepting against a target whose live content changed since the draft is r
     } finally {
       await reader.close();
     }
+    // r61: declining it changes nothing in the row, so a draft that is out of date does not wait for ever
+    assert.equal((await client.decideProposal("k-stale-2", draftId, proposal.proposalId, "rejected", "human@test")).status, "applied");
   } finally {
     client.close();
   }

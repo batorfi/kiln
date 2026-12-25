@@ -48,8 +48,8 @@ export type ProposalDecisionResult = { proposalId: string; draftId: string; deci
 /**
  * contracts/director-proposal.md: `"applied"` changes exactly the proposal's own target (on accept) or leaves
  * it untouched (on reject — FR-022), both inside the SAME commit as `director.proposal-decided`; `"repeat"`
- * on an identical retry (FR-021); `refused: "stale"` (an existing `RefusalReason`, no new one needed) when the
- * target's live content digest no longer matches the proposal's own `originalDigest` — the target changed
+ * on an identical retry (FR-021); `refused: "stale"` (an existing `RefusalReason`, no new one needed) when, on
+ * accept, the target's live content digest no longer matches the proposal's own `originalDigest` — the target changed
  * directly since the draft (spec Edge Cases). A missing draft or proposal, or one already decided, is refused
  * `invalid-move` by name, never silently treated as a no-op.
  */
@@ -67,7 +67,7 @@ export async function decideProposal(s: Services, key: Key, draftId: string, pro
         throw new Refuse(refused("invalid-move", { detail: `proposal ${proposalId} is already ${proposal.decision}, never retried automatically` }));
       }
       const liveDigest = await liveTargetDigest(tx, proposal.targetRef);
-      if (liveDigest !== proposal.originalDigest) {
+      if (decision === "accepted" && liveDigest !== proposal.originalDigest) { // r61: only accepting changes the target. Declining what is out of date leaves nothing to lose, and refusing it left a draft that nobody could ever finish
         throw new Refuse(refused("stale", { detail: `"${proposal.targetRef}" changed since the draft (originalDigest ${proposal.originalDigest}, now ${liveDigest ?? "missing"})` }));
       }
       proposal.decision = decision;

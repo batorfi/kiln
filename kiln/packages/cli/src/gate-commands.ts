@@ -16,11 +16,12 @@ import { makeNeedsApi } from "#server/needs.ts";
 import { teamNeeds } from "./concept-team-view.ts";
 import { NEEDS_ORDERS, type NeedsOrder } from "#durable/types.ts";
 import { GateService } from "./gate-service.ts";
+import { RoadmapService } from "./roadmap-service.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { makeRealRoadmapPort } from "./roadmap-port.ts";
-import { flagRow, makeEvidencePort, roadmapEvidence, settleCorrection } from "./roadmap-evidence.ts";
+import { makeEvidencePort } from "./roadmap-evidence.ts";
 import { knowledgeAt, type KnowledgeCtx } from "./knowledge-service.ts";
 import { json } from "./concept-routes.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
@@ -57,7 +58,6 @@ import { makeReferenceConsumer } from "#knowledge/reference.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { ensureVault } from "#knowledge/vault.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
-import { EMPTY_BRIEF, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
 import { feedRoutes } from "./feed-routes.ts";
@@ -110,7 +110,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
   // refined during implementation: an async durable read there would race the strict seq-ascending write
   // order a batch's own events require). Filled again from the durable
   // `kiln.notify-prefs` document when the owner starts (r61).
-  const notifySet = new Set<string>(), gates = new GateService({ f: factory, storeDir, hostDir, configDir, repoPath, me }); // r61 T018
+  const notifySet = new Set<string>(), gates = new GateService({ f: factory, storeDir, hostDir, configDir, repoPath, me }), roadmap = new RoadmapService({ f: factory, storeDir, configDir, repoPath, me, pages }); // r61 T018, T032
   void gates.prefs().then((p) => { for (const k of (p as { on: string[] }).on) notifySet.add(k); }, () => {}); // r61: what a person chose stands over a restart
   const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
   const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
@@ -159,146 +159,6 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const outcome = await factory.setNotifyPrefs(me(), b.notifyOn as string[]);
         notifySet.clear();
         for (const k of b.notifyOn as string[]) notifySet.add(k);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r22 (US1): the current roadmap brief, read directly in-process — same reasoning as `/gate`/`/needs`.
-      path: "/roadmap/brief",
-      handle: async (_req, res) => {
-        const brief = await factory.roadmapBrief();
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(brief));
-      },
-    },
-    {
-      // r22 (US1): S7's own R2 "Your inputs" region writes the SAME file `kiln roadmap brief edit` writes —
-      // a plain `kiln.config/` file op, validated by `writeRoadmapBrief` (FR-002), no owner/channel involved.
-      path: "/roadmap/brief",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as Partial<typeof EMPTY_BRIEF>;
-        const result = writeRoadmapBrief(configDir, { ...EMPTY_BRIEF, ...b });
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
-      },
-    },
-    {
-      // r22 (US3/US4): every current row and version, read directly in-process — S7's own R4 region.
-      path: "/roadmap",
-      handle: async (_req, res) => {
-        const [rows, versions] = await Promise.all([factory.roadmapRows(), factory.roadmapVersions()]);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ rows, versions }));
-      },
-    },
-    {
-      // r35 (FR-050, FR-051): what speaks for each row that waits, what was learned, and what speaks against a planned feature.
-      path: "/roadmap/evidence",
-      handle: async (_req, res) => {
-        try { json(res, 200, await roadmapEvidence(pages(), storeDir)); } catch (e) { json(res, 500, { error: `the evidence could not be read: ${(e as Error).message}` }); }
-      },
-    },
-    {
-      // r35 (FR-054): what a person does there. By name, never a command line.
-      path: "/roadmap/act",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { command?: unknown; row?: string; page?: string; because?: string; id?: string };
-        try {
-          if (b.command !== "flag" && b.command !== "settle") return json(res, 400, { error: "this is nothing that can be done here" });
-          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, me()) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), me());
-          json(res, 200, r);
-        } catch (e) { json(res, 422, { error: (e as Error).message }); }
-      },
-    },
-    {
-      // r22 (US3): a direct row edit/pin — `by` is session-derived, never client-supplied (same discipline as `/gate/move`'s own `decidedBy`).
-      path: "/roadmap/row",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { rowId?: string; short?: string; deps?: string[]; pinned?: boolean; territory?: string[] };
-        if (typeof b.rowId !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "rowId is required" }));
-          return;
-        }
-        const patch: { short?: string; deps?: string[]; pinned?: boolean; territory?: string[] } = {};
-        if (b.short !== undefined) patch.short = b.short;
-        if (b.deps !== undefined) patch.deps = b.deps;
-        if (b.pinned !== undefined) patch.pinned = b.pinned;
-        // r31 (BROWN-3): territory is set through this SAME direct-row-edit endpoint, like short/deps/pinned above.
-        if (b.territory !== undefined) patch.territory = b.territory;
-        const outcome = await factory.editRoadmapRow(b.rowId, patch, me());
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
-      },
-    },
-    {
-      // r22 (US2): schedules a roadmap-proposal planner step and waits for it to settle (S7's own R3 region).
-      path: "/roadmap/shape",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { key?: string; model?: string; workspace?: string; tier?: string; sessionId?: string };
-        if (typeof b.key !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string" || typeof b.tier !== "string" || typeof b.sessionId !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "key, model, workspace, tier and sessionId are required" }));
-          return;
-        }
-        const result = await factory.shapeRoadmap(b.key, b.model, b.workspace, b.tier, b.sessionId);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
-      },
-    },
-    {
-      // r22 (US2): a supported template answers instantly; anything else schedules a synthesis step. `askedBy` is session-derived.
-      path: "/roadmap/ask",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { sessionId?: string; question?: string; args?: Record<string, string>; model?: string; workspace?: string };
-        if (typeof b.sessionId !== "string" || typeof b.question !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId and question are required" }));
-          return;
-        }
-        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, me(), b.model, b.workspace);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
-      },
-    },
-    {
-      // r22 (US2): the cost is shown by `/roadmap/shape`'s own planner-role estimate before this is ever called (FR-012) — the browser's own job, same as `/gate/evidence`'s cost-first discipline.
-      path: "/roadmap/alternative",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { sessionId?: string; request?: string; model?: string; workspace?: string; tier?: string };
-        if (typeof b.sessionId !== "string" || typeof b.request !== "string" || typeof b.model !== "string" || typeof b.workspace !== "string" || typeof b.tier !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId, request, model, workspace and tier are required" }));
-          return;
-        }
-        const result = await factory.alternativeRoadmap(b.sessionId, b.request, me(), b.model, b.workspace, b.tier);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
-      },
-    },
-    {
-      // r22 (US3/US4): accept/reject a pending proposal against a roadmap row — reuses `decideProposal` (r18,
-      // unmodified) via the SAME `Factory`/channel surface `kiln director accept|reject` already calls; an
-      // accepted proposal's own version-producing follow-up (research.md R3) is made here too.
-      path: "/roadmap/proposal",
-      method: "POST",
-      handle: async (req, res) => {
-        const body = await readBody(req, res);
-        if (body === undefined) return;
-        const b = body as { draftId?: string; proposalId?: string; decision?: "accepted" | "rejected"; key?: string };
-        if (typeof b.draftId !== "string" || typeof b.proposalId !== "string" || (b.decision !== "accepted" && b.decision !== "rejected") || typeof b.key !== "string") {
-          res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "draftId, proposalId, decision and key are required" }));
-          return;
-        }
-        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, me());
-        if (b.decision === "accepted" && outcome.status !== "refused") await factory.produceRoadmapVersionAfterProposal(b.proposalId);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -389,7 +249,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...gates.routes(), ...own], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...gates.routes(), ...roadmap.routes(), ...own], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own

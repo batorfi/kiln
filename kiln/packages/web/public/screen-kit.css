@@ -115,3 +115,14 @@ h1:focus { outline: none; }
 .row + div + .side-note { margin-top: var(--space-3); } #focus-region { margin-top: var(--space-5); }
 .stat-row + .session, :not(.session) > div + div > .card:first-child:last-child { margin-top: var(--space-5); } .stack > div > .card, .halves > div > .card { margin-top: 0 !important; }
 @media (max-width: 719px) { .stat-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* r61 part 3: the roadmap */
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); }
+.item:first-of-type { border-top: 0; padding-top: 0; } .item > * { margin: 0 !important; min-width: 0; } .item > .row { justify-content: flex-end; } .item > details, .item > .wide-part { grid-column: 1 / -1; } .item details > summary { cursor: pointer; color: var(--color-text-link); }
+.seek--even .field { flex: 1 1 220px !important; }
+.item ~ .side-note, .item ~ .row { margin-top: var(--space-3); }
+.changed ins { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); text-decoration: none; padding: 0 2px; } .changed del { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); padding: 0 2px; }
+.pick { max-height: 280px; overflow-y: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); }
+.part { margin: 0 0 var(--space-4); } .part > legend, .part > .label { font-weight: 600; font-size: 1rem; margin-bottom: var(--space-1); } .part small { display: block; color: var(--color-text-muted); font-size: .8rem; } .wrong { color: var(--color-status-danger-fg); font-weight: 600; margin: var(--space-1) 0 0; }
+.answer { border-left: 3px solid var(--color-border-strong); background: var(--color-surface-sunken); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; } .answer p { margin: 0 0 var(--space-2); } .answer > :last-child { margin-bottom: 0; }
+@media (max-width: 719px) { .item { grid-template-columns: minmax(0, 1fr); } .item > .row { justify-content: flex-start; } }
