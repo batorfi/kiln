@@ -33,6 +33,7 @@ const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
        kiln feed route --id <item> --destination candidate [--name "…"] [--sentence "…"] [--assumes "…"]... --store <dir> [--yes]
                                                                what you leave out is taken from KILN's draft
        kiln feed unroute --routing <choice>
+       kiln feed share --id <item> [--store <dir>] [--yes]     its text goes to the team, signed by you. --store: of a factory whose restricted pages are looked at
        kiln feed clear --id <item>                             you looked, and it holds no secret
        kiln feed settings [--sorting local|elsewhere|off] [--folder <path> [--yes] | --folder off]
                                                                every new file in this folder is fed; KILN only reads there
@@ -127,16 +128,17 @@ const placeName = (r: { destination: string; target: string | null; made?: strin
 const trailLine = (r: FeedRouting): string => `  ${r.id}  ${placeName(r)}: ${BECAME[r.state]}${r.detail.why ? `, ${line(r.detail.why)}` : ""}. By ${who(r.routedBy)}, ${when(r.routedAt)}${r.unroutedAt ? `, until ${when(r.unroutedAt)}` : ""}`;
 async function item(x: At): Promise<number> {
   const { a, feed, hostDir, owner, say } = x, v = feed.view(feed.must(id(a))), text = textOf(hostDir, v.item), store = a.one("store");
-  const places = store ? await reached(store, hostDir, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal;
+  const places = store ? await reached(store, hostDir, (r) => placesOf(r, actorFor(owner))) : null, p = v.proposal, { shared } = feed.sharing(v.item.id);
   say([
     `${v.item.id}  ${line(v.title)}`, `${STATE[v.standing]}, ${v.item.kind}, fed ${when(v.item.capturedAt)}${v.fedAgain > 0 ? `, and ${v.fedAgain} more time${v.fedAgain === 1 ? "" : "s"}` : ""}`,
     ...(v.item.origin ? [originLine(v.item.origin)] : []), ...(mayHoldSecret(v.item) ? ["It may hold a secret. If you looked and it holds none: kiln feed clear"] : []), ...(v.note ? [v.note] : []),
     `\nThe original\n${text === null ? "  (no text that KILN can read)" : plain(text).split("\n").map((l) => `  ${l}`).join("\n")}`,
     ...(p ? [`\nDraft by ${line(p.model)}${p.locality === "local" ? ", on this machine" : p.locality ? ", elsewhere" : ""}, ${when(p.sortedAt)}\n  ${line(p.gist)}`, ...p.destinations.map((d) => `  ${placeName(d)}: ${line(d.wording)}${d.name ? `\n      ${line(d.name)}: ${line(d.sentence ?? "")}` : ""}`)] : []),
     ...(v.trail.length > 0 ? [`\nWhere it went\n${v.trail.map(trailLine).join("\n")}`] : []),
+    ...(shared ? [`\nShared with the team: version ${shared.version}, ${when(shared.at)}`] : []),
     `\nWhat you can choose (kiln feed route --id ${v.item.id} --destination …)\n${Object.entries(PLACES).map(([k, d]) => `  ${k}: ${d.does} ${d.back}`).join("\n")}`,
     ...(places ? [`  gates that are open: ${places.gates.map((g) => `${g.id} (${line(g.title)})`).join(", ") || "none"}`] : ["  the gates that are open: add --store <dir>"]), `  steps: ${Object.entries(FEED_STEPS).map(([k, s]) => `${k} (${s.name})`).join(", ")}`,
-  ].join("\n"), { item: v.item, proposal: p, trail: v.trail, standing: v.standing, note: v.note, ...(places ? { places } : {}) });
+  ].join("\n"), { item: v.item, proposal: p, trail: v.trail, standing: v.standing, note: v.note, shared, ...(places ? { places } : {}) });
   return 0;
 }
 
@@ -191,6 +193,18 @@ async function unroute({ a, feed, hostDir, say }: At): Promise<number> {
 const told = (v: FeedView): string => `${v.item.id}  ${line(v.title)}\n${v.note ?? STATE[v.standing]}`;
 const sort = async ({ a, feed, say }: At): Promise<number> => { const v = feed.sort(id(a)); say(told(v), v.item); return 0; };
 const clear = async ({ a, feed, say }: At): Promise<number> => { const v = feed.clear(id(a)); say(`${told(v)}\nIt counts as holding no secret, because you looked.`, v.item); return 0; };
+/** FR-030 to FR-034: one item, exactly as the others will have it, and only after a yes. */
+async function share({ a, feed, hostDir, asker, say }: At): Promise<number> {
+  const it = id(a), store = a.one("store"), s = store ? await reached(store, hostDir, (_r, about) => feed.prepareShare(it, about?.vaults as { factory: string; workshop: string } | undefined)) : await feed.prepareShare(it);
+  const shown = `This is what leaves:\n\n${line(s.title)}\n\n${plain(s.text).trimEnd()}\n\nNo secret was found, and nothing restricted. It is signed by you (${s.member}). It changes no roadmap, knowledge or rule of the team.\nYou cannot take it back completely: the team space keeps its history.${s.version > 1 ? `\nIt takes the place of version ${s.version - 1}.` : ""}`;
+  if (a.has("yes")) { if (!a.has("json")) console.log(`${shown}\n`); } else {
+    const answer = a.has("json") ? null : await asker.ask(`${shown}\n\nShare it? [y/N] `);
+    if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was sent. To agree: --yes` : "Nothing was sent.", { needs: "yes", shown }); return 1; }
+  }
+  const r = await feed.share(it, s);
+  say(`Shared as ${r.id}, version ${r.version}.${r.arrived ? "" : `\nSigned and ready. It leaves with the next exchange with the team (kiln team publish), because their repository does not answer now: ${line(r.why ?? "no reason was given")}`}`, r);
+  return 0;
+}
 const SORTING: Record<SortingSetting, string> = { local: "with a model on this machine only", elsewhere: "also with a model elsewhere, but never what may hold a secret", off: "turned off" };
 async function settings({ a, feed, asker, say }: At): Promise<number> {
   const to = a.one("sorting");
@@ -215,4 +229,4 @@ async function settings({ a, feed, asker, say }: At): Promise<number> {
   return 0;
 }
 const WHERE_SORTED: Record<SortingSetting, string> = { local: "What you feed is sorted on this machine.", elsewhere: "What you feed may be sorted by a model elsewhere, as you allowed.", off: "Nothing is sorted, because you turned that off." };
-const ACTS: Record<string, (x: At) => Promise<number>> = { capture, list, item, sort, route, unroute, clear, settings };
+const ACTS: Record<string, (x: At) => Promise<number>> = { capture, list, item, sort, route, unroute, clear, share, settings };

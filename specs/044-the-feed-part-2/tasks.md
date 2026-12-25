@@ -85,9 +85,9 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/`, `.specify/` or
 
 ## Phase 8: User Story 5 — Share one item with the team (P3)
 
-- [ ] T034 [US5] Tests, then `packages/team/src/bench.ts` and `packages/cli/src/feed-service.ts`: kind `item`; preview, secret, restricted material, signature; a file refused; an older KILN skips it; the team space unreachable (FR-030 to FR-034, R8).
-- [ ] T035 [US5] The team's roadmap, knowledge, claims and rules are the same, byte for byte (SC-005).
-- [ ] T036 [US5] `kiln feed share`, the page before sharing, and the item in the team space.
+- [X] T034 [US5] Tests, then `packages/team/src/bench.ts` and `packages/cli/src/feed-service.ts`: kind `item`; preview, secret, restricted material, signature; a file refused; an older KILN skips it; the team space unreachable (FR-030 to FR-034, R8).
+- [X] T035 [US5] The team's roadmap, knowledge, claims and rules are the same, byte for byte (SC-005).
+- [X] T036 [US5] `kiln feed share`, the page before sharing, and the item in the team space.
 
 ## Phase 9: Polish
 

@@ -32,6 +32,7 @@ import { knowledgeAt, partsOf, type KnowledgeCtx } from "./knowledge-service.ts"
 import { factoryTiers, teamTier, type IngestAs } from "./promotion-tiers.ts";
 import { askedBy, depsFor } from "./research-commands.ts";
 import { stateOf } from "./spike-commands.ts";
+import { wordsIn } from "./shared-results.ts";
 import { endTold, handOn, lookAtTeam, prepareHandOn, prepareShare, prepareToTeam, sayFinding, share, sharedNamed, takeOver, teamAt, tell, toTeam, waitingHere, type Sent } from "./bench-team.ts";
 import { findingId } from "#bench/spike/remote.ts";
 import { inPlain } from "#bench/spike/command.ts";
@@ -303,7 +304,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
     look("/bench/command", async ({ desk }, q) => commandView(desk.store.spikes.mustCommand(q("id")))),
     look("/bench/candidate", async ({ desk, ...x }, q) => ({ ...(await shown({ desk, ...x }, q("id"))), mine: desk.store.links.all(q("id")).map((l) => ({ id: l.id, what: l.what })) })),
     look("/bench/team", async ({ desk }) => teamView(desk, d.configDir)),
-    look("/bench/shared", async ({ desk }, q) => { const x = sharedNamed(desk, q("id")), me = teamAt(desk, d.configDir)?.member; return { ...sharedView(desk, x, x.member === me), parts: partsOf(bodyOf(x.text)) }; }),
+    look("/bench/shared", async ({ desk }, q) => { const x = sharedNamed(desk, q("id")), me = teamAt(desk, d.configDir)?.member; return { ...sharedView(desk, x, x.member === me), parts: partsOf(wordsIn(x)), ...(x.kind === "item" ? { fed: x.text } : {}) }; }),
     look("/bench/branches", async ({ desk }) => ({ means: UNGATED_MEANS, ungated: UNGATED, branches: (await keptBranches(desk)).map((b) => ({ branch: b.branch, commits: b.commits, bytes: b.bytes, at: b.at, spike: b.spike ? { id: b.spike.id, question: b.spike.question, live: isLive(b.spike), says: stateOf(b.spike) } : null })) })),
     { path: "/bench/act", method: "POST", handle: async (req, res) => {
       try {

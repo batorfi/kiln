@@ -19,7 +19,7 @@ import { CandidateError, viewsOf } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
 import { reached } from "./feed-commands.ts";
 import { feedDocument, textOf } from "./feed-document.ts";
-import { fileOf, FeedRefused, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, type FeedView, type Reach } from "./feed-service.ts";
+import { fileOf, FeedRefused, FeedSecret, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, type FeedView, type Reach } from "./feed-service.ts";
 import { gatesAhead } from "./gate-links.ts";
 import { knowledgeAt } from "./knowledge-service.ts";
 
@@ -36,7 +36,7 @@ const PATIENCE = 1500;
 const SAID = new Set(["FeedRefused", "CandidateError", "NotebookError", "SpikeError", "ConfigError", "Refuse"]);
 export const mayAskFeed = {
   route: { id: "text", place: "text", target: "text?", feature: "text?", name: "text?", sentence: "text?", assumes: "list?", confirmed: "text?" },
-  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text?", folder: "text?", confirmed: "text?" },
+  unroute: { choice: "text" }, sort: { id: "text" }, clear: { id: "text" }, settings: { sorting: "text?", folder: "text?", confirmed: "text?" }, share: { id: "text", confirmed: "text?" },
 } satisfies Record<string, Record<string, Kind>>;
 type ActName = keyof typeof mayAskFeed;
 
@@ -74,6 +74,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     if (e instanceof BodyTooLarge) return json(res, 413, { error: "it is larger than 25 MB" });
     if (e instanceof Fault) return json(res, e.status, { error, ...e.more });
     if (e instanceof FeedUnreachable) return json(res, 503, { error: "the factory it was sent to does not answer. Nothing was changed" });
+    if (e instanceof FeedSecret) return json(res, 422, { error, secret: true, line: e.line });
     if (e instanceof FeedRefused && e.kind) return json(res, e.kind === "absent" ? 404 : 409, { error });
     if (x.name === "DeskError") return json(res, 403, { error });
     if (x.name === "NoteChanged" || (e instanceof CandidateError && e.stale)) return json(res, 409, { error });
@@ -116,7 +117,7 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
       cleared: i.clearedAt, line: mayHoldSecret(i) && text !== null ? findSecretLike(text)?.line ?? null : null, times: feed.store.fedAgain(id).map((c) => ({ at: c.at, way: wayOf(c.source) })),
       draft: p ? { gist: p.gist, findings: (p.findings as { findings?: string[] } | null)?.findings ?? [], model: p.model, where: p.locality, at: p.sortedAt, places: p.destinations } : null,
       trail: v.trail.map((r) => ({ id: r.id, place: r.destination, target: r.target, targetName: targetName(r, places.gates), feature: r.detail.feature ?? null, state: r.state, at: r.routedAt, until: r.unroutedAt, by: r.routedBy.replace(/^human@/, ""), why: r.detail.why ? inPage(r.detail.why) : null, made: r.made, elsewhere: r.detail.store !== undefined && resolve(r.detail.store) !== own, back: r.state === "active" && r.destination !== "knowledge-page" })),
-      places: Object.entries(PLACES).map(([place, w]) => ({ place, back: w.back })), gates: places.gates, sorting: sorting(x),
+      places: Object.entries(PLACES).map(([place, w]) => ({ place, back: w.back })), gates: places.gates, sorting: sorting(x), sharing: feed.sharing(id),
       steps: Object.entries(FEED_STEPS).map(([step, s]) => ({ step, name: s.name, features: ahead.filter((f) => f.gates.some((g) => g.key === s.gate)).map((f) => ({ id: f.id, name: f.name })) })),
     };
   }
@@ -165,8 +166,13 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
     let timer: ReturnType<typeof setTimeout>;
     return Promise.race([work, new Promise<object>((r) => { timer = setTimeout(() => r({ choice: null, state: "sending", made: null }), PATIENCE); })]).finally(() => clearTimeout(timer));
   }
+  /** FR-031: letter for letter what leaves. */
+  async function share({ feed }: Asked, a: Fields): Promise<object> {
+    const id = a.id as string, s = await feed.prepareShare(id), seen = { title: s.title, text: s.text, version: s.version, by: s.member };
+    return twice(a, seen, seen, async () => { const r = await feed.share(id, s); return { ...r, why: r.why === null ? null : inPage(r.why) }; });
+  }
   const DO: Record<ActName, (x: Asked, a: Fields) => Promise<object>> = {
-    route,
+    route, share,
     async unroute({ feed, desk }, a) {
       const choice = a.choice as string, there = feed.store.getRouting(choice)?.detail.store, back = (r: Reach): Promise<FeedRouting> => feed.unroute(choice, async () => r);
       const r = there === undefined || resolve(there) === own ? await back(reach) : existsSync(there) ? await reached(there, desk.hostDir, back) : (() => { throw new FeedUnreachable("its factory is gone"); })();

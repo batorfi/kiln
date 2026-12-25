@@ -4,6 +4,7 @@ import { actorFor } from "#contracts/events/grammar.ts";
 import { FEED_STEPS, isFeedStep, MOST_FED } from "#contracts/feed.ts";
 import type { FeedCommand, FeedPlaces } from "#durable/feed.ts";
 import type { JSON as Json } from "#durable/types.ts";
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join } from "node:path";
@@ -11,7 +12,7 @@ import { MOST_ASKED } from "#durable/walk/feed-question.ts";
 import { readRoadmapBrief, writeRoadmapBrief } from "#record/config/roadmap-brief.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import {
-  beginRouting, captureItem, checkFolder, clearSecret, FeedRoutingAlreadyActive, finishRouting, leftOutNow, lookInFolder, mayHoldSecret, putAside, readRawContent, setFolder, setSorting, sortingSetting, STANDS, unrouteItem, watchedFolder, withdrawRouting, WorkshopStore, writeRawContent,
+  beginRouting, captureItem, checkFolder, clearSecret, FeedRoutingAlreadyActive, finishRouting, leftOutNow, lookInFolder, mayHoldSecret, putAside, readRawContent, recordShared, setFolder, setSorting, sortingSetting, STANDS, unrouteItem, watchedFolder, withdrawRouting, WorkshopStore, writeRawContent,
   type FeedDestination, type FeedDetail, type FeedItem, type FeedKind, type FeedOrigin, type FeedProposal, type FeedRouting, type LeftOut, type OwnPlace, type SortingSetting,
 } from "#server/feed-store.ts";
 import { captureFed } from "#bench/capture.ts";
@@ -22,7 +23,9 @@ import { sha256, type Note } from "#bench/store.ts";
 import { CandidateError, candidatesOf, change, prepare, propose, type Act, type Proposal } from "./candidate-service.ts";
 import { candidateDigest } from "#director/roadmap/candidates.ts";
 import { feedDocument, textOf } from "./feed-document.ts";
+import { prepareItem, secretLines, share as shareWith, teamAt, type ToShare } from "./bench-team.ts";
 import { toldIn } from "./shared-results.ts";
+import { wordsOfRestricted } from "./restricted-words.ts";
 import { maySort } from "./feed-sorting.ts";
 import { codeOf, factoryHome } from "./factory-home.ts";
 
@@ -38,6 +41,8 @@ export interface Reach {
 }
 /** What was refused, and why, in words for the person. `absent`: there is no such thing. `taken`: somebody was faster. */
 export class FeedRefused extends Error { override name = "FeedRefused"; readonly kind: "absent" | "taken" | null; constructor(message: string, kind: "absent" | "taken" | null = null) { super(message); this.kind = kind; } }
+/** It may hold a secret, in this line. The person can look, and say that it holds none. */
+export class FeedSecret extends FeedRefused { readonly line: number | null; constructor(line: number | null) { super(`this was not shared. ${line === null ? "It" : `Line ${line}`} looks like a secret. If you looked and it holds none, say so first (kiln feed clear)`); this.line = line; } }
 /** No factory answers, so nothing was done. */
 export class FeedUnreachable extends Error { override name = "FeedUnreachable"; }
 
@@ -85,6 +90,8 @@ const refusal = (r: Json): { reason: string; detail: string } | null => {
   return typeof reason === "string" ? { reason, detail: typeof o.detail === "string" && o.detail !== "" ? o.detail : reason } : null;
 };
 
+/** What the team part of KILN refuses, as the Feed says it. */
+const said = <T>(run: () => T): T => { const no = (e: unknown): never => { throw e instanceof Error && ["TeamError", "NotConfirmed", "TeamGitError"].includes(e.name) ? new FeedRefused(e.message) : e; }; try { const r = run(); return r instanceof Promise ? (r.catch(no) as T) : r; } catch (e) { return no(e); } };
 export interface FeedServiceOptions { hostDir: string; configDir: string; owner: string; now?: () => number; /** The model that would sort, when it is known. */ sorter?: () => { locality: string } | null; /** The person's bench, for notes and candidates. Whoever opened it closes it. */ desk?: Desk; /** The knowledge bases of the running factory: no folder of theirs is watched, and what is restricted in them is not shared. */ vaults?: { factory: string; workshop: string } }
 const megabytes = (n: number): string => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 100 * 1024 * 1024 ? 1 : 0)} MB`);
 const LEFT: Record<LeftOut, (size: number) => string> = {
@@ -172,8 +179,8 @@ export class FeedService {
     }
     return at;
   }
-  #vaults(): string[] {
-    const own = this.#o.vaults ? [this.#o.vaults.factory, this.#o.vaults.workshop] : [];
+  #vaults(of = this.#o.vaults): string[] {
+    const own = of ? [of.factory, of.workshop] : [];
     return [...new Set([...own, ...this.store.listFactories().flatMap((f) => { try { const h = factoryHome(f.store); return h ? [h.vault, h.workshopVault] : []; } catch { return []; } })])];
   }
   folder(): FolderView {
@@ -218,6 +225,37 @@ export class FeedService {
     const most = to === "step-question" ? MOST_ASKED : MOST_FED;
     if (text.length > most) throw new FeedRefused(`its text is ${text.length} characters long, and ${to === "step-question" ? "a step" : "a gate"} takes at most ${most}`);
     return text;
+  }
+
+  // ── the team ──
+  /** Whether there is a team to share with, and what the team has of this item. */
+  sharing(id: string): { team: boolean; shared: { version: number; at: number } | null; /** Why it cannot be shared at all. */ no: string | null } {
+    const { desk, configDir } = this.#o, i = this.must(id), s = this.store.shareOf(id);
+    return { team: desk !== undefined && teamAt(desk, configDir) !== null, shared: s && s.at !== null ? { version: s.version, at: s.at } : null, no: this.#notText(i) };
+  }
+  #notText(i: FeedItem): string | null { return i.kind === "text" || i.kind === "link" || i.kind === "ticket" ? null : `only text can be shared with the team, and this is ${i.kind === "screenshot" ? "a picture" : i.kind === "voice" ? "a recording" : "a file"}. Feed the words that they need, and share those`; }
+  /** FR-031: exactly what would leave. Nothing is written, except that the item may hold a secret when a closer look finds one. */
+  async prepareShare(id: string, /** Of the running factory, when it was asked. */ vaults = this.#o.vaults): Promise<ToShare> {
+    const i = this.must(id), desk = this.#desk(), { hostDir, configDir } = this.#o, no = this.#notText(i);
+    if (no) throw new FeedRefused(no);
+    if (!teamAt(desk, configDir)) throw new FeedRefused("this workshop is in no team space (kiln team join)");
+    const text = textOf(hostDir, i), title = this.title(i);
+    if (text === null) throw new FeedRefused("what was fed is not there any more");
+    if (i.clearedAt === null) {
+      const [line] = secretLines(text), other = line === undefined && (i.secretFlagged || secretLines(title).length > 0);
+      if (line !== undefined || other) { this.store.flagSecret(id); throw new FeedSecret(line ?? findSecretLike(text)?.line ?? null); }
+    }
+    const page = i.origin && "page" in i.origin ? i.origin.page : null, from = await wordsOfRestricted(this.#vaults(vaults), `${title}\n${text}`, page);
+    if (from !== null) throw new FeedRefused(`it holds words of "${from}", which is restricted, so it cannot go to the team`);
+    const own = this.store.shareOf(id), had = own && toldIn(hostDir).shared.find((x) => x.id === own.sharedId);
+    return said(() => prepareItem(desk, configDir, { id: own?.sharedId ?? null, title: own && had ? had.title : title, text })); // a title that KILN drafts anew is no new version
+  }
+  /** FR-032: signed by this person and filed in the team space. It changes nothing else there. `arrived`: the team has it; else it leaves with the next exchange. */
+  async share(id: string, x: ToShare): Promise<{ id: string; version: number; arrived: boolean; why: string | null }> {
+    const desk = this.#desk(), named_ = this.store.nameShare(id, `f-${randomBytes(5).toString("hex")}`);
+    const sent = await said(() => shareWith(desk, this.#o.configDir, { ...x, id: named_.sharedId }));
+    recordShared(this.#o.hostDir, this.store, id, x.version, this.#by, this.#now());
+    return { id: sent.id, version: x.version, arrived: sent.arrived, why: sent.why ?? null };
   }
 
   #desk(): Desk { if (!this.#o.desk) throw new FeedRefused("your bench is needed for that, and it is not open here"); return this.#o.desk; }

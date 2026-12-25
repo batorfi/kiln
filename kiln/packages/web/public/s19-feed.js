@@ -151,6 +151,7 @@
     if (i.aside) rows.push([i.aside, "Put aside by you"]);
     if (i.cleared) rows.push([i.cleared, "You said that it holds no secret"]);
     if (i.draft) rows.push([i.draft.at, ["Sorted by ", mono(i.draft.model), i.draft.where ? " " + runs(i.draft.where) : null]]);
+    if (i.sharing.shared) rows.push([i.sharing.shared.at, "Shared with the team by you" + (i.sharing.shared.version > 1 ? ", version " + i.sharing.shared.version : "")]);
     i.times.forEach(function (t) { rows.push([t.at, "Fed again " + fedBy(t.way)]); });
     rows.sort(function (a, b) { return b[0] - a[0]; }); rows.push([i.at, "Fed " + fedBy(i.way)]);
     return card("Its trail", [i.trail.length || i.aside ? null : h("p", {}, "You have chosen nothing yet. Whatever you choose stands here, with what became of it."), h("ul", { cls: "log" }, rows.map(function (r) { return h("li", {}, h("time", { datetime: new Date(r[0]).toISOString() }, when(r[0])), h("p", {}, r[1])); }))]);
@@ -166,11 +167,39 @@
         button(label, "secondary", function (e) { run(e.currentTarget, function () { return act("route", { id: i.id, place: id }); }, function () { say({ note: "Kept as a note.", "roadmap-input": "The planner reads it next time.", suggestion: "It stands in Needs you.", "not-now": "Put aside. Nothing was created." }[id]); kit.needs(); return seeItem(i.id, true).then(top); }, retaken(i.id)); }, { "aria-label": label + ": " + name, "data-key": "p" + id }));
     }));
   }
+  /** Only for somebody who is in a team. It is no place of the item: it can wait here and be shared, or be dealt with and not. */
+  function teamCard(i) {
+    var s = i.sharing; if (!s.team) return null;
+    return card("Your team", [s.shared ? h("p", {}, "You shared it " + when(s.shared.at) + ".") : h("p", {}, "You can share this one item. You see first what leaves."), s.no ? h("p", { cls: "side-note" }, dot(s.no)) : h("div", { cls: "row" }, linkTo("/item/" + i.id + "/share", s.shared ? "Share it again…" : "Share with the team…", { cls: "button button--secondary" }))]);
+  }
+  function seeShare(id) {
+    return get("/feed/item", { id: id }).then(function (i) {
+      var crumbs = [linkTo("/", "Feed"), linkTo("/item/" + id, cut(i.title, 60))], back = function (words_) { return linkTo("/item/" + id, words_, { cls: "button button--quiet" }); };
+      var page = function (children) { place([header(crumbs, "Share with the team"), h("div", { cls: "stack narrow" }, children)]); };
+      function draw(r, changed) {
+        var s = r.seen, li = function (words_) { return h("li", {}, h("span", { cls: "ok", "aria-hidden": "true" }, "✓"), words_); };
+        page([changed ? standing("", "It changed while you looked.", "This is what would leave now. Nothing was shared.") : null, h("section", { cls: "card", "aria-label": "This is what leaves" }, h("h2", { cls: "doc-title" }, "This is what leaves"), h("p", {}, h("strong", {}, s.title)), h("pre", { cls: "given", tabindex: "0", "aria-label": "The text" }, s.text), h("ul", { cls: "checks" }, li("No secret found"), li("Nothing restricted in it")),
+          h("p", {}, "It is signed by you, as " + s.by + ". It changes no roadmap, knowledge or rule of the team."), s.version > 1 ? h("p", {}, "It takes the place of version " + (s.version - 1) + ".") : null, standing("info", "You cannot take it back completely.", "The team space keeps its history."),
+          h("div", { cls: "row" }, button("Share it, signed by you", "primary", function (e) { run(e.currentTarget, function () { return act("share", { id: id, confirmed: r.digest }); }, function (d) {
+            if (d.arrived) { say("Shared with the team."); return go("/item/" + id); }
+            page([standing("info", "Signed and ready.", "It leaves with the next exchange with the team, because their repository does not answer now."), d.why ? note(dot(d.why)) : null, h("div", { cls: "row" }, back("Back to the item"))]); say("Signed and ready. It has not left yet.");
+          }, function (e_) { if (e_.status === 409 && e_.body.seen) { draw(e_.body, true); return true; } if (e_.status === 422) { no(e_); return true; } return false; }); }), back("Cancel")))]);
+      }
+      function no(e) {
+        var b = e.body || {}; if (!b.secret) return page([standing("danger", "This was not shared.", dot(e.message)), h("div", { cls: "row" }, back("Back to the item"))]);
+        var lines = b.line && i.text ? i.text.split("\n") : [], line_ = lines[b.line - 1], show_ = h("div");
+        page([standing("danger", "This was not shared.", (b.line ? "Line " + b.line : "It") + " looks like a password or a key."), h("div", { cls: "row" }, line_ !== undefined ? button("Show line " + b.line, "secondary", function () { renew(show_, [h("pre", { cls: "given", tabindex: "-1", id: "line", "aria-label": "Line " + b.line }, line_)]); document.getElementById("line").focus(); }) : null,
+          button("I looked: it is no secret", "secondary", function (e_) { run(e_.currentTarget, function () { return act("clear", { id: id }); }, function () { say("It counts as holding no secret, because you looked."); return ask(); }); }), back("Cancel")), show_]);
+      }
+      function ask() { return act("share", { id: id }).then(function (r) { draw(r); }, function (e) { if (e.status !== 422) throw e; no(e); }); }
+      return ask();
+    });
+  }
   /** After a choice the page begins with what came of it. */
   function top() { var h1 = kit.view.querySelector("h1"); if (h1) { h1.focus({ preventScroll: true }); window.scrollTo(0, 0); } }
   function seeItem(id, keep) {
     return get("/feed/item", { id: id }).then(function (i) {
-      var all = [header([linkTo("/", "Feed")], i.title), h("div", {}, standsNow(i)), h("div", { cls: "halves" }, h("div", { cls: "stack" }, h("div", {}, secretOf(i), whyNot(i)), whatYouFed(i), draftOf(i), trailOf(i)), places(i))];
+      var all = [header([linkTo("/", "Feed")], i.title), h("div", {}, standsNow(i)), h("div", { cls: "halves" }, h("div", { cls: "stack" }, h("div", {}, secretOf(i), whyNot(i)), whatYouFed(i), draftOf(i), trailOf(i)), h("div", { cls: "stack" }, places(i), teamCard(i)))];
       if (keep) { renew(kit.view, all); document.title = "KILN — " + i.title; } else place(all);
       var busy = i.trail.some(function (t) { return t.state === "sending"; }), soon = i.without && ["sorting", "later"].indexOf(i.without.is) >= 0 && i.standing === "unsorted";
       if (busy || soon) { var was = JSON.stringify(i), look = function () { again(function () { get("/feed/item", { id: id }).then(function (n) { if (JSON.stringify(n) !== was) return seeItem(id, true); look(); }, look); }, busy ? 1500 : 5000); }; look(); }
@@ -276,7 +305,7 @@
 
   function show() {
     var mine = ++visit, at = location.hash.replace(/^#\/?/, "").split("/").map(function (s) { try { return decodeURIComponent(s); } catch (e) { return s; } }); clearTimeout(timer); kit.quiet();
-    var see = at[0] === "item" && at[1] ? (at[2] ? seeChoose(at[1], at[2]) : seeItem(at[1])) : at[0] === "settings" ? seeSettings() : seeList();
+    var see = at[0] === "item" && at[1] ? (at[2] === "share" ? seeShare(at[1]) : at[2] ? seeChoose(at[1], at[2]) : seeItem(at[1])) : at[0] === "settings" ? seeSettings() : seeList();
     return see.catch(function (e) {
       if (mine !== visit) return;
       if (e.status === 404) return place([header([linkTo("/", "Feed")], "It is not there", dot(e.message)), h("p", {}, linkTo("/", "See what you fed"))]);

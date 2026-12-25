@@ -15,7 +15,7 @@ export const MOST_WORDS = 300;
 interface Act { id: string; member: string; at: string; signature: string }
 /** Who looks into what, in the words they confirmed. */
 export interface Looking extends Act { words: string; ended?: string }
-export interface SharedResult extends Act { kind: "note" | "research" | "report"; title: string; version: number; /** Of its text, which stands beside it. */ digest: string }
+export interface SharedResult extends Act { /** `item` (r54): what somebody fed, letter for letter. It carries no labels and is no evidence. A KILN before r54 does not know the kind and shows nothing of it. */ kind: "note" | "research" | "report" | "item"; title: string; version: number; /** Of its text, which stands beside it. */ digest: string }
 export interface HandedRun { text: string; state: string; exit: number | null; ms: number | null; /** Only when its owner said so. */ output?: string; outputCut?: boolean }
 export interface HandedSpike extends Act {
   to: string; question: string; judgedBy: string; base: string; baseName: string; branch: string; commit: string; usedMinutes: number;
@@ -33,7 +33,7 @@ const isLine = (v: unknown, most: number): boolean => isText(v) && v.trim() !== 
 const isRun = (r: unknown): boolean => isObject(r) && isText(r.text) && ["done", "failed", "stopped", "interrupted"].includes(r.state as string) && isNumber(r.exit) && isNumber(r.ms) && (r.output === undefined || isText(r.output)) && (r.outputCut === undefined || typeof r.outputCut === "boolean");
 const SHAPE: Record<BenchKind, (x: Record<string, unknown>) => boolean> = {
   claim: (x) => isLine(x.words, MOST_WORDS) && (x.ended === undefined || isMoment(x.ended)),
-  shared: (x) => ["note", "research", "report"].includes(x.kind as string) && isLine(x.title, 200) && isCount(x.version) && (x.version as number) > 0 && isText(x.digest),
+  shared: (x) => ["note", "research", "report", "item"].includes(x.kind as string) && isLine(x.title, 200) && isCount(x.version) && (x.version as number) > 0 && isText(x.digest),
   spike: (x) => isName(x.to) && isText(x.question) && isText(x.judgedBy) && isCommit(x.base) && isCommit(x.commit) && isRef(x.baseName) && isRef(x.branch) && x.branch.startsWith("spike/") && isCount(x.usedMinutes) && isCount(x.leftOut)
     && Array.isArray(x.runs) && x.runs.every(isRun) && Array.isArray(x.measured) && x.measured.every((m) => isObject(m) && isText(m.name) && isText(m.value) && (m.unit === null || isText(m.unit))),
 };
