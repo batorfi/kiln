@@ -11,6 +11,8 @@ import { git } from "./local-commands.ts";
 import { newId, sha256, type BenchStore, type Note } from "./store.ts";
 
 export class NotebookError extends Error { override name = "NotebookError"; }
+/** r35: the file is not the one that was shown. */
+export class NoteChanged extends NotebookError { override name = "NoteChanged"; }
 
 /** A place private notes must never be: everything in it is shared, or committed for others. */
 export interface SharedPlace { path: string; what: string }
@@ -272,16 +274,46 @@ export class Notebook {
     const added = `promoted-to: ${JSON.stringify([...new Set([...before, ...pages])])}`;
     const head = line ? front[1].replace(line[0], () => added) : `${front[1]}\n${added}`;
     const next = `---\n${head}\n---\n${text.slice(front[0].length)}`;
+    if (!this.#replace(file, digest, next)) return false;
+    this.#store.setNoteDigest(id, sha256(next));
+    this.#remember(`link ${id}`);
+    return true;
+  }
+  /** Only while the file is still what it was. */
+  #replace(file: string, digest: string, next: string): boolean {
     const temporary = join(dirname(file), `.${basename(file)}.kiln-new`);
     try {
       writeFileSync(temporary, next, { flag: "wx" });
       if (sha256(readFileSync(file, "utf8")) !== digest) return false;
       renameSync(temporary, file);
+      return true;
     } finally {
       rmSync(temporary, { force: true });
     }
-    this.#store.setNoteDigest(id, sha256(next));
-    this.#remember(`link ${id}`);
-    return true;
+  }
+  /** The note as its owner was shown it, and one that KILN may write: a file of their own is changed only where they wrote it. */
+  #shown(id: string, digest: string): { note: Note; text: string } {
+    const { note, text } = this.read(id);
+    if (note.source === OWN_FILE) throw new NotebookError("this is a file of your own: KILN reads it and never changes it");
+    if (sha256(text) !== digest) throw new NoteChanged("the note was changed in another place: nothing was saved");
+    return { note, text };
+  }
+  /** r35 (FR-060): its owner writes it anew. What KILN says at its top stays, and the new words are looked through for secrets again. */
+  edit(id: string, digest: string, body: string): Note {
+    const { note, text } = this.#shown(id, digest), front = FRONT.exec(text)?.[0] ?? "", next = front + body.replace(/\r\n/g, "\n");
+    if (body.trim() === "" && !note.attachment) throw new NotebookError("a note without a word is no note: delete it instead");
+    if (next === text) return note;
+    if (!this.#replace(join(this.folder(), note.path), digest, next)) throw new NoteChanged("the note was changed in another place: nothing was saved");
+    this.#store.setNoteContent(id, sha256(next), secretIn(next) ?? this.#secretBeside(this.folder(), note.attachment));
+    this.#remember(`edit ${id}`);
+    return this.#store.note(id)!;
+  }
+  /** Its file goes, and what is kept beside it. KILN's own notebook has a history that keeps both; a vault of its owner has none that KILN knows of. */
+  remove(id: string, digest: string): { inHistory: boolean } {
+    const { note } = this.#shown(id, digest), root = this.folder(), beside = note.attachment && join(root, note.attachment);
+    rmSync(join(root, note.path));
+    if (beside && existsSync(beside) && lstatSync(beside).isFile() && inside(realPath(beside), root)) rmSync(beside);
+    this.#remember(`remove ${id}`);
+    return { inHistory: !this.isOwnVault && this.historyProblem === null };
   }
 }

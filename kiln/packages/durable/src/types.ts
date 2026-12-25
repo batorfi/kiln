@@ -724,6 +724,8 @@ export interface NeedsYouItem {
   conceptId?: string;
   /** r60 stage 3 (FR-055): a change of the team's set that this person's signature is asked for. */
   proposalId?: string;
+  /** r35 (FR-061): private work of the person who asks, added for them alone where their own bench can be read. A factory never sets it, and nothing keeps it. */
+  bench?: { spike: string; about: string; /** A command that waits, whole. */ command?: string };
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

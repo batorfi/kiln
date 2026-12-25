@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS spike_session (sessionId TEXT PRIMARY KEY REFERENCES 
 CREATE TABLE IF NOT EXISTS spike_command (id TEXT PRIMARY KEY, spikeId TEXT NOT NULL REFERENCES spike(id), sessionId TEXT, asked INTEGER, text TEXT NOT NULL, purpose TEXT NOT NULL, state TEXT NOT NULL, standing INTEGER NOT NULL DEFAULT 0, byStanding INTEGER NOT NULL DEFAULT 0, because TEXT, "commit" TEXT, changed INTEGER NOT NULL DEFAULT 0, minutes INTEGER NOT NULL, pid INTEGER, askedAt INTEGER NOT NULL, startedAt INTEGER, ms INTEGER, exit INTEGER, output TEXT NOT NULL DEFAULT '', outputCut INTEGER NOT NULL DEFAULT 0, secretFlag TEXT, clearedAt INTEGER, busy INTEGER, stopAsked INTEGER NOT NULL DEFAULT 0, runner INTEGER, moved TEXT NOT NULL DEFAULT '[]', "left" TEXT NOT NULL DEFAULT '[]', series TEXT, UNIQUE (sessionId, asked));
 CREATE TABLE IF NOT EXISTS spike_measurement (id TEXT PRIMARY KEY, spikeId TEXT NOT NULL REFERENCES spike(id), name TEXT NOT NULL, content TEXT NOT NULL, UNIQUE (spikeId, name));
 CREATE TABLE IF NOT EXISTS spike_rests (spikeId TEXT NOT NULL REFERENCES spike(id), path TEXT NOT NULL, PRIMARY KEY (spikeId, path));
+CREATE TABLE IF NOT EXISTS spike_up (spikeId TEXT PRIMARY KEY REFERENCES spike(id), at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS spike_said (spikeId TEXT NOT NULL REFERENCES spike(id), n INTEGER NOT NULL, sessionId TEXT NOT NULL, text TEXT NOT NULL, round INTEGER, at INTEGER NOT NULL, PRIMARY KEY (spikeId, n));
 `;
 type Row = Record<string, unknown>;
@@ -106,10 +107,13 @@ export class SpikeRecords {
       if (passed < 1000 || passed > GAP_MS) return [];
       this.#db.run("UPDATE spike SET usedSeconds = usedSeconds + MIN(?, MAX(0, (? - createdAt) / 1000)) WHERE state = 'open' AND paused = 0", Math.floor(passed / 1000), now);
       const up = this.#db.all("SELECT * FROM spike WHERE state = 'open' AND usedSeconds >= minutes * 60").map((r) => this.#spike(r)!);
-      for (const s of up) this.#db.run("UPDATE spike SET state = 'time-up' WHERE id = ?", s.id);
+      for (const s of up) { this.#db.run("UPDATE spike SET state = 'time-up' WHERE id = ?", s.id); this.#db.run("INSERT INTO spike_up (spikeId, at) VALUES (?, ?) ON CONFLICT (spikeId) DO UPDATE SET at = excluded.at", s.id, now); }
       return up.map((s) => this.spike(s.id)!);
     });
   }
+
+  /** When its time was last over. */
+  upSince(id: string): number | null { return (this.#db.get("SELECT at FROM spike_up WHERE spikeId = ?", id)?.at as number | undefined) ?? null; }
 
   // ── an agent's work in it ──
   addSession(spikeId: string, task: string, model: string, locality: Place): Session {

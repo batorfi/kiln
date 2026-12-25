@@ -2,22 +2,22 @@
 // (`--store`), and what goes to it is a session's identifier — the notes stay in the private store both read.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writePlainFile } from "#durable/plain-path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
-import { publish as publishToTeamSpace } from "#team/publish.ts";
 import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
-import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier, type Tiers } from "#bench/promote.ts";
+import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier } from "#bench/promote.ts";
 import { askedAnswer, whatToDo } from "#bench/tend.ts";
 import { whyStopped } from "#bench/research.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { readConfig } from "#record/config/read.ts";
 import { webPolicyFor } from "#record/config/research-policy.ts";
-import { Usage, withFactory, type Client } from "./bench-client.ts";
+import { Usage, withFactory } from "./bench-client.ts";
+import { changeSettings } from "./bench-service.ts";
 import { linkTo } from "./candidate-service.ts";
+import { factoryTiers, teamTier } from "./promotion-tiers.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
@@ -127,17 +127,8 @@ function clear(desk: Desk, noteId: string, say: Say): number {
 }
 function settings(desk: Desk, a: BenchArgs, say: Say): number {
   const { store, notebook } = desk;
-  for (const [flag, key] of [["remote-keeper", "remoteKeeper"], ["suggestions", "suggestions"]] as const) {
-    const v = a.one(flag);
-    if (v === undefined) continue;
-    if (v !== "on" && v !== "off") throw new Usage(`--${flag} is on or off`);
-    store.setSetting(key, v);
-    if (key === "suggestions" && v === "off") for (const s of store.sessions({ kind: "tend" })) if (["planned", "waiting", "running"].includes(s.state)) store.setState(s.id, "cancelled"); // a look that has begun ends too
-  }
-  const folder = a.one("folder");
-  if (folder !== undefined) notebook.useFolder(folder);
-  const transcriber = a.one("transcriber");
-  if (transcriber !== undefined) store.setSetting("transcriber", transcriber);
+  const onOff = (flag: string): "on" | "off" | undefined => { const v = a.one(flag); if (v !== undefined && v !== "on" && v !== "off") throw new Usage(`--${flag} is on or off`); return v; }, transcriber = a.one("transcriber");
+  changeSettings(desk, { remoteKeeper: onOff("remote-keeper"), suggestions: onOff("suggestions"), folder: a.one("folder"), transcriber });
   const now = { owner: desk.owner, notebook: notebook.folder(), ownVault: notebook.isOwnVault, remoteKeeper: store.setting("remoteKeeper") ?? "off", suggestions: store.setting("suggestions") ?? "on", transcriber: store.setting("transcriber") || null };
   say([
     `notebook        ${now.notebook}${now.ownVault ? "  (your own vault: KILN writes only in its KILN folder)" : ""}`,
@@ -218,7 +209,7 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
   }
   if (chosen[0] === "confirm") {
     const p = named(a.one("confirm")!);
-    const out = p.tier === "team" ? await confirmPromotion(desk, p.id, teamTier(desk)) : await withFactory(a, desk, (c) => confirmPromotion(desk, p.id, factoryTiers(c, desk)));
+    const out = p.tier === "team" ? await confirmPromotion(desk, p.id, teamTier(desk)) : await withFactory(a, desk, (c) => confirmPromotion(desk, p.id, factoryTiers((...a) => c.wikiIngest(...a) as never, desk.owner)));
     if ("refused" in out) {
       say(`not shared: ${out.detail ?? out.refused}\nyour draft is kept: ${promotionFile(store, out.promotion)}`, { id: p.id, refused: out.refused, detail: out.detail });
       return 1;
@@ -251,29 +242,4 @@ function drafted({ store }: Desk, a: BenchArgs, id: string, tier: string, say: S
   const p = store.promotion(id)!;
   say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });
   return 0;
-}
-
-const notHere = async () => ({ refused: "invalid-move", detail: "not a tier of this route" });
-function factoryTiers(c: Client, desk: Desk): Tiers {
-  return {
-    publishToTeam: notHere,
-    ingest: async (source, text, tier, promotion) => {
-      const r = (await c.wikiIngest(source, text, "these are takeaways a person confirmed: put them where a reader would look for them, and keep every [n-…] reference", desk.owner, tier, promotion)) as { refused?: string; detail?: string; pagesWritten?: string[]; commit?: string | null };
-      return r.refused ? { refused: r.refused, detail: r.detail } : { pages: r.pagesWritten ?? [], commit: r.commit ?? null };
-    },
-  };
-}
-function teamTier(desk: Desk): Tiers {
-  return {
-    ingest: notHere,
-    publishToTeam: async (page, text) => {
-      if (!existsSync(join(desk.teamSpace, ".git"))) return { refused: "not-a-member", detail: "this workshop is in no team space (kiln team join)" };
-      const file = join("knowledge", page);
-      writePlainFile(desk.teamSpace, file, text);
-      const sent = await publishToTeamSpace(desk.teamSpace, `${desk.owner} promotes "${page}" to team knowledge`, { only: [file] });
-      if (sent.status === "inner-repository") return { refused: "inner-repository", detail: `${sent.folders.join(", ")} is a git repository of its own, so its pages cannot reach the team: "kiln team knowledge check" says what to do` };
-      if (sent.status === "conflict") return { refused: "conflict", detail: `the team space changed the same page: run "kiln team subscribe --keep mine" or "--keep theirs", then confirm again (${sent.detail})` };
-      return sent.status === "pushed" || sent.status === "nothing-pending" ? { pages: [file], commit: null } : { refused: sent.status, detail: "nothing was published" };
-    },
-  };
 }

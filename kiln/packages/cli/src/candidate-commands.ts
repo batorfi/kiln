@@ -9,7 +9,7 @@ import { inPlain } from "#bench/spike/command.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Usage, withFactory, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
-import { asKept, candidatesOf, change, evidencePage, mustCandidate, prepare, propose as send, viewsOf, type Act, type CandidateView } from "./candidate-service.ts";
+import { afterwards, asKept, candidatesOf, change, evidenceOf, evidencePage, mustCandidate, prepare, propose as send, type Act, type CandidateView, viewsOf } from "./candidate-service.ts";
 import { knowledgeAt, openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
@@ -101,7 +101,7 @@ async function propose(x: At, rest: string[]): Promise<number> {
   if (rest.length > 0 || !a.has("name") || !a.has("sentence")) throw new Usage("give it a name and one sentence");
   return withFactory(a, desk, async (client, about) => {
     const p = await prepare(desk, store, about.factoryId, `cd-${randomBytes(5).toString("hex")}`, { name: a.one("name"), sentence: a.one("sentence"), assumptions: a.all("assumes"), from: a.one("from") }), k = knowledgeAt(about, store);
-    const [seen] = await viewsOf(k, [{ ...p.command, assumptions: p.command.assumptions.map((t) => ({ text: t })), evidence: [], by: desk.owner, at: Date.now(), state: "open", others: false, version: 1, work: {} }]), like = await viewsOf(k, p.like);
+    const [seen] = await viewsOf(k, [p.seen]), like = await viewsOf(k, p.like);
     const shown = [
       `What others will see:\n\n${text(seen!)}`,
       ...(p.link ? [`\n${p.link.id} stays private. Others see that there is one, not what it says.${p.link.what === "note" ? "" : " Its time and cost count into the totals of the candidate, without your name."}`] : []),
@@ -116,12 +116,10 @@ async function evidence(x: At, rest: string[]): Promise<number> {
   const { a, desk, store } = x, id = only(rest);
   if (!a.has("page")) throw new Usage("name a page that others can read: --page factory/<page>");
   return withFactory(a, desk, async (client, about) => {
-    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, a.one("page")!), there = c.evidence.find((e) => e.ref === page.ref), says = there ? there.says : asKept("what it says", a.one("says") ?? page.says, MOST.says), [now] = await viewsOf(k, [c]);
-    if (there && (proves.length === 0 || a.has("says"))) throw new Error(`${page.ref} is evidence of ${id} already. It can still prove an assumption (--proves <number>)`);
-    const next: Candidate = { ...c, evidence: there ? c.evidence : [...c.evidence, { ref: page.ref, says, ...(page.answer ? { answer: page.answer } : {}), by: desk.owner, at: Date.now() }], assumptions: c.assumptions.map((s) => (proves.includes(s.text) ? { ...s, proof: page.ref } : s)) }, [then] = await viewsOf(k, [next]);
+    const k = knowledgeAt(about, store), c = await mustCandidate(store, id), proves = numbered(a, "proves", c), page = await evidencePage(desk, k, a.one("page")!), [now] = await viewsOf(k, [c]), command = evidenceOf(c, now!.digest, page, { says: a.one("says"), proves }), says = command.says, [then] = await viewsOf(k, [afterwards(c, command, desk.owner)]);
     const shown = [`For ${c.id}, ${plain(c.name)}:\n`, `  ${plain(page.title)}  (${plain(page.ref)})`, `    ${page.labels}`, `    ${plain(says)}`, ...proves.map((t) => `    proves: ${plain(t)}`), `\nBefore  ${now!.readiness.because}`, `After   ${then!.readiness.because}`].join("\n");
     if (!(await agree(x, shown, "Add it?", { candidate: now, after: then }))) return 1;
-    await change(actOf(client), { kind: "evidence", id, seen: now!.digest, ref: page.ref, says, ...(page.answer ? { answer: page.answer } : {}), proves }, desk.owner);
+    await change(actOf(client), command, desk.owner);
     return after(x, k, id, `Added. ${then!.readiness.because}`);
   });
 }
@@ -130,11 +128,11 @@ async function edit(x: At, rest: string[]): Promise<number> {
   if (!["name", "sentence", "assumes", "drop", "unproven", "without"].some((f) => a.has(f))) throw new Usage("say what to change");
   return withFactory(a, desk, async (client, about) => {
     const k = knowledgeAt(about, store), c = await mustCandidate(store, id), [now] = await viewsOf(k, [c]), drop = numbered(a, "drop", c), more = a.all("assumes").map((t) => asKept("an assumption", t, MOST.assumption)), unproven = numbered(a, "unproven", c), without = a.all("without");
-    const command: CandidateCommand = {
+    const command: Extract<CandidateCommand, { kind: "edit" }> = {
       kind: "edit", id, seen: now!.digest, ...(a.has("name") ? { name: asKept("the name", a.one("name"), MOST.name) } : {}), ...(a.has("sentence") ? { sentence: asKept("the sentence", a.one("sentence"), MOST.sentence) } : {}),
       ...(drop.length + more.length > 0 ? { assumptions: [...new Set([...c.assumptions.map((s) => s.text).filter((t) => !drop.includes(t)), ...more])] } : {}), ...(unproven.length > 0 ? { unproven } : {}), ...(without.length > 0 ? { without } : {}),
     };
-    const kept = command.assumptions ?? c.assumptions.map((s) => s.text), [then] = await viewsOf(k, [{ ...c, name: command.name ?? c.name, sentence: command.sentence ?? c.sentence, evidence: c.evidence.filter((e) => !without.includes(e.ref)), assumptions: kept.map((t) => { const s = c.assumptions.find((y) => y.text === t); return s?.proof && !unproven.includes(t) && !without.includes(s.proof) ? { ...s } : { text: t }; }) }]);
+    const [then] = await viewsOf(k, [afterwards(c, command, desk.owner)]);
     if (!(await agree(x, `Now:\n\n${text(now!)}\n\nAfterwards:\n\n${text(then!)}`, "Change it?", { candidate: now, after: then }))) return 1;
     await change(actOf(client), command, desk.owner);
     return after(x, k, id, `${id} is changed.`);

@@ -15,7 +15,7 @@ import { Usage, withFactory } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
 import { mustCandidate } from "./candidate-service.ts";
 import { measure as takeMeasure } from "#bench/spike/report.ts";
-import { abandon, activeIn, allow, askAgent, behindTheGuard, changedFiles, conclude, draftReport, extend, forget, keepWork, keptBranches, NO_SANDBOX, refuse, reportFromRecord, reportOf, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
+import { abandon, activeIn, allow, askAgent, behindTheGuard, changedFiles, conclude, draftReport, extend, forget, keepWork, keptBranches, mayBeGiven, NO_SANDBOX, refuse, reportFromRecord, reportOf, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer is recognised>" --store <dir> [--minutes 90] [--name <branch>] [--for <candidate>]
@@ -75,15 +75,15 @@ const size = (bytes: number): string => (bytes < 1024 ? `${bytes} bytes` : bytes
 const age = (ms: number): string => { const days = Math.floor(ms / 86_400_000); return days === 0 ? "today" : `${plural(days, "day")} ago`; };
 const indented = (text: string): string => text.split("\n").map((l) => `  ${l}`).join("\n");
 /** A command or its output, with nothing hidden and nothing that a terminal would obey. */
-const plain = (text: string): string => inPlain(text.replace(/\r\n/g, "\n").replaceAll("\t", "    ")).text;
-const stateOf = (s: Spike): string => (s.paused && s.state === "open" ? "paused" : s.state === "time-up" ? "time is up" : s.answer ? `${s.state}: ${s.answer}` : s.state);
+export const plain = (text: string): string => inPlain(text.replace(/\r\n/g, "\n").replaceAll("\t", "    ")).text;
+export const stateOf = (s: Spike): string => (s.paused && s.state === "open" ? "paused" : s.state === "time-up" ? "time is up" : s.answer ? `${s.state}: ${s.answer}` : s.state);
 const timeOf = (s: Spike): string => `${Math.round(s.usedSeconds / 60)} of ${s.minutes} minutes used`;
 const doing = (desk: Desk, s: Spike): string => {
   const waits = desk.store.spikes.commands(s.id).filter((c) => isWaiting(c) && c.sessionId !== null), at = activeIn(desk, s.id);
   if (!isLive(s)) return "";
   return waits.length > 0 ? `a command waits for you: kiln spike allow ${waits[0]!.id}` : at ? `an agent works in it (${at.model}${at.state === "waiting" ? ", waiting for the model" : at.state === "asking" ? ", waiting for you to go on" : ""})` : "";
 };
-const commandState = (c: Command): string => (c.exit !== null && c.state !== "stopped" ? `exit ${c.exit}, ${time(c.ms ?? 0)}` : c.state === "asked" ? "waits for you" : c.state === "interrupted" ? (c.sessionId === null ? "was interrupted" : "was interrupted, and waits for you") : c.state === "refused" ? "not allowed" : c.state === "stopped" || c.state === "failed" ? `${c.state === "stopped" ? "stopped" : "ended"}: ${c.because}` : c.state);
+export const commandState = (c: Command): string => (c.exit !== null && c.state !== "stopped" ? `exit ${c.exit}, ${time(c.ms ?? 0)}` : c.state === "asked" ? "waits for you" : c.state === "interrupted" ? (c.sessionId === null ? "was interrupted" : "was interrupted, and waits for you") : c.state === "refused" ? "not allowed" : c.state === "stopped" || c.state === "failed" ? `${c.state === "stopped" ? "stopped" : "ended"}: ${c.because}` : c.state);
 const oneLine = (text: string, most: number): string => { const l = plain(text).replaceAll("\n", " ⏎ "); return l.length > most ? `${l.slice(0, most - 1)}…` : l; };
 /** FR-007: a command that waits, whole. */
 async function waitingText(desk: Desk, c: Command): Promise<string> {
@@ -101,7 +101,7 @@ async function waitingText(desk: Desk, c: Command): Promise<string> {
     `\n${NO_SANDBOX}`,
   ].join("\n");
 }
-const outcome = (c: Command): string => [
+export const outcome = (c: Command): string => [
   c.exit !== null && c.state !== "stopped" ? `It ended with exit code ${c.exit} after ${time(c.ms ?? 0)}.` : `It did not end by itself: ${c.because ?? c.state}.`,
   ...(c.outputCut ? ["Its output was longer than KILN keeps: the middle is missing."] : []),
   ...(c.secretFlag ? [`Its output may contain a secret (${c.secretFlag}).`] : []),
@@ -194,7 +194,7 @@ async function run({ a, desk, say }: At, rest: string[]): Promise<number> {
   if (rest.length < 2) throw new Usage("name a spike, and after -- the command");
   const id = rest[0]!, line = lineOf(rest.slice(1)), times = a.has("times") ? Number(a.one("times")) : 1;
   if (!Number.isInteger(times) || times < 1 || times > 100) throw new Usage("--times is a whole number from 1 to 100");
-  for (const n of a.all("env")) { if (!/^[A-Za-z_]\w*$/.test(n)) throw new Usage(`--env takes the name of a variable, not its value`); if (process.env[n] === undefined) throw new Usage(`there is no variable ${n} here`); }
+  if (a.has("env")) try { mayBeGiven(readConfig(a.one("config-dir") ?? DEFAULT_CONFIG_DIR), a.all("env")); } catch (e) { throw new Usage((e as Error).message); }
   const go = async (busy: () => Promise<boolean | null>): Promise<number> => {
     const ran: Command[] = [], series = times > 1 ? `r-${randomBytes(5).toString("hex")}` : undefined;
     let current: string | undefined, stopped = false;

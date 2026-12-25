@@ -52,6 +52,21 @@ export async function change(act: Act, c: CandidateCommand, by: string): Promise
   if (r.status === "refused") throw new CandidateError(r.detail ?? r.reason, r.reason === "stale");
   return (r as { result: CandidateResult }).result;
 }
+/** What a candidate would be after a change, so that it can be looked at before it is made. */
+export function afterwards(c: Candidate, change: Extract<CandidateCommand, { kind: "evidence" | "edit" }>, by: string): Candidate {
+  if (change.kind === "evidence") {
+    const there = c.evidence.some((e) => e.ref === change.ref);
+    return { ...c, evidence: there ? c.evidence : [...c.evidence, { ref: change.ref, says: change.says, ...(change.answer ? { answer: change.answer } : {}), by, at: Date.now() }], assumptions: c.assumptions.map((s) => (change.proves.includes(s.text) ? { ...s, proof: change.ref } : s)) };
+  }
+  const without = change.without ?? [], unproven = change.unproven ?? [], kept = change.assumptions ?? c.assumptions.map((s) => s.text);
+  return { ...c, name: change.name ?? c.name, sentence: change.sentence ?? c.sentence, evidence: c.evidence.filter((e) => !without.includes(e.ref)), assumptions: kept.map((t) => { const s = c.assumptions.find((y) => y.text === t); return s?.proof && !unproven.includes(t) && !without.includes(s.proof) ? { ...s } : { text: t }; }) };
+}
+/** The page and what it would add. One that is there already can still prove an assumption, but does not say something else. */
+export function evidenceOf(c: Candidate, seen: string, page: { ref: string; says: string; answer?: SpikeAnswer }, o: { says?: string; proves: string[] }): Extract<CandidateCommand, { kind: "evidence" }> {
+  const there = c.evidence.find((e) => e.ref === page.ref);
+  if (there && (o.proves.length === 0 || o.says !== undefined)) throw new CandidateError(`${page.ref} is evidence of ${c.id} already. It can still prove an assumption`);
+  return { kind: "evidence", id: c.id, seen, ref: page.ref, says: there ? there.says : asKept("what it says", o.says ?? page.says, MOST.says), ...(page.answer ? { answer: page.answer } : {}), proves: o.proves };
+}
 /** The totals of linked work that the factory does not have yet. What it will never take is not offered again. */
 export const tellWork = (desk: Pick<Desk, "store" | "owner">, factoryId: string, act: Act): Promise<number> => sendWork(desk.store, factoryId, async (id, key, work) => {
   const r = await act({ kind: "work", id, key, work }, desk.owner);
@@ -60,7 +75,7 @@ export const tellWork = (desk: Pick<Desk, "store" | "owner">, factoryId: string,
   return true;
 });
 
-export interface Proposal { command: Extract<CandidateCommand, { kind: "propose" }>; /** What of the person's own it came from. Others never learn which. */ link?: { what: Linked; id: string }; /** Others that may mean the same. */ like: Candidate[] }
+export interface Proposal { command: Extract<CandidateCommand, { kind: "propose" }>; /** As everybody would see it. */ seen: Candidate; /** What of the person's own it came from. Others never learn which. */ link?: { what: Linked; id: string }; /** Others that may mean the same. */ like: Candidate[] }
 /** FR-041: exactly what others would see. Nothing is written. */
 export async function prepare(desk: Desk, store: string, factoryId: string, id: string, o: { name?: string; sentence?: string; assumptions?: string[]; from?: string }): Promise<Proposal> {
   const assumptions = (o.assumptions ?? []).map((t) => asKept("an assumption", t, MOST.assumption));
@@ -72,8 +87,9 @@ export async function prepare(desk: Desk, store: string, factoryId: string, id: 
     if (l.note) checkNotes([desk.notebook.read(l.note).note], "made a candidate", "factory");
     from = l.what === "session" ? "research" : l.what; link = { what: l.what, id: l.id };
   }
+  const seenAs = (made: Extract<CandidateCommand, { kind: "propose" }>): Candidate => ({ ...made, assumptions: made.assumptions.map((text) => ({ text })), evidence: [], by: desk.owner, at: Date.now(), state: "open", others: false, version: 1, work: {} });
   const command = { kind: "propose" as const, id, name: asKept("the name", o.name, MOST.name), sentence: asKept("the sentence", o.sentence, MOST.sentence), assumptions: [...new Set(assumptions)], from };
-  return { command, ...(link ? { link } : {}), like: similarTo(command, (await readCandidates(store)).filter((c) => c.state !== "merged")) };
+  return { command, seen: seenAs(command), ...(link ? { link } : {}), like: similarTo(command, (await readCandidates(store)).filter((c) => c.state !== "merged")) };
 }
 export async function propose(desk: Desk, factoryId: string, act: Act, p: Proposal): Promise<CandidateResult> {
   const link = p.link && desk.store.links.add({ ...p.link, to: p.command.id, factoryId }); // first: it is private, and a link to nothing does no harm

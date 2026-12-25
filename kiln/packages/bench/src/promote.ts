@@ -151,6 +151,20 @@ export function promotionText(store: BenchStore, p: Promotion): string {
   const sources = rest.join("## Sources").split("\n").filter(cited).join("\n").trim();
   return `${above.trim()}${sources ? `\n\n## Sources\n\n${sources}` : ""}\n`;
 }
+/** r35: a draft as it would go out now. Of a report every figure is judged again, so what somebody changed has lost its label before it is shown. */
+export function wouldShare(store: BenchStore, p: Promotion): { text: string; origins: string[] } {
+  const spike = p.noteIds.length === 1 ? store.spikes.reportedIn(p.noteIds[0]!) : undefined, text = promotionText(store, p);
+  if (!spike) return { text, origins: p.origins };
+  const checked = checkReport(store, spike, text);
+  return { text: checked.text, origins: reportOrigins(checked.measured, checked.text) };
+}
+/** r35: the draft in its owner's words, written on the screen instead of in the file. */
+export function redraft(store: BenchStore, id: string, text: string): void {
+  const p = store.promotion(id);
+  if (!p) throw new PromotionError(`no promotion ${id}`);
+  if (p.state !== "awaiting-confirmation") throw new PromotionError(`promotion ${id} is ${p.state}: its text cannot be changed now`);
+  writeDraft(store, id, text.replace(/\r\n/g, "\n"));
+}
 export const promotionFile = (store: BenchStore, p: Promotion): string => draftFile(store, p.id);
 
 export interface Written { pages: string[]; commit: string | null }
@@ -173,7 +187,7 @@ export async function confirmPromotion(d: PromoteDeps, id: string, tiers: Tiers)
   const known = p.noteIds.map((n) => d.store.note(n)!);
   checkNotes(known, "promoted", p.tier);
   const spike: Spike | undefined = p.noteIds.length === 1 ? d.store.spikes.reportedIn(p.noteIds[0]!) : undefined; let text = promotionText(d.store, p), origins = p.origins;
-  if (spike && p.state !== "writing") { const checked = checkReport(d.store, spike, text); text = checked.text; origins = reportOrigins(checked.measured, text); }
+  if (p.state !== "writing") ({ text, origins } = wouldShare(d.store, p));
   else if (spike) origins = reportOrigins(checkReport(d.store, spike, text).measured, text);
   const secret = findSecretLike(text);
   if (secret) throw new PromotionError(`line ${secret.line} of the takeaways may contain a secret (${secret.pattern}): nothing was shared`);

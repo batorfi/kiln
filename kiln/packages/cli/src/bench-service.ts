@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { readEvents } from "#durable/record/simple-log.ts";
 import type { BenchAbout, BenchPort } from "#durable/types.ts";
 import type { ParsedConfig } from "#record/config/read.ts";
+import { researchPolicy } from "#record/config/research-policy.ts";
 import type { Desk } from "#bench/desk.ts";
 import { spikeEvent } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
@@ -96,6 +97,15 @@ export function refuse(desk: Desk, id: string, because: string | undefined): Com
   return c;
 }
 
+/** FR-008: variables that a person may name for a command. KILN's own keys for providers are never among them. */
+export function mayBeGiven(parsed: ParsedConfig, names: readonly string[], from: NodeJS.ProcessEnv = process.env): void {
+  const own = new Set([...[...parsed.providers.values()].map((p) => (typeof p.credentials === "string" ? /^(?:env:)?(?:\$\{)?(\w+)\}?$/.exec(p.credentials.trim())?.[1] : undefined)), researchPolicy(parsed).search?.credentialEnv]);
+  for (const n of names) {
+    if (!/^[A-Za-z_]\w*$/.test(n)) throw new SpikeError("name a variable, not its value");
+    if (own.has(n)) throw new SpikeError(`${n} is KILN's own key for a provider: a command is never given it`);
+    if (from[n] === undefined) throw new SpikeError(`there is no variable ${n} here`);
+  }
+}
 /** The person's own command: no yes is needed, and it is recorded like an agent's. */
 export async function runOwn(desk: Desk, id: string, text: string, o: Around & { minutes?: string | number; series?: string; onBegin?(c: Command): void } = {}): Promise<Ran> {
   const { spikes } = desk.store, s = spikes.must(id);
@@ -184,6 +194,15 @@ export function reportOf(desk: Desk, id: string): Checked & { note: string } {
   const s = desk.store.spikes.must(id);
   if (!s.reportNote) throw new SpikeError(s.state === "concluded" ? `${id} has no report yet: kiln spike conclude ${id} --answer ${s.answer}` : `${id} has no report: it is ${s.state}`);
   return { note: s.reportNote, ...checkReport(desk.store, s, bodyOf(desk.notebook.read(s.reportNote).text)) };
+}
+
+/** What a person chooses about their own bench. */
+export function changeSettings({ store, notebook }: Desk, o: { remoteKeeper?: "on" | "off"; suggestions?: "on" | "off"; folder?: string; transcriber?: string }): void {
+  if (o.remoteKeeper) store.setSetting("remoteKeeper", o.remoteKeeper);
+  if (o.suggestions) store.setSetting("suggestions", o.suggestions);
+  if (o.suggestions === "off") for (const s of store.sessions({ kind: "tend" })) if (["planned", "waiting", "running"].includes(s.state)) store.setState(s.id, "cancelled"); // a look that has begun ends too
+  if (o.folder !== undefined) notebook.useFolder(o.folder);
+  if (o.transcriber !== undefined) store.setSetting("transcriber", o.transcriber);
 }
 
 export interface Kept extends Branch { repo: string; spike?: Spike }
