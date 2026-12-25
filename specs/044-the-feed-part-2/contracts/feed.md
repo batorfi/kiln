@@ -15,7 +15,7 @@ kiln feed route --id <item> --destination note
 kiln feed route --id <item> --destination candidate [--name "…"] [--sentence "…"] [--assumes "…"]… [--yes]   ●
 kiln feed unroute --routing <choice>
 kiln feed clear --id <item>                         you looked, and it holds no secret
-kiln feed share --id <item> [--yes]
+kiln feed share --id <item> [--store <dir>] [--yes]
 kiln feed settings [--sorting local|elsewhere|off] [--folder <path> [--yes] | --folder off]
 ```
 

@@ -89,3 +89,21 @@ A question for a step and a line for the roadmap were sent and taken back. A wor
 - *Feed KILN* sends the name of the page, never its address, because an address can carry the secret of the session.
 - The number of waiting items stands in the rail of every screen that has a rail. Most of those screens still show sample data, so there the number is real and the rest is not.
 - The gate page and *Needs you* lead to the item. Only the person who fed it can open it there.
+
+## T030 to T036 The watched folder, and sharing with the team
+
+**Whole suite**: 2,741 tests, with six failures that are not in the baseline. Two were the examples that the record's tests need for the two new events; they are added, and those tests pass. `full-brief.wiki` could not delete a temporary folder and passes alone. `owner-wiring`, which uses the local model, failed in the crowd and passes alone. Two tests that call a cloud model failed: `conversation` (LIVE), because the provider refused for too many requests, and `init-cloud`, whose cause was not looked for. They ran because the key was set in the shell of the suite. They were not repeated, as each try costs money. The whole suite was not run again after the examples were added. The slow files with the local model pass, except `real-worker-walk`, as before r54. `knowledge-ingest` waited ten minutes in vain for the keeper the first time and passed when it was repeated; why is not known. `npm run check`: the one known failure.
+
+**In Chrome, by tests**: the folder off, refused, before it is on, on and gone; an item with its team card, before sharing, with a secret, and with a team that does not answer; what the other member sees. At 1280 and 390 px, light and dark. Markup in an item stays text.
+
+**In Chrome, by hand**, with a real owner, `gemma4:12b`, a scratch folder and a scratch team of one: a file put into the folder came into the Feed within thirteen seconds. A link, a folder and a file of 30 MB were left out with their reasons. An item was shared. *Changes* names the person and not the folder. **Not done**: no second machine, no real team server, no screen reader.
+
+**Differences from the plan**
+
+- A hidden folder is refused too, because programs keep settings and keys there. So is one with more than 5,000 files.
+- Two looks are five seconds apart. A program that pauses longer than that while it writes a file has it fed half, and the finished file is fed as a new item. Names that browsers and editors use while they write are not touched.
+- The terminal does not know which knowledge bases a running factory was started with, unless `kiln init` made it. The factory checks the folder again at every look, and reads none that is refused.
+- An item has no list of sources, so *nothing restricted in it* compares words: ten in a row from a restricted page keep it here, and so does being fed on such a page. The same thing said in other words is not found. In the terminal, `--store` names the factory whose pages are compared.
+- The title that leaves is KILN's draft, if there is one. It is shown before with the text.
+- A shared item is no evidence for a candidate, as a fed item is none in the Feed. The other member can feed it to their own KILN with one button.
+- What was fed as a file is not shared, also when it is text. The person feeds the words that the others need.
