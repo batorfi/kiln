@@ -120,8 +120,8 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 ### Foundations and scan
 
-- [ ] T059 [P] [US6] `packages/cli/src/foundation-service.ts` out of the commands `brief`, `constitution`, `charter`, `design-system`, `decision`, `skeleton`, their tests unchanged.
-- [ ] T060 [US6] *Foundations* (design 6b): draft, read, change, approve by digest, decide; product brief leads to Concepts where they replaced it (FR-051; depends on T059, T015).
+- [x] T059 [P] [US6] `packages/cli/src/foundation-service.ts` out of the commands `brief`, `constitution`, `charter`, `design-system`, `decision`, `skeleton`, their tests unchanged.
+- [x] T060 [US6] *Foundations* (design 6b): draft, read, change, approve by digest, decide; product brief leads to Concepts where they replaced it (FR-051; depends on T059, T015).
 - [x] T061 [P] [US6] `packages/cli/src/scan-service.ts` out of `scan-commands.ts`, its tests unchanged; the estimate before the start.
 - [x] T062 [US6] *Code* (design 6c): estimate, start, follow, stop, correct, answer (FR-052; depends on T061).
 

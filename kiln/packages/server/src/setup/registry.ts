@@ -28,6 +28,7 @@ import { ensureBenchRoles } from "./knowledge.ts";
 import { createFactoryWorktree } from "#workshop/worktree.ts";
 import { registerFactory } from "#workshop/registry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
+import type { CommandApi, CommandOutcome } from "#durable/types.ts";
 import type { CheckedModel } from "./models.ts";
 
 const run = promisify(execFile);
@@ -251,47 +252,44 @@ export async function commitSpecKitOutcome(storePath: string, outcome: "adopted"
   }
 }
 
+/** Whoever has the store open writes the entry: a running owner hands in its own commands (r61), and setup and the terminal name the store. */
+export type Writes = string | CommandApi["run"];
+async function written(where: Writes, go: (commit: CommandApi["run"]) => Promise<CommandOutcome<{ version: string }>>): Promise<CommandOutcome<{ version: string }>> {
+  if (typeof where !== "string") return go(where);
+  const writer = await openAdminWriter(where);
+  try {
+    return await go(writer.run as CommandApi["run"]);
+  } finally {
+    await writer.close();
+  }
+}
+
 /** US5 (FR-080/081): `charter.approved`/`design-system.approved` — the two already-registered `experience.ts`
  * catalog entries this row finally wires for real (research.md R6). Shape is `{version, digest, by}`, not
  * `{by, origin, version}` like `constitution.approved` — `experience.ts`'s own catalog entry was already
  * locked before this row (an earlier row's own placeholder), so `origin` stays out of the committed event;
  * `digest` is computed over the file's own real content, never inlined, same convention as every other
  * digest-not-inlined event in this catalog. */
-export async function commitCharterApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`charter-approved:${record.version}`, "charter.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "charter.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitCharterApproved(where: Writes, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`charter-approved:${record.version}`, "charter.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "charter.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+    return { version: record.version };
+  }));
 }
 
-export async function commitDesignSystemApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`design-system-approved:${record.version}`, "design-system.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "design-system.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitDesignSystemApproved(where: Writes, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`design-system-approved:${record.version}`, "design-system.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "design-system.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+    return { version: record.version };
+  }));
 }
 
 /** FR-047, SETUP-11: `constitution.approved` — committed once the engineer has edited and approved it
  * (`artifacts.ts`'s `settleConstitution` never commits this itself; `server` cannot assume every caller of
  * that function also holds a factory store, so the commit stays here beside every other opening fact). */
-export async function commitConstitutionApproved(storePath: string, record: { by: string; origin: "adopted" | "drafted"; version: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`constitution-approved:${record.version}`, "constitution.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "constitution.approved", subject: "factory", at: now(), actor: record.by, data: { by: record.by, origin: record.origin, version: record.version } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitConstitutionApproved(where: Writes, record: { by: string; origin: "adopted" | "drafted"; version: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`constitution-approved:${record.version}`, "constitution.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "constitution.approved", subject: "factory", at: now(), actor: record.by, data: { by: record.by, origin: record.origin, version: record.version } });
+    return { version: record.version };
+  }));
 }

@@ -60,6 +60,7 @@ import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { renderBrief } from "./brief-text.ts";
 import { feedRoutes } from "./feed-routes.ts";
+import { FoundationService } from "./foundation-service.ts";
 import { ScanService, type Stops } from "./scan-service.ts";
 import { scanKind } from "#scan/task.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
@@ -285,7 +286,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
     atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
     atFeed = feedRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r54
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, repo, [...known.routes, ...atBench.routes, ...atFeed.routes, ...new ScanService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), stops }).routes()], () => knowledgeOf(f.store), atBench);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, repo, [...known.routes, ...atBench.routes, ...atFeed.routes, ...new FoundationService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), cleanClone }).routes(), ...new ScanService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), stops }).routes()], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     await fillFromRecord(model, f.store); // r61: before the consumer, which only knows what it has not read yet

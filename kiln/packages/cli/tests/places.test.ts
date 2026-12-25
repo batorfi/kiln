@@ -33,7 +33,7 @@ test("every command that a usage text names is on the list, with its second word
   assert.ok(seen > 120, String(seen)); assert.deepEqual([...missing], []);
 });
 test("every place is a page that is built, whose script asks for that path and does that act, and the front door lets it through", () => {
-  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service", "roadmap-service", "health-service", "policy-service", "factory-service", "team-service", "roster-service", "explore-service", "scan-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
+  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service", "roadmap-service", "health-service", "policy-service", "factory-service", "team-service", "roster-service", "explore-service", "scan-service", "foundation-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
   for (const [name, p] of real) {
     const page = pageOf(p.at); if (!page?.file) { bad.push(`${name}: ${p.at} is not built`); continue; }
     const js = code(page.file); if (!js.includes(`"${p.asks}`)) bad.push(`${name}: ${page.file} does not ask for ${p.asks}`);

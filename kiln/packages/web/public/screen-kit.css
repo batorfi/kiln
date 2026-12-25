@@ -59,7 +59,7 @@ button[disabled] { opacity: .55; cursor: not-allowed; }
 .source span { display: block; padding: 0 var(--space-4); white-space: pre; } .source span::before { content: attr(data-n); display: inline-block; width: 2.4em; color: var(--color-text-muted); } .source .gone::before { content: "\2212"; } .source .new::before { content: "+"; }
 .source + * { margin-top: var(--space-3) !important; } .links + .section-label, p + .section-label, .links + p { margin-top: var(--space-4) !important; } .doc > .idea:first-child { border-top: 0; padding-top: 0; }
 .source .bad { background: var(--color-status-danger-bg); box-shadow: inset 3px 0 0 var(--color-status-danger-fg); }
-progress { width: 100%; height: 8px; accent-color: var(--color-accent-primary, #0F766E); }
+progress { width: 100%; height: 8px; accent-color: var(--color-action-primary); }
 [data-page="code"] .item > details { margin-top: 0; } [data-page="code"] .item > details:not([open]) { grid-column: 2; } [data-page="code"] .item > details form { margin-top: var(--space-2); }
 .named { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 0 var(--space-4); } .named > * { margin: 0; } .named > :not(:first-child) { grid-column: 2; }
 [data-page="explore"] :is(.card, form) > :is(details, .meta) { margin-top: var(--space-3); }
@@ -136,3 +136,6 @@ main code { overflow-wrap: anywhere; } .halves + .side-note, .row + div + div > 
 /* r61 part 5: an address or a path may break anywhere */
 .page-header__subtext, .meta { overflow-wrap: anywhere; }
 .session > .card + .card, .wide > .card + .card { margin-top: 0; } #conflict > .card { margin-bottom: var(--space-5); } .row + .standing { margin-top: var(--space-2); }
+/* r61 part 6: foundations */
+.principles { margin: 0 0 var(--space-4); padding-left: var(--space-5); } .principles > li { margin-bottom: var(--space-3); } .principles .prose > :last-child { margin-bottom: var(--space-1); } .source-text { font-family: var(--font-mono); font-size: .85rem; } [data-page="foundations"] .item a[aria-current] { font-weight: 700; } [data-page="foundations"] .card > .row { margin-top: var(--space-3); } .choice > input[type="text"] { display: block; width: calc(100% - 22px); margin: var(--space-2) 0 0 22px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-raised); color: inherit; font: inherit; } .card > div + details { margin-top: var(--space-3); }
+@media (max-width: 719px) { .item > .status-pill { justify-self: start; } }

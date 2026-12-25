@@ -14,7 +14,15 @@ export function readSkeletonFile(repoDir: string): { thinPath?: string } | undef
   const path = join(repoDir, SKELETON_FILE);
   if (!existsSync(path)) return undefined;
   try {
-    const parsed = parseYaml(readFileSync(path, "utf8")) as Record<string, unknown> | null;
+    return parseSkeleton(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+/** The same for a text that was read from a commit. */
+export function parseSkeleton(text: string): { thinPath?: string } | undefined {
+  try {
+    const parsed = parseYaml(text) as Record<string, unknown> | null;
     if (typeof parsed !== "object" || parsed === null) return {};
     return typeof parsed.thin_path === "string" && parsed.thin_path.trim() !== "" ? { thinPath: parsed.thin_path.trim() } : {};
   } catch {
