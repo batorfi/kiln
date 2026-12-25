@@ -730,6 +730,8 @@ export interface NeedsYouItem {
   bench?: { spike: string; about: string; /** A command that waits, whole. */ command?: string };
   /** r35 (FR-066): it reaches a person who has focus on. "judged": a gate a judge has looked at. "policy": a rule stopped something. */
   through?: "judged" | "policy";
+  /** r35: of a gate that is decided, by whom. */
+  decidedBy?: string;
   /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
   held?: true;
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory

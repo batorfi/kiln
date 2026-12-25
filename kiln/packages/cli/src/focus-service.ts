@@ -2,6 +2,7 @@
 import { heldBack, type Window } from "#durable/focus.ts";
 import type { NeedsYouItem } from "#durable/types.ts";
 import type { Desk } from "#bench/desk.ts";
+import { WEB_OPERATOR } from "./web-operator.ts";
 
 interface Kept extends Window { /** The suggestions that were there before: a suggestion has no time of its own. */ had: string[]; /** Those that came meanwhile, once it has ended. */ came?: string[] }
 export interface Held { text: string; at: number; /** Where it is, on the Bench screen or in Needs you. */ where: { kind: "research" | "spike" | "suggestions" | "needs"; id?: string } }
@@ -19,10 +20,12 @@ export function setFocus(desk: Desk, on: boolean, now = Date.now()): void {
 }
 export const focusSeen = (desk: Desk): void => desk.store.setSetting("focusEnded", "");
 
+/** What a person decided is no news to them, whether at the terminal or on the first page. */
+const ownDoing = (i: NeedsYouItem, desk: Desk): boolean => i.decidedBy !== undefined && [WEB_OPERATOR, desk.owner, `human@${desk.owner.replace(/^human@/, "")}`].includes(i.decidedBy);
 /** Marks what came since: a number beside a menu leaves it out, the list does not. */
 export function markHeld(items: readonly NeedsYouItem[], desk: Desk): NeedsYouItem[] {
   const w = focusOn(desk); if (!w) return [...items];
-  const held = new Set(heldBack(items, w));
+  const held = new Set(heldBack(items, w).filter((i) => !ownDoing(i, desk)));
   return items.map((i) => (held.has(i) ? { ...i, held: true as const } : i));
 }
 
@@ -31,7 +34,7 @@ const short = (t: string | null): string => { const s = (t ?? "").replace(/\s+/g
 export function focusView(desk: Desk, items: readonly NeedsYouItem[]): FocusView {
   const on = read(desk, "focus"), w = on ?? read(desk, "focusEnded"); if (!w) return { on: false, held: [] };
   const within = (at: number | null): at is number => at !== null && at >= w.since && (w.until === undefined || at < w.until);
-  const held: Held[] = heldBack(items, w).map((i): Held => ({ text: i.bench ? `${i.headline}: ${short(i.bench.about)}` : i.headline, at: i.waitingSince, where: i.bench ? { kind: "spike", id: i.bench.spike } : { kind: "needs" } }));
+  const held: Held[] = heldBack(items, w).filter((i) => !ownDoing(i, desk)).map((i): Held => ({ text: i.bench ? `${i.headline}: ${short(i.bench.about)}` : i.headline, at: i.waitingSince, where: i.bench ? { kind: "spike", id: i.bench.spike } : { kind: "needs" } }));
   for (const s of desk.store.sessions({ kind: "research" })) if (["complete", "stopped"].includes(s.state) && within(s.endedAt)) held.push({ text: `${s.state === "complete" ? "Research is done" : "Research has stopped"}: ${short(s.question)}`, at: s.endedAt, where: { kind: "research", id: s.id } });
   const all = desk.store.suggestions("open"), mine = openIds(desk).filter((id) => (w.came ? w.came.includes(id) : !w.had.includes(id)));
   for (const s of all) if (mine.includes(s.id)) held.push({ text: `KILN suggests: ${short(s.text)}`, at: w.until ?? Date.now(), where: { kind: "suggestions" } });

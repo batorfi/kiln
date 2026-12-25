@@ -41,6 +41,7 @@ import { makeRealBench, type RealBench } from "./bench-port.ts";
 import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { rings } from "#durable/focus.ts";
+import { WEB_OPERATOR } from "./web-operator.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { benchRoutes } from "./bench-routes.ts";
 import { pagesFor } from "./gate-links.ts";
@@ -105,7 +106,6 @@ export function staticFileRoutes(): Route[] {
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
 // `decidedBy` from this one, fixed, named actor, never from a value the request body supplies (FR-031).
-const WEB_OPERATOR = "human@web";
 
 /** A `"POST"` route's own JSON body, read once and reported as a `400 bad-request` on malformed JSON — the
  * one try/catch every state-changing route needs, written once (code review finding: `/gate/move` and

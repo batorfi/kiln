@@ -103,6 +103,7 @@ export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: rea
             blockingOthers: false,
             waitingSince: g.decidedAt ?? 0,
             gateId: g.gateId,
+            ...(g.decidedBy ? { decidedBy: g.decidedBy } : {}),
           });
         }
       }
