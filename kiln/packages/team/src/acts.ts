@@ -3,6 +3,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { plainKind } from "#durable/plain-path.ts";
+import { BENCH_DIRS, benchName, listBench, sharedText, verifyBench, type BenchKind, type HandedSpike, type Looking, type SharedResult } from "./bench.ts";
 import { listClaims, verifyClaim, type Claim } from "./claims.ts";
 import { listRequests, readResponse, verifyRequest, verifyResponse, type Request, type RequestResponse } from "./requests.ts";
 import { isRevoked, own, type Trust } from "./trust.ts";
@@ -12,13 +13,15 @@ export interface Acts {
   requests: Request[];
   /** By the request's id. */
   responses: Map<string, RequestResponse>;
+  /** r35: what members told from their benches. */
+  bench: { looking: Looking[]; shared: (SharedResult & { text: string })[]; spikes: HandedSpike[] };
   /** Signature by act, for `Trust.acts`. */
   signatures: Record<string, string>;
   refused: string[];
 }
 
 export function acceptedActs(repoPath: string, trust: Trust): Acts {
-  const out: Acts = { claims: [], requests: [], responses: new Map(), signatures: {}, refused: [] };
+  const out: Acts = { claims: [], requests: [], responses: new Map(), bench: { looking: [], shared: [], spikes: [] }, signatures: {}, refused: [] };
   const late = new Map<string, number>();
   const holds = (act: string, speaksFor: string, signedBy: string, signature: string, verified: (key: string) => boolean): boolean => {
     const key = own(trust.members, speaksFor);
@@ -43,10 +46,14 @@ export function acceptedActs(repoPath: string, trust: Trust): Acts {
     if (a.by !== r.to) out.refused.push(`the answer to request "${r.requestId}" is by ${JSON.stringify(a.by)}, but it was sent to ${JSON.stringify(r.to)}`);
     else if (holds(`the answer to request "${r.requestId}"`, r.to, a.signedBy, a.signature, (key) => verifyResponse(a, key))) out.responses.set(r.requestId, a);
   }
-  for (const [id, n] of late) out.refused.push(`${n} claim(s), request(s) or answer(s) of "${id}", who was revoked`);
+  const SAID: Record<BenchKind, string> = { claim: "research claim", shared: "shared result", spike: "handed-on spike" }, theirs = <K extends BenchKind>(kind: K) => listBench(repoPath, kind).filter((x) => holds(`${SAID[kind]} "${benchName(x)}"`, x.member, x.member, x.signature, (key) => verifyBench(kind, x, key)));
+  out.bench.looking = theirs("claim");
+  out.bench.spikes = theirs("spike");
+  for (const x of theirs("shared")) { const text = sharedText(repoPath, x); if (text === undefined) out.refused.push(`the text of shared result "${benchName(x)}" is not the one its author signed`); else out.bench.shared.push({ ...x, text }); }
+  for (const [id, n] of late) out.refused.push(`${n} claim(s), request(s) or other act(s) of "${id}", who was revoked`);
   // a file that is no claim or request at all is named too: it may have been one
-  const readable = new Set([...claims.map((c) => `claims/${c.claimId}.json`), ...requests.flatMap((r) => [`requests/${r.requestId}.json`, ...(readResponse(repoPath, r.requestId) ? [`requests/${r.requestId}.response.json`] : [])])]);
-  for (const dir of ["claims", "requests"]) {
+  const readable = new Set([...claims.map((c) => `claims/${c.claimId}.json`), ...requests.flatMap((r) => [`requests/${r.requestId}.json`, ...(readResponse(repoPath, r.requestId) ? [`requests/${r.requestId}.response.json`] : [])]), ...(Object.keys(BENCH_DIRS) as BenchKind[]).flatMap((k) => listBench(repoPath, k).map((x) => `${BENCH_DIRS[k]}/${benchName(x)}.json`))]);
+  for (const dir of ["claims", "requests", ...Object.values(BENCH_DIRS)]) {
     if (plainKind(repoPath, dir) !== "folder") continue;
     for (const n of readdirSync(join(repoPath, dir))) if (n.endsWith(".json") && !readable.has(`${dir}/${n}`)) out.refused.push(`${JSON.stringify(`${dir}/${n}`)} cannot be read as what it should be`);
   }

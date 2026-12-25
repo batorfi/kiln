@@ -1,7 +1,7 @@
 ---
 charter: experience
 product: KILN
-version: 0.6.0
+version: 0.7.0
 status: approved
 approved_by: human@batorfi
 approved: 2026-12-24T00:00:00Z
@@ -10,7 +10,7 @@ brief: docs/concepts/user-experience.md
 
 # KILN Experience Charter
 
-KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12). **Amended 2026-12-24** (version 0.6.0, approved by human@batorfi with the designs of r56): S8 Knowledge gets everything that `kiln wiki` does, and writing a page, in four tabs; regions R6 to R8 and steps J10.5 to J10.7 are new.
+KILN's own charter, written to the structure in `docs/concepts/experience-charter.md` (§14). It grounds every surface of KILN itself — the web front door, the terminal and the editor surface. **Approved by human@batorfi on 2026-12-04**, as a recorded decision at the Roadmap gate (constitution's Experience Charter section; `specs/ROADMAP.md`'s own gate log); **amended 2026-12-16** (version 0.2.0, at human@batorfi's own request): S16 Insights and S17 Bench are no longer deferred — every one of this charter's 19 screens, Must and Should alike, now ships with `kiln-v1` (`specs/ROADMAP.md`'s own gate log entry for 2026-12-16), each with a named owning row; **amended again 2026-12-16** (version 0.3.0, at human@batorfi's own request, found during r57's own screen-by-screen review): added **S20 Records**, the list every other nav-rail destination already had and Record alone was missing — S5 Feature record stays the single-feature detail; S20 is where a person finds which feature to open. **Amended 2026-12-24** (version 0.4.0, approved by human@batorfi with the designs in `specs/041-concept-engineering-part-2/design/`): added **S21 Concepts** and journey J14, a recorded decision about a concept on that screen, and pictures edited as text. The charter now names 21 screens. **Amended again 2026-12-24** (version 0.5.0, approved by human@batorfi with designs 9 to 13 in the same folder): the decisions about a concept that a team shares, and that what goes to other people is shown before it is sent. The wireframes are greyscale structure, not visual design; the visual layer is KILN's design system (`docs/concepts/design-system.md`, §12). **Amended 2026-12-24** (version 0.6.0, approved by human@batorfi with the designs of r56): S8 Knowledge gets everything that `kiln wiki` does, and writing a page, in four tabs; regions R6 to R8 and steps J10.5 to J10.7 are new. **Amended 2026-12-24** (version 0.7.0, approved by human@batorfi with the designs of r35): S17 Bench is a person's place between gates and no longer the screen for experiments on models; journey J15 is new; S6 and S7 show the evidence behind proposed features; S2 may show a command that waits.
 
 ## Users and situations
 
@@ -47,6 +47,7 @@ KILN's own charter, written to the structure in `docs/concepts/experience-charte
 - J10 **Ask the knowledge** — build: J10.1 find a page → J10.2 read with citations → J10.3 ask and file an answer → J10.4 resolve stale findings → J10.5 give KILN a document, see which pages came of it, and take it back → J10.6 write or correct a page → J10.7 look after the knowledge: check it, say what a page was compared with, propose a learning. Screens: S8, S19.
 - J13 **Feed an idea** — build: J13.1 drop anything into the Feed → J13.2 see KILN's drafted destinations → J13.3 choose where it goes (or keep it as a note) → J13.4 see it used, with its trail. Screen: S19. Concept: `docs/concepts/the-feed.md`.
 - J14 **Work out a concept** — build: J14.1 see the whole set, what is approved and what is open → J14.2 talk with the concept-maker beside my draft → J14.3 accept, change or drop what it suggests, words and pictures → J14.4 read what the checks found and approve → J14.5 follow an idea to its requirement, row, feature and code, and back → J14.6 settle a difference between a concept and the product → J14.7 share the set with my team, sign what others propose, and see who is still asked. Screen: S21.
+- J15 **Work at the bench** — build: J15.1 keep a note and make it knowledge → J15.2 let KILN research, after seeing its plan → J15.3 try an idea in a spike and allow its commands → J15.4 conclude with a measured report → J15.5 propose a candidate and add evidence → J15.6 share with the team, or hand a spike on. Screens: S17, S2.
 - J11 **Work from the terminal** — status: deferred to the CLI charter section below; same words and the same ten-part brief in text.
 - J12 **Work from the editor** — status: deferred (Zed surface via ACP/MCP follows the web surface).
 
@@ -60,7 +61,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S1 Workshop overview — the home screen: what needs me now, what changed, and where every factory stands · serves: J1.1 · J2.1 · J5.3
   regions: R1 Page header · R2 Needs you now · R3 While you were away · R4 Factories · R5 Legend
   wireframe: wireframes/s1-workshop-overview.svg
-- S2 Needs you — everything waiting on one person, across factories, the workshop and the team space · serves: J1.1 · J4.3 · J8.3
+- S2 Needs you — everything waiting on one person, across factories, the workshop and the team space · serves: J1.1 · J4.3 · J8.3 · J15.3
   regions: R1 Page header · R2 Waiting on you · R3 Suggestions · R4 Worth knowing · R5 What Needs you never does
   wireframe: wireframes/s2-needs-you.svg
 - S3 Coming back — the account after time away or a crash: what happened, that nothing was decided for you, and what needs you · serves: J2.1 · J2.2 · J2.3 · J2.4 · J5.4
@@ -76,7 +77,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
   regions: R1 Orientation · R2 The decision · R3 The work · R4 The yardstick · R5 The evidence · R6 Risks and open issues · R7 Provenance · R8 History · R9 The options · R10 Other actions
   wireframe: wireframes/s6-gate-brief.svg
 - S7 Roadmap — shape the roadmap with the planner and decide at the Roadmap gate · serves: J3.1 · J3.2 · J3.3 · J3.4 · J3.5 · J8.2
-  regions: R1 Page header · R2 Your inputs · R3 The planner asks · R4 The roadmap, shaped together · R5 Journey coverage · R6 Flow per feature · R7 How the factory runs · R8 Moves
+  regions: R1 Page header · R2 Your inputs · R3 The planner asks · R4 The roadmap, shaped together · R5 Journey coverage · R6 Flow per feature · R7 How the factory runs · R8 Moves · R9 Evidence: what speaks for each feature, what was learned, what speaks against a planned one
   wireframe: wireframes/s7-roadmap.svg
 - S8 Knowledge — find, read, ask, add to and look after the factory's knowledge, with citations and honest flags; four tabs: Pages, Questions, Added, Upkeep; what is written here is recorded under the person's name, decides nothing and moves no gate · serves: J10.1 · J10.2 · J10.3 · J10.4 · J10.5 · J10.6 · J10.7 · designs in `specs/042-knowledge-on-the-web/design/` (version 0.6.0)
   regions: R1 Page header and ask · R2 Pages · R3 Page · R4 Answer · R5 Findings · R6 Added · R7 Write · R8 Upkeep
@@ -98,7 +99,7 @@ Home: S1. Frame shared by every screen: S0. Each wireframe is greyscale boxes la
 - S14 Hosts — machines, memory, fit · serves: J9.1 · links: S9 · no wireframe: table; follows P1
 - S15 Health — checks and recovery state · serves: J2.2 · links: S3 · no wireframe: checklist; follows P1
 - S16 Insights — measurements over time · serves: J6.1 · links: S5 · no wireframe: list + chart; follows P1
-- S17 Bench — experiments on models and prompts · serves: J9.2 · no wireframe: list + detail; follows P1
+- S17 Bench — a person's place between gates: notes, research and spikes that only they see, and the factory's candidates; nothing here decides or moves a gate; four tabs: Notes, Research, Spikes, Candidates · serves: J15.1 · J15.2 · J15.3 · J15.4 · J15.5 · J15.6 · links: S2 · S7 · S8 · S10 · no wireframe: list and detail; follows P1; designs in `specs/043-the-bench-part-2/design/` (version 0.7.0)
 - S18 People — members and roles · serves: J8.1 · links: S10 · no wireframe: list; follows P1
 - S20 Records — every finished or in-review feature across every factory, found here before opening one's own full account · serves: J6.1 · links: S5 · no wireframe: list; follows P1 (added 2026-12-16, version 0.3.0)
 - S21 Concepts — the shared idea of a product: its pages and how they are linked, a session with the concept-maker beside the draft, and what was built from each idea · serves: J14.1 · J14.2 · J14.3 · J14.4 · J14.5 · J14.6 · J14.7 · links: S5 · S7 · S8 · no wireframe: list and detail; follows P1 and P8; designs in `specs/041-concept-engineering-part-2/design/` (added in version 0.4.0)

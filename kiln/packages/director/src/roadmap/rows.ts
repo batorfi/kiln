@@ -44,10 +44,11 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
   return runRetrying(commands, key, "roadmap.row.edit", { rowId, patch }, (tx: Tx) => rowEffect(tx, others, rowId, patch, { by, key, at: Date.now(), charterText, author: "person" }));
 }
 /** The change itself, inside a command. `author`: whose words these are — a planner's that a person accepted stay the planner's (r60). */
-export async function rowEffect(tx: Tx, others: RoadmapRowDocData[], rowId: string, patch: EditRoadmapRowInput, { by, key, at, charterText, author }: { by: string; key: string; at: number; charterText: string | null; author: "person" | "planner" }): Promise<EditRoadmapRowResult> {
+export async function rowEffect(tx: Tx, others: RoadmapRowDocData[], rowId: string, patch: EditRoadmapRowInput, { by, key, at, charterText, author, candidate }: { by: string; key: string; at: number; charterText: string | null; author: "person" | "planner"; candidate?: string }): Promise<EditRoadmapRowResult> {
   const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", rowId, { id: rowId, short: "", deps: [], origin: author, pinned: false, lastChangedBy: author });
   if (!row.origin) row.origin = author; // set once, at creation (data-model.md §1) — never overwritten on a later edit of the SAME row
   if (!row.teamSourceId && patch.teamSourceId !== undefined) row.teamSourceId = patch.teamSourceId; // r38: set once, at creation, same discipline as origin above
+  if (!row.candidate && candidate !== undefined) row.candidate = candidate; // r35: the same
   if (patch.short !== undefined) row.short = patch.short;
   if (patch.deps !== undefined) row.deps = patch.deps;
   if (patch.pinned !== undefined) row.pinned = patch.pinned;

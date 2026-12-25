@@ -30,8 +30,9 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault, promotion) => {
     // r34 (research.md R10): material a person confirmed at their bench — labelled with where it came from, and always at least one page.
     if (promotion && !(/^p-[0-9a-f]{10}$/.test(promotion.id) && sourceSlug === `bench/${promotion.id}` && promotion.origins.length > 0 && promotion.origins.every((o) => (ORIGINS as readonly string[]).includes(o)))) return { refused: "invalid-move", detail: "this promotion is not well formed" };
+    if (promotion?.code && !(Array.isArray(promotion.code) && promotion.code.length <= 20 && promotion.code.every((c) => typeof c === "string" && /^[^"',[\]\p{C}]+@[0-9a-f]{40,64}$/u.test(c)))) return { refused: "invalid-move", detail: "the code that this promotion cites is not well formed" };
     const stamp = promotion && {
-      labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/takeaways-${promotion.id}.md`,
+      labels: { origins: promotion.origins as Origin[], maturity: "exploratory" as const, promotedFrom: promotion.promotedFrom }, restricted: promotion.restricted, fallbackPage: `pages/${promotion.asWritten ? "spike-report" : "takeaways"}-${promotion.id}.md`, ...(promotion.asWritten === true ? { asWritten: true, ...(promotion.code ? { code: promotion.code } : {}) } : {}),
     };
     // r56 (FR-063): what a person gives by name, from whichever surface. A promotion was looked at when it was confirmed
     const fault = promotion ? null : documentFault(sourceSlug, sourceContent);

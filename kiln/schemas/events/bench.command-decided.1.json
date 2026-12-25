@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:bench.command-decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "commandId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "decision": {
+   "enum": [
+    "allowed",
+    "refused"
+   ],
+   "type": "string"
+  },
+  "spikeId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "spikeId",
+  "commandId",
+  "decision"
+ ],
+ "title": "bench.command-decided (version 1)",
+ "type": "object"
+}

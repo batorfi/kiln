@@ -19,6 +19,9 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { createRealWorkers } from "./real-workers.ts";
 import { makeRealRoadmapPort } from "./roadmap-port.ts";
+import { flagRow, makeEvidencePort, roadmapEvidence, settleCorrection } from "./roadmap-evidence.ts";
+import { knowledgeAt, type KnowledgeCtx } from "./knowledge-service.ts";
+import { json } from "./concept-routes.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
 import { describeStanding, standingOf } from "#scan/claims-changed.ts";
 import { makeRealLabelsPort } from "./labels-port.ts";
@@ -36,6 +39,12 @@ import { makeRealCodeOwnersPort } from "./codeowners-port.ts";
 import { makeRealPullRequestPort } from "#server/pull-request-port.ts";
 import { makeRealBench, type RealBench } from "./bench-port.ts";
 import { conceptRoutes, CONTENT_POLICY } from "./concept-routes.ts";
+import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
+import { rings } from "#durable/focus.ts";
+import { WEB_OPERATOR } from "./web-operator.ts";
+import { openDesk, type Desk } from "#bench/desk.ts";
+import { benchRoutes } from "./bench-routes.ts";
+import { pagesFor } from "./gate-links.ts";
 import { knowledgeRoutes } from "./knowledge-routes.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -78,7 +87,7 @@ function staticRoutesForDir(dirPath: string, urlPrefix: string, exclude: Readonl
     .map((entry) => {
       const contents = readFileSync(join(dirPath, entry.name), "utf8");
       const contentType = STATIC_CONTENT_TYPES[extname(entry.name)];
-      const policy = ["s21-concepts.html", "s8-knowledge.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
+      const policy = ["s21-concepts.html", "s8-knowledge.html", "s17-bench.html"].includes(entry.name) ? { "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } : {}; // r60: it shows texts that a model wrote
       return { path: urlPrefix + entry.name, handle: (_req, res) => { res.writeHead(200, { "content-type": contentType, ...policy }).end(contents); } };
     });
 }
@@ -97,7 +106,6 @@ export function staticFileRoutes(): Route[] {
 // r20 (research.md R8): there is no multi-person web identity system yet (confirmed: no `person`/`identity`
 // document kind anywhere in `packages/durable/src/types.ts`) — this store's ONE browser session derives
 // `decidedBy` from this one, fixed, named actor, never from a value the request body supplies (FR-031).
-const WEB_OPERATOR = "human@web";
 
 /** A `"POST"` route's own JSON body, read once and reported as a `400 bad-request` on malformed JSON — the
  * one try/catch every state-changing route needs, written once (code review finding: `/gate/move` and
@@ -128,14 +136,15 @@ async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch):
   return { status: 200, body: { applied: result.applied } };
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, knowledge: Route[]): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
   // order a batch's own events require). Resets empty across an owner restart — a real, acknowledged limit,
   // not a lost preference: the durable `kiln.notify-prefs` document itself is unaffected.
   const notifySet = new Set<string>();
-  const sseHub = makeSseHub(model, storeDir, (gateKey) => notifySet.has(gateKey));
+  const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
+  const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
   const indexHtml = readFileSync(INDEX_HTML_PATH, "utf8");
   const routes: Route[] = [
     { path: "/", handle: (_req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(indexHtml); } },
@@ -173,7 +182,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: `order must be one of ${NEEDS_ORDERS.join("|")}` }));
           return;
         }
-        const items = await factory.needs(raw as NeedsOrder | undefined);
+        const items = bench.needs(await factory.needs(raw as NeedsOrder | undefined), raw as NeedsOrder | undefined); // r35 (FR-061): what waits at this person's own bench is added here, for them alone
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(items));
       },
     },
@@ -384,6 +393,28 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
     {
+      // r35 (FR-050, FR-051): what speaks for each row that waits, what was learned, and what speaks against a planned feature.
+      path: "/roadmap/evidence",
+      handle: async (_req, res) => {
+        try { json(res, 200, await roadmapEvidence(pages(), storeDir)); } catch (e) { json(res, 500, { error: `the evidence could not be read: ${(e as Error).message}` }); }
+      },
+    },
+    {
+      // r35 (FR-054): what a person does there. By name, never a command line.
+      path: "/roadmap/act",
+      method: "POST",
+      handle: async (req, res) => {
+        const body = await readBody(req, res);
+        if (body === undefined) return;
+        const b = body as { command?: unknown; row?: string; page?: string; because?: string; id?: string };
+        try {
+          if (b.command !== "flag" && b.command !== "settle") return json(res, 400, { error: "this is nothing that can be done here" });
+          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, WEB_OPERATOR) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), WEB_OPERATOR);
+          json(res, 200, r);
+        } catch (e) { json(res, 422, { error: (e as Error).message }); }
+      },
+    },
+    {
       // r22 (US3): a direct row edit/pin — `by` is session-derived, never client-supplied (same discipline as `/gate/move`'s own `decidedBy`).
       path: "/roadmap/row",
       method: "POST",
@@ -559,7 +590,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...knowledge, ...staticFileRoutes()], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...own, ...staticFileRoutes()], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -573,7 +604,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let real;
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
-  let known: ReturnType<typeof knowledgeRoutes> | undefined;
+  let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined;
   let secret = "", knowledge = "";
   try {
     // r16 T037: a real lane and real workers, so a role unit run from THIS binary (not only a test harness) has
@@ -609,7 +640,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    const benchAt = { vaults: { factory: vault, workshop: workshopVault }, hostDir, configDir: real.configDir, repoPath: repo }, knowledgeOf = (store: string) => knowledgeAt(benchAt, store); // r35
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo), feed: makeRealFeedPort(hostDir), team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -618,7 +650,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
     known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, known.routes);
+    atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, [...known.routes, ...atBench.routes], () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     owner.factory.backbone.register(makeReadModelConsumer(model, (batch) => sseHub.broadcast(batch)));
@@ -663,7 +696,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   // the stop handlers are in place BEFORE anything is announced: whoever reads "ready" may signal at once, and a signal that arrives first would kill the owner without a clean close
   let stopFailed = false;
   const stopped = new Promise<void>((resolve) => {
-    const stop = (): void => void Promise.all([owner.stop(), web!.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
+    const stop = (): void => void Promise.all([owner.stop(), web!.stop(), atBench?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); resolve(); });
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
   });
@@ -675,7 +708,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   } catch (e) {
     console.error(`not ready: ${(e as Error).message}`);
     configWatch.stop();
-    await Promise.all([owner.stop(), web.stop()]);
+    await Promise.all([owner.stop(), web.stop(), atBench?.stop()]);
     bench?.close();
     real?.close();
     return 1;

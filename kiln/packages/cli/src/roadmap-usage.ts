@@ -11,4 +11,7 @@ export const ROADMAP_USAGE = `usage: kiln roadmap brief show [--config-dir <path
        kiln roadmap version diff <version-a> <version-b> --store <dir>
        kiln roadmap proposals --store <dir> [--all]              changes to rows that wait for you
        kiln roadmap proposal accept|decline <proposal-id> --store <dir> --by <actor>     one of those
+       kiln roadmap evidence --store <dir> [--vault-path <dir>] [--json]      what speaks for each planned feature, what was learned, and what speaks against one
+       kiln roadmap correction flag <row-id> --page <page> --because <text> --store <dir> --by <actor>      a finding speaks against a planned feature; nothing changes, and people see it
+       kiln roadmap correction settle <correction-id> --because <text> --store <dir> --by <actor>            it no longer applies
        kiln roadmap proposal accept|reject <proposal-id> --store <dir> --draft <draft-id> --key <k> --by <actor>`;

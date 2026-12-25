@@ -92,7 +92,7 @@ window.kilnScreen = function (own) {
     var n = notice("danger", "Not done: " + e.message, [e.body && e.body.findings ? h("ul", { cls: "links" }, e.body.findings.filter(function (f) { return f.stops; }).map(function (f) { return h("li", {}, f.text); })) : null, h("div", { cls: "row" }, button("Close", "quiet", function () { n.remove(); }))]);
     n.id = "trouble"; view.prepend(n); n.scrollIntoView({ block: "nearest" });
   }
-  function needs() { get("/needs").then(function (items) { var n = items.filter(function (i) { return i.section === "waiting-on-you"; }).length, b = document.getElementById("frame-needs-badge"); b.hidden = n === 0; b.textContent = String(n); b.setAttribute("aria-label", n + " waiting"); }, function () { /* the badge stays away */ }); }
+  function needs() { get("/needs").then(function (items) { var n = items.filter(function (i) { return i.section === "waiting-on-you" && !i.held; }).length, b = document.getElementById("frame-needs-badge"); b.hidden = n === 0; b.textContent = String(n); b.setAttribute("aria-label", n + " waiting"); }, function () { /* the badge stays away */ }); }
   /** The few marks a page uses inside a line: bold, code, and a link to another page. Everything else stays the text it is. */
   function inline(text) {
     var out = [], re = /\[\[([^\]|#\n]+)(?:#[^\]|\n]+)?(?:\\?\|([^\]\n]*))?\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, at = 0, m;
@@ -105,6 +105,38 @@ window.kilnScreen = function (own) {
     if (at < text.length) out.push(text.slice(at));
     return out;
   }
+  /** A text in its parts, as KILN read them: headings, lists, tables, pictures. `title`: it stands above it already. */
+  function text(parts, title) {
+    var out = [], stack = [], level = 1, first = true;
+    parts.forEach(function (p) {
+      if (p.kind !== "item") stack = [];
+      if (p.kind === "heading") { if (first && title && p.level === 1) { first = false; return; } level = Math.min(Math.max(2, p.level), level + 1, 4); out.push(h("h" + level, {}, inline(p.text))); }
+      else if (p.kind === "item") {
+        while (stack.length && stack.at(-1).depth > p.depth) stack.pop();
+        var top = stack.at(-1);
+        if (!top || top.depth < p.depth || top.ordered !== p.ordered) {
+          if (top && top.depth === p.depth) { stack.pop(); top = stack.at(-1); }
+          var n = parseInt(p.mark, 10), list = h(p.ordered ? "ol" : "ul", p.ordered && n > 1 ? { start: n } : {});
+          if (top && top.list.lastElementChild) top.list.lastElementChild.append(list); else out.push(list);
+          stack.push({ depth: p.depth, ordered: p.ordered, list: list });
+        }
+        stack.at(-1).list.append(h("li", {}, inline(p.text)));
+      }
+      else if (p.kind === "table") out.push(h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": "Table, can be scrolled" }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, (p.rows[0] || []).map(function (c) { return h("th", { scope: "col" }, inline(c)); }))), h("tbody", {}, p.rows.slice(1).map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, inline(c)); })); })))));
+      else if (p.kind === "code") out.push(h("pre", { cls: "pre", tabindex: "0" }, p.text));
+      else if (p.kind === "picture") out.push(figure(p.picture));
+      else if (p.kind === "rule") out.push(h("hr"));
+      else out.push(h(p.kind === "quote" ? "blockquote" : "p", {}, inline(p.text)));
+      first = false;
+    });
+    return h("div", { cls: "prose" }, out);
+  }
+  var standing = function (look, title, more) { return h("div", { cls: "standing" + (look ? " standing--" + look : "") }, h("p", {}, h("strong", {}, title), more ? [" ", more] : null)); };
+  function header(crumbs, title, sub, actions) { return h("div", { cls: "page-header" }, h("div", {}, h("p", { cls: "breadcrumb" }, crumbs.flatMap(function (c, n) { return n ? [" › ", c] : [c]; })), h("h1", { tabindex: "-1" }, title), sub ? h("p", { cls: "page-header__subtext" }, sub) : null), actions ? h("div", { cls: "row" }, actions) : null); }
+  /** A second press is needed for what cannot be had back. */
+  function sure(text, ask, run_, look) { var armed = false, b = button(text, look || "quiet", function () { if (!armed) { armed = true; b.textContent = ask; b.className = "button button--danger"; setTimeout(function () { if (b.isConnected && !b.disabled) { armed = false; b.textContent = text; b.className = "button button--" + (look || "quiet"); } }, 6000); return; } run_(b); }); return b; }
+  /** What was typed and not saved stays in this tab, and nowhere else. */
+  var kept = { read: function (k) { try { return JSON.parse(sessionStorage.getItem("kiln_text:" + k)); } catch (e) { return null; } }, write: function (k, v) { try { if (v) sessionStorage.setItem("kiln_text:" + k, JSON.stringify(v)); else sessionStorage.removeItem("kiln_text:" + k); } catch (e) { /* no room, or no storage: it is on the screen */ } } };
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, run: run, trouble: trouble, needs: needs, MOCK: MOCK };
+  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, run: run, trouble: trouble, needs: needs, MOCK: MOCK, text: text, standing: standing, header: header, sure: sure, kept: kept };
 };

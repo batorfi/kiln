@@ -5,6 +5,8 @@
 import type { Services } from "../services.ts";
 import type { NeedsOrder, NeedsYouItem } from "../types.ts";
 import { openDifferences } from "../concept/differences.ts";
+import type { RoadmapRowDocData } from "../types.ts";
+import { standing, type Correction } from "../roadmap/corrections.ts";
 import { orderNeeds } from "./order.ts";
 import { waitingOnYou } from "./waiting.ts";
 
@@ -14,11 +16,18 @@ export async function assembleNeeds(s: Services, order: NeedsOrder = "default"):
   // never a fabricated item.
   const suggestions: NeedsYouItem[] = [];
   const worthKnowing = s.needs ? await s.needs.worthKnowing() : [];
-  return orderNeeds([...waiting, ...suggestions, ...worthKnowing, ...(await conceptDifferences(s))], order);
+  return orderNeeds([...waiting, ...suggestions, ...worthKnowing, ...(await conceptDifferences(s)), ...(await corrections(s))], order);
 }
 /** r60 (FR-034): one line, whatever the number. Nothing waits for it, and it goes only when a person has decided. */
 async function conceptDifferences(s: Services): Promise<NeedsYouItem[]> {
   const open = await openDifferences((name, key) => s.store.snapshot(name, key));
   if (open.length === 0) return [];
   return [{ section: "worth-knowing", headline: `${open.length === 1 ? "1 place" : `${open.length} places`} where merged code and the concept differ (inferred): kiln concept differences`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: open[0].at }];
+}
+/** r35 (FR-054): a finding that somebody marked as speaking against a planned feature. Nothing waits for it. */
+async function corrections(s: Services): Promise<NeedsYouItem[]> {
+  const all = (await s.store.docs<Correction>("kiln.roadmap-correction")).map((d) => d.value);
+  if (all.length === 0) return [];
+  const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value);
+  return standing(all, rows).map((c) => ({ section: "worth-knowing", headline: `Speaks against the planned feature "${rows.find((r) => r.id === c.row)!.short}": ${c.why} Marked by ${c.by.replace(/^human@/, "")}. The roadmap has not changed`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.at }));
 }

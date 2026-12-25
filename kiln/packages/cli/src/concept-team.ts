@@ -149,9 +149,9 @@ export function teamOf(c: Ctx): Team {
 }
 export const readsTeam = async (c: Ctx): Promise<boolean> => !c.place.space && (await readSource(c.place.writer.snapshot)).source === "team";
 
-const why = (e: unknown): string => (e as Error).message.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "git gave no reason";
+export const why = (e: unknown): string => (e as Error).message.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "git gave no reason";
 /** Fetches and accepts. A team space that cannot be reached is no error: the last accepted state stays, and its age is said. */
-async function latest(t: Team): Promise<{ found?: Found; unreachable?: string }> {
+export async function latest(t: Team): Promise<{ found?: Found; unreachable?: string }> {
   try {
     const r = await subscribe(t.remote, t.repoPath, t.member, undefined, checkPage);
     if (r.status === "conflict") throw new Error(conflictText(r.files) + `\nrun: kiln team subscribe --keep mine|theirs --by ${t.by}`);
@@ -166,7 +166,7 @@ async function latest(t: Team): Promise<{ found?: Found; unreachable?: string }>
   }
 }
 /** Publishes these files. `arrived`: the team has them, and what they agree is in force here as well. */
-async function send(t: Team, files: string[], message: string): Promise<{ arrived: true; found: Found } | { arrived: false; why: string }> {
+export async function send(t: Team, files: string[], message: string): Promise<{ arrived: true; found: Found } | { arrived: false; why: string }> {
   const check = async (): Promise<string | undefined> => { await recordFound(t.hostDir, t.repoPath, t.by, await accept(t.repoPath, t.member, checkPage)); return mayStillPublish(t.repoPath, t.member); };
   try {
     const r = await publish(t.repoPath, message, { only: files, check }), failed = notPublished(t.repoPath, r);

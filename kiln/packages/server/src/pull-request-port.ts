@@ -6,7 +6,8 @@
 // makeRealPullRequestPort(hostDir, factoryId) })` wherever `kiln owner` actually starts.
 import type { PullRequestApi } from "#durable/types.ts";
 import { WorkshopStore } from "#workshop/store.ts";
-import { openPullRequest, postReview, queuePosition, requiredChecks, teammateEdits } from "#workshop/pull-request.ts";
+import { spikeRefusal } from "#workshop/spike-guard.ts";
+import { branchProtected, openPullRequest, postReview, queuePosition, requiredChecks, teammateEdits } from "#workshop/pull-request.ts";
 import { join } from "node:path";
 
 const OWN_AUTHOR = "kiln";
@@ -28,6 +29,9 @@ export function makeRealPullRequestPort(hostDir: string, factoryId: string): Pul
     async open(feature) {
       return withWorktree(hostDir, factoryId, { status: "failed", failureReason: "this factory has no active worktree registered" } as const, (dir) => openPullRequest(dir, { title: `KILN: ${feature}`, body: `Opened by KILN's own Merge gate approve for feature "${feature}".` }));
     },
+    async spikeCode(_feature) {
+      return withWorktree(hostDir, factoryId, null, (dir) => spikeRefusal(dir));
+    },
     async teammateEdits(_feature, prUrl) {
       return withWorktree(hostDir, factoryId, [], (dir) => teammateEdits(dir, prUrl, OWN_AUTHOR));
     },
@@ -42,3 +46,6 @@ export function makeRealPullRequestPort(hostDir: string, factoryId: string): Pul
     },
   };
 }
+
+/** r35 (FR-022): whether the server says that a branch is protected. Null: it cannot be asked. */
+export const mainIsProtected = (repo: string, branch: string): Promise<boolean | null> => branchProtected(repo, branch);

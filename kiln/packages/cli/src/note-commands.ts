@@ -2,38 +2,46 @@
 // (`--store`), and what goes to it is a session's identifier — the notes stay in the private store both read.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writePlainFile } from "#durable/plain-path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
-import { publish as publishToTeamSpace } from "#team/publish.ts";
-import { captureCode, captureFile, captureItem, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
+import { captureCode, captureFile, capturePiped, captureText, captureVoice, captureWeb } from "#bench/capture.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { noteCaptured, webContacted, notePromotedToTeam } from "#bench/events.ts";
 import { bodyOf } from "#bench/notebook.ts";
-import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier, type Tiers } from "#bench/promote.ts";
+import { beginPromotion, cancelPromotion, confirmPromotion, promotionFile, promotionsOf, promotionText, type Tier } from "#bench/promote.ts";
 import { askedAnswer, whatToDo } from "#bench/tend.ts";
 import { whyStopped } from "#bench/research.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { readConfig } from "#record/config/read.ts";
 import { webPolicyFor } from "#record/config/research-policy.ts";
-import { Usage, withFactory, type Client } from "./bench-client.ts";
+import { Usage, withFactory } from "./bench-client.ts";
+import { changeSettings, keepItem } from "./bench-service.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import { withBench } from "./bench-views.ts";
+import { linkTo } from "./candidate-service.ts";
+import { focusOn, focusView, setFocus } from "./focus-service.ts";
+import { linkToGate } from "./gate-links.ts";
+import { factoryTiers, teamTier } from "./promotion-tiers.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
-       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict>:<id> [--store <dir>])
+       kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict|feed>:<id> [--store <dir>])
        kiln note add                                  keeps what is piped in
        kiln note list | show <note> | clear <note>    clear: a flagged text is not a secret
        kiln note promote <note>... --to <workshop|factory|team> --store <dir>
        kiln note promote (--show | --confirm | --cancel) <promotion> [--store <dir>]
        kiln note suggestions [--accept <id> | --dismiss <id>]
        kiln note ask "question" --store <dir>
+       kiln note link <note, research or spike> --candidate <candidate> --store <dir>    its time and cost count there, without your name
+       kiln note link <note, research or spike> --gate <feature>:<gate> [--off] --store <dir>    once it is knowledge, the brief of that gate shows it
        kiln note settings [--folder <path>] [--remote-keeper on|off] [--suggestions on|off] [--transcriber <command>]
+       kiln note settings --focus on|off [--store <dir>]    on: only judged gates and policy stops reach you. off: says what was held back
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]`;
-const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "accept", "dismiss", "by", "host-dir", "config-dir"];
+const VALUES = ["text", "file", "code", "voice", "item", "web", "factory", "store", "to", "show", "confirm", "cancel", "folder", "remote-keeper", "suggestions", "transcriber", "accept", "dismiss", "candidate", "gate", "focus", "by", "host-dir", "config-dir"];
 const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
 
 export async function noteCommand(args: string[]): Promise<number> {
-  const a = benchArgs(args, { values: VALUES, switches: ["json"] });
+  const a = benchArgs(args, { values: VALUES, switches: ["json", "off"] });
   if ("error" in a) return usage(a.error);
   const [sub, ...rest] = a.words;
   if (sub === undefined) return usage("what should be kept?");
@@ -48,9 +56,10 @@ export async function noteCommand(args: string[]): Promise<number> {
       case "list": return list(desk, say);
       case "show": return show(desk, id(rest), say);
       case "clear": return clear(desk, id(rest), say);
-      case "settings": return settings(desk, a, say);
+      case "settings": return a.has("focus") ? await focus(desk, a, say) : settings(desk, a, say);
       case "suggestions": return suggestions(desk, a, rest, say);
       case "ask": return await ask(desk, a, rest.join(" "), say);
+      case "link": return await link(desk, a, id(rest), say);
       case "promote": return await promote(desk, a, rest, say);
       default: return await capture(desk, a, sub === "add" ? null : a.words.join(" "), rest, say);
     }
@@ -78,7 +87,7 @@ async function capture(desk: Desk, a: BenchArgs, text: string | null, rest: stri
   else if (kinds[0] === "text") note = captureText(notebook, value!);
   else if (kinds[0] === "file") note = captureFile(notebook, value!);
   else if (kinds[0] === "code") note = captureCode(notebook, value!);
-  else if (kinds[0] === "item") note = await captureItem(notebook, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
+  else if (kinds[0] === "item") note = await keepItem(desk, value!, { vaults: { factory: DEFAULT_FACTORY_VAULT_PATH, workshop: DEFAULT_WORKSHOP_VAULT_PATH, team: join(desk.teamSpace, "knowledge") }, storeDir: a.one("store") });
   else if (kinds[0] === "web") {
     // whose policy? the researcher's, in the factory named, or the only one there is
     const configDir = a.one("config-dir") ?? DEFAULT_CONFIG_DIR;
@@ -122,19 +131,21 @@ function clear(desk: Desk, noteId: string, say: Say): number {
   say(note.secretFlag ? `${note.id} is cleared. If its text changes, it is checked again.` : `${note.id} was not flagged`, { id: note.id, cleared: note.secretFlag !== null });
   return 0;
 }
+/** r35 (FR-066). Without a running factory it says what was held back at the bench, and that there may be more. */
+async function focus(desk: Desk, a: BenchArgs, say: Say): Promise<number> {
+  const v = a.one("focus"); if (v !== "on" && v !== "off") throw new Usage("--focus is on or off");
+  if (v === "on") { setFocus(desk, true); say("Focus is on. Judged gates and policy stops still reach you. Every gate keeps waiting, and Needs you lists everything.", { on: true, since: focusOn(desk)!.since }); return 0; }
+  if (!focusOn(desk)) { say("Focus is off.", { on: false, held: [] }); return 0; }
+  const items = a.has("store") ? await withFactory(a, desk, (c) => c.needs()) : []; // read first: when the factory does not answer, focus is still on
+  setFocus(desk, false);
+  const f = focusView(desk, withBench(items, desk));
+  say([f.held.length === 0 ? "Focus is off. Nothing was held back." : `Focus is off. While you were working:\n${f.held.map((h) => `  ${inPlain(h.text).text}`).join("\n")}`, ...(a.has("store") ? [] : ["What a factory held back is named with --store <dir>, or in: kiln needs --store <dir>"])].join("\n"), f);
+  return 0;
+}
 function settings(desk: Desk, a: BenchArgs, say: Say): number {
   const { store, notebook } = desk;
-  for (const [flag, key] of [["remote-keeper", "remoteKeeper"], ["suggestions", "suggestions"]] as const) {
-    const v = a.one(flag);
-    if (v === undefined) continue;
-    if (v !== "on" && v !== "off") throw new Usage(`--${flag} is on or off`);
-    store.setSetting(key, v);
-    if (key === "suggestions" && v === "off") for (const s of store.sessions({ kind: "tend" })) if (["planned", "waiting", "running"].includes(s.state)) store.setState(s.id, "cancelled"); // a look that has begun ends too
-  }
-  const folder = a.one("folder");
-  if (folder !== undefined) notebook.useFolder(folder);
-  const transcriber = a.one("transcriber");
-  if (transcriber !== undefined) store.setSetting("transcriber", transcriber);
+  const onOff = (flag: string): "on" | "off" | undefined => { const v = a.one(flag); if (v !== undefined && v !== "on" && v !== "off") throw new Usage(`--${flag} is on or off`); return v; }, transcriber = a.one("transcriber");
+  changeSettings(desk, { remoteKeeper: onOff("remote-keeper"), suggestions: onOff("suggestions"), folder: a.one("folder"), transcriber });
   const now = { owner: desk.owner, notebook: notebook.folder(), ownVault: notebook.isOwnVault, remoteKeeper: store.setting("remoteKeeper") ?? "off", suggestions: store.setting("suggestions") ?? "on", transcriber: store.setting("transcriber") || null };
   say([
     `notebook        ${now.notebook}${now.ownVault ? "  (your own vault: KILN writes only in its KILN folder)" : ""}`,
@@ -186,6 +197,26 @@ async function ask(desk: Desk, a: BenchArgs, question: string, say: Say): Promis
   });
 }
 
+/** r35 (FR-045): the link itself stays at the person's own bench. */
+async function link(desk: Desk, a: BenchArgs, what: string, say: Say): Promise<number> {
+  const candidate = a.one("candidate"), gate = a.one("gate");
+  if (gate !== undefined) {
+    if (candidate !== undefined) throw new Usage("link it to a candidate or to a gate, one at a time");
+    return withFactory(a, desk, async (_c, { factoryId }) => {
+      const l = await linkToGate(desk, a.one("store")!, factoryId, what, gate, a.has("off"));
+      say(a.has("off") ? `${what} is not linked to that gate any more.` : `${what} is linked to the gate ${l.gate} of "${l.feature}". ${l.pages.length > 0 ? `Its brief shows ${l.pages.join(", ")}.` : "Its brief shows nothing of it until you make it knowledge."}`, l);
+      return 0;
+    });
+  }
+  if (a.has("off")) throw new Usage("only a link to a gate can be taken off");
+  if (!candidate) throw new Usage("say to what: --candidate <candidate> or --gate <feature>:<gate>");
+  return withFactory(a, desk, async (c, { factoryId }) => {
+    const l = await linkTo(desk, a.one("store")!, factoryId, (command, by) => c.candidate(command, by), what, candidate);
+    say(`${what} is linked to ${candidate}. Only you see that.${l.what === "note" ? " A note has no time or cost to count." : l.counted ? " Its time and cost count into the totals, without your name." : " Its time and cost count once it has ended, without your name."}`, l);
+    return 0;
+  });
+}
+
 const TIERS = ["workshop", "factory", "team"];
 async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): Promise<number> {
   const { store } = desk;
@@ -204,7 +235,7 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
   }
   if (chosen[0] === "confirm") {
     const p = named(a.one("confirm")!);
-    const out = p.tier === "team" ? await confirmPromotion(desk, p.id, teamTier(desk)) : await withFactory(a, desk, (c) => confirmPromotion(desk, p.id, factoryTiers(c, desk)));
+    const out = p.tier === "team" ? await confirmPromotion(desk, p.id, teamTier(desk)) : await withFactory(a, desk, (c) => confirmPromotion(desk, p.id, factoryTiers((...a) => c.wikiIngest(...a) as never, desk.owner)));
     if ("refused" in out) {
       say(`not shared: ${out.detail ?? out.refused}\nyour draft is kept: ${promotionFile(store, out.promotion)}`, { id: p.id, refused: out.refused, detail: out.detail });
       return 1;
@@ -218,6 +249,7 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
   if (tier === "team" && !existsSync(desk.teamSpace)) throw new Error("this workshop is in no team space (kiln team join)");
   return withFactory(a, desk, async (c, { factoryId }) => {
     const { promotion, session } = beginPromotion(desk, noteIds, tier as Tier, factoryId);
+    if (!session) return drafted(desk, a, promotion.id, tier, say); // r35: the report of a spike
     const started = await c.bench.start(session.id);
     if ("refused" in started) {
       cancelPromotion(store, promotion.id);
@@ -229,33 +261,11 @@ async function promote(desk: Desk, a: BenchArgs, noteIds: string[], say: Say): P
       cancelPromotion(store, promotion.id);
       throw new Error(`no takeaways were drafted (${s.stopCode ?? s.state})${s.errorDetail ? `: ${s.errorDetail.split("\n")[0]}` : ""}`);
     }
-    const p = store.promotion(promotion.id)!;
-    say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });
-    return 0;
+    return drafted(desk, a, promotion.id, tier, say);
   });
 }
-
-const notHere = async () => ({ refused: "invalid-move", detail: "not a tier of this route" });
-function factoryTiers(c: Client, desk: Desk): Tiers {
-  return {
-    publishToTeam: notHere,
-    ingest: async (source, text, tier, promotion) => {
-      const r = (await c.wikiIngest(source, text, "these are takeaways a person confirmed: put them where a reader would look for them, and keep every [n-…] reference", desk.owner, tier, promotion)) as { refused?: string; detail?: string; pagesWritten?: string[]; commit?: string | null };
-      return r.refused ? { refused: r.refused, detail: r.detail } : { pages: r.pagesWritten ?? [], commit: r.commit ?? null };
-    },
-  };
-}
-function teamTier(desk: Desk): Tiers {
-  return {
-    ingest: notHere,
-    publishToTeam: async (page, text) => {
-      if (!existsSync(join(desk.teamSpace, ".git"))) return { refused: "not-a-member", detail: "this workshop is in no team space (kiln team join)" };
-      const file = join("knowledge", page);
-      writePlainFile(desk.teamSpace, file, text);
-      const sent = await publishToTeamSpace(desk.teamSpace, `${desk.owner} promotes "${page}" to team knowledge`, { only: [file] });
-      if (sent.status === "inner-repository") return { refused: "inner-repository", detail: `${sent.folders.join(", ")} is a git repository of its own, so its pages cannot reach the team: "kiln team knowledge check" says what to do` };
-      if (sent.status === "conflict") return { refused: "conflict", detail: `the team space changed the same page: run "kiln team subscribe --keep mine" or "--keep theirs", then confirm again (${sent.detail})` };
-      return sent.status === "pushed" || sent.status === "nothing-pending" ? { pages: [file], commit: null } : { refused: sent.status, detail: "nothing was published" };
-    },
-  };
+function drafted({ store }: Desk, a: BenchArgs, id: string, tier: string, say: Say): number {
+  const p = store.promotion(id)!;
+  say(`\n${promotionText(store, p)}\nEdit it here:  ${promotionFile(store, p)}\nThen share it: kiln note promote --confirm ${p.id}${tier === "team" ? "" : ` --store ${a.one("store")}`}\nOr drop it:    kiln note promote --cancel ${p.id}`, { id: p.id, state: p.state, file: promotionFile(store, p), text: promotionText(store, p) });
+  return 0;
 }

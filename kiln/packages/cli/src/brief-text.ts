@@ -3,6 +3,10 @@
 import type { ConceptContext, GateMarks } from "#durable/concept/brief.ts";
 import type { ConceptEvidence } from "#durable/concept/coverage.ts";
 import type { JudgeFinding } from "#durable/types.ts";
+import { inPlain } from "#bench/spike/command.ts";
+import type { EvidenceView } from "./candidate-service.ts";
+import type { ForGate, LookInto } from "./gate-links.ts";
+import type { Beginning, RoadmapEvidence } from "./roadmap-evidence.ts";
 
 interface GateBriefResult {
   headline: { gateId: string; gateKey: string; feature: string; waitingSince: number };
@@ -55,6 +59,33 @@ export function describeFindings(v: { findings?: (JudgeFinding & { restsOnlyOnBa
   return v.findings.map((f) => `- ${f.text} [rests on: ${f.basis.join(", ")}]${f.restsOnlyOnBackground ? "  ← only on a concept, which is background: the work is not measured against it" : ""}`);
 }
 
+const when = (at: number): string => new Date(at).toISOString().slice(0, 10);
+const evidenceLines = (e: EvidenceView): string[] => [`    ${e.title}  (${e.ref})  [${e.labels || "the page is gone"}]`, `      ${e.says}`, ...e.flags.map((f) => `      ${f}`), ...(e.why ? [`      It does not count towards "ready": ${e.why}`] : [])];
+/** r35 (FR-050 to FR-054). Also `kiln roadmap evidence`. */
+export function describeEvidence(e: RoadmapEvidence | { problem: string }): string {
+  if ("problem" in e) return `${e.problem}. This stops no decision.`;
+  return inPlain([
+    ...(e.features.length === 0 ? ["No planned feature waits."] : e.features.flatMap((x, i) => [
+      `${i + 1}. ${x.name} (${shortId(x.rowId)})`, `    ${x.from}`, `    ${x.readiness.because}`, ...x.evidence.flatMap(evidenceLines), ...x.assumptions.filter((a) => !a.proven).map((a) => `    Unproven: ${a.text}`),
+      ...(x.evidence.some((y) => y.spike) ? ["    The spike's code is not taken over."] : []), ...(x.offers ? [`    ${x.offers.say} Nothing starts by itself. You can begin:`, `      ${x.offers.research}`, `      ${x.offers.spike}`] : []),
+    ])),
+    "", e.learned.since === null ? "Learned so far (this gate was never approved)" : `Learned since the last approval, on ${when(e.learned.since)}`,
+    ...(e.learned.pages.length === 0 ? ["  nothing"] : e.learned.pages.map((p) => `  ${p.title}  (${p.ref})  [${p.labels}], ${when(p.at)}`)), ...(e.learned.more > 0 ? [`  and ${e.learned.more} more`] : []),
+    ...(e.corrections.length > 0 ? ["", "Speaks against a planned feature", ...e.corrections.flatMap((c) => [`  ${c.name}: ${c.why}`, `    ${c.title}  (${c.ref}), marked by ${c.by} on ${when(c.at)}. The roadmap has not changed.`, `    When it no longer applies: kiln roadmap correction settle ${c.id}`])] : []),
+    "", e.note,
+  ].join("\n")).text;
+}
+export function describeBeginning(b: Beginning | { problem: string }): string {
+  return "problem" in b ? `${b.problem}. This stops no decision.` : inPlain([...b.reports.flatMap((e) => evidenceLines(e).map((l) => l.slice(4))), b.note].join("\n")).text;
+}
+
+/** r35 (FR-065): pages from work that was linked to this gate, and what one could look into. */
+export function describeForGate(b: ForGate | { problem: string }): string {
+  if ("problem" in b) return `${b.problem}. This stops no decision.`;
+  const some = (x: LookInto): string => `  ${x.text}${x.ref ? `  (${x.ref})` : ""}, ${x.why}`;
+  return inPlain([...b.linked.flatMap((p) => [`${p.title}  (${p.ref})  [${p.labels}]`, `  ${p.says}`, ...p.flags.map((f) => `  ${f}`)]), ...(b.look.length > 0 ? ["Look into this first", ...b.look.map(some), b.note] : [])].join("\n")).text;
+}
+
 const section = (title: string, body: unknown): string => `${title}\n${JSON.stringify(body, null, 2)}`;
 
 /** r59 T055 (FR-071, FR-072): what the roadmap leaves out of the PRD, in words. Also `kiln concept coverage`. `questions` has the open ones by concept, where the reader can see the pages. */
@@ -80,7 +111,7 @@ export function describeConcepts(e: ConceptEvidence, questions: Map<string, stri
 export function renderBrief(b: GateBriefResult): string {
   const c = (b.evidence as { concepts?: unknown } | null)?.concepts;
   const concepts = c !== null && typeof c === "object" ? (c as ConceptEvidence & Partial<GateMarks>) : undefined;
-  const { conceptContext, judgeVerdict } = (b.evidence ?? {}) as { conceptContext?: ConceptContext; judgeVerdict?: Parameters<typeof describeFindings>[0] };
+  const { beganWith, bench, features, conceptContext, judgeVerdict } = (b.evidence ?? {}) as { beganWith?: Beginning; bench?: ForGate | { problem: string }; features?: RoadmapEvidence; conceptContext?: ConceptContext; judgeVerdict?: Parameters<typeof describeFindings>[0] };
   const findings = describeFindings(judgeVerdict);
   const marks = concepts ? describeMarks(concepts, concepts.rows) : [];
   return [
@@ -88,11 +119,14 @@ export function renderBrief(b: GateBriefResult): string {
     `brief-ref: ${b.briefRef}`,
     `state-version: ${b.stateVersion}`,
     "",
+    ...(beganWith ? [`It began with a spike\n${describeBeginning(beganWith)}\n`] : []),
+    ...(bench ? [`From the bench, for this gate\n${describeForGate(bench)}\n`] : []),
     section("1. Orientation", b.orientation),
     section("2. The decision", b.decision),
     section("3. The work", b.work),
     section("4. The yardstick", b.yardstick),
     section("5. The evidence", b.evidence),
+    ...(features ? [`The planned features, with their evidence\n${describeEvidence(features)}`] : []),
     ...(concepts ? [`The roadmap beside the concept\n${[describeConcepts(concepts), ...marks].join("\n")}`] : []),
     ...(findings.length > 0 ? [`What the judge found\n${findings.join("\n")}`] : []),
     ...(conceptContext ? [`What this product is meant to be\n${describeContext(conceptContext, b.headline.feature)}`] : []),

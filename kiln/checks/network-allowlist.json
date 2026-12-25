@@ -37,6 +37,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/workshop/src/spike-guard.ts",
+      "reason": "r35 (FR-020, research.md R6): shells to the system's own `git` binary, read-only (rev-list, log, diff-tree, patch-id, for-each-ref), against the local repository only; no remote is contacted, no npm dependency, no URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/workshop/src/pull-request.ts",
       "reason": "r31 (BROWN-5, research.md R3): the SAME precedent as team/src/git.ts below — shells to the system's own `git`/`gh` binaries (remote check, pr create/view) against a remote git's own config, never a URL this file parses, constructs, or compares; no npm dependency, no URL literal anywhere in the file.",
       "loopbackOnly": true
@@ -107,11 +112,6 @@
       "loopbackOnly": true
     },
     {
-      "path": "packages/explore/src/tests.ts",
-      "reason": "r43 (FR-017, research.md R13): runs the explored repository's own setup and test commands, only after a person said yes, in a copy that is deleted afterwards and with a short list of variables. No npm dependency, no URL or network literal in the file; what those commands do themselves is said to the person first.",
-      "loopbackOnly": true
-    },
-    {
       "path": "packages/cli/src/team-space-screen.ts",
       "reason": "r39 (TEAM-6/S10): the SAME precedent as `team/src/git.ts` above — shells to the system's own `git` binary (log --format, read-only) against the team-space working copy's own local checkout only, to list recently published commits for the S10 screen; no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
@@ -119,6 +119,21 @@
     {
       "path": "packages/bench/src/local-commands.ts",
       "reason": "r34 (BENCH-1/2, research.md R9): the bench's one seam to other programs on this machine, always without a shell — the system's own `git` (init/add/commit in KILN's own notebook folder, read-only rev-parse/show for a code excerpt's commit; no remote is ever named), and the transcriber program the person sets themselves for voice memos, given one local file. No npm dependency, no URL constructed here. KILN cannot prove that a program the person chose stays offline; `kiln note settings` says so.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/spike/command.ts",
+      "reason": "r35 (BENCH-5, research.md R4): runs a command that a person allowed, as that person, with a shell and a short list of variables (none of KILN's own keys), plus the system's own `git`, `lsof` and `ps`, read-only. The command line is data; the network is open to it and KILN says so before the first one. No URL or network literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/spike/remote.ts",
+      "reason": "r35 (FR-072, research.md R14): the SAME precedent as `team/src/git.ts` above — shells to the system's own `git` binary for one push of one spike branch, after its owner confirmed it, and one fetch of one that a colleague handed on; the remote is the repository's own `origin`, never parsed, constructed, or compared as a URL inside this file; no URL literal anywhere in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/spike/worktree.ts",
+      "reason": "r35 (BENCH-5, research.md R5): shells to the system's own `git` binary (worktree, add, commit, diff, for-each-ref, branch) against the person's local repository only, without its hooks; no remote is contacted, no URL or network literal anywhere in the file.",
       "loopbackOnly": true
     },
     {

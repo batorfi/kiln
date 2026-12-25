@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:bench.candidate-proposed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "candidateId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "from": {
+   "enum": [
+    "note",
+    "research",
+    "spike",
+    "page",
+    "feed",
+    "gap",
+    "person"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "candidateId",
+  "from",
+  "by"
+ ],
+ "title": "bench.candidate-proposed (version 1)",
+ "type": "object"
+}

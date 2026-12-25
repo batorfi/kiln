@@ -3,6 +3,7 @@
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
 import type { FindingBasis } from "#contracts/tools.ts";
+import type { CandidateState } from "#contracts/candidate.ts";
 import type { DraftCheckResult } from "#contracts/director/draft.ts";
 
 /** An idempotency key: the identity of ONE submission of a command or a move (≤ 200 chars). */
@@ -276,6 +277,10 @@ export interface TurnInput {
   brief?: string;
   /** r34 (research.md R5): the ONLY way the bench's read tools reach data — bound by the caller to what a person confirmed. Absent: those tools refuse. */
   sources?: SourceReader;
+  /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
+  acts?: boolean;
+  /** r35: how many replies one conversation may have; 20 when not named. */
+  mostRounds?: number;
   /** r34 (research.md R4): never retry on a configured fallback model — it may be somewhere the person did not agree to. A provider's failure then throws `ModelUnavailableError`, without the provider's own text. */
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */
@@ -299,6 +304,10 @@ export interface PromotionInfo {
   origins: string[];
   /** How the page names where it came from: that a private note exists, and whose. */
   promotedFrom: string[];
+  /** r35: a report whose figures were checked. KILN writes the page as it is: a model would word it anew. */
+  asWritten?: boolean;
+  /** With it: the code that it rests on, as `path@commit`. When that changes, the page is drifted. */
+  code?: string[];
   restricted?: boolean;
 }
 export interface BenchPort {
@@ -311,7 +320,7 @@ export interface BenchPort {
   compare?(feature: string): Promise<CompareReply | BenchRefusal>;
 }
 export interface CompareReply { session?: string; why?: string }
-export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
+export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r35: whether a step of this factory uses the model now. */ modelInUse?: boolean }
 export type BenchReply = { sessionId: string; status: string; stopCode?: string; /** Why it has not started. */ waitingFor?: string };
 export type BenchRefusal = { refused: "invalid-move"; detail: string };
 /** r34: what one model reply cost. `costUsd` is 0 for a local model. */
@@ -335,6 +344,9 @@ export interface WorkersApi {
   runTurn(input: TurnInput): Promise<TurnResult>;
 }
 
+/** r35: what an act on a candidate made of it. `digest`: of the candidate as it is now, for the next act. */
+export interface CandidateResult { id: string; state: CandidateState; digest: string }
+
 /** `kiln.row-proposal` (r60, data-model.md §1): a change to one row that waits for a person. */
 export interface RowProposalDocData {
   id?: string;
@@ -346,7 +358,9 @@ export interface RowProposalDocData {
   reason?: string;
   /** The row's own content when this was proposed. */
   base?: string;
-  from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string };
+  from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string } | { kind: "candidate"; by: string };
+  /** r35 (FR-052): the candidate that the new row comes from. */
+  candidate?: string;
   state?: "open" | "accepted" | "declined";
   by?: string;
   at?: number;
@@ -397,6 +411,8 @@ export interface RoadmapRowDocData {
    * adoption is an ordinary person-authored row, this is simply an extra fact about where its content came
    * from). */
   teamSourceId?: string;
+  /** r35 (FR-052): the candidate it came from. Set once, when the row is made. */
+  candidate?: string;
   /** r28 (US4, data-model.md §11): set once, at a `origin: "planner"` row's own first-roadmap acceptance —
    * the SAME "readiness per feature and which inputs it answers" the-director.md §4.3 and FR-071 both name.
    * Absent for every row not created by `acceptFirstRoadmap` (the overwhelming majority, same precedent as
@@ -488,6 +504,16 @@ export interface CleanCloneDocData {
 export interface CharterApi {
   charter(): Promise<{ id: string; version: string; text: string } | null>;
   designSystem(): Promise<{ id: string; version: string } | null>;
+}
+// ── the evidence port (r35, FR-050 to FR-055; implemented in packages/cli from the candidates and the knowledge pages) ──
+/** What speaks for the features of a roadmap. It informs a person and nothing else: what cannot be read is said, and never stops a gate. */
+export interface EvidenceApi {
+  /** Of the rows that wait. `feature`: the one whose gate this is, first. */
+  forRoadmap(feature?: string): Promise<JSON>;
+  /** What a feature began with, when it came from a spike. */
+  beginningOf(feature: string): Promise<JSON | null>;
+  /** FR-065: pages that came from work somebody linked to this gate, and what one could look into first. `findings`: the judge's, in this brief. */
+  forGate?(feature: string, gateKey: string, findings: string[]): Promise<JSON | null>;
 }
 // ── the page-labels port (r34, FR-063; implemented in packages/cli from packages/knowledge) ──
 export interface LabelsApi {
@@ -700,6 +726,14 @@ export interface NeedsYouItem {
   conceptId?: string;
   /** r60 stage 3 (FR-055): a change of the team's set that this person's signature is asked for. */
   proposalId?: string;
+  /** r35 (FR-061): private work of the person who asks, added for them alone where their own bench can be read. A factory never sets it, and nothing keeps it. */
+  bench?: { spike: string; about: string; /** A command that waits, whole. */ command?: string };
+  /** r35 (FR-066): it reaches a person who has focus on. "judged": a gate a judge has looked at. "policy": a rule stopped something. */
+  through?: "judged" | "policy";
+  /** r35: of a gate that is decided, by whom. */
+  decidedBy?: string;
+  /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
+  held?: true;
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert
@@ -787,6 +821,8 @@ export interface PullRequestApi {
    * mechanism). Absent means the Merge gate's own approve never attempts this at all — the SAME "absent
    * degrades to never acting" discipline every other optional port documents for itself. */
   open(feature: string): Promise<{ status: "opened"; url: string } | { status: "no-remote" } | { status: "failed"; failureReason: string }>;
+  /** r35 (FR-020): why `feature` may not be merged because its branch holds code from a spike, or null. A check that cannot run is a reason too. Absent: nothing looks. */
+  spikeCode?(feature: string): Promise<string | null>;
   /** A teammate's own direct edit to `feature`'s open pull request (identified by `prUrl`, read from the
    * `kiln.pull-request` doc) — recorded with its real author (FR-025). An empty array when there is none, or
    * when the port is absent. */

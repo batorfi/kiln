@@ -6,6 +6,7 @@
 <title>KILN</title>
 <link rel="stylesheet" href="shared.css">
 <style>
+  .numbered-item { margin-bottom: var(--space-3); } .numbered-item__body { flex: 1; min-width: 0; } .numbered-item__body pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* r35 */
   /* r55: KILN design system 0.2.1, hand-transcribed from .specify/memory/design-system/tokens/ —
      specs/021-design-system-web-front-door/contracts/token-mapping.md is the source of truth for
      every value below; kept in sync by eye, since the token set is frozen (no build step, FR-004).
@@ -202,6 +203,7 @@
     </label>
   </h2>
   <p class="section-label">Waiting on you</p>
+  <div id="focus-region"></div>
   <div id="needs-waiting"><p class="empty-state">Nothing is waiting on you.</p></div>
   <div class="columns--even">
     <div>
@@ -269,6 +271,16 @@
     <label>Depends on (comma-separated row ids)<input type="text" name="deps"></label>
     <button class="button button--primary" type="submit">Add / edit row</button>
     <span role="status" id="roadmap-row-message"></span>
+  </form>
+
+  <h3>The planned features, with their evidence</h3>
+  <div id="roadmap-evidence-region"><p class="empty">loading…</p></div>
+  <form class="move-form" id="roadmap-correction-form" aria-label="A finding speaks against a planned feature">
+    <label>Row id<input type="text" name="row" required></label>
+    <label>Page with the finding<input type="text" name="page" placeholder="factory/export-limits" required></label>
+    <label>What it speaks against<input type="text" name="because" maxlength="500" required></label>
+    <button class="button button--secondary" type="submit">Speaks against this feature</button>
+    <span role="status"></span>
   </form>
 
   <h3>Every version checked, kept, and compared</h3>
@@ -471,13 +483,17 @@
     return "waited " + Math.floor(hours / 24) + " day" + (Math.floor(hours / 24) === 1 ? "" : "s");
   }
 
+  // r35 T041 (FR-061): a person's own spike. The command is shown whole and as text; the decision is made on the spike's page, where everything about it stands.
+  function benchLine(b) {
+    return (b.command ? '<pre class="bench-command">' + escapeHtml(b.command) + "</pre>" : "") + '<p class="gate-card__meta">' + escapeHtml(b.about) + '</p><p class="gate-card__meta">Only you see this.' + (b.command ? " You decide on the spike’s page." : "") + '</p><div class="gate-card__footer"><a class="button button--quiet" href="s17-bench.html#/spike/' + encodeURIComponent(b.spike) + '">' + (b.command ? "Read and decide" : "Open the spike") + "</a></div>";
+  }
   function renderNeeds(items) {
     var bySection = { "waiting-on-you": [], suggestions: [], "worth-knowing": [] };
     items.forEach(function (i) { (bySection[i.section] || bySection.suggestions).push(i); });
     // r58 (quick patch): the nav-rail "Needs you" badge is the SAME waiting-on-you count the section
     // below already shows — never a second, independently-derived number.
     var badge = document.getElementById("frame-needs-badge");
-    if (badge) badge.textContent = bySection["waiting-on-you"].length ? String(bySection["waiting-on-you"].length) : "";
+    if (badge) badge.textContent = (function (n) { return n ? String(n) : ""; })(bySection["waiting-on-you"].filter(function (i) { return !i.held; }).length); // r35 (FR-066): what focus holds back is in the list, not in the number
 
     var liveGateId = currentFactory.liveGate ? currentFactory.liveGate.gateId : null;
     var waiting = document.getElementById("needs-waiting");
@@ -494,7 +510,7 @@
           '<span class="gate-card__waited">' + escapeHtml(waitedText(i.waitingSince)) + '</span></div>' +
           '<p class="gate-card__question">' + escapeHtml(i.headline) + '</p>' +
           (i.blocks ? '<p class="gate-card__meta">blocks: ' + escapeHtml(i.blocks) + '</p>' : "") +
-          openLink + "</div>";
+          (i.bench ? benchLine(i.bench) : openLink) + "</div>";
       }).join("");
 
     ["suggestions", "worth-knowing"].forEach(function (section) {
@@ -507,11 +523,26 @@
     });
   }
 
+  // r35 T045 (FR-066): a person's own focus. It holds back notices; the list below is always whole.
+  function focusAct(fields) { return fetch(withSecret("/bench/act"), { method: "POST", headers: { "content-type": "application/json", "X-Kiln-Secret": secret }, body: JSON.stringify(Object.assign({ command: "note settings" }, fields)) }).then(fetchNeeds); }
+  function fetchFocus() {
+    return fetch(withSecret("/bench/focus")).then(function (r) { return r.ok ? r.json() : null; }).then(function (f) {
+      var out = document.getElementById("focus-region"); if (!f) { out.innerHTML = ""; return; }
+      var had = document.activeElement && out.contains(document.activeElement), open = out.querySelector("details") && out.querySelector("details").open;
+      var list = "<ul>" + f.held.map(function (x) { var to = { research: "s17-bench.html#/research/", spike: "s17-bench.html#/spike/" }[x.where.kind]; return "<li>" + (to ? '<a href="' + to + encodeURIComponent(x.where.id) + '">' + escapeHtml(x.text) + "</a>" : x.where.kind === "suggestions" ? '<a href="s17-bench.html">' + escapeHtml(x.text) + "</a>" : escapeHtml(x.text)) + "</li>"; }).join("") + "</ul>";
+      out.innerHTML = f.on
+        ? '<div class="card note-card"><h3>Focus is on</h3><p>Since ' + escapeHtml(new Date(f.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) + ". Judged gates and policy stops still reach you.</p>" + (f.held.length ? "<details" + (open ? " open" : "") + "><summary>" + f.held.length + (f.held.length === 1 ? " notice is" : " notices are") + " held back</summary>" + list + "</details>" : "<p>Nothing is held back.</p>") + '<div><button class="button button--secondary" type="button" data-focus="off">End focus</button></div></div>'
+        : (f.held.length ? '<div class="card note-card"><h3>While you were working</h3>' + list + '<div><button class="button button--quiet" type="button" data-focus="seen">I have seen it</button></div></div>' : "") + '<button class="button button--quiet" type="button" data-focus="on">Turn focus on</button>';
+      if (had && out.querySelector("[data-focus]")) out.querySelector("[data-focus]").focus();
+    }).catch(function () { /* the list stands without it */ });
+  }
+  document.getElementById("focus-region").addEventListener("click", function (e) { var b = e.target.closest("[data-focus]"); if (b) focusAct(b.getAttribute("data-focus") === "seen" ? { focusSeen: true } : { focus: b.getAttribute("data-focus") === "on" }); });
+
   function fetchNeeds() {
     var order = document.getElementById("needs-order-select").value;
     fetch(withSecret("/needs?order=" + encodeURIComponent(order)))
       .then(function (r) { return r.json(); })
-      .then(renderNeeds)
+      .then(renderNeeds).then(fetchFocus)
       .catch(function () { /* the brief/workshop regions already report a lost connection */ });
   }
   document.getElementById("needs-order-select").addEventListener("change", fetchNeeds);
@@ -560,13 +591,60 @@
     }).join("") + "</ul>";
   }
 
+  // r35 (FR-050 to FR-055): what speaks for the planned features. For the gate brief and the Roadmap page. It recommends no move, and nothing here starts any work.
+  var readinessPill = { ready: ["ok", "✓", "Ready"], thin: ["wait", "◷", "Thin"], unknown: ["neutral", "–", "Unknown"] };
+  function pageLink(ref, title) { return '<a href="' + (ref.indexOf("shared/") === 0 ? "s17-bench.html#/" : "s8-knowledge.html#") + ref.split("/").map(encodeURIComponent).join("/") + '">' + escapeHtml(title) + "</a>"; }
+  function dayOf(at) { return escapeHtml(new Date(at).toISOString().slice(0, 10)); }
+  function evidenceHtml(e) {
+    return "<li>" + pageLink(e.ref, e.title) + " (" + escapeHtml(e.labels || "the page is gone") + ")<br>" + escapeHtml(e.says) +
+      (e.flags || []).map(function (f) { return "<br>" + escapeHtml(f); }).join("") + (e.why ? "<br>It does not count towards “ready”: " + escapeHtml(e.why) : "") + "</li>";
+  }
+  function roadmapEvidenceHtml(e, live) {
+    if (e.problem || e.error) return '<p class="empty">' + escapeHtml(e.problem || e.error) + ". This stops no decision.</p>";
+    var html = e.features.length ? "" : '<p class="empty">No planned feature waits.</p>';
+    e.features.forEach(function (x, i) {
+      var pill = readinessPill[x.readiness.word] || readinessPill.unknown, open = x.assumptions.filter(function (a) { return !a.proven; });
+      html += '<div class="numbered-item"><span class="numbered-item__index">' + (i + 1) + '</span><div class="numbered-item__body"><strong>' + escapeHtml(x.name) + "</strong>" + statusPill(pill[0], pill[1], pill[2]) +
+        "<p>" + escapeHtml(x.readiness.because) + "</p><p>" + escapeHtml(x.from) + "</p>" +
+        (x.evidence.length ? "<h4>Evidence</h4><ul>" + x.evidence.map(evidenceHtml).join("") + "</ul>" : "") +
+        (open.length ? "<h4>Unproven assumptions</h4><ul>" + open.map(function (a) { return "<li>" + escapeHtml(a.text) + "</li>"; }).join("") + "</ul>" : "") +
+        (x.evidence.some(function (y) { return y.spike; }) ? "<p>The spike’s code is not taken over.</p>" : "") +
+        (x.offers ? "<p>" + escapeHtml(x.offers.say) + ' Nothing starts by itself.</p><p class="bench-links" data-ask="' + escapeHtml(x.offers.ask) + '"><a class="button button--secondary" href="s17-bench.html#/ask">Research this</a> <a class="button button--secondary" href="s17-bench.html#/start' + (x.offers.candidate ? "/candidate/" + encodeURIComponent(x.offers.candidate) : "") + '">Try it in a spike</a></p>' : "") + "</div></div>";
+    });
+    html += "<h4>" + (e.learned.since === null ? "Learned so far (this gate was never approved)" : "Learned since your last approval, on " + dayOf(e.learned.since)) + "</h4>" +
+      (e.learned.pages.length ? "<ul>" + e.learned.pages.map(function (p) { return "<li>" + pageLink(p.ref, p.title) + " (" + escapeHtml(p.labels) + "), " + dayOf(p.at) + "</li>"; }).join("") + "</ul>" + (e.learned.more ? "<p>and " + e.learned.more + " more</p>" : "") : '<p class="empty">Nothing.</p>');
+    if (e.corrections.length) {
+      html += "<h4>Speaks against a planned feature</h4>" + e.corrections.map(function (c) {
+        return '<div class="card note-card"><p><strong>' + escapeHtml(c.name) + "</strong>: " + escapeHtml(c.why) + "</p><p>" + pageLink(c.ref, c.title) + ". Marked by " + escapeHtml(c.by) + " on " + dayOf(c.at) + ". The roadmap has not changed.</p>" +
+          (live ? '<form class="move-form correction-form" data-id="' + escapeHtml(c.id) + '"><label>Why it no longer applies<input type="text" name="because" maxlength="500" required></label><button class="button button--secondary" type="submit">No longer applies</button><span role="status"></span></form>' : "") + "</div>";
+      }).join("");
+    }
+    return html + "<p>" + escapeHtml(e.note) + "</p>";
+  }
+  // r35 T042: the question goes with a link to the Bench in this tab's own storage, never in an address
+  document.addEventListener("click", function (e) { var at = e.target.closest && e.target.closest(".bench-links a"); if (at) try { sessionStorage.setItem("kiln_text:bench-ask", JSON.stringify(at.parentNode.getAttribute("data-ask"))); } catch (x) { /* no storage: it is asked for there */ } });
+  function beganWithHtml(b) {
+    if (b.problem) return '<p class="empty">' + escapeHtml(b.problem) + ". This stops no decision.</p>";
+    return "<ul>" + b.reports.map(evidenceHtml).join("") + "</ul><p>" + escapeHtml(b.note) + "</p>";
+  }
+
+  // r35 (FR-065): pages from work that was linked to this gate, and what one could look into. Nothing starts by itself.
+  function forGateHtml(b) {
+    if (b.problem) return '<p class="empty">' + escapeHtml(b.problem) + ". This stops no decision.</p>";
+    return (b.linked.length ? "<ul>" + b.linked.map(evidenceHtml).join("") + "</ul>" : "") + (b.look.length ? "<h4>Look into this first</h4>" + b.look.map(function (x) {
+      return '<div class="card note-card"><p>' + (x.ref ? pageLink(x.ref, x.text) : escapeHtml(x.text)) + "<br>" + escapeHtml(x.why) + '</p><p class="bench-links" data-ask="' + escapeHtml(x.ask) + '"><a class="button button--quiet" href="s17-bench.html#/ask">Research this</a></p></div>';
+    }).join("") + "<p>" + escapeHtml(b.note) + "</p>" : "");
+  }
+
   function renderGateBrief(brief) {
     var region = document.getElementById("gate-brief-region");
     // FR-005: the tab title and the live-view badge above use ONLY the brief's own small `headline` object —
     // never a move control of their own; a move is only ever possible from the full brief rendered here.
     document.title = brief ? "KILN — " + brief.headline.gateKey + " (" + brief.headline.feature + ")" : "KILN";
     if (!brief) { region.innerHTML = '<p class="empty">No gate is open right now.</p>'; renderDelegationRegion(); return; }
-    var html = "";
+    var html = "", known = brief.evidence || {};
+    if (known.beganWith) html += '<div class="brief-part"><h3>It began with a spike</h3>' + beganWithHtml(known.beganWith) + "</div>";
+    if (known.bench) html += '<div class="brief-part"><h3>From the bench, for this gate</h3>' + forGateHtml(known.bench) + "</div>";
     for (var i = 0; i < briefPartLabels.length; i++) {
       var key = briefPartLabels[i][0], label = briefPartLabels[i][1];
       if (key === "options" || key === "otherActions") continue; // rendered as their own forms below, not as raw JSON
@@ -580,7 +658,8 @@
         html += "<p>" + brief.history.gates.filter(function (g) { return g.decidedBy; }).map(function (g) { return escapeHtml(g.gateKey) + delegatedBadge(g.decidedBy); }).join(", ") + "</p>";
       }
       if (key === "evidence" && brief.evidence && brief.evidence.addsToKnowledge) html += knowledgeLinks(brief.evidence.addsToKnowledge.pageLabels || {});
-      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], null, 2)) + "</pre></div>";
+      if (key === "evidence" && known.features) html += "<h4>The planned features, with their evidence</h4>" + roadmapEvidenceHtml(known.features, false);
+      html += '<pre>' + escapeHtml(JSON.stringify(brief[key], function (k, v) { return this === brief.evidence && (k === "features" || k === "beganWith" || k === "bench") ? undefined : v; }, 2)) + "</pre></div>";
     }
     html += '<div class="brief-part"><h3>9. The options</h3>';
     if (brief.options.unavailable && brief.options.unavailable.length) {
@@ -601,6 +680,7 @@
       "</form>";
 
     html += '<div class="brief-part"><h3>10. Other actions</h3>';
+    if (currentGateId) html += '<p><a href="s17-bench.html#/keep/brief/' + encodeURIComponent(currentGateId) + '">Note this brief</a>: a copy for yourself. It changes nothing here.</p>'; // r35 T042
     var evCost = brief.otherActions && brief.otherActions.requestEvidence;
     html += '<div><h4>Request more evidence</h4>';
     if (evCost && evCost.available) {
@@ -895,8 +975,26 @@
       document.getElementById("roadmap-versions-region").innerHTML = "";
     });
   }
+  function sendCorrection(form, body) {
+    var msg = form.querySelector("[role=status]"); msg.textContent = "saving…";
+    postRoadmap("/roadmap/act", body).then(function (r) { if (r.error) { msg.textContent = r.error; return; } msg.textContent = "saved."; form.reset(); refreshEvidence(); }).catch(function () { msg.textContent = "could not reach the server."; });
+  }
+  function refreshEvidence() {
+    var out = document.getElementById("roadmap-evidence-region");
+    fetch(withSecret("/roadmap/evidence")).then(function (r) { return r.json(); }).then(function (e) {
+      out.innerHTML = roadmapEvidenceHtml(e, true);
+      out.querySelectorAll(".correction-form").forEach(function (form) {
+        form.addEventListener("submit", function (ev) { ev.preventDefault(); sendCorrection(form, { command: "settle", id: form.getAttribute("data-id"), because: form.because.value }); });
+      });
+    }).catch(function () { out.innerHTML = '<p class="empty">Could not reach the server.</p>'; });
+  }
+  document.getElementById("roadmap-correction-form").addEventListener("submit", function (ev) {
+    ev.preventDefault(); var form = ev.target;
+    sendCorrection(form, { command: "flag", row: form.row.value.trim(), page: form.page.value.trim(), because: form.because.value });
+  });
   refreshRoadmapBrief();
   refreshRoadmap();
+  refreshEvidence();
 
   document.getElementById("roadmap-brief-form").addEventListener("submit", function (ev) {
     ev.preventDefault();

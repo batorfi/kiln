@@ -59,7 +59,7 @@ export async function researchCommand(args: string[]): Promise<number> {
 
 const wishes = (a: BenchArgs): PlanWishes => ({ noteIds: a.all("note"), codePaths: a.all("path"), addresses: a.all("web"), noWeb: a.has("no-web") });
 /** Who a research was begun for: a concept session's keeps the concept-maker's permission, whatever is done with it later. */
-const askedBy = (desk: Desk, id: string): string | undefined => { const plan = desk.store.session(id)?.planId; return plan ? desk.store.plan(plan)?.askedBy : undefined; };
+export const askedBy = (desk: Desk, id: string): string | undefined => { const plan = desk.store.session(id)?.planId; return plan ? desk.store.plan(plan)?.askedBy : undefined; };
 export async function depsFor(desk: Desk, about: BenchAbout, asked?: string): Promise<PlanDeps> {
   const parsed = readConfig(about.configDir);
   return { ...desk, repoPath: about.repoPath, vaults: about.vaults, isExcluded: await excluder(about.repoPath), model: benchModelFor(parsed, about.factoryId, "researcher"), web: webPolicyFor(parsed, about.factoryId, webRole(asked)), ...(asked ? { askedBy: asked } : {}), research: researchPolicy(parsed) };

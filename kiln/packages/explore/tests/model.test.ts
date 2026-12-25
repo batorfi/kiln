@@ -8,7 +8,8 @@ import { readEvents } from "#durable/record/simple-log.ts";
 import { showRecord } from "#durable/record/tools.ts";
 import { baselineOf } from "../src/look.ts";
 import { scan, withSpace } from "../src/serve.ts";
-import { environmentFor, planTests, runTests } from "../src/tests.ts";
+import { environmentFor } from "#bench/spike/command.ts";
+import { planTests, runTests } from "../src/tests.ts";
 import { played, SHOP, withWorld, type World } from "./support/world.ts";
 
 const used = (w: World): Record<string, unknown>[] => readEvents(join(w.home.hostDir, "events.jsonl")).filter((e) => e.type === "model.request-settled").map((e) => e.data as Record<string, unknown>);

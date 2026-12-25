@@ -167,6 +167,21 @@ starts with the spike report as evidence. The spike's code does **not** carry ov
 feature is built properly through the gates. Concluded spike branches are **archived**, not deleted, so provenance
 stays intact.
 
+### 5.7 As built (r35)
+
+`kiln spike …` in the terminal, and the *Spikes* tab of the Bench screen. Five things to know:
+
+- **Every command that an agent wants to run waits for a person's yes.** The yes may cover the same words for the rest of
+  that spike. Files inside the spike's folder it may change without asking.
+- **There is no sandbox.** An allowed command runs as the person and can do what they can. KILN says so before the first yes.
+- **A figure is *spike-measured* only when it stands in a recorded run.** KILN looks each one up, and marks the others
+  *not measured*. Whether the run measured the right thing is for a person to judge.
+- **The guard** knows a spike's code by its branch, its commits, a mark in their messages and the same change made again. Code that
+  was copied by hand and changed is not found.
+- **Branches of ended spikes stay until their owner deletes them**: `kiln spike branches`, `kiln spike forget`.
+
+Not built: a spike on another host (r37).
+
 ## 6. Origin and maturity labels
 
 The bench makes knowledge carry two labels everywhere it travels — in pages, gate briefs and the director's citations:
@@ -258,8 +273,11 @@ next Roadmap gate. It never pauses the current feature and never edits the roadm
 
 **As built (r60, stage 1).** Two kinds of bench session bring proposals here: shaping the roadmap again from the PRD, and a
 difference between merged code and a concept that a person wants fixed in the code. Each proposed row waits until a person
-accepts or declines it (`kiln roadmap proposals`). The private session itself is not cited. Corrections from other bench
-findings, and the candidate list, are not built (r35).
+accepts or declines it (`kiln roadmap proposals`). The private session itself is not cited.
+
+**As built (r35).** The candidate list (`kiln candidate …`, and a tab of the Bench screen), the evidence view, *what we
+learned* and corrections at the Roadmap gate. *Ready* needs measured or validated evidence and no unproven assumption; a
+report that answers *no* never makes a candidate ready. Readiness informs and never decides.
 
 ### 8.5 Rules
 
@@ -278,6 +296,10 @@ findings, and the candidate list, are not built (r35).
 - **Sharing** a note, a research result or a spike report to the team space is the author's choice; a teammate's private
   notebook is never exposed.
 - **Handing on a spike** — a spike can be shared with a teammate to continue, explicitly and recorded.
+
+**As built (r35).** Handing on pushes the spike's branch to the team's repository, after KILN looked for secrets in its whole
+history and the owner confirmed what goes. The teammate gets a spike of their own and allows every command anew. What was
+shared cannot be taken back: the history of the team space keeps it.
 
 ## 10. How it fits KILN's rules
 
@@ -299,10 +321,12 @@ findings, and the candidate list, are not built (r35).
 ## 11. Open questions
 
 1. ~~Should research and spike capacity be reserved per person on a shared host?~~ Settled for research by r34: first
-   come, first served, below feature work; a workshop may set a daily cap for each person. Spikes: r35.
+   come, first served, below feature work; a workshop may set a daily cap for each person. For spikes the same order holds (r35);
+   their limit is the time box.
 2. ~~Should the keeper's suggestions in the notebook be switchable off per person?~~ Yes (r34):
    `kiln note settings --suggestions off`. The keeper then reads the notebook only for its owner's own question or promotion.
-3. How long are archived spike branches kept? (r35)
+3. ~~How long are archived spike branches kept?~~ Until their owner deletes them (r35). They cost little, and a report
+   points to their commits.
 4. ~~Can the notebook be a folder in a vault the person already keeps?~~ Yes (r34): KILN writes only below `KILN/` there,
    and imports nothing.
 

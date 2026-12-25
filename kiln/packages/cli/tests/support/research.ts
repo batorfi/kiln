@@ -12,6 +12,9 @@ import type { WebOptions } from "#bench/web.ts";
 import type { BenchStore } from "#bench/store.ts";
 import { repository } from "../../../bench/tests/support/notes.ts";
 import { makeRealBench, type RealBench } from "../../src/bench-port.ts";
+import { knowledgeAt } from "../../src/knowledge-service.ts";
+import { makeEvidencePort } from "../../src/roadmap-evidence.ts";
+import { makeRealRoadmapPort } from "../../src/roadmap-port.ts";
 import { kiln, type Ran } from "./kiln.ts";
 
 type WikiPort = typeof realWikiPort;
@@ -38,7 +41,8 @@ export async function openResearch(w: World, script: (i: TurnInput) => Promise<T
   const lane = createLane();
   const { readConfig } = await import("#record/config/read.ts");
   const bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config), ...(net ? { net } : {}) });
-  const f = await openFactory({ store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], bench: bench.port, factoryId: "alpha", hooks, ...(wiki ? { wiki, vaultPath: join(w.root, "wiki"), workshopVaultPath: join(w.root, "shop"), policy: { resolveModelFor: () => MODEL } } : {}), workers: { runTurn: script } });
+  const knowledge = (store: string) => knowledgeAt({ vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, hostDir: w.host, configDir: w.config, repoPath: w.repo }, store);
+  const f = await openFactory({ store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], bench: bench.port, roadmap: makeRealRoadmapPort(w.repo, undefined, knowledge), evidence: makeEvidencePort(knowledge, w.storeDir), factoryId: "alpha", hooks, ...(wiki ? { wiki, vaultPath: join(w.root, "wiki"), workshopVaultPath: join(w.root, "shop"), policy: { resolveModelFor: () => MODEL } } : {}), workers: { runTurn: script } });
   await f.serve();
   await f.ready;
   const { BenchStore: Store } = await import("#bench/store.ts");

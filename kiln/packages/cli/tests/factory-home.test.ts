@@ -1,31 +1,17 @@
 // A factory that `kiln init` made for another repository (found 2026-12-24): its owner and its commands work on that repository and its own knowledge base, not on the folder above the settings and KILN's own. No model.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { openFactory } from "#durable/factory.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { DEFAULT_FACTORY_VAULT_PATH } from "#knowledge/paths.ts";
-import { createFirstFactory, createKilnHome, type FirstFactory } from "#server/setup/registry.ts";
-import { gitIn, SHOP } from "../../explore/tests/support/world.ts";
-import { commitAll, put } from "../../scan/tests/support/repo.ts";
+import { gitIn } from "../../explore/tests/support/world.ts";
 import { codeOf, factoryHome, vaultOf } from "../src/factory-home.ts";
 import { makeRealRebasePort } from "#server/rebase-port.ts";
 import { kiln, startKilnOwner } from "./support/kiln.ts";
-
-async function made(run: (w: { root: string; config: string; host: string; factory: FirstFactory }) => Promise<void>): Promise<void> {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "khome-"))), config = join(root, "settings"), repo = join(root, "elsewhere", "shop");
-  try {
-    cpSync(fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url)), config, { recursive: true });
-    put(repo, SHOP); gitIn(repo, "init", "-q", "-b", "main"); commitAll(repo, "shop");
-    const home = createKilnHome({ configDir: config, diskBudgetGB: 1, name: "demo", owner: "zsolt", ownerKey: { keyId: "zsolt", publicKey: "p", privateKeyPath: "/k.pem" }, heldSteps: [], actor: "zsolt" });
-    const factory = await createFirstFactory({ home, repoSource: { kind: "local-clone", pathOrUrl: repo }, profile: "local-only", name: "Shop", actor: "zsolt", checkedModels: [] });
-    await run({ root, config, host: join(root, "host"), factory });
-  } finally { rmSync(root, { recursive: true, force: true }); }
-}
+import { made } from "./support/made-factory.ts";
 
 test("the owner of a factory that setup made takes its settings, code and knowledge base from where its store is", () => made(async ({ config, host, factory }) => {
   const owner = startKilnOwner(factory.storePath, {}, 20_000, undefined, ["--host-dir", host]);

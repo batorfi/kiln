@@ -1,0 +1,35 @@
+{
+ "$id": "kiln:event:bench.candidate-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "candidateId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "into": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "what": {
+   "enum": [
+    "edited",
+    "merged",
+    "work",
+    "proposed",
+    "on-roadmap",
+    "declined"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "candidateId",
+  "what"
+ ],
+ "title": "bench.candidate-changed (version 1)",
+ "type": "object"
+}

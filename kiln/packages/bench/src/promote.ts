@@ -11,6 +11,8 @@ import { ORIGINS, readPageLabels, writePageLabels, type Origin } from "#record/c
 import type { PromotionInfo } from "#durable/types.ts";
 import { bodyOf, type Notebook } from "./notebook.ts";
 import type { SessionHandler } from "./session-task.ts";
+import { checkReport, originsFor } from "./spike/report.ts";
+import type { Spike } from "./spike/records.ts";
 import { inert } from "./citations.ts";
 import type { BenchStore, Note, Promotion, Session } from "./store.ts";
 
@@ -31,7 +33,8 @@ export function checkNotes(notes: Note[], use: string, tier?: Tier): void {
 /** Where a note's content came from, in the words a page uses. */
 export function originsOf(note: Note, text: string): Origin[] {
   const own = readPageLabels(text)?.origins ?? readPageLabels(bodyOf(text))?.origins; // a research draft's own, or those of the page that was captured
-  if (own) return own;
+  // r35: that something was measured is said by the report whose figures KILN checked, or by a page that has it already. A line in one's own note does not make it so
+  if (own) { const found = own.filter((o) => o !== "spike-measured" || note.source === "kiln-item"); return found.length > 0 ? found : ["human research"]; }
   if (note.source === "web") return ["external"];
   return note.source === "kiln-item" ? ["factory-produced"] : ["human research"];
 }
@@ -57,12 +60,24 @@ const draftFile = (store: BenchStore, id: string): string => join(store.dir, "pr
 
 export interface PromoteDeps { store: BenchStore; notebook: Notebook; owner: string }
 
+const writeDraft = (store: BenchStore, id: string, text: string): void => { mkdirSync(join(store.dir, "promotions"), { recursive: true, mode: 0o700 }); writeFileSync(draftFile(store, id), `${HELP}\n${text.trim()}\n`, { mode: 0o600 }); };
+/** Whoever wrote the words, and *spike-measured* while a figure of it still stands in a run. */
+export const reportOrigins = (measured: number, note: string): Origin[] => { const found = originsFor(measured, /^Drafted by /m.test(note)); return ORIGINS.filter((o) => found.includes(o)); };
+
 /** Starts a promotion: checks the notes, and leaves the session that will draft the takeaways to be started. */
-export function beginPromotion(d: PromoteDeps, noteIds: string[], tier: Tier, factoryId: string): { promotion: Promotion; session: Session } {
+export function beginPromotion(d: PromoteDeps, noteIds: string[], tier: Tier, factoryId: string): { promotion: Promotion; /** None for a report: it is drafted already. */ session?: Session } {
   if (noteIds.length === 0) throw new PromotionError("name at least one note");
   const read = [...new Set(noteIds)].map((id) => d.notebook.read(id));
   checkNotes(read.map((r) => r.note), "promoted", tier);
   if (read.every((r) => bodyOf(r.text).trim() === "")) throw new PromotionError("there is no text in these notes to take anything from");
+  const spike = read.map((r) => d.store.spikes.reportedIn(r.note.id)).find((s) => s !== undefined);
+  if (spike) {
+    // r35 (FR-034): its figures were looked up, and a model that words it anew could change them. So the report itself is what would be shared
+    if (read.length > 1) throw new PromotionError("the report of a spike is promoted by itself");
+    const checked = checkReport(d.store, spike, bodyOf(read[0]!.text)), promotion = d.store.addPromotion({ noteIds: [read[0]!.note.id], tier, factoryId, origins: reportOrigins(checked.measured, read[0]!.text) });
+    writeDraft(d.store, promotion.id, checked.text);
+    return { promotion: d.store.updatePromotion(promotion.id, { state: "awaiting-confirmation" }) };
+  }
   const found = new Set(read.flatMap((r) => originsOf(r.note, r.text)));
   const promotion = d.store.addPromotion({ noteIds: read.map((r) => r.note.id), tier, factoryId, origins: ORIGINS.filter((o) => found.has(o)) });
   const session = d.store.createSession({ kind: "takeaways", factoryId, question: promotion.id });
@@ -101,9 +116,7 @@ export function takeawaysHandler(d: PromoteDeps & { model(): ModelChoice }): Ses
       if (p.state !== "drafting") return; // it was done before a kill
       const read = p.noteIds.map((id) => d.notebook.read(id));
       const { title, takeaways } = parseTakeaways(answer, p.noteIds);
-      const file = draftFile(d.store, p.id);
-      mkdirSync(join(d.store.dir, "promotions"), { recursive: true, mode: 0o700 });
-      writeFileSync(file, `${HELP}\n# ${inert(title)}\n\n${takeaways.map((t) => `- ${inert(t)}`).join("\n")}\n\n## Sources\n\n${read.map((r) => sourceLine(d.store, r.note, r.text, d.owner)).join("\n")}\n`, { mode: 0o600 });
+      writeDraft(d.store, p.id, `# ${inert(title)}\n\n${takeaways.map((t) => `- ${inert(t)}`).join("\n")}\n\n## Sources\n\n${read.map((r) => sourceLine(d.store, r.note, r.text, d.owner)).join("\n")}\n`);
       d.store.updatePromotion(p.id, { state: "awaiting-confirmation" });
     },
   };
@@ -138,6 +151,20 @@ export function promotionText(store: BenchStore, p: Promotion): string {
   const sources = rest.join("## Sources").split("\n").filter(cited).join("\n").trim();
   return `${above.trim()}${sources ? `\n\n## Sources\n\n${sources}` : ""}\n`;
 }
+/** r35: a draft as it would go out now. Of a report every figure is judged again, so what somebody changed has lost its label before it is shown. */
+export function wouldShare(store: BenchStore, p: Promotion): { text: string; origins: string[] } {
+  const spike = p.noteIds.length === 1 ? store.spikes.reportedIn(p.noteIds[0]!) : undefined, text = promotionText(store, p);
+  if (!spike) return { text, origins: p.origins };
+  const checked = checkReport(store, spike, text);
+  return { text: checked.text, origins: reportOrigins(checked.measured, checked.text) };
+}
+/** r35: the draft in its owner's words, written on the screen instead of in the file. */
+export function redraft(store: BenchStore, id: string, text: string): void {
+  const p = store.promotion(id);
+  if (!p) throw new PromotionError(`no promotion ${id}`);
+  if (p.state !== "awaiting-confirmation") throw new PromotionError(`promotion ${id} is ${p.state}: its text cannot be changed now`);
+  writeDraft(store, id, text.replace(/\r\n/g, "\n"));
+}
 export const promotionFile = (store: BenchStore, p: Promotion): string => draftFile(store, p.id);
 
 export interface Written { pages: string[]; commit: string | null }
@@ -159,19 +186,22 @@ export async function confirmPromotion(d: PromoteDeps, id: string, tiers: Tiers)
   const present = p.noteIds.flatMap((n) => { try { return [d.notebook.read(n)]; } catch { return []; } });
   const known = p.noteIds.map((n) => d.store.note(n)!);
   checkNotes(known, "promoted", p.tier);
-  const text = promotionText(d.store, p);
+  const spike: Spike | undefined = p.noteIds.length === 1 ? d.store.spikes.reportedIn(p.noteIds[0]!) : undefined; let text = promotionText(d.store, p), origins = p.origins;
+  if (p.state !== "writing") ({ text, origins } = wouldShare(d.store, p));
+  else if (spike) origins = reportOrigins(checkReport(d.store, spike, text).measured, text);
   const secret = findSecretLike(text);
   if (secret) throw new PromotionError(`line ${secret.line} of the takeaways may contain a secret (${secret.pattern}): nothing was shared`);
   if (text.replace(/^#.*$/gm, "").trim() === "") throw new PromotionError("the takeaways are empty: nothing was shared");
   if (p.state !== "writing") p = d.store.updatePromotion(id, { takeaways: text, state: "writing" });
 
+  const rests = spike ? d.store.spikes.rests(spike.id) : [];
   const info: PromotionInfo = {
-    id, origins: p.origins, promotedFrom: p.noteIds.filter((n) => text.includes(n)).map((n) => `private note (${d.owner}, ${n})`),
+    id, origins, ...(spike ? { asWritten: true, ...(rests.length > 0 ? { code: rests.map((f) => `${f}@${spike.base}`) } : {}) } : {}), promotedFrom: p.noteIds.filter((n) => text.includes(n)).map((n) => `private note (${d.owner}, ${n})`),
     ...(known.some((n) => n.restricted) ? { restricted: true } : {}),
   };
   if (info.promotedFrom.length === 0) info.promotedFrom = p.noteIds.map((n) => `private note (${d.owner}, ${n})`);
   const out = p.tier === "team"
-    ? await tiers.publishToTeam(teamPage(id, text), writePageLabels(text, { origins: p.origins as Origin[], maturity: "exploratory", promotedFrom: info.promotedFrom }))
+    ? await tiers.publishToTeam(teamPage(id, text), writePageLabels(text, { origins: origins as Origin[], maturity: "exploratory", promotedFrom: info.promotedFrom }))
     : await tiers.ingest(`bench/${id}`, text, p.tier, info);
   if ("refused" in out) return { ...out, promotion: d.store.updatePromotion(id, { state: "awaiting-confirmation", takeaways: "" }) };
   const names = out.pages.map((page) => `${p.tier}/${page.replace(/^(?:pages|knowledge)\//, "").replace(/\.md$/, "")}`);

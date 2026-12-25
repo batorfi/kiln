@@ -10,12 +10,15 @@ import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts"
 import { isExcluded, loadIgnoreRules } from "#scan/kilnignore.ts";
 import { capReached } from "#bench/caps.ts";
 import { openDesk } from "#bench/desk.ts";
+import { gitOrNull } from "#bench/local-commands.ts";
 import { modelUsed, sessionEvents, webContacted } from "#bench/events.ts";
 import { researchHandler } from "#bench/research.ts";
 import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
 import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
-import { createBench, type BenchModule } from "#bench/session-task.ts";
+import { reportHandler } from "#bench/spike/report.ts";
+import { SPIKE_ROLE, spikeHandler } from "#bench/spike/session.ts";
+import { createBench, modelInUse, type BenchModule } from "#bench/session-task.ts";
 import { asIsHandler } from "#explore/as-is/inferred.ts";
 import { sayStanding } from "#scan/claims-changed.ts";
 import { materialOf } from "#explore/sources.ts";
@@ -27,7 +30,9 @@ import { bare, MAKER } from "#knowledge/concepts/page.ts";
 import { approvedPages, otherConcepts } from "./concept-port.ts";
 import { beginComparison, compareHandler, questionOf, type CompareDeps } from "#explore/compare.ts";
 import { recordComparison, readDifferences } from "#durable/concept/differences.ts";
-import { runCommand } from "#durable/commands.ts";
+import { makeCommandApi, runCommand } from "#durable/commands.ts";
+import { runCandidateCommand } from "#director/roadmap/candidates.ts";
+import { tellWork } from "./candidate-service.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
 import { writeDifferences } from "#knowledge/concepts/differences.ts";
 import { leftOutIn } from "./concept-as-is.ts";
@@ -81,6 +86,8 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   const entry = (model: string) => [...config().models.values()].find((m) => String(m.id) === model);
   const contextOf = (model: string): number => contextIn(config(), model);
   const excluded = await excluder(o.repoPath);
+  const top = gitOrNull(o.repoPath, "rev-parse", "--show-toplevel")?.trim();
+  const excludedAbove = top && top !== o.repoPath ? await excluder(top) : excluded; // a spike's folder is the whole repository
   const standing = (text: string): Promise<string> => sayStanding(text, o.repoPath);
   const keeper: KeeperDeps = { ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing, contextOf, model: () => benchModelFor(config(), o.factoryId, "notebook-keeper") };
   let factory: Parameters<BenchModule["kinds"]>[0] | undefined; // its record says which concepts are in force
@@ -107,6 +114,8 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       "as-is": asIsHandler({ store, role: MAKER, contextOf, model: () => benchModelFor(config(), o.factoryId, MAKER).model, material: (commit, exclude) => materialOf({ code: o.repoPath, exclude, knowledge: vaults.factory }, commit) }),
       compare: compareHandler(comparing),
       knowledge: knowledgeHandler({ store, bases: () => basesAt(vaults, o.hostDir, o.configDir), contextOf, model: () => benchModelFor(config(), o.factoryId, KEEPER) }), // r56
+      spike: spikeHandler({ store, model: () => benchModelFor(config(), o.factoryId, SPIKE_ROLE), contextOf, isExcluded: excludedAbove, busy: () => modelInUse(services()) }), // r35
+      report: reportHandler({ ...desk, model: keeper.model, contextOf }), // r35
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
         web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
@@ -117,9 +126,17 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined, clock: ReturnType<typeof setInterval> | undefined;
+  let telling = false;
+  // r35 (FR-045): what linked work took, once it has ended
+  const tell = async (): Promise<void> => {
+    if (telling || !factory) return;
+    telling = true;
+    try { const commands = makeCommandApi(services()); await tellWork(desk, o.factoryId, (c, by) => runCandidateCommand(commands, o.configDir, c, by)); } catch { /* the next look offers it again */ } finally { telling = false; }
+  };
+  const tick = (): void => { try { store.spikes.tick(); } catch { /* a busy store: the next look counts this minute too */ } void tell(); };
   const tend = async (): Promise<void> => {
     if (capReached(store, researchPolicy(config()).caps)) return;
     const session = beginTending(keeper, o.factoryId);
@@ -147,5 +164,5 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const merged: Consumer = { name: "concept-compare", version: 1, mode: "effect", async deliver(batch) { if (batch.some((e) => e.type === "walk.completed")) lookAtMerges(); } };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, port, merged, compareMerged, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); store.close(); } };
+  return { ...module, port, merged, compareMerged, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: () => { clock ??= setInterval(tick, 60_000).unref(); tick(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); store.close(); } };
 }

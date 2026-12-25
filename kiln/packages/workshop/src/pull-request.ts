@@ -8,6 +8,7 @@
 // reuse here).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { spikeRefusal } from "./spike-guard.ts";
 
 const run = promisify(execFile);
 
@@ -37,6 +38,8 @@ export type PullRequestResult =
  * today's direct-commit behavior in that case (no event, no second mechanism). */
 export async function openPullRequest(worktreeDir: string, opts: OpenPullRequestOptions): Promise<PullRequestResult> {
   if (!(await hasRealRemote(worktreeDir))) return { status: "no-remote" };
+  const spike = await spikeRefusal(worktreeDir, opts.base); // r35 (FR-020)
+  if (spike) return { status: "failed", failureReason: spike };
   try {
     const args = ["pr", "create", "--title", opts.title, "--body", opts.body, ...(opts.base ? ["--base", opts.base] : [])];
     const { stdout } = await run("gh", args, { cwd: worktreeDir });
@@ -112,4 +115,13 @@ export async function queuePosition(worktreeDir: string, prUrl: string): Promise
   } catch {
     return "no-queue";
   }
+}
+
+/** r35 (FR-022): asks the server, once and only to read. Null when there is no answer: no `gh`, nobody signed in, no such branch there, or no network. */
+export async function branchProtected(repoDir: string, branch: string): Promise<boolean | null> {
+  if (!(await hasRealRemote(repoDir))) return null;
+  try {
+    const { stdout } = await run("gh", ["api", `repos/{owner}/{repo}/branches/${encodeURIComponent(branch)}`, "--jq", ".protected"], { cwd: repoDir, timeout: 5000 });
+    return stdout.trim() === "true" ? true : stdout.trim() === "false" ? false : null;
+  } catch { return null; }
 }

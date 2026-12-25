@@ -53,6 +53,12 @@ export function captureFile(notebook: Notebook, path: string): Note {
   return captureBytes(notebook, "cli-file", readFileSync(path), basename(path), { file: basename(path) });
 }
 
+/** r35: a file that somebody chose in a browser. The same as naming it at the terminal. */
+export function captureUpload(notebook: Notebook, name: string, bytes: Uint8Array): Note {
+  if (bytes.length > MAX_BYTES) throw new CaptureError(`${basename(name)} is over the limit of ${MAX_BYTES / 1024 / 1024} MB`);
+  return captureBytes(notebook, "cli-file", bytes, basename(name), { file: basename(name) });
+}
+
 /** `<file>:<first>-<last>` or `<file>:<line>`: those lines as they are in the file now, with the commit they belong to. */
 export function captureCode(notebook: Notebook, where: string): Note {
   const m = /^(.+):(\d+)(?:-(\d+))?$/.exec(where);

@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { BaselineApi, CharterApi, ConceptsApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, ReviewApi, TeamApi, WorkersApi } from "./types.ts";
+import type { BaselineApi, CharterApi, ConceptsApi, EvidenceApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, RebaseApi, ReviewApi, TeamApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -56,6 +56,8 @@ export interface Services {
   charter?: CharterApi;
   /** r34: where a cited knowledge page came from and how settled it is (durable cannot import knowledge). Absent means a brief says "labels not available" beside each page. */
   labels?: LabelsApi;
+  /** r35: what is known about the features of the roadmap (durable cannot read knowledge pages). Absent: a brief says nothing about it. */
+  evidence?: EvidenceApi;
   /** r60: the words behind the versions a feature is pinned to (durable cannot import knowledge). Absent: a step gets no background and a brief names versions only. */
   concepts?: ConceptsApi;
   /** r29 (research.md R9): the clean-clone runner, injected by whoever composes the factory (durable cannot import workshop). Absent means a clean-clone check records `fail` ("no clean-clone port wired"), never a silent pass. */
