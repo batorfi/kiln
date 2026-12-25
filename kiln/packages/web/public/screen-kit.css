@@ -2,7 +2,6 @@
 .session { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-5); align-items: start; }
 .wide { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-5); align-items: start; }
 @media (max-width: 1100px) { .session, .wide { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 719px) { .app { grid-template-columns: minmax(0, 1fr); } .content { padding: var(--space-5) var(--space-4); } .nav-rail__section-label, .nav-rail__spacer, .nav-rail__host, .nav-rail__list--factories { display: none; } .page-header { flex-wrap: wrap; } }
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .row--between { justify-content: space-between; }
@@ -36,14 +35,6 @@ button[disabled] { opacity: .55; cursor: not-allowed; }
 .checks + .side-note, .row + .side-note, .move-row + .side-note, table + .side-note, .scroll + .side-note { margin-top: var(--space-3) !important; }
 [hidden] { display: none !important; }
 /* compact: the rail becomes a top bar, Needs you first (F:spacing-and-layout) */
-@media (max-width: 719px) {
-  .app { grid-template-rows: auto 1fr; }
-  .nav-rail { padding: var(--space-3) var(--space-4); gap: var(--space-2); min-width: 0; }
-  .nav-rail__context { display: none; }
-  .nav-rail__list { flex-direction: row; overflow-x: auto; }
-  .nav-rail__item { white-space: nowrap; }
-  .actions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
-}
 
 /* the set, pages and versions */
 .tabs { display: flex; flex-wrap: wrap; gap: var(--space-5); border-bottom: 1px solid var(--color-border-default); margin: 0 0 var(--space-5); padding: 0; list-style: none; }
@@ -98,10 +89,6 @@ h1:focus { outline: none; }
 .linklike:focus-visible, .button:focus-visible, .tabs a:focus-visible, .content a:focus-visible, .content summary:focus-visible, .content textarea:focus-visible, .content input:focus-visible, .content select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .choice label { display: block; font-weight: inherit; cursor: pointer; } .choice details { margin: var(--space-2) 0 0 22px; } .choice summary { cursor: pointer; color: var(--color-text-link); } .choice details span { margin: 0; } .choice .doc-part { font-size: 16px; }
 
-/* r61: the frame that frame.js builds */
-.nav-rail__dot--ok { background: var(--color-action-on-rail); } .nav-rail__dot--wait { background: var(--color-status-wait-on-rail); } .nav-rail__dot--info { background: var(--color-status-info-on-rail); } .nav-rail__dot--off { background: var(--color-text-muted-on-rail); } .nav-rail__dot--bad { background: var(--color-status-danger-on-rail); }
-.nav-rail__factory[aria-current="true"] { background: var(--color-surface-rail-raised); }
-body[data-away] main button { opacity: .55; cursor: not-allowed; }
 .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
 @media (max-width: 1100px) { .halves { grid-template-columns: minmax(0, 1fr); } }
 .thirds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-5); align-items: start; margin-bottom: var(--space-5); }

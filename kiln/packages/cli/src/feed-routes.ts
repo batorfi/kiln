@@ -15,7 +15,6 @@ import { BodyTooLarge, readJsonBody, type IncomingMessage, type Route, type Serv
 import { faultIn, type Kind } from "./bench-fields.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { inPage } from "./bench-routes.ts";
-import { digestOf } from "./bench-views.ts";
 import { CandidateError, viewsOf } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
 import { reached } from "./feed-commands.ts";
@@ -23,9 +22,9 @@ import { feedDocument, textOf } from "./feed-document.ts";
 import { fileOf, FeedRefused, FeedSecret, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, type FeedView, type Reach } from "./feed-service.ts";
 import { gatesAhead } from "./gate-links.ts";
 import { knowledgeAt } from "./knowledge-service.ts";
+import { Fault, twice } from "./confirm.ts";
 
 export interface FeedRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
-class Fault extends Error { readonly status: number; readonly more: object; constructor(status: number, message: string, more: object = {}) { super(message); this.status = status; this.more = more; } }
 interface Asked { desk: Desk; feed: FeedService }
 type Fields = Record<string, unknown>;
 /** A file of 25 MB as base64, with room for its name. */
@@ -129,13 +128,6 @@ export function feedRoutes(d: FeedRoutesDeps): { routes: Route[]; /** Waits a mo
   }
 
   // ── acts ──
-  /** The first time it says what would be; with the digest of exactly that, it is done. */
-  async function twice(a: Fields, seen: object, of: unknown, go: () => Promise<object>): Promise<object> {
-    const digest = digestOf(of);
-    if (a.confirmed === undefined) return { seen, digest };
-    if (a.confirmed !== digest) throw new Fault(409, "it would be something else now: look at it again", { seen, digest });
-    return go();
-  }
   const outcome = (r: FeedRouting | null): object => ({ choice: r?.id ?? null, state: r?.state ?? null, made: r?.made ?? null });
   async function route(x: Asked, a: Fields): Promise<object> {
     const { feed } = x, id = a.id as string, to = a.place as string, target = maybe(a.target), feature = maybe(a.feature), at = async (): Promise<Reach> => reach;

@@ -4,12 +4,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
+import { actorFor } from "#contracts/events/grammar.ts";
+
+/** Whoever uses a workshop first is its person, when its settings name nobody. */
+const ME = actorFor(userInfo().username);
 
 /** A SIGKILL'd `kiln owner` never runs SQLite's own clean-close, so its `factory.sqlite-wal` file can still be
  * unlinking on the OS side for a few ms after `owner.exited` resolves — rarely, but enough to lose the race
@@ -284,12 +288,14 @@ test("r20 US1: GET /gate returns the real ten-part brief, and POST /gate/move co
   const cookieOnly = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m-cookie", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { cookie: `kiln_secret=${secret}` });
   assert.equal(cookieOnly.status, 403);
 
-  // a decidedBy the body supplies is ignored: the session derives it, never the client (FR-031)
-  const withForgedDecider = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
-  assert.equal(withForgedDecider.status, 200);
-  const outcome = JSON.parse(withForgedDecider.body);
+  // r61 (FR-008): a name in the request is refused; the person is the one whose workshop it is
+  const forged = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", decidedBy: "human@someone-else", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  assert.equal(forged.status, 400); assert.match(forged.body, /cannot name the person/);
+  const moved = await rawPost(port, "/gate/move", { gateId: "gate:demo:gate0:1", key: "m1", kind: "approve", briefRef: g.briefRef, stateVersion: g.stateVersion, admit: {} }, { "x-kiln-secret": secret });
+  assert.equal(moved.status, 200);
+  const outcome = JSON.parse(moved.body);
   assert.equal(outcome.status, "committed");
-  assert.equal(outcome.record.move.decidedBy, "human@web", "the forged decidedBy in the body never reaches the record");
+  assert.equal(outcome.record.move.decidedBy, ME, "and no act is recorded as human@web any more");
 
   const settled = await rawGet(port, `/gate?id=gate:demo:gate0:1&secret=${secret}`);
   assert.equal(settled.body, "null", "a settled gate has no brief left to show");
@@ -405,16 +411,17 @@ test("r21 T041 (a dedicated security pass): all five new state-changing routes r
   const briefText = await kiln(["gate", "brief", "--store", store, "--gate", "gate:sec:3-spec:1"]);
   const sv = /^state-version: (.+)$/m.exec(briefText.stdout)?.[1];
   assert.ok(sv, briefText.stdout);
-  const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", "human@web", "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
+  const approved = json(await kiln(["gate", "move", "--store", store, "--gate", "gate:sec:3-spec:1", "--key", "m1", "--kind", "approve", "--by", ME, "--brief-ref", openResult.gate.briefRef, "--state-version", sv!]));
   assert.equal(approved.status, "committed", JSON.stringify(approved));
 
-  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  assert.equal((await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm0", by: "human@attacker" }, { "x-kiln-secret": secret })).status, 400);
+  const armed = await rawPost(port, "/gate/delegate/arm", { feature: "sec", specGateId: "gate:sec:3-spec:1", key: "arm1" }, { "x-kiln-secret": secret });
   assert.equal(armed.status, 200);
   const armedOut = JSON.parse(armed.body);
   assert.equal(armedOut.status, "applied");
-  assert.equal(armedOut.armedBy, "human@web", "the SESSION-derived actor armed it, never the attacker-supplied body field");
+  assert.equal(armedOut.armedBy, ME);
 
-  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1", by: "human@attacker" }, { "x-kiln-secret": secret });
+  const disarmed = await rawPost(port, "/gate/delegate/disarm", { feature: "sec", key: "disarm1" }, { "x-kiln-secret": secret });
   assert.equal(disarmed.status, 200);
   assert.equal(JSON.parse(disarmed.body).status, "applied");
 });
@@ -469,10 +476,10 @@ test("r35: the evidence of the features that wait, and a correction, through the
   const first = await known();
   assert.deepEqual([first.features.map((x: { rowId: string; readiness: { word: string } }) => [x.rowId, x.readiness.word]), first.learned.since, first.corrections], [[["r1", "unknown"]], null, []]);
   const act = async (body: object, headers: Record<string, string> = { "x-kiln-secret": secret }) => rawPost(port, "/roadmap/act", body, headers);
-  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x", by: "human@somebody-else" });
+  const none = await act({ command: "flag", row: "r1", page: "factory/no-such-page-at-all", because: "x" });
   assert.equal(none.status, 422); assert.match(JSON.parse(none.body).error, /there is no page/);
-  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute.", by: "human@somebody-else" }); assert.equal(marked.status, 200, marked.body);
-  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.doesNotMatch(c.by, /somebody-else/, "who it was comes from the session");
+  const marked = await act({ command: "flag", row: "r1", page: "factory/limits", because: "Only ten calls a minute." }); assert.equal(marked.status, 200, marked.body);
+  const [c] = (await known()).corrections; assert.deepEqual([c.name, c.title, c.why], ["Fast exports", "Export limits", "Only ten calls a minute."]); assert.equal(c.by, ME.replace(/^human@/, ""), "who it was comes from the workshop"); assert.equal((await act({ command: "flag", row: "r1", page: "factory/limits", because: "x", by: "human@somebody-else" })).status, 400);
   assert.equal((await act({ command: "settle", id: c.id, because: "" })).status, 422); assert.equal((await act({ command: "settle", id: c.id, because: "The limit was raised." })).status, 200); assert.deepEqual((await known()).corrections, []);
   assert.equal((await act({ command: "settle", id: "rc-0", because: "x" })).status, 422); assert.equal((await act({ command: "allow" })).status, 400);
   assert.equal((await act({ command: "settle", id: "rc-0", because: "x" }, { cookie: `kiln-secret=${secret}` })).status, 403);

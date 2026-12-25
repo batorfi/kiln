@@ -15,7 +15,7 @@
   function title(f) {
     var n = function (s) { return f.factories.filter(function (x) { return x.state === s; }).length; }, works = n("working"), waits = n("waiting"), all = f.factories.length;
     if (!all) return "No factory yet";
-    if (!works && !waits) return all === 1 ? "Your factory has nothing to do" : "No factory has anything to do";
+    if (!works && !waits) return f.waits ? (f.waits === 1 ? "One thing waits for you" : say(f.waits) + " things wait for you") : all === 1 ? "Your factory has nothing to do" : "No factory has anything to do";
     var parts = []; if (works) parts.push(say(works) + (works === 1 ? " factory works" : " factories work")); if (waits) parts.push((works ? say(waits).toLowerCase() : say(waits) + (waits === 1 ? " factory" : " factories")) + (waits === 1 ? " waits for you" : " wait for you"));
     return parts.join(", ");
   }
@@ -29,7 +29,7 @@
   var shown = "";
   function factories(f) {
     var key = JSON.stringify(f.factories); if (key === shown) return; var first = shown === ""; shown = key;
-    place([header(["Workshop"], title(f), f.waits ? kit.many(f.waits, "thing waits", "things wait") + " for you." : null, [feed()]),
+    place([header(["Workshop"], title(f), f.waits && f.factories.some(function (x) { return x.state === "waiting" || x.state === "working"; }) ? kit.many(f.waits, "thing waits", "things wait") + " for you." : null, [feed()]),
       f.factories.length ? h("div", { cls: "thirds" }, f.factories.map(function (x) {
         var p = PILL[x.state] || ["neutral", "–", x.state];
         return h("section", { cls: "card", "aria-label": x.name }, h("div", { cls: "row row--between" }, h("h2", { cls: "doc-title" }, x.name), pill(p[0], p[1], p[2])), doing(x), h("div", { cls: "row" }, h("a", { cls: "button button--secondary", href: window.kiln.to("", x.id), "aria-label": "Open " + x.name }, "Open")));
@@ -45,7 +45,7 @@
         card("Budgets and spend", rows(d.budgets, "No budget is set.", function (b) { return line(b.name, null, h("span", {}, b.spent)); })),
         card("Models and their checks", rows(d.catalog, "No model is known yet.", function (c) { return line(c.name, c.detail, pillOf(c)); }))),
       card("Changes", [rows(d.changes, "Nothing was changed yet.", function (c) { return line(c.title, (c.time ? c.time + " · " : "") + c.detail); }), d.changes.some(function (c) { return c.title === "Watched folder of the Feed"; }) ? note("Which folder it is stands only in your Feed.") : null]),
-      note("Changing them here comes with part 4 of the work on the browser."), terminal("kiln config")]);
+      h("div", { cls: "after" }, note("Changing them here comes with part 4 of the work on the browser."), terminal("kiln factory set-profile, kiln check config --apply"))]);
   }
 
   // ── Team space and People ──
@@ -59,7 +59,7 @@
         card("Published", rows(d.published, "Nothing is published yet.", function (p) { return p; })),
         card("Team rules", h("p", {}, d.teamRulesNote)),
         card("Claims", rows(d.claims, "Nobody claims anything now.", function (c) { return line(c.path, c.owner, pillOf(c)); }))),
-      h("p", {}, h("a", { href: "/people" }, "The people of this workshop")), note("Signing, answering and claiming here comes with part 5 of the work on the browser."), terminal("kiln team")]);
+      h("div", { cls: "after" }, h("p", {}, h("a", { href: "/people" }, "The people of this workshop")), note("Signing, answering and claiming here comes with part 5 of the work on the browser."), terminal("kiln team"))]);
   }
   function people(d) {
     place([header([h("a", { href: "/team" }, "Team space")], "People", "Everyone who may act in this workshop.", [feed()]),

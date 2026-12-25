@@ -18,8 +18,8 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 ## Phase 1: Setup
 
 - [X] T001 Charter 0.9.0 and the approved designs: `.specify/memory/experience-charter.md`, `specs/045-kiln-in-the-browser/design/`.
-- [ ] T002 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `specs/045-kiln-in-the-browser/notes.md`.
-- [ ] T003 Measure in a scratch store: reading 100,000 events and 1,000 features once, and the memory it takes. Result in `notes.md`, and what follows for R5.
+- [x] T002 The baseline: the whole suite in parallel parts and `npm run check` on `main`'s code, failures by name in `specs/045-kiln-in-the-browser/notes.md`.
+- [x] T003 Measure in a scratch store: reading 100,000 events and 1,000 features once, and the memory it takes. Result in `notes.md`, and what follows for R5.
 
 ## Phase 2: Part 1 — Pages that say what is true (US1, P1) 🎯
 
@@ -28,22 +28,22 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 ### The model and the door
 
-- [ ] T004 [US1] Tests, then `packages/server/src/read-model.ts` and `cli/src/gate-commands.ts`: built from the record at start, no event counted twice, all open gates, the same after ten restarts (R5, SC-003; depends on T003).
-- [ ] T005 [P] [US1] Tests, then `packages/server/src/door/address.ts`: port and secret kept, readable by the person only; port taken; file damaged (R2).
-- [ ] T006 [P] [US1] Tests, then `packages/durable/src/channel/` and `packages/server/src/supervisor/`: `web.door`, `workshop.owner-up`, the end of a connection, a workshop that starts after its owners (R4).
-- [ ] T007 [US1] Tests that try what must not work, then `packages/server/src/door/pass-on.ts`: only listed paths; no secret or cookie across; other hosts and origins; paths that climb; large bodies; the event stream; an owner that ends in the middle (R3; depends on T005, T006).
-- [ ] T008 [US1] Tests, then `packages/server/src/door/{door,frame}.ts`: pages and data of the contract, old addresses lead on, *not built* and *no such page*; one stream for the frame; memory measured or *unknown* (FR-003 to FR-005; depends on T004, T007).
-- [ ] T009 [US1] `packages/cli/src/workshop-commands.ts` serves the door; `kiln owner` alone serves the same pages for one factory; `checks/network-allowlist.json` (R1; depends on T008).
+- [x] T004 [US1] Tests, then `packages/server/src/read-model.ts` and `cli/src/gate-commands.ts`: built from the record at start, no event counted twice, all open gates, the same after ten restarts (R5, SC-003; depends on T003).
+- [x] T005 [P] [US1] Tests, then `packages/server/src/door/address.ts`: port and secret kept, readable by the person only; port taken; file damaged (R2).
+- [x] T006 [P] [US1] Tests, then `packages/durable/src/channel/` and `packages/server/src/supervisor/`: `web.door`, `workshop.owner-up`, the end of a connection, a workshop that starts after its owners (R4).
+- [x] T007 [US1] Tests that try what must not work, then `packages/server/src/door/pass-on.ts`: only listed paths; no secret or cookie across; other hosts and origins; paths that climb; large bodies; the event stream; an owner that ends in the middle (R3; depends on T005, T006).
+- [x] T008 [US1] Tests, then `packages/server/src/door/{door,frame}.ts`: pages and data of the contract, old addresses lead on, *not built* and *no such page*; one stream for the frame; memory measured or *unknown* (FR-003 to FR-005; depends on T004, T007).
+- [x] T009 [US1] `packages/cli/src/workshop-commands.ts` serves the door; `kiln owner` alone serves the same pages for one factory; `checks/network-allowlist.json` (R1; depends on T008).
 
 ### The pages
 
-- [ ] T010 [US1] `packages/web/public/frame.js` and `screen-kit.js`: the frame of the design on every page; the factory's part of the address before each path; KILN ended and back, with typed text kept; `feed-dialog.js` (depends on T008).
-- [ ] T011 [US1] Knowledge, Bench, Feed and Concepts under their new addresses with the new frame, and their browser tests (depends on T010).
-- [ ] T012 [P] [US1] The pages with sample data and `data/*.js` move to `packages/web/samples/`; the content policy for every page that is served; no script inside a page (R15, FR-002, FR-011).
-- [ ] T013 [US1] A test that looks for every name and number of the samples in all that a real KILN serves (FR-001, SC-001; depends on T012).
-- [ ] T014 [US1] `packages/cli/src/places.ts` and its test against `main.ts`, the usage texts and the pages, with "not yet, part n" allowed. What Knowledge, Bench, Feed and Concepts still lack is found here and added (R10, FR-070, FR-071).
-- [ ] T015 [P] [US1] Tests, then `packages/cli/src/confirm.ts`, taken from `bench-routes.ts` (R8, FR-007).
-- [ ] T016 [US1] The person's name in every act of the browser; old `human@web` still recognised (R7, SC-005).
+- [x] T010 [US1] `packages/web/public/frame.js` and `screen-kit.js`: the frame of the design on every page; the factory's part of the address before each path; KILN ended and back, with typed text kept; `feed-dialog.js` (depends on T008).
+- [x] T011 [US1] Knowledge, Bench, Feed and Concepts under their new addresses with the new frame, and their browser tests (depends on T010).
+- [x] T012 [P] [US1] The pages with sample data and `data/*.js` move to `packages/web/samples/`; the content policy for every page that is served; no script inside a page (R15, FR-002, FR-011).
+- [x] T013 [US1] A test that looks for every name and number of the samples in all that a real KILN serves (FR-001, SC-001; depends on T012).
+- [x] T014 [US1] `packages/cli/src/places.ts` and its test against `main.ts`, the usage texts and the pages, with "not yet, part n" allowed. What Knowledge, Bench, Feed and Concepts still lack is found here and added (R10, FR-070, FR-071).
+- [x] T015 [P] [US1] Tests, then `packages/cli/src/confirm.ts`, taken from `bench-routes.ts` (R8, FR-007).
+- [x] T016 [US1] The person's name in every act of the browser; old `human@web` still recognised (R7, SC-005).
 - [ ] T017 [US1] Security review of the door, repairs, suite, documents, pull request 1.
 
 **Checkpoint**: quickstart 1 and 2. A person merges.

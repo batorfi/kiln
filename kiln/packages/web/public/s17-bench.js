@@ -68,13 +68,14 @@
       n.pages.length || n.secret || n.restricted ? h("p", {}, n.pages.map(function (p) { return [pill("ok", "✓", "Page in knowledge"), " "]; }), n.secret ? pill("danger", "!", "May hold a secret") : null, n.restricted ? pill("neutral", "▣", "Restricted") : null) : null);
   }
   function composer() {
-    var KEY = "bench-note", area = h("textarea", { rows: "4", value: kept.read(KEY) || "", placeholder: "A thought, an excerpt or a web address", "data-key": "note" }), pick = h("input", { type: "file", hidden: true, tabindex: "-1", "aria-label": "A file", on: { change: function () { var f = pick.files[0]; pick.value = ""; if (f) attach(f); } } });
+    var KEY = "bench-note", area = h("textarea", { rows: "4", value: kept.read(KEY) || "", placeholder: "A thought, an excerpt, a web address, or lines such as src/lease.ts:40-52", "data-key": "note" }), pick = h("input", { type: "file", hidden: true, tabindex: "-1", "aria-label": "A file", on: { change: function () { var f = pick.files[0]; pick.value = ""; if (f) attach(f); } } });
     var isAddress = function () { return /^https?:\/\/\S+$/.test(area.value.trim()); }, read = button("Read the page and keep it", "secondary", function (e) { keep(e.currentTarget, { web: area.value.trim() }); }, { hidden: !isAddress() });
-    area.addEventListener("input", function () { kept.write(KEY, area.value.length < 2e6 && area.value ? area.value : null); read.hidden = !isAddress(); });
+    var isLines = function () { return /^[^\s:]+:\d+(-\d+)?$/.test(area.value.trim()); }, lines = button("Keep these lines of the code", "secondary", function (e) { keep(e.currentTarget, { code: area.value.trim() }); }, { hidden: !isLines() });
+    area.addEventListener("input", function () { kept.write(KEY, area.value.length < 2e6 && area.value ? area.value : null); read.hidden = !isAddress(); lines.hidden = !isLines(); });
     function keep(b, what) { return run(b, function () { return act("note add", what); }, function (r) { if (!what.file) { kept.write(KEY, null); area.value = ""; } say(r.secret ? "Kept. It may hold a secret." : "Kept. Only you see it."); if (r.secret) return go("/note/" + r.id); return refreshed().then(function () { seeNotes(true); }); }); }
     function attach(f) { if (f.size > 25 * 1024 * 1024) return kit.trouble(new Error(f.name + " is larger than 25 MB")); var r = new FileReader(); r.onload = function () { keep(file, { name: f.name, file: String(r.result).replace(/^[^,]*,/, "") }); }; r.onerror = function () { kit.trouble(new Error("the file could not be read")); }; r.readAsDataURL(f); }
     var file = button("Attach a file", "quiet", function () { pick.click(); });
-    return form("Write a note", function (b) { if (area.value.trim()) keep(b, { text: area.value }); else area.focus(); }, [field("Write a note", area), h("div", { cls: "row" }, send("Keep it"), read, file, pick)], { cls: "card" });
+    return form("Write a note", function (b) { if (area.value.trim()) keep(b, { text: area.value }); else area.focus(); }, [field("Write a note", area), h("div", { cls: "row" }, send("Keep it"), read, lines, file, pick)], { cls: "card" });
   }
   function suggestions() {
     if (!all.suggestions.length) return null;

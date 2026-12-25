@@ -41,7 +41,7 @@ import { conceptRoutes } from "./concept-routes.ts";
 import { doorForOwner } from "./front-door.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { rings } from "#durable/focus.ts";
-import { WEB_OPERATOR } from "./web-operator.ts";
+import { personHere, WEB_OPERATOR } from "./web-operator.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { benchRoutes } from "./bench-routes.ts";
 import { pagesFor } from "./gate-links.ts";
@@ -76,7 +76,12 @@ import { teamSpaceScreenData } from "./team-space-screen.ts";
  * the caller returns at once without reading `res` again. */
 async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unknown | undefined> {
   try {
-    return await readJsonBody(req);
+    const body = await readJsonBody(req);
+    // r61 (FR-008): a name in a request is refused, not passed over
+    const name = typeof body === "object" && body !== null ? ["decidedBy", "armedBy", "by", "actor", "person"].find((k) => Object.hasOwn(body, k)) : undefined;
+    if (name === undefined) return body;
+    res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "KILN knows who you are: a request cannot name the person" }));
+    return undefined;
   } catch {
     res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request" }));
     return undefined;
@@ -90,16 +95,17 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
  * "one seam, not two"). `factoryId` is always THIS running process's own factory (`factory.factoryId`), never
  * a client-supplied value — `kiln owner` is single-factory per process, so there is no other factory a web
  * request against THIS front door could legitimately name. */
-async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch): Promise<{ status: number; body: unknown }> {
+async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch, by: string): Promise<{ status: number; body: unknown }> {
   const { configDir, factoryId } = factory, prepared = prepareFactorySettings(configDir, factoryId, patch);
   if (!prepared.ok) return { status: 400, body: { error: "refused", detail: prepared.detail } };
   writeFactoryFile(configDir, factoryId, prepared.file);
-  const result = await factory.configApply(WEB_OPERATOR);
+  const result = await factory.configApply(by);
   if ("refused" in result) return { status: 400, body: { error: "refused", detail: result.refused } };
   return { status: 200, body: { applied: result.applied } };
 }
 
 function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+  const me = (): string => personHere(hostDir, configDir); // looked at each time: the settings can be changed while this runs
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
@@ -162,7 +168,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           return;
         }
         const outcome = await factory.gates.submit(b.gateId, b.key, {
-          kind: b.kind as never, decidedBy: WEB_OPERATOR, briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
+          kind: b.kind as never, decidedBy: me(), briefRef: b.briefRef as never, stateVersion: b.stateVersion as never,
           ...(b.note !== undefined ? { note: b.note } : {}), ...(b.target !== undefined ? { target: b.target as never } : {}), ...(b.admit !== undefined ? { admit: b.admit as never } : {}),
         });
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
@@ -181,7 +187,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "gateId, key, model and workspace are required" }));
           return;
         }
-        const outcome = await factory.requestEvidence(b.gateId, b.key, WEB_OPERATOR, b.model, b.workspace);
+        const outcome = await factory.requestEvidence(b.gateId, b.key, me(), b.model, b.workspace);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -217,7 +223,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature, specGateId and key are required" }));
           return;
         }
-        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, WEB_OPERATOR, b.mergeIncluded === true);
+        const outcome = await factory.armDelegation(b.feature, b.specGateId, b.key, me(), b.mergeIncluded === true);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -232,7 +238,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "feature and key are required" }));
           return;
         }
-        const outcome = await factory.disarmDelegation(b.feature, b.key, WEB_OPERATOR);
+        const outcome = await factory.disarmDelegation(b.feature, b.key, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -248,7 +254,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit and a non-empty text are required" }));
           return;
         }
-        const outcome = await factory.steer(b.unit, b.text, WEB_OPERATOR);
+        const outcome = await factory.steer(b.unit, b.text, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -264,7 +270,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "unit, callId, tool and decision (allow|refuse) are required" }));
           return;
         }
-        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, WEB_OPERATOR);
+        const outcome = await factory.decideRisky(b.unit, b.callId, b.tool, b.decision, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -280,7 +286,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "notifyOn is a list of gate keys" }));
           return;
         }
-        const outcome = await factory.setNotifyPrefs(WEB_OPERATOR, b.notifyOn as string[]);
+        const outcome = await factory.setNotifyPrefs(me(), b.notifyOn as string[]);
         notifySet.clear();
         for (const k of b.notifyOn as string[]) notifySet.add(k);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
@@ -332,7 +338,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const b = body as { command?: unknown; row?: string; page?: string; because?: string; id?: string };
         try {
           if (b.command !== "flag" && b.command !== "settle") return json(res, 400, { error: "this is nothing that can be done here" });
-          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, WEB_OPERATOR) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), WEB_OPERATOR);
+          const r = b.command === "flag" ? await flagRow(pages(), (c, by) => factory.correction(c, by), { row: String(b.row), page: String(b.page), because: String(b.because ?? "") }, me()) : await settleCorrection((c, by) => factory.correction(c, by), String(b.id), String(b.because ?? ""), me());
           json(res, 200, r);
         } catch (e) { json(res, 422, { error: (e as Error).message }); }
       },
@@ -355,7 +361,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         if (b.pinned !== undefined) patch.pinned = b.pinned;
         // r31 (BROWN-3): territory is set through this SAME direct-row-edit endpoint, like short/deps/pinned above.
         if (b.territory !== undefined) patch.territory = b.territory;
-        const outcome = await factory.editRoadmapRow(b.rowId, patch, WEB_OPERATOR);
+        const outcome = await factory.editRoadmapRow(b.rowId, patch, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
     },
@@ -387,7 +393,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId and question are required" }));
           return;
         }
-        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, WEB_OPERATOR, b.model, b.workspace);
+        const result = await factory.askRoadmap(b.sessionId, b.question, b.args ?? {}, me(), b.model, b.workspace);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
       },
     },
@@ -403,7 +409,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "sessionId, request, model, workspace and tier are required" }));
           return;
         }
-        const result = await factory.alternativeRoadmap(b.sessionId, b.request, WEB_OPERATOR, b.model, b.workspace, b.tier);
+        const result = await factory.alternativeRoadmap(b.sessionId, b.request, me(), b.model, b.workspace, b.tier);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
       },
     },
@@ -421,7 +427,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
           res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: "bad-request", detail: "draftId, proposalId, decision and key are required" }));
           return;
         }
-        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, WEB_OPERATOR);
+        const outcome = await factory.decideProposal(b.key, b.draftId, b.proposalId, b.decision, me());
         if (b.decision === "accepted" && outcome.status !== "refused") await factory.produceRoadmapVersionAfterProposal(b.proposalId);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(outcome));
       },
@@ -458,7 +464,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       handle: (_req, res) => {
         const workshop = readWorkshopConfig(configDir);
         const entries = rosterEntries(workshop);
-        const data = peopleScreenData(entries, hostDir, WEB_OPERATOR);
+        const data = peopleScreenData(entries, hostDir, me());
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(data));
       },
     },
@@ -472,7 +478,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { profile?: unknown };
-        const result = await applyFactoryPatch(factory, { profile: b.profile });
+        const result = await applyFactoryPatch(factory, { profile: b.profile }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -483,7 +489,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { egress?: unknown };
-        const result = await applyFactoryPatch(factory, { egress: b.egress });
+        const result = await applyFactoryPatch(factory, { egress: b.egress }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -494,7 +500,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { budget?: unknown };
-        const result = await applyFactoryPatch(factory, { budget: b.budget });
+        const result = await applyFactoryPatch(factory, { budget: b.budget }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },
@@ -508,7 +514,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const body = await readBody(req, res);
         if (body === undefined) return;
         const b = body as { tierOverrides?: unknown };
-        const result = await applyFactoryPatch(factory, { tierOverrides: b.tierOverrides });
+        const result = await applyFactoryPatch(factory, { tierOverrides: b.tierOverrides }, me());
         res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify(result.body));
       },
     },

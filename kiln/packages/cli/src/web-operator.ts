@@ -1,2 +1,14 @@
-// The one actor of the first page (r20, research.md R8): there is no web identity yet, so what is decided there is decided by this name.
+// r61 T016 (FR-008, research R7): who acts in the browser. It is the person whose workshop this is, as at the Bench. No request can name somebody else.
+import { userInfo } from "node:os";
+import { actorFor } from "#contracts/events/grammar.ts";
+import { readWorkshopConfig } from "#record/config/read.ts";
+import { BenchStore } from "#bench/store.ts";
+
+/** What acts of the browser were recorded as before r61. It stands in old records and is only recognised. */
 export const WEB_OPERATOR = "human@web";
+/** The name in the settings, or whoever used this workshop first: the same rule as `openDesk`. */
+export function personHere(hostDir: string, configDir: string): string {
+  let named: unknown; try { named = readWorkshopConfig(configDir)?.owner; } catch { /* the settings say it themselves when they cannot be read */ }
+  if (typeof named === "string" && named !== "") return actorFor(named);
+  const store = new BenchStore(hostDir); try { return actorFor(store.setting("owner") ?? userInfo().username); } finally { store.close(); }
+}
