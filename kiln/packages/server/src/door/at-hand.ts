@@ -91,7 +91,7 @@ export class AtHand {
   async needs(): Promise<{ items: Need[]; /** Factories that run and do not answer, and those that do not run. */ silent: { id: string; name: string; why: string }[]; factories: { id: string; name: string }[]; order: string }> {
     const f = this.o.factories(), places = f.places(), me = this.o.me(), silent: { id: string; name: string; why: string }[] = [], found: { item: NeedsYouItem; of: { id: string; name: string } }[] = [], shared = new Set<string>();
     await Promise.all(places.map(async (p) => {
-      const to = f.behind(p.id); if (!to) { silent.push({ id: p.id, name: p.name, why: "is not running, so nothing new can wait there" }); return; }
+      const to = f.behind(p.id); if (!to) { silent.push({ id: p.id, name: p.name, why: "is not running: what waits there is not on this list" }); return; }
       const items = await ask<NeedsYouItem[]>(to, "/needs"); if (!Array.isArray(items)) { silent.push({ id: p.id, name: p.name, why: "does not answer now: what waits there is not on this list" }); return; }
       for (const item of items) if (typeof item?.headline === "string") found.push({ item, of: p });
     }));

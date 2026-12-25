@@ -93,7 +93,7 @@ export class RoadmapService {
   /** What the planner was asked in a person's words, by the number of its step. */
   private async steps(): Promise<Map<number, { kind: "question" | "alternative"; text: string; answer: string | null }>> {
     return withReader(this.d.storeDir, async (r) => new Map((await r.tasks({ kind: "kiln.unit" })).flatMap((t) => {
-      const i = t.input as { label?: string; inputs?: unknown[] } | null, w = i?.label === "planner" && typeof i.inputs?.[1] === "string" ? wordsOf(i.inputs[1]) : null; if (!w) return [];
+      const i = t.input as { label?: string; inputs?: unknown[] } | null, w = i?.label === "planner" && typeof i.inputs?.at(-1) === "string" ? wordsOf(i.inputs.at(-1) as string) : null; if (!w) return [];
       const o = t.outcome as { status?: string; result?: { results?: unknown[]; text?: unknown } } | undefined, said = o?.status === "completed" ? o.result?.results?.at(-1) ?? o.result?.text : null; return [[t.id as number, { ...w, answer: typeof said === "string" ? said : null }] as const];
     })));
   }

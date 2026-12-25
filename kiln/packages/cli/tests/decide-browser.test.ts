@@ -12,6 +12,8 @@ import { showRecord } from "#durable/record/tools.ts";
 import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
 import { json, kiln, startKilnOwner, type KilnOwner } from "./support/kiln.ts";
 
+import { startWebServer } from "#server/http.ts";
+import { onPage as onDoor, quietEvents } from "./support/door.ts";
 const ME = actorFor(userInfo().username), FIXTURE = fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url)), WALK = fileURLToPath(new URL("../../../fixtures/walk-interface.json", import.meta.url)), BAD = `<img src=x onerror="document.title='gone'"> the limit is missing`;
 interface Owner { store: string; port: number; secret: string; end(): Promise<void>; admit(feature: string): Promise<void>; next(feature: string, after?: string): Promise<any> }
 async function place(run: (x: { dir: string; own(name: string): Promise<Owner> }) => Promise<void>): Promise<void> {
@@ -110,3 +112,9 @@ test("a gate is handed to another Decider on its page, which says to whom, by wh
     assert.deepEqual((await showRecord(o.store)).filter((e) => e.type === "gate.hand-over").map((e) => [e.actor, e.subject, (e.data as any).to]), [[ME, id, "human@mara"]]); assert.deepEqual(p.dialogs, []);
   });
 }));
+test("a gate that is opened while its factory still starts goes on by itself, also when the frame knew before the page that it runs", { skip: CHROME ? false : "there is no Chrome on this machine" }, async () => {
+  let asked = 0; const web = await startWebServer({ secret: "test-secret", routes: [quietEvents, { path: "/gate/read", handle: (_q, r) => {
+    r.writeHead(++asked < 3 ? 503 : 200, { "content-type": "application/json" }).end(JSON.stringify(asked < 3 ? { error: "this factory is not running" } : { state: "decided", gate: "Concept", feature: "one", name: "Renewals", round: 1, by: "you", move: "approved", at: 1 }));
+  } }] });
+  try { await onDoor(`http://127.0.0.1:${web.port}`, "test-secret", "f/shop/gate#/gate%3Aone%3A1-concept%3A1", async (p) => { await p.until("/Concept is decided/.test((document.querySelector('h1') || {}).textContent)"); assert.equal(asked, 3); }); } finally { await web.stop(); }
+});

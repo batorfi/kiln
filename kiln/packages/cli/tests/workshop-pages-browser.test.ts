@@ -42,3 +42,7 @@ test("a factory is put on the list and taken off, and the menu shows it at once"
     await p.run("document.querySelector('[data-key=\"more:orders\"]').open = true; document.querySelector('[data-key=\"off:orders\"]').click();"); await p.until(has("Its files stay where they are")); await sound(p, "taking off"); await press(p, "Yes, take it off"); await p.until("document.querySelectorAll('.nav-rail__factory').length === 1 && document.querySelectorAll('main .thirds .card').length === 1"); await press(p, "Add a factory"); await p.until(has("Taken off before"));
   });
 }));
+test("nobody is told that nothing waits while a factory is not heard", { skip }, () => workshop((w) => open(w, "/needs", async (p, go) => {
+  await p.until(has("Nothing waits in the factories that answer")); assert.ok(await p.run(`return ${has("is not running: what waits there is not on this list")};`)); await sound(p, "needs, silent");
+  await go("/coming-back", has("What needs you now")); assert.ok(await p.run(`return ${has("is not running: what waits there is not on this list")} && !${has("Nothing waits for you")};`)); await sound(p, "coming back, silent");
+})));

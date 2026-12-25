@@ -116,7 +116,7 @@
         colleague(d),
         h("li", {}, h("strong", {}, "Keep a note for yourself"), h("p", { cls: "meta" }, "On your bench. Only you see it."), h("p", {}, a(to("bench#/keep/brief/" + encodeURIComponent(id)), "Note this brief")))));
     }
-    read().then(draw).catch(failed("Gate brief")); kiln.again(function () { if (soonAgain) soonAgain(); });
+    var first = function () { read().then(draw).catch(failed("Gate brief")); }; first(); kiln.again(function () { if (soonAgain) soonAgain(); else first(); });
     kiln.follow("/events", { snapshot: function () { if (soonAgain) soonAgain(); }, message: function (e) { if (soonAgain && String(e.correlation).indexOf("run:" + id.split(":")[1]) === 0) soonAgain(); } });
   }
 

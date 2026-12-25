@@ -3,6 +3,8 @@
 // an ordinary, one-shot `kiln.unit` (r18's own scheduling mechanism, FR-003, unchanged), never a bespoke
 // multi-turn loop. No session-lifecycle state exists (Clarifications) — a session is just this running log,
 // read back in event order.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
 import type { TaskCreateOutcome } from "#durable/types.ts";
 import { readRoadmapBrief, briefEntryLabels, type RoadmapBrief } from "#record/config/roadmap-brief.ts";
@@ -72,7 +74,7 @@ export async function currentSnapshot(storeDir: string): Promise<CommittedStateS
  * CURRENT brief file — read by the model through its own existing `read-file` tool, never resolved here
  * (`ArtifactRef`'s own "never the referenced content itself", `workers/src/conversation.ts`). */
 export async function scheduleRoadmapProposalUnit(f: Factory, key: string, model: string, workspace: string, extraInput?: string): Promise<TaskCreateOutcome> {
-  const inputs = ["kiln.config/roadmap-brief.md", ...(extraInput ? [extraInput] : [])];
+  const file = "kiln.config/roadmap-brief.md", inputs = [...(!extraInput || existsSync(join(workspace, file)) ? [file] : []), ...(extraInput ? [extraInput] : [])]; // named only where it is: what a person gave the planner is in `extraInput` already, and a file that is missing leads a small model astray
   return f.tasks.create(key, "kiln.unit", { label: "planner", steps: 1, needsLane: true, model, workspace, role: "planner", inputs }, { kind: "factory" });
 }
 

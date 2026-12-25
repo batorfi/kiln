@@ -70,7 +70,7 @@
       if (only && !d.items.some(fits)) { only = ""; return draw(); }
       var chip = function (id, text) { var n = d.items.filter(function (x) { return x.section === "waiting" && (id === "" || (id === "team" ? x.factory === null : x.factory === id)); }).length; return h("button", { type: "button", cls: "chip--seg", "aria-pressed": only === id ? "true" : "false", "data-key": "chip:" + id, on: { click: function () { only = id; draw(); } } }, text + " " + n); };
       var from = d.factories.filter(function (f) { return d.items.some(function (n) { return n.factory === f.id; }); }), team = d.items.some(function (n) { return n.factory === null; });
-      show(header(["Workshop"], all.length === 0 ? "Nothing waits for you" : all.length === 1 ? "One thing waits for you" : (all.length < 10 ? say(all.length) : all.length) + " things wait for you", "Waiting decides nothing. No gate runs out of time.", [feed()]), [
+      show(header(["Workshop"], all.length === 0 ? (d.silent.length ? "Nothing waits in the factories that answer" : "Nothing waits for you") : all.length === 1 ? "One thing waits for you" : (all.length < 10 ? say(all.length) : all.length) + " things wait for you", "Waiting decides nothing. No gate runs out of time.", [feed()]), [
         from.length + (team ? 1 : 0) > 1 ? h("div", { cls: "filter-row", role: "group", "aria-label": "Show what waits in" }, chip("", "All"), from.map(function (f) { return chip(f.id, f.name); }), team ? chip("team", "Team and workshop") : null, h("span", { cls: "filter-row__order" }, "Order: " + d.order)) : all.length > 1 ? note("Order: " + d.order + ".") : null,
         d.silent.map(function (s) { return h("div", { cls: "standing standing--quiet" }, h("p", {}, h("strong", {}, s.name), " " + s.why + ".")); }),
         h("div", { cls: "session" }, h("div", { cls: "stack" }, waits.length ? waits.map(function (n) { return one(n, true); }) : card("Waiting for you", h("p", {}, "Nothing. The factories go on by themselves."))),
@@ -82,7 +82,9 @@
 
   // ── Coming back ──
   function comingBack() {
-    kiln.get("/coming-back").then(function (d) {
+    var early = false; // read before every factory was up: it is read again when one comes
+    function read() { return kiln.get("/coming-back").then(function (d) {
+      early = d.needs.silent.length > 0;
       var sum = function (k) { return d.factories.reduce(function (n, f) { return n + (Array.isArray(f[k]) ? f[k].length : f[k]); }, 0); }, waits = d.needs.items.filter(function (n) { return n.section === "waiting"; }), stat = function (label, value, detail) { return h("div", { cls: "stat-card" }, h("p", { cls: "stat-card__label" }, label), h("p", { cls: "stat-card__value" }, String(value)), h("p", { cls: "stat-card__detail" }, detail)); };
       var times = d.factories.flatMap(function (f) { return f.times.map(function (t) { return { at: t.at, what: t.what, name: f.name, id: f.factory, feature: t.feature }; }); }).sort(function (x, y) { return y.at - x.at; }), more = sum("moreTimes"), quietOnes = !times.length && !sum("steps");
       var close = button("I have read it", "secondary", function (e) { kit.run(e.currentTarget, function () { return kiln.post("/coming-back/close", { at: d.at, seen: d.seen }); }, function () { location.href = waits.length ? "/needs" : "/"; }); });
@@ -93,9 +95,10 @@
           h("div", { cls: "stack" }, card("By factory", h("ul", { cls: "plain-list" }, d.factories.map(function (f) {
             var said = f.trouble ? [f.trouble] : [f.steps ? many(f.steps, "step") + " finished" : null, f.came.length ? many(f.came.length, "gate") + " came to you" : null, f.decided.length ? many(f.decided.length, "gate") + " decided" : null, f.failed.length ? many(f.failed.length, "step") + " failed" : null].concat(f.ended.map(function (x) { return x.feature + " " + x.how; }), f.delegationEnded.map(function (x) { return "the delegation of " + x.feature + " ended: " + x.why; })).filter(Boolean);
             return h("li", {}, h("strong", {}, f.name), h("p", { cls: "as-written" }, said.length ? said.join("; ") + "." : "Nothing happened."));
-          }))), card("What needs you now", waits.length ? [h("ul", { cls: "plain-list" }, waits.slice(0, 5).map(function (n) { return h("li", {}, h("a", { href: n.to }, n.text), h("p", { cls: "meta" }, n.from)); })), h("p", {}, a("/needs", waits.length > 5 ? "All " + waits.length : "Needs you"))] : h("p", {}, "Nothing waits for you."))),
+          }))), card("What needs you now", [waits.length ? [h("ul", { cls: "plain-list" }, waits.slice(0, 5).map(function (n) { return h("li", {}, h("a", { href: n.to }, n.text), h("p", { cls: "meta" }, n.from)); })), h("p", {}, a("/needs", waits.length > 5 ? "All " + waits.length : "Needs you"))] : d.needs.silent.length ? null : h("p", {}, "Nothing waits for you."), d.needs.silent.map(function (s) { return h("p", {}, h("strong", {}, s.name), " " + s.why + "."); })])),
           card("One after the other", times.length ? [h("ol", { cls: "timeline" }, times.slice(0, 60).map(function (t) { return h("li", {}, h("strong", {}, kit.clock(t.at)), t.feature ? a(feature(t.id, t.feature), t.what) : t.what, h("span", {}, " " + t.name)); })), more || times.length > 60 ? note(many(more + Math.max(0, times.length - 60), "older line") + " are in the records.") : null] : h("p", {}, "Nothing.")))]);
-    }).catch(failed("Coming back"));
+    }).catch(failed("Coming back")); }
+    read().then(function () { kiln.watch(function () { if (early) { early = false; read(); } }); });
   }
 
   // ── Records ──
