@@ -9,7 +9,7 @@ import type { TurnInput, TurnResult } from "#durable/types.ts";
 import { json, kiln } from "./support/kiln.ts";
 import { makeWorld, MODEL, openResearch, type World } from "./support/research.ts";
 
-const ANNA = "human@zsolt", KEY = `api_key: ${["sk", "live", "4f9aB2cD8eF1gH6jK3mN7pQ5rS0tU"].join("-")}`;
+const ANNA = "human@anna", KEY = `api_key: ${["sk", "live", "4f9aB2cD8eF1gH6jK3mN7pQ5rS0tU"].join("-")}`;
 const said = (o: unknown): TurnResult => ({ kind: "done", result: { label: "x", results: [typeof o === "string" ? o : JSON.stringify(o)] } });
 const draft = (gist: string, ...destinations: unknown[]) => said({ gist, findings: [], destinations: destinations.length > 0 ? destinations : [{ destination: "roadmap-input", wording: "w" }] });
 interface Rig { w: World; feed: WorkshopStore; o: Awaited<ReturnType<typeof openResearch>>; seen: TurnInput[]; add(text: string | Buffer, kind?: FeedKind, secret?: boolean): string; settle(n?: number): Promise<void>; run(...a: string[]): ReturnType<typeof kiln> }
