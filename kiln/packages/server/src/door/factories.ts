@@ -1,26 +1,19 @@
 // r61 T008 (research R4): which factories there are, which of them run, and what each one does now. An owner says that it serves, or is tried once when the front door starts. The connection to it stays open, and its end is the end of the owner. Nothing here asks at intervals.
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { STORE_FILE } from "#durable/library/open.ts";
+import { gateName, inWords } from "../in-words.ts";
 import { fold, newReadModel, type OpenGate, type ReadModel } from "../read-model.ts";
 import { ask, follow, type Behind } from "./pass-on.ts";
 
 export interface Known { id: string; name: string; store: string }
 export type State = "working" | "waiting" | "idle" | "not running" | "cannot be read";
 export interface FactoryNow { id: string; name: string; state: State; /** One line, in words. */ doing: string | null; gates: (OpenGate & { name: string })[]; /** What waits on the person here, gates among it. Null: not known. */ waits: number | null }
-interface Entry extends Known { behind: Behind | null; model: ReadModel; waits: number | null; end: (() => void) | null; going: Promise<boolean> | null }
+interface Entry extends Known { /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; end: (() => void) | null; going: Promise<boolean> | null }
 
 const same = (a: string, b: string): boolean => { const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } }; return real(a) === real(b); };
-const gateName = (key: string): string => flowOf(CURRENT_FLOW).gates.find((g) => g.key === key)?.name ?? key;
-/** `author:3-spec:1` is KILN's own name for a step. A person reads what it does. */
-export function inWords(label: string): string {
-  const m = /^(author|judge|review|mitigate|verify):([^:]+)/.exec(label);
-  return m ? `${{ author: "writes", judge: "judges", review: "reviews", mitigate: "repairs", verify: "verifies" }[m[1] as "author"]}: ${gateName(m[2]!)}` : `works on: ${label}`;
-}
-
 export class Factories {
   private readonly entries = new Map<string, Entry>();
   private readonly list: () => Known[];
@@ -38,7 +31,7 @@ export class Factories {
   private at(store: string): Entry | undefined { return [...this.entries.values()].find((e) => same(e.store, store)); }
   private add(k: Known): Entry {
     let id = k.id; for (let n = 2; this.entries.has(id); n++) id = `${k.id}-${n}`; // two factories can have one name: each still has an address
-    const e: Entry = { ...k, id, behind: null, model: newReadModel(), waits: null, end: null, going: null }; this.entries.set(id, e); return e;
+    const e: Entry = { ...k, id, own: k.id, behind: null, model: newReadModel(), waits: null, end: null, going: null }; this.entries.set(id, e); return e;
   }
   /** An owner says that it serves. */
   async up(k: Known): Promise<boolean> { this.refresh(); const e = this.at(k.store) ?? this.add(k), ok = await this.reach(e); if (!ok) this.refresh(); this.changed(); return ok; }
@@ -67,6 +60,8 @@ export class Factories {
     return true;
   }
 
+  /** Every factory with the place of its record, whether it runs or not. */
+  places(): { id: string; own: string; name: string; store: string }[] { return [...this.entries.values()].map(({ id, own, name, store }) => ({ id, own, name, store })); }
   has(id: string): boolean { return this.entries.has(id); }
   behind(id: string): Behind | null { return this.entries.get(id)?.behind ?? null; }
   /** The factory that a page without one means: the one used last, or the first that runs. */

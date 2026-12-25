@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { request } from "node:http";
 import { FACTORY_PAGES, WORKSHOP_PAGES } from "#server/door/pages.ts";
 import { memoryNow } from "#server/door/frame.ts";
-import { inWords } from "#server/door/factories.ts";
+import { inWords } from "#server/in-words.ts";
 import { withDoor } from "./support.ts";
 
 const at = "2026-12-25T10:00:00.000Z", event = (seq: number, type: string, subject: string, data: object) => ({ seq, type, subject, time: at, correlation: "run:billing", data });

@@ -39,7 +39,7 @@ export async function withDoor(run: (x: { root: string; door: Door; listed: Know
   const add = async (name: string, more?: Route[]): Promise<Stand> => { const s = await stand(root, name, more); stands.push(s); listed.push({ id: name, name, store: s.store }); return s; };
   for (const n of o.before ?? []) await add(n);
   const page = { type: "text/html", body: "<!doctype html><title>page</title>" }, files = new Map([["factories.html", page], ["index.html", page], ["s8-knowledge.html", page], ["s17-bench.html", page], ["s19-feed.html", page], ["s21-concepts.html", page], ["shared.css", { type: "text/css", body: "body{}" }]]);
-  const door = await openDoor({ dir: join(root, "host"), alone: false, factories: () => listed, files, started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }), ...o });
+  const door = await openDoor({ dir: join(root, "host"), hostDir: join(root, "host"), me: () => "human@anna", alone: false, factories: () => listed, files, started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }), ...o });
   const mine = { host: `127.0.0.1:${door.port}`, "x-kiln-secret": door.secret };
   try {
     await run({ root, door, listed, add, get: (p, h = {}) => raw(door.port, p, { headers: { ...mine, ...h } }), post: (p, b = {}, h = {}) => raw(door.port, p, { method: "POST", body: typeof b === "string" ? b : JSON.stringify(b), headers: { ...mine, "content-type": "application/json", ...h } }),

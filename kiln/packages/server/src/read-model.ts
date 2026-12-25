@@ -45,7 +45,7 @@ export interface Metric {
 export const TRACKED_METRIC_TYPES = ["gate.opened", "gate.settled", "unit.queued", "unit.started", "unit.settled", "unit.failed", "unit.aborted"] as const;
 
 export interface OpenGate { gateId: string; gateKey: string; feature: string | null; since: number }
-export interface RunningStep { unit: string; label: string; feature?: string; awaitingApproval?: { callId: string; tool: string } }
+export interface RunningStep { unit: string; label: string; feature?: string; awaitingApproval?: { callId: string; tool: string; since?: number } }
 
 export interface ReadModel {
   /** data-model.md §2 — single-factory this row (no `workshop`/`host` package exists yet, Assumptions). */
@@ -164,7 +164,7 @@ export function fold(model: ReadModel, e: Event): void {
     case "tool-approval.requested": {
       const data = e.data as { unit: number; tool: string; callId: string };
       const step = model.factory.running.find((r) => r.unit === String(data.unit));
-      if (step) step.awaitingApproval = { callId: data.callId, tool: data.tool };
+      if (step) step.awaitingApproval = { callId: data.callId, tool: data.tool, since: Date.parse(e.time) };
       break;
     }
     case "tool-approval.decided": {

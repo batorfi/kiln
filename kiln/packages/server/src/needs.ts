@@ -7,6 +7,7 @@
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import type { NeedsApi, NeedsYouItem } from "#durable/types.ts";
 import { workshopStatusOf, type ReadModel } from "./read-model.ts";
+import { inWords } from "./in-words.ts";
 import { WorkshopStore } from "./feed-store.ts";
 import { EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, type PauseRule } from "./health/pause-rules.ts";
 
@@ -47,6 +48,7 @@ function feedSuggestionsOf(hostDir: string | undefined): NeedsYouItem[] {
         stakes: 1,
         blockingOthers: false,
         waitingSince: destination.routedAt,
+        about: { kind: "feed", itemId: item.id },
       });
     }
     return items;
@@ -79,6 +81,7 @@ function modelHealthSignalsOf(hostDir: string | undefined, pauseRules: readonly 
         stakes: 2,
         blockingOthers: false,
         waitingSince: signal.since,
+        about: { kind: "policy" },
         ...(signal.conditionKey === MODEL_UNREACHABLE_CONDITION_KEY ? {} : { through: "policy" as const }), // r35: a budget that is reached and an address that is not allowed are rules; a model that does not answer is none
       });
     }
@@ -113,8 +116,10 @@ export function makeNeedsApi(model: ReadModel, hostDir?: string, pauseRules: rea
       for (const { feature, steps } of model.features.values()) {
         const last = steps.at(-1); // a feature does one step at a time: one that failed ended the walk, unless another started after it
         if (last?.status !== "failed") continue;
-        items.push({ section: "waiting-on-you", headline: `${feature} has stopped: the step ${last.label} failed${last.reason ? ` (${last.reason})` : ""}`, blocks: feature, stakes: 2, blockingOthers: false, waitingSince: last.failedAt ?? 0 });
+        items.push({ section: "waiting-on-you", headline: `${feature} has stopped: the step ${last.label} failed${last.reason ? ` (${last.reason})` : ""}`, blocks: feature, stakes: 2, blockingOthers: false, waitingSince: last.failedAt ?? 0, about: { kind: "stopped" } });
       }
+      // r61 (FR-020): a call that a rule holds back. The step stands until a person has said yes or no
+      for (const r of model.factory.running) if (r.awaitingApproval) items.push({ section: "waiting-on-you", headline: `A step wants to use ${r.awaitingApproval.tool}: ${inWords(r.label)}${r.feature ? `, for ${r.feature}` : ""}`, blocks: r.feature ?? null, stakes: 2, blockingOthers: false, waitingSince: r.awaitingApproval.since ?? 0, through: "policy", about: { kind: "risky", unit: Number(r.unit), tool: r.awaitingApproval.tool } });
       items.push(...feedSuggestionsOf(hostDir));
       items.push(...modelHealthSignalsOf(hostDir, typeof pauseRules === "function" ? pauseRules() : pauseRules));
       return items;
