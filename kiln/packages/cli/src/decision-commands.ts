@@ -5,21 +5,18 @@
 // `decision.recorded`, and a later decision on the same choice supersedes the earlier one in the same
 // transaction — never deletes it. Evidence is freeform (`note:`/`link:`/`bench:`) and never validated against the
 // bench, which does not exist yet (FR-041): the bench can fill it in later without this module changing.
+// r61 T059: what is written stands in `foundation-service.ts` now, where the page *Foundations* writes the same.
 import { join } from "node:path";
 import { openAdminWriter } from "#durable/admin.ts";
-import { appendEvent } from "#durable/record/append.ts";
-import { withReader } from "#durable/record/tools.ts";
-import { CHOICE_ID_PATTERN, putDecision, putOpenChoice } from "#durable/framing/docs.ts";
-import type { DecisionDocData, DecisionEvidence, OpenChoiceDocData } from "#durable/types.ts";
+import { CHOICE_ID_PATTERN } from "#durable/framing/docs.ts";
+import type { DecisionEvidence } from "#durable/types.ts";
 import { parseOpenChoices } from "#director/framing-checks.ts";
-import { labelled } from "#knowledge/labels.ts";
-import { commitUnitWork, ensureVault } from "#knowledge/vault.ts";
-import { writeVaultFile } from "#knowledge/vault.ts";
 import { flags, need } from "./cli-flags.ts";
+import { DRAFT_MARKER, readDecisions, recordChoices, recordDecision } from "./foundation-service.ts";
 import { actorOf, approvedSources, draftPath, draftWithPlanner, fromLine, readTextFile, writeDraftFile } from "./framing-common.ts";
 import { framingCommand } from "./framing-commands.ts";
+import type { Commit } from "./scan-service.ts";
 
-const DRAFT_MARKER = "<!-- kiln:drafted -->";
 const USAGE = "usage: kiln decision propose --store <dir> --config-dir <dir> --factory-id <id> --model <id> --workspace <dir> --vault-path <dir>\n" +
   "       kiln decision approve-list --file <path> --store <dir> --by <person>\n" +
   "       kiln decision list [--open | --decided] --store <dir> [--json]\n" +
@@ -82,25 +79,20 @@ async function approveList(args: string[]): Promise<number> {
     for (const x of faults) console.error(`refused: ${x.detail}`);
     return 1;
   }
-  const writer = await openAdminWriter(f.store);
-  try {
-    const outcome = await writer.run(`open-choices:${Date.now()}`, "decision.list", {}, async (tx) => {
-      for (const c of choices) await putOpenChoice(tx, { ...c, listedBy });
-      return { count: choices.length };
-    }, actorOf(f.by));
-    if (outcome.status === "refused") return fail(`commit refused: ${outcome.reason}`, 1);
-  } finally {
-    await writer.close();
-  }
+  const outcome = await withWriter(f.store, actorOf(f.by), (commit) => recordChoices(commit, choices, listedBy));
+  if (outcome.status === "refused") return fail(`commit refused: ${outcome.reason}`, 1);
   console.log(`PASS ${choices.length} open choice(s) recorded; none is pre-decided`);
   return 0;
 }
 
-async function readAll(store: string): Promise<{ choices: OpenChoiceDocData[]; decisions: DecisionDocData[] }> {
-  return withReader(store, async (r) => ({
-    choices: (await r.docs<OpenChoiceDocData>("kiln.open-choice")).filter((d) => d.key !== "_index").map((d) => d.value),
-    decisions: (await r.docs<DecisionDocData>("kiln.decision")).filter((d) => d.key !== "_index").map((d) => d.value),
-  }));
+/** One entry by a writer of its own: beside a factory that runs, as every command does it. */
+async function withWriter<T>(store: string, by: string, go: (commit: Commit) => Promise<T>): Promise<T> {
+  const writer = await openAdminWriter(store);
+  try {
+    return await go((key, kind, request, effect) => writer.run(key, kind, request, effect, by));
+  } finally {
+    await writer.close();
+  }
 }
 
 async function list(args: string[]): Promise<number> {
@@ -109,7 +101,7 @@ async function list(args: string[]): Promise<number> {
   if ("error" in f) return fail(f.error, 2);
   const bad = need(f, ["store"]);
   if (bad) return fail(bad, 2);
-  const { choices, decisions } = await readAll(f.store);
+  const { choices, decisions } = await readDecisions(f.store);
   const current = new Map(decisions.filter((d) => d.status === "current").map((d) => [d.choiceId!, d]));
   const rows = choices.map((c) => ({ choiceId: c.choiceId!, title: c.title ?? "", decided: current.has(c.choiceId!), decisionId: current.get(c.choiceId!)?.decisionId ?? null, choice: current.get(c.choiceId!)?.choice ?? null }));
   const shown = rows.filter((r) => (bare.has("--open") ? !r.decided : bare.has("--decided") ? r.decided : true));
@@ -142,30 +134,10 @@ async function decide(args: string[]): Promise<number> {
     const code = await framingCommand("constitution", "amend", ["--file", f["constitution-file"], "--store", f.store, "--worktree", f.worktree, "--config-dir", f["config-dir"], "--by", f.by]);
     if (code !== 0) return fail("the constitution could not be re-approved, so the decision was not recorded", 1);
   }
-  const { decisions } = await readAll(f.store);
-  let n = 1;
-  while (decisions.some((d) => d.decisionId === `${choiceId}-${n}`)) n++;
-  const decisionId = `${choiceId}-${n}`;
-  const pagePath = `pages/decision-${decisionId}.md`;
-  const page = ["---", "origin: person", "status: decided", `decided-by: ${by}`, `choice: ${choiceId}`, "---", "", `# ${choiceId}: ${f.option}`, "", "## Decision", f.option, "", "## Consequences", f.consequences, "", "## Evidence", ...(parsed.length ? parsed.map((e) => `- ${e.kind}: ${e.text}`) : ["- none recorded"]), ""].join("\n");
-  await ensureVault(f["vault-path"]);
-  await writeVaultFile(f["vault-path"], pagePath, labelled(page, "person"));
-  await commitUnitWork(f["vault-path"], `decision-${decisionId}`, [pagePath], `decision ${decisionId} recorded`);
-
-  const writer = await openAdminWriter(f.store);
-  try {
-    const outcome = await writer.run(`decision:${decisionId}`, "decision.record", { choiceId }, async (tx) => {
-      const rec = await putDecision(tx, { choiceId, choice: f.option, evidence: parsed, consequences: f.consequences, bindsConstitution: binds, decidedBy: by, decidedAt: Date.now(), pagePath: (id) => `pages/decision-${id}.md` });
-      await appendEvent(tx, { type: "decision.recorded", subject: "factory", at: Date.now(), actor: by, data: { decisionId: rec.decisionId, choiceId, by, bindsConstitution: binds } });
-      if (rec.supersededId) await appendEvent(tx, { type: "decision.superseded", subject: "factory", at: Date.now(), actor: by, data: { decisionId: rec.supersededId, supersededBy: rec.decisionId } });
-      return { decisionId: rec.decisionId, supersededId: rec.supersededId };
-    }, by);
-    if (outcome.status === "refused") return fail(`commit refused: ${outcome.reason}`, 1);
-    const r = outcome.result as { decisionId: string; supersededId: string | null };
-    console.log(`PASS decision ${r.decisionId} recorded${r.supersededId ? `; ${r.supersededId} is now superseded` : ""} (${join(f["vault-path"], pagePath)})`);
-  } finally {
-    await writer.close();
-  }
+  const { outcome, pagePath } = await withWriter(f.store, by, (commit) => recordDecision(commit, f.store, f["vault-path"], { choiceId, option: f.option, consequences: f.consequences, evidence: parsed, binds, by }));
+  if (outcome.status === "refused") return fail(`commit refused: ${outcome.reason}`, 1);
+  const r = outcome.result;
+  console.log(`PASS decision ${r.decisionId} recorded${r.supersededId ? `; ${r.supersededId} is now superseded` : ""} (${join(f["vault-path"], pagePath)})`);
   return 0;
 }
 
@@ -177,7 +149,7 @@ async function show(args: string[]): Promise<number> {
   if ("error" in f) return fail(f.error, 2);
   const bad = need(f, ["store"]);
   if (bad) return fail(bad, 2);
-  const { decisions } = await readAll(f.store);
+  const { decisions } = await readDecisions(f.store);
   const matches = decisions.filter((d) => d.decisionId === id || d.choiceId === id).sort((a, b) => (a.decidedAt ?? 0) - (b.decidedAt ?? 0));
   if (matches.length === 0) return fail(`no decision for "${id}"`, 1);
   if (bare.has("--json")) console.log(JSON.stringify(matches));

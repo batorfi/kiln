@@ -9,24 +9,14 @@
 // and design system are AMENDED only while the Roadmap gate is open (an addition to the design system may also
 // be made at that feature's Experience design gate) — `amendment-guard.ts`; the constitution's amendment is
 // versioned (FR-005) but not time-gated.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { showRecord } from "#durable/record/tools.ts";
-import { checkCharter, checkConstitutionPrinciples, checkDesignSystem, parsePrinciples, renderPrinciples, type FramingFault, type FramingKind } from "#director/framing-checks.ts";
-import { requireDecider } from "#server/setup/approver.ts";
-import { commitCharterApproved, commitConstitutionApproved, commitDesignSystemApproved } from "#server/setup/registry.ts";
+// r61 T059: those rules stand in `foundation-service.ts` now, where the page *Foundations* follows them too.
+import { join } from "node:path";
+import { renderPrinciples, type FramingKind } from "#director/framing-checks.ts";
 import { flags, need } from "./cli-flags.ts";
-import { amendmentAllowed } from "./amendment-guard.ts";
+import { briefState, HOME, latestVersion, settleDocument, type Kind } from "./foundation-service.ts";
 import { actorOf, approvedSources, draftPath, draftWithPlanner, fromLine, readTextFile, writeDraftFile } from "./framing-common.ts";
 
-type Kind = "constitution" | "charter" | "design-system";
-
-const HOME: Record<Kind, string> = {
-  constitution: join(".specify", "memory", "constitution.md"),
-  charter: join(".specify", "memory", "experience-charter.md"),
-  "design-system": join(".specify", "memory", "design-system", "design-system.md"),
-};
-const EVENT: Record<Kind, string> = { constitution: "constitution.approved", charter: "charter.approved", "design-system": "design-system.approved" };
+export { compareVersions, nextVersion, withVersion } from "./foundation-service.ts";
 
 const usage = (k: Kind): string =>
   `usage: kiln ${k} draft --store <dir> --worktree <dir> --vault-path <dir> --config-dir <dir> --factory-id <id> --model <id>${k === "design-system" ? " [--brand <file>]" : ""}\n` +
@@ -37,36 +27,6 @@ const fail = (k: Kind, message: string, code: number): number => {
   console.error(`${message}\n${usage(k)}`);
   return code;
 };
-
-/** The highest version already approved for `kind`, or undefined when it has never been approved. */
-async function latestVersion(store: string, kind: Kind): Promise<string | undefined> {
-  const versions = (await showRecord(store)).filter((e) => e.type === EVENT[kind]).map((e) => String((e.data as { version: string }).version));
-  return versions.sort(compareVersions)[versions.length - 1];
-}
-const parts = (v: string): number[] => v.split(".").map((n) => Number.parseInt(n, 10) || 0);
-export function compareVersions(a: string, b: string): number {
-  const [pa, pb] = [parts(a), parts(b)];
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-  return 0;
-}
-export function nextVersion(prior: string | undefined, major: boolean): string {
-  if (!prior) return "1.0.0";
-  const [ma, mi] = parts(prior);
-  return major ? `${ma + 1}.0.0` : `${ma}.${mi + 1}.0`;
-}
-
-/** Sets `version:` in a document's front matter (adding the front matter when there is none). */
-export function withVersion(text: string, version: string): string {
-  const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
-  if (!fm) return `---\nversion: ${version}\n---\n\n${text}`;
-  const body = /^version:/m.test(fm[1]) ? fm[1].replace(/^version:.*$/m, `version: ${version}`) : `${fm[1]}\nversion: ${version}`;
-  return `---\n${body}\n---\n${text.slice(fm[0].length)}`;
-}
-
-async function briefState(store: string): Promise<{ approved: boolean; hasInterface: boolean }> {
-  const latest = (await showRecord(store)).filter((e) => e.type === "brief.approved").pop();
-  return { approved: latest !== undefined, hasInterface: (latest?.data as { hasInterface?: boolean } | undefined)?.hasInterface === true };
-}
 
 async function draft(kind: Kind, args: string[]): Promise<number> {
   const f = flags(args);
@@ -99,11 +59,6 @@ async function draft(kind: Kind, args: string[]): Promise<number> {
   return 0;
 }
 
-function faultsOf(kind: Kind, text: string): FramingFault[] {
-  if (kind === "constitution") return checkConstitutionPrinciples(parsePrinciples(text));
-  return kind === "charter" ? checkCharter(text) : checkDesignSystem(text);
-}
-
 async function settle(kind: Kind, mode: "approve" | "amend", args: string[]): Promise<number> {
   const f = flags(args.filter((a) => a !== "--major" && a !== "--add"));
   if ("error" in f) return fail(kind, f.error, 2);
@@ -113,32 +68,13 @@ async function settle(kind: Kind, mode: "approve" | "amend", args: string[]): Pr
   const text = readTextFile(f.file);
   if (text === undefined) return fail(kind, `${f.file} does not exist`, 1);
 
-  if (kind !== "constitution") {
-    const who = requireDecider(f["config-dir"], by);
-    if (!who.ok) return fail(kind, `refused: ${who.detail}`, 1);
-    if (!(await briefState(f.store)).approved) return fail(kind, "refused: approve the product brief first", 1);
-  }
-  const prior = await latestVersion(f.store, kind);
-  if (mode === "approve" && prior !== undefined) return fail(kind, `refused: a ${kind} is already approved at ${prior} — a later change is an amendment: kiln ${kind} amend`, 1);
-  if (mode === "amend" && prior === undefined) return fail(kind, `refused: no ${kind} has been approved yet — approve the first one with: kiln ${kind} approve`, 1);
-  if (mode === "amend" && kind !== "constitution") {
-    const allowed = await amendmentAllowed(f.store, kind, { addition: args.includes("--add"), feature: f.feature });
-    if (!allowed.ok) return fail(kind, `refused: ${allowed.detail}`, 1);
-  }
-  const faults = faultsOf(kind, text);
-  if (faults.length > 0) {
-    for (const x of faults) console.error(`refused: ${x.detail}`);
+  const r = await settleDocument({ store: f.store, configDir: f["config-dir"], worktree: f.worktree, kind, mode, by, text, major: args.includes("--major"), addition: args.includes("--add"), feature: f.feature });
+  if ("why" in r) {
+    if (!r.faults) return fail(kind, `refused: ${r.detail}`, 1);
+    for (const x of r.faults) console.error(`refused: ${x.detail}`);
     return 1;
   }
-
-  const version = nextVersion(prior, args.includes("--major"));
-  const content = kind === "constitution" ? text : withVersion(text, version);
-  const home = join(f.worktree, HOME[kind]);
-  mkdirSync(dirname(home), { recursive: true });
-  writeFileSync(home, content, "utf8");
-  if (kind === "constitution") await commitConstitutionApproved(f.store, { by, origin: "drafted", version });
-  else if (kind === "charter") await commitCharterApproved(f.store, { by, version, content });
-  else await commitDesignSystemApproved(f.store, { by, version, content });
+  const { version } = r;
   console.log(`PASS ${kind} ${mode === "amend" ? "amended" : "approved"} at ${version} (${HOME[kind]})`);
   return 0;
 }

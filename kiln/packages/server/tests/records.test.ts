@@ -28,6 +28,12 @@ test("a feature under way: each gate with its decider, its note and where it was
   assert.doesNotMatch(JSON.stringify({ ...x, gates: x.gates.map((g: any) => ({ ...g, gateId: 0, gateKey: 0 })) }), /human@|"author:/);
   assert.equal(await read("nobody"), null); const [line] = await featuresOf(store, ME); assert.deepEqual(line!.decided.map((d) => d.by).sort(), ["mara", "you"]); assert.equal(line!.gateId, x.gates.at(-1).gateId);
 }));
+test("the Roadmap gate that the factory opens itself is at round 1, though its name ends in the number of its task", () => place(async ({ open, read }) => {
+  const f = await open(); for (let i = 0; i < 4; i++) await f.walks.admit(`a${i}`, `other-${i}`, PLAIN);
+  await f.tasks.create("first-roadmap-gate:shop", "kiln.roadmap", { factory: "shop" }, { kind: "factory" }); let x: any; for (let i = 0; i < 100 && !x?.gates?.length; i++) { await new Promise((r) => setTimeout(r, 50)); x = await read("shop"); }
+  const g = x.gates[0]; assert.ok(Number(g.gateId.split(":").at(-1)) > 1); assert.equal(g.round, 1); assert.equal((await f.brief(g.gateId) as any).orientation.round, 1);
+}));
+
 test("the list goes on from where it was read, also over a restart, and says the same as reading it all again", () => place(async ({ store, open, read }) => {
   let f = await open(); await f.walks.admit("a1", "one", PLAIN); await drive(f, "one", (g) => (g.gateKey === "3-spec" ? undefined : { kind: "approve" })); const before = await featuresOf(store); assert.equal(before.length, 1);
   await f.close(); assert.deepEqual(await featuresOf(store), before, "no owner is needed"); assert.ok((await read("one")).gates.length > 2);

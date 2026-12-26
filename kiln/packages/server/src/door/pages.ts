@@ -1,5 +1,5 @@
-// r61 T008 (contracts/front-door.md): every address of KILN, the page behind it, and which part of r61 builds the ones that are missing. The menu shows only what is built (FR-004).
-export interface PageAt { name: string; /** The file of `packages/web/public`. Without one, the page is not built. */ file?: string; part?: number; /** Where the same can be done until then. */ until?: string; menu?: boolean }
+// r61 T008 (contracts/front-door.md): every address of KILN and the page behind it. The menu shows only pages that are there (FR-004).
+export interface PageAt { name: string; /** The file of `packages/web/public`. */ file: string; menu?: boolean }
 export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/": { name: "Factories", file: "factories.html", menu: true },
   "/needs": { name: "Needs you", file: "needs.html", menu: true },
@@ -11,15 +11,15 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/policy/roles": { name: "Agents", file: "roles.html" },
   "/team": { name: "Team space", file: "team.html", menu: true },
   "/people": { name: "People", file: "people.html" },
-  "/explore": { name: "Explore", part: 6, until: "In the terminal: kiln explore" },
-  "/setup": { name: "Setup", part: 6, until: "In the terminal: kiln init" },
+  "/explore": { name: "Explore", file: "explore.html", menu: true },
+  "/setup": { name: "Setup", file: "setup.html" },
 };
 export const FACTORY_PAGES: Record<string, PageAt> = {
   "": { name: "Now", file: "now.html" },
   roadmap: { name: "Roadmap", file: "roadmap.html" },
   record: { name: "Record", file: "record.html" },
-  code: { name: "Code", part: 6, until: "In the terminal: kiln scan" },
-  foundations: { name: "Foundations", part: 6, until: "In the terminal: kiln charter, kiln design-system, kiln decision" },
+  code: { name: "Code", file: "code.html" },
+  foundations: { name: "Foundations", file: "foundations.html" },
   gate: { name: "Gate brief", file: "gate.html" },
   feature: { name: "Feature record", file: "feature.html" },
   knowledge: { name: "Knowledge", file: "s8-knowledge.html", menu: true },

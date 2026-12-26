@@ -7,13 +7,13 @@ import type { Event } from "#contracts/events/types.ts";
 export interface Behind { port: number; secret: string }
 /** Everything a page may ask of a factory. A test holds this list to what an owner serves. */
 export const PASSED: Record<"GET" | "POST", ReadonlySet<string>> = {
-  GET: new Set(["/events", "/now", "/gate/read", "/notify/prefs", "/gate", "/needs", "/roadmap", "/roadmap/compare", "/roadmap/why", "/roadmap/pages", 
+  GET: new Set(["/events", "/now", "/gate/read", "/notify/prefs", "/gate", "/needs", "/roadmap", "/roadmap/compare", "/roadmap/why", "/roadmap/pages", "/scan", "/foundations",
     "/concepts", "/concepts/check", "/concepts/differences", "/concepts/draft", "/concepts/opinion", "/concepts/page", "/concepts/prd", "/concepts/proposal", "/concepts/session", "/concepts/shareable", "/concepts/trace", "/concepts/versions",
     "/knowledge", "/knowledge/document", "/knowledge/findings", "/knowledge/learnings", "/knowledge/page", "/knowledge/question", "/knowledge/questions", "/knowledge/revert", "/knowledge/search", "/knowledge/source", "/knowledge/work",
     "/bench", "/bench/asked", "/bench/branches", "/bench/candidate", "/bench/command", "/bench/focus", "/bench/note", "/bench/promotion", "/bench/research", "/bench/search", "/bench/shared", "/bench/spike", "/bench/team",
     "/feed", "/feed/item", "/feed/original"]),
   POST: new Set(["/gate/decide", "/gate/act", "/notify/set-prefs",
-    "/roadmap/act",
+    "/roadmap/act", "/scan/act", "/foundations/act",
     "/concepts/act", "/concepts/picture", "/knowledge/act", "/bench/act", "/feed/act", "/feed/capture", "/feed/upload"]),
 };
 export const passes = (method: string | undefined, path: string): boolean => (method === "GET" || method === "POST") && PASSED[method].has(path);
@@ -61,6 +61,17 @@ export function ask<T>(to: Behind, path: string, waitMs = 5000): Promise<T | nul
       a.on("end", () => { try { resolve(a.statusCode === 200 ? (JSON.parse(text) as T) : null); } catch { resolve(null); } });
     });
     r.on("timeout", () => r.destroy()); r.on("error", () => resolve(null)); r.end();
+  });
+}
+/** An act that the front door asks of a factory itself. Status 0: it does not answer. */
+export function tell(to: Behind, path: string, body: object, waitMs = 60_000): Promise<{ status: number; body: Record<string, unknown> }> {
+  return new Promise((resolve) => {
+    const text = JSON.stringify(body), none = (): void => resolve({ status: 0, body: { error: "this factory does not answer" } });
+    const r = request({ host: LOOPBACK_HOST, port: to.port, method: "POST", path, headers: { [SECRET_HEADER]: to.secret, "content-type": "application/json", "content-length": Buffer.byteLength(text) }, agent: false, timeout: waitMs }, (a) => {
+      let said = ""; a.setEncoding("utf8"); a.on("data", (c: string) => { said += c; }); a.on("error", none);
+      a.on("end", () => { try { resolve({ status: a.statusCode ?? 0, body: JSON.parse(said) as Record<string, unknown> }); } catch { none(); } });
+    });
+    r.on("timeout", () => r.destroy()); r.on("error", none); r.end(text);
   });
 }
 /** Follows what a factory does. `ended` is called once, also when it never began. */

@@ -92,6 +92,12 @@ test("the default folder may be inside a repository only where its git ignores i
   });
 });
 
+test("KILN's own folder may be beside `kiln.config` where no repository is, as `kiln init` makes it; a folder that a person chooses there is refused as before", () => withDesk(({ home, notebook }) => {
+  mkdirSync(join(home, "kiln.config")); mkdirSync(join(home, "mine"));
+  const note = captureText(notebook, "private"); assert.ok(existsSync(join(home, "notebook", note.path)));
+  assert.throws(() => notebook.useFolder(join(home, "mine")), /inside a factory's repository/);
+}));
+
 test("the link to a page is added to KILN's own notes only, and never over its owner's change", () => withDesk(({ home, notebook, store }) => {
   const at = (p: string): string => join(home, "notebook", p);
   const note = captureText(notebook, "body\n---\nmore");

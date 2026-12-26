@@ -47,7 +47,7 @@ export async function openGate(s: Services, key: Key, spec: GateSpec, opts: { aw
     const brief = await tx.doc<BriefDocData>("kiln.brief", spec.gateId, {});
     brief.briefRef = ref;
     brief.content = plain(spec.brief);
-    const round = Number(spec.gateId.split(":").pop());
+    const round = /^roadmap-gate:/.test(key) ? 1 : Number(spec.gateId.split(":").pop()); // the Roadmap gate of the factory itself ends in the number of its task, not in a round
     await appendEvent(tx, { type: "gate.opened", subject: spec.gateId, at: openedAt, actor: spec.openedBy, cause: key, data: { briefRef: ref, gateKey: spec.gateKey, flow: spec.flow, ...(/^gate:/.test(spec.gateId) && Number.isInteger(round) ? { round } : {}) } });
     const taskId = await tx.createTask("kiln.gate", { gateId: spec.gateId }, { kind: "factory" });
     g.gateTask = taskId;

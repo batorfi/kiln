@@ -7,10 +7,8 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { ConfigParseError, readConfig } from "#record/config/read.ts";
 import { checkHealth, type Fault } from "#record/config/schema.ts";
 import { connect } from "#server/supervisor/channel/client.ts";
-import { startSupervisor } from "#server/supervisor/supervisor.ts";
-import type { Door } from "#server/door/door.ts";
 import { flags, need } from "./cli-flags.ts";
-import { workshopDoor } from "./front-door.ts";
+import { BUDGET_BYTES, openWorkshop, type Workshop } from "./front-door.ts";
 
 const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>] [--config-dir <path>] [--web-port <n>]
                  serves all factories of this workshop at one address, which stays the same. --port is the one of the model server
@@ -18,7 +16,6 @@ const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path
        kiln workshop retire --factory-id <id> [--host-dir <path>]
        kiln workshop list [--host-dir <path>]`;
 
-const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // the same documented default `real-workers.ts` uses when a tree names none of its own
 /** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
@@ -34,7 +31,7 @@ export async function workshopCommand(sub: string | undefined, args: string[]): 
 
   if (sub === "start") {
     const repoRoot = f["repo-root"] ?? process.cwd();
-    const budgetBytes = f["budget-bytes"] ? Number(f["budget-bytes"]) : DEFAULT_BUDGET_BYTES;
+    const budgetBytes = f["budget-bytes"] ? Number(f["budget-bytes"]) : BUDGET_BYTES;
     const port = f.port ? Number(f.port) : undefined;
     const configDir = f["config-dir"] ?? DEFAULT_CONFIG_DIR;
     // r27 (FR-003, research.md R6): health.yaml's own four overridable numbers — checked here, before the
@@ -66,22 +63,14 @@ export async function workshopCommand(sub: string | undefined, args: string[]): 
     }
     const webPort = f["web-port"] === undefined ? undefined : Number(f["web-port"]);
     if (webPort !== undefined && !(Number.isInteger(webPort) && webPort >= 1024 && webPort <= 65535)) return usage("--web-port is a number from 1024 to 65535");
-    let supervisor, door: Door | undefined;
-    let opened: (d: Door) => void = () => {}, failed: () => void = () => {};
-    const open = new Promise<Door | null>((yes) => { opened = yes; failed = () => yes(null); });
-    try {
-      // r61: an owner that starts while the door is being opened waits for it
-      supervisor = await startSupervisor({ hostDir, repoRoot, budgetBytes, port, health: healthConfig, onOwnerUp: async (id, store) => { const d = await open; if (!d) return null; await d.factories.up({ id, name: id, store }); return { address: `http://127.0.0.1:${d.port}/` }; } });
-      door = await workshopDoor(hostDir, configDir, webPort);
-      opened(door);
-    } catch (e) {
+    let w: Workshop;
+    try { w = await openWorkshop({ hostDir, configDir, repoRoot, budgetBytes, port, webPort, health: healthConfig }); } catch (e) {
       console.error(`${(e as Error).name}: ${(e as Error).message}`);
-      failed();
-      await supervisor?.close();
       return 1;
     }
+    const { door } = w;
     const stopped = new Promise<void>((resolve) => {
-      const stop = (): void => void Promise.all([door!.close(), supervisor!.close()]).finally(() => resolve());
+      const stop = (): void => void w.close().finally(() => resolve());
       process.once("SIGTERM", stop);
       process.once("SIGINT", stop);
     });

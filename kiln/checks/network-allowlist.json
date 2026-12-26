@@ -117,6 +117,21 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/cli/src/explore-service.ts",
+      "reason": "r61 (T063): the page Explore starts this same `kiln explore scan` as a process of its own, so that it can be followed and stopped. No shell, no npm dependency, no URL literal in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/machine-look.ts",
+      "reason": "r61 (T057): Setup and Health measure the machine by this same `kiln doctor --json`, in a process of its own. No shell, no argument from a request, no URL literal in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/setup-owner.ts",
+      "reason": "r61 (T058): `kiln init` runs the factory that it has made: this same `kiln owner` as a child that ends with it. No shell; the store comes from setup.yaml, never from a request; no URL literal in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/bench/src/local-commands.ts",
       "reason": "r34 (BENCH-1/2, research.md R9): the bench's one seam to other programs on this machine, always without a shell — the system's own `git` (init/add/commit in KILN's own notebook folder, read-only rev-parse/show for a code excerpt's commit; no remote is ever named), and the transcriber program the person sets themselves for voice memos, given one local file. No npm dependency, no URL constructed here. KILN cannot prove that a program the person chose stays offline; `kiln note settings` says so.",
       "loopbackOnly": true

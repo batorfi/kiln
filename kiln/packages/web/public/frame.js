@@ -12,7 +12,7 @@ window.kiln = (function () {
   function raw(path, o) { var p = Object.assign({}, o), at = p.whole ? "/api" : base; delete p.whole; return fetch(at + path, Object.assign({ cache: "no-store" }, p, { headers: Object.assign({}, p.headers, secret ? { "X-Kiln-Secret": secret } : {}) })); }
   function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? UNKNOWN : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
   function away() { var e = new Error(GONE); e.status = 0; throw e; }
-  function get(path, q, whole) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : ""), { whole: whole }).then(told, away); }
+  function get(path, q, whole) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : ""), { whole: whole }).then(told, away).catch(function (e) { if (in_ && !whole && e.status === 503) missed(); throw e; }); }
   function post(path, body) { return raw(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
   /** A stream that goes on after a break. The browser's own kind cannot send the secret in a header. */
   function follow(path, on, whole) {
@@ -31,7 +31,7 @@ window.kiln = (function () {
 
   // ── the frame ──
   function h(tag, props) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { if (props[k] !== null && props[k] !== false) e.setAttribute(k, props[k]); }); Array.prototype.slice.call(arguments, 2).flat().forEach(function (c) { if (c !== null && c !== undefined && c !== false) e.append(c); }); return e; }
-  var nav = document.querySelector(".nav-rail"), main = document.querySelector("main"), now = null, watchers = [], again = [], wasAway = false;
+  var nav = document.querySelector(".nav-rail"), main = document.querySelector("main"), now = null, watchers = [], again = [], wasAway = false, missing = false;
   var STATE = { working: ["working", "ok"], waiting: ["a gate waits", "wait"], idle: ["nothing to do", "info"], "not running": ["not running", "off"], "cannot be read": ["cannot be read", "bad"] };
   /** The address of a page of a factory: of this one, or of the one that was used last. */
   function to(page, id) { var f = id || factory || (now && now.usual); return f ? "/f/" + encodeURIComponent(f) + "/" + page : "/" + (page || "now"); }
@@ -62,6 +62,11 @@ window.kiln = (function () {
   document.addEventListener("click", function (e) { var b = document.body.dataset.away && e.target.closest && e.target.closest("main button"); if (b) { e.preventDefault(); e.stopImmediatePropagation(); var t = document.getElementById("kiln-away"); if (t) t.scrollIntoView({ block: "nearest" }); } }, true);
   document.addEventListener("submit", function (e) { if (document.body.dataset.away) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   var typed = function () { return Array.from(document.querySelectorAll("main textarea, main input[type=text], main input:not([type])")).some(function (i) { return i.value !== i.defaultValue; }); };
+  /** A page asked while its factory was not up yet. When the frame hears that it is, the page goes on; and when it was heard before the page knew, it goes on from here. */
+  function missed() {
+    if (missing) return; missing = true;
+    setTimeout(function () { missing = false; if (!now || document.body.dataset.away) { wasAway = true; return; } if (!typed()) again.forEach(function (go) { go(); }); }, 1000);
+  }
   function heard(f) {
     now = f; rail(f);
     var me = f.factories.find(function (x) { return x.id === factory; }), off = me && !(main && main.hasAttribute("data-record")) && (me.state === "not running" || me.state === "cannot be read"); // the front door reads a record itself, also when its factory does not run

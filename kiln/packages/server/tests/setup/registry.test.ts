@@ -5,7 +5,7 @@
 // PATH, the same assumption `init-commands.test.ts`'s own full-walk tests already make.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readConfig } from "#record/config/read.ts";
@@ -180,4 +180,14 @@ test("r59 T048: a new factory takes the workshop's accepted default; local-only 
     assert.equal(webPolicyFor(p, "two", "researcher").allow, false);
     assert.equal(existsSync(join(config, "factories", "three.yaml")), false);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a drafted principle is the first thing that a document says, not its title or a badge; a link that leads out of the repository is not read", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k61-draft-"))), repo = join(dir, "repo"); mkdirSync(join(repo, "docs"), { recursive: true });
+  try {
+    writeFileSync(join(repo, "README.md"), "# Library\n\n[![build](https://x.example/b.svg)](https://x.example)\n\n```sh\nnpm install\n```\n\nLends books to\nits members.\n\nMore.\n"); writeFileSync(join(repo, "CONTRIBUTING.md"), "Contributing\n============\nEvery change has a test.\n");
+    writeFileSync(join(dir, "private.md"), "Nobody may read this.\n"); symlinkSync(join(dir, "private.md"), join(repo, "docs", "README.md"));
+    assert.deepEqual(draftConstitution(repo), [{ text: "Lends books to\nits members.", citedFrom: "README.md" }, { text: "Every change has a test.", citedFrom: "CONTRIBUTING.md" }]);
+    writeFileSync(join(repo, "README.md"), "# Library\n"); rmSync(join(repo, "CONTRIBUTING.md")); assert.equal(draftConstitution(repo)[0]!.citedFrom, undefined, "a title alone is no principle");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

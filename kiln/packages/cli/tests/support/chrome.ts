@@ -1,6 +1,6 @@
 // r60 T075: the Chrome that is installed on this machine, without a window and with an empty profile, driven over its own debugging port. Nothing is downloaded.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 
@@ -62,3 +62,8 @@ export const AUDIT = String.raw`
   for (const s of document.querySelectorAll("svg")) if (!s.closest("[aria-hidden=true]") && !s.getAttribute("aria-label")) out.push("a picture without words");
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push("wider than its window: " + document.documentElement.scrollWidth + " of " + innerWidth);
   return out;`;
+/** The whole page as a picture, for a person to look at: only when `KILN_PICTURES` names a folder. */
+export async function pictured(p: Page, name: string, width: number): Promise<void> {
+  const dir = process.env.KILN_PICTURES; if (!dir) return; await new Promise((r) => setTimeout(r, 250));
+  const m = await p.send("Page.getLayoutMetrics"), r = await p.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(2400, Math.max(700, m.cssContentSize.height)), scale: 1 } }); writeFileSync(join(dir, `${name}.png`), Buffer.from(r.data, "base64"));
+}

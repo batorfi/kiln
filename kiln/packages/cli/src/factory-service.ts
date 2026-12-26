@@ -26,7 +26,7 @@ export class FactoryListService {
     only(a, ["folder", "name"]); const said = text(a, "folder", 1000, true, "name the folder of the factory")!.trim(), name = text(a, "name", 60, true, "give it a name")!.trim(), path = said.startsWith("~/") ? join(homedir(), said.slice(2)) : said;
     if (!/[\p{L}\p{N}]/u.test(name) || /[\p{Cc}\p{Cf}]/u.test(name)) throw new Fault(400, "a name has letters or numbers", { field: "name" });
     if (!isAbsolute(path)) throw new Fault(400, "write the whole path of the folder, from the start of the disk", { field: "folder" });
-    const store = [path, join(path, "store")].map((p) => resolve(p)).find((p) => existsSync(join(p, STORE_FILE))); if (!store) throw new Fault(422, "there is no factory in this folder. A new one is made in a terminal, with kiln init", { field: "folder" });
+    const store = [path, join(path, "store")].map((p) => resolve(p)).find((p) => existsSync(join(p, STORE_FILE))); if (!store) throw new Fault(422, "there is no factory in this folder. Setup makes a new one", { field: "folder" });
     const all = this.all(), known = all.find((f) => at(f.store) === at(store)); if (all.some((f) => f.status === "active" && at(f.store) === at(store))) throw new Fault(409, "this factory is on the list already", { field: "folder", stale: true });
     if (all.some((f) => f.status === "active" && f.name.toLowerCase() === name.toLowerCase())) throw new Fault(409, "another factory has this name", { field: "name" });
     const dir = known?.dir ?? this.d.hostDir, put = inside(dir, (s) => enterFactory(dir, s, known?.store ?? store, name)); this.d.changed(); return { done: "add", id: put.factoryId, name };

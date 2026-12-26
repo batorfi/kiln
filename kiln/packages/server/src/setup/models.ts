@@ -5,7 +5,7 @@
 // own — no factory store exists yet at this step (research.md R10, extending R8); the real choices made here
 // are written to `tiers.yaml`/`models.yaml` as plain files and held in `SetupState` for `registry.ts` (US2)
 // to commit as the first factory's own opening `model.checked`/`config.changed` events once a store exists.
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HostLane } from "#lane/giving-way.ts";
@@ -60,6 +60,24 @@ function listRaw(): string {
   } catch {
     return "";
   }
+}
+
+export interface Installed { id: string; /** Null: Ollama does not say. */ bytes: number | null }
+/** r61 T057: the models of this machine with their size, without holding up whoever asks. A name that only leads to a model elsewhere is not one of them. */
+export function installedWithSize(): Promise<Installed[]> {
+  return new Promise((yes) => execFile("ollama", ["list"], { encoding: "utf8", timeout: 5000 }, (e, out) => yes(e ? [] : sizesIn(out))));
+}
+export const sizesIn = (list: string): Installed[] => list.trim().split("\n").slice(1).flatMap((l) => { const m = /^(\S+)\s+\S+\s+(?:([\d.]+) (KB|MB|GB|TB)|-)/.exec(l.trim()); return m && localityOf(m[1]!) !== "remote" ? [{ id: m[1]!, bytes: m[2] ? Math.round(Number(m[2]) * { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[m[3] as "GB"]) : null }] : []; });
+/** What the models that KILN suggests weigh, as ollama.com says. Of any other one it does not know the size, and says so. */
+export const KNOWN_SIZE: Readonly<Record<string, number>> = { "llama3.1:70b": 43e9, "llama3.1:8b": 4.9e9, "qwen2.5-coder:32b": 20e9, "qwen2.5-coder:7b": 4.7e9 };
+/** A download that a person agreed to. It ends with KILN; Ollama keeps what has come, and goes on from there the next time. */
+export function downloadModel(id: string, on: { part(percent: number): void; end(fault: string | null): void }): { stop(): void } {
+  const child = spawn("ollama", ["pull", id], { stdio: ["ignore", "ignore", "pipe"] }); let last = "", over = false;
+  const end = (fault: string | null): void => { if (!over) { over = true; on.end(fault); } };
+  child.stderr.setEncoding("utf8").on("data", (d: string) => { last = (last + d).slice(-2000); const m = [...d.matchAll(/(\d{1,3})%/g)].at(-1); if (m) on.part(Number(m[1])); });
+  child.on("error", () => end("Ollama is not there"));
+  child.on("exit", (code) => end(code === 0 ? null : (/Error: ?(.*)/.exec(last)?.[1] ?? "it did not end well").slice(0, 300)));
+  return { stop: () => { child.kill("SIGTERM"); } };
 }
 
 export interface ModelRecommendation {

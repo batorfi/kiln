@@ -18,7 +18,7 @@ import { GitFailure } from "#scan/git.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { askedAbout, askIt, correctIt, entries, forget, keepIt, questions, traceIt } from "./explore-ask.ts";
-import { budgetOf, choices, choose, ensureSettings, inUse, modelFor } from "./explore-model.ts";
+import { budgetOf, choices, choose, ensureSettings, inUse, modelFor, takeModel } from "./explore-model.ts";
 
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -256,10 +256,7 @@ async function model(d: Desk, words: string[]): Promise<number> {
     if (!d.a.has("allow-remote")) { d.say(`${leaves}\n\nNothing has changed. To allow it, add --allow-remote.`, { space: s.name, allowed: false, model: id, locality: pick.locality, to: pick.to }); return 1; }
     d.tell(leaves);
   }
-  // Recorded first: what may leave is never allowed without a record of who allowed it.
-  if (pick.to === undefined) await pick.take();
-  await withSpace(d.home, s.name, { by: d.by }, (x) => x.run({ do: "model", key: `model:${s.id}:${Date.now()}`, id, locality: pick.locality }));
-  if (pick.to !== undefined) await pick.take();
+  await takeModel(d.home, s, d.by, pick);
   d.say(`"${s.name}" uses ${id} from the next scan on.`, { space: s.name, allowed: true, model: id, locality: pick.locality, ...(pick.to === undefined ? {} : { to: pick.to }) });
   return 0;
 }
@@ -267,7 +264,7 @@ async function model(d: Desk, words: string[]): Promise<number> {
 async function remove(d: Desk, name: string | undefined): Promise<number> {
   if (name === undefined) throw new Usage("name the space to remove");
   const s = await findSpace(d.home, name), parts = await contentsOf(s), keep = d.a.one("keep-knowledge");
-  const asked = askedAbout(d, s), stay = asked === 0 ? "" : `\nYour ${count(asked, "private question")} about it ${asked === 1 ? "stays" : "stay"} in your own store. To delete them too: kiln explore forget --all, before or after.`;
+  const asked = askedAbout(d.hostDir, d.by, s), stay = asked === 0 ? "" : `\nYour ${count(asked, "private question")} about it ${asked === 1 ? "stays" : "stay"} in your own store. To delete them too: kiln explore forget --all, before or after.`;
   if (!d.a.has("yes")) {
     d.say(`This deletes the space "${s.name}":\n${parts.map((p) => `  ${p.what}: ${p.path} (${size(p.bytes)})${keep !== undefined && p.path === s.knowledge ? `\n    first copied to ${resolve(keep)}` : ""}`).join("\n")}\n${s.repository} is not touched.${stay}\n\nNothing has been deleted. To delete it, add --yes.${keep === undefined ? " To keep the pages, add --keep-knowledge <folder>." : ""}`, { removed: false, space: s.name, parts });
     return 1;

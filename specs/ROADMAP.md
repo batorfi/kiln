@@ -550,8 +550,9 @@
     "r58",
     "r60"
    ],
-   "status": "queued",
-   "spec": "specs/045-kiln-in-the-browser/spec.md"
+   "status": "done",
+   "spec": "specs/045-kiln-in-the-browser/spec.md",
+   "outcome": "@PR#56"
   }
  ],
  "ordering": [
@@ -662,7 +663,7 @@ is in [`explainers/`](./explainers/README.md).*
 | r60 | Concepts | **Concept Engineering, part 2** | r39, r43, r59 | CONC-9…15, CONC-16 (browser) | a concept revised during a feature leaves that feature's pinned version unchanged and flags the affected queued rows; an as-is concept set drafted from a scan labels every claim *measured* or *inferred*; a difference between concept and merged code is resolved only by a person. *Built in three parts (PR #39, #41, #43; repairs in #40 and #42). Open after PR #43: an engineer who knows a product marks how much of its as-is set is right (T056, SC-014); a small local model misses about half of the differences; nobody tried the screens with a screen reader* |
 | r35 | Bench | **The bench, part 2: spikes and candidates** | r34 | BENCH-5, 6, 8, 9, 10–12 | a spike's report becomes evidence on a candidate shown at the Roadmap gate; spike code never merges. *Open after PR #48: an engineer who has not used the bench tries it (T053, SC-011); handing a spike on was not tried over a real server; no real model has done the whole walk; nobody tried the screen with a screen reader* |
 | r54 | Workshop | **The Feed, the rest** | r53, r35, r39 | FEED-6, 7 | a note fed from the editor lands in the notebook labelled *fed*; one item shared to the team changes no team artifact by itself; a watched folder is off until turned on and listed in *Changes*. *Open: a person feeds from Zed itself, and somebody who has not used the Feed tries it (T041, SC-012); sharing was not tried over a real server; nobody tried the screen with a screen reader* |
-| r61 | Front door | **The whole of KILN in the browser** | r26, r27, r29, r31, r33, r39, r43, r54, r56, r58, r60 | WEB-3 (rest), WEB-6, WEB-7, HOST-1, SETUP-1 (browser) | in a real factory no screen shows invented data; every waiting gate can be opened and decided in the browser, also after a restart; every `kiln` command has its place there or a stated reason why not, and a test fails when one has neither |
+| r61 | Front door | **The whole of KILN in the browser** | r26, r27, r29, r31, r33, r39, r43, r54, r56, r58, r60 | WEB-3 (rest), WEB-6, WEB-7, HOST-1, SETUP-1 (browser) | in a real factory no screen shows invented data; every waiting gate can be opened and decided in the browser, also after a restart; every `kiln` command has its place there or a stated reason why not, and a test fails when one has neither. *Built in six parts (PR #51 to #56). Open: a person who is new to KILN goes from `kiln init` to the first Roadmap gate, and someone who never used the terminal tries the browser (T072, SC-006, SC-011); a second person reads it for security; nobody tried the screens with a screen reader, and no cloud model answered from the new pages* |
 | r44 | Editor | **KILN in Zed, phase 1** | r20, r24, r43 | EDIT-1, EDIT-2, EDIT-3 | every citation in a brief opens at its line in Zed; KILN tasks run from Zed; an engineer's own agent asks KILN's MCP server who is building a path, and the response is recorded |
 | r36 | Observability | **Observability in full** | r27 | OBS-2, OBS-4, EVT-6, GATE-7 | one trace per feature; insights with counts and sample sizes; time travel to any moment |
 | r37 | kiln-v1.x | **Factories anywhere** | r32 | HOST-2 (separate), HOST-3…7, WEB-2 (network), CFG-5, TEAM-9 | a factory moves between hosts with handover; a network failure approves nothing |
@@ -739,7 +740,7 @@ screen's exact shape when that row is specified — the same relationship r26's 
 the other way for every remaining screen at once.
 
 **What became of these claims.** A review on 2026-12-25 found that not every row built the screen that is named for it above:
-S2–S7, S11, S12, S15 and S20 still show sample data, partly because a row's own specification left its screen out. **r61** builds them
+S2–S7, S11, S12, S15 and S20 still showed sample data, partly because a row's own specification left its screen out. **r61** built them
 all, and S13 and S16 stay with r36.
 
 **After `kiln-v1`.** r37, r46–r52, r40 and r41 follow as `kiln-v1.x`. Each depends only on the release (or on its own earlier

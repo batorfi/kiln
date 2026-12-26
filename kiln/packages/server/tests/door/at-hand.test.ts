@@ -49,6 +49,11 @@ test("Needs you: from every factory, with the page of each thing, no terminal co
   const n = (await get("/api/needs")).json; assert.deepEqual(n.items.map((i: any) => [i.section, i.kind, i.from, i.to]), [["waiting", "command", "orders", "/f/orders/"], ["waiting", "gate", "billing", "/f/billing/gate#/gate%3Aretries%3A6-review%3A2"], ["worth-knowing", "decided", "billing", "/f/billing/feature#/retries"], ["suggestion", "feed", "Workshop", "/feed#/item/f1"]]);
   assert.deepEqual(n.silent.map((s: any) => s.name), ["mobile"]); assert.doesNotMatch(JSON.stringify(n.items.map((i: any) => i.text)), /kiln |human@|6-review/); assert.equal(n.items[2].text, "Concept of retries: you approved");
 }));
+test("the Roadmap gate asks about the roadmap when the factory opened it, and about the feature otherwise", () => withDoor(async ({ add, door, get, until }) => {
+  const gate = (subject: string): object => ({ section: "waiting-on-you", headline: `Roadmap — ${subject}`, blocks: subject, stakes: 1, blockingOthers: false, waitingSince: 5, gateId: `gate:${subject}:gate0:82` }), a = await add("billing"); a.needs = [gate("billing"), gate("retries")];
+  door.look(); await door.factories.up({ id: "billing", name: "billing", store: a.store }); await until("both", async () => (await get("/api/needs")).json.items.length === 2);
+  assert.deepEqual((await get("/api/needs")).json.items.map((i: any) => i.text).sort(), ["Is the roadmap of billing right?", "May retries begin?"]);
+}));
 test("the door answers them with the secret only, says what is wrong in words, and closes the account only up to what was read", () => withDoor(async ({ get, post, door, add, listed, root }) => {
   const { raw } = await import("./support.ts"); await add("billing"); door.look();
   for (const p of ["/api/today", "/api/needs", "/api/records", "/api/coming-back", "/f/billing/api/record/whole"]) assert.equal((await raw(door.port, p, { headers: { host: `127.0.0.1:${door.port}`, cookie: `kiln_secret=${door.secret}` } })).status, 403, p);

@@ -128,13 +128,13 @@ function proof(e: Record<string, any>, def: GateDefinition, me: string): { block
   void def; return { blocks, missing };
 }
 
-export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; record: FeatureRecord | null; me: string; name: string }): Part[] {
+export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; record: FeatureRecord | null; me: string; name: string; whole?: boolean }): Part[] {
   const e = b.evidence as Record<string, any>, w = (k: string): string => gateName(k, o.flow), begun = e.beganWith as Beginning | { problem: string } | undefined, linked = e.bench as ForGate | { problem: string } | undefined, more = proof(e, o.def, o.me), or = b.orientation;
   const work = new Map<string, { label: string; status: string }>(); for (const s of b.work.steps) work.set(s.unit, s);
   const of = (unit: string) => o.record?.steps.find((s) => String(s.unit) === unit), re = b.risks.recross as { target: string; isTarget: boolean; changedSince: { gate: string }[]; unchanged: boolean } | null, sentBack = o.record?.gates.filter((g) => g.gateId !== b.headline.gateId && g.state !== "waits" && g.note) ?? [];
   const yard: [string, string][] = [["Judge", b.yardstick.judge ? b.yardstick.judge.replace(/-/g, " ") : "none"], ...(b.yardstick.check ? [["Checked by", b.yardstick.check.replace(/-/g, " ")] as [string, string]] : []), ...(b.yardstick.charter ? [["Experience charter", b.yardstick.charter === NONE ? "there is none yet" : `version ${b.yardstick.charter.version}`] as [string, string]] : []), ...(b.yardstick.designSystem ? [["Design system", b.yardstick.designSystem === NONE ? "there is none yet" : `version ${b.yardstick.designSystem.version}`] as [string, string]] : [])];
   return [
-    { n: 1, title: "Where this feature is", blocks: [{ kind: "rail", gates: railOf(o.flow, o.record?.gates ?? [], o.def.key) }, ...(or.triage?.reasoning ? [{ kind: "note", text: `Gates were left out because it is small: ${t(or.triage.reasoning)}` } as const] : [])] },
+    o.whole ? { n: 1, title: "What this gate is about", blocks: [{ kind: "say", text: "The whole roadmap, before the first feature begins." }] } : { n: 1, title: "Where this feature is", blocks: [{ kind: "rail", gates: railOf(o.flow, o.record?.gates ?? [], o.def.key) }, ...(or.triage?.reasoning ? [{ kind: "note", text: `Gates were left out because it is small: ${t(or.triage.reasoning)}` } as const] : [])] },
     { n: 2, title: "The decision", blocks: [{ kind: "say", text: b.decision.question ?? w(o.def.key), strong: true }, ...(or.round > 1 ? [{ kind: "say", text: `This is round ${or.round} at this gate.` } as const] : [])] },
     { n: 3, title: "The work", blocks: [...(work.size === 0 ? [{ kind: "note", text: "No step has worked on this since the gate opened." } as const] : [{ kind: "items", items: [...work].map(([u, s]): Item => { const x = of(u); return { text: inWords(s.label, o.flow), pill: pill(s.status), ...(x?.model ? { meta: `model: ${x.model}` } : {}), ...(x?.reason ? { more: [t(x.reason)] } : {}) }; }) } as const]), ...(o.record && work.size < o.record.steps.length ? [{ kind: "note", text: `${one(o.record.steps.length, "step")} in this feature so far. They are on the page of the feature.` } as const] : [])] },
     { n: 4, title: "What it is measured against", blocks: [{ kind: "facts", rows: yard }, ...(e.conceptContext ? background(e.conceptContext) : [])] },
@@ -151,8 +151,9 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
   ];
 }
 
-/** Where each move leads, before it is made. */
-export function leadsTo(def: GateDefinition, kind: string, next: string | null): string {
+/** Where each move leads, before it is made. `whole`: at the Roadmap gate that the factory opened itself, about the roadmap and no single feature. */
+export function leadsTo(def: GateDefinition, kind: string, next: string | null, whole = false): string {
+  if (whole) return kind === "approve" ? "The roadmap is right as it stands. No feature begins by that: each one gets its own Roadmap gate." : "It is written down with your note, and nothing else happens. The features are changed on the Roadmap page.";
   const leads = def.rules?.[kind as keyof typeof def.rules]?.leads;
   if (kind === "approve") return def.key === "9-pr" ? "The feature is merged." : def.key === "gate0" ? "The feature begins." : next ? `The work goes on to ${next}.` : "The work goes on.";
   switch (leads) {

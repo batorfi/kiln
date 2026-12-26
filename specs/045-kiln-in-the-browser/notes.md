@@ -190,3 +190,57 @@ Looked at and in order:
 **What stays**: a moment lies between the last look and the sending, and a file that is changed in exactly that moment on disk goes out as it is then. No real team server was used, only repositories on this machine. A review by a second person and a trial with a screen reader are still missing.
 
 **Checks**: the whole suite ran on a copy with all repairs and shows the failures known from before, and one more: the old test of `kiln gate brief` deleted its folder while its factory still wrote there, and then hung. Its order is corrected and it passes; the suite was not run again for that. A test of the Feed failed now and then, on `main` too, because its front door did not know its workshop. That is repaired as well. All tests with the local model pass. `npm run check` shows its one known failure. The new pages pass the check for accessibility in Chrome, light and dark, on a wide window and at 390 points.
+
+## Part 6
+
+**Built**: Setup, Foundations, Code and Explore (T056 to T066). Every address of KILN now has its page, and every command its place or a stated reason why it has none. "Not yet" is gone from both lists (T068).
+
+**Setup, as built**: the steps are the same functions for the terminal and the browser, and both write the same `setup.yaml`. Some things differ from the plan:
+
+- `kiln init` opens the workshop with its front door and shows the page Setup. The old small server for setup is removed.
+- As soon as there is a factory, `kiln init` runs its owner as a child. When `kiln init` ends or is killed, the owner ends too.
+- The browser downloads no model by itself. A person sees name, source and size first. The terminal's walk still downloads what it recommends, as before.
+- What a person chooses is tried, and no other model is taken in its place.
+- The texts for the knowledge base are read by the running factory, not by a second process.
+- The first roadmap, the constitution and the concepts are made on their own pages. Setup shows what is left.
+
+**What stays in the terminal**: a feature is begun with `kiln feature admit`, as the clarification of the specification says. A second factory needs a settings folder of its own, and so `kiln init --config-dir <folder>`.
+
+**SC-007**: two pages ask for a path, because only the person knows it: the folder of the repository, on Setup and on Explore. No page asks for a key or an id.
+
+**Security review of part 6 (T067)**, by the one who built it. Found and repaired:
+
+1. A link inside a repository could lead to any file of this machine, and its text would have been offered to a model as a document of the product. Such links are left out, in the terminal too.
+2. A copy of a repository that was cut off by a kill was taken for a whole one the next time. It is made beside its place now and moved there when it is whole.
+3. A password in an address with `ssh://` was accepted and kept in a file. It is refused, like one with `https://`.
+4. An answer of a provider that repeats the key would have been shown. The key is taken out of it.
+5. An empty answer to "how many days does the provider keep it" counted as "it keeps nothing". It has to be answered now.
+6. The workshop's settings could be written a second time after they were done, and people's roles would have been lost. That is refused.
+
+Looked at and in order: nothing is written before the first step is confirmed; the secret of the address is not printed a second time; no page has a field for a key; the programs that are started get no word of a request as a command; an address of a repository cannot name a program.
+
+**Tests that wrote where they should not**: a test of the team had been adding lines to the real `kiln.host` of this repository, and the old test of `kiln init` would have begun to. Both have a folder of their own now. The lines that are there stay.
+
+**Late answers**: on Roadmap and Team space an answer that came late could draw over the page that was open by then. A slow run of the whole suite showed it. Only the page that asked takes the answer now.
+
+## The whole (T068 to T070)
+
+**The live trial**: the real `kiln init`, an empty home, an invented project of a village library and `gemma4:12b` on this machine. KILN was killed once in every step after the first. Then every page was opened at 1280 and 390 pixels, light and dark, and every control was reached with the Tab key. A second trial went on in the same home: a kept address after a restart, a gate decided in two windows, the account after a kill, and a repository explored, tested and asked. The repository of the person was the same afterwards.
+
+What only the live trial found, all repaired:
+
+1. Setup gave the texts for the knowledge base to the factory in a form that the factory refuses. The stand-in of the test had taken them. The test uses the real routes now.
+2. The Bench did not open where KILN has a folder of its own outside a repository. Any folder with a `kiln.config` was taken for a repository that others can read. KILN's own notebook may be there now when no repository is around it. A folder that a person chooses is checked as before.
+3. The Roadmap gate of the factory itself said "round 82", which was the number of its task, and asked "May library begin?". It is at round 1 and asks "Is the roadmap of library right?". Old records are read right too.
+4. The first rule of the drafted constitution was the title of the README. It is the first paragraph that says something. A README that is a link to a file elsewhere on the machine is not read.
+5. The planner was told to read a file that a new factory does not have. The small model then thought aloud, and KILN did not find the answer behind it, though it was right. The file is named only where it is, and what follows the end of the thoughts is taken as the answer.
+6. A gate that was opened while its factory still started said "this page goes on by itself", and did not.
+7. *Coming back* said "Nothing waits for you" while a factory was not up yet. Both lists name the factories they did not hear, and *Coming back* is read again when one comes.
+8. The same gate of the factory itself said that a feature begins with an approval, and that KILN draws the proposal again after any other move. Neither happens: the move is written down, and that is all. The page says so now, and it leaves out the settings that belong to a single feature.
+9. A question in Explore that came while the tests still ran was refused with words about "the command that has this space open". It says now that something else works there, and that the question was not asked. Asked after the tests, it was answered in half a minute, with the line in the README.
+
+**Quickstart**: 2, 3, 4, 8, 9 and 10 were done in the live KILN, except these parts: a gate was approved there but not rejected to an earlier one, no trace was followed, and on most pages nothing was changed. 1, 5, 6 and 7 (two factories side by side, comparing roadmaps, raising a budget, two workshops with a team) are covered by the tests in a browser with a played model.
+
+**Seen and left as it is**: the scan counts the files that Spec Kit put into the repository. In a new factory *Code* therefore says that five files hold something that looks like a secret, and names Markdown first among the languages. They are checksums. This belongs to the scan.
+
+**Checks**: the whole suite ran on a copy of the last state, 2,900 tests. It shows the failures known from before, and one more: the test that starts a real owner with a real local model failed beside all the others, as it did in earlier runs, and passes alone. All tests with the local model pass. `npm run check` shows its one known failure. The real `kiln.host` was not touched.

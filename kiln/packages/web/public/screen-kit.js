@@ -150,9 +150,9 @@ window.kilnScreen = function (own) {
   function twice(b, out, words, send, done, failed) {
     function draw(x, again) {
       var s = x.seen, m = s.model, yes = button(words, "primary", function (e) { run(e.currentTarget, function () { return send({ confirmed: x.digest }); }, function (r) { out.replaceChildren(); return done(r); }, refused); });
-      out.replaceChildren(h("div", { cls: "standing", role: "group", "aria-label": s.title, tabindex: "-1" }, h("p", {}, h("strong", {}, s.title)), again ? h("p", {}, "It has changed since you looked. Nothing was done.") : null, (s.changes || []).map(function (c) { return h("p", { cls: "as-written" }, c.what + ": " + c.before + " → ", h("strong", {}, c.after)); }), s.says.map(function (t) { return h("p", { cls: "as-written" }, t); }), leaves(s),
+      out.replaceChildren(h("div", { cls: "standing", role: "group", "aria-label": s.title, tabindex: "-1" }, h("p", {}, h("strong", {}, s.title)), again ? h("p", {}, "It has changed since you looked. Nothing was done.") : null, (s.changes || []).map(function (c) { return h("p", { cls: "as-written" }, c.what + ": " + c.before + " → ", h("strong", {}, c.after)); }), s.commands ? h("pre", { cls: "command", tabindex: "0", "aria-label": "Commands" }, s.commands.join("\n")) : null, s.says.map(function (t) { return h("p", { cls: "as-written" }, t); }), leaves(s),
         m ? h("p", {}, m.model + " runs " + m.place + ". It costs: " + m.price + "." + (m.left ? " What it reads leaves this machine." : " Nothing leaves this machine.")) : null, h("div", { cls: "row row--gap" }, yes, button("Not now", "quiet", function () { out.replaceChildren(); if (b.isConnected) b.focus(); }))));
-      out.firstChild.focus(); out.firstChild.scrollIntoView({ block: "nearest" });
+      say(""); out.firstChild.focus(); out.firstChild.scrollIntoView({ block: "nearest" });
     }
     function refused(e) { if (e.status === 409 && e.body && e.body.seen) { draw(e.body, true); return true; } return failed ? failed(e) : false; }
     return run(b, function () { return send({}); }, function (r) { if (r && r.seen && r.digest) { draw(r); return; } return done(r); }, refused);

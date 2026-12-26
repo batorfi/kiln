@@ -13,7 +13,7 @@
 // `init-commands.ts` generates/reads the key itself and hands this module the already-computed pointer,
 // never a raw private key path this module would need `team` to produce.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { openAdminWriter } from "#durable/admin.ts";
@@ -28,6 +28,7 @@ import { ensureBenchRoles } from "./knowledge.ts";
 import { createFactoryWorktree } from "#workshop/worktree.ts";
 import { registerFactory } from "#workshop/registry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
+import type { CommandApi, CommandOutcome } from "#durable/types.ts";
 import type { CheckedModel } from "./models.ts";
 
 const run = promisify(execFile);
@@ -110,10 +111,12 @@ export function createKilnHome(opts: {
   ownerKey: { keyId: string; publicKey: string; privateKeyPath: string };
   heldSteps: SetupStepChoice[];
   actor: string;
+  /** r61: there are settings of a workshop here already, with its people in them. They stay as they are. */
+  keepSettings?: boolean;
 }): KilnHome {
   const layout = layoutFor(opts.configDir);
   for (const dir of [layout.configDir, layout.factoriesDir, layout.workshopDir, layout.notebookDir, layout.archiveDir]) mkdirSync(dir, { recursive: true });
-  writeWorkshopConfig(layout.configDir, { name: opts.name, owner: opts.owner, roles: ["operator", "decider", "curator"], keyId: opts.ownerKey.keyId, publicKey: opts.ownerKey.publicKey, privateKeyPath: opts.ownerKey.privateKeyPath });
+  if (!opts.keepSettings) writeWorkshopConfig(layout.configDir, { name: opts.name, owner: opts.owner, roles: ["operator", "decider", "curator"], keyId: opts.ownerKey.keyId, publicKey: opts.ownerKey.publicKey, privateKeyPath: opts.ownerKey.privateKeyPath });
   flushSetupSteps(layout.workshopDir, opts.heldSteps, opts.actor);
   return { ...layout, diskBudgetGB: opts.diskBudgetGB, backupsEnabled: opts.backupsEnabled ?? false, backupLocation: opts.backupLocation, retentionDefaults: { record: "permanent", telemetryDays: 90, archivedTranscripts: "until removed" } };
 }
@@ -129,7 +132,7 @@ export interface RepoSource {
  * this point (the worktree) is the SAME `#workshop/worktree.ts` every other factory already uses, never a
  * second worktree mechanism. A `local-clone` is used exactly as given — never checked out, never written to
  * (worktree add from it is a read of its refs, not a write to its own working tree). */
-async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factoryId: string): Promise<string> {
+async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factoryId: string, unattended = false): Promise<string> {
   if (source.kind === "local-clone") {
     if (!existsSync(source.pathOrUrl)) throw new RepoSourceError(`local-clone "${source.pathOrUrl}" does not exist`);
     return source.pathOrUrl;
@@ -142,8 +145,11 @@ async function resolveRepoRoot(source: RepoSource, factoriesDir: string, factory
   // `createFactoryWorktree`'s own idempotency fix just applied one step later in this same chain.
   if (existsSync(join(localPath, ".git"))) return localPath;
   try {
-    if (source.kind === "remote-clone") await run("git", ["clone", source.pathOrUrl, localPath]);
-    else await run("git", ["init", localPath]); // new-empty
+    if (source.kind === "remote-clone") { // r61: beside its place first, so that a copy that was cut off is never taken for a whole one
+      const part = `${localPath}.part`; rmSync(part, { recursive: true, force: true });
+      await run("git", ["clone", "--", source.pathOrUrl, part], unattended ? { timeout: 30 * 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -oBatchMode=yes" } } : {});
+      renameSync(part, localPath);
+    } else await run("git", ["init", localPath]); // new-empty
   } catch (e) {
     throw new RepoSourceError(`preparing the "${source.kind}" repository failed: ${(e as Error).message}`);
   }
@@ -181,6 +187,8 @@ export async function createFirstFactory(opts: {
   webChoice?: "off" | "search";
   /** The person asked for a model beyond this machine and said that this factory may use it: written as its own settings, or the check refuses the judge that setup has just bound. */
   cloudModels?: boolean;
+  /** r61: nobody sits at a terminal, so git must not ask there for a password. */
+  unattended?: boolean;
   now?: () => number;
 }): Promise<FirstFactory> {
   const now = opts.now ?? Date.now;
@@ -190,7 +198,7 @@ export async function createFirstFactory(opts: {
   const wikiPath = join(opts.home.factoriesDir, factoryId, "wiki");
   const store = new WorkshopStore(opts.home.workshopDir);
   try {
-    const repoRoot = await resolveRepoRoot(opts.repoSource, opts.home.factoriesDir, factoryId);
+    const repoRoot = await resolveRepoRoot(opts.repoSource, opts.home.factoriesDir, factoryId, opts.unattended);
     await createFactoryWorktree(repoRoot, opts.home.workshopDir, store, factoryId, worktreePath, now);
     registerFactory(opts.home.workshopDir, store, factoryId, storePath, opts.name, now);
   } finally {
@@ -251,47 +259,44 @@ export async function commitSpecKitOutcome(storePath: string, outcome: "adopted"
   }
 }
 
+/** Whoever has the store open writes the entry: a running owner hands in its own commands (r61), and setup and the terminal name the store. */
+export type Writes = string | CommandApi["run"];
+async function written(where: Writes, go: (commit: CommandApi["run"]) => Promise<CommandOutcome<{ version: string }>>): Promise<CommandOutcome<{ version: string }>> {
+  if (typeof where !== "string") return go(where);
+  const writer = await openAdminWriter(where);
+  try {
+    return await go(writer.run as CommandApi["run"]);
+  } finally {
+    await writer.close();
+  }
+}
+
 /** US5 (FR-080/081): `charter.approved`/`design-system.approved` — the two already-registered `experience.ts`
  * catalog entries this row finally wires for real (research.md R6). Shape is `{version, digest, by}`, not
  * `{by, origin, version}` like `constitution.approved` — `experience.ts`'s own catalog entry was already
  * locked before this row (an earlier row's own placeholder), so `origin` stays out of the committed event;
  * `digest` is computed over the file's own real content, never inlined, same convention as every other
  * digest-not-inlined event in this catalog. */
-export async function commitCharterApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`charter-approved:${record.version}`, "charter.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "charter.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitCharterApproved(where: Writes, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`charter-approved:${record.version}`, "charter.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "charter.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+    return { version: record.version };
+  }));
 }
 
-export async function commitDesignSystemApproved(storePath: string, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`design-system-approved:${record.version}`, "design-system.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "design-system.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitDesignSystemApproved(where: Writes, record: { by: string; version: string; content: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`design-system-approved:${record.version}`, "design-system.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "design-system.approved", subject: "factory", at: now(), actor: record.by, data: { version: record.version, digest: digestOf(record.content), by: record.by } });
+    return { version: record.version };
+  }));
 }
 
 /** FR-047, SETUP-11: `constitution.approved` — committed once the engineer has edited and approved it
  * (`artifacts.ts`'s `settleConstitution` never commits this itself; `server` cannot assume every caller of
  * that function also holds a factory store, so the commit stays here beside every other opening fact). */
-export async function commitConstitutionApproved(storePath: string, record: { by: string; origin: "adopted" | "drafted"; version: string }, now: () => number = Date.now): Promise<void> {
-  const writer = await openAdminWriter(storePath);
-  try {
-    await writer.run(`constitution-approved:${record.version}`, "constitution.approve", { version: record.version }, async (tx) => {
-      await appendEvent(tx, { type: "constitution.approved", subject: "factory", at: now(), actor: record.by, data: { by: record.by, origin: record.origin, version: record.version } });
-      return { version: record.version };
-    });
-  } finally {
-    await writer.close();
-  }
+export async function commitConstitutionApproved(where: Writes, record: { by: string; origin: "adopted" | "drafted"; version: string }, now: () => number = Date.now): Promise<CommandOutcome<{ version: string }>> {
+  return written(where, (commit) => commit(`constitution-approved:${record.version}`, "constitution.approve", { version: record.version }, async (tx) => {
+    await appendEvent(tx, { type: "constitution.approved", subject: "factory", at: now(), actor: record.by, data: { by: record.by, origin: record.origin, version: record.version } });
+    return { version: record.version };
+  }));
 }

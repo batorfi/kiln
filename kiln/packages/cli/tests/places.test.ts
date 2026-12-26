@@ -10,7 +10,7 @@ import { PLACES, type Place } from "../src/places.ts";
 const at = (p: string): string => fileURLToPath(new URL(p, import.meta.url)), read = (p: string): string => readFileSync(at(p), "utf8"), src = readdirSync(at("../src/")).filter((f) => /(?:-commands|-usage)\.ts$|^main\.ts$/.test(f));
 const names = Object.keys(PLACES), pageOf = (p: string) => (p.startsWith("/f/x/") ? FACTORY_PAGES[p.slice(5)] : WORKSHOP_PAGES[p]);
 /** Answered by the front door itself, also for a factory that does not run. */
-const DOOR = new Set(["/frame", "/needs", "/record/feature", "/record/entries", "/record/whole", "/health", "/health/bundle", "/health/act", "/policy", "/policy/act", "/factories", "/factories/act", "/team/act", "/people", "/people/act"]);
+const DOOR = new Set(["/setup", "/setup/act", "/frame", "/needs", "/record/feature", "/record/entries", "/record/whole", "/health", "/health/bundle", "/health/act", "/policy", "/policy/act", "/factories", "/factories/act", "/team/act", "/people", "/people/act", "/explore", "/explore/act", "/explore/space", "/explore/map", "/explore/enters", "/explore/hot", "/explore/questions"]);
 const real = Object.entries(PLACES).filter((e): e is [string, Extract<Place, { at: string }>] => "at" in e[1]);
 
 test("every command that the program knows is on the list", () => {
@@ -33,7 +33,7 @@ test("every command that a usage text names is on the list, with its second word
   assert.ok(seen > 120, String(seen)); assert.deepEqual([...missing], []);
 });
 test("every place is a page that is built, whose script asks for that path and does that act, and the front door lets it through", () => {
-  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service", "roadmap-service", "health-service", "policy-service", "factory-service", "team-service", "roster-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
+  const code = (file: string): string => { const html = read(`../../web/public/${file}`); return [...html.matchAll(/<script src="\/([a-z0-9-]+\.js)"/g)].map((m) => read(`../../web/public/${m[1]}`)).join("\n"); }, routes = ["bench-routes", "feed-routes", "knowledge-routes", "concept-routes", "feed-commands", "gate-service", "roadmap-service", "health-service", "policy-service", "factory-service", "team-service", "roster-service", "explore-service", "scan-service", "foundation-service", "setup-service"].map((n) => read(`../src/${n}.ts`)).join("\n"), bad: string[] = [];
   for (const [name, p] of real) {
     const page = pageOf(p.at); if (!page?.file) { bad.push(`${name}: ${p.at} is not built`); continue; }
     const js = code(page.file); if (!js.includes(`"${p.asks}`)) bad.push(`${name}: ${page.file} does not ask for ${p.asks}`);
@@ -43,8 +43,7 @@ test("every place is a page that is built, whose script asks for that path and d
   }
   assert.deepEqual(bad, []);
 });
-test("what is not there yet has a part, and that part has a page that says so", () => {
-  const parts = new Set(Object.values(PLACES).flatMap((p) => ("part" in p ? [p.part] : []))); assert.deepEqual([...parts].sort(), [6]);
-  const waiting = new Set([...Object.values(WORKSHOP_PAGES), ...Object.values(FACTORY_PAGES)].flatMap((p) => (p.file ? [] : [p.part]))); assert.deepEqual([...waiting].sort(), [6]);
+test("every page that has an address is built, and only three kinds of command have no place", () => {
+  assert.deepEqual([...Object.entries(WORKSHOP_PAGES), ...Object.entries(FACTORY_PAGES)].filter(([, p]) => !p.file).map(([at]) => at), []);
   assert.deepEqual([...new Set(Object.values(PLACES).flatMap((p) => ("none" in p ? [p.none] : [])))].sort(), ["for scripts", "repairs the record", "starts KILN"]);
 });

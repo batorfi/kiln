@@ -291,7 +291,7 @@ test("kiln init --step models refuses by name when no installed model passes the
 
 test("kiln init (browser mode) prints a one-time URL, then ready, and stops cleanly on SIGTERM", async () => {
   const w = world();
-  const proc = spawn(process.execPath, [MAIN, "init", "--config-dir", w.dir], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: w.home } });
+  const proc = spawn(process.execPath, [MAIN, "init", "--config-dir", w.dir, "--host-dir", join(w.home, "kiln.host")], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: w.home } });
   let out = "";
   proc.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
   try {
@@ -304,7 +304,7 @@ test("kiln init (browser mode) prints a one-time URL, then ready, and stops clea
         }
       });
     });
-    assert.match(out, /open http:\/\/127\.0\.0\.1:\d+\/\?secret=[0-9a-f]+ in your browser/);
+    assert.match(out, /open http:\/\/127\.0\.0\.1:\d+\/setup\?secret=[0-9a-f]+ in your browser/);
     const exited = new Promise<number | null>((resolve) => proc.once("exit", (code) => resolve(code)));
     proc.kill("SIGTERM");
     assert.equal(await exited, 0);

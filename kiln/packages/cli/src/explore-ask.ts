@@ -2,12 +2,13 @@
 // space open.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { BenchStore } from "#bench/store.ts";
 import { ask, confirmed, NoTrace, openPrivate, questionNamed, questionsOf, scannedMaterial, trace, type Answer, type Mine } from "#explore/ask.ts";
 import type { Cited, Claim } from "#explore/claims.ts";
 import { ExploreError } from "#explore/clone.ts";
 import { placeOf, type Corrected, type Kept } from "#explore/keep.ts";
 import { withSpace } from "#explore/serve.ts";
-import { findSpace, listSpaces, type Space } from "#explore/space.ts";
+import { findSpace, listSpaces, type Home, type Space } from "#explore/space.ts";
 import { drawn, entriesOf, treeOf } from "#explore/trace.ts";
 import { short, spaceAnd, Usage, type Desk } from "./explore-commands.ts";
 import { budgetOf, inUse, modelFor } from "./explore-model.ts";
@@ -97,9 +98,9 @@ export async function questions(d: Desk, name: string | undefined): Promise<numb
 }
 
 /** How many questions this person has about a space. Another person's are not counted, and not mentioned. */
-export function askedAbout(d: Desk, s: Space): number {
-  if (!existsSync(join(d.hostDir, "bench", "bench.db"))) return 0;
-  try { const store = openPrivate(d.hostDir, d.by); try { return questionsOf(store, s).length; } finally { store.close(); } } catch { return 0; }
+export function askedAbout(hostDir: string, by: string, s: Space): number {
+  if (!existsSync(join(hostDir, "bench", "bench.db"))) return 0;
+  try { const store = openPrivate(hostDir, by); try { return questionsOf(store, s).length; } finally { store.close(); } } catch { return 0; }
 }
 
 /** The space that a question was asked about. */
@@ -133,17 +134,22 @@ export async function correctIt(d: Desk, words: string[]): Promise<number> {
   return 0;
 }
 
+/** Deletes questions with their answers. One that is being answered is stopped first. */
+export async function letGo(home: Home, by: string, store: BenchStore, which: { sessionId: string; state: string; space?: string }[]): Promise<void> {
+  const spaces = await listSpaces(home);
+  for (const q of which) {
+    const s = spaces.find((x) => x.id === q.space);
+    if (["waiting", "running"].includes(q.state)) { if (s) await withSpace(home, s.name, { by }, (x) => x.run({ do: "stop", session: q.sessionId })).catch(() => {}); if (["waiting", "running"].includes(store.session(q.sessionId)?.state ?? "")) store.setState(q.sessionId, "cancelled"); }
+    store.forgetExplore(q.sessionId);
+  }
+}
 export async function forget(d: Desk, question: string | undefined): Promise<number> {
   const all = d.a.has("all");
   if ((question === undefined) === !all) throw new Usage(all ? "name one question, or --all, not both" : "name the question to delete, or --all");
   const store = openPrivate(d.hostDir, d.by);
   try {
-    const spaces = await listSpaces(d.home), which = all ? store.sessions({ kind: "explore" }).map((s) => ({ sessionId: s.id, state: s.state as string, space: store.exploreQuestion(s.id)?.space, keptAs: store.exploreQuestion(s.id)?.keptAs ?? null })) : [questionNamed(store, question!)];
-    for (const q of which) {
-      const s = spaces.find((x) => x.id === q.space);
-      if (["waiting", "running"].includes(q.state)) { if (s) await withSpace(d.home, s.name, { by: d.by }, (x) => x.run({ do: "stop", session: q.sessionId })).catch(() => {}); if (["waiting", "running"].includes(store.session(q.sessionId)?.state ?? "")) store.setState(q.sessionId, "cancelled"); }
-      store.forgetExplore(q.sessionId);
-    }
+    const which = all ? store.sessions({ kind: "explore" }).map((s) => ({ sessionId: s.id, state: s.state as string, space: store.exploreQuestion(s.id)?.space, keptAs: store.exploreQuestion(s.id)?.keptAs ?? null })) : [questionNamed(store, question!)];
+    await letGo(d.home, d.by, store, which);
     const kept = which.filter((q) => q.keptAs).length;
     d.say(which.length === 0 ? "There was nothing to delete." : `Deleted: ${which.length === 1 ? "the question, its answer and what was read for it" : `${which.length} questions, their answers and what was read for them`}.${kept ? ` ${kept === 1 ? "The page that was kept stays" : `The ${kept} pages that were kept stay`}.` : ""}`, { deleted: which.length, pagesLeft: kept });
     return 0;

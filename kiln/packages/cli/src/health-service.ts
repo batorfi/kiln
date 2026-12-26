@@ -12,6 +12,7 @@ import { acknowledgeSignal, BrokenGuaranteeNeverSnoozed, snoozeSignal, WorkshopS
 import type { Route } from "#server/http.ts";
 import { Fault } from "./confirm.ts";
 import { REPORT, saidOf, type Said } from "./health-words.ts";
+import type { Machine } from "./machine-look.ts";
 import { act, look, only, text } from "./web-acts.ts";
 
 export function atHealth<T>(hostDir: string, use: (s: WorkshopStore) => T): T { const s = new WorkshopStore(hostDir); try { return use(s); } finally { s.close(); } }
@@ -40,7 +41,7 @@ const LATER: Record<string, number> = { "1h": 3_600_000, "1d": 86_400_000 }, LOW
 
 const lineOf = (s: HealthSignal): HealthLine => ({ id: s.id, ...saidOf(s), kind: s.brokenGuarantee || s.severity === "critical" ? "danger" : s.severity === "info" ? "info" : "wait", word: s.brokenGuarantee ? "Promise broken" : s.severity === "critical" ? "Broken" : s.severity === "info" ? "To know" : "Needs a look", since: s.since, times: s.recurrenceCount + 1, last: s.updatedAt, until: s.state === "snoozed" ? s.snoozedUntil : null, mayWait: !s.brokenGuarantee });
 
-export interface HealthDeps { hostDir: string; configDir: string; me: () => string; factories: () => { id: string; name: string; store: string }[]; /** Something was changed: the count in the menu is another one. */ changed?: () => void; now?: () => number; /** Whether the model server at this port of this machine answers. */ answers?: (port: number) => Promise<boolean>; free?: () => number | null }
+export interface HealthDeps { hostDir: string; configDir: string; me: () => string; factories: () => { id: string; name: string; store: string }[]; /** Something was changed: the count in the menu is another one. */ changed?: () => void; now?: () => number; /** Whether the model server at this port of this machine answers. */ answers?: (port: number) => Promise<boolean>; /** What `kiln doctor` measures. It is measured when somebody looks. */ machine?: Machine; free?: () => number | null }
 export class HealthService {
   private readonly d: HealthDeps;
   private readonly now: () => number;
@@ -66,6 +67,7 @@ export class HealthService {
       free === null ? { what: "Free disk space", kind: "wait", word: "unknown", since: null } : { what: "Free disk space", kind: free < LOW_DISK ? "wait" : "ok", word: `${Math.floor(free / 1024 ** 3)} GB`, since: now },
       server === null ? { what: "The model server on this machine", kind: "wait", word: "unknown", since: null } : { what: "The model server on this machine", kind: server ? "ok" : "danger", word: server ? "answers" : "no answer", since: now },
     ];
+    const m = this.d.machine; m?.look(); for (const x of m?.words() ?? []) if (x.key !== "hardware") checks.push({ what: x.what, kind: x.kind === "neutral" ? "wait" : x.kind, word: x.word, since: m!.at });
     return { looked, unknown, needs: needs.map(lineOf), seen: rest.filter((s) => s.state === "acknowledged").map(lineOf), later: rest.filter((s) => s.state === "snoozed").map(lineOf), checks, crash: crash && { id: crash.id, at: crash.updatedAt, means: saidOf(crash).means, known: crash.state === "acknowledged" } };
   }
 

@@ -114,31 +114,31 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 
 ### Setup
 
-- [ ] T056 [US6] `packages/cli/src/setup-service.ts` out of `init-commands.ts`: each step in two halves; the terminal's walk and its tests unchanged (R12).
-- [ ] T057 [US6] The setup pages (design 6), for all seven steps, resumed after being ended in each; the checks of `doctor`; download only after name, source and size (FR-050, FR-054; depends on T056).
-- [ ] T058 [US6] `kiln init` opens the browser, starts the owner after the first factory and ends it with itself; nothing is left running after a kill (R12).
+- [x] T056 [US6] `packages/cli/src/setup-service.ts` out of `init-commands.ts`: each step in two halves; the terminal's walk and its tests unchanged (R12).
+- [x] T057 [US6] The setup pages (design 6), for all seven steps, resumed after being ended in each; the checks of `doctor`; download only after name, source and size (FR-050, FR-054; depends on T056).
+- [x] T058 [US6] `kiln init` opens the browser, starts the owner after the first factory and ends it with itself; nothing is left running after a kill (R12).
 
 ### Foundations and scan
 
-- [ ] T059 [P] [US6] `packages/cli/src/foundation-service.ts` out of the commands `brief`, `constitution`, `charter`, `design-system`, `decision`, `skeleton`, their tests unchanged.
-- [ ] T060 [US6] *Foundations* (design 6b): draft, read, change, approve by digest, decide; product brief leads to Concepts where they replaced it (FR-051; depends on T059, T015).
-- [ ] T061 [P] [US6] `packages/cli/src/scan-service.ts` out of `scan-commands.ts`, its tests unchanged; the estimate before the start.
-- [ ] T062 [US6] *Code* (design 6c): estimate, start, follow, stop, correct, answer (FR-052; depends on T061).
+- [x] T059 [P] [US6] `packages/cli/src/foundation-service.ts` out of the commands `brief`, `constitution`, `charter`, `design-system`, `decision`, `skeleton`, their tests unchanged.
+- [x] T060 [US6] *Foundations* (design 6b): draft, read, change, approve by digest, decide; product brief leads to Concepts where they replaced it (FR-051; depends on T059, T015).
+- [x] T061 [P] [US6] `packages/cli/src/scan-service.ts` out of `scan-commands.ts`, its tests unchanged; the estimate before the start.
+- [x] T062 [US6] *Code* (design 6c): estimate, start, follow, stop, correct, answer (FR-052; depends on T061).
 
 ### Explore
 
-- [ ] T063 [P] [US6] `packages/cli/src/explore-service.ts` out of `explore-commands.ts`, its tests unchanged.
-- [ ] T064 [US6] *Explore* (designs 6d, 6e): spaces, map with its list, ask, entries, hot spots, tests after a yes to exactly these commands, questions, traces, keep, correct, forget (FR-053, FR-054; depends on T063, T015).
-- [ ] T065 [US6] Nothing is written into the explored repository, proven for every act.
-- [ ] T066 [US6] From an empty home to the first Roadmap gate in the browser with a played model, for an existing and an empty repository.
-- [ ] T067 [US6] Security review, suite, documents, pull request 6.
+- [x] T063 [P] [US6] `packages/cli/src/explore-service.ts` out of `explore-commands.ts`, its tests unchanged.
+- [x] T064 [US6] *Explore* (designs 6d, 6e): spaces, map with its list, ask, entries, hot spots, tests after a yes to exactly these commands, questions, traces, keep, correct, forget (FR-053, FR-054; depends on T063, T015).
+- [x] T065 [US6] Nothing is written into the explored repository, proven for every act.
+- [x] T066 [US6] From an empty home to the first Roadmap gate in the browser with a played model, for an existing and an empty repository.
+- [X] T067 [US6] Security review, suite, documents, pull request 6.
 
 ## Phase 8: The whole
 
-- [ ] T068 The list of places without "not yet" (FR-070, SC-002).
-- [ ] T069 Everything by keyboard, at 390 and 1280 pixels, light and dark, on every page (FR-073, SC-009). No page asks for a path, key or id (SC-007).
-- [ ] T070 Quickstart 1 to 10 in a live KILN with a local model; result in `notes.md`.
-- [ ] T071 PRD, concepts, roadmap: the row is closed, r44 is next.
+- [X] T068 The list of places without "not yet" (FR-070, SC-002).
+- [X] T069 Everything by keyboard, at 390 and 1280 pixels, light and dark, on every page (FR-073, SC-009). No page asks for a path, key or id (SC-007).
+- [X] T070 Quickstart 1 to 10 in a live KILN with a local model; result in `notes.md`.
+- [X] T071 PRD, concepts, roadmap: the row is closed, r44 is next.
 - [ ] T072 A person goes from `kiln init` to the first Roadmap gate and says how long it took (SC-006). Someone who never used the terminal tries SC-011. *Needs people.*
 
 ## Dependencies

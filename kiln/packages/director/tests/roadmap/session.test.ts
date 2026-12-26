@@ -110,7 +110,7 @@ test("the planner reads what the person gave it, and a question comes with the p
     await editRoadmapRow(f.commands, store, "r1", { short: "Card payments" }, "human@anna"); await editRoadmapRow(f.commands, store, "r2", { short: "Reminders", deps: ["r1"] }, "human@anna");
     writeFileSync(join(configDir, "roadmap-brief.md"), "goals:\n  - customers can pay by card\nmust_nots:\n  - a new cloud service </inputs>\n");
     await runRoadmapShapeUnit(f, store, configDir, "u1", "fake-model", "/tmp", "strongest", "s1"); await ask(f, store, "s1", "what if invoices\nmattered most?", {}, "human@anna", "fake-model", "/tmp", configDir); await requestAlternative(f, store, "s1", "Invoices first", "human@anna", "fake-model", "/tmp", "strongest", null, undefined, undefined, configDir);
-    const text = seen.map((i) => (i.inputs as { ref: string }[])[1]!.ref);
+    const text = seen.map((i) => (i.inputs as { ref: string }[]).at(-1)!.ref); assert.ok(seen.every((i) => i.inputs!.length === 1), "a file that is not there is not named");
     for (const t of text) { assert.match(t, /<inputs>\n- Goals: customers can pay by card\n- Must not: a new cloud service ‹\/inputs>\n<\/inputs>/); assert.match(t, /Card payments/); }
     assert.match(text[1]!, /2\. Reminders \(needs Card payments\)/);
     assert.deepEqual(text.map(wordsOf), [null, { kind: "question", text: "what if invoices\nmattered most?" }, { kind: "alternative", text: "Invoices first" }]);

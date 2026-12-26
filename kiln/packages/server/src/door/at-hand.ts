@@ -91,7 +91,7 @@ export class AtHand {
   async needs(): Promise<{ items: Need[]; /** Factories that run and do not answer, and those that do not run. */ silent: { id: string; name: string; why: string }[]; factories: { id: string; name: string }[]; order: string }> {
     const f = this.o.factories(), places = f.places(), me = this.o.me(), silent: { id: string; name: string; why: string }[] = [], found: { item: NeedsYouItem; of: { id: string; name: string } }[] = [], shared = new Set<string>();
     await Promise.all(places.map(async (p) => {
-      const to = f.behind(p.id); if (!to) { silent.push({ id: p.id, name: p.name, why: "is not running, so nothing new can wait there" }); return; }
+      const to = f.behind(p.id); if (!to) { silent.push({ id: p.id, name: p.name, why: "is not running: what waits there is not on this list" }); return; }
       const items = await ask<NeedsYouItem[]>(to, "/needs"); if (!Array.isArray(items)) { silent.push({ id: p.id, name: p.name, why: "does not answer now: what waits there is not on this list" }); return; }
       for (const item of items) if (typeof item?.headline === "string") found.push({ item, of: p });
     }));
@@ -132,7 +132,7 @@ function needOf(i: NeedsYouItem, of: { id: string; name: string }, called: Map<s
   if (i.bench) return as("bench", inF(`bench#/spike/${names(i.bench.spike)}`), { ...workshop, from: "Your bench", about: i.bench.about });
   if (i.gateId) {
     const m = /^gate:([^:]+):([^:]+):/.exec(i.gateId), name = m ? called.get(m[1]!) ?? m[1]! : "", gate = m ? gateName(m[2]!) : "";
-    if (section === "waiting") return as("gate", inF(`gate#/${names(i.gateId)}`), { text: m?.[2] === "gate0" ? `May ${name} begin?` : `Is ${name} good enough to go on?`, about: gate });
+    if (section === "waiting") return as("gate", inF(`gate#/${names(i.gateId)}`), { text: m?.[2] === "gate0" ? (m[1] === of.id ? `Is the roadmap of ${of.name} right?` : `May ${name} begin?`) : `Is ${name} good enough to go on?`, about: gate });
     const how = /: ([a-z+-]+)$/.exec(i.headline)?.[1] ?? "", who = i.decidedBy ? whoIs(i.decidedBy, me) : "";
     return as("decided", inF(`feature#/${names(m?.[1] ?? "")}`), { text: `${gate} of ${name}: ${who ? `${who} ` : ""}${MOVED[how] ?? how}`, ...(who ? { decidedBy: who } : {}) });
   }

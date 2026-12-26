@@ -90,7 +90,7 @@ export async function featureRecord(o: { store: string; feature: string; /** The
     for await (const e of readRun(src, o.feature)) {
       foldLine(lines, e); seq = e.seq; const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
       switch (e.type) {
-        case "gate.opened": gates.push({ gateId: e.subject, gateKey: String(d.gateKey), name: say(String(d.gateKey)), round: Number(e.subject.split(":").at(-1)) || 1, state: "waits", opened: at(e), ended: null }); break;
+        case "gate.opened": gates.push({ gateId: e.subject, gateKey: String(d.gateKey), name: say(String(d.gateKey)), round: /^cmd:roadmap-gate:/.test(e.causation ?? "") ? 1 : Number(e.subject.split(":").at(-1)) || 1, state: "waits", opened: at(e), ended: null }); break;
         case "walk.returned": { // where a decision sent the work. A move of the whole feature has no gate of its own: it ended the one that was open
           const g = d.scope === "feature" ? gates.findLast((x) => x.state !== "does not apply" && x.state !== "left out") : gates.findLast((x) => x.gateKey === d.from && x.round === d.round); if (g) { g.target = say(String(d.target)); if (d.scope === "feature") moves.push({ gate: g, ref: d.noteRef }); } break; }
         case "gate.settled": if (mine) Object.assign(mine, { state: "decided", ended: at(e), move: MOVED[String(d.move)] ?? String(d.move), by: whoIs(String(d.decidedBy), o.me), ...(String(d.decidedBy).startsWith("delegation:") ? { delegated: true } : {}) }), moves.push({ gate: mine, ref: refString({ kind: "move", gateId: mine.gateId }) }); break;

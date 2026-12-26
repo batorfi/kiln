@@ -231,6 +231,9 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | WEB-6 | **The CLI is the terminal surface**: `kiln status`, `kiln needs` and `kiln gate` show the same projections as the browser, the gate brief as plain text, and make moves through the same move intake under the same rules — a move only where the full brief has been shown, bound to the state version it was made against. | Must |
 | WEB-7 | **The browser can do what the terminal can**: every `kiln` command has its place in the browser, with the same rules and results, or a stated reason why it has none (starting KILN, commands for scripts, repair of the record). In a real factory no screen shows sample data. *(Added 2026-12-25, r61.)* | Must |
 
+*WEB-3 is built in r61, except the screens for insights (r36) and hosts (r37). Without a place in the browser, on purpose: starting KILN,
+commands for scripts, and repair of the record (WEB-7).*
+
 ### 6.8 The gate brief
 
 *Concepts: [UX §8 the gate brief](../concepts/user-experience.md) · mockups [02](../concepts/mockups/02-gate-brief-code-review.png), [03](../concepts/mockups/03-roadmap-gate.png), [07](../concepts/mockups/07-specification-gate-delegation.png)–[10](../concepts/mockups/10-merge-gate.png)*

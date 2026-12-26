@@ -2,12 +2,12 @@
 export type Place =
   /** `at`: the page. `asks`: the path it uses, and `act`: the act there, where it has one. */
   | { at: string; asks: string; act?: string }
-  /** Not yet: it comes with this part of r61. */
-  | { part: 6 }
   | { none: "starts KILN" | "for scripts" | "repairs the record" };
 
 const bench = (act: string): Place => ({ at: "/f/x/bench", asks: "/bench/act", act }), shownAtBench = (asks: string): Place => ({ at: "/f/x/bench", asks });
 const feed = (act: string): Place => ({ at: "/feed", asks: "/feed/act", act }), concept = (act: string): Place => ({ at: "/f/x/concepts", asks: "/concepts/act", act }), seenInConcepts = (asks: string): Place => ({ at: "/f/x/concepts", asks });
+const explore = (act: string): Place => ({ at: "/explore", asks: "/explore/act", act }), seenInExplore = (asks: string): Place => ({ at: "/explore", asks });
+const founded = (act: string): Place => ({ at: "/f/x/foundations", asks: "/foundations/act", act });
 const team = (act: string): Place => ({ at: "/team", asks: "/team/act", act }), wiki = (act: string): Place => ({ at: "/f/x/knowledge", asks: "/knowledge/act", act }), each = (place: Place, ...names: string[]): Record<string, Place> => Object.fromEntries(names.map((n) => [n, place]));
 
 export const PLACES: Record<string, Place> = {
@@ -24,8 +24,11 @@ export const PLACES: Record<string, Place> = {
   "factory set-profile": { at: "/policy", asks: "/policy/act", act: "change" }, "check config": { at: "/policy", asks: "/policy/act", act: "use" }, "check model": { at: "/policy", asks: "/policy/act", act: "try" }, "concept setup": { at: "/policy", asks: "/policy/act", act: "concepts" },
   "team init": team("found"), "team join": team("join"), "team trust": team("trust"), "team subscribe": team("fetch"), "team publish": team("publish"), "team members": team("propose"), "team rules": team("propose"), "team roadmap": team("sign"), "team adopt": team("adopt"), "team claim": team("claim"), "team request": team("ask"), "team knowledge": team("publish-page"),
   "team hand-over": { at: "/f/x/gate", asks: "/gate/act", act: "to-colleague" }, "roster show": { at: "/people", asks: "/people" }, "roster grant": { at: "/people", asks: "/people/act", act: "give" }, "roster revoke": { at: "/people", asks: "/people/act", act: "take" },
-  ...each({ part: 6 }, "init", "doctor", "brief draft", "brief show", "brief approve", "constitution draft", "constitution approve", "charter draft", "charter approve", "design-system draft", "design-system approve", "decision propose", "decision list", "decision show", "decision decide", "decision approve-list", "skeleton init", "skeleton verify",
-    "scan start", "scan status", "scan report", "scan profile", "scan correct", "explore open", "explore list", "explore status", "explore remove", "explore scan", "explore map", "explore ask", "explore trace", "explore entries", "explore hotspots", "explore tests", "explore questions", "explore correct", "explore keep", "explore forget", "explore model"),
+  init: { at: "/setup", asks: "/setup/act", act: "factory" }, doctor: { at: "/setup", asks: "/setup/act", act: "measure" }, "brief draft": concept("write-up"), "brief show": seenInConcepts("/concepts/page"), "brief approve": concept("approve"),
+  ...each(founded("draft"), "constitution draft", "charter draft", "design-system draft", "decision propose"), ...each(founded("approve"), "constitution approve", "charter approve", "design-system approve"), "decision decide": founded("decide"), "decision approve-list": founded("choices"), ...each({ at: "/f/x/foundations", asks: "/foundations" }, "decision list", "decision show"), "skeleton init": founded("skeleton"), "skeleton verify": founded("check"),
+  "scan start": { at: "/f/x/code", asks: "/scan/act", act: "start" }, "scan correct": { at: "/f/x/code", asks: "/scan/act", act: "correct" }, ...each({ at: "/f/x/code", asks: "/scan" }, "scan status", "scan report", "scan profile"),
+  "explore open": explore("open"), "explore scan": explore("scan"), "explore ask": explore("ask"), "explore trace": explore("trace"), "explore tests": explore("tests"), "explore correct": explore("correct"), "explore keep": explore("keep"), "explore forget": explore("forget"), "explore model": explore("model"), "explore remove": explore("remove"),
+  "explore list": seenInExplore("/explore"), "explore status": seenInExplore("/explore/space"), "explore map": seenInExplore("/explore/map"), "explore entries": seenInExplore("/explore/enters"), "explore hotspots": seenInExplore("/explore/hot"), "explore questions": seenInExplore("/explore/questions"),
 
   "team share": bench("team share"), "team shared": shownAtBench("/bench/shared"), "team research": bench("team tell"),
   "note": bench("note add"), "note add": bench("note add"), "note list": shownAtBench("/bench"), "note show": shownAtBench("/bench/note"), "note clear": bench("note clear"), "note promote": bench("note promote"), "note suggestions": bench("note suggestions --accept"), "note ask": bench("note ask"), "note link": bench("note link"), "note settings": bench("note settings"),

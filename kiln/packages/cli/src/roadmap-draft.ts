@@ -41,26 +41,29 @@ export type FirstRoadmapResult = { refused: true; detail: string } | { refused: 
  * implicit step-ordering guarantee `runKnowledgeStep`/`runFirstFactoryStep` already rely on for their own
  * prerequisites, never re-checked a second way here, research.md R13). */
 export async function proposeAndAcceptFirstRoadmap(opts: { store: string; configDir: string; factoryId: string; workspace: string; model: string; by: string; input: FirstRoadmapInput; vault?: string }): Promise<FirstRoadmapResult> {
+  return withRealFactory(opts, (f) => firstRoadmapIn(f, opts));
+}
+/** r61 T059: the same in a factory that is open already, as the page *Foundations* asks for it. */
+export async function firstRoadmapIn(f: Factory, opts: Parameters<typeof proposeAndAcceptFirstRoadmap>[0]): Promise<FirstRoadmapResult> {
   const set = opts.vault ? await setForRoadmap(opts.store, opts.vault, opts.model, opts.configDir) : undefined;
   const facts = opts.input.fromOpenIssues ? await repositoryFacts(opts.workspace) : undefined;
-  return withRealFactory(opts, async (f) => {
-    const proposed = await proposeFirstRoadmap(f, f.commands, `first-roadmap:${opts.factoryId}:${Date.now()}`, opts.model, opts.workspace, opts.input, set, facts);
-    if (proposed.status === "refused") return { refused: true, detail: proposed.detail ?? proposed.reason };
-    const draft = proposed.result;
-    const accepted = await acceptFirstRoadmap(f.commands, opts.store, draft, opts.by);
-    if (accepted.status === "refused") return { refused: true, detail: accepted.detail ?? accepted.reason };
-    const { versionId, rowIds } = accepted.result;
-    return { refused: false, draft, versionId, rowIds };
-  });
+  const proposed = await proposeFirstRoadmap(f, f.commands, `first-roadmap:${opts.factoryId}:${Date.now()}`, opts.model, opts.workspace, opts.input, set, facts);
+  if (proposed.status === "refused") return { refused: true, detail: proposed.detail ?? proposed.reason };
+  const draft = proposed.result;
+  const accepted = await acceptFirstRoadmap(f.commands, opts.store, draft, opts.by);
+  if (accepted.status === "refused") return { refused: true, detail: accepted.detail ?? accepted.reason };
+  const { versionId, rowIds } = accepted.result;
+  return { refused: false, draft, versionId, rowIds };
 }
 
 /** FR-073: opens the first Roadmap gate — the first real decision this workshop ever makes — by scheduling
  * the SAME already-shipped `kiln.roadmap` task kind (`durable/src/tasks/roadmap.ts`) every later Roadmap gate
  * already opens through; no new gate-opening code exists here, or needs to (research.md R13). */
 export async function openFirstRoadmapGate(opts: { store: string; configDir: string; factoryId: string }): Promise<{ opened: boolean; detail?: string }> {
-  return withRealFactory(opts, async (f) => {
-    const created = await f.tasks.create(`first-roadmap-gate:${opts.factoryId}`, "kiln.roadmap", { factory: opts.factoryId }, { kind: "factory" });
-    if (created.status === "refused") return { opened: false, detail: created.detail ?? created.reason };
-    return { opened: true };
-  });
+  return withRealFactory(opts, (f) => openFirstGateIn(f, opts.factoryId));
+}
+export async function openFirstGateIn(f: Factory, factoryId: string): Promise<{ opened: boolean; detail?: string }> {
+  const created = await f.tasks.create(`first-roadmap-gate:${factoryId}`, "kiln.roadmap", { factory: factoryId }, { kind: "factory" });
+  if (created.status === "refused") return { opened: false, detail: created.detail ?? created.reason };
+  return { opened: true };
 }
