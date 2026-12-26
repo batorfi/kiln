@@ -160,3 +160,30 @@ What was found while building, and what differs from the plan. Newest part last.
 
 - `durable/tests/proof/real-worker-walk-kill.proof.test.ts` fails with gemma4:12b, on the commit before part E in the same way. Its sample config lets a worker only read and write files, and the model calls `list-files`, or a command line. With the agent files that KILN ships, the kill and the restart work, and then the model needs more than the 2 to 3 minutes that one reply may take.
 - `real-worker-walk.test.ts` and `conversation.test.ts` use a paid cloud model as soon as `OPENROUTER_API_KEY` is set. Take it out of the environment for a local run.
+
+## Part F: seeing, and new projects (T044 to T047), 2026-12-26
+
+- **The track** shows the way of a feature through its gates in ten states, each with a word and a sign. It moves only while a step of KILN runs. Without a connection, or with *reduce motion*, it stands still and the words stay. It is on Now, on Factories and at the gates.
+- **The tab Agents** says who writes and who judges at each gate, and with which model. A person reads what an agent is told, changes it, sees the difference first, and says yes. KILN raises the version. What an agent may use stands in the head of its file and is not changed there.
+- KILN names the agent files that are older than its own, compares them, and takes its newer one only on a yes. A project that began with an older KILN gets the agents it lacks in the same way.
+- **Setup** gives a new project every agent that KILN has, each with a model that is there. Files that are there stay.
+- Terminal: `kiln now` says the same as the page Now, in words.
+- **The whole walk** is `cli/tests/browser-alone.test.ts`: from the Roadmap gate to main by clicks and typed words alone, with the events that a real factory sends. The merged code passes its tests.
+
+### Different from the plan and the designs
+
+- The agent files stay in `kiln.config/agents` (R21) and not in a second folder of the server.
+- A project with fewer kinds of models than KILN gives an agent the next stronger one. An agent that reads private notes never gets a model elsewhere by that.
+- **Missing agents** can be added from the tab. No design shows this. Without it, a project from before r63 could not begin a feature.
+- `kiln now` also gives the command that reads the gate which waits.
+
+### Found by the whole walk
+
+- After the pull request was opened, the page looked again only after a minute, though GitHub's answer was there after a second. The button to merge came that late. It looks again at once now, until there is a first answer.
+- The stop right after main was brought in had no test. It has one: main is brought once, and no commit is lost.
+
+### Known limits of part F
+
+- No real model has gone the whole way yet: that is T048, and it costs money.
+- SC-008, whether somebody new sees after ten seconds whose turn it is, needs people.
+- A changed agent file is used by each factory with the same settings folder. The page names those factories, and there it waits until somebody says that it is used.

@@ -54,7 +54,7 @@ kiln/packages/
 ├── workshop/src/{copies,commit,publish}.ts            # NEW: copy and branch, commits, push and pull request
 ├── bench/src/spike/contained.ts                       # NEW: beside command.ts; explore uses it too
 ├── server/src/work-port.ts                            # NEW: brings workshop to durable
-├── server/src/setup/agents/                           # the agent files a new project gets
+├── server/src/setup/roles.ts                          # the agent files a new project gets; the files stay in kiln.config/agents (R21)
 ├── cli/src/{spec-kit,contained-port,feature-start}.ts # NEW: installed commands, containment, what is missing
 ├── cli/src/gate-service.ts, gate-commands.ts, feature-commands.ts   # documents, answers, merge
 └── web/public/{document,track}.js, gate.html, now.html, factories.html, policy.html
