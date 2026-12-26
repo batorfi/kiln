@@ -50,6 +50,8 @@ test("a real factory at work: what was shown at an entry is shown for it later, 
   assert.ok(seen.size > 8, String(seen.size)); let noted = 0;
   for (const [entry, was] of seen) { const m = (await momentOf(store, { entry }))!; assert.deepEqual(await featuresOf(store, ME, entry), was.lines); const then = await read({ entry, at: m.at }); assert.deepEqual(plain(then), plain(was.r), `after entry ${entry}`); noted += then.gates.some((g: any) => g.note === "the limit is missing") ? 1 : 0; }
   assert.ok(noted > 3, "the words of a decision come from the archive, also for a moment before there was one");
+  // FR-032: what cannot be known any more is said, and the rest stands
+  const [entry, was] = [...seen][seen.size - 2]!, m = (await momentOf(store, { entry }))!; rmSync(join(store, "archive"), { recursive: true }); const less = await read({ entry, at: m.at }); assert.deepEqual(less.today.length, 2); assert.match(less.today[1], /cannot be read any more, so its notes and models are not known/); assert.equal(less.gates.length, was.r.gates.length); assert.ok(less.gates.every((g: any) => g.note === undefined)); assert.equal(less.archive, was.r.archive);
 }));
 
 test("a moment by its entry or by a time; before the first entry there is none; a number that the record does not have is refused", () => place(async (store) => {
