@@ -12,7 +12,7 @@ import type { DelegationDocData } from "#durable/gate/delegation.ts";
 import type { HandOverDocData } from "#durable/gate/hand-over.ts";
 import type { GateDocData, MoveDocData } from "#durable/gate/documents.ts";
 import { withReader } from "#durable/record/tools.ts";
-import type { NotifyPrefsDocData, Refusal } from "#durable/types.ts";
+import type { Begins, FeatureWorkDocData, NotifyPrefsDocData, Refusal } from "#durable/types.ts";
 import type { WalkDoc } from "#durable/walk/doc.ts";
 import { pinsOf, type WalkState } from "#durable/walk/state.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -41,7 +41,8 @@ function refusedAs(r: Refusal): Fault {
     case "not-ready": return new Fault(503, "KILN is still getting ready here. Try again in a moment");
     case "not-authorized": return new Fault(403, "you do not hold the right to decide this. Who holds which right is on the page People");
     case "store-error": return new Fault(500, "KILN could not write it down, so nothing was done");
-    default: return new Fault(422, /ended|over|pending|delegation|running|judge/.test(r.detail ?? "") ? "this cannot be done now: the work has moved on since the page was read" : "this gate does not take that decision", { stale: true });
+    default: if (r.detail?.startsWith("cannot-begin: ")) return new Fault(422, `this feature cannot begin: ${r.detail.slice(14)}`, { stale: true });
+      return new Fault(422, /ended|over|pending|delegation|running|judge/.test(r.detail ?? "") ? "this cannot be done now: the work has moved on since the page was read" : "this gate does not take that decision", { stale: true });
   }
 }
 const did = <T extends { status: string }>(r: T | Refusal): T => { if (r.status === "refused") throw refusedAs(r as Refusal); return r as T; };
@@ -62,7 +63,7 @@ export class GateService {
     return { flow, record, name: record?.name ?? feature };
   }
   /** Where a role works for a feature. A page is never asked for it, and never told. */
-  private workspace(feature: string): Promise<string> { return withReader(this.d.storeDir, async (r) => { const row = (await r.tasks({ kind: "kiln.row" })).find((t) => (t.input as { feature?: string } | null)?.feature === feature); return (row?.input as { walk?: { script?: { real?: { workspace?: string } } } } | null)?.walk?.script?.real?.workspace ?? this.d.repoPath; }); }
+  private workspace(feature: string): Promise<string> { return withReader(this.d.storeDir, async (r) => { const own = await r.snapshot<FeatureWorkDocData>("kiln.feature-work", feature); if (own?.place) return own.place; const row = (await r.tasks({ kind: "kiln.row" })).find((t) => (t.input as { feature?: string } | null)?.feature === feature); return (row?.input as { walk?: { script?: { real?: { workspace?: string } } } } | null)?.walk?.script?.real?.workspace ?? this.d.repoPath; }); }
 
 
   /** The call that a step stands at, until somebody has said yes or no. The step itself notes the answer only later. */
@@ -75,13 +76,13 @@ export class GateService {
     const feature = featureIn(gateId), g = feature === undefined ? undefined : await this.read<GateDocData>("kiln.gate", gateId); if (feature === undefined || !g?.gateId) return this.settled(gateId);
     const b = await this.d.f.brief(gateId); if (!b) return this.settled(gateId);
     const k = await this.known(feature, g.flow as string), def = k.flow.gates.find((x) => x.key === g.gateKey), me = this.d.me(); if (!def) throw new Fault(500, "the flow of this feature does not know this gate");
-    const whole = /^roadmap-gate:/.test(g.openKey ?? ""), bare = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name, whole }), { parts, folder } = await this.placed(feature, bare, def.key), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
+    const whole = /^roadmap-gate:/.test(g.openKey ?? ""), begins = whole ? (b.evidence as { begins?: Begins }).begins : undefined, stops = begins !== undefined && (!begins.next || begins.missing.length > 0), bare = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name, whole }), { parts, folder } = await this.placed(feature, bare, def.key), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
     const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = plannerIn(this.d.configDir, this.d.f.factoryId); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
     return {
-      state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? `Is the roadmap of ${k.name} right?` : `May ${k.name} begin?`) : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
-      moves: options.available.map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
-      not: def.key === "gate0" ? [] : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
-      ...(def.key === "gate0" ? { settings: { ...this.settings(c, k.flow, (b.orientation as any).triage), ...(whole ? { whole, require: [], triage: false } : {}) } } : {}),
+      state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? (begins?.next ? `Shall KILN build “${begins.next.name}” next?` : `Is the roadmap of ${k.name} right?`) : `May ${k.name} begin?`) : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
+      moves: options.available.filter((m) => (m.kind !== "approve" || !stops) && !(begins && /-rows?$/.test(m.kind))).map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole, begins), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
+      not: def.key === "gate0" ? (stops ? [MOVES.approve!] : []) : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
+      ...(def.key === "gate0" ? { settings: { ...this.settings(c, k.flow, (b.orientation as any).triage), ...(whole ? { whole, triage: false, ...(begins ? {} : { require: [] }) } : {}), ...(begins?.next ? { begins: { id: begins.next.id, name: begins.next.name, limitUsd: begins.limitUsd } } : {}) } } : {}),
       evidence: cost.available && cost.cost && c ? { ...modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
       others: await this.others(gateId),
       opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
@@ -145,6 +146,7 @@ export class GateService {
         step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
         command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, ...saidOf(waiting), digest: digestOf(waiting) } : null,
         stopped: l.outcome === "stopped" ? { what: rec.steps.findLast((s) => s.state === "failed")?.what ?? null, why: rec.steps.findLast((s) => s.state === "failed")?.reason ?? null } : null,
+        limit: await this.d.f.spend(l.feature),
         handOver: await this.handOver(l.feature, k), soFar: { steps: rec.steps.filter((s) => s.state === "done").length, gates: rec.gates.filter((g) => g.state === "decided").length, usd: rec.usd, left: rec.requests.filter((q) => q.left).length },
         sendBack: w && l.outcome !== "stopped" ? earlierThan(k.flow, w.cursor, pinsOf(w.pinned)).map((x) => ({ value: x as string, name: gateName(x, k.flow) })) : [],
       };
@@ -164,6 +166,10 @@ export class GateService {
     switch (a.act) {
       case "move": return this.move(a);
       case "send-back": return this.sendBack(a);
+      case "raise-limit": {
+        only(a, ["feature", "key", "toUsd"]); const feature = this.text(a, "feature", 200, true)!; if (typeof a.toUsd !== "number") throw new Fault(400, "write the new limit as an amount in dollars");
+        const r = await this.d.f.raiseLimit(keyOf(a), feature, a.toUsd, this.d.me()); if (r.status === "refused") throw r.reason === "invalid-move" && r.detail ? new Fault(422, r.detail) : refusedAs(r); return { done: "raise-limit", limitUsd: r.result.limitUsd };
+      }
       case "command": {
         only(a, ["unit", "callId", "tool", "decision", "digest"]); if (!Number.isSafeInteger(a.unit) || typeof a.callId !== "string" || typeof a.tool !== "string" || typeof a.digest !== "string" || (a.decision !== "allow" && a.decision !== "refuse")) throw new Fault(400, "say which command, and whether you allow or refuse it");
         const call = await this.waitingCall(a.unit as number);
@@ -181,11 +187,11 @@ export class GateService {
     const { admit, changes } = a.settings !== undefined || (def.key === "gate0" && kind === "approve") ? this.admission(a.settings, def, kind, k.flow) : { admit: undefined, changes: [] };
     const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
     // approving here ships it, or changes what this factory may do from now on: said once more before it is done. Every other decision is bound to the brief that was read, and the work can be sent back
-    if (kind === "approve" && (def.key === "9-pr" || changes.length > 0)) return twice(a, { title: def.key === "9-pr" ? `Merge ${k.name}?` : /^roadmap-gate:/.test(g.openKey ?? "") ? `Approve the roadmap, and change these settings of ${k.name}?` : `Begin ${k.name} with other settings?`, says: def.key === "9-pr" ? ["The feature is merged. KILN cannot take that back.", ...(note ? [`Your note: ${note}`] : [])] : changes }, [gateId, kind, a.briefRef, a.stateVersion, note ?? null, admit ?? null, changes], go);
+    if (kind === "approve" && (def.key === "9-pr" || changes.length > 0)) return twice(a, { title: def.key === "9-pr" ? `Merge ${k.name}?` : /^roadmap-gate:/.test(g.openKey ?? "") ? `Approve, and change these settings of ${k.name}?` : `Begin ${k.name} with other settings?`, says: def.key === "9-pr" ? ["The feature is merged. KILN cannot take that back.", ...(note ? [`Your note: ${note}`] : [])] : changes }, [gateId, kind, a.briefRef, a.stateVersion, note ?? null, admit ?? null, changes], go);
     return go();
   }
   private admission(x: unknown, def: GateDefinition, kind: string, flow: FlowDefinition): { admit: object; changes: string[] } {
-    if (def.key !== "gate0" || kind !== "approve") throw new Fault(422, "settings are chosen when a feature begins"); const s = (x ?? {}) as Fields; if (typeof s !== "object" || s === null || Array.isArray(s)) throw new Fault(400, "the settings are not readable"); only(s, ["profile", "budgetUsd", "fixRounds", "require", "overrideTriage"]);
+    if (def.key !== "gate0" || kind !== "approve") throw new Fault(422, "settings are chosen when a feature begins"); const s = (x ?? {}) as Fields; if (typeof s !== "object" || s === null || Array.isArray(s)) throw new Fault(400, "the settings are not readable"); only(s, ["profile", "budgetUsd", "fixRounds", "require", "overrideTriage", "row", "limitUsd"]);
     let c: ParsedConfig; try { c = readConfig(this.d.configDir); } catch { throw new Fault(500, "the settings of this workshop cannot be read"); } const mine = c.factories.get(this.d.f.factoryId), admit: Fields = {}, changes: string[] = [], patch: Fields = {};
     const names: Record<string, string> = { "local-only": "only on this machine", hybrid: "here, and elsewhere where it is allowed", "remote-first": "elsewhere first" }, was = (mine?.profile as string | undefined) ?? "local-only";
     if (s.profile !== undefined && s.profile !== was) { if (typeof s.profile !== "string" || !Object.hasOwn(names, s.profile)) throw new Fault(400, "choose where models may run"); patch.profile = s.profile; changes.push(`From now on, models of this factory run ${names[s.profile]}. Until now: ${names[was] ?? was}.`); }
@@ -193,6 +199,8 @@ export class GateService {
     if (Object.keys(patch).length > 0) { const p = prepareFactorySettings(this.d.configDir, this.d.f.factoryId, patch); if (!p.ok) throw new Fault(422, `these settings do not fit the rules of this workshop: ${p.detail.includes("egress") || p.detail.includes("tier") || p.detail.includes("local-only") ? "other settings of this factory still allow models elsewhere. Change them on Models & policy first" : p.detail.includes("ceiling") || p.detail.includes("exceeds") ? "the budget is above the limit of the workshop" : "look at them on Models & policy"}`); admit.factorySettings = patch; }
     if (s.fixRounds !== undefined) { if (![0, 1, 2, 3].includes(s.fixRounds as number)) throw new Fault(400, "KILN may repair by itself 0, 1, 2 or 3 times"); admit.fixRounds = s.fixRounds; }
     if (s.require !== undefined) { const can = flow.gates.filter((g) => g.appliesWhen).map((g) => g.key as string); if (!Array.isArray(s.require) || s.require.some((r) => !can.includes(r as string))) throw new Fault(400, "only the gates for an interface can be asked for"); if (s.require.length > 0) admit.require = s.require; }
+    if (s.row !== undefined) { if (typeof s.row !== "string" || s.row === "") throw new Fault(400, "say which feature begins"); admit.row = s.row; }
+    if (s.limitUsd !== undefined) { if (typeof s.limitUsd !== "number" || !Number.isFinite(s.limitUsd) || s.limitUsd < 0 || s.limitUsd > 10_000) throw new Fault(400, "the most it may cost is an amount in dollars, at most 10000"); admit.limitUsd = s.limitUsd; }
     if (s.overrideTriage !== undefined) { if (typeof s.overrideTriage !== "boolean") throw new Fault(400, "say whether every gate is crossed"); if (s.overrideTriage) admit.overrideTriage = true; }
     return { admit, changes };
   }

@@ -3,7 +3,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln check config --apply --store <dir> [--by <actor>] [--config-dir <dir>]  (r17: commits config.changed/agent.version-changed for every file changed since the record's last word on it)
        kiln owner --store <dir> [--config-dir <dir>] [--host-dir <dir>] [--factory-id <name>] [--vault-path <dir>]  (for a factory that kiln init made, --store is enough. For another, --vault-path says where its knowledge base is: without it, the one beside KILN itself)
        kiln gate open  --store <dir> --key <k> --gate <id> --gate-key <g> --flow v1|v2 --brief <file.json> [--by <who>] [--returns-to <target,…>]
-       kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>]
+       kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--limit <dollars>]   (r63: at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
        kiln gate state --store <dir> --gate <id>
        kiln gate brief --store <dir> --gate <id>  (r20: the full ten-part brief, as readable text)
        kiln gate evidence --store <dir> --gate <id> --key <k> --by <actor> --model <model> --workspace <dir>  (r20: request more evidence — additive, costed, policy-bound)
@@ -22,6 +22,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln insights [gates|time|models|judges] [--in <factory>|--store <dir>] [--days 30|90|365|0] [--cases <name>]     (r36: what the record says in numbers)
        kiln flow list [--flow <name>] [--store <dir>]     (r36: which gates a feature passes, flow by flow)
        kiln trace export|keep [--in <factory>|--store <dir>]     (r36: traces to a program on this machine, and how long their details are kept)
+       kiln feature limit --store <dir> --feature <f> --key <k> --by <person> --to <dollars>   (r63: a higher limit for what a feature may spend on models elsewhere)
        kiln feature move  --store <dir> --feature <f> --key <k> --by <decider> --target <gate|@build> --note <text>   (always a reject)
        kiln record show|status|verify --store <dir> [--run <feature>] [--from <n>] [--to <n>]
        kiln record at <entry|"18 Dec 03:12"> [--in <factory>|--store <dir>]     (r36: a factory, or with a time all of them, as they were)

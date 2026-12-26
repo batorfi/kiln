@@ -1,0 +1,121 @@
+// r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
+// a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
+import { createHash } from "node:crypto";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { join, sep } from "node:path";
+import { prove, type Proof } from "#bench/spike/contained.ts";
+import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
+import { v2 } from "#contracts/flow/v2.ts";
+import type { Factory } from "#durable/factory.ts";
+import type { FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi } from "#durable/types.ts";
+import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
+import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
+import * as copiesPort from "#server/copies-port.ts";
+import { KINDS, list, named, rulesOf } from "./policy-words.ts";
+import { installedIn, prepare } from "./spec-kit.ts";
+import { listInstalledModels } from "#server/setup/models.ts";
+
+export interface FeatureStartOptions {
+  /** The product's code, and the folder in which the copies are. */
+  repo: string; copies: string;
+  factory: string;
+  /** The settings as they are now, each time anew. */
+  config(): ParsedConfig;
+  env?: Record<string, string | undefined>;
+  /** The models that Ollama has. For tests. */
+  installed?(): string[];
+  /** Whether commands can be shut in here. For tests. */
+  proof?(): Promise<Proof>;
+}
+export interface RoleLook { role: string; name: string; model: string | null; where: ProviderLocality | null }
+export interface StartLook extends FeatureStart { who: RoleLook[]; /** Kinds of text that may go to models elsewhere, in words. */ leaves: string[]; main: { name: string; commit: string } | null; specKit: string | null }
+
+/** The tier of a role as `tiers.yaml` and the factory's own settings say it. The three kinds of the workers' own rule stand on the strongest when nobody named one. */
+function modelOf(c: ParsedConfig, factory: string, role: string): ModelEntry | null {
+  const kind = String(c.roles.get(role)?.kind ?? ""), own = c.factories.get(factory)?.tierOverrides, mine = typeof own === "object" && own !== null ? (own as Record<string, unknown>)[role] : undefined;
+  const tier = (kind === "judge" ? undefined : mine) ?? c.tiers[role] ?? (["planner", "keeper", "researcher"].includes(kind) ? "strongest" : undefined);
+  return tier === undefined ? null : [...c.models.values()].find((m) => m.tier === tier) ?? null;
+}
+const KEYS: Record<string, string> = { openrouter: "OPENROUTER_API_KEY", anthropic: "ANTHROPIC_API_KEY" };
+/** The name of the variable that has the key, and never the key. */
+const keyOf = (credentials: unknown, type: unknown): string | null => { const m = /^(?:env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Z_][A-Z0-9_]*))$/.exec(String(credentials ?? "")); return m?.[1] ?? m?.[2] ?? m?.[3] ?? KEYS[String(type)] ?? null; };
+/** The kinds of text that this role may not send there. A step can hold any of them, so each has to be allowed. */
+function shut(c: ParsedConfig, factory: string, role: string, where: "private" | "remote"): string[] {
+  const f = c.factories.get(factory); if ((f?.profile ?? "local-only") === "local-only") return Object.keys(KINDS);
+  const speaksOf = (r: Record<string, unknown>): boolean => r.roles === undefined || (Array.isArray(r.roles) ? r.roles.includes(role) : r.allow !== true);
+  return Object.keys(KINDS).filter((k) => rulesOf(f).find((r) => speaksOf(r) && r.category === k && (r.locality === where || r.locality === "any"))?.allow !== true);
+}
+
+let shutIn: Promise<Proof> | undefined;
+/** Tried once in a process. What failed is tried again. */
+function proven(): Promise<Proof> { const p = (shutIn ??= prove()); void p.then((x) => { if (!x.contained && shutIn === p) shutIn = undefined; }); return p; }
+
+export async function lookAtStart(o: FeatureStartOptions): Promise<StartLook> {
+  const missing: string[] = [], roles: Record<string, FeatureBinding> = {}, who: RoleLook[] = [], leaves = new Set<string>(); let main: StartLook["main"] = null, specKit: string | null = null;
+  try { main = await copiesPort.mainOf(o.repo, { ask: false }); } catch (e) { missing.push(e instanceof copiesPort.CopyError ? e.message : "this project cannot be read"); }
+  const kit = await installedIn(o.repo).catch(() => null); specKit = kit?.version ?? null;
+  if (!kit) missing.push("Spec Kit's files in this project cannot be read"); else if (kit.missing.length > 0) missing.push(...kit.missing);
+  else if (main) {
+    // the copy is made from the main branch: what is only in the person's own folder is not in it
+    const need = [".specify/scripts/bash/setup-plan.sh", ".specify/scripts/bash/setup-tasks.sh", ".specify/templates/spec-template.md", ...Object.values(kit.commands)];
+    const there = new Set((await copiesPort.gitIn(o.repo, ["ls-tree", "-r", "--name-only", "-z", main.commit, "--", ...need]).catch(() => "")).split("\0"));
+    if (need.some((p) => !there.has(p))) missing.push(`Spec Kit is set up in this project, and not yet committed on ${main.name}`);
+  }
+  let c: ParsedConfig | null = null; try { c = o.config(); } catch { missing.push("the settings of this factory cannot be read"); }
+  if (c) {
+    const env = o.env ?? process.env, without: string[] = [], unpriced = new Set<string>(), keys = new Map<string, string>(), closed = new Map<string, string[]>(), here = new Set<string>();
+    for (const role of rolesNeeded(v2)) {
+      const file = c.roles.get(role), m = file ? modelOf(c, o.factory, role) : null, where = m ? modelLocalityOf(c, m) ?? null : null;
+      who.push({ role, name: named(role), model: m ? String(m.id) : null, where });
+      if (!file || !m || !where) { without.push(named(role)); continue; }
+      roles[role] = { model: String(m.id), ...(typeof file.version === "number" ? { roleVersion: file.version } : {}) };
+      if (where === "local") { here.add(String(m.id)); continue; }
+      const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type);
+      if (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) unpriced.add(String(m.id));
+      if (key && !env[key]) keys.set(key, String(first));
+      const no = shut(c, o.factory, role, where); if (no.length > 0) { const k = `${list(no.map((x) => KINDS[x]!))}|${where}`; closed.set(k, [...(closed.get(k) ?? []), named(role)]); }
+      for (const k of Object.keys(KINDS)) if (!no.includes(k)) leaves.add(KINDS[k]!);
+    }
+    if (without.length > 0) missing.push(`no model is set for: ${list(without)}`);
+    for (const id of unpriced) missing.push(`the model ${id} has no price in models.yaml, so its cost cannot be kept under the limit`);
+    for (const [k, provider] of keys) missing.push(`the key for ${provider} is not set (${k})`);
+    for (const [k, names] of closed) { const [what, where] = k.split("|"); missing.push(`the settings do not let ${what} go to a model ${where === "private" ? "on your own network" : "elsewhere"}, which is where these work: ${list(names)}`); }
+    if (here.size > 0) { const have = new Set((o.installed ?? listInstalledModels)()); for (const id of here) if (!have.has(id) && !have.has(`${id}:latest`)) missing.push(`the model ${id} is not installed on this machine`); }
+  }
+  const proof = await (o.proof ?? proven)().catch((e: Error): Proof => ({ contained: false, got: [e.message] }));
+  if (!proof.contained) missing.push(`KILN cannot shut in the commands of a feature on this machine: ${proof.got.join("; ").slice(0, 200)}`);
+  return { roles, missing, who, leaves: [...leaves], main: main && { name: main.name, commit: main.commit }, specKit };
+}
+
+/** A file of the copy, never through a link and never from outside. Null: it is not there. */
+async function digestIn(place: string, path: string): Promise<string | null> {
+  const at = join(place, path), there = await lstat(at).catch(() => null); if (!there?.isFile()) return null;
+  const real = await realpath(at); if (!real.startsWith((await realpath(place)) + sep)) return null;
+  return createHash("sha256").update(await readFile(real)).digest("hex");
+}
+export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
+  return {
+    look: () => lookAtStart(o),
+    start: () => lookAtStart(o),
+    begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
+    prepare: async (copy, { documents, command, words }) => {
+      const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;
+      const found = await Promise.all(documents.map(async (path) => ({ path, digest: await digestIn(copy.place, path) })));
+      return {
+        documents: found.filter((d): d is { path: string; digest: string } => d.digest !== null),
+        ...(made ? { command: { text: made.text, source: made.source, digest: made.digest, writes: made.writes.map((w) => (w.endsWith("/") ? `${w}**` : w)), hooks: made.hooks && made.hooks.map((h) => `${h.when}: ${h.command}`) } } : {}),
+      };
+    },
+  };
+}
+/** How many gates a feature passes, for the page. */
+export const gatesAhead = (): { key: string; name: string; steps: string[] }[] => v2.gates.map((g) => ({ key: g.key, name: g.name, steps: (stepsAt(v2, g.key) ?? []).map((s) => s.does) }));
+
+/** While no feature of KILN's own is under way, a Roadmap gate waits. This is for a factory whose last one was decided before KILN built features, and ended with nothing after it. True: it was opened. */
+export async function ensureRoadmapGate(f: Pick<Factory, "tasks" | "walks">, factory: string): Promise<boolean> {
+  const all = await f.tasks.list(), gates = all.filter((t) => t.kind === "kiln.roadmap");
+  if (gates.length === 0 || gates.some((t) => t.status !== "terminal")) return false; // without a first roadmap there is nothing to decide: `kiln roadmap draft` opens the first gate
+  if (all.some((t) => t.kind === "kiln.row" && t.status !== "terminal")) return false; // the feature that runs opens it when it ends
+  const r = await f.tasks.create(`roadmap-gate-again:${factory}:${Math.max(...gates.map((t) => Number(t.id)))}`, "kiln.roadmap", { factory }, { kind: "factory" });
+  return r.status === "created";
+}

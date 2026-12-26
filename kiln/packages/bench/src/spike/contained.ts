@@ -115,7 +115,7 @@ export async function prove(): Promise<Proof> {
   const copy = join(place, "copy"), outside = join(place, "out"), git = join(copy, ".git");
   try {
     await mkdir(copy); await mkdir(outside); await writeFile(git, "gitdir: x"); await writeFile(join(copy, "attempt.mjs"), ATTEMPT);
-    for (const p of ports) await listen(p, 0, "0.0.0.0"); await listen(socket, join(place, "s"));
+    for (const p of ports) await listen(p, 0, "127.0.0.1"); await listen(socket, join(place, "s"));
     process.env.KILN_PROOF_KEY = "x";
     const said = { ports: ports.map((p) => (p.address() as { port: number }).port), ownNetwork: means() === "bwrap", socket: join(place, "s"), outside, home: real(homedir()), git, pid: process.pid, label };
     const r = await runContained(`${quoted(process.execPath)} attempt.mjs ${quoted(JSON.stringify(said))}`, { copy, own: join(place, "own"), ms: 60_000 });

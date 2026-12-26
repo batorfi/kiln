@@ -87,7 +87,13 @@ export interface FeatureWorkApi {
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
 }
 export interface FeatureBinding { model: string; roleVersion?: number }
-export interface FeatureStart { roles: Record<string, FeatureBinding>; missing: string[] }
+export interface FeatureStart {
+  roles: Record<string, FeatureBinding>; missing: string[];
+  /** For the person who approves: who works with which model, and which kinds of text may leave this machine. */
+  who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
+}
+/** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
+export interface Begins { next: { id: string; name: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
 export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
 export interface FeatureMaterial {
   documents: { path: string; digest: string }[];

@@ -74,7 +74,9 @@ export async function featuresOf(store: string, me?: string, to?: number): Promi
   return withReader(store, async (r) => {
     const src = fromReader(r); let k: Pick<Known, "lines">; if (to === undefined) k = await upTo(store, src); else { k = { lines: new Map() }; for await (const e of readRecord(src, { to })) foldLine(k.lines, e); }
     const names = new Map((await r.docs<{ id?: string; short?: string }>(NAMES)).map((x) => [x.key, x.value.short]));
-    return [...k.lines.values()].map((l) => ({ feature: l.feature, name: names.get(l.feature) || l.feature, outcome: l.outcome, now: nowOf(l), began: l.began, ended: l.ended, steps: l.steps, gateId: l.gateId, archived: l.archived, decided: [...l.decided].map(([by, gates]) => ({ by: whoIs(by, me), gates })) }))
+    // r63: the factory's own Roadmap gate has a line of its own, by the name of the factory. It counts while the gate waits; once it is decided there is no feature of that name under way
+    const own = new Set((await r.tasks({ kind: "kiln.roadmap" })).map((x) => (x.input as { factory?: string } | null)?.factory)); for (const id of own) if (id !== undefined && (await r.snapshot<{ status?: string }>("kiln.walk", id))?.status !== undefined) own.delete(id);
+    return [...k.lines.values()].filter((l) => !(own.has(l.feature) && l.outcome === "under way")).map((l) => ({ feature: l.feature, name: names.get(l.feature) || l.feature, outcome: l.outcome, now: nowOf(l), began: l.began, ended: l.ended, steps: l.steps, gateId: l.gateId, archived: l.archived, decided: [...l.decided].map(([by, gates]) => ({ by: whoIs(by, me), gates })) }))
       .sort((a, b) => Number(a.ended !== null) - Number(b.ended !== null) || (b.ended ?? b.began) - (a.ended ?? a.began));
   });
 }
