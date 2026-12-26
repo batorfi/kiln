@@ -7,7 +7,7 @@ import { v2 } from "#contracts/flow/v2.ts";
 import { loadConfigRoster } from "#workers/config-roster.ts";
 import { createWorkers } from "#workers/conversation.ts";
 import type { Factory } from "#durable/factory.ts";
-import { NOTEBOOK_KEEPER_ROLE_TEMPLATE, RESEARCHER_ROLE_TEMPLATE, SPIKE_ENGINEER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import type { BenchStore } from "#bench/store.ts";
 import { until } from "../../../bench/tests/support/factory.ts";
 import { spikeCommand, type Asker } from "../../src/spike-commands.ts";
@@ -25,11 +25,11 @@ export interface Room { w: World; f: Factory; store: BenchStore; S: string[]; se
 export async function room(go: (r: Room) => Promise<void>, o: { steps?: Step[]; report?: (brief: string) => string; role?: boolean; remote?: boolean } = {}): Promise<void> {
   const w = makeWorld();
   try {
-    if (o.role !== false) writeFileSync(join(w.config, "agents", "spike-engineer.md"), SPIKE_ENGINEER_ROLE_TEMPLATE);
+    if (o.role !== false) writeFileSync(join(w.config, "agents", "spike-engineer.md"), shippedRole("spike-engineer"));
     if (o.remote) writeFileSync(join(w.config, "providers", "local.yaml"), readFileSync(join(w.config, "providers", "local.yaml"), "utf8").replace("locality: local", "locality: private"));
     const roster = join(w.root, "roster"); // what the workers read; the bench reads the small one
     cpSync(fileURLToPath(new URL("../../../../fixtures/kiln.config-valid", import.meta.url)), roster, { recursive: true });
-    writeFileSync(join(roster, "agents", "spike-engineer.md"), SPIKE_ENGINEER_ROLE_TEMPLATE); writeFileSync(join(roster, "agents", "notebook-keeper.md"), NOTEBOOK_KEEPER_ROLE_TEMPLATE); writeFileSync(join(roster, "agents", "researcher.md"), RESEARCHER_ROLE_TEMPLATE);
+    writeFileSync(join(roster, "agents", "spike-engineer.md"), shippedRole("spike-engineer")); writeFileSync(join(roster, "agents", "notebook-keeper.md"), shippedRole("notebook-keeper")); writeFileSync(join(roster, "agents", "researcher.md"), shippedRole("researcher"));
     loadConfigRoster(roster, v2.roster);
     const seen: string[] = [], workers = createWorkers({ kilnProvider: { requestThroughLane: (r: { call(): unknown }) => r.call() } as never, complete: async (_m, c) => {
       const text = c.messages.map((m) => (typeof m.content === "string" ? m.content : m.content.map((p) => ("text" in p ? p.text : JSON.stringify(p))).join(""))).join("\n---\n"), at = c.messages.filter((m) => m.role === "assistant").length, steps = o.steps ?? ["Done."];

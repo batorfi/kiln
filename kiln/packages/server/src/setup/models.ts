@@ -6,14 +6,13 @@
 // are written to `tiers.yaml`/`models.yaml` as plain files and held in `SetupState` for `registry.ts` (US2)
 // to commit as the first factory's own opening `model.checked`/`config.changed` events once a store exists.
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { HostLane } from "#lane/giving-way.ts";
 import { createResidency } from "#lane/residency.ts";
 import { localityOf } from "#record/config/locality.ts";
 import { writeModelsFile, writeProviderFile, writeTiersFile, type ModelCapabilities, type ModelEntry } from "#record/config/read.ts";
 import { openRouterModelFor, probePrivateModel, probeRemoteModel, remoteProviderFor, RemoteModelNotCataloguedError } from "#workers/provider.ts";
 import type { MachineReport } from "./machine.ts";
+import { ensureRoles } from "./roles.ts";
 
 export class ModelStepError extends Error {
   readonly code: string;
@@ -212,41 +211,14 @@ export function requireJudgeOnStrongest(checked: CheckedModel[], bindings: Bindi
   if (!model) throw new ModelStepError("strongest-not-checked", `the model bound to "strongest" ("${strongestBinding.modelId}") has not been checked`);
 }
 
-const DEFAULT_ROLE_TEMPLATES: Record<string, { kind: string; prompt: string }> = {
-  judge: { kind: "judge", prompt: "You are a KILN judge. Review the work you are given against the gate's own rail and the constitution; report findings, never fix anything yourself." },
-  worker: { kind: "work", prompt: "You are a KILN worker. Use your tools to complete the step you are given, then report what you did." },
-};
-
-/** Found during implementation: `writeModelBindings` below writes `tiers.yaml` entries keyed by role NAME
- * ("judge"/"worker", `tryBind`'s own two calls in `init-commands.ts`) — but nothing before this row ever
- * writes the matching `agents/judge.md`/`agents/worker.md` role files those bindings name. Every role-
- * checking call that only probes a model's own capabilities (`checkModel`, used by this whole step) never
- * needed those files to exist; `loadConfigRoster`'s own stricter check (`cli/src/real-workers.ts`,
- * `checkConfig`) does, and a factory `kiln init` just created would refuse to open for ANY real work until
- * this is fixed — not only US3's own knowledge step, but every later row that opens a real owning factory
- * against a freshly-created `kiln init` tree. Idempotent (`existsSync` guard, the same convention
- * `ensureKeeperRole` in `server/setup/knowledge.ts` already follows) — a role file, once written, is ordinary
- * configuration (F3), never silently regenerated. */
-function ensureDefaultRoleFiles(configDir: string, bindings: Binding[]): void {
-  for (const role of new Set(bindings.map((b) => b.role))) {
-    const template = DEFAULT_ROLE_TEMPLATES[role];
-    if (!template) continue; // an unrecognized role name writes no template — the caller named it, not this function
-    const path = join(configDir, "agents", `${role}.md`);
-    if (existsSync(path)) continue;
-    mkdirSync(join(configDir, "agents"), { recursive: true });
-    writeFileSync(path, `---\nrole: ${role}\nkind: ${template.kind}\ntools: [read-file, write-file]\njudges_gate: null\nversion: 1\n---\n${template.prompt}\n`, "utf8");
-  }
-}
-
 /** FR-024: writes the resulting bindings through the SAME `models.yaml`/`tiers.yaml` shape `kiln check
  * config` already validates — never a parallel config-write mechanism. */
 export function writeModelBindings(configDir: string, checked: CheckedModel[], bindings: Binding[]): void {
   const entries: ModelEntry[] = checked.map((m) => ({ id: m.id, ...(m.pinning ?? { provider: m.provider }), family: m.family, version: m.version, tier: bindings.find((b) => b.modelId === m.id)?.tier, capabilities: m.capabilities }));
   writeModelsFile(configDir, entries);
-  const tiers: Record<string, string> = {};
-  for (const b of bindings) tiers[b.role] = b.tier;
-  writeTiersFile(configDir, tiers);
-  ensureDefaultRoleFiles(configDir, bindings);
+  // `judge` is not a role but the choice of the model that judges; the roles that judge get it by their tier (r63)
+  writeTiersFile(configDir, Object.fromEntries(bindings.filter((b) => b.role !== "judge").map((b) => [b.role, b.tier])));
+  ensureRoles(configDir);
 }
 
 /** Ensures `providers/ollama-local.yaml` exists — first-run.md §4/§6's own default local provider, created

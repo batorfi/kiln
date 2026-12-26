@@ -74,7 +74,7 @@ test("a real round trip against the installed default model checks its real capa
     writeModelBindings(w.dir, [checked], bindings);
 
     const parsed = readConfig(w.dir);
-    assert.equal(parsed.tiers.judge, "strongest");
+    assert.equal(parsed.tiers["code-reviewer"], "strongest");
     const entry = parsed.models.get(checked.id);
     assert.ok(entry);
     assert.equal(entry!.tier, "strongest");

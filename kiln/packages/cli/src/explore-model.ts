@@ -13,7 +13,7 @@ import { checkConfig } from "#record/config/check.ts";
 import { localityOf, modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import { readConfig, writeFactoryFile, writeModelsFile, writeProviderFile, writeTiersFile, type DataHandling, type ModelEntry, type ParsedConfig, type ProviderFile } from "#record/config/read.ts";
 import { spendForHost } from "#server/health/pause-rules.ts";
-import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE, EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import { measureMachine } from "#server/setup/machine.ts";
 import { checkModel, installedModelDigest, listInstalledModels, recommendModels } from "#server/setup/models.ts";
 import { createRealWorkers } from "./real-workers.ts";
@@ -31,8 +31,8 @@ function write(s: Space, from: ParsedConfig | null, use?: { entry: ModelEntry; l
   const next = `${s.config}.next`;
   rmSync(next, { recursive: true, force: true });
   mkdirSync(join(next, "agents"), { recursive: true, mode: 0o700 });
-  writeFileSync(join(next, "agents", `${ROLE}.md`), CODEBASE_UNDERSTANDING_ROLE_TEMPLATE);
-  writeFileSync(join(next, "agents", `${EXPLORER}.md`), EXPLORER_ROLE_TEMPLATE);
+  writeFileSync(join(next, "agents", `${ROLE}.md`), shippedRole("codebase-understanding"));
+  writeFileSync(join(next, "agents", `${EXPLORER}.md`), shippedRole("explorer"));
   const providers = new Map<string, ProviderFile | typeof OLLAMA>([localProvider(from) ?? ["ollama-local", OLLAMA]]);
   const named = use ? (Array.isArray(use.entry.providers) ? use.entry.providers.map((p) => String((p as { name?: unknown }).name)) : [String(use.entry.provider)]) : [];
   for (const n of named) { const p = from?.providers.get(n) ?? providers.get(n); if (!p) throw new ExploreError(`the provider "${n}" is not in the workshop's configuration`); providers.set(n, p); }
@@ -57,7 +57,7 @@ export function ensureSettings(s: Space, configDir: string): void {
   if (!existsSync(join(s.config, "agents", `${ROLE}.md`))) return write(s, workshop(configDir));
   // A space from before questions: the role is added. What may leave the machine is not: a person allows that.
   const role = join(s.config, "agents", `${EXPLORER}.md`);
-  if (!existsSync(role)) { writeTiersFile(s.config, { [ROLE]: TIER, [EXPLORER]: TIER }); writeFileSync(role, EXPLORER_ROLE_TEMPLATE); }
+  if (!existsSync(role)) { writeTiersFile(s.config, { [ROLE]: TIER, [EXPLORER]: TIER }); writeFileSync(role, shippedRole("explorer")); }
 }
 
 export interface InUse { id: string; locality: ProviderLocality; to?: string }

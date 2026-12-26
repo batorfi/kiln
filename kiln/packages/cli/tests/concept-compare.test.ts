@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { withReader } from "#durable/record/tools.ts";
 import type { RowProposalDocData } from "#durable/types.ts";
-import { EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { readConfig } from "#record/config/read.ts";
 import { explorerModel } from "../src/concept-compare.ts";
@@ -56,7 +56,7 @@ test("without the role it is listed as not done, with the reason, and is done wh
   const by = await c.concept("compare", "one");
   assert.equal(by.code, 1);
   assert.match(by.stderr, /it was not compared: there is no role "explorer"/);
-  writeFileSync(join(c.w.config, "agents", "explorer.md"), EXPLORER_ROLE_TEMPLATE);
+  writeFileSync(join(c.w.config, "agents", "explorer.md"), shippedRole("explorer"));
   await c.live.bench.compareMerged();
   assert.equal((await c.settled()).length, 1);
 }, { explorer: false }));

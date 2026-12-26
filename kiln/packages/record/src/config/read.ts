@@ -403,7 +403,7 @@ function readModels(dir: string): { models: Map<string, ModelEntry>; file: strin
   return { models: out, file: rel };
 }
 
-function readTiers(dir: string): { tiers: Record<string, unknown>; fallbacks: Record<string, unknown>; file: string } {
+export function readTiers(dir: string): { tiers: Record<string, unknown>; fallbacks: Record<string, unknown>; file: string } {
   const rel = "tiers.yaml";
   const path = join(dir, rel);
   if (!existsSync(path)) return { tiers: {}, fallbacks: {}, file: rel };

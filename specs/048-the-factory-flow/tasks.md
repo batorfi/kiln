@@ -77,7 +77,7 @@ description: "Task list for KILN builds a real feature (r63)"
 ## Phase 8: Seeing, and new projects (part F, US6, US8)
 
 - [x] T044 Tests, then the track with its ten states: `web/public/track.js`; Now, Factories and the gates as designs 1, 1b, 2 (R20, FR-040 to FR-042, SC-006).
-- [ ] T045 Tests, then setup writes the same agent files and tiers, overwrites none and names newer ones (R21, FR-060).
+- [x] T045 Tests, then setup writes the same agent files and tiers, overwrites none and names newer ones (R21, FR-060).
 - [ ] T046 The tab Agents as design 4; `kiln now` as design 5; 390 pixels as design 6.
 - [ ] T047 A scratch project from the Roadmap gate to a merge in the browser alone (SC-001), and a kill at each point (SC-005).
 - [ ] T048 The same with real models, *after a yes to its estimated cost* (SC-002).

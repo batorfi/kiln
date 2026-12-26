@@ -9,7 +9,6 @@ import type { TurnInput } from "#durable/types.ts";
 import { BenchStore } from "#bench/store.ts";
 import { BRIEF_HEADINGS } from "#director/framing-checks.ts";
 import { OUTLINE } from "#knowledge/concepts/outline.ts";
-import { CONCEPT_MAKER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { json, kiln, MAIN, type Ran } from "./support/kiln.ts";
 import { makeWorld, openResearch, reply, type World } from "./support/research.ts";
 
@@ -113,7 +112,6 @@ test("what cannot be done says why: no factory running, a wrong name, no draft, 
   } finally { w.remove(); }
 });
 
-test("the default role is this repository's own; the brief's parts are the ones r29 checks", () => {
-  assert.equal(CONCEPT_MAKER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/concept-maker.md", import.meta.url), "utf8"));
+test("the brief's parts are the ones r29 checks", () => {
   assert.deepEqual(OUTLINE.brief.required, [...BRIEF_HEADINGS]);
 });

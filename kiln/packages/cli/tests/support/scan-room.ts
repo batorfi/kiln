@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult } from "#durable/types.ts";
 import { scanKind } from "#scan/task.ts";
-import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import { commitAll, gitIn, put, type Files } from "../../../scan/tests/support/repo.ts";
 import { ScanService, type Stops } from "../../src/scan-service.ts";
 
@@ -21,7 +21,7 @@ export const described = (module: string): string => `# ${module}\n\nIt keeps th
 export interface ScanRoom { f: Factory; s: ScanService; store: string; repo: string; vault: string; configDir: string; asked: TurnInput[]; stops: Stops; answer: (i: TurnInput, module: string) => string | Promise<string>; page(): Promise<any>; act(name: string, a?: object): Promise<any>; sure(name: string, a?: object): Promise<any>; settled(): Promise<any>; change(files: Files): string }
 export async function scanRoom(run: (x: ScanRoom) => Promise<void>, files: Files = SHOP): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k61-scan-")), store = join(dir, "s"), repo = join(dir, "library"), vault = join(dir, "vault"), configDir = join(dir, "kiln.config"), stops: Stops = { now: false };
-  mkdirSync(repo); gitIn(repo, "init", "-q"); put(repo, files); commitAll(repo, "init"); cpSync(CONFIG, configDir, { recursive: true }); writeFileSync(join(configDir, "agents", "codebase-understanding.md"), CODEBASE_UNDERSTANDING_ROLE_TEMPLATE); { const p = join(configDir, "tiers.yaml"); writeFileSync(p, `codebase-understanding: standard\n${readFileSync(p, "utf8")}`); }
+  mkdirSync(repo); gitIn(repo, "init", "-q"); put(repo, files); commitAll(repo, "init"); cpSync(CONFIG, configDir, { recursive: true }); writeFileSync(join(configDir, "agents", "codebase-understanding.md"), shippedRole("codebase-understanding")); { const p = join(configDir, "tiers.yaml"); writeFileSync(p, `codebase-understanding: standard\n${readFileSync(p, "utf8")}`); }
   const x = { store, repo, vault, configDir, stops, asked: [] as TurnInput[], answer: (_i: TurnInput, m: string) => described(m) } as unknown as ScanRoom;
   x.f = await openFactory({ store, configDir, factoryId: "library", vaultPath: vault, lane: lane(), tasks: (s) => [scanKind(s, () => stops.now)], policy: { resolveModelFor: () => "gemma4:4b" } as never, workers: { async runTurn(i): Promise<TurnResult> { x.asked.push(i); const m = /module: (\S+)/.exec((i.inputs ?? []).map((r) => r.ref).join("\n"))?.[1] ?? "?"; return { kind: "done", result: { label: i.role!, results: [await x.answer(i, m)] } }; } } }); await x.f.ready;
   x.s = new ScanService({ f: x.f, storeDir: store, configDir, repoPath: repo, vaultPath: vault, me: () => ME, stops });
