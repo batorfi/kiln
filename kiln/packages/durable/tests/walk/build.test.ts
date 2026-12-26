@@ -2,24 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Factory } from "#durable/factory.ts";
-import { withReader } from "#durable/record/tools.ts";
-import type { BuildDocData } from "#durable/tasks/build-task.ts";
 import { moveHere, walkTo } from "./support.ts";
+import { approveSafePoint, begun, built, events, linesIn, ME, next, plan, workers } from "./support-child/building.ts";
 import { openPlayed, turnsIn, whole } from "./support-child/feature-owner.ts";
-import { approveRoadmap, openRoadmap, withRows } from "./support-child/roadmap.ts";
-
-const ME = "human@anna", linesIn = (p: string): string[] => (existsSync(p) ? readFileSync(p, "utf8").split("\n").filter(Boolean) : []), built = (dir: string) => linesIn(join(dir, "built.txt")).map((l) => JSON.parse(l) as { steps: string[]; files: string[]; subject: string; body: string });
-const plan = (dir: string, n = 1): Promise<BuildDocData | undefined> => withReader(join(dir, "s"), (r) => r.snapshot("kiln.build", `retry:${n}`)) as Promise<BuildDocData | undefined>;
-async function approveSafePoint(f: Factory, key = "go"): Promise<void> { for (let i = 0; i < 400; i++) { const v = await f.walks.state("retry"); if (v.openGate?.gateKey !== "5-checkpoint") return; const r = await moveHere(f, "retry", v as never, { kind: "approve" }, `${key}${i}`); if (r.outcome.status === "committed") return; await new Promise((ok) => setTimeout(ok, 15)); } throw new Error("the safe point was never ready"); }
-async function begun(run: (f: Factory, dir: string) => Promise<void>, o: Parameters<typeof whole>[1] = {}, commands = ["npm test"]): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "k63b-")), f = await openPlayed(dir, whole(dir, o));
-  try { await f.ready; await withRows(f, [{ id: "retry", short: "Retry a payment" }]); await openRoadmap(f); await approveRoadmap(f, "retry"); await walkTo(f, "retry", "5-checkpoint"); await f.allowCommands("retry", "allow", ME, { commands }); await approveSafePoint(f); await run(f, dir); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
-}
-const events = async (f: Factory, type: string) => (await f.inspect()).outbox.filter((e) => e.type === type), next = (f: Factory) => f.walks.next("retry", "gate:retry:5-checkpoint:1"), workers = (dir: string): string[] => turnsIn(dir).filter((t) => t.role === "worker").map((t) => t.brief);
 
 test("each task is one step and one commit, in the approved order; a failing test waits for the task that makes it pass; then the reviewer reads", () => begun(async (f, dir) => {
   const v = await next(f); assert.equal(v.openGate?.gateKey, "6-review"); assert.deepEqual(turnsIn(dir).map((t) => t.role).slice(-4), ["worker", "worker", "worker", "code-reviewer"]);
@@ -29,7 +17,7 @@ test("each task is one step and one commit, in the approved order; a failing tes
 }));
 test("what fails goes back to the worker with the output, twice; then the feature stands still, and goes on with a hint, with another model or with what a person repaired", () => {
   let good = false; return begun(async (f, dir) => {
-    const v = await next(f), stop = v.stop!; assert.equal(v.openGate, null); assert.equal(v.status, "active"); assert.deepEqual([stop.kind, stop.what, stop.ways, stop.run!.output], ["tests", "T003 Say so on the page, in src/page.ts", ["again", "model", "self"], "the page is empty"]); assert.equal(workers(dir).length, 5); assert.match(workers(dir)[3]!, /What failed after try 1[\s\S]*the page is empty/); assert.equal(built(dir).length, 1, "what is finished stays");
+    const v = await next(f), stop = v.stop!; assert.equal(v.openGate, null); assert.equal(v.status, "active"); assert.deepEqual([stop.kind, stop.what, stop.ways, stop.run!.output], ["tests", "T003 Say so on the page, in src/page.ts", ["again", "model", "self", "end"], "the page is empty"]); assert.equal(workers(dir).length, 5); assert.match(workers(dir)[3]!, /What failed after try 1[\s\S]*the page is empty/); assert.equal(built(dir).length, 1, "what is finished stays");
     assert.deepEqual((await events(f, "task.stopped")).map((e) => e.data), [{ feature: "retry", gate: "6-review", kind: "tests", what: "T003 Say so on the page, in src/page.ts", tries: 2 }]);
     assert.equal((await f.goOn("retry", "x1", "factory", 1, { kind: "again" })).status, "refused"); assert.equal((await f.goOn("retry", "x2", ME, 7, { kind: "again" })).status, "refused"); assert.match(JSON.stringify(await f.goOn("retry", "x3", ME, 1, { kind: "model", model: "none" })), /cannot be used/);
     assert.equal((await f.goOn("retry", "w1", ME, 1, { kind: "again", hint: "Look at the store." })).status, "applied"); const v2 = await f.walks.next("retry", "stop:1"); assert.equal(v2.stop!.n, 2); assert.equal(workers(dir).length, 8); assert.match(workers(dir)[5]!, /A hint of the person[\s\S]*Look at the store\./);

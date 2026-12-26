@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
@@ -24,10 +24,17 @@ test("the writer gets the faults with the form it has to keep, tries again, and 
   const [first, second] = turnsIn(dir).filter((t) => t.role === "concept-writer"); assert.match(first!.brief, /How KILN reads your document[\s\S]*→ suggested: 3 times \| 5 times/); assert.doesNotMatch(first!.brief, /What KILN found/); assert.match(second!.brief, /What KILN found in your document[\s\S]*<<< faults [0-9a-f]{12}\n1\. concept\.md: the premises is missing/);
   const d = (await kept(dir))!; assert.deepEqual(d.files!.map((x) => [x.name, x.text === GOOD[x.name]]), [["known.md", true], ["concept.md", true]]); assert.equal(d.tries, 1); assert.deepEqual(d.fine, ["concept.md: all needed parts are there"]);
 }, { writes: faultyFirst(1) }));
-test("after three tries the feature stops with its faults, no gate opens, and the Roadmap gate waits again", () => shop(async (f, dir) => {
-  const w = await f.walks.next("retry"); assert.equal(w.openGate, null); assert.equal(turnsIn(dir).filter((t) => t.role === "concept-writer").length, 3); assert.deepEqual((await looked(f)).slice(1), [["concept.md", 1, true], ["concept.md", 1, true], ["concept.md", 1, false]]);
-  assert.match(JSON.stringify((await f.tasks.list()).find((t) => t.kind === "kiln.row")), /still has a fault after 3 tries: the premises is missing/); assert.equal((await kept(dir))!.faults!.length, 1); assert.match(await roadmapGate(f), /^gate:shop:gate0:/); assert.ok(!(await f.inspect()).outbox.some((e) => e.type === "gate.opened" && e.subject.startsWith("gate:retry:")));
+test("after three tries the feature stands still with its faults and no gate opens; it goes on with a hint, with another model, or with what the person wrote; or it ends", () => shop(async (f, dir) => {
+  const w = await f.walks.next("retry"), writers = () => turnsIn(dir).filter((t) => t.role === "concept-writer"); assert.equal(w.openGate, null); assert.equal(w.status, "active"); assert.equal(writers().length, 3); assert.deepEqual((await looked(f)).slice(1), [["concept.md", 1, true], ["concept.md", 1, true], ["concept.md", 1, false]]);
+  assert.deepEqual([w.stop!.kind, w.stop!.what, w.stop!.ways], ["document", "Concept: writes the concept", ["again", "model", "self", "end"]]); assert.match(w.stop!.why!, /still has a fault after 3 tries: the premises is missing/); assert.equal((await kept(dir))!.faults!.length, 1); assert.ok(!(await f.inspect()).outbox.some((e) => e.type === "gate.opened" && e.subject.startsWith("gate:retry:")));
+  await f.goOn("retry", "k1", "human@anna", 1, { kind: "again", hint: "Ask Ben what we assume." }); assert.equal((await f.walks.next("retry", "stop:1")).stop!.n, 2); assert.equal(writers().length, 6); assert.match(writers()[3]!.brief, /A hint of the person[\s\S]*Ask Ben what we assume/); assert.match(writers()[3]!.brief, /What KILN found in your document/);
+  await f.goOn("retry", "k2", "human@anna", 2, { kind: "self" }); assert.equal((await f.walks.next("retry", "stop:2")).stop!.n, 3); assert.equal(writers().length, 6, "it was only looked at again");
+  writeFileSync(join(dir, "copy/retry/specs/001-retry/concept.md"), GOOD["concept.md"]!); await f.goOn("retry", "k3", "human@anna", 3, { kind: "self" }); assert.equal((await f.walks.next("retry", "stop:3")).openGate?.gateKey, "1-concept"); assert.equal(writers().length, 6);
 }, { writes: faultyFirst(9) }));
+test("ended where it stands, the feature is over and the Roadmap gate waits again; the judge or writer that ends without a result is a stop too", () => shop(async (f, dir) => {
+  const w = await f.walks.next("retry"); assert.equal(w.stop!.kind, "step"); assert.match(w.stop!.why!, /no words came/); assert.deepEqual(w.stop!.ways, ["again", "model", "end"]); assert.equal(turnsIn(dir).length, 1); assert.equal((await f.goOn("retry", "k0", "human@anna", 1, { kind: "self" })).status, "refused");
+  assert.equal((await f.goOn("retry", "k1", "human@anna", 1, { kind: "end" })).status, "applied"); assert.equal((await f.walks.next("retry", "stop:1")).status, "failed"); assert.match(await roadmapGate(f), /^gate:shop:gate0:/);
+}, { writes: faultyFirst(0), turn: () => { throw new Error("no words came"); } }));
 test("a writer that wrote nothing is told so", () => shop(async (f, dir) => { await f.walks.next("retry"); assert.match(turnsIn(dir)[1]!.brief, /known\.md: known\.md was not written/); }, { writes: () => ({}) }));
 test("killed between reading and writing it down, the document is looked at again, and no step is made twice", async () => {
   const dir = mkdtempSync(join(tmpdir(), "k63dk-"));

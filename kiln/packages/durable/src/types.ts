@@ -105,6 +105,9 @@ export interface FeatureWorkApi {
   taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
   /** Where the branch stands, and which files were changed since a commit. */
   since?(copy: FeatureCopy, from: string | null): Promise<{ head: string; files: string[] }>;
+  /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
+  loose?(copy: FeatureCopy): Promise<string[]>;
+  putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;
   /** The branch goes back to this commit. All that was there, also what was not committed, stays readable under a name of its own. */
   setAside?(copy: FeatureCopy, o: { to: string; name: string }): Promise<void>;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */

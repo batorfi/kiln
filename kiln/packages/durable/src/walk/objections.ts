@@ -62,6 +62,8 @@ export function look(before: readonly Objection[], at: { gate: GateKey; round: n
   if (r.verdict === "objection" && fresh.length === 0 && stays === 0) fresh.push(raise({ text: r.note?.trim() || `The ${by.replace(/-/g, " ")} objects and does not say to what.` }));
   return { list: [...list, ...fresh], raised: fresh.length, settled, stays };
 }
+/** The gate whose findings a repair is about. */
+export const repairOf = (w: { instruction?: { from: string }; lastVerdict?: { gate?: string }; cursor: string }): string => /^gate:[^:]+:([^:]+):/.exec(w.instruction?.from ?? "")?.[1] ?? w.lastVerdict?.gate ?? w.cursor;
 /** What the author has to answer in this round before the judge looks again. */
 export const toAnswer = (list: readonly Objection[] | undefined, gate: string, round: number): Objection[] => openAt(list, gate).filter((o) => !o.none && o.answer?.round !== round);
 
@@ -90,10 +92,10 @@ export function acceptsFault(v: unknown): string | null {
   for (const a of v as (Partial<Accept> | null)[]) { if (!a || Object.keys(a).some((k) => k !== "n" && k !== "reason") || !Number.isInteger(a.n) || a.n! < 1) return "each entry of accepts has the number of an objection and a reason"; if (typeof a.reason !== "string" || a.reason.trim() === "") return `say why you approve over objection O${a.n}`; if (a.reason.length > MOST_REASON) return `a reason can have at most ${MOST_REASON} letters`; }
   return new Set(v.map((a: Accept) => a.n)).size === v.length ? null : "accepts names an objection twice";
 }
-/** What stands against approving this gate now. */
-export function notAccepted(list: readonly Objection[] | undefined, gate: string, accepts: readonly Accept[] | undefined): string | null {
+/** What stands against this decision. `sent`: the work goes back. Then the person names only the objections that they do not share: nobody has to deal with those, and the others go to the author. */
+export function notAccepted(list: readonly Objection[] | undefined, gate: string, accepts: readonly Accept[] | undefined, sent = false): string | null {
   const open = openAt(list, gate), missing = open.filter((o) => !accepts?.some((a) => a.n === o.n)), more = (accepts ?? []).filter((a) => !open.some((o) => o.n === a.n)), names = (x: { n: number }[]): string => x.map((o) => `O${o.n}`).join(", ");
-  if (missing.length > 0) return `objections-open: ${missing.length === 1 ? "one objection is" : `${missing.length} objections are`} open (${names(missing)}); say why you approve all the same, for ${missing.length === 1 ? "it" : "each one"}`;
+  if (missing.length > 0 && !sent) return `objections-open: ${missing.length === 1 ? "one objection is" : `${missing.length} objections are`} open (${names(missing)}); say why you approve all the same, for ${missing.length === 1 ? "it" : "each one"}`;
   return more.length > 0 ? `${names(more)} ${more.length === 1 ? "is" : "are"} not open at this gate` : null;
 }
 /** In the commit of the move. */

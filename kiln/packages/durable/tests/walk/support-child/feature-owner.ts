@@ -15,7 +15,7 @@ export const GOOD: Record<string, string> = { "known.md": "# Known\n\nMost failu
 /** The concept is without its premises at first, `bad` times. */
 export const faultyFirst = (bad: number): Writes => (role, n) => (role === "researcher" ? { "known.md": GOOD["known.md"]! } : role === "concept-writer" ? { "concept.md": n <= bad ? GOOD["concept.md"]!.replace("## Premises", "## Thoughts") : GOOD["concept.md"]! } : {});
 /** Commands that are played: each one that is asked for is written down. */
-export interface PlayedCommands { /** The build is played too: its commits are lines of a file. */ builds?: true; says?(text: string, n: number): Partial<CommandRun>; wait?(text: string): Promise<unknown> }
+export interface PlayedCommands { /** The build is played too: its commits are lines of a file. */ builds?: true; says?(text: string, n: number, dir: string): Partial<CommandRun> | undefined; wait?(text: string): Promise<unknown> }
 /** Commits of the build as lines of `built.txt`: step, files. What the worker changes is what it writes into `changed.txt`. */
 export function playedBuild(dir: string): Partial<FeatureWorkApi> {
   const at = join(dir, "built.txt"), changes = join(dir, "changed.txt"), all = (): { steps: string[]; commit: string; files: string[]; subject: string }[] => (existsSync(at) ? readFileSync(at, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -23,6 +23,7 @@ export function playedBuild(dir: string): Partial<FeatureWorkApi> {
     taskCommits: async (_c, steps) => Object.fromEntries(steps.flatMap((x) => { const c = all().find((y) => y.steps.includes(x)); return c ? [[x, c.commit]] : []; })),
     since: async () => ({ head: all().at(-1)?.commit ?? "5afe", files: [...new Set(all().flatMap((x) => x.files))] }),
     commitTask: async (_c, x) => { const had = all().find((y) => y.steps.includes(x.step)); if (had) return { commit: had.commit, made: false, files: had.files, putBack: [] }; const changed = existsSync(changes) ? [...new Set(readFileSync(changes, "utf8").split("\n").filter(Boolean))] : [], mine = changed.filter((f) => x.files === null || x.files.includes(f)), other = changed.filter((f) => !mine.includes(f)); writeFileSync(changes, ""); const commit = createHash("sha256").update(x.step).digest("hex").slice(0, 8); if (mine.length > 0) appendFileSync(at, `${JSON.stringify({ steps: [x.step, ...x.also], commit, files: mine, subject: x.subject, body: x.body })}\n`); return { commit: mine.length > 0 ? commit : all().at(-1)?.commit ?? "5afe", made: mine.length > 0, files: mine, putBack: other }; },
+    loose: async () => (existsSync(changes) ? readFileSync(changes, "utf8").split("\n").filter(Boolean) : []), putBack: async (_c, paths) => { appendFileSync(join(dir, "put-back.txt"), `${paths.join(",")}\n`); writeFileSync(changes, readFileSync(changes, "utf8").split("\n").filter((l) => l && !paths.includes(l)).map((l) => `${l}\n`).join("")); },
     setAside: async (_c, x) => { appendFileSync(join(dir, "aside.txt"), `${x.name} ${x.to}\n`); writeFileSync(at, ""); writeFileSync(changes, ""); },
     modelsFor: async () => [{ id: "stronger", tier: "strongest", where: "remote" }],
   };
@@ -36,7 +37,7 @@ export function playedWork(dir: string, o: { missing?: string[]; fails?: string;
     ...(o.commands ? {
       commands: async () => ({ allowed: existsSync(join(dir, "allowed.json")) ? JSON.parse(readFileSync(join(dir, "allowed.json"), "utf8")) : null, suggested: { commands: ["npm test"], packages: "npm ci" }, packagesChanged: existsSync(join(dir, "changed")) }),
       allow: async (_c, set, by) => { writeFileSync(join(dir, "allowed.json"), JSON.stringify({ packages: null, variables: [], minutes: 10, ...set, by, at: 1, digest: JSON.stringify(set) })); },
-      run: async (_c, x) => { appendFileSync(join(dir, "ran.txt"), `${x.kind} ${x.text}\n`); await o.commands!.wait?.(x.text); return { kind: x.kind, text: x.text, commit: "c0ffee", exit: 0, ms: 5, output: "all passed", cut: false, ...o.commands!.says?.(x.text, readFileSync(join(dir, "ran.txt"), "utf8").split("\n").filter(Boolean).length) }; },
+      run: async (_c, x) => { appendFileSync(join(dir, "ran.txt"), `${x.kind} ${x.text}\n`); await o.commands!.wait?.(x.text); return { kind: x.kind, text: x.text, commit: o.commands!.builds && existsSync(join(dir, "built.txt")) ? (readFileSync(join(dir, "built.txt"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).commit as string).at(-1) ?? "5afe") : o.commands!.builds ? "5afe" : "c0ffee", exit: 0, ms: 5, output: "all passed", cut: false, ...o.commands!.says?.(x.text, readFileSync(join(dir, "ran.txt"), "utf8").split("\n").filter(Boolean).length) }; },
     } satisfies Partial<FeatureWorkApi> : {}),
     ...(o.commands?.builds ? playedBuild(dir) : {}),
     prepare: async (_c, p) => ({ documents: p.documents.filter((d) => d.endsWith("/concept.md")).map((path) => ({ path, digest: "d".repeat(64) })), ...(p.command ? { command: { text: `HOW TO ${p.command}: ${p.words}`, source: `speckit.${p.command}.md`, digest: "e".repeat(64), writes: [`specs/001/${p.command}/**`], hooks: ["after_specify: speckit.git.commit"] } } : {}) }),
@@ -56,7 +57,7 @@ export function whole(dir: string, o: { tasks?: string; says?: PlayedCommands["s
       return o.turn?.(role, n) ?? {};
     },
     // the test of T001 fails until the file of T002 is there
-    commands: { builds: true, ...(o.wait ? { wait: o.wait } : {}), says: (text, n) => o.says?.(text, n) ?? (existsSync(join(dir, "changed.txt")) && readFileSync(join(dir, "changed.txt"), "utf8").includes("tests/retry.test.ts") && !readFileSync(join(dir, "changed.txt"), "utf8").includes("src/retry.ts") ? { exit: 1, output: "1 test failed: it tries again" } : {}) },
+    commands: { builds: true, ...(o.wait ? { wait: o.wait } : {}), says: (text, n) => o.says?.(text, n, dir) ?? (existsSync(join(dir, "changed.txt")) && readFileSync(join(dir, "changed.txt"), "utf8").includes("tests/retry.test.ts") && !readFileSync(join(dir, "changed.txt"), "utf8").includes("src/retry.ts") ? { exit: 1, output: "1 test failed: it tries again" } : {}) },
   };
 }
 export const turnsIn = (dir: string): { role: string; brief: string }[] => (existsSync(join(dir, "turns.txt")) ? readFileSync(join(dir, "turns.txt"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { role: string; brief: string }) : []);

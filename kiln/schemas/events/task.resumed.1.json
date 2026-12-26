@@ -17,7 +17,8 @@
    "enum": [
     "again",
     "model",
-    "self"
+    "self",
+    "end"
    ],
    "type": "string"
   },

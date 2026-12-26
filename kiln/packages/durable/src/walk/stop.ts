@@ -10,7 +10,7 @@ import { OVER, type WalkDoc } from "./doc.ts";
 /** `tests`: they failed after two repairs. `nothing`: the worker changed nothing. `packages`: the command for them needs a new yes, or failed. `document`: it still has faults. `step`: the step itself could not be made or ended. */
 export type StopKind = "tests" | "nothing" | "packages" | "document" | "step";
 /** `again` with the person's words, or without; `model`: with another one; `self`: the person has repaired it in the copy, and KILN looks at it. Sending the feature back is a move of its own. */
-export type Way = { kind: "again"; hint?: string } | { kind: "model"; model: string; hint?: string } | { kind: "self" };
+export type Way = { kind: "again"; hint?: string } | { kind: "model"; model: string; hint?: string } | { kind: "self" } | /** The feature ends here. Its branch stays. */ { kind: "end" };
 export interface StopDocData { feature?: string; /** Counted, so that an answer to an earlier stop never counts for this one. */ n?: number; standing?: boolean; gate?: string; kind?: StopKind; /** The task or the step, as a person reads it. */ what?: string; why?: string; run?: CommandRun; ways?: Way["kind"][]; /** Whose step it is. */ role?: string; at?: number; way?: (Way & { by: string; at: number }) | null }
 
 export async function stopHere(tx: Tx, s: Services, feature: string, cause: string, x: { gate: string; kind: StopKind; what: string; why: string; run?: CommandRun; ways: Way["kind"][]; role: string; tries?: number }): Promise<void> {
@@ -32,14 +32,14 @@ export async function stopEnded(tx: Tx, feature: string): Promise<void> { const 
 
 export async function goOn(s: Services, feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>> {
   if (!isActor(by) || !/^human@/.test(by)) return refused("not-authorized", { detail: "only a person says how it goes on" });
-  if (typeof way !== "object" || way === null || !["again", "model", "self"].includes(way.kind) || !Number.isSafeInteger(n)) return refused("invalid-move", { detail: "say how it goes on" });
-  const hint = way.kind === "self" ? undefined : way.hint; if (hint !== undefined && (typeof hint !== "string" || hint.length > 10_000)) return refused("invalid-move", { detail: "a hint has at most 10000 letters" });
+  if (typeof way !== "object" || way === null || !["again", "model", "self", "end"].includes(way.kind) || !Number.isSafeInteger(n)) return refused("invalid-move", { detail: "say how it goes on" });
+  const hint = way.kind === "self" || way.kind === "end" ? undefined : way.hint; if (hint !== undefined && (typeof hint !== "string" || hint.length > 10_000)) return refused("invalid-move", { detail: "a hint has at most 10000 letters" });
   if (way.kind === "model") { const can = await s.work?.modelsFor?.((await s.store.snapshot<StopDocData>("kiln.stop", feature))?.role ?? "") ?? []; if (!can.some((m) => m.id === way.model)) return refused("invalid-move", { detail: "this model cannot be used here" }); }
-  const clean: Way = way.kind === "self" ? { kind: "self" } : way.kind === "model" ? { kind: "model", model: way.model, ...(hint?.trim() ? { hint: hint.trim() } : {}) } : { kind: "again", ...(hint?.trim() ? { hint: hint.trim() } : {}) };
+  const clean: Way = way.kind === "self" || way.kind === "end" ? { kind: way.kind } : way.kind === "model" ? { kind: "model", model: way.model, ...(hint?.trim() ? { hint: hint.trim() } : {}) } : { kind: "again", ...(hint?.trim() ? { hint: hint.trim() } : {}) };
   const out = await runCommand(s, key, "feature.go-on", { feature, n, way: clean as unknown as JSON, by }, async (tx) => {
     const w = await tx.doc<WalkDoc>("kiln.walk", feature, {}), d = await tx.doc<StopDocData>("kiln.stop", feature, {});
     if (!d.standing || (OVER as readonly string[]).includes(w.status ?? "")) throw new Refuse(refused("stale", { detail: "this feature does not stand still" })); if (d.n !== n || d.way) throw new Refuse(refused("stale", { detail: "it was already said how this goes on" }));
     if (w.pending) throw new Refuse(refused("stale", { detail: "this feature was sent back" })); if (!d.ways?.includes(clean.kind)) throw new Refuse(refused("invalid-move", { detail: "this does not help here" }));
-    d.way = { ...clean, by, at: s.now() }; await appendEvent(tx, { type: "task.resumed", subject: feature, at: s.now(), actor: by, cause: key, data: { feature, gate: d.gate!, how: clean.kind, ...(clean.kind === "model" ? { model: clean.model } : {}), ...(clean.kind !== "self" && clean.hint ? { hint: true } : {}) } }); return { kind: clean.kind };
+    d.way = { ...clean, by, at: s.now() }; await appendEvent(tx, { type: "task.resumed", subject: feature, at: s.now(), actor: by, cause: key, data: { feature, gate: d.gate!, how: clean.kind, ...(clean.kind === "model" ? { model: clean.model } : {}), ...("hint" in clean && clean.hint ? { hint: true } : {}) } }); return { kind: clean.kind };
   }, by); s.watch.notify(feature); return out;
 }

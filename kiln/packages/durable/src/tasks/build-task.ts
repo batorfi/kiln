@@ -16,6 +16,7 @@ import { ranEvent, SAFE_POINT, type SafePointDocData } from "../walk/commands.ts
 import type { WalkDoc } from "../walk/doc.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkState } from "../walk/state.ts";
+import { answersIn, type ObjectionsDocData } from "../walk/objections.ts";
 import { stopEnded, stopHere, wayOn, type StopDocData, type StopKind } from "../walk/stop.ts";
 import { materialOf, ownStepFor, type FeatureWorkDocData } from "../walk/walk.ts";
 import { decisionForCall } from "./risky-slots.ts";
@@ -44,7 +45,7 @@ export const taskStep = (feature: string, n: number, id: string): string => `tas
 export interface BuildInput { feature: string; n: number; walk: WalkInput; w: WalkState; flow: FlowDefinition; /** A repair that a gate asked for. Absent: the tasks of the plan. */ repair?: { id: string; gate: string }; /** Begin again at the safe point: the attempt before is set aside. */ aside?: { to: string; name: string } }
 type Run = Runtime<any, BuildResult>;
 type BuildCheckpoint = { phase: "begin" } | { phase: "next" } | { phase: "take"; i: number; unitId: TaskId } | { phase: "check"; i: number; c: number } | { phase: "keep"; i: number } | { phase: "stopped"; i: number };
-export type BuildResult = { state: "done" | "moved" };
+export type BuildResult = { state: "done" | "moved" | "ended" };
 
 const LOCKS: Record<string, string[]> = { "package.json": ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock"], "Cargo.toml": ["Cargo.lock"], "go.mod": ["go.sum"], "pyproject.toml": ["uv.lock", "poetry.lock"], "Gemfile": ["Gemfile.lock"] };
 /** The files that the commit of a task may hold: those that it names, and the lock file that belongs to a list of packages. */
@@ -64,7 +65,7 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
   const stop = async (task: { id: TaskId; input: BuildInput }, run: Run, i: number, kind: StopKind, why: string, x: { run?: CommandRun; also?(tx: Tx): Promise<void> } = {}): Promise<void> => {
     const t = task.input; await run.commit(async (tx) => {
       await x.also?.(tx); let it!: BuildItem; await change(tx, t, (all) => { it = all[i]!; it.state = "stopped"; });
-      await stopHere(tx, s, t.feature, `task:${task.id}`, { gate: t.w.cursor, kind, what: what(it), why, ways: ["again", "model", "self"], role: BUILDER, tries: it.tries, ...(x.run ? { run: { ...x.run, output: endOf(x.run.output) } } : {}) });
+      await stopHere(tx, s, t.feature, `task:${task.id}`, { gate: t.w.cursor, kind, what: what(it), why, ways: ["again", "model", "self", "end"], role: BUILDER, tries: it.tries, ...(x.run ? { run: { ...x.run, output: endOf(x.run.output) } } : {}) });
       return { status: "running", checkpoint: { phase: "stopped", i } };
     }); s.watch.notify(t.feature);
   };
@@ -118,7 +119,9 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
           return stop(task, run, i, "step", why, { also: async (tx) => { if (o!.status === "failed") await appendUnitEvent(tx, s, "unit.failed", { unit: unitId, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${unitId}`, correlation: `run:${t.feature}`, reason: why }); } });
         }
         const asked = (await s.store.snapshot<RiskyDecisionDocData>("kiln.risky-decision", String(unitId)))?.outside ?? [], yes: string[] = []; for (const a of asked) if ((await decisionForCall(s, unitId, a.callId)) === "allow") yes.push(a.path);
-        await run.commit(async (tx) => { await change(tx, t, (all) => { const x = all[i]!; x.went = [...(x.went ?? []), { unit: unitId, said: String((o!.result as unknown as UnitResult).results?.at(-1) ?? "").slice(-4000), at: s.now() }]; if (yes.length > 0) x.more = [...new Set([...(x.more ?? []), ...yes])]; }); return { status: "running", checkpoint: { phase: "check", i, c: 0 } }; }); s.watch.notify(t.feature);
+        await run.commit(async (tx) => { await change(tx, t, (all) => { const x = all[i]!; x.went = [...(x.went ?? []), { unit: unitId, said: String((o!.result as unknown as UnitResult).results?.at(-1) ?? "").slice(-4000), at: s.now() }]; if (yes.length > 0) x.more = [...new Set([...(x.more ?? []), ...yes])]; });
+          if (t.repair) { const od = await tx.doc<ObjectionsDocData>("kiln.objections", t.feature, { feature: t.feature, list: [] }); od.list = plain(answersIn(String((o!.result as unknown as UnitResult).results?.at(-1) ?? ""), plain(od.list ?? []), { gate: t.repair.gate, round: t.w.rounds[t.repair.gate as never] ?? 0, changed: true }).list); }
+          return { status: "running", checkpoint: { phase: "check", i, c: 0 } }; }); s.watch.notify(t.feature);
       },
       check: async (task, run) => {
         const t = task.input, { i, c } = task.checkpoint as { i: number; c: number }, d = await read(t), it = d.items[i]!, copy = await copyOf(t);
@@ -161,8 +164,9 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
         const way = await wayOn(s, t.feature, run.signal, stop_?.kind === "packages" && stop_.run === undefined ? async () => { const n = await s.work!.commands!(copy); return n.allowed !== null && !(n.allowed.packages !== null && n.packagesChanged); } : undefined); if (way === null || run.signal.aborted) return;
         await run.commit(async (tx) => {
           await stopEnded(tx, t.feature); if (way === "moved") { await change(tx, t, (all) => { all[i]!.state = "waiting"; }); return ended("moved"); }
+          if (way !== "ready" && way.kind === "end") return ended("ended");
           const look = way === "ready" || way.kind === "self" || (stop_?.kind === "packages" && way.kind === "again" && !way.hint);
-          await change(tx, t, (all) => { const x = all[i]!; x.state = look ? "running" : "waiting"; x.tries = 0; delete x.hint; if (way !== "ready") { if (way.kind === "self") x.byHand = true; else delete x.byHand; if (way.kind === "model") x.model = way.model; if (way.kind !== "self" && way.hint) x.hint = way.hint; } });
+          await change(tx, t, (all) => { const x = all[i]!; x.state = look ? "running" : "waiting"; x.tries = 0; delete x.hint; if (way !== "ready") { if (way.kind === "self") x.byHand = true; else delete x.byHand; if (way.kind === "model") x.model = way.model; if ("hint" in way && way.hint) x.hint = way.hint; } });
           return { status: "running", checkpoint: look ? { phase: "check", i, c: 0 } : { phase: "next" } };
         }); s.watch.notify(t.feature);
       },

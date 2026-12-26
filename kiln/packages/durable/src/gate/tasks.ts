@@ -83,8 +83,8 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                 const decidedAt = s.now();
                 md.record = plain({ gateId, key: request.key, move: { ...request.move }, decidedAt, seq: 1 as const });
                 if (request.known !== undefined) md.known = request.known;
-                if (request.kind !== "withdraw" && request.move.kind === "approve" && request.move.accepts?.length) {
-                  const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], od = await tx.doc<ObjectionsDocData>("kiln.objections", feature, {}), against = notAccepted(plain(od.list ?? []), gate, request.move.accepts); if (against) throw new Error(against);
+                if (request.kind !== "withdraw" && request.move.accepts?.length) {
+                  const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], od = await tx.doc<ObjectionsDocData>("kiln.objections", feature, {}), against = notAccepted(plain(od.list ?? []), gate, request.move.accepts, request.move.kind !== "approve"); if (against) throw new Error(against);
                   od.list = plain(accepted(plain(od.list!), gate, request.move.accepts, { by: request.move.decidedBy, gateId, at: decidedAt }));
                   await appendEvent(tx, { type: "objection.accepted", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), objections: request.move.accepts.map((a) => a.n) } });
                 }

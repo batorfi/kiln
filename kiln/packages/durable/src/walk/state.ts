@@ -48,6 +48,8 @@ export interface WalkState {
   revs: Record<string, string>;
   /** The previous move's note: the next step's instruction (GATE-5). */
   instruction?: { from: string; note: string };
+  /** r63 T033: how a person said that this step goes on: with a hint, or with another model. */
+  force?: { step: string; model?: string; hint?: string };
   /** r63: what KILN found wrong in the document of the step that is made next. */
   faulty?: Faulty;
   recross: Recross | null;

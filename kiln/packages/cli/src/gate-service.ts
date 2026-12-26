@@ -1,5 +1,6 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import type { Way } from "#durable/walk/stop.ts";
 import { commandsFault } from "#durable/walk/commands.ts";
 import type { CommandSet } from "#durable/types.ts";
 import { objectionsOf } from "./objections-view.ts";
@@ -266,6 +267,11 @@ export class GateService {
       case "allow-commands": {
         only(a, ["feature", "key", "commands", "packages", "local", "variables", "minutes"]); const feature = this.text(a, "feature", 200, true)!, set = { commands: a.commands, packages: a.packages ?? null, ...(a.local !== undefined && a.local !== null ? { local: a.local } : {}), ...(a.variables !== undefined ? { variables: a.variables } : {}), ...(a.minutes !== undefined ? { minutes: a.minutes } : {}) };
         const wrong = commandsFault(set); if (wrong) throw new Fault(400, wrong); const r = await this.d.f.allowCommands(feature, keyOf(a), this.d.me(), set as CommandSet); if (r.status === "refused") throw new Fault(422, r.detail ?? "these commands cannot be allowed"); return { done: "allow-commands", tried: r.result.tried };
+      }
+      case "go-on": {
+        only(a, ["feature", "key", "n", "how", "hint", "model"]); const feature = this.text(a, "feature", 200, true)!, hint = this.text(a, "hint", 10_000, false), how = a.how; if (!Number.isSafeInteger(a.n)) throw new Fault(400, "say which stop this answers"); if (typeof how !== "string" || !["again", "model", "self", "end"].includes(how)) throw new Fault(400, "say how it goes on");
+        const way = how === "model" ? { kind: how, model: this.text(a, "model", 200, true)!, ...(hint ? { hint } : {}) } : how === "again" ? { kind: how, ...(hint ? { hint } : {}) } : { kind: how }, key = keyOf(a), go = async (): Promise<object> => { const r = await this.d.f.goOn(feature, key, this.d.me(), a.n as number, way as Way); if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "this cannot go on like that", r.reason === "stale" ? { stale: true } : {}); return { done: "go-on", how }; };
+        if (how !== "end") return go(); const k = await this.known(feature); return twice(a, { title: `End ${k.name}?`, says: ["It is not built further, and nothing is merged.", "What is finished stays on its branch, and the record keeps everything."] }, [feature, a.n, how], go);
       }
       case "to-colleague": {
         only(a, ["gateId", "key", "to"]); const { gateId } = await this.openGate(a), key = keyOf(a), to = (await this.others(gateId)).can.find((p) => p.value === a.to); if (!to) throw new Fault(400, "choose somebody who may decide in this workshop", { field: "to" });

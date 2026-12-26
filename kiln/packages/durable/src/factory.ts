@@ -37,6 +37,7 @@ import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
 import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
 import { askAgain, lookAgainKind } from "./walk/look-again.ts";
+import { proofKind } from "./walk/proof.ts";
 import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
 import type { CommandSet } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
@@ -557,7 +558,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), safePointKind(services), buildKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), safePointKind(services), buildKind(services), proofKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**

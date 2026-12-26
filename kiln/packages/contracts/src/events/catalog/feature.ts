@@ -19,7 +19,7 @@ export const featureEntries: CatalogEntry[] = [
   entry("objection.accepted", obj({ feature: nonEmpty, gate: nonEmpty, round: int, objections: arrayOf(int) })),
   entry("task.committed", obj({ feature: nonEmpty, gate: nonEmpty, task: nonEmpty, of: int, files: int, repairs: int, commit: nonEmpty, with: arrayOf(nonEmpty), putBack: int }, ["feature", "gate", "task", "files", "repairs"])),
   entry("task.stopped", obj({ feature: nonEmpty, gate: nonEmpty, kind: oneOfStr("tests", "nothing", "packages", "document", "step"), what: str, tries: int }, ["feature", "gate", "kind", "what"])),
-  entry("task.resumed", obj({ feature: nonEmpty, gate: nonEmpty, how: oneOfStr("again", "model", "self"), model: nonEmpty, hint: { type: "boolean" } }, ["feature", "gate", "how"])),
+  entry("task.resumed", obj({ feature: nonEmpty, gate: nonEmpty, how: oneOfStr("again", "model", "self", "end"), model: nonEmpty, hint: { type: "boolean" } }, ["feature", "gate", "how"])),
   entry("commands.allowed", obj({ feature: nonEmpty, commands: arrayOf(nonEmpty), packages: nonEmpty, local: nonEmpty, variables: arrayOf(nonEmpty) }, ["feature", "commands"])),
   entry("commands.ran", obj({ feature: nonEmpty, kind: oneOfStr("packages", "check"), command: nonEmpty, commit: nonEmpty, ms: int, exit: int, ended: oneOfStr("time", "stopped", "not-started") }, ["feature", "kind", "command", "commit", "ms"])),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),

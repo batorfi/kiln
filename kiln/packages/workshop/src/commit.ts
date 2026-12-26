@@ -32,15 +32,20 @@ export async function changedIn(place: string): Promise<{ path: string; isNew: b
   const all = (await gitIn(place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all"])).split("\0").filter(Boolean); return all.map((l) => ({ path: l.slice(3), isNew: l.startsWith("??") }));
 }
 const MOST_FILES = 2000;
+/** Takes these changes back. A folder with Git data of its own ends in "/": Git does not take it away, and neither does KILN. */
+async function asCommitted(place: string, some: readonly { path: string; isNew: boolean }[]): Promise<void> {
+  const old = some.filter((x) => !x.isNew).map((x) => `:(literal)${x.path}`), fresh = some.filter((x) => x.isNew && !x.path.endsWith("/")).map((x) => `:(literal)${x.path}`);
+  for (let i = 0; i < old.length; i += 500) await gitIn(place, ["checkout", "--quiet", "HEAD", "--", ...old.slice(i, i + 500)]);
+  for (let i = 0; i < fresh.length; i += 500) await gitIn(place, ["clean", "-fdq", "--", ...fresh.slice(i, i + 500)]);
+}
+/** The same for files by name: only what is changed now, and nothing else in the copy. */
+export async function putBack(place: string, paths: readonly string[]): Promise<void> { const want = new Set(paths); await gitIn(place, ["reset", "--quiet"]); await asCommitted(place, (await changedIn(place)).filter((x) => want.has(x.path))); }
 /** r63 T032 (R10): the commit of a task. Of what is changed only what `mine` says goes in; the rest is put back, whoever made it, and named. */
 export async function commitTask(copy: Pick<Copy, "place" | "base" | "branch">, c: Omit<ToCommit, "paths">, mine: (path: string) => boolean): Promise<Committed & { putBack: string[] }> {
   const there = await commitOf(copy, c.step); if (there) return { ...(await commitStep(copy, { ...c, paths: ["."] })), putBack: [] };
   await gitIn(copy.place, ["reset", "--quiet"]);
   const all = await changedIn(copy.place), own = all.filter((x) => mine(x.path)), other = all.filter((x) => !mine(x.path)); if (own.length > MOST_FILES) throw new CopyError(`this step changed ${own.length} files; more than ${MOST_FILES} are no single step`);
-  // a folder with Git data of its own ends in "/". Git does not take it away, and neither does KILN: it is only named
-  const old = other.filter((x) => !x.isNew).map((x) => x.path), fresh = other.filter((x) => x.isNew && !x.path.endsWith("/")).map((x) => x.path);
-  for (let i = 0; i < old.length; i += 500) await gitIn(copy.place, ["checkout", "--quiet", "HEAD", "--", ...old.slice(i, i + 500).map((p) => `:(literal)${p}`)]);
-  for (let i = 0; i < fresh.length; i += 500) await gitIn(copy.place, ["clean", "-fdq", "--", ...fresh.slice(i, i + 500).map((p) => `:(literal)${p}`)]);
+  await asCommitted(copy.place, other);
   if (own.length === 0) return { commit: (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), made: false, files: [], putBack: other.map((x) => x.path) };
   return { ...(await commitStep(copy, { ...c, paths: own.map((x) => x.path) })), putBack: other.map((x) => x.path) };
 }

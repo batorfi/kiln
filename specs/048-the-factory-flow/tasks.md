@@ -59,7 +59,7 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T031 Tests, then reading `tasks.md` and the order of tasks, those held back with a failing test (R7, FR-030).
 - [x] T032 Tests with a kill at each point, then the loop of building with a commit for each task, two repairs, then a stop: `durable/src/tasks/build-task.ts` (FR-031, FR-032, SC-005).
 - [ ] T033 Tests, then the ways on after a stop (FR-043).
-- [ ] T034 Tests, then what the reviewers get: changes, approved documents, output at this commit; start again at the safe commit.
+- [x] T034 Tests, then what the reviewers get: changes, approved documents, output at this commit; start again at the safe commit.
 - [ ] T035 Tests, then the state of each requirement with its proof (SC of US5, FR-021).
 - [ ] T036 The pages as designs g07 (with the command for packages added), 3-building, 3-task-stopped, g08, g08b, g09, g10.
 - [ ] T037 The first whole walk with played models, from the Roadmap gate to Verification. Security review, suite, notes of part D.

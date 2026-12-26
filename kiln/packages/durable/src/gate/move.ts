@@ -48,7 +48,7 @@ function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: stri
     const allowed = [g.gateKey as string, ...(g.returnsTo ?? [])];
     if (!allowed.includes(move.target)) return `"${move.target}" is not a place this gate can send work (allowed: ${allowed.join(", ")})`;
   }
-  if (move.accepts !== undefined) { if (move.kind !== "approve") return "accepts belongs to an approval"; const f = acceptsFault(move.accepts); if (f) return f; }
+  if (move.accepts !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "accepts does not belong to this move"; const f = acceptsFault(move.accepts); if (f) return f; }
   if (move.admit !== undefined) {
     if (g.gateKey !== "gate0" || move.kind !== "approve") return "admit belongs to the Roadmap gate's approve";
     if (!isObj(move.admit)) return "admit is an object";
@@ -148,7 +148,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // r63 (FR-013, FR-016): what the person wrote goes out with their move. Not asked again for a gate that was settled: then the draft is empty
     const with_ = ended?.record ? { sent: null } : await sentWith(s, gateId, move); if ("status" in with_) return with_;
     // r63 (FR-021): a judge does not decide, and nobody approves over what it said without a word
-    const against = ended?.record || move.kind !== "approve" ? null : notAccepted(s.work ? (await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOfGateId(gateId) ?? ""))?.list : undefined, g.gateKey as string, move.accepts); if (against) return refused("invalid-move", { detail: against });
+    const against = ended?.record || (move.kind !== "approve" && !move.accepts?.length) ? null : notAccepted(s.work ? (await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOfGateId(gateId) ?? ""))?.list : undefined, g.gateKey as string, move.accepts, move.kind !== "approve"); if (against) return refused("invalid-move", { detail: against });
     // r35 (R11): read before the slot is taken, so that it goes into the same commit as the decision. It never holds one up: not by failing, and not by taking long
     const known = g.gateKey === "gate0" && !ended?.record && s.evidence ? await inTime(s.evidence.forRoadmap(featureOfGateId(gateId))) : undefined;
     let how: "arrived" | "raced" = "arrived";

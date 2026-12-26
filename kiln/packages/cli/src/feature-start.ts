@@ -141,6 +141,8 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     commitTask: async (copy, c) => { const may = c.files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; const { files: _, ...rest } = c; return copiesPort.commitTask(copy, rest, (p) => !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p)))); },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
     since: async (copy, from) => ({ head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }),
+    loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
+    putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
     setAside: (copy, x) => copiesPort.setAside(copy, x),
     modelsFor: async (role) => {
       const c = o.config(), env = o.env ?? process.env; let have: Set<string> | null = null; const now = modelOf(c, o.factory, role)?.id;

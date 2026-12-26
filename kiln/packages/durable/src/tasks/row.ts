@@ -70,6 +70,7 @@ export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResul
       begin: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.begin(s, task as never, run); },
       work: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.work(s, task as never, run); },
       verify: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.verify(s, task as never, run); },
+      halted: async (task, run) => walk.halted(s, task as never, run),
       open: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.open(s, task as never, run); },
       decide: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.decide(s, task as never, run); },
     },
