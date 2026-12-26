@@ -4,7 +4,7 @@
 3-building 1050
 3-task-stopped 1000
 4-agents 1120
-5-terminal 1060
+5-terminal 1260
 g01-roadmap 1720
 g02-concept 1900
 g03-architecture 2700
@@ -18,4 +18,8 @@ g09-ui-review 2250
 g10-verification 2200
 g11-documentation 1850
 g12-merge 2180
+g12b-pull-request 1220
+g12c-merge-states 2150
+g08b-code-review-round-2 1950
+g-moves 1650
 6-narrow 1760 1690

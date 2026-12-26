@@ -20,10 +20,14 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `3-building` | task by task, with commits | 4 |
 | `3-task-stopped` | a task that did not pass, and four ways on | 4 |
 | `g08-code-review` | changes by requirement, findings at their line | 5 |
+| `g08b-code-review-round-2` | the repairs, and the answer to each finding | 5 |
 | `g09-ui-review` | approved beside built, and checks that did not run | 5 |
 | `g10-verification` | each requirement: proven, failed, not proven | 5 |
 | `g11-documentation` | the changed documents | 7 |
-| `g12-merge` | what is pushed, all decisions, all that was accepted | 7 |
+| `g12-merge` | the text, all decisions, all that was accepted; approving pushes and opens the pull request | 7 |
+| `g12b-pull-request` | the open pull request, its checks and reviews, and merging as the second step | 7 |
+| `g12c-merge-states` | pushing, waiting for GitHub, five things that go wrong, no code host, merged | 7 |
+| `g-moves` | what appears when a move is pressed, for all gates | 2, 3, 5 |
 | `4-agents` | who works at which gate, and one file | 8 |
 | `5-terminal` | reading, answering and deciding in the terminal | 2 |
 | `6-narrow` | four of them at 390 px | all |
@@ -40,11 +44,14 @@ Dark: `1-now-dark`, `g05-specification-dark`.
 6. **An objection stands with its answer.** One can side with either.
 7. **Approve stands first at every gate**, all moves look the same, and none is chosen. Moves that a gate does not have are named, with the reason.
 8. **What was accepted although open** follows the feature to Merge.
-9. **Nothing goes to the code host** before the Merge gate.
+9. **Nothing goes to the code host** before the Merge gate. Approving there pushes everything and opens a real pull request.
+10. **Merging is a second step** of a person, in KILN or on GitHub.
+11. **Each move is confirmed once**, and says what is done again and what it costs.
 
 ## What would change in the charter and the design system, with the approval
 
 - S1 and S4: the track with its states and motion. S4: building task by task, and a stopped task.
 - S6: documents, comments, questions, the exchange with a judge, for each of the twelve gates.
+- The flow (`docs/concepts/the-flow.md` §3 and §6.9): approving at Merge opens the pull request, and merging follows as a second step. Today it says that approving merges.
 - S7: what approving begins, and its limit of cost. S9: the tab Agents.
 - Design system: motion for work, the parts *track*, *comment* and *question*.

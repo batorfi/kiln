@@ -41,6 +41,7 @@ A trial with an invented feature and Spec Kit's own command `specify` showed: th
 - Q: What should happen when a feature reaches its spending limit for models that run elsewhere? → A: KILN stops before a request that could go over it, keeps all finished work, and asks whether to raise the limit. $5 is filled in at the Roadmap gate, and the person can change it.
 - Q: If a person changes the words of a document after a critic has judged it, must the critic read it again before they can approve? → A: No. KILN runs its own check again, the page says that the critic has not seen the change, and the person can ask for another look.
 - Q: When should KILN commit a feature's documents to the project's Git history? → A: When a person approves a gate: one commit for each approval, on the feature's branch. Drafts stay in KILN's record.
+- Q: What happens when a person approves at the Merge gate? → A: KILN pushes all changes and opens a real pull request. Merging is a second step of the person, in KILN or on the code host.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -161,7 +162,7 @@ Anna looks at the page from across the room. The line to *Specification* moves, 
 
 ### User Story 7 - What was built gets merged (Priority: P2)
 
-The documents of the project are brought up to date, the text of the pull request says what was proven and what Anna accepted, and she merges.
+The documents of the project are brought up to date, and the text of the pull request says what was proven and what Anna accepted. She approves, and KILN pushes all commits and opens a real pull request. The checks pass, a colleague has read it, and she merges.
 
 **Why this priority**: it completes the way, and each part before it is useful alone.
 
@@ -171,8 +172,13 @@ The documents of the project are brought up to date, the text of the pull reques
 
 1. **Given** the Documentation gate, **When** it opens, **Then** the changed documents stand there with their changes marked, and can be commented on.
 2. **Given** the Merge gate, **When** it opens, **Then** it shows the commits, all decisions and by whom, and everything that was accepted although open.
-3. **Given** a person merges, **When** the project has a code host, **Then** the branch is pushed and the pull request opened only then, and the page said so before. For a review by colleagues the person can ask for both earlier, at this gate, which goes on waiting.
-4. **Given** the text of the pull request, **When** it holds something that looks like a key or a path of somebody's computer, **Then** nothing is sent and the page shows the place.
+3. **Given** a person approves at the Merge gate, **When** the project has a code host, **Then** KILN pushes all commits of the feature's branch and opens one real pull request with the approved text, and merges nothing.
+4. **Given** the pull request is open, **When** the page is read, **Then** it shows the link, the checks, the reviews and conflicts with main, and the person can merge when what the code host requires is there.
+5. **Given** the pull request was merged on the code host itself, **When** KILN sees it, **Then** the feature is finished, by whom and when.
+6. **Given** the push was refused or the pull request could not be opened, **When** the person tries again, **Then** there is one pull request, and the page said before what had failed.
+7. **Given** a check fails there, or a colleague asks for a change, **When** the person sends the work back, **Then** the new commits go into the same pull request.
+8. **Given** a project without a code host, **When** a person merges, **Then** the branch goes into the local main branch.
+9. **Given** the text of the pull request, **When** it holds something that looks like a key or a path of somebody's computer, **Then** nothing is sent and the page shows the place.
 
 ---
 
@@ -203,6 +209,8 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **Two people comment**: each comment has its author, and the first decision counts.
 - **A step writes outside the files it may write**: the change is not taken over, and the brief says so.
 - **The main branch moves on** while a feature is built: Merge says so and does not merge over it.
+- **Somebody else pushed to the branch**: KILN shows the commits and asks before it goes on.
+- **The code host does not answer**: the page says since when, and nothing is taken for passed.
 - **The project has no tests**: KILN says so at the Implementation gate. Requirements are then not proven, and never "proven".
 - **Tests that need the network** fail under these limits. KILN names the reason, so that nobody takes it for a fault in the code.
 - **Hooks of Spec Kit** in the project: KILN names those that it does not run.
@@ -247,7 +255,14 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **FR-032**: After two failed repairs of a task the feature MUST stop and show the output.
 - **FR-033**: The commands MUST be approved by a person before their first run and after each change.
 - **FR-034**: What these commands start MUST NOT get KILN's keys, MUST NOT reach another machine, and MUST be able to write only inside the feature's own copy. Where the system cannot enforce this, KILN MUST say so and ask a person before each run.
-- **FR-035**: Nothing MUST be pushed before a person asks for it at the Merge gate.
+- **FR-035**: Nothing MUST be pushed before a person approves at the Merge gate.
+
+**Merging**
+
+- **FR-036**: Approving at the Merge gate MUST push all commits of the feature's branch and open one pull request on the project's code host, with the approved title and text. It MUST NOT merge. Trying again after a failure or a crash MUST NOT open a second one.
+- **FR-037**: While the pull request is open, the page MUST show its link, checks, reviews and conflicts, as the code host gives them, and say when it asked last.
+- **FR-038**: Merging MUST be a separate step of a person, in KILN or on the code host. KILN MUST NOT offer it while something that the code host requires is missing. The feature is finished only when it is merged.
+- **FR-039**: What people write on the code host MUST be shown as theirs and MUST NOT start work by itself. A person decides what goes to the worker. KILN MUST NOT ask for or keep the password of a code host.
 
 **Seeing**
 
