@@ -12,7 +12,7 @@ description: "Task list for Observability in full (r36)"
 ## Phase 1: Setup
 
 - [X] T001 Charter 0.11.0, design system 0.3.0 and the approved designs.
-- [ ] T002 The baseline: suite and `npm run check` on `main`'s code; and how long it takes to read a real database with 100,000 entries (R1, SC-007). Result in `notes.md`.
+- [x] T002 The baseline: suite and `npm run check` on `main`'s code; and how long it takes to read a real database with 100,000 entries (R1, SC-007). Result in `notes.md`.
 
 ## Phase 2: New facts (part A)
 
@@ -29,7 +29,7 @@ description: "Task list for Observability in full (r36)"
 - [x] T010 The feature page with its tabs, opening at *Journey*, as designs 1 and 1b: tokens in `shared.css`, the bar, the table; 390 pixels, keyboard, dark. *Trace* comes with part D and has no tab until then.
 - [x] T011 `kiln feature journey`, as design 7, with its place (FR-003, FR-070).
 - [x] T012 A real walk with a stop in between, compared with times worked out by hand (SC-001).
-- [ ] T013 Security review, suite, notes of part A.
+- [x] T013 Security review, suite, notes of part A.
 
 ## Phase 4: Numbers (part B, US2)
 

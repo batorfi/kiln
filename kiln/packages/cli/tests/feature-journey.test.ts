@@ -1,7 +1,7 @@
 // r36 T011: `kiln feature journey`, in the terminal: the same numbers as the page, with nobody running the factory, and no character that could move the cursor.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory } from "#durable/factory.ts";
@@ -23,9 +23,10 @@ test("by the name of its factory, without an owner; what is wrong is said in wor
   try {
     const f = await openFactory({ store }); await f.ready; await f.walks.admit("a", "billing", PLAIN); await drive(f, "billing", (g) => (g.gateKey === "4-plan" ? undefined : g.gateKey === "3-spec" && g.round === 1 ? { kind: "revise", note: "say\u001b[2J for whom" } : {})); await f.close();
     { const s = new WorkshopStore(host); try { s.registerFactory("shop", store, "The shop", Date.now()); } finally { s.close(); } }
-    const at = ["--host-dir", host, "--config-dir", config], before = (await showRecord(store)).length, run = (...a: string[]) => kiln(["feature", "journey", ...a, ...at]);
+    const at = ["--host-dir", host, "--config-dir", config], before = (await showRecord(store)).length, files = (): string[] => (readdirSync(dir, { recursive: true }) as string[]).filter((x) => !/-(?:shm|wal)$|^s\/projections/.test(x) /* the factory still writes there after it was closed */).sort(), had = files(), run = (...a: string[]) => kiln(["feature", "journey", ...a, ...at]);
     const [ok, named, none, wrong, odd, bare] = await Promise.all([run("billing"), run("billing", "--in", "the shop"), run("nobody"), run("billing", "--in", "other"), run("billing", "--colour", "red"), run()]);
     assert.equal(ok.code, 0, ok.stderr); assert.equal(named.stdout.split("\n")[0], ok.stdout.split("\n")[0]); assert.match(ok.stdout, /billing: waits at Work plan/); assert.match(ok.stdout, /asked for a revision/); assert.match(ok.stdout, /Merge +ahead\n/); assert.doesNotMatch(ok.stdout, /\u001b|undefined/);
-    assert.deepEqual([none.code, wrong.code, odd.code, bare.code], [1, 2, 2, 2]); assert.match(none.stderr, /has no feature "nobody"/); assert.match(wrong.stderr, /no factory "other"\. It has: The shop/); assert.match(odd.stderr, /--colour/); assert.match(bare.stderr, /name the feature/); assert.equal((await showRecord(store)).length, before);
+    assert.deepEqual([none.code, wrong.code, odd.code, bare.code], [1, 2, 2, 2]); assert.match(none.stderr, /has no feature "nobody"/); assert.match(wrong.stderr, /no factory "other"\. It has: The shop/); assert.match(odd.stderr, /--colour/); assert.match(bare.stderr, /name the feature/); assert.equal((await showRecord(store)).length, before); assert.deepEqual(files(), had);
+    const empty = join(dir, "empty"); mkdirSync(empty); const nothing = await kiln(["feature", "journey", "billing", "--host-dir", empty, "--config-dir", empty]), gone = await kiln(["feature", "journey", "billing", "--store", join(empty, "s"), "--host-dir", join(empty, "h"), "--config-dir", empty]); assert.deepEqual([nothing.code, gone.code, readdirSync(empty)], [2, 2, []]); assert.match(nothing.stderr, /no factory/); assert.match(gone.stderr, /no record at/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

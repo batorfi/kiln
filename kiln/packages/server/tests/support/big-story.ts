@@ -1,7 +1,7 @@
 // r36: a feature of five days, for the page and the terminal. Worked out by hand, in minutes after its admission: work 30 + 20 + 10 + 20 + 120 = 200; waiting 5 × 30 + 3360 + 2670 + 30 + 30 = 6240; neither 10 + 720 + 30 = 760; together 7200, which is five days.
 import { ME, Story } from "./made-record.ts";
 
-export const BEN = "human@ben", NOTE = `<img src=x onerror="document.title='gone'"> the limit must be read once`;
+export const BEN = "human@ben";
 export function big(feature = "retry"): Story {
   const at = (n: number): number => 10 + n, s = new Story(feature).gate(0, 10, "gate0").admit(10, { "2a-experience": false }).put(10, "gate.not-applicable", { gate: "2a-experience", reason: { rule: {}, evaluated: {}, verdict: false } });
   const part = (from: number, work: number, key: string): void => { if (work > 0) s.step(at(from), at(from + work), `author:${key}:1`); s.gate(at(from + work), at(from + work + 30), key); };

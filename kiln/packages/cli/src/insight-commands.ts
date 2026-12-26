@@ -43,7 +43,7 @@ export function journeyText(r: FeatureRecord): string {
     if (s.rounds.length === 0 && s.state !== "works") { out.push(`${head}  ${AHEAD(s)}`); continue; }
     out.push(`${head}  ${t && all > 0 ? `worked ${lasting(t.worked)}   waited ${lasting(t.waited)}   neither ${lasting(t.neither)}` : ""}`.trimEnd());
     for (const x of s.rounds) { const [what, who, at] = roundWords(x, s.name); out.push(`  ${s.rounds.length > 1 ? x.round : " "}  ${what.padEnd(a)}  ${who.padEnd(b)}  ${at}`.trimEnd()); if (x.note) out.push(`       “${named(x.note, 160)}”`); }
-    if (s.state === "works") out.push("     ⓘ worked on now"); if (s.again) out.push("     it must be passed again"); if (s.fixes) out.push(`     repaired by itself ${many(s.fixes, "time")}`);
+    if (s.state === "works") out.push("     ⓘ worked on now"); if (s.again) out.push("     it must be passed again"); if (s.fixes) out.push(`     repaired by itself ${s.fixes === 1 ? "once" : `${s.fixes} times`}`);
   }
   return plain(out.join("\n"));
 }
