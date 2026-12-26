@@ -30,7 +30,8 @@ import { Fault, twice } from "./confirm.ts";
 import { askedAbout, letGo } from "./explore-ask.ts";
 import { budgetOf, choices, choose, ensureSettings, inUse, modelFor, takeModel } from "./explore-model.ts";
 import { pictureView, type PictureView } from "./concept-view.ts";
-import { partsOf } from "./knowledge-service.ts";
+import { citesOf, partsOf } from "./knowledge-service.ts";
+import { PlaceService, type Origin, type Shown } from "./place-service.ts";
 import { act, look, modelSaid, only, query, text, type Fields, type ModelSaid } from "./web-acts.ts";
 
 export interface ExploreDeps {
@@ -38,10 +39,12 @@ export interface ExploreDeps {
   /** Of a space. A test plays it. */
   model?: (s: Space) => Promise<SpaceModel | undefined>;
   installed?: () => string[];
+  /** r44. Left out: one of its own. */
+  places?: PlaceService;
 }
 /** Something that goes on after the answer. It is known as long as KILN runs; what it did is in the space. */
 interface Work { what: "open" | "scan" | "tests" | "ask"; space: string; since: number; state: "running" | "done" | "failed"; said?: string; stop: () => void; stopping?: true }
-const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url)), MOST_QUESTION = 2000, MOST_LINES = 120;
+const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url)), MOST_QUESTION = 2000;
 
 /** A scan reads and compares for minutes, so it is a process of its own, and the pages go on answering. It ends with KILN; what it finished is kept. */
 const scans = new Set<ChildProcess>();
@@ -68,7 +71,11 @@ const WORDS: Record<string, string> = { waiting: "waiting", running: "being answ
 export class ExploreService {
   private readonly d: ExploreDeps;
   private readonly work: Work[] = [];
-  constructor(d: ExploreDeps) { this.d = d; }
+  private readonly places: PlaceService;
+  constructor(d: ExploreDeps) { this.d = d; this.places = d.places ?? new PlaceService({ hostDir: d.hostDir, me: d.me }); }
+  /** r44 (FR-002): KILN read its own copy; a place opens in the repository that the space was made from. */
+  private origin(s: Space): Origin { return { about: `space:${s.id}`, repo: s.code, own: isAbsolute(s.repository) && existsSync(s.repository) ? s.repository : null, copy: "own" }; }
+  private spot(s: Space, file: string, from: number, to = from, commit = s.commit): Shown { return this.places.at(this.origin(s), { file, from, to, commit }); }
   private get home(): Home { return homeOf(this.d.hostDir); }
   private get by(): string { return this.d.me().replace(/^human@/, ""); }
   private async space(name: string): Promise<Space> { if (name === "") throw new Fault(400, "say which space", { field: "space" }); const s = (await listSpaces(this.home)).find((x) => x.name === name); if (!s) throw new Fault(404, "this space is not there any more", { stale: true }); return told(() => findSpace(this.home, name)); }
@@ -112,7 +119,7 @@ export class ExploreService {
   async map(name: string): Promise<object> {
     const s = await this.space(name), f = await this.facts(s), v = mapView(f), hot = new Set(hotSpotView(f).files.slice(0, 10).map((x) => x.file)), files = new Map(f.structure.modules.map((m) => [moduleId(m), m.files]));
     const parsed = Object.entries(v.notParsed).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${count(n, "file")} in ${l}`);
-    return clean({ commit: v.commit.slice(0, 8), groups: v.groups, modules: v.modules.map((m) => { const mine = files.get(m.id) ?? []; return { id: m.id, folder: m.folder, language: m.language ?? null, files: m.files, starts: m.entryPoints, uses: m.uses.map((u) => ({ module: u.module, tests: u.onlyInTests, at: u.at ? { file: u.at.file, from: u.at.from, to: u.at.to } : null })), usedBy: m.usedBy, changes: mine.reduce((n, x) => n + (f.repository.churn[x] ?? 0), 0), hot: mine.some((x) => hot.has(x)) }; }), unresolved: v.notResolved, notParsed: parsed, leftOut: v.leftOut });
+    return clean({ commit: v.commit.slice(0, 8), groups: v.groups, modules: v.modules.map((m) => { const mine = files.get(m.id) ?? []; return { id: m.id, folder: m.folder, language: m.language ?? null, files: m.files, starts: m.entryPoints, uses: m.uses.map((u) => ({ module: u.module, tests: u.onlyInTests, at: u.at ? this.spot(s, u.at.file, u.at.from, u.at.to, v.commit) : null })), usedBy: m.usedBy, changes: mine.reduce((n, x) => n + (f.repository.churn[x] ?? 0), 0), hot: mine.some((x) => hot.has(x)) }; }), unresolved: v.notResolved, notParsed: parsed, leftOut: v.leftOut });
   }
   /** The first sentence of its page, and whose word that is. */
   async module(name: string, id: string): Promise<object> { const s = await this.space(name), e = (await this.pages(s)).find((p) => p.path === modulePagePath(id)); if (!e) return { page: null, says: null }; const first = pageParts(e.text).find((p) => p.kind === "paragraph") as { text: string } | undefined; return clean({ page: e.name, says: first?.text ?? null, label: this.label(e) }); }
@@ -122,19 +129,10 @@ export class ExploreService {
   async page(name: string, wanted: string): Promise<object> {
     const s = await this.space(name), all = await this.pages(s); if (wanted === "") return clean({ pages: all.map((e) => ({ name: e.name, title: e.title, answer: e.kind === "answer", module: e.path.startsWith("pages/codebase/modules/") })) });
     const low = wanted.toLowerCase(), e = all.find((x) => x.name.toLowerCase() === low) ?? all.find((x) => x.name.toLowerCase().endsWith(`/${low}`)); if (!e) throw new Fault(404, "there is no such page in this space");
-    return clean({ name: e.name, title: e.title, label: this.label(e), answer: e.kind === "answer", parts: partsOf(e.text), drifted: (await driftedPages(s.knowledge, s.commit, s.code)).find((x) => this.named(x.page) === e.name)?.why ?? null });
+    return clean({ name: e.name, title: e.title, label: this.label(e), answer: e.kind === "answer", parts: partsOf(e.text), places: await this.places.named(this.origin(s), e.text, citesOf(e.text)), drifted: (await driftedPages(s.knowledge, s.commit, s.code)).find((x) => this.named(x.page) === e.name)?.why ?? null });
   }
-  async hot(name: string): Promise<object> { const v = hotSpotView(await this.facts(await this.space(name))); return clean({ files: v.files, failed: v.failed ?? null, period: v.period ? { from: v.period.from, to: v.period.to, commits: v.period.commits, shallow: v.period.shallow } : null }); }
-  async enters(name: string): Promise<object> { const s = await this.space(name); await this.facts(s); const { m } = await told(() => scannedMaterial(s)); return clean({ commit: m.commit.slice(0, 8), entries: (await entriesOf(m)).map((e) => ({ kind: e.kind, name: e.name, file: e.file, line: e.line, handler: e.handler ?? null })) }); }
-
-  /** The lines that a statement names, as they are in the commit it was read from. Lines in which KILN recognises a secret are taken out, as everywhere. */
-  async place(name: string, q: { file: string; from: string; to: string; commit: string }): Promise<object> {
-    const s = await this.space(name), from = Number(q.from), to = Number(q.to || q.from), bad = (): Fault => new Fault(400, "this is no place in the code");
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || q.file === "" || q.file.length > 1000 || /[\x00-\x1f]/.test(q.file) || (q.commit !== "" && !/^[0-9a-f]{8,64}$/.test(q.commit))) throw bad();
-    const all = await git(s.code, ["cat-file", "blob", `${q.commit || s.commit}:${q.file}`], { plain: true }).then((t) => t.split("\n"), () => { throw new Fault(404, "this file is not in that commit"); }); if (from > all.length) throw new Fault(404, "the file has no such line in that commit");
-    const first = Math.max(1, from - 6), last = Math.min(all.length, Math.max(to + 6, from + 6), first + MOST_LINES), shownText = withholdSecrets(all.join("\n"), q.file).text.split("\n");
-    return clean({ file: q.file, first, from, to: Math.min(to, all.length), lines: shownText.slice(first - 1, last).map((l) => l.slice(0, 400)), cut: last < to });
-  }
+  async hot(name: string): Promise<object> { const s = await this.space(name), f = await this.facts(s), v = hotSpotView(f); return clean({ files: v.files.map((x) => ({ ...x, at: this.spot(s, x.file, 0, 0, f.commit) })), failed: v.failed ?? null, period: v.period ? { from: v.period.from, to: v.period.to, commits: v.period.commits, shallow: v.period.shallow } : null }); }
+  async enters(name: string): Promise<object> { const s = await this.space(name); await this.facts(s); const { m } = await told(() => scannedMaterial(s)); return clean({ commit: m.commit.slice(0, 8), entries: (await entriesOf(m)).map((e) => ({ kind: e.kind, name: e.name, file: e.file, line: e.line, at: this.spot(s, e.file, e.line, e.line, m.commit), handler: e.handler ?? null })) }); }
 
   // ── questions ──
   private private_<T>(go: (store: BenchStore) => T): T { let store: BenchStore; try { store = openPrivate(this.d.hostDir, this.by); } catch (e) { if (e instanceof ExploreError) throw new Fault(403, why(e)); throw e; } let r: T; try { r = go(store); } catch (e) { store.close(); throw e; } if (r instanceof Promise) return r.finally(() => store.close()) as T; store.close(); return r; }
@@ -143,16 +141,16 @@ export class ExploreService {
   private word(q: Mine): string { return q.keptAs ? "kept as a page" : q.state === "complete" ? (q.answer && confirmed(q.answer).length > 0 ? "answered" : "not known") : (WORDS[q.state] ?? (this.goesOn(q) ? "waiting" : "not begun")); }
   async questions(name: string): Promise<object> { const s = await this.space(name); return clean({ questions: this.private_((store) => questionsOf(store, s)).reverse().map((q) => ({ id: q.id, mode: q.mode, text: q.text, at: q.askedAt, word: this.word(q), waits: this.goesOn(q) })) }); }
   private async mine(id: string): Promise<{ q: Mine; s: Space }> { const q = await told(async () => this.private_((store) => questionNamed(store, id))), s = (await listSpaces(this.home)).find((x) => x.id === q.space); if (!s) throw new Fault(409, "the space that it was asked about is not here any more", { stale: true }); return { q, s }; }
-  private cited(c: Cited): object { return { words: placeOf(c), ...("file" in c ? { file: c.file, from: c.from, to: c.to, commit: c.commit } : "correction" in c ? { page: this.named(c.page) } : "page" in c ? { page: this.named(c.page) } : {}) }; }
-  private claim(c: Claim): object { return { text: c.text, label: c.label, sure: c.state === "confirmed", why: c.why ?? null, instead: c.replaces ?? null, does: c.step?.does ? [c.step.does, c.step.target].filter(Boolean).join(" ") : null, gap: c.gap ?? null, places: c.citations.map((x) => this.cited(x)) }; }
-  private traced(t: Trace, commit: string): object { return { picture: pictureOf(t), steps: t.boxes.map((b, i) => ({ name: i === 0 ? t.start.name : b.name, file: b.file, from: b.line, to: b.line, commit })), stopped: t.stopped }; }
+  private cited(s: Space, c: Cited): object { return { words: placeOf(c), ...("file" in c ? this.spot(s, c.file, c.from, c.to, c.commit) : "correction" in c ? { page: this.named(c.page) } : "page" in c ? { page: this.named(c.page) } : {}) }; }
+  private claim(s: Space, c: Claim): object { return { text: c.text, label: c.label, sure: c.state === "confirmed", why: c.why ?? null, instead: c.replaces ?? null, does: c.step?.does ? [c.step.does, c.step.target].filter(Boolean).join(" ") : null, gap: c.gap ?? null, places: c.citations.map((x) => this.cited(s, x)) }; }
+  private traced(s: Space, t: Trace, commit: string): object { return { picture: pictureOf(t), steps: t.boxes.map((b, i) => ({ name: i === 0 ? t.start.name : b.name, ...this.spot(s, b.file, b.line, b.line, commit) })), stopped: t.stopped }; }
   async question(id: string): Promise<object> {
     const { q, s } = await this.mine(id), a = q.answer, over = q.state === "stopped" || q.state === "cancelled";
     // without an answer, what KILN can follow by itself is still worth something
-    let alone: object | null = null; if (q.mode === "trace" && (over || (a && confirmed(a).length === 0))) try { const { m } = await scannedMaterial(s), start = await startOf(m, q.text); alone = this.traced(outlineOf(start, await walkFrom(m, start)), m.commit); } catch { /* the code has moved on */ }
+    let alone: object | null = null; if (q.mode === "trace" && (over || (a && confirmed(a).length === 0))) try { const { m } = await scannedMaterial(s), start = await startOf(m, q.text); alone = this.traced(s, outlineOf(start, await walkFrom(m, start)), m.commit); } catch { /* the code has moved on */ }
     const order = a ? [...a.claims.filter((c) => c.label === "from a person"), ...a.claims.filter((c) => c.label !== "from a person")] : [];
     return clean({ id: q.id, space: s.name, mode: q.mode, text: q.text, at: q.askedAt, word: this.word(q), waits: this.goesOn(q), kept: q.keptAs ? this.named(q.keptAs) : null, commit: q.commit.slice(0, 8), why: over ? (q.state === "cancelled" ? "It was stopped" : whyStopped(q.stopCode ?? "internal")) : null, alone,
-      answer: a ? { says: a.answer, failed: a.failed ?? null, model: a.model, known: confirmed(a).length > 0, claims: order.map((c) => this.claim(c)), unknown: a.unknown, read: [...new Set(a.read.map((r) => r.replace(/^code:/, "")))], notLookedAt: a.notLookedAt.map(withoutCommands), trace: a.trace ? this.traced(a.trace, a.commit) : null } : null });
+      answer: a ? { says: a.answer, failed: a.failed ?? null, model: a.model, known: confirmed(a).length > 0, claims: order.map((c) => this.claim(s, c)), unknown: a.unknown, read: [...new Set(a.read.map((r) => r.replace(/^code:/, "")))], notLookedAt: a.notLookedAt.map(withoutCommands), trace: a.trace ? this.traced(s, a.trace, a.commit) : null } : null });
   }
   private how(s: Space, signal: AbortSignal, onAsked: (id: string) => void) { const u = inUse(s); return { by: this.by, signal, onAsked, model: this.model(), budgetReached: budgetOf(this.d.configDir, this.d.hostDir, s), ...(u ? { modelId: u.id } : {}) }; }
   /** What a model that runs elsewhere costs and receives is said each time. One on this machine needs no second word. */
@@ -249,6 +247,6 @@ export class ExploreService {
   routes(): Route[] {
     const s = (go: (name: string, q: (n: string) => string) => Promise<object>) => (req: Parameters<typeof query>[0]): Promise<object> => go(query(req, "space"), (n) => query(req, n));
     return [look("/explore", () => this.list()), look("/explore/space", s((n) => this.one(n))), look("/explore/map", s((n) => this.map(n))), look("/explore/module", s((n, q) => this.module(n, q("module")))), look("/explore/page", s((n, q) => this.page(n, q("name")))), look("/explore/hot", s((n) => this.hot(n))), look("/explore/enters", s((n) => this.enters(n))),
-      look("/explore/place", s((n, q) => this.place(n, { file: q("file"), from: q("from"), to: q("to"), commit: q("commit") }))), look("/explore/questions", s((n) => this.questions(n))), look("/explore/question", (req) => this.question(query(req, "id"))), look("/explore/models", s((n) => this.models(n))), act("/explore/act", (a) => this.act(a))];
+      look("/explore/questions", s((n) => this.questions(n))), look("/explore/question", (req) => this.question(query(req, "id"))), look("/explore/models", s((n) => this.models(n))), act("/explore/act", (a) => this.act(a)), ...this.places.routes()];
   }
 }

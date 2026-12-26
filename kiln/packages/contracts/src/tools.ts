@@ -58,7 +58,7 @@ export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freez
     risky: false,
     schema: {
       type: "object",
-      properties: { verdict: { type: "string", enum: ["approve", "objection"] }, note: { type: "string" }, findings: { type: "array", description: "what you found, one entry each, with everything it rests on", items: { type: "object", properties: { text: { type: "string" }, basis: { type: "array", items: { type: "string", enum: [...FINDING_BASES] } } }, required: ["text", "basis"], additionalProperties: false } } },
+      properties: { verdict: { type: "string", enum: ["approve", "objection"] }, note: { type: "string" }, findings: { type: "array", description: "what you found, one entry each, with everything it rests on", items: { type: "object", properties: { text: { type: "string" }, basis: { type: "array", items: { type: "string", enum: [...FINDING_BASES] } }, places: { type: "array", description: "where in the code or the documents it is", items: { type: "object", properties: { file: { type: "string", description: "as you gave it to read-file" }, line: { type: "integer", minimum: 1, description: "its number, as read-file shows it" }, to: { type: "integer", minimum: 1, description: "the last line, when it is more than one" } }, required: ["file", "line"], additionalProperties: false } } }, required: ["text", "basis"], additionalProperties: false } } },
       required: ["verdict"],
       additionalProperties: false,
     },

@@ -50,3 +50,9 @@ test("a judge may name what each finding rests on; a list that cannot be read is
   assert.ok(!("findings" in (await judged({ verdict: "approve" }))));
   assert.ok(!("findings" in (await judged({ verdict: "approve", findings: [] }))));
 });
+test("a judge may name places; one that cannot be read is left out, and neither the finding nor the verdict is lost", async () => {
+  const of = async (places: unknown): Promise<unknown> => { const r = await judged({ verdict: "objection", findings: [{ text: "x", basis: ["other"], places }] }); assert.equal(r.verdict, "objection"); assert.equal(r.findings!.length, 1); return r.findings![0]!.places; };
+  assert.deepEqual(await of([{ file: "src/a.ts", line: 4, to: 6 }, { file: "src/b.ts", line: 9 }]), [{ file: "src/a.ts", from: 4, to: 6 }, { file: "src/b.ts", from: 9, to: 9 }]);
+  assert.deepEqual(await of([{ file: "src/a.ts:4-6" }, { file: "src/a.ts", line: "4-6" }, { file: "src/c.ts", line: "7" }, { file: "src/d.ts" }, { file: "src/e.ts", line: 8, to: 2 }]), [{ file: "src/a.ts", from: 4, to: 6 }, { file: "src/c.ts", from: 7, to: 7 }, { file: "src/d.ts", from: 0, to: 0 }, { file: "src/e.ts", from: 8, to: 8 }]);
+  for (const bad of ["src/a.ts:4", [null], [7], [{ line: 4 }], [{ file: "" , line: 1 }], [{ file: "a\nb", line: 1 }], [], undefined]) assert.equal(await of(bad), undefined, JSON.stringify(bad));
+});

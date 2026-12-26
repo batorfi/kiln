@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The tasks, in Zed’s terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="browser.css"></head>
+<body><div class="app"><main class="content" data-nav="Models & policy">
+<div class="page-header"><div><p class="breadcrumb">For the reader of this drawing</p><h1>The tasks, in Zed’s terminal</h1><p class="page-header__subtext">Each is one command. It finds the factory from the folder it is run in.</p></div><div class="row"><button class="button button--secondary" type="button">Feed KILN</button></div></div>
+<div class="states"><div><p class="state-name">What waits for me</p><pre class="term"><b>2 things wait for you in billing</b>
+
+Code review of “Invoice retries”   since yesterday, 16:05
+Anna asks for a review of “Late fees”   2 h
+
+<i>Open them: http://127.0.0.1:4410/needs</i></pre></div><div><p class="state-name">What is known about this file</p><pre class="term"><b>src/retries/limit.ts belongs to the module retries</b>
+
+How often a failed payment is tried again, and when.
+Used by: invoices, jobs
+
+<i>Anna’s factory works on this path: “Late fees”</i>
+<i>The page is open in your browser.</i></pre></div><div><p class="state-name">Several factories for one repository</p><pre class="term"><b>Two factories work on this repository.</b>
+
+Say which one, with --factory:
+  billing
+  billing-next</pre></div><div><p class="state-name">KILN does not know this repository</p><pre class="term"><b>KILN does not know this repository.</b>
+
+To understand it:       kiln workshop start, then Explore
+To make a factory of it: kiln init</pre></div><div><p class="state-name">KILN is not running</p><pre class="term"><b>KILN is not running, so the page cannot open.</b>
+
+Start it with: kiln workshop start</pre></div><div><p class="state-name">No gate is open</p><pre class="term"><b>No gate waits for the branch late-fees.</b>
+
+Its feature “Late fees” is at Implementation, and a worker is at it.</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

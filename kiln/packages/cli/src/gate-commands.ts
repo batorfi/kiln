@@ -62,6 +62,7 @@ import { renderBrief } from "./brief-text.ts";
 import { feedRoutes } from "./feed-routes.ts";
 import { FoundationService } from "./foundation-service.ts";
 import { ScanService, type Stops } from "./scan-service.ts";
+import { FactoryPlaces, PlaceService } from "./place-service.ts";
 import { scanKind } from "#scan/task.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { writeFactoryFile } from "#record/config/read.ts";
@@ -103,14 +104,14 @@ async function applyFactoryPatch(factory: Factory, patch: FactorySettingsPatch, 
   return { status: 200, body: { applied: result.applied } };
 }
 
-function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, repoPath: string, own: Route[], pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
+function webRoutes(secret: string, storeDir: string, factory: Factory, model: ReadModel, configDir: string, hostDir: string, repoPath: string, own: Route[], places: FactoryPlaces, pages: () => KnowledgeCtx, bench: Pick<ReturnType<typeof benchRoutes>, "needs" | "focus">): { routes: Route[]; sseHub: ReturnType<typeof makeSseHub> } {
   const me = (): string => personHere(hostDir, configDir); // looked at each time: the settings can be changed while this runs
   // r21 WEB-5 (contracts/notifications.md): kept in-memory, updated synchronously the moment the preference
   // actually changes (below) — `sse.ts`'s own broadcast hot path must stay synchronous (research.md R6 note,
   // refined during implementation: an async durable read there would race the strict seq-ascending write
   // order a batch's own events require). Filled again from the durable
   // `kiln.notify-prefs` document when the owner starts (r61).
-  const notifySet = new Set<string>(), gates = new GateService({ f: factory, storeDir, hostDir, configDir, repoPath, me }), roadmap = new RoadmapService({ f: factory, storeDir, configDir, repoPath, me, pages }); // r61 T018, T032
+  const notifySet = new Set<string>(), gates = new GateService({ f: factory, storeDir, hostDir, configDir, repoPath, me, places }), roadmap = new RoadmapService({ f: factory, storeDir, configDir, repoPath, me, pages }); // r61 T018, T032
   void gates.prefs().then((p) => { for (const k of (p as { on: string[] }).on) notifySet.add(k); }, () => {}); // r61: what a person chose stands over a restart
   const judged = (key: string, flow?: string): boolean => { let gates; try { gates = flowOf(flow ?? CURRENT_FLOW).gates; } catch { gates = flowOf(CURRENT_FLOW).gates; } return gates.find((g) => g.key === key)?.judge !== undefined; };
   const sseHub = makeSseHub(model, storeDir, (key, flow) => rings({ key, judged: judged(key, flow) }, notifySet, bench.focus())); // r35 (FR-066): with focus on, only where a judge has looked
@@ -223,7 +224,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
       },
     },
   ];
-  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir }), ...gates.routes(), ...roadmap.routes(), ...own], sseHub };
+  return { routes: [...routes, ...conceptRoutes({ storeDir, hostDir, configDir, places }), ...gates.routes(), ...roadmap.routes(), ...places.service.routes(), ...own], sseHub };
 }
 
 /** `kiln owner --store <dir>`: runs until SIGTERM/SIGINT. Prints `listening`, then the web front door's own
@@ -286,10 +287,11 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // already shares, never a second process with its own view of state. The secret survives a restart of
     // THIS SAME store (research R3); a different store gets its own.
     secret = await loadOrCreateSecret(owner.factory.commands);
-    known = knowledgeRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
+    const places = new FactoryPlaces(new PlaceService({ hostDir, me: () => personHere(hostDir, real!.configDir) }), factoryId, repo); // r44: one for all pages of this factory, since only it can read its seals
+    known = knowledgeRoutes({ places, f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } });
     atBench = benchRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r35
     atFeed = feedRoutes({ f: owner.factory, storeDir: f.store, hostDir, configDir: real.configDir, repoPath: repo, vaults: { factory: vault, workshop: workshopVault } }); // r54
-    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, repo, [...known.routes, ...atBench.routes, ...atFeed.routes, ...new FoundationService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), cleanClone }).routes(), ...new ScanService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), stops }).routes()], () => knowledgeOf(f.store), atBench);
+    const { routes, sseHub } = webRoutes(secret, f.store, owner.factory, model, real.configDir, hostDir, repo, [...known.routes, ...atBench.routes, ...atFeed.routes, ...new FoundationService({ f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), cleanClone }).routes(), ...new ScanService({ places, f: owner.factory, storeDir: f.store, configDir: real.configDir, repoPath: repo, vaultPath: vault, me: () => personHere(hostDir, real!.configDir), stops }).routes()], places, () => knowledgeOf(f.store), atBench);
     // r19 T015: registered AFTER startOwner resolves (research R1's own tested "late consumer" path) — the
     // read model and the live push share the SAME batches the backbone hands every consumer, never a second read.
     await fillFromRecord(model, f.store); // r61: before the consumer, which only knows what it has not read yet

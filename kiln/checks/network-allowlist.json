@@ -162,6 +162,11 @@
       "path": "packages/web/public/frame.js",
       "reason": "r61 (FR-003, FR-005): the one place in the browser that asks KILN. Calls fetch() only at the page's own loopback origin, with the secret in a header; every other script of the pages goes through it. No URL in the file.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/editor.ts",
+      "reason": "r44 (T008, contracts/editor.md): starts the Zed of this machine with a folder and a place in a file, when a person presses it. Imports node:child_process for that alone: one program, found at known places or named by KILN_ZED, without a shell, with a short list of the environment and none of KILN's keys. No network call and no network literal anywhere in the file.",
+      "loopbackOnly": true
     }
   ]
 }

@@ -54,6 +54,7 @@ test("a feature is decided at every gate in the browser, with a restart in the m
     await p.until("document.querySelector('.nav-rail__host')"); const id = (await p.run<string>("return window.kiln.factory;")), at = `/f/${id}/`, found: string[] = [], seen = new Set<string>();
     const look = async (what: string): Promise<void> => { for (const [w, dark] of [[1280, false], [1280, true], [390, false]] as const) { await p.look(w, dark); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `${what} ${w} ${dark}: ${f}`)); } await p.look(1280, false); };
     let decided = 0, after: string | undefined;
+    assert.deepEqual(await p.run(`return window.kiln.get("/place/editor");`), { zed: false }, "r44: the owner answers for places, and no test finds the real Zed"); assert.equal(await p.run(`return window.kiln.post("/place/open", { seal: "x".repeat(60) }).then(() => 0, (e) => e.status);`), 409);
     for (let n = 0; n < 30; n++) {
       const v = await o.next("one", after); if (!v.openGate) break; const g = v.openGate.gateId as string;
       // found from Needs you, never by typing an id
@@ -70,7 +71,7 @@ test("a feature is decided at every gate in the browser, with a restart in the m
     for (const [path, ready] of [["/records", "document.querySelector('table')"], ["/coming-back", "document.querySelector('.stat-row')"], [`${at}record`, "document.querySelector('table')"], [`${at}roadmap`, "/Planned features/.test(document.querySelector('main').textContent)"], [at, "/Nothing is worked on/.test(document.querySelector('h1').textContent)"]] as const) { await goTo(p, o, path, ready); await look(path); }
     // r61 T035: an answer of the director points at an entry, which opens in the record and says why it is there
     await goTo(p, o, `${at}record#/entry/9`, "document.querySelector('main details[open]')"); assert.match(await p.run("return document.querySelector('main details[open] summary').textContent;"), /^9\b/); await p.run(`${button("Why is it there?")}.click();`); await p.until("/Entry 9 /.test(document.querySelector('main details[open]').textContent)"); await look("an entry");
-    assert.deepEqual(found, []); assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !/ERR_(?:CONNECTION|INCOMPLETE|EMPTY)|favicon\.ico/.test(e)), []); assert.ok(p.requests.every((u) => u.startsWith("http://127.0.0.1:") || u.startsWith("about:")), p.requests.join("\n"));
+    assert.deepEqual(found, []); assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !e.endsWith("/api/place/open")).filter((e) => !/ERR_(?:CONNECTION|INCOMPLETE|EMPTY)|favicon\.ico/.test(e)), []); assert.ok(p.requests.every((u) => u.startsWith("http://127.0.0.1:") || u.startsWith("about:")), p.requests.join("\n"));
   });
   await o.end(); const [a, b] = [await shape(t.store, "one"), await shape(o.store, "one")]; assert.ok(a.length > 60); assert.deepEqual(b.filter((e) => !a.includes(e)), []); assert.deepEqual(a.filter((e) => !b.includes(e)), []); assert.equal(b.length, a.length);
 }));

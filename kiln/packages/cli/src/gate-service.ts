@@ -1,8 +1,11 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { earlierThan, flowOf, CURRENT_FLOW } from "#contracts/flow/index.ts";
 import type { FlowDefinition, GateDefinition } from "#contracts/flow/types.ts";
 import { isJudge } from "#contracts/roles.ts";
+import { git } from "#scan/git.ts";
 import type { Factory } from "#durable/factory.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import type { DelegationDocData } from "#durable/gate/delegation.ts";
@@ -21,10 +24,11 @@ import type { Route } from "#server/http.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { digestOf } from "./bench-views.ts";
 import { Fault, twice } from "./confirm.ts";
-import { leadsTo, MOVES, partsOf, railOf } from "./gate-words.ts";
+import { leadsTo, MOVES, notThere, partsOf, railOf, type Item, type Part } from "./gate-words.ts";
+import { inside, type FactoryPlaces, type Shown } from "./place-service.ts";
 import { act, key as keyOf, look, modelSaid, only, plannerIn, query, text, type Fields } from "./web-acts.ts";
 
-export interface GateServiceDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; /** Where the code is, when a feature does not say it. */ repoPath: string; me: () => string; }
+export interface GateServiceDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; /** Where the code is, when a feature does not say it. */ repoPath: string; me: () => string; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 interface Known { flow: FlowDefinition; record: FeatureRecord | null; name: string }
 const NOT_HERE = "there is no such gate in this factory", featureIn = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 
@@ -71,10 +75,10 @@ export class GateService {
     const feature = featureIn(gateId), g = feature === undefined ? undefined : await this.read<GateDocData>("kiln.gate", gateId); if (feature === undefined || !g?.gateId) return this.settled(gateId);
     const b = await this.d.f.brief(gateId); if (!b) return this.settled(gateId);
     const k = await this.known(feature, g.flow as string), def = k.flow.gates.find((x) => x.key === g.gateKey), me = this.d.me(); if (!def) throw new Fault(500, "the flow of this feature does not know this gate");
-    const whole = /^roadmap-gate:/.test(g.openKey ?? ""), parts = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name, whole }), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
+    const whole = /^roadmap-gate:/.test(g.openKey ?? ""), bare = partsOf(b, { flow: k.flow, def, record: k.record, me, name: k.name, whole }), { parts, folder } = await this.placed(feature, bare, def.key), rail = railOf(k.flow, k.record?.gates ?? [], def.key), next = rail.slice(k.flow.gates.indexOf(def) + 1).find((x) => x.state !== "out")?.name ?? null;
     const options = b.options as unknown as { available: { kind: string; note: string }[]; unavailable: { kind: string }[] }, cost = (b.otherActions as any).requestEvidence as { available: boolean; why?: string; cost: { model: string } | null }, planner = plannerIn(this.d.configDir, this.d.f.factoryId); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* said where it matters */ }
     return {
-      state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? `Is the roadmap of ${k.name} right?` : `May ${k.name} begin?`) : `Is ${k.name} good enough to go on?`, parts,
+      state: "open", gateId, gate: def.name, feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? `Is the roadmap of ${k.name} right?` : `May ${k.name} begin?`) : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
       moves: options.available.map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
       not: def.key === "gate0" ? [] : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
       ...(def.key === "gate0" ? { settings: { ...this.settings(c, k.flow, (b.orientation as any).triage), ...(whole ? { whole, require: [], triage: false } : {}) } } : {}),
@@ -82,6 +86,27 @@ export class GateService {
       others: await this.others(gateId),
       opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
     };
+  }
+  /** r44 T014 (FR-001, FR-006): what the brief names in the code becomes something that opens, in the copy where the work was done. A path that a teammate claimed is one only if it is a file here. */
+  private async placed(feature: string, parts: Part[], gate: string): Promise<{ parts: Part[]; folder?: Shown }> {
+    const p = this.d.places, ws = p ? await this.workspace(feature) : "", here = p !== undefined && existsSync(join(ws, ".")) && (await git(ws, ["rev-parse", "HEAD"]).then(() => true, () => false));
+    const of = async ({ named, paths, places, ...i }: Item): Promise<Item> => {
+      const out: NonNullable<Item["places"]> = [...(places ?? [])];
+      for (const x of named ?? []) out.push(x.found && here ? await p!.at("work", { file: x.file, from: x.from, to: x.to, ...(x.commit ? { commit: x.commit } : {}), ...(x.mark ? { mark: x.mark } : {}) }, ws) : { missing: notThere(x.found ? { ...x, found: undefined } : x) });
+      if (here) for (const file of paths ?? []) if (typeof inside(ws, file) === "object") out.push(await p!.at("work", { file, from: 0, to: 0 }, ws));
+      return out.length > 0 ? { ...i, places: out } : i;
+    };
+    const all = await Promise.all(parts.map(async (x): Promise<Part> => ({ ...x, blocks: await Promise.all(x.blocks.map(async (b) => (b.kind === "items" ? { ...b, items: await Promise.all(b.items.map(of)) } : b))) })));
+    if (!here || gate === "gate0") return { parts: all };
+    const changed = await this.changed(feature, ws); if (changed) all.find((x) => x.n === 3)!.blocks.push({ kind: "facts", rows: changed });
+    return { parts: all, folder: await p!.at("work", { file: "", from: 0, to: 0 }, ws) };
+  }
+  /** What the feature changed, counted from where it began. Nothing where that was not recorded. */
+  private async changed(feature: string, ws: string): Promise<[string, string][] | null> {
+    const from = (await this.read<WalkDoc>("kiln.walk", feature))?.beganAt; if (!from) return null; const n = (x: number, one: string): string => `${x} ${one}${x === 1 ? "" : "s"}`;
+    const [stat, fresh, head] = await Promise.all([git(ws, ["diff", "--no-ext-diff", "--no-textconv", "--numstat", from, "--", "."]).catch(() => null), git(ws, ["ls-files", "--others", "--exclude-standard", "--", "."]).catch(() => ""), git(ws, ["rev-parse", "--short=8", "HEAD"]).catch(() => "")]); if (stat === null) return null;
+    const rows = stat.split("\n").filter(Boolean).map((l) => l.split("\t")), sum = (i: number): number => rows.reduce((k, r) => k + (Number(r[i]) || 0), 0), added = fresh.split("\n").filter(Boolean).length; if (rows.length + added === 0) return null;
+    return [["Changed", [rows.length > 0 ? `${n(rows.length, "file")}, ${n(sum(0), "line")} added, ${sum(1)} removed` : null, added > 0 ? `${n(added, "new file")} that no commit holds yet` : null].filter(Boolean).join(", and ")], ["At commit", head.trim()]];
   }
   private targets(def: GateDefinition, g: GateDocData, flow: FlowDefinition): { value: string; name: string }[] {
     return [...new Set([def.key as string, ...(g.returnsTo ?? [])])].map((key) => ({ value: key, name: key === def.key ? `${def.name}: this gate again` : key === "roadmap" ? "The roadmap: it is not built now" : gateName(key, flow) }));

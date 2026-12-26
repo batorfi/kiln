@@ -1,0 +1,9 @@
+1-findings 1380
+2-place 1300
+3-agents 1000
+3b-allow 1160
+3c-agent 1000
+4-zed 1330
+5-tasks 1010
+6-knowledge 1000
+7-narrow 1560 1690

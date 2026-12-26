@@ -965,3 +965,12 @@ test("an egress rule for one role lets no other role's request out", () => {
   assert.throws(() => send("worker", [{ ...allow, roles: "worker" }]), EgressBlockedError, "an unreadable list permits nobody");
   assert.throws(() => send("worker", [{ ...allow, allow: false, roles: "x" }, allow]), EgressBlockedError, "and still forbids");
 });
+
+test("r44: a judge sees the number of each line it reads, and a worker, who writes files, does not; the step keeps the file as it was read", () => withWorkspace(async (workspace) => {
+  writeFileSync(join(workspace, "a.ts"), "one\ntwo\n"); const seen: Record<string, string> = {};
+  for (const role of ["code-reviewer", "worker"]) {
+    let round = 0; const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m: unknown, c: Context) => { const r = c.messages.find((m) => m.role === "toolResult"); if (r) seen[role] = (r.content as { text: string }[])[0].text; return ++round === 1 ? toolCallReply("read-file", { path: "a.ts" }) : textReply("done"); } });
+    const first = await workers.runTurn(baseInput({ role }, workspace)); assert.ok(first.kind === "continue"); assert.equal(first.checkpoint.toolCalls?.[0].result, "one\ntwo\n"); await runToCompletion(workers, baseInput({ role, checkpoint: first.checkpoint }, workspace));
+  }
+  assert.deepEqual(seen, { "code-reviewer": "1: one\n2: two", worker: "one\ntwo\n" });
+}));

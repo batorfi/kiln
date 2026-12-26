@@ -20,6 +20,7 @@ import { draftPath, readDraft, type OpenDraft } from "#bench/concept/draft.ts";
 import { whyStopped } from "#bench/research.ts";
 import type { ConceptSuggestion, Session } from "#bench/store.ts";
 import { gitLines } from "#scan/git.ts";
+import { placeOf, type CodePlaceRef } from "#scan/claims-changed.ts";
 import { notChosen, searchMissing } from "./concept-setup.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { at, COMMANDS, mine, pageAt, WHERE, type Ctx } from "./concept-service.ts";
@@ -41,8 +42,9 @@ export function pictureView({ fence, source, sentence }: Pick<PictureBlock, "fen
   const read = readPicture(fence, source), base = { kind: kindOf(fence, source), source, sentence, illustrative: fence === "kiln-mockup" };
   return "fault" in read ? { ...base, words: [], fault: read.fault } : { ...base, words: sayPicture(read.picture), scene: makeScene(read.picture) };
 }
-export interface Part { kind: "heading" | "paragraph" | "item" | "table" | "code" | "said"; text: string; section: string; id?: string; origin?: string[]; /** Who worded it, when that is another than its origin says (FR-024). */ worded?: string; assumption?: true; picture?: PictureView; /** In a table: its rows. */ rows?: string[][] }
-type Origins = { id: string; origins: IdeaOrigin[]; assumption: boolean; wording?: { by: string; acceptedBy?: string; changedBy?: string; writtenUp?: boolean }; citations?: { ref: string }[]; removed?: boolean }[];
+export interface Part { kind: "heading" | "paragraph" | "item" | "table" | "code" | "said"; text: string; section: string; id?: string; origin?: string[]; /** Who worded it, when that is another than its origin says (FR-024). */ worded?: string; assumption?: true; picture?: PictureView; /** In a table: its rows. */ rows?: string[][]; /** r44: what it was read from in the code; `concept-routes.ts` makes places of them. */ cites?: CodePlaceRef[] }
+type Origins = { id: string; origins: IdeaOrigin[]; assumption: boolean; wording?: { by: string; acceptedBy?: string; changedBy?: string; writtenUp?: boolean }; citations?: { ref: string; at?: string }[]; removed?: boolean }[];
+const citesOf = (all: Origins[number]["citations"]): { cites?: CodePlaceRef[] } => { const c = (all ?? []).filter((x): x is CodePlaceRef => x.at !== undefined && /^[0-9a-f]{7,64}$/.test(x.at) && placeOf(x.ref) !== null).map(({ ref, at }) => ({ ref, at })); return c.length > 0 ? { cites: c } : {}; };
 const wordedBy = (w: Origins[number]["wording"]): { worded?: string } => { const s = [...(w?.writtenUp ? [`written up by ${w.by}`] : []), ...(w?.changedBy ? [`reworded by ${w.changedBy.replace(/^human@/, "")}`] : [])]; return s.length > 0 ? { worded: s.join(", ") } : {}; };
 /** Everything a page holds, in its order: what is no idea is shown too, so that nobody approves what they did not see. */
 export function partsOf(markdown: string, ideas: Origins = []): Part[] {
@@ -54,7 +56,7 @@ export function partsOf(markdown: string, ideas: Origins = []): Part[] {
     const b = at.get(i), line = lines[i], heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (b) {
       const idea = b.id ? known.get(b.id) : undefined;
-      out.push({ kind: b.kind, text: b.text, section: b.section, ...(b.id ? { id: b.id } : {}), ...(idea ? { origin: idea.origins.map(originText), ...wordedBy(idea.wording), ...(idea.assumption ? { assumption: true as const } : {}) } : {}), ...(b.picture ? { picture: pictureView(b.picture) } : {}) });
+      out.push({ kind: b.kind, text: b.text, section: b.section, ...(b.id ? { id: b.id } : {}), ...(idea ? { origin: idea.origins.map(originText), ...wordedBy(idea.wording), ...(idea.assumption ? { assumption: true as const } : {}), ...citesOf(idea.citations) } : {}), ...(b.picture ? { picture: pictureView(b.picture) } : {}) });
       i = b.to + 1;
     } else if (heading) { if (heading[1].length > 1) { section = heading[2]; out.push({ kind: "heading", text: section, section }); } i++; }
     else if (line.trim() === "" || line.trim() === MAP_LINE) i++;

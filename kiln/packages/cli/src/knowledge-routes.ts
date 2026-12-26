@@ -14,11 +14,13 @@ import { ActError, KnowledgeActs, type Ingest } from "./knowledge-acts.ts";
 import { begin, draftPage, ENDED, forget, keeperOf, named, QuestionError, shown, viewOf } from "./knowledge-questions.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
 import { resolveModelFor } from "./real-workers.ts";
+import type { FactoryPlaces } from "./place-service.ts";
+import { readFile } from "node:fs/promises";
 import { knowledgeAt, mayWrite, openFindings, overview, pageView, partsOf, search, SCOPES, SCOPE_WORDS, type KnowledgeCtx, type Right } from "./knowledge-service.ts";
 import type { ModelChoice } from "#bench/promote.ts";
 import type { Scope } from "#knowledge/find.ts";
 
-export interface KnowledgeRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string } }
+export interface KnowledgeRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 type Own = "factory" | "workshop";
 /** Its one field that is no text. */
 const closed = (a: ActFields): { restricted?: true } => ((a as Record<string, unknown>).restricted === true ? { restricted: true } : {});
@@ -120,7 +122,8 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
       const p = await pageView(c, q("in"), q("name")); if (!p) return null;
       const elsewhere = changedElsewhere(p.scope, p.path);
       const head = await currentCommit(d.repoPath).catch(() => null); // what "checked against the code" would name
-      return { ...p, words: SCOPE_WORDS[p.scope], ...(head ? { head } : {}), edit: elsewhere === null ? told(mayWrite(c, p.scope, by)) : { may: false, why: withoutCommands(elsewhere) } };
+      const places = d.places && p.scope === "factory" ? await d.places.named(await readFile(p.file, "utf8").catch(() => ""), p.cites) : {}; // r44: a page of the workshop or the team can be about another repository
+      return { ...p, places, words: SCOPE_WORDS[p.scope], ...(head ? { head } : {}), edit: elsewhere === null ? told(mayWrite(c, p.scope, by)) : { may: false, why: withoutCommands(elsewhere) } };
     }),
     look("/knowledge/search", async ({ ctx: c }, q) => { if (q("q").trim() === "") throw new ActError(400, "say what to look for"); return search(c, q("q"), q("in") === "" ? undefined : scopeIn(q("in"))); }),
     look("/knowledge/questions", async ({ desk }) => ({ questions: await Promise.all(desk.store.knowledgeQuestions().map(async (k) => { const v = await viewOf(desk.store, k); return { id: v.id, question: v.question, state: v.state, askedAt: v.askedAt, filed: v.filed }; })) })),
