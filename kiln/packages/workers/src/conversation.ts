@@ -121,6 +121,8 @@ export interface TurnInput {
   unthinking?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
+  /** r63 (FR-050) — mirrors #durable/types.ts's own field, structurally. */
+  purse?: { reserve(mostUsd: number): Promise<string | null>; settle(id: string, costUsd: number): Promise<void> };
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
   /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
@@ -253,6 +255,16 @@ interface RemoteBinding {
  * to resolve here, so an existing caller that never touches config stays completely unaffected. Only the
  * PRIMARY (first) provider entry is used — a second, fallback-of-the-same-model entry (FR-005) is read and
  * validated by `checkModel` but not yet dispatched to automatically; a flagged limitation, not a silent gap. */
+/** r63: in tokens, thinking included. A step that writes needs room for a file; the library's own 64,000 would hold back more than a dollar for one request to the strongest model. */
+const LONGEST_PAID_REPLY = 32_000;
+/** Nothing was sent. The step waits for a person and asks again. */
+export class SpendStoppedError extends Error { override name = "SpendStoppedError"; }
+export class PriceUnknownError extends Error { override name = "PriceUnknownError"; }
+/** A price of 0 is a price when somebody wrote it down. */
+export const priceKnown = (id: string, model: Pick<Model<Api>, "provider" | "cost">): boolean => (model.provider === "openrouter" ? typeof currentConfig().models.get(id)?.cost === "object" && currentConfig().models.get(id)?.cost !== null : model.cost.input > 0 && model.cost.output > 0);
+/** Two bytes for a token: real text has three to four, so this is more than it will be. What is sent includes the tools. Prices are for a million tokens. */
+export const mostUsd = (model: Pick<Model<Api>, "cost">, context: Context, longest: number): number => (Math.ceil(Buffer.byteLength(JSON.stringify(context)) / 2) * Math.max(model.cost.input, model.cost.cacheWrite) + longest * model.cost.output) / 1_000_000;
+
 function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
   let config: ReturnType<typeof currentConfig>;
   try {
@@ -800,6 +812,15 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
     }
     const context: Context = { systemPrompt, messages, tools };
+    // r63 (FR-050, research R11): the most that this request can cost, reserved before it is sent. A judge pays from the same purse, and a fallback asks for itself.
+    const longest = input.longestReply ?? (input.purse && remote ? Math.min(model.maxTokens, LONGEST_PAID_REPLY) : undefined);
+    let reserved: string | null | undefined;
+    if (input.purse && remote) {
+      if (!priceKnown(input.model, model)) throw new PriceUnknownError(`no price is set for "${input.model}", so its cost cannot be kept under the limit of this feature`);
+      reserved = await input.purse.reserve(mostUsd(model, context, longest!));
+      if (reserved === null) throw new SpendStoppedError("the next request could go over what this feature may spend");
+    }
+    const settle = async (usd: number): Promise<void> => { if (typeof reserved === "string") await input.purse!.settle(reserved, usd); };
     let reply: AssistantMessage;
     let generationStarted = Date.now();
     try {
@@ -815,8 +836,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              const got = await complete(model, context, { signal, metadata: { requestId }, ...(input.longestReply && remote ? { maxTokens: input.longestReply } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              const got = await complete(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
+              // r63: refused by its number before a model saw it, so it cost nothing. After any other fault the reservation stays: nobody can say what was charged
+              if (got.stopReason === "error" && /^4\d\d\b/.test(got.errorMessage ?? "")) await settle(0);
               if ((remote || privateBinding) && !input.noFallback && got.stopReason === "error") throw new Error(got.errorMessage ?? "the request failed");
               return got;
             } catch (e) {
@@ -858,6 +881,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       throw e;
     }
     const ms = Date.now() - generationStarted;
+    if (reply.stopReason !== "error" && reply.stopReason !== "aborted") await settle(reply.usage.cost.total);
     input.onUsage?.({
       requestedModel: input.model,
       servedModel: reply.responseModel ?? reply.model,

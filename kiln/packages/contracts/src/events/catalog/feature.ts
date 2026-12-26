@@ -1,11 +1,14 @@
 // A finished feature's archive (CORE-7, research R12) and the Operator's age-out of it (r17 sets the policy; only the type is catalogued here).
 import { arrayOf, entry, hexDigest, int, nonEmpty, obj, oneOfStr, str, type CatalogEntry } from "./builder.ts";
 
+const usd = { type: "number", minimum: 0 } as const;
 export const featureEntries: CatalogEntry[] = [
   entry("feature.archived", obj({ archive: nonEmpty, sha256: hexDigest, bytes: int, counts: obj({ docs: int, tasks: int, events: int, texts: int }) })),
   // r63: a feature that KILN builds. No title, no path and no address: `documents` is said by the file's name alone
-  entry("feature.begun", obj({ feature: nonEmpty, gate: nonEmpty, base: nonEmpty, limitUsd: { type: "number", minimum: 0 } }, ["feature", "gate", "base"])),
+  entry("feature.begun", obj({ feature: nonEmpty, gate: nonEmpty, base: nonEmpty, limitUsd: usd }, ["feature", "gate", "base"])),
   entry("feature.not-begun", obj({ feature: nonEmpty, reason: str })),
+  entry("spend.stopped", obj({ feature: nonEmpty, unit: int, spentUsd: usd, limitUsd: usd, needsUsd: usd })),
+  entry("spend.raised", obj({ feature: nonEmpty, fromUsd: usd, toUsd: usd })),
   entry("step.not-made", obj({ feature: nonEmpty, gate: nonEmpty, reason: str })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
   entry("transcript.aged-out", obj({ archive: nonEmpty }), false),

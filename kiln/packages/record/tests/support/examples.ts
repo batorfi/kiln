@@ -105,6 +105,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "team.concept-agreed": { conceptId: "prd", version: 2, digest: "0c5a7f2e9b31d648", signedBy: ["ana", "ben"] },
   "feature.begun": { feature: "photo-notes", gate: "gate:shop:gate0:1", base: "0f1e2d3c", limitUsd: 5 },
   "feature.not-begun": { feature: "photo-notes", reason: "this project has no commit yet" },
+  "spend.stopped": { feature: "photo-notes", unit: 12, spentUsd: 4.61, limitUsd: 5, needsUsd: 0.72 },
+  "spend.raised": { feature: "photo-notes", fromUsd: 5, toUsd: 8 },
   "step.not-made": { feature: "photo-notes", gate: "3-spec", reason: "no model is set for the role spec-writer" },
   "step.told": { unit: 12, feature: "photo-notes", gate: "3-spec", role: "spec-writer", given: [{ kind: "feature", name: "roadmap-row", digest: "a".repeat(64) }, { kind: "document", name: "concept.md", version: 2, digest: "b".repeat(64) }], hooksLeftOut: ["after_specify: speckit.git.commit"] },
   "concept.pinned": { feature: "photo-notes", versions: [{ id: "vision", version: 1 }, { id: "offline-capture", version: 2 }] },

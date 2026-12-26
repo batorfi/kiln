@@ -2,6 +2,7 @@
 // real record — walk/brief.ts's own gateBrief()/admissionBrief() stay exactly as they are (this file's own line 1 comment: "the full ten-part brief is r20's"); this adds the rest (the work, the
 // yardstick, provenance, history, the options) from the flow definition, the committed record and the gate's own stored documents. Never persisted (constitution IX): nothing here is a second
 // source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
+import { spendOf } from "../spend.ts";
 import type { Event } from "#contracts/events/types.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
 import { readProductBrief } from "../concept/documents.ts";
@@ -453,6 +454,8 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.teamKnowledgeOffer = (s.team ? { storyPage: knowledge.storyPage, pages: knowledge.pages, published: "not yet" } : "not yet available") as unknown as JSON;
   }
 
+  const spend = feature ? await spendOf(s, feature) : null; // r63 (FR-051): as it is now, so it is no part of what a decision is bound to
+  if (spend) evidence.spend = spend as unknown as JSON;
   const headline: Headline = { gateId, gateKey: g.gateKey as string, feature, waitingSince: g.openedAt ?? 0 };
   const options = moveOptions(g);
 

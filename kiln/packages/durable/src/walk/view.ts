@@ -1,7 +1,8 @@
 // What a person (or the CLI) sees of a walk: read from the STORE, never from memory (constitution IX). `feature state` returns it; `feature next --after` returns it once something changed.
 import type { Services } from "../services.ts";
 import type { GateDocData, BriefDocData, MoveDocData } from "../gate/documents.ts";
-import type { JSON, MoveKind } from "../types.ts";
+import { spendOf } from "../spend.ts";
+import type { JSON, MoveKind, SpendState } from "../types.ts";
 import { OVER, walkExists, type WalkDoc, type WalkStatus } from "./doc.ts";
 import { collect, fromReader, interimView, readRun } from "../record/read.ts";
 
@@ -29,6 +30,8 @@ export interface WalkView {
   status: WalkStatus | "starting";
   openGate: OpenGateView | null;
   history: HistoryEntry[];
+  /** r63 (FR-050): only of a feature with a limit of its own. With `stopped` a step waits for a person. */
+  spend?: SpendState;
 }
 
 
@@ -51,7 +54,8 @@ export async function readWalk(s: Services, feature: string): Promise<WalkView> 
   }
   // the run's events through its index (r15), flattened to the shape the walk's views always had
   const history = (await collect(readRun(fromReader(s.store), feature))).map(interimView).map((e) => ({ type: e.type, at: e.at, actor: e.actor, cause: e.cause, subject: e.subject, data: e.data as JSON }));
-  return { feature, status, openGate, history };
+  const spend = await spendOf(s, feature);
+  return { feature, status, openGate, history, ...(spend ? { spend } : {}) };
 }
 
 /** True when `v` is something the caller waiting `after` a gate should be told: a different open gate, or the end of the walk. */

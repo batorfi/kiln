@@ -12,7 +12,7 @@
 | `kiln.build` | feature and attempt | tasks in order, each `waiting`, `running`, `held`, `committed`, `stopped`, with step, tries, commit |
 | `kiln.command-run` | number | command, commit, exit, time, end of the output, contained or allowed once |
 | `kiln.requirement-state` | feature and commit | for each requirement `proven`, `failed`, `not proven`, with the run that shows it |
-| `kiln.spend` | feature | `limitUsd`, `spentUsd`, `reserved` by request, `raised` with person and time |
+| `kiln.spend` | feature | `limitUsd`, `spentUsd`, `reserved` by request, `raised` with person and time, `stopped` while a step waits for a higher limit |
 | `kiln.pull-request` (extended) | feature | also `number`, `head`, `state`, `checks`, `reviews`, `conflicts`, `askedAt`, `mergedBy`, `mergedAt` |
 
 ## In the workshop's folder

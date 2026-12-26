@@ -315,6 +315,8 @@ export interface TurnInput {
   unthinking?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
+  /** r63 (FR-050): asked before every request that costs money. Absent: no limit of the feature's own. */
+  purse?: Purse;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -323,6 +325,9 @@ export interface SourceReader {
   call(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ content: string; isError: boolean }>;
 }
 /** r43 (research.md R7): an explore space's own commands, implemented in packages/explore, injected here. A store opened with this port is a space: it has no gates, features or roadmap, and refuses everything that needs them. */
+/** r63 (FR-050): what a step on a model elsewhere pays from. `reserve` gives null when the limit does not allow it: then nothing is sent. */
+export interface Purse { reserve(mostUsd: number): Promise<string | null>; settle(id: string, costUsd: number): Promise<void> }
+export interface SpendState { limitUsd: number; /** With what is reserved. */ spentUsd: number; stopped?: { at: number; needsUsd: number } }
 export interface SpacePort { run(command: JSON, by: string): Promise<JSON> }
 export const NO_GATES_HERE = "this is an explore space: it has no roadmap and no gates. To adopt the factory: kiln init --from-space";
 /** r34 (research.md R2): the bench port, implemented in packages/bench, injected here (durable cannot import bench). A session is named by its identifier and nothing else: its content never crosses this port. */

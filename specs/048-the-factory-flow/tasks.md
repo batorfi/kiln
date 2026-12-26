@@ -26,7 +26,7 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T007 Tests, then `cli/src/spec-kit.ts`: the installed command in both forms, what is missing, hooks that are named and not run (R4, FR-005).
 - [x] T008 Tests, then `durable/src/walk/told.ts` and the event `step.told`: each step gets what the contract says, material apart from instruction (R3, FR-003).
 - [x] T009 Tests with a kill at each point, then approving the Roadmap gate creates the feature in the same commit and the gate opens again when it ends: `durable/src/tasks/{roadmap,copy-task}.ts`, `durable/src/walk/{input,walk}.ts`. A walk from before goes on as it was (R1, R22, FR-001).
-- [ ] T010 Tests, then the limit of cost: reservation, stop before the request, raising it, a crash in between, a model without a price: `durable/src/spend.ts`, `workers/src/conversation.ts` (R11, FR-050, FR-051).
+- [x] T010 Tests, then the limit of cost: reservation, stop before the request, raising it, a crash in between, a model without a price: `durable/src/spend.ts`, `workers/src/conversation.ts` (R11, FR-050, FR-051).
 - [ ] T011 Tests, then what is missing is said before the approval: `cli/src/feature-start.ts` (FR-002).
 - [ ] T012 The Roadmap gate's page as design g01, with the limit and what approving begins; in the terminal too.
 - [ ] T013 Security review of part A, `npm run check`, the suite, notes.

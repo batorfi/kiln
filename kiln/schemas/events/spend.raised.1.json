@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:spend.raised/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "fromUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "toUsd": {
+   "minimum": 0,
+   "type": "number"
+  }
+ },
+ "required": [
+  "feature",
+  "fromUsd",
+  "toUsd"
+ ],
+ "title": "spend.raised (version 1)",
+ "type": "object"
+}

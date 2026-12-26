@@ -26,6 +26,7 @@ import { proposeFlow } from "./flow-proposal.ts";
 import { isJudge } from "#contracts/roles.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
+import { LIMIT_USD, openSpend } from "../spend.ts";
 import { reopen } from "../tasks/roadmap.ts";
 import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { tell, type Told } from "./told.ts";
@@ -256,8 +257,9 @@ export async function begin(s: Services, task: Task<Extract<WalkCheckpoint, { ph
   if (run.signal.aborted) return;
   await run.commit(async (tx) => {
     (await walkDoc(tx, feature)).beganAt = copy.base;
-    Object.assign(await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}), plain({ feature, name: own.title, ...copy, roles: own.roles, ...(own.limitUsd !== undefined ? { limitUsd: own.limitUsd } : {}), begunAt: s.now(), begunBy: own.admission.decidedBy }));
-    await appendEvent(tx, { type: "feature.begun", subject: feature, at: s.now(), actor: own.admission.decidedBy, cause: own.admission.key, data: { feature, gate: own.admission.gateId, base: copy.base, ...(own.limitUsd !== undefined ? { limitUsd: own.limitUsd } : {}) } });
+    await openSpend(tx, feature, own.limitUsd ?? LIMIT_USD);
+    Object.assign(await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}), plain({ feature, name: own.title, ...copy, roles: own.roles, limitUsd: own.limitUsd ?? LIMIT_USD, begunAt: s.now(), begunBy: own.admission.decidedBy }));
+    await appendEvent(tx, { type: "feature.begun", subject: feature, at: s.now(), actor: own.admission.decidedBy, cause: own.admission.key, data: { feature, gate: own.admission.gateId, base: copy.base, limitUsd: own.limitUsd ?? LIMIT_USD } });
     return { status: "running", checkpoint: { phase: "work", w, todo } };
   });
   await s.hooks.at("feature.begun");

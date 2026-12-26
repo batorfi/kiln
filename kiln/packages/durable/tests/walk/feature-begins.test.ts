@@ -30,8 +30,8 @@ test("the approval makes the copy and the first steps, without a gate of the fea
 }));
 
 test("killed at each point, there is one feature, one copy and one first step", async (t) => {
-  assert.equal(FEATURE_KILL_POINTS.length, 4);
-  await Promise.all(FEATURE_KILL_POINTS.map((at) => t.test(at, async () => {
+  const points = FEATURE_KILL_POINTS.filter((p) => p !== "feature.spend-reserved"); assert.equal(points.length, 4); // that one: spend.test.ts
+  await Promise.all(points.map((at) => t.test(at, async () => {
     const dir = mkdtempSync(join(tmpdir(), "k63k-"));
     try {
       const a = await openPlayed(dir); await a.ready; await withRows(a, ROWS); await openRoadmap(a); await roadmapGate(a); await a.close();

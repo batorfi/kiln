@@ -45,12 +45,13 @@ import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
 import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
 import { handOver, type HandOverOutcome } from "./gate/hand-over.ts";
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
+import { raiseLimit, spendOf } from "./spend.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
-import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -246,6 +247,9 @@ export interface Factory {
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1 (contracts/steering.md): a short message to a running work step. */
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r63 (FR-050): what a feature has cost, and a person's higher limit for it. */
+  spend(feature: string): Promise<SpendState | null>;
+  raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
@@ -386,6 +390,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
     disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
     handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
+    spend: (feature) => spendOf(services, feature),
+    raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -470,6 +476,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
         disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
         handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
+        raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),

@@ -40,6 +40,7 @@ import { readConcepts } from "../concept/documents.ts";
 import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
+import { purseFor, spendOf, untilRaised } from "../spend.ts";
 import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
@@ -93,12 +94,16 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             // `runTurn`'s own branch 0 resolves without ever re-proposing a fresh call.
             let checkpoint = task.checkpoint;
             let turn: TurnResult;
+            // r63 (FR-050): only a feature with a limit of its own has a purse
+            const purse = feature !== undefined && (await spendOf(s, feature)) ? purseFor(s, feature, task.id) : undefined;
+            let word: string | undefined; // what a person told the step, kept until a turn has used it
             for (;;) {
-              turn = await s.workers!.runTurn({
+              try { turn = await s.workers!.runTurn({
                 unit: task.id, role, model: model!, workspace: workspace!,
                 inputs: (inputs ?? []).map((ref): ArtifactRef => ({ ref })),
                 checkpoint, signal: run.signal,
-                steerNext: () => popSteer(s, task.id),
+                steerNext: async () => (word ??= await popSteer(s, task.id)),
+                ...(purse ? { purse } : {}),
                 decisionFor: (callId) => decisionForCall(s, task.id, callId),
                 // r31 (BROWN-3, research.md R1): the SAME per-call closure-injection shape as `decisionFor`
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
@@ -128,7 +133,15 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 ...(review ? { brief: told === undefined ? review.text : `${told}\n\n${review.text}`, judgeContextAllowlist: new Set(review.files.map((f) => resolve(workspace!, f))) } : {}),
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
                 ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
-              });
+              }); word = undefined; } catch (e) {
+                if (!purse?.refusedNow()) throw e;
+                // the limit: nothing was sent and nothing is lost. The step gives the lane back, waits for a person, and asks again with the same checkpoint
+                if (held) { await s.lane!.release(task.id); held = false; }
+                await untilRaised(s, feature!, run.signal);
+                if (run.signal.aborted) return;
+                if (needsLane) { await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}/limit-raised` }); held = true; }
+                continue;
+              }
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
               if (turn.kind !== "awaiting-approval") break;
               const freshPause = checkpoint.awaitingDecision === undefined; // false only on a restart resuming the SAME still-waiting call
