@@ -56,3 +56,42 @@ Looked at: the page, `kiln feature journey`, `/record/feature`, the reading of t
 - The whole suite after the change: 3004 tests, 13 failures, none with a new name. `npm run check`: only the known failure.
 - After that run, small changes were made to the page's words, the command's words and `personHere`. The tests of the pages, of the command and of the front door were run again and pass.
 - Slow tests: all pass, except that `init-cloud` is skipped. The real knowledge ingest failed once while another slow test had loaded a second model into the same Ollama: KILN refused to go on, as it should, and the test waited until its time was up. Alone it passes. Tests with a real model must not run beside each other.
+
+## Part B (T014 to T022), 2026-12-26
+
+### How a number is made
+
+- `insight/form.ts` decides alone how a number may be shown: up to 4 cases it sends the cases and no number, from 5 a rate or a middle with "small sample", from 20 without it. A page or a command cannot show a rate that it was not sent.
+- `insight/facts.ts` takes from a record what the measures need, and goes on from the last entry. `insight/measures.ts` makes cases of it. Each number is worked out from exactly the cases that stand behind it, and a test compares the two for every measure at 0, 4, 5, 19 and 20 features.
+- "The middle" is the median. One feature that lay for a month does not move it far.
+
+### Decisions on the way
+
+- A record is left out when an entry is missing, was changed or cannot be read. KILN cannot tell these apart, so it says "missing or was changed". Faults that only say who decided, as an approval by a script, do not leave a record out.
+- Decisions by a script are in neither waiting nor sending back, and are said as left out.
+- Whether the check after the last allowed repair passed is not in the record. Such a case counts as "used all its repairs", and the page says so.
+- "How long KILN works towards a gate" needs a feature that has ended. "Which gate takes the most time" needs a merged one.
+- A bar of a share is drawn against 100%, a bar of a time against the longest. The first pictures drew 35% as a full bar.
+- The line in a brief counts all of the time. On the page it counts the workshop. `kiln gate brief` counts the workshop when `--host-dir` names it, else the factory of the gate alone, and says which.
+- In the design a measure behind a number is called "How often Code review sends work back". The page says "Code review: how often a gate sends work back", because one sentence then fits all measures.
+
+### Time (SC-007)
+
+101,080 entries in one real database and 50,000 requests to models: 0.55 s the first time, with the check that the record is whole, and 0.12 s after that. The limit is 3 s. The process then held about 760 MB, most of it from writing and reading in the same process.
+
+### Limits
+
+- What was read is kept in memory until KILN ends. A record that was repaired is counted again after the next start.
+- Roles, verdicts and findings of steps are recorded since part A. Older steps are left out there, and the page says since when it counts.
+- How the cases of two models differ is told by factory and gate only. How hard the features were is not in the record.
+- Records of a team's other machines are not here, so the numbers are of this machine.
+
+### Security review (own)
+
+Looked at: `/insights`, `/insights/cases`, `/insights/gate`, the page, the line in the brief, `kiln insights`.
+
+- All three answers need the secret like every other. They take a factory of this workshop, one of four spans of time, and names that are looked up in lists. Anything else is refused.
+- No answer holds the name of a person. A test searches all of them for names. "You" is only the person whose browser or terminal asks.
+- Names of features, gates and models are set as text on the page and cleaned in the terminal.
+- Nothing is written. Only the page and the command read the measures, and a test over all imports holds that.
+- A second person has not reviewed it.

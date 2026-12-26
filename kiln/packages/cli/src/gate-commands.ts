@@ -436,7 +436,8 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
     } else if (sub === "brief") {
       // r20 (WEB-6, FR-027): the ten-part brief as readable text — the same facts, at the same moment, the browser's rendering of the same gate would carry (research.md R10).
       const brief = await client.brief(f.gate);
-      console.log(brief ? renderBrief(brief as never) : "no open gate to brief (it does not exist, or has already settled)");
+      const usual = brief ? await (await import("./insight-commands.ts")).usually(f.store, brief.headline.gateKey, f["host-dir"], f["config-dir"]) : ""; // r36: only for information, after the ten parts
+      console.log(brief ? renderBrief(brief as never) + usual : "no open gate to brief (it does not exist, or has already settled)");
       return 0;
     } else if (sub === "evidence") {
       // r20 (US6, T045, BRIEF-6): the real request/grant — the SAME check and the SAME `kiln.evidence`

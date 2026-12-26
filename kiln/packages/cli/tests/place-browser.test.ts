@@ -1,11 +1,13 @@
 // r44 T009, T014 (FR-001, FR-003, FR-007, designs 1 and 2): a place in the Chrome of this machine, in each of its states, with a stand-in for Zed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startWebServer } from "#server/http.ts";
 import { PlaceService } from "../src/place-service.ts";
 import { SHOP } from "../../explore/tests/support/world.ts";
+import { Story, write } from "../../server/tests/support/made-record.ts";
 import { AUDIT, CHROME, pictured, type Page } from "./support/chrome.ts";
 import { onPage, quietEvents } from "./support/door.ts";
 import { playedZed } from "./support/editor.ts";
@@ -18,14 +20,15 @@ async function sound(p: Page, at: string): Promise<void> { for (const [width, da
 const status = (t: string): string => `document.getElementById("status").textContent.includes(${JSON.stringify(t)})`;
 
 test("a finding opens from the brief, the others say why they do not, and the factory's copy is explained until it was read", { skip }, () => gateRoom(FOUND, async (x) => {
+  const key = x.gateId.split(":")[2]!, dir = mkdtempSync(join(tmpdir(), "k36-usual-")), store = join(dir, "pay"); await write(store, ...Array.from({ length: 6 }, (_v, n) => new Story(`f${n}`).gate(n * 100, n * 100 + 40, key, n < 2 ? "revise" : "approve"))); // r36 T019: another factory of the workshop, where this gate was decided six times
   const s = await startWebServer({ secret: "test-secret", routes: [...x.g.routes(), ...x.places.routes(), quietEvents, { path: "/needs", handle: (_q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.end('{"needs":[],"count":0}'); } }] });
   try { await onPage(`http://127.0.0.1:${s.port}`, "test-secret", `f/shop/gate#/${encodeURIComponent(x.gateId)}`, async (p) => {
-    await p.until(has("Loans are 14 days")); await p.until(`[...document.querySelectorAll("main button")].some((b) => b.textContent === "Open in Zed" && !b.hidden)`); await sound(p, "brief");
+    await p.until(has("Loans are 14 days")); await p.until(`[...document.querySelectorAll("main button")].some((b) => b.textContent === "Open in Zed" && !b.hidden)`); await p.until(has("It sent work back in 2 of 6 cases.")); assert.equal(await p.run(`return [...document.querySelectorAll("main a")].find((a) => a.textContent === "How this is counted").getAttribute("href");`), `/insights#days=0&of=gate-back&group=${key}`); assert.ok(await p.run(`return ${has("in this workshop waits 40 min (the middle of 6 cases, a small sample)")};`)); await sound(p, "brief");
     for (const t of ["loans.ts:2", "in the factory’s copy", "The judge named no place.", "There is no such file in the judged code", "This is the factory’s copy."]) assert.ok(await p.run(`return ${has(t)};`), t);
     await press(p, "Open in Zed"); await p.until(status("loans.ts:2 is open in Zed")); assert.deepEqual(x.zed.starts(), [[x.ws, join(x.ws, "loans.ts") + ":2"]]); assert.equal(x.g && (await x.read()).state, "open", "nothing is decided by it");
     await press(p, "Open this folder in Zed"); await p.until(status("The folder is open")); assert.deepEqual(x.zed.starts().at(-1), [x.ws]);
     await press(p, "I have read it"); assert.ok(!await p.run(`return ${has("This is the factory’s copy.")};`)); assert.deepEqual(p.dialogs, []);
-  }); } finally { await s.stop(); }
+  }, [{ id: "pay", name: "pay", store }]); } finally { await s.stop(); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }));
 test("a place in Explore: opened, copied, unfolded, moved, changed, gone, leading out, not started, and without Zed", { skip }, () => {
   let command: string | null = null;

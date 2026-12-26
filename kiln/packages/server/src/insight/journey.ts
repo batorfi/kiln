@@ -21,15 +21,18 @@ export interface Back { from: string; round: number; to: string; by: string; not
 export interface Journey { from: number; to: number; over: boolean; whole: Times; stops: Stop[]; back: Back[]; /** The few waits that are most of the time, when there are such. */ mostly: { name: string; round: number; ms: number }[]; /** When KILN did not run, and nobody was asked. */ off: Span[]; clock: number }
 
 // ── spans: always sorted, never touching ──
-const joined = (all: readonly Span[]): Span[] => { const out: [number, number][] = []; for (const [a, b] of all.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) { const last = out.at(-1); if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]); } return out; };
+export const joined = (all: readonly Span[]): Span[] => { const out: [number, number][] = []; for (const [a, b] of all.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) { const last = out.at(-1); if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]); } return out; };
 const within = (all: readonly Span[], [from, to]: Span): Span[] => all.map(([a, b]): Span => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b > a);
 const both = (a: readonly Span[], b: readonly Span[]): Span[] => a.flatMap((x) => within(b, x));
-const without = (all: readonly Span[], gone: readonly Span[]): Span[] => { let left = [...all]; for (const [from, to] of gone) left = left.flatMap(([a, b]): Span[] => [[a, Math.min(b, from)], [Math.max(a, to), b]] as Span[]).filter(([a, b]) => b > a); return left; };
-const long = (all: readonly Span[]): number => all.reduce((n, [a, b]) => n + b - a, 0);
+export const without = (all: readonly Span[], gone: readonly Span[]): Span[] => { let left = [...all]; for (const [from, to] of gone) left = left.flatMap(([a, b]): Span[] => [[a, Math.min(b, from)], [Math.max(a, to), b]] as Span[]).filter(([a, b]) => b > a); return left; };
+export const long = (all: readonly Span[]): number => all.reduce((n, [a, b]) => n + b - a, 0);
 
 const BUILD = "5-checkpoint";
 /** Which gate a step works towards, by KILN's own name for the step. */
 const gateOfStep = (label: string, keys: readonly string[]): string | undefined => { const k = /^[a-z]+:([^:]+)/.exec(label)?.[1]; return k !== undefined && keys.includes(k) ? k : /^build\b/.test(label) && keys.includes(BUILD) ? BUILD : undefined; };
+
+/** When a step worked: while it held the lane, or from its last beginning. Begun twice without a word on the time between: that time is not known, and is not called work. */
+export const ranOf = (s: StepTold, to: number): Span[] => s.held.length > 0 ? s.held.map((x): Span => [x[0], x[1] ?? to]) : s.real && s.ended === null ? [] : s.began.length > 0 ? [[s.began.at(-1)!, s.ended ?? to]] : [];
 
 /** Null: it was never admitted, so none of its time was a feature's. */
 export function journeyOf(t: Told): Journey | null {
@@ -40,7 +43,7 @@ export function journeyOf(t: Told): Journey | null {
 
   // Each moment belongs to one of three.
   const off = joined(t.off), asked = joined([...passed.filter((g) => !g.delegated).map((g): Span => [g.opened!, g.ended ?? to]), ...t.steps.flatMap((s) => s.asked.map(open))]);
-  const ran = t.steps.flatMap((s): Span[] => s.held.length > 0 ? s.held.map(open) : s.real && s.ended === null ? [] : s.began.length > 0 ? [[s.began.at(-1)!, s.ended ?? to]] : []); // begun twice without a word on the time between: that time is not known, and is not called work
+  const ran = t.steps.flatMap((s) => ranOf(s, to));
   const worked = without(without(joined(ran), asked), off), turned = without(without(without(joined(t.steps.filter((s) => s.held.length > 0 || (s.real && s.ended === null)).filter((s) => s.began.length > 0).map((s): Span => [s.began[0]!, s.ended ?? to])), asked), off), worked);
   const timesIn = (at: readonly Span[]): Times => { const w = long(both(at, worked)), a = long(both(at, asked)), all = long(at); return { worked: w, waited: a, neither: all - w - a, off: long(without(both(at, off), asked)), turn: long(both(at, turned)) }; };
 
