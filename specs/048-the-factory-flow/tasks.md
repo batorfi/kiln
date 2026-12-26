@@ -21,8 +21,8 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 3: A feature begins (part A, US1)
 
-- [ ] T005 Tests, then `workshop/src/copies.ts`: a copy and a branch for each feature, a name that is taken, twice after a crash, removed only when nothing is unsaved (R2).
-- [ ] T006 Tests, then `contracts/src/flow/work.ts`: who works at which gate, with which document and command (FR-004, contract *steps*).
+- [x] T005 Tests, then `workshop/src/copies.ts`: a copy and a branch for each feature, a name that is taken, twice after a crash, removed only when nothing is unsaved (R2).
+- [x] T006 Tests, then `contracts/src/flow/work.ts`: who works at which gate, with which document and command (FR-004, contract *steps*).
 - [ ] T007 Tests, then `cli/src/spec-kit.ts`: the installed command in both forms, what is missing, hooks that are named and not run (R4, FR-005).
 - [ ] T008 Tests, then `durable/src/walk/told.ts` and the event `step.told`: each step gets what the contract says, material apart from instruction (R3, FR-003).
 - [ ] T009 Tests with a kill at each point, then approving the Roadmap gate creates the feature in the same commit and the gate opens again when it ends: `durable/src/tasks/{roadmap,copy-task}.ts`, `durable/src/walk/{input,walk}.ts`. A walk from before goes on as it was (R1, R22, FR-001).
