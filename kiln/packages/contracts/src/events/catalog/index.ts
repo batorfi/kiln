@@ -1,6 +1,7 @@
 // The catalog (research R4, R5): every event type the factory may commit, with its versioned schema. Pure data.
 import type { CatalogEntry } from "./builder.ts";
 import { benchEntries } from "./bench.ts";
+import { clientEntries } from "./client.ts";
 import { conceptEntries } from "./concept.ts";
 import { codebaseEntries } from "./codebase.ts";
 import { commandEntries } from "./command.ts";
@@ -31,7 +32,7 @@ import { workshopEntries } from "./workshop.ts";
 
 export type { CatalogEntry, JsonSchema } from "./builder.ts";
 
-const all: CatalogEntry[] = [...benchEntries, ...conceptEntries, ...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...toolApprovalEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries, ...knowledgeEntries, ...workshopEntries, ...hostEntries, ...healthEntries, ...feedEntries, ...teamEntries, ...setupEntries, ...codebaseEntries, ...processFitEntries, ...exploreEntries, ...greenfieldEntries, ...rosterEntries];
+const all: CatalogEntry[] = [...benchEntries, ...clientEntries, ...conceptEntries, ...roadmapEntries, ...gateEntries, ...walkEntries, ...unitEntries, ...laneEntries, ...delegationEntries, ...toolApprovalEntries, ...commandEntries, ...featureEntries, ...experienceEntries, ...systemEntries, ...recordEntries, ...configEntries, ...directorEntries, ...knowledgeEntries, ...workshopEntries, ...hostEntries, ...healthEntries, ...feedEntries, ...teamEntries, ...setupEntries, ...codebaseEntries, ...processFitEntries, ...exploreEntries, ...greenfieldEntries, ...rosterEntries];
 
 export const catalog: ReadonlyMap<string, CatalogEntry> = new Map(all.map((e) => [e.type, e]));
 export const catalogEntry = (type: string): CatalogEntry | undefined => catalog.get(type);

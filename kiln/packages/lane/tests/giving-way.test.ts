@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openFactory } from "#durable/factory.ts";
-import { giveWay, openHostLane, type HostLane } from "#lane/giving-way.ts";
+import { behindOthers, giveWay, openHostLane, type HostLane } from "#lane/giving-way.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane } from "#lane/lane-task.ts";
 import { createResidency, ResidencyBudgetError } from "#lane/residency.ts";
@@ -142,3 +142,13 @@ test("the budget is one for the machine: a load waits until another process give
   await space.unload("m");
   assert.deepEqual(await waits, { loaded: true });
 })));
+
+test("r44: background work of a factory waits for the feature work of another one, and gives way to it after its reply; feature work itself does not wait", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k44-lane-")), mine = openHostLane(dir, "billing"), other = openHostLane(dir, "orders-api"), asked: number[] = [];
+  try {
+    const api = behindOthers({ start: async () => {}, acquire: async (step) => { asked.push(step); return { holder: step, since: 0 }; }, release: async () => {}, holds: (step) => step === 7, contended: () => false }, mine, 5);
+    other.work(true); const background = api.acquire(7, { background: true }); await api.acquire(1, {}); await new Promise((r) => setTimeout(r, 40)); assert.deepEqual(asked, [1], "only feature work goes on");
+    assert.deepEqual([api.contended!(7), api.contended!(8)], [true, false]); other.work(false); await background; assert.deepEqual(asked, [1, 7]); assert.equal(api.contended!(7), false);
+    other.work(true); const stop = new AbortController(), gone = api.acquire(9, { background: true, signal: stop.signal }); stop.abort(); await assert.rejects(gone); assert.deepEqual(asked, [1, 7]);
+  } finally { mine.close(); other.close(); rmSync(dir, { recursive: true, force: true }); }
+});

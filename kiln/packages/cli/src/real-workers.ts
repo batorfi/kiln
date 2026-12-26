@@ -8,7 +8,7 @@
 // tree nothing has checked. T030: a missing `kiln.config/` directory or a tree that fails `checkConfig` refuses
 // startup by name, before any lane/residency object is even constructed — never a silent fallback to anything
 // hardcoded (User Story 2 Acceptance Scenario 4).
-import { giveWay, openHostLane } from "#lane/giving-way.ts";
+import { behindOthers, giveWay, openHostLane } from "#lane/giving-way.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
 import { createResidency, type Residency } from "#lane/residency.ts";
@@ -140,6 +140,8 @@ export function createRealWorkers(dir: string = DEFAULT_CONFIG_DIR, machine?: On
     if (waited) await residency.load(model, { signal });
   };
   const lane: LaneModule = host && machine!.givesWay ? { ...made, api: { ...made.api, acquire: async (step, o) => { await giveWay(host, { signal: o?.signal }); return made.api.acquire(step, o); } } } : made;
+  // r44 T022 (FR-037): background work, such as a question to the knowledge base, waits for the feature work of the other factories of this machine too, and gives the lane back to it after the reply in progress.
+  if (host && !machine!.givesWay) lane.api = behindOthers(made.api, host);
   const gives = host !== undefined && machine!.givesWay === true;
   const kilnProvider = createKilnProvider(lane.api, gives ? before : undefined);
   // T033's own note: the readiness-capability guarantee (FR-040/041/042) silently does not hold unless something

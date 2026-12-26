@@ -212,6 +212,11 @@ export const EXAMPLES: Record<string, unknown> = {
   "pull-request.opened": { rowId: "r31", recordRef: "feature/r31" },
   "pull-request.review-posted": { rowId: "r39", posted: true },
   "rebase.completed": { point: "pre-pull-request", outcome: "drifted", drifted: ["packages/billing/invoice.ts"] },
+  "client.allowed": { name: "claude", where: "elsewhere", about: ["factory:billing"] },
+  "client.changed": { name: "claude", where: "elsewhere", about: ["factory:billing", "space:legacy-shop"] },
+  "client.ended": { name: "claude" },
+  "client.answered": { name: "claude", tool: "kiln_module", about: "factory:billing", held: false, served: { pages: ["factory:codebase/modules/retries"], files: [{ file: "src/retries/limit.ts", from: 0, to: 0, commit: "a1b2c3d4" }] } },
+  "client.refused": { name: "codex", tool: "kiln_search", why: "not allowed", more: 3 },
   "roster.edited": { workshop: "zsolt-ws", by: "zsolt", person: "mira", role: "Decider", action: "grant" },
   "roster.action-refused": { workshop: "zsolt-ws", actor: "unknown-person", role: "Decider", action: "gate-move" },
 };

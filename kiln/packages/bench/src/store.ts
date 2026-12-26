@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS search_asked (sessionId TEXT NOT NULL REFERENCES sess
 CREATE TABLE IF NOT EXISTS search_use (month TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS explore_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), space TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL, "commit" TEXT NOT NULL, answer TEXT, keptAs TEXT, askedAt INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS knowledge_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), text TEXT NOT NULL, scopes TEXT NOT NULL, feature TEXT, place TEXT NOT NULL, answer TEXT, filed TEXT, askedAt INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS agent_question (sessionId TEXT PRIMARY KEY REFERENCES session(id), elsewhere INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 type Row = Record<string, unknown>;
@@ -181,39 +182,42 @@ export class BenchStore {
   }
 
   // ── questions about an explore space (r43) ──────────────────────────────────
-  askExplore(q: { factoryId: string; space: string; mode: "ask" | "trace"; text: string; commit: string }): ExploreQuestion {
+  /** r44: a question that another agent asks through this person's KILN. It is on none of their lists, and is deleted when it is answered. `elsewhere`: that agent's model does not run on this machine. */
+  #ofAgent(sessionId: string, agent?: { elsewhere: boolean }): void { if (agent) this.#run("INSERT INTO agent_question (sessionId, elsewhere) VALUES (?, ?)", sessionId, agent.elsewhere ? 1 : 0); }
+  agentQuestion(sessionId: string): { elsewhere: boolean } | undefined { const r = this.#get("SELECT elsewhere FROM agent_question WHERE sessionId = ?", sessionId); return r && { elsewhere: r.elsewhere === 1 }; }
+  askExplore(q: { factoryId: string; space: string; mode: "ask" | "trace"; text: string; commit: string; agent?: { elsewhere: boolean } }): ExploreQuestion {
     return this.#tx(() => {
       const s = this.createSession({ kind: "explore", factoryId: q.factoryId });
-      this.#run('INSERT INTO explore_question (sessionId, space, mode, text, "commit", askedAt) VALUES (?, ?, ?, ?, ?, ?)', s.id, q.space, q.mode, q.text, q.commit, this.#now());
+      this.#run('INSERT INTO explore_question (sessionId, space, mode, text, "commit", askedAt) VALUES (?, ?, ?, ?, ?, ?)', s.id, q.space, q.mode, q.text, q.commit, this.#now()); this.#ofAgent(s.id, q.agent);
       return this.exploreQuestion(s.id)!;
     });
   }
   exploreQuestion(sessionId: string): ExploreQuestion | undefined { return this.#get("SELECT * FROM explore_question WHERE sessionId = ?", sessionId) as unknown as ExploreQuestion | undefined; }
-  exploreQuestions(space: string): ExploreQuestion[] { return this.#all("SELECT * FROM explore_question WHERE space = ? ORDER BY askedAt, rowid", space) as unknown as ExploreQuestion[]; }
+  exploreQuestions(space: string): ExploreQuestion[] { return this.#all("SELECT * FROM explore_question WHERE space = ? AND sessionId NOT IN (SELECT sessionId FROM agent_question) ORDER BY askedAt, rowid", space) as unknown as ExploreQuestion[]; }
   setExploreAnswer(sessionId: string, answer: string): void { this.#run("UPDATE explore_question SET answer = ? WHERE sessionId = ?", answer, sessionId); }
   setExploreKept(sessionId: string, page: string): void { this.#run("UPDATE explore_question SET keptAs = ? WHERE sessionId = ?", page, sessionId); }
   /** The question, its answer, every reply and everything that was read for it. What it cost stays counted. */
   forgetExplore(sessionId: string): void { this.#forget(sessionId, "explore", "explore_question"); }
   #forget(sessionId: string, kind: SessionKind, table: "explore_question" | "knowledge_question"): void {
     this.#tx(() => {
-      for (const t of [table, "round", "source", "refusal"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, sessionId);
+      for (const t of [table, "round", "source", "refusal", "agent_question"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, sessionId);
       this.#run("DELETE FROM session WHERE id = ? AND kind = ?", sessionId, kind);
     });
     this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
 
   // ── questions to the knowledge base (r56) ───────────────────────────────────
-  askKnowledge(q: { factoryId: string; text: string; scopes: string[]; feature?: string; model: string; place: KnowledgeQuestion["place"] }): KnowledgeQuestion {
+  askKnowledge(q: { factoryId: string; text: string; scopes: string[]; feature?: string; model: string; place: KnowledgeQuestion["place"]; agent?: { elsewhere: boolean } }): KnowledgeQuestion {
     return this.#tx(() => {
       const s = this.createSession({ kind: "knowledge", factoryId: q.factoryId, model: q.model });
-      this.#run("INSERT INTO knowledge_question (sessionId, text, scopes, feature, place, askedAt) VALUES (?, ?, ?, ?, ?, ?)", s.id, q.text, JSON.stringify(q.scopes), q.feature ?? null, q.place, this.#now());
+      this.#run("INSERT INTO knowledge_question (sessionId, text, scopes, feature, place, askedAt) VALUES (?, ?, ?, ?, ?, ?)", s.id, q.text, JSON.stringify(q.scopes), q.feature ?? null, q.place, this.#now()); this.#ofAgent(s.id, q.agent);
       return this.knowledgeQuestion(s.id)!;
     });
   }
   #asked(r: Row | undefined): KnowledgeQuestion | undefined { return r && ({ ...r, scopes: JSON.parse(r.scopes as string), filed: r.filed === null ? null : JSON.parse(r.filed as string) } as unknown as KnowledgeQuestion); }
   knowledgeQuestion(sessionId: string): KnowledgeQuestion | undefined { return this.#asked(this.#get("SELECT * FROM knowledge_question WHERE sessionId = ?", sessionId)); }
   /** The newest first. */
-  knowledgeQuestions(factoryId?: string): KnowledgeQuestion[] { return this.#all("SELECT q.* FROM knowledge_question q JOIN session s ON s.id = q.sessionId WHERE ? IS NULL OR s.factoryId = ? ORDER BY q.askedAt DESC, q.rowid DESC", factoryId ?? null, factoryId ?? null).map((r) => this.#asked(r)!); }
+  knowledgeQuestions(factoryId?: string): KnowledgeQuestion[] { return this.#all("SELECT q.* FROM knowledge_question q JOIN session s ON s.id = q.sessionId WHERE (? IS NULL OR s.factoryId = ?) AND q.sessionId NOT IN (SELECT sessionId FROM agent_question) ORDER BY q.askedAt DESC, q.rowid DESC", factoryId ?? null, factoryId ?? null).map((r) => this.#asked(r)!); }
   setKnowledgeAnswer(sessionId: string, answer: string): void { this.#run("UPDATE knowledge_question SET answer = ? WHERE sessionId = ?", answer, sessionId); }
   setKnowledgeFiled(sessionId: string, filed: { scope: string; page: string }): void { this.#run("UPDATE knowledge_question SET filed = ? WHERE sessionId = ?", JSON.stringify(filed), sessionId); }
   /** The question, its answer, every reply and everything that was read for it. A page it was filed as stays, and what it cost stays counted. */
