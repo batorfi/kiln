@@ -17,6 +17,7 @@ import { submitFeatureMove } from "./moves.ts";
 import { proofNow } from "./proof.ts";
 import type { WalkState } from "./state.ts";
 import { stopEnded, stopHere, wayOn, type StopKind } from "./stop.ts";
+import { toldToEnd } from "./watch.ts";
 import { consumePending, endedHere, finished, type WalkCheckpoint, type WalkResult } from "./walk.ts";
 
 export const MERGE = "9-pr";
@@ -152,7 +153,7 @@ export async function stands(s: Services, task: Task<Extract<WalkCheckpoint, { p
       if (await consumePending(s, feature, w, task.input.walk, run)) return;
       const d = (await read(s, feature))!; if (d.merged) return await mergedNow(s, task, d, run); if (d.wish) return await perform(s, task, d, d.wish, run);
       const a = askedOf(s, feature), due = (a.at ?? 0) + EVERY_MS - s.now(); if (due <= 0) { await askHost(s, feature); if ((await read(s, feature))?.merged) continue; }
-      await Promise.race([armed.promise.catch(() => {}), new Promise<void>((r) => { end = () => r(); run.signal.addEventListener("abort", end, { once: true }); clock = setTimeout(end, Math.max(1000, due > 0 ? due : EVERY_MS)); clock.unref(); })]); if (s.watch.over) return;
+      await Promise.race([armed.promise.catch(() => {}), new Promise<void>((r) => { end = () => r(); run.signal.addEventListener("abort", end, { once: true }); clock = setTimeout(end, Math.max(1000, due > 0 ? due : EVERY_MS)); clock.unref(); })]); if (s.watch.over) return await toldToEnd(run.signal);
     } finally { armed.disarm(); clearTimeout(clock); run.signal.removeEventListener("abort", end); }
   }
 }

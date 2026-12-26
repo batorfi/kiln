@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, heldBackFor, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -559,12 +559,12 @@ test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai mo
     assert.equal(seenModel?.api, "anthropic-messages");
   }));
 
-test("the longest reply is said to a model beyond this machine, and only where a step names one (r56 T045)", () =>
+test("the longest reply is always said to a model beyond this machine: what the step names, or else KILN's own limit, because the router holds back its price (r56 T045, r63)", () =>
   withWorkspace(async (workspace) => {
     const seen: unknown[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, _c, o) => { seen.push((o as { maxTokens?: number }).maxTokens); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } });
     const remote = { role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" };
     await workers.runTurn(baseInput({ ...remote, longestReply: 8000 }, workspace)); await workers.runTurn(baseInput(remote, workspace)); await workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b", longestReply: 8000 }, workspace));
-    assert.deepEqual(seen, [8000, undefined, undefined]);
+    assert.deepEqual(seen, [8000, 32_000, undefined]);
   }));
 
 test("a worker role (local, standard tier) is unaffected by the loaded remote-judge roster", () =>
@@ -610,6 +610,14 @@ test("a remote judge's request that comes back as a failed reply fails the step 
   withWorkspace(async (workspace) => {
     const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => ({ ...textReply(""), content: [], stopReason: "error", errorMessage: "402: no credit" }) as never });
     await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /402: no credit/.test(e.message));
+  }));
+
+test("a router that holds back money for requests in flight is waited for as long as it says, three times at most; a real lack of credit is not (r63)", () =>
+  withWorkspace(async (workspace) => {
+    const held = '402: {"message":"This request would exceed your available credits given your current in-flight requests.","code":402,"metadata":{"reason":"in_flight_budget_exhausted","headers":{"Retry-After":"120"}}}', failed = { ...textReply(""), content: [], stopReason: "error", errorMessage: held };
+    const go = async (bad: number): Promise<{ waits: number[]; asked: number; error: Error | null }> => { let asked = 0, error: Error | null = null; const waits: number[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, pause: async (ms) => { waits.push(ms); }, complete: async () => (++asked <= bad ? failed : { ...textReply("fine"), content: [{ type: "text", text: "fine" }] }) as never }); await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)).catch((e) => { error = e; }); return { waits, asked, error }; };
+    const once = await go(1); assert.deepEqual(once.waits, [120_000]); assert.ok(once.asked >= 2); assert.doesNotMatch(String(once.error), /402/); const never = await go(99); assert.deepEqual(never.waits, [120_000, 120_000, 120_000]); assert.equal(never.asked, 4); assert.ok(never.error instanceof RemoteJudgeUnreachableError); assert.match(never.error.message, /in-flight/);
+    assert.deepEqual([heldBackFor("402: no credit"), heldBackFor('429: {"reason":"in_flight_budget_exhausted"}'), heldBackFor('402: {"reason":"in_flight_budget_exhausted"}')], [null, null, 30_000]);
   }));
 
 test("a path outside the workspace is refused to the model, which goes on with its step", () =>

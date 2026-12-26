@@ -40,6 +40,14 @@ test("killed between reading and writing it down, the document is looked at agai
   const dir = mkdtempSync(join(tmpdir(), "k63dk-"));
   try {
     const r = spawnSync(process.execPath, [join(import.meta.dirname, "support-child/feature-owner.ts"), dir, "feature.document-read", "open", "writes"], { encoding: "utf8", timeout: 60_000 }); assert.equal(r.signal, "SIGKILL", r.stderr.slice(-800));
-    const f = await openPlayed(dir, { writes: faultyFirst(1) }); try { await f.ready; assert.equal((await f.walks.next("retry")).openGate?.gateKey, "1-concept"); assert.deepEqual(await looked(f), [["known.md", 0, false], ["concept.md", 1, true], ["concept.md", 0, false]]); assert.deepEqual(turnsIn(dir).map((t) => t.role), ["researcher", "concept-writer", "concept-writer"]); } finally { await f.close(); }
+    const f = await openPlayed(dir, { writes: faultyFirst(1) }); try { await f.ready; assert.equal((await f.walks.next("retry")).openGate?.gateKey, "1-concept"); assert.deepEqual(await looked(f), [["known.md", 0, false], ["concept.md", 1, true], ["concept.md", 0, false]]); assert.deepEqual(turnsIn(dir).map((t) => t.role), ["feature-researcher", "concept-writer", "concept-writer"]); } finally { await f.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test("KILN is closed as usual while a feature stands still: after the start it still stands, nothing else begins, and it goes on (r63, found by the first paid walk)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k63d-")), o: Opts = { writes: faultyFirst(3) }; let f = await openPlayed(dir, o);
+  try {
+    await f.ready; await withRows(f, [{ id: "retry", short: "Retry a payment" }]); await openRoadmap(f); await approveRoadmap(f, "retry"); assert.equal((await f.walks.next("retry")).stop!.n, 1); await f.close();
+    f = await openPlayed(dir, o); await f.ready; assert.ok((await f.tasks.list()).some((t) => t.kind === "kiln.row" && t.status !== "terminal"), "its task waits"); assert.equal((await f.walks.next("retry")).stop!.n, 1);
+    await f.goOn("retry", "k1", "human@anna", 1, { kind: "again" }); assert.equal((await f.walks.next("retry", "stop:1")).openGate?.gateKey, "1-concept");
+  } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
 });

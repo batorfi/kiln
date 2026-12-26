@@ -40,3 +40,5 @@ export class Watch {
     return n;
   }
 }
+/** The owner closes: whoever waits hears it from the watch first, and from the library a moment later. A task that returns in between, with nothing done, counts as failed, and its feature is lost (r63, found by the first paid walk). So it waits for that word. */
+export const toldToEnd = (signal: AbortSignal): Promise<void> => (signal.aborted ? Promise.resolve() : new Promise((r) => { signal.addEventListener("abort", () => r(), { once: true }); }));

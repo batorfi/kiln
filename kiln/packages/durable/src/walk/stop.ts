@@ -6,6 +6,7 @@ import type { Services } from "../services.ts";
 import type { Tx } from "../store.ts";
 import { refused, type CommandOutcome, type CommandRun, type JSON, type Key } from "../types.ts";
 import { OVER, type WalkDoc } from "./doc.ts";
+import { toldToEnd } from "./watch.ts";
 
 /** `tests`: they failed after two repairs. `nothing`: the worker changed nothing. `packages`: the command for them needs a new yes, or failed. `document`: it still has faults. `step`: the step itself could not be made or ended. */
 export type StopKind = "tests" | "nothing" | "packages" | "document" | "step" | /** r63 T039: something in it must not leave this machine; the push was not possible; the pull request was not opened. */ "private" | "push" | "request";
@@ -24,7 +25,7 @@ export async function wayOn(s: Services, feature: string, signal: AbortSignal, r
     try {
       if ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.pending) return "moved";
       const d = await s.store.snapshot<StopDocData>("kiln.stop", feature); if (d?.standing && d.way) { const { by: _b, at: _a, ...way } = d.way; return way as Way; } if (await ready?.()) return "ready";
-      await Promise.race([armed.promise.catch(() => {}), new Promise<void>((r) => { gone = () => r(); signal.addEventListener("abort", gone, { once: true }); })]); if (s.watch.over) return null;
+      await Promise.race([armed.promise.catch(() => {}), new Promise<void>((r) => { gone = () => r(); signal.addEventListener("abort", gone, { once: true }); })]); if (s.watch.over) { await toldToEnd(signal); return null; }
     } finally { armed.disarm(); signal.removeEventListener("abort", gone); }
   } return null;
 }

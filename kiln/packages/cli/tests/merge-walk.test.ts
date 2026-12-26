@@ -39,6 +39,10 @@ for (const [point, words] of [["feature.pushed", "after the push"], ["feature.re
     try { const v = await until(f, "what was asked", (y) => (point === "feature.merged" ? y.stage === "merged" : y.stage === "stands" && !!y.seen)); assert.equal(v.number, 214); assert.equal(x.gh.state().prs.length, 1); assert.equal(x.gh.calls("pr create").length, 1); assert.ok(x.gh.calls("pr merge").length <= 1); assert.equal(git(x.remote, "rev-parse", "retry-a-payment"), v.commit); if (point === "feature.merged") assert.equal(git(x.remote, "rev-parse", "main"), v.commit); } finally { await f.close(); }
   });
 });
+test("KILN is closed as usual while the pull request stands open: after the start it can still be merged", { skip, timeout: 60_000 }, async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined, again: Factory | undefined;
+  try { b = await toMerge(dir); await b.approve(); await until(b.f, "the pull request", (x) => x.stage === "stands" && !!x.seen); await b.f.close(); again = (await b.again()).f; const v = await until(again, "the same", (x) => x.stage === "stands" && !!x.seen); assert.equal(await act(again, { kind: "merge", commit: v.commit!, way: "merge" }), "applied"); await until(again, "the merge", (x) => x.stage === "merged"); assert.equal(git(b.remote, "rev-parse", "main"), v.commit); } finally { await again?.close(); await b?.f.close().catch(() => {}); process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); }
+});
 test("KILN stops right after main was brought into the branch: it is brought once, the commands run on it, and the gate opens", { skip, timeout: 60_000 }, async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined, again: Factory | undefined, stopped: Promise<void> | null = null;
   try {

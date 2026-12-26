@@ -9,6 +9,7 @@
 // `unit.ts` as `{kind:"continue", checkpoint}` after a tool call, so `unit.ts` commits that ONE call's result in its own atomic commit before `runTurn` is ever asked to do anything else — a kill between
 // two tool calls can only ever lose work that was never committed, exactly CORE-4's existing guarantee, extended to a real generation. `{kind:"done"}` is returned only once the model's reply carries no
 // tool calls. The full conversation history (every round's assistant tool-call message and its results) is rebuilt from `checkpoint.toolCalls` on every call — nothing but the checkpoint is trusted.
+import { setTimeout as sleep } from "node:timers/promises";
 import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
 import type { Api } from "@earendil-works/pi-ai";
@@ -206,6 +207,12 @@ export class CapabilityRefused extends Error {
 export class RemoteJudgeUnreachableError extends Error {
   override name = "RemoteJudgeUnreachableError";
 }
+
+/** r63 (found by the first paid walk): the router holds back the price of the longest reply of each request, and lets go of it only a while after the reply. Requests that follow each other quickly add up, until it refuses one with 402, "in flight", and says how long to wait.
+ * That is no lack of credit and nothing was charged, so the same request is sent again after that time, to the same model. Null: any other refusal. */
+export function heldBackFor(message: string): number | null { if (!/^402\b/.test(message) || !/in_flight_budget_exhausted/.test(message)) return null; const s = Number(/"retry-after"\s*:\s*"?(\d{1,5})/i.exec(message)?.[1] ?? 30); return Math.min(Math.max(s, 5), 180) * 1000; }
+const HELD_BACK_TRIES = 3;
+class HeldBackError extends Error { readonly ms: number; constructor(ms: number) { super("held back"); this.ms = ms; } }
 
 /** r45 (data-model.md §6, research.md R8, FR-031): a remote judge's response named a `responseModel`
  * different from the one pinned. The broken guarantee is already reported by the time this is thrown
@@ -706,6 +713,8 @@ export interface WorkersConfig {
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
   complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown>; onPayload?: (payload: unknown) => unknown }) => Promise<AssistantMessage>;
+  /** TEST-ONLY injection (r63): how it waits when the router asks for it. */
+  pause?: (ms: number, signal: AbortSignal) => Promise<unknown>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
@@ -747,6 +756,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     tools: Tool[],
     tier: string,
     isFallbackAttempt = false,
+    waited = 0,
   ): Promise<AssistantMessage> {
     const remote = resolveRemoteBinding(input.model);
     const privateBinding = remote ? undefined : resolvePrivateBinding(input.model);
@@ -828,7 +838,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     }
     const context: Context = { systemPrompt, messages, tools };
     // r63 (FR-050, research R11): the most that this request can cost, reserved before it is sent. A judge pays from the same purse, and a fallback asks for itself.
-    const longest = input.longestReply ?? (input.purse && remote ? Math.min(model.maxTokens, LONGEST_PAID_REPLY) : undefined);
+    const longest = input.longestReply ?? (remote ? Math.min(model.maxTokens, LONGEST_PAID_REPLY) : undefined);
     let reserved: string | null | undefined;
     if (input.purse && remote) {
       if (!priceKnown(input.model, model)) throw new PriceUnknownError(`no price is set for "${input.model}", so its cost cannot be kept under the limit of this feature`);
@@ -855,9 +865,11 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
               // r63: refused by its number before a model saw it, so it cost nothing. After any other fault the reservation stays: nobody can say what was charged
               if (got.stopReason === "error" && /^4\d\d\b/.test(got.errorMessage ?? "")) await settle(0);
+              const held = remote && got.stopReason === "error" && waited < HELD_BACK_TRIES ? heldBackFor(got.errorMessage ?? "") : null; if (held !== null) throw new HeldBackError(held);
               if ((remote || privateBinding) && !input.noFallback && got.stopReason === "error") throw new Error(got.errorMessage ?? "the request failed");
               return got;
             } catch (e) {
+              if (e instanceof HeldBackError) throw e;
               // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
               // step, named why, through the existing uncaught-error path — never a fallback, never a retry
               // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
@@ -867,6 +879,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           })),
       });
     } catch (e) {
+      if (e instanceof HeldBackError) { // the lane is free while it waits, and what it can cost is reserved anew
+        await (config.pause ?? ((ms, signal) => sleep(ms, undefined, { signal })))(e.ms, input.signal);
+        return callModel(input, timeoutMs, systemPrompt, requestId, messages, tools, tier, isFallbackAttempt, waited + 1);
+      }
       if (input.noFallback) {
         if (input.signal.aborted || e instanceof GenerationTimeoutError) throw e;
         throw new ModelUnavailableError(`"${input.model}" could not be used (${e instanceof Error ? e.name : "error"})`);

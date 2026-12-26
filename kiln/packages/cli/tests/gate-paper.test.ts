@@ -15,7 +15,7 @@ import { approveRoadmap, openRoadmap, withRows } from "../../durable/tests/walk/
 
 const ME = "human@anna", G = (n: number): string => `gate:retry:1-concept:${n}`, EXTRA = Array.from({ length: 12 }, (_, i) => `- **FR-${String(i + 1).padStart(3, "0")}**: The shop does thing number ${i + 1} for the customer.`);
 const FIRST = `${GOOD["concept.md"]}\n## Points\n\n${EXTRA.join("\n")}\n\n## Open questions\n\n- Q: Cards only? → suggested: Yes | Invoices too\n`, SECOND = FIRST.replace("thing number 2 for", "thing number two, at once, for").replace("→ suggested: Yes | Invoices too", "→ A: Yes");
-const writes: Writes = (role, n) => (role === "researcher" ? { "known.md": "# Known\n\nShort.\n" } : role === "concept-writer" ? { "concept.md": n === 1 ? FIRST : SECOND } : { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" });
+const writes: Writes = (role, n) => (role === "feature-researcher" ? { "known.md": "# Known\n\nShort.\n" } : role === "concept-writer" ? { "concept.md": n === 1 ? FIRST : SECOND } : { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" });
 const turn = (role: string, n: number): object => (role !== "concept-writer" || n === 1 ? {} : { results: [Array.from({ length: 12 }, (_, i) => (n === 2 && i + 1 === 7 ? "" : `C${i + 1}: ${i % 2 ? "kept — no reason to" : "changed — done"}`)).join("\n")] });
 interface X { dir: string; f: Factory; run(...a: string[]): Promise<{ code: number; text: string }>; again(): Promise<void> }
 async function shop(go: (x: X) => Promise<void>, o: { writes: Writes; turn: typeof turn; admit?: object } = { writes, turn }): Promise<void> {

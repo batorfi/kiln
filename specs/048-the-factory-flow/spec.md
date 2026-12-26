@@ -305,7 +305,7 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 ## Assumptions
 
 - The flow, its gates and its moves stay as they are. No gate is added or removed.
-- The existing `researcher` gathers what is known before the concept writer begins, as a step of its own.
+- A `feature-researcher` of its own (the existing `researcher` may only read, because it sees private material) gathers what is known before the concept writer begins, as a step of its own.
 - Real models are paid by the person's own account. Tests use played models. Each paid trial is asked for first, with its likely cost.
 - One feature at a time in each factory, as before.
 - No accessibility checker is added without asking. Until then UI review names the checks that did not run.

@@ -13,7 +13,7 @@ export const ROLES = Object.fromEntries(rolesNeeded(v2).map((r) => [r, { model: 
 export type Writes = (role: string, n: number) => Record<string, string>;
 export const GOOD: Record<string, string> = { "known.md": "# Known\n\nMost failures are short.\n", "concept.md": "# Concept: Retry\n\n## The problem\n\nOrders are lost.\n\n## Premises\n\nMost failures are short.\n\n## In scope and out of scope\n\nCards only.\n" };
 /** The concept is without its premises at first, `bad` times. */
-export const faultyFirst = (bad: number): Writes => (role, n) => (role === "researcher" ? { "known.md": GOOD["known.md"]! } : role === "concept-writer" ? { "concept.md": n <= bad ? GOOD["concept.md"]!.replace("## Premises", "## Thoughts") : GOOD["concept.md"]! } : {});
+export const faultyFirst = (bad: number): Writes => (role, n) => (role === "feature-researcher" ? { "known.md": GOOD["known.md"]! } : role === "concept-writer" ? { "concept.md": n <= bad ? GOOD["concept.md"]!.replace("## Premises", "## Thoughts") : GOOD["concept.md"]! } : {});
 /** Commands that are played: each one that is asked for is written down. */
 export interface PlayedCommands { /** The build is played too: its commits are lines of a file. */ builds?: true; says?(text: string, n: number, dir: string): Partial<CommandRun> | undefined; wait?(text: string): Promise<unknown> }
 /** Commits of the build as lines of `built.txt`: step, files. What the worker changes is what it writes into `changed.txt`. */
@@ -46,7 +46,7 @@ export function playedWork(dir: string, o: { missing?: string[]; fails?: string;
 }
 export const TASKS = "# Tasks: Retry\n\n- [ ] T001 [test] A test that it tries again, in `tests/retry.test.ts` (FR-001)\n- [ ] T002 Try again after a wait, in `src/retry.ts` (FR-001)\n- [ ] T003 Say so on the page, in `src/page.ts` (FR-002)\n";
 const WHOLE: Record<string, Record<string, string>> = {
-  researcher: { "known.md": GOOD["known.md"]! }, "concept-writer": { "concept.md": GOOD["concept.md"]! }, "architecture-designer": { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" },
+  "feature-researcher": { "known.md": GOOD["known.md"]! }, "concept-writer": { "concept.md": GOOD["concept.md"]! }, "architecture-designer": { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" },
   "spec-writer": { "spec.md": "# Specification: Retry\n\n## Requirements\n\n- **FR-001**: It tries 3 times.\n- **FR-002**: The page says so.\n" }, techwriter: { "documentation.md": "# Documents\n\nThe page is described.\n" }, "pr-writer": { "pr.md": "# Retry\n\nIt tries again.\n" },
 };
 /** A feature whose documents are all right, and a worker who changes the first file that its task names. `does`: what it changes instead. */

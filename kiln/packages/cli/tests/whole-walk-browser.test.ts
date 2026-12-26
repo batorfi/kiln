@@ -26,7 +26,7 @@ const SHOP = {
 };
 const TASKS = "# Tasks: Retry\n\n- [ ] T001 [test] A test that it tries again, in `tests/retry.test.mjs` (FR-001)\n- [ ] T002 Try again after a wait, in `src/retry.mjs` (FR-001)\n- [ ] T003 Say so on the page, in `src/page.mjs` (FR-002)\n";
 const DOCS: Record<string, Record<string, string>> = {
-  researcher: { "known.md": "# Known\n\nMost failures are short.\n" }, "concept-writer": { "concept.md": "# Concept: Retry\n\n## The problem\n\nOrders are lost.\n\n## Premises\n\nMost failures are short.\n\n## In scope and out of scope\n\nCards only.\n" },
+  "feature-researcher": { "known.md": "# Known\n\nMost failures are short.\n" }, "concept-writer": { "concept.md": "# Concept: Retry\n\n## The problem\n\nOrders are lost.\n\n## Premises\n\nMost failures are short.\n\n## In scope and out of scope\n\nCards only.\n" },
   "architecture-designer": { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" }, "ux-designer": { "experience.md": "# Experience\n\n## Screens\n\nOne.\n\n## States\n\nAll.\n", "mockups/trying-again.html": "<!doctype html><html lang=\"en\"><head><title>Trying again</title></head><body><h1>We are trying again</h1></body></html>" },
   "spec-writer": { "spec.md": "# Specification: Retry\n\n## User Scenarios & Testing\n\nA buyer pays, and the bank does not answer.\n\n## Requirements\n\n- **FR-001**: It tries 3 times.\n- **FR-002**: The page says so.\n\n## Success Criteria\n\n- **SC-001**: No order is lost.\n" }, "plan-writer": { "plan.md": "# Plan\n\nTwo files.\n", "tasks.md": TASKS }, techwriter: { "documentation.md": "# Documents\n\nThe page is described.\n" },
 };
