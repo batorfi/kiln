@@ -1,6 +1,6 @@
 ---
 name: KILN design system
-version: 0.3.0
+version: 0.4.0
 owner: human@batorfi            # the named design owner (also the experience owner for now)
 charter: 0.1.0                  # the experience charter version this was made against
 modes: [light, dark]            # every semantic token has a value in each
@@ -35,6 +35,9 @@ control pre-selects a gate move. (3) The logo is made of the interface's own tok
 | C:chip | component | beta | 0.2.0 |
 | C:inline-message | component | beta | 0.2.0 |
 | C:empty-state | component | beta | 0.2.0 |
+| C:track | component | beta | 0.4.0 |
+| C:comment | component | beta | 0.4.0 |
+| C:question | component | beta | 0.4.0 |
 | P:decide-at-a-gate | pattern | beta | 0.2.0 |
 | P:come-back-after-away | pattern | beta | 0.2.0 |
 | P:proposal-not-decision | pattern | beta | 0.2.0 |

@@ -1,6 +1,6 @@
 # r63 designs: KILN builds a real feature
 
-**Status**: waiting for approval. `./render.sh` draws the pictures again. The pages themselves show the motion, which the pictures cannot.
+**Status**: approved on 2026-12-26 by human@batorfi. `./render.sh` draws the pictures again. The pages themselves show the motion, which the pictures cannot.
 
 One invented feature, "Retry a failed card payment", goes through all twelve gates. Its numbers follow each other from page to page.
 
@@ -34,7 +34,7 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 
 Dark: `1-now-dark`, `g05-specification-dark`.
 
-## Decisions to approve
+## Decisions, approved
 
 1. **Motion means that KILN works.** A moving line for work, a turning ring for a judge. Everything else stands still.
 2. **All gates have the same page**: the ten parts of the brief in their order, the document as the third, the moves beside it and always in view.
@@ -48,10 +48,10 @@ Dark: `1-now-dark`, `g05-specification-dark`.
 10. **Merging is a second step** of a person, in KILN or on GitHub.
 11. **Each move is confirmed once**, and says what is done again and what it costs.
 
-## What would change in the charter and the design system, with the approval
+## What changed in the charter, the flow and the design system with the approval
 
 - S1 and S4: the track with its states and motion. S4: building task by task, and a stopped task.
 - S6: documents, comments, questions, the exchange with a judge, for each of the twelve gates.
-- The flow (`docs/concepts/the-flow.md` §3 and §6.9): approving at Merge opens the pull request, and merging follows as a second step. Today it says that approving merges.
+- The flow (`docs/concepts/the-flow.md` §3 and §6.9): approving at Merge opens the pull request, and merging follows as a second step. Before, it said that approving merges.
 - S7: what approving begins, and its limit of cost. S9: the tab Agents.
 - Design system: motion for work, the parts *track*, *comment* and *question*.

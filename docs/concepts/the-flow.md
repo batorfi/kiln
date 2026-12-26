@@ -17,6 +17,9 @@
 > `revise` is added at Code review, reject-to-earlier can be made at any time, re-crossing has no lighter move, and
 > triage never skips Documentation.
 >
+> **Decided 2026-12-26** (human@batorfi, with the designs of r63): approving at the Merge gate pushes all commits and opens a
+> real pull request. It merges nothing. Merging is a second step of a person, in KILN or on the code host (§6.9).
+>
 > Companion docs:
 >   - Gate names and the durable gate contract: `web-front-door.md` §3.1, §5
 >   - The gate brief:                           `user-experience.md` §8
@@ -83,7 +86,7 @@ continues. Their internal ids are `2a-experience` and `6a-ui-review`; the other 
 | 6a | **UI review** *(when the feature touches the interface)* | Does the built interface match the approved experience, and is it accessible and consistent? | UI review report, screenshots, check results | workers | **UI reviewer** (with deterministic UI checks) | approve · approve with note · revise · restart |
 | 7 | **Verification** | Does it actually work as specified? | verification report | workers (fix rounds) | **verifier** | approve · reject |
 | 8 | **Documentation** | Do the docs describe what was actually built? | doc changes + feature story | techwriter, wiki keeper | — | approve · revise · reject |
-| 9 | **Merge** | Do we ship this feature? | pull request | PR writer | — (checks, team reviews) | approve (= merge) · reject |
+| 9 | **Merge** | Do we ship this feature? | pull request | PR writer | — (checks, team reviews) | approve (= push everything and open the pull request; merging follows as a second step of the person) · reject |
 
 ## 4. Before the first gate
 
@@ -278,9 +281,14 @@ lead**, and **what it hands forward**.
   queue and base drift are gathered.
 - **Brief first.** Every gate's decision and by whom (human or delegated); risks carried forward; what merging will do;
   what left the machine; what the feature added to the knowledge base.
-- **Moves.** approve → merge; the Roadmap gate re-opens · reject (note) → back to the gate the person names, or out of
+- **Moves.** approve → all commits are pushed and one pull request is opened, with the approved text; without a code host
+  nothing is pushed · reject (note) → back to the gate the person names, or out of
   the lane to the Roadmap gate.
-- *Mockups:* 10 · 39.
+- **After approving.** The page shows the pull request with its checks and reviews. A person merges as a second step, in KILN
+  or on the code host, once everything the code host requires is there. What people write on the code host starts no work by
+  itself; a person may send the feature back, and the new commits go into the same pull request. Without a code host the
+  person merges into the local main branch. The feature is finished, and the Roadmap gate re-opens, when it is merged.
+- *Mockups:* 10 · 39; the approved screens are in `specs/048-the-factory-flow/design/` (g12, g12b, g12c).
 
 ## 7. Where the moves lead
 

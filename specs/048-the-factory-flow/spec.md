@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft
+**Status**: approved on 2026-12-26 by human@batorfi, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r63, "KILN builds a real feature", and what was decided in conversation on 2026-12-26 while the flow was gone through gate by gate. Requirements GATE-1 to GATE-6, BRIEF-1 to BRIEF-4, WORK-1, CFG-1 and WEB-3. Concepts: `docs/concepts/the-flow.md`, `the-gate-brief.md`, `ui-flow.md`, `first-run.md` §8.1. The rows it depends on (r26, r36, r60, r61) are done. The release r32 waits for it.
 
