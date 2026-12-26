@@ -621,6 +621,14 @@ test("after a real stop a model elsewhere is told that it was interrupted, and g
     }
   }));
 
+test("the lines that a judge elsewhere reads get their numbers after the check for secrets: a path alone on its line goes out, a password does not (r63 T048)", () =>
+  withWorkspace(async (workspace) => {
+    const go = async (text: string): Promise<string[]> => { const sent: string[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { sent.push(JSON.stringify(c.messages)); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } }); const judge = { role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" };
+      try { await workers.runTurn(baseInput({ ...judge, checkpoint: { phase: "work", done: 0, results: [], round: 0, toolCalls: [{ id: "c0", name: "read-file", arguments: { path: "plan.md" }, replaySafe: true, executed: true, result: text, isError: false, round: 0 }] } }, workspace)); } catch (e) { assert.match((e as Error).message, /egress\.blocked.*secret-shaped/); } return sent; };
+    const ok = await go("# Plan\nspecs/001-try-a-card-payment-again-when-the-bank-was-only/\n"); assert.equal(ok.length, 1); assert.match(ok[0]!, /1: # Plan\\n2: specs\/001-try/);
+    assert.deepEqual(await go("# Plan\npassword: hunter2-FAKE\n"), []);
+  }));
+
 test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachableError, never a fallback or retry", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({

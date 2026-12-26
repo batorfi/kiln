@@ -668,8 +668,9 @@ export const NO_CREDIT = "the provider says there is not enough credit";
 /** r44 (FR-006): a judge names lines, so it sees their numbers. Nobody who writes files does: the numbers would end up in one. The step's own record keeps the file as it was read. */
 const namesLines = (role: string): boolean => { try { const r = currentConfig().roles.get(role); return r?.kind === "judge" && !r.tools.some((t) => t === "write-file"); } catch { return false; } };
 const withNumbers = (text: string): string => { const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop(); return lines.map((l, i) => `${i + 1}: ${l}`).join("\n"); };
+/** r63 T048: only here, after the check of what may leave the machine: with "12: " before it a password was not found any more, and a path that stood alone on its line passed for a key. */
+const numbered = (role: string, messages: Message[]): Message[] => (namesLines(role) ? messages.map((m) => (m.role === "toolResult" && m.toolName === "read-file" && !m.isError ? mapMessageText(m, withNumbers) : m)) : messages);
 function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
-  const numbered = namesLines(input.role);
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}${askedText(input.asked)}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
@@ -693,7 +694,7 @@ function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
       timestamp: Date.now(),
     });
     for (const e of entries) {
-      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.name === "read-file" && !e.isError && numbered ? withNumbers(e.result) : e.result }], isError: e.isError, timestamp: Date.now() });
+      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.result }], isError: e.isError, timestamp: Date.now() });
     }
   }
   return messages;
@@ -846,7 +847,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         throw e;
       }
     }
-    const context: Context = { systemPrompt, messages, tools };
+    const context: Context = { systemPrompt, messages: numbered(input.role, messages), tools };
     // r63 (FR-050, research R11): the most that this request can cost, reserved before it is sent. A judge pays from the same purse, and a fallback asks for itself.
     const longest = input.longestReply ?? (remote ? Math.min(model.maxTokens, LONGEST_PAID_REPLY) : undefined);
     let reserved: string | null | undefined;
