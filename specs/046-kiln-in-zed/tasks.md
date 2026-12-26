@@ -36,8 +36,8 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 4: Other agents (part B, US2)
 
-- [ ] T017 Tests, then the tables and the five events; a phrase of a question or an answer is found in none (FR-036).
-- [ ] T018 Tests, then `agent-service.ts`: allow, change, end, second yes, *Changes* (FR-031, FR-032).
+- [X] T017 Tests, then the tables and the five events; a phrase of a question or an answer is found in none (FR-036).
+- [X] T018 Tests, then `agent-service.ts`: allow, change, end, second yes, *Changes* (FR-031, FR-032).
 - [x] T019 Tests, then `agent-protocol.ts`: both versions, broken input, nothing but the protocol on standard output, the end (R6).
 - [x] T020 Tests, then the lookups: who builds, search, module, calls, territory, status; the same as in the terminal (FR-030, FR-039).
 - [x] T021 Tests, then what is held back: rules, restricted pages and paths, secrets, private things, with planted phrases (R8, FR-033 to FR-035).
