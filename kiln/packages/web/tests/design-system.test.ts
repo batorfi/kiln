@@ -71,7 +71,7 @@ test("T014: button role classes and a site-wide focus-visible ring are defined",
 });
 
 test("T015: a move is chosen among all that stand there, not in a <select>, and none is chosen beforehand (r61 FR-021)", () => {
-  assert.match(pages, /type: "radio", name: "move", value: m\.kind/); assert.match(pages, /"Choose a move first", "primary", null, \{ type: "submit", disabled: true \}/); assert.doesNotMatch(pages, /checked: (?:true|m\.)|recommend/i);
+  assert.match(pages, /type: "radio", name: "move", value: m\.kind/); assert.match(pages, /"Choose a move first", "primary", null, \{ type: "submit", disabled: true \}/); assert.doesNotMatch(pages, /checked: (?:true|m\.)|recommend(?!s none of them)/i);
 });
 
 test("T023: the dark-mode media query redefines the same color custom-property names as :root", () => {

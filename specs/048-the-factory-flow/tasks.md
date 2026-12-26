@@ -41,7 +41,7 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T019 Tests with a kill at each point, then one commit for each approval, without hooks: `workshop/src/commit.ts` (R10, FR-017).
 - [x] T020 The document at the gate as designs g02, g05, g05b, g06: `web/public/document.js`, `gate.html`; keyboard, 390 pixels, dark.
 - [x] T021 `kiln gate read|comment|answer|change` as design 5.
-- [ ] T022 A walk with 12 comments over three rounds, with a restart while comments are written (SC-004). Security review, suite, notes of part B.
+- [x] T022 A walk with 12 comments over three rounds, with a restart while comments are written (SC-004). Security review, suite, notes of part B.
 
 ## Phase 5: Judges (part C, US3, US5)
 
