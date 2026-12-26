@@ -1,6 +1,7 @@
 // r63 T015 (FR-011, research R6): what is wrong with a document can often be said without a model. The writer gets this list and tries again, before a person reads anything.
 // Pure. Only what is certain is a fault: a person must never lose a round because KILN had a taste of its own.
 import { linesOf, partsOf, type Part } from "./parts.ts";
+import { buildTasks, orderFaults } from "./tasks.ts";
 
 export type FaultKind = "missing" | "empty" | "too-long" | "template" | "section" | "number" | "unclear" | "question" | "task" | "drawing";
 export interface Fault { kind: FaultKind; file: string; /** From 1. Null: about the whole document. */ line: number | null; /** For the writer and for a person. */ says: string }
@@ -39,8 +40,6 @@ function* spoken(text: string): Generator<[number, string]> {
 /** The headings that the template marks as needed. */
 export const neededBy = (template: string): string[] => [...spoken(template)].flatMap(([, l]) => { const m = /^#{1,3} (.*?) *\*\(mandatory\)\*/.exec(l); return m ? [m[1]!.trim()] : []; });
 const some = (all: string[]): string => `${all.slice(0, MOST_NAMED).join(", ")}${all.length > MOST_NAMED ? ` and ${all.length - MOST_NAMED} more` : ""}`;
-/** Word by word, and no word longer than a path can be: one expression over the whole line took a minute for a hostile one. */
-const namesFile = (text: string): boolean => text.split(/[\s()]+/).some((w) => w.length > 1 && w.length <= 300 && (/^`[^`]+`[.,;:]?$/.test(w) || /^`?[\w.@-]+\/[\w./@*-]+/.test(w) || /^[\w-]+\.[a-z][a-z0-9]{0,5}[.,;:]?$/.test(w)));
 const requirements = (parts: readonly Part[]): Part[] => parts.filter((p) => p.kind === "item" && /^FR-/.test(p.id!));
 /** `FR-003`, `FR-3` and `FR-0003` are one number. Ranges as "FR-003 to FR-006" name all between them. */
 const one = (id: string): string => id.replace(/-0+(?=\d)/, "-");
@@ -75,7 +74,8 @@ export function checkDocument(d: ToCheck): Checked {
 
   if (d.file === "tasks.md") {
     const tasks = parts.filter((p) => p.kind === "task"); if (tasks.length === 0) fault("task", null, "there is no task in the form “- [ ] T001 …”");
-    const without = tasks.filter((t) => !namesFile(t.text)); for (const t of without.slice(0, MOST_NAMED)) fault("task", t.from + 1, `${t.id} names no file`);
+    const built = buildTasks(d.text), without = tasks.filter((_, i) => built[i]!.files.length === 0); for (const t of without.slice(0, MOST_NAMED)) fault("task", t.from + 1, `${t.id} names no file`);
+    for (const f of orderFaults(built).slice(0, MOST_NAMED)) fault("task", tasks.find((t) => t.id === f.id)!.from + 1, f.says);
     if (d.spec) { const wants = [...new Set(requirements(partsOf(d.spec)).map((p) => one(p.id!)))], has = numbersIn(tasks.map((t) => t.text).join("\n"), "FR"), none = wants.filter((w) => !has.has(w)), strange = [...has].filter((h) => !wants.includes(h));
       if (none.length > 0) fault("task", null, `no task names ${none.length === 1 ? "the requirement" : "the requirements"} ${some(none)}`); if (strange.length > 0) fault("task", null, `the specification has no ${some(strange)}`); if (none.length === 0 && wants.length > 0) fine.push(`each of the ${wants.length} requirements has a task`); }
     if (tasks.length > 0 && without.length === 0) fine.push(`${tasks.length} task${tasks.length === 1 ? "" : "s"}, each with its files`);
