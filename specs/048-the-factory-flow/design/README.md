@@ -7,7 +7,7 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | File | Shows | Story |
 |---|---|---|
 | `1-now` | a factory at work: the moving line, the step in words, what comes next | 6 |
-| `1b-now-states` | the nine states, with and without motion | 6 |
+| `1b-now-states` | the ten states, with and without motion | 6 |
 | `2-factories` | all factories, each with its small track | 6 |
 | `g01-roadmap` | what approving begins, and the most it may cost | 1 |
 | `g02-concept` | premises, proven or not, and one question | 2 |

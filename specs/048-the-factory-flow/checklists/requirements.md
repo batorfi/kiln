@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (three: Q1 to Q3)
+- [x] No [NEEDS CLARIFICATION] markers remain (three: Q1 to Q3)
 - [x] Requirements are testable
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic
@@ -26,4 +26,4 @@
 
 - [x] Requirements have acceptance scenarios or a success criterion
 - [x] Scenarios cover the way from approval to merge
-- [ ] FR-034, FR-050 and Q3 wait for an answer
+- [x] FR-034, FR-050 and Q3 wait for an answer

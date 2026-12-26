@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft, with three questions
+**Status**: Draft
 
 **Input**: Roadmap row r63, "KILN builds a real feature", and what was decided in conversation on 2026-12-26 while the flow was gone through gate by gate. Requirements GATE-1 to GATE-6, BRIEF-1 to BRIEF-4, WORK-1, CFG-1 and WEB-3. Concepts: `docs/concepts/the-flow.md`, `the-gate-brief.md`, `ui-flow.md`, `first-run.md` §8.1. The rows it depends on (r26, r36, r60, r61) are done. The release r32 waits for it.
 
@@ -37,12 +37,10 @@ A trial with an invented feature and Spec Kit's own command `specify` showed: th
 - Q: When is code committed? → A: After each task whose tests pass, on the branch of the feature. A task that writes a failing test is committed together with the one that makes it pass.
 - Q: What if one requirement is not proven? → A: The verifier objects. The person can accept it with a reason.
 - Q: Where does the work go? → A: On one branch for the whole flow.
-
-### Open
-
-- **Q1**: Tests run code that a model wrote. How is it held? *Suggested*: on macOS KILN runs it without a network and lets it write only in the copy of this feature. A small trial on this machine showed that both can be done. Where this is not possible, KILN asks before each run. [NEEDS CLARIFICATION: Q1]
-- **Q2**: What may one feature cost before KILN stops and asks? *Suggested*: $5, set at the Roadmap gate with the approval. [NEEDS CLARIFICATION: Q2]
-- **Q3**: You change words in a document that a critic has judged. Must the critic read it again? *Suggested*: no. KILN's own check runs again, the brief says that the critic has not seen your change, and you can ask for another look. [NEEDS CLARIFICATION: Q3]
+- Q: When KILN runs the tests, which execute code that a model has just written, how should KILN keep that code from doing harm? → A: KILN contains it: no network, none of KILN's keys, writing only inside the feature's own copy. Where the system cannot enforce this, KILN asks before each run.
+- Q: What should happen when a feature reaches its spending limit for models that run elsewhere? → A: KILN stops before a request that could go over it, keeps all finished work, and asks whether to raise the limit. $5 is filled in at the Roadmap gate, and the person can change it.
+- Q: If a person changes the words of a document after a critic has judged it, must the critic read it again before they can approve? → A: No. KILN runs its own check again, the page says that the critic has not seen the change, and the person can ask for another look.
+- Q: When should KILN commit a feature's documents to the project's Git history? → A: When a person approves a gate: one commit for each approval, on the feature's branch. Drafts stay in KILN's record.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -80,7 +78,8 @@ At the Specification gate Anna reads the requirements. Two questions stand on to
 4. **Given** an answer is missing, **When** the next round opens, **Then** the brief says which comment was not answered.
 5. **Given** a question of the writer, **When** the person answers it, **Then** the answer goes into the document, and approving is not possible while one is open.
 6. **Given** a person changes words, **When** the document is written again, **Then** their words are kept, and marked as theirs.
-7. **Given** the document changed since it was read, **When** the person decides, **Then** the move is refused and nothing they wrote is lost.
+7. **Given** a person approves, **When** the next step begins, **Then** the approved document is committed on the feature's branch, and the step reads this version.
+8. **Given** the document changed since it was read, **When** the person decides, **Then** the move is refused and nothing they wrote is lost.
 
 ---
 
@@ -98,7 +97,8 @@ At the Architecture gate Anna sees the structure as a picture and in a paragraph
 2. **Given** the gate, **When** it is read, **Then** each objection stands beside its answer, those still open first.
 3. **Given** an open objection, **When** the person approves, **Then** they say why, and later gates show it.
 4. **Given** alternatives, **When** the person prefers another one, **Then** they can send the work back with that choice.
-5. **Given** the Experience design gate, **When** it is read, **Then** the same holds, and the drawn screens can be looked at on the page without running a script.
+5. **Given** a person changed words after the critic read them, **When** the gate is read, **Then** it names the change as not seen by the critic, and offers another look without requiring it.
+6. **Given** the Experience design gate, **When** it is read, **Then** the same holds, and the drawn screens can be looked at on the page without running a script.
 
 ---
 
@@ -117,7 +117,9 @@ After the Implementation gate KILN takes the first task. The worker writes a tes
 3. **Given** the tests fail, **When** the worker has tried again twice, **Then** the feature stops and says what failed, and nothing unfinished is committed.
 4. **Given** a kill at any point, **When** KILN starts again, **Then** no task is committed twice or left out.
 5. **Given** the person's own copy of the project, **When** KILN builds, **Then** nothing in it changes.
-6. **Given** the commands for the tests, **When** they were never approved or have changed, **Then** KILN asks before it runs them.
+6. **Given** a test that tries to reach the network or to write outside the copy, **When** KILN runs it, **Then** the attempt fails, and the output says that KILN did not allow it.
+7. **Given** a system on which KILN cannot enforce these limits, **When** the tests are due, **Then** KILN asks before each run and says why.
+8. **Given** the commands for the tests, **When** they were never approved or have changed, **Then** KILN asks before it runs them.
 
 ---
 
@@ -194,11 +196,15 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **A document still holds text of the template**, or lacks sections: the same.
 - **The writer fails KILN's check three times**: the feature stops and shows the faults. The gate does not open with half a document.
 - **A small local model** is chosen for a role that needs more: KILN says that it failed the check, and offers another model.
+- **The limit is reached in the middle of a task**: the finished tasks stay committed, and this task goes on after the limit is raised. Without an answer the feature waits.
+- **The price of a model is not known**: KILN says so before the approval, and does not claim to keep the limit for it.
 - **A comment stands on a part that is gone in the next round**: it stays readable, with the answer.
+- **A gate is approved a second time** after work went back: the new version is a further commit, and the earlier one stays.
 - **Two people comment**: each comment has its author, and the first decision counts.
 - **A step writes outside the files it may write**: the change is not taken over, and the brief says so.
 - **The main branch moves on** while a feature is built: Merge says so and does not merge over it.
 - **The project has no tests**: KILN says so at the Implementation gate. Requirements are then not proven, and never "proven".
+- **Tests that need the network** fail under these limits. KILN names the reason, so that nobody takes it for a fault in the code.
 - **Hooks of Spec Kit** in the project: KILN names those that it does not run.
 - **A feature that began before this change** goes on as it was begun.
 
@@ -218,11 +224,12 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 **Documents and answers**
 
 - **FR-010**: Each document gate MUST show its document: `concept.md`, `design.md`, `experience.md` with its drawings, `spec.md`, `plan.md` with `tasks.md`, the changed documents, `pr.md`.
+- **FR-017**: Approving a document gate MUST commit its documents to the feature's branch, in one commit that names the feature and the gate, once, also after a crash. Drafts that were sent back MUST NOT be committed; KILN's record keeps them.
 - **FR-011**: Before a gate opens, KILN MUST check each document without a model: right file, no text of the template, required parts, unique numbers. For the work plan also: each requirement has a task. On a fault the writer MUST get the list and try again, twice at most.
 - **FR-012**: A person MUST be able to comment on a part, change its words, and answer the writer's questions, in the browser. In the terminal they MUST be able to do the same by the number of the part.
 - **FR-013**: Comments MUST be kept while they are written, bound to the version that was read, and sent only with a move.
 - **FR-014**: The next round MUST show for each comment what was done, and what changed since the last round. A comment without an answer MUST be named.
-- **FR-015**: A person's words MUST be kept by later rounds. If KILN finds that one was changed, the brief MUST say so.
+- **FR-015**: A person's words MUST be kept by later rounds. If KILN finds that one was changed, the brief MUST say so. After a person's change KILN MUST run its own check of the document again.
 - **FR-016**: Approving MUST NOT be possible while a question is open. Answering all of them and approving MUST be possible in one go.
 
 **Judges**
@@ -231,6 +238,7 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **FR-021**: An approval over an open objection or an unproven requirement MUST carry a reason, which every later brief shows.
 - **FR-022**: Repairs at Verification MUST follow the verifier's own verdict, with the most rounds that the person set.
 - **FR-023**: Without a verdict, a judged gate MUST say that there is none. It never counts as an approval.
+- **FR-024**: When a person changes a document that a judge has read, approving MUST stay possible without another reading. The brief MUST name what the judge has not seen, the record MUST keep this with the approval, and the person MUST be able to ask the judge to read again.
 
 **Building**
 
@@ -238,7 +246,7 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **FR-031**: KILN MUST run the approved commands after each task, give the worker their output, and commit when they pass, one commit for each task.
 - **FR-032**: After two failed repairs of a task the feature MUST stop and show the output.
 - **FR-033**: The commands MUST be approved by a person before their first run and after each change.
-- **FR-034**: What these commands start MUST NOT get KILN's keys, and MUST be held as Q1 decides.
+- **FR-034**: What these commands start MUST NOT get KILN's keys, MUST NOT reach another machine, and MUST be able to write only inside the feature's own copy. Where the system cannot enforce this, KILN MUST say so and ask a person before each run.
 - **FR-035**: Nothing MUST be pushed before a person asks for it at the Merge gate.
 
 **Seeing**
@@ -250,7 +258,7 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 
 **Money and models**
 
-- **FR-050**: Before a request that could go over the limit of a feature, KILN MUST stop and ask.
+- **FR-050**: Each feature MUST have a limit for what it may spend on models elsewhere. At the Roadmap gate $5 is filled in, and the person can change it. Before a request that could go over the limit, KILN MUST stop, keep all finished work, and ask whether to raise it. The stop and the answer MUST be recorded.
 - **FR-051**: Each brief MUST say what the feature has cost so far.
 
 **New projects**

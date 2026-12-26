@@ -1,5 +1,5 @@
 1-now 900
-1b-now-states 1960
+1b-now-states 2200
 2-factories 900
 3-building 1050
 3-task-stopped 1000
