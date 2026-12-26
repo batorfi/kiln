@@ -49,10 +49,17 @@ export function judgedText(evidence: unknown, judge: string): string[] {
   const v = (evidence as { judgeVerdict?: { verdict?: string; note?: string; findings?: { text?: string }[] } | null } | null)?.judgeVerdict; if (v?.verdict !== "approve") return [];
   return [`The ${judge} has no objection.${v.note ? ` ${one(v.note)}` : ""}`, ...(v.findings ?? []).filter((x) => x.text).map((x) => `  - ${one(x.text!)}`)];
 }
-/** The gate with a document that waits. */
-async function gateOf(o: PaperOf, asked: string | undefined): Promise<DocumentView> {
-  if (asked !== undefined) { const v = await documentOf({ f: o.client, storeDir: o.store, me: o.me }, asked); if (!v) throw new Wrong(`the gate ${named(asked, 80)} has no document`); return v; }
-  const open = (await featuresOf(o.store, o.me)).filter((l) => l.outcome === "waits" && l.gateId !== null), views = (await Promise.all(open.map((l) => documentOf({ f: o.client, storeDir: o.store, me: o.me }, l.gateId!)))).filter((v) => v !== null);
+/** r63 T048: a gate whose work is no document (the safe point, the reviews, Verification, Documentation) is read and decided with the same commands. The Roadmap gate is not: beginning a feature takes settings. */
+const bareOf = (gateId: string): DocumentView | null => { const [, feature, gate, n] = gateId.split(":"); return !feature || gate === "gate0" || !flowOf(CURRENT_FLOW).gates.some((g) => g.key === gate) ? null : { gateId, feature, round: Number(n) || 1, first: "", files: [], fine: [], tries: 0, digest: null, written: { comments: 0, words: 0, answers: 0 }, questions: { all: 0, open: 0 }, replies: null, ownWords: { kept: 0, changed: [] }, besides: [], drawings: [], unseen: null, earlier: [] }; };
+function bareText(store: string, v: DocumentView, x: ObjectionsView | null, judged: string[]): string {
+  const gate = v.gateId.split(":")[2]!, flow = flowOf(CURRENT_FLOW), said = x ? objectionsText(x) : [], at = `--store ${store} --gate ${v.gateId}`;
+  return [`${gateName(gate, flow)}, round ${v.round}: ${flow.gates.find((g) => g.key === gate)!.question}`, ...(said.length > 0 ? ["", ...said] : []), ...(judged.length > 0 ? ["", ...judged] : []), "", gate === "5-checkpoint" ? `kiln gate commands --store ${store} shows the safe point, and what KILN runs after each task.` : `kiln gate built ${at} shows what was built, and what KILN ran.`, `kiln gate brief ${at} shows everything about it.`].join("\n");
+}
+/** The gate that waits. `bare`: one without a document will do. */
+async function gateOf(o: PaperOf, asked: string | undefined, bare: boolean): Promise<DocumentView> {
+  const viewOf = async (id: string): Promise<DocumentView | null> => (await documentOf({ f: o.client, storeDir: o.store, me: o.me }, id)) ?? (bare ? bareOf(id) : null);
+  if (asked !== undefined) { const v = await viewOf(asked); if (!v) throw new Wrong(`the gate ${named(asked, 80)} has no document`); return v; }
+  const open = (await featuresOf(o.store, o.me)).filter((l) => l.outcome === "waits" && l.gateId !== null), views = (await Promise.all(open.map((l) => viewOf(l.gateId!)))).filter((v) => v !== null);
   if (views.length === 0) throw new Wrong(open.length === 0 ? "nothing waits for you here" : `no gate with a document waits. ${open.map((l) => `kiln gate brief --store ${o.store} --gate ${l.gateId}`).join("\n")}`);
   if (views.length > 1) throw new Wrong(`more than one gate waits. Say which:\n${views.map((v) => `  --gate ${v.gateId}`).join("\n")}`); return views[0]!;
 }
@@ -97,7 +104,9 @@ const keptText = (d: Draft): string => { const n = [[d.comments?.length ?? 0, "c
 
 export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ code: number; text: string }> {
   try {
-    const { words, f, on, accept } = wordsOf(args), v = await gateOf(o, f.gate), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
+    const { words, f, on, accept } = wordsOf(args), v = await gateOf(o, f.gate, ["read", "approve", "revise", "reject"].includes(sub)), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
+    if (v.files.length === 0 && !brief) throw new Wrong(`the gate ${named(v.gateId, 80)} does not wait for you`);
+    if (sub === "read" && v.files.length === 0) { if (words[0] !== undefined || f.file) throw new Wrong("this gate has no document, and no parts"); return { code: 0, text: bareText(o.store, v, x, brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : []) }; }
     if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] }) };
     if (accept.length > 0 && sub !== "approve") throw new Wrong("--accept goes with approve", 2);
     if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${r.result.role.replace(/-/g, " ")} reads it again. kiln gate read shows what comes of it.` }; }
@@ -112,7 +121,7 @@ export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ 
     }
     // a decision. What it is made on is said first: nobody else may have changed it since it was read
     const gate = gateName(v.gateId.split(":")[2]!, flowOf(CURRENT_FLOW)), b = brief; if (!b) throw new Wrong("this gate was decided in the meantime"); const w = v.written, wrote = [w.comments ? many(w.comments, "comment") : "", w.words ? many(w.words, "changed part") : "", w.answers ? many(w.answers, "answer") : ""].filter(Boolean).join(", ");
-    if (sub === "revise" && !v.digest && !f.note?.trim()) throw new Wrong("say what should change: kiln gate comment, or --note", 2); if (sub === "reject" && (!f.target || !f.note?.trim())) throw new Wrong("a rejection needs --target and --note", 2);
+    if (sub === "revise" && !v.digest && !f.note?.trim()) throw new Wrong(v.files.length ? "say what should change: kiln gate comment, or --note" : "say what should change: --note", 2); if (sub === "reject" && (!f.target || !f.note?.trim())) throw new Wrong("a rejection needs --target and --note", 2);
     const accepts = sub === "approve" ? reasonsOf(accept) : []; if (sub === "approve" && x) for (const e of x.open) if (!accepts.some((a) => a.n === e.n)) {
       const said = on.has("yes") ? null : await o.ask?.(`${objectionsText({ ...x, open: [e], done: [], before: [], unseenThen: [], looking: false, failed: null }).slice(1).join("\n")}\nWhy do you accept it? It is shown again at Code review and at Merge: `); if (!said?.trim()) throw new Wrong(`O${e.n} is still open: ${e.title}. An approval needs your reason: --accept "O${e.n}: …"`); accepts.push({ n: e.n, reason: said.trim() });
     }
@@ -121,7 +130,7 @@ export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ 
     if (!on.has("yes")) { const a = await o.ask?.(`${sends ? `${sends.does}${sends.host ? ` It goes to ${sends.host.name}.` : ""}\n` : ""}${sub === "approve" ? "Approve" : sub === "revise" ? "Send back" : "Reject"} ${gate}, round ${v.round}, of ${v.feature}${wrote ? `, with ${wrote}` : ""}? [y/N] `); if (a === undefined || a === null) throw new Wrong("nobody can be asked here. --yes says that you have read it", 2); if (!/^y(es)?$/i.test(a.trim())) return { code: 1, text: "Nothing was decided. What you wrote is kept." }; }
     const out = await o.client.submit(v.gateId, `cli:${randomUUID()}`, { kind: sub as "approve", decidedBy: o.me, briefRef: b.briefRef as string, stateVersion: b.stateVersion, ...(f.note?.trim() ? { note: f.note } : {}), ...(f.target ? { target: f.target as never } : {}), ...(v.digest ? { answers: v.digest } : {}), ...(accepts.length > 0 ? { accepts } : {}) });
     if (out.status === "refused") throw new Wrong(`nothing was decided: ${(out.detail ?? out.reason).replace(/^(open-questions|your-words|not-sent|objections-open): /, "")}`);
-    return { code: 0, text: sub === "approve" ? `${gate} is approved${wrote ? `, with ${wrote}` : ""}.${w.comments ? " Every later step is told of what you wrote." : ""}` : sub === "revise" ? `Sent back to the writer${wrote ? ` with ${wrote}` : ""}.` : `${gate} is rejected. The work goes back to ${f.target}.` };
+    return { code: 0, text: sub === "approve" ? `${gate} is approved${wrote ? `, with ${wrote}` : ""}.${w.comments ? " Every later step is told of what you wrote." : ""}` : sub === "revise" ? `${v.files.length ? "Sent back to the writer" : `${gate} is sent back`}${wrote ? ` with ${wrote}` : ""}.` : `${gate} is rejected. The work goes back to ${f.target}.` };
   } catch (e) { if (e instanceof Wrong) return { code: e.code, text: e.message + (e.code === 2 ? `\n${PAPER_USAGE}` : "") }; throw e; }
 }
 export async function paperCommand(sub: string, args: string[]): Promise<number> {

@@ -196,6 +196,7 @@ A small project of its own, a played GitHub, and real models through OpenRouter.
 - **One reply of a writer was cut off after two minutes**, while it still wrote its document. On a model elsewhere it has five.
 - **A step on a model elsewhere failed when KILN was restarted in the middle of it.** The history is made anew before it leaves the machine, and that did not count the notice "You were interrupted": the notice was lost, the last answer of a tool went twice, and the provider refused the request.
 - **Keys of today passed the check for secrets as ordinary text** in what is sent to a model: `sk-ant-…`, `sk-or-…`, `sk-proj-…`, `github_pat_…`. It is older than r63, and was found by the test of the point above.
+- **Five gates could not be decided with `kiln gate approve`**: Implementation, Code review, UI review, Verification and Documentation have no document of their own, and the command refused them, right after KILN had said "can be approved". `read`, `approve`, `revise` and `reject` work there now. The Roadmap gate keeps its own command, because beginning a feature takes settings.
 - `kiln gate read` did not show what a judge found that approved. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
 
 ### Known limits of part F
