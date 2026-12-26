@@ -14,7 +14,9 @@ import { verifyRecord, withReader as readerOf, type Verification } from "#durabl
 import { gateName, inWords, MOVED, placeWord, whoIs } from "./in-words.ts";
 
 /** Only where a record is: to look at one never begins one. */
-const withReader: typeof readerOf = (store, use) => { if (!existsSync(join(store, STORE_FILE))) return Promise.reject(new Error("there is no record at this place")); return readerOf(store, use); };
+/** Whether a factory has kept a record at this place. */
+export const hasRecord = (store: string): boolean => existsSync(join(store, STORE_FILE));
+const withReader: typeof readerOf = (store, use) => { if (!hasRecord(store)) return Promise.reject(new Error("there is no record at this place")); return readerOf(store, use); };
 
 export type Outcome = "under way" | "waits" | "stopped" | "merged" | "given up" | "not admitted";
 export interface FeatureLine {

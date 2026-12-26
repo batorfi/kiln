@@ -90,6 +90,10 @@ Lookups in a repository of 5,000 files, with 1,000 pages and 40 features. The sl
 - The question *Look at it once more* comes after a press, not beside the form from the beginning, as everywhere in KILN. Another choice takes the question away.
 - The tab *Zed* comes with part C.
 
+### Tests
+
+The default suite was run before the last changes: two new failures against the baseline, both lists that did not know something of this part (the page without `place.js`, the new events without a line in the log map). Both are put right, and these tests and all of this part pass. Known failures stay as on `main`. One of them, the test for the closed part of `durable`, had hidden an import of this part; that import is gone.
+
 ### Left for people
 
 - A real agent (Zed, or another one) has not been connected yet. The tests speak the protocol themselves.

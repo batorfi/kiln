@@ -4,7 +4,6 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CLIENT_TOOLS } from "#contracts/events/catalog/client.ts";
 import { rowsInOrder } from "#director/roadmap/versions.ts";
-import { STORE_FILE } from "#durable/library/open.ts";
 import { answers as isThere } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { adoptedIn } from "#explore/adopt.ts";
@@ -17,7 +16,7 @@ import { lastPageCommits } from "#knowledge/vault.ts";
 import { readTeamConfig } from "#record/config/read.ts";
 import { modulePagePath } from "#scan/pages.ts";
 import { dependencyIds, moduleId, moduleRoot } from "#scan/structure.ts";
-import { featuresOf, type FeatureLine } from "#server/records.ts";
+import { featuresOf, hasRecord, type FeatureLine } from "#server/records.ts";
 import type { AllowedClient } from "#server/factory-registry.ts";
 import { acceptedActs } from "#team/acts.ts";
 import { isStale, overlapsWith, patternsOverlap } from "#team/claims.ts";
@@ -109,7 +108,7 @@ export class AgentAnswers implements Tools {
 
   // ── the features of a factory ──
   private async features(x: About): Promise<{ f: FeatureLine; territory: string[] | null }[]> {
-    if (x.t.kind === "space" || !existsSync(join(x.t.store, STORE_FILE))) return [];
+    if (x.t.kind === "space" || !hasRecord(x.t.store)) return [];
     const [all, rows] = await Promise.all([featuresOf(x.t.store), rowsInOrder(x.t.store)]), of = new Map(rows.map((r) => [r.id, r.territory ?? null])); return all.filter(live).map((f) => ({ f, territory: of.get(f.feature) ?? null }));
   }
   private async whoBuilds(a: Record<string, unknown>, x: About): Promise<Given> {
@@ -125,7 +124,7 @@ export class AgentAnswers implements Tools {
       }
     }
     const own = (await this.features(x)).filter((o) => { const ok = x.terms.name(o.f.name); if (!ok) { held = true; hidden++; } return ok; }), here = own.filter((o) => o.territory?.some((t) => paths.some((p) => patternsOverlap(t, p)))), anywhere = own.filter((o) => o.territory === null);
-    if (x.t.kind === "space") unknown.push("This is an explore space: KILN only looks at that code, and does not know who works on it"); else if (!existsSync(join(x.t.store, STORE_FILE))) unknown.push("The record of this factory is not there");
+    if (x.t.kind === "space") unknown.push("This is an explore space: KILN only looks at that code, and does not know who works on it"); else if (!hasRecord(x.t.store)) unknown.push("The record of this factory is not there");
     if (hidden > 0) unknown.push("KILN may not say everything about the features of this factory");
     if (anywhere.length > 0) unknown.push(`${anywhere.map((o) => `"${o.f.name}"`).join(", ")} ${anywhere.length === 1 ? "is" : "are"} under way and may write anywhere, so it could be here too`); if (held && paths.length === 0) unknown.push("KILN may not say it of these paths");
     const some = (team?.claims.length ?? 0) + here.length > 0, verdict = some ? "somebody" : unknown.length > 0 ? "not known" : "nobody";
@@ -135,14 +134,14 @@ export class AgentAnswers implements Tools {
   }
   private async territory(x: About): Promise<Given> {
     if (x.t.kind === "space") return { text: "This is an explore space. KILN writes nothing into that repository.", data: { writes: false, features: [] }, held: false, served: {} };
-    if (!existsSync(join(x.t.store, STORE_FILE))) throw new No("not known", "The record of this factory is not there."); let held = false;
+    if (!hasRecord(x.t.store)) throw new No("not known", "The record of this factory is not there."); let held = false;
     const all = (await this.features(x)).filter((o) => x.terms.name(o.f.name) || !(held = true)).map((o) => { const ok = o.territory?.filter((p) => x.terms.path(p)) ?? null; if (ok !== null && ok.length < o.territory!.length) held = true; return { id: o.f.feature, name: o.f.name, now: o.f.now, paths: ok, part: ok !== null && ok.length < o.territory!.length }; });
     const text = all.length === 0 ? `No feature of ${x.t.name} is under way, so it writes nowhere now.` : all.map((o) => `- "${o.name}" may change ${o.paths === null ? "any file: no limit was set" : o.paths.length > 0 ? o.paths.join(", ") : o.part ? "paths that are held back" : "nothing"}`).join("\n");
     return { text, held, data: { writes: all.length > 0, features: all.map(({ name, now, paths }) => ({ name, now, paths, limited: paths !== null })) }, served: { features: all.map((o) => o.id) } };
   }
   private async status(x: About): Promise<Given> {
     if (x.t.space) { const v = await statusView(x.t.space), scanned = v.scanned; return { text: `${thingWords(x.t)}: ${scanned ? `scanned at commit ${shortId(scanned.commit)}, with ${scanned.modules} modules` : "not scanned yet"}${v.behind ? `. The repository has ${v.behind} newer commit${v.behind === 1 ? "" : "s"}` : ""}.`, data: { scan: v.scan.state, commit: scanned?.commit ?? null, modules: scanned?.modules ?? 0, behind: v.behind }, held: false, served: {} }; }
-    if (!existsSync(join(x.t.store, STORE_FILE))) throw new No("not known", "The record of this factory is not there.");
+    if (!hasRecord(x.t.store)) throw new No("not known", "The record of this factory is not there.");
     const [whole, runs] = await Promise.all([this.features(x), isThere(channelSocketPath(x.t.store))]), all = whole.filter((o) => x.terms.name(o.f.name)), held = all.length < whole.length, lines = all.map(({ f }) => ({ name: f.name, state: f.outcome, now: f.now, waitsForAPerson: f.gateId !== null }));
     return { text: [`${x.t.name} ${runs ? "runs" : "does not run now"}. ${lines.length === 0 ? "No feature is under way." : ""}`.trim(), ...lines.map((l) => `- "${l.name}": ${l.now}${l.waitsForAPerson ? ", so a person has to decide" : ""}`)].join("\n"), data: { running: runs, features: lines }, held, served: { features: all.map((o) => o.f.feature) } };
   }

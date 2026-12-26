@@ -46,7 +46,7 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 - [x] T024 *Other agents*, *Allow* and one agent, as designs 3, 3b, 3c; keyboard, 390 pixels, dark.
 - [x] T025 A played agent asks everything, allowed and not, while permission and rules change (SC-004 to SC-006).
 - [x] T026 Time in a repository of 5,000 files (SC-008).
-- [ ] T027 Security review, suite, notes of part B.
+- [x] T027 Security review, suite, notes of part B.
 
 ## Phase 5: Tasks (part C, US3)
 
