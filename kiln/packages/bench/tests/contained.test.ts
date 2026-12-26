@@ -1,7 +1,7 @@
 // r63 T029 (SC-007): programs of our own try to get out. What a model wrote is never run here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,13 @@ test("it writes in the copy and nowhere else, not through a link either, and not
   const r = await runContained(`echo a > in.txt; echo a > '${b.out}/kept'; echo a > link/kept; echo a > .git; rm -f .git; mv .git away; echo a > "$HOME/h"; echo a > "$TMPDIR/t"; true`, b);
   assert.equal(readFileSync(join(b.copy, "in.txt"), "utf8"), "a\n"); assert.equal(readFileSync(join(b.out, "kept"), "utf8"), "as it was"); assert.equal(readFileSync(join(b.copy, ".git"), "utf8"), "gitdir: here");
   assert.ok(existsSync(join(b.own, "home/h")) && existsSync(join(b.own, "tmp/t"))); assert.equal(r.exit, 0);
+}));
+
+test("the two folders themselves cannot be moved away and replaced, and no second name of a file leads out", { skip }, () => box(async (b) => {
+  writeFileSync(join(b.copy, ".git"), "gitdir: here"); writeFileSync(join(b.out, "kept"), "as it was"); mkdirSync(b.own);
+  await runContained(`mkdir "${b.own}/new"; echo 'gitdir: evil' > "${b.own}/new/.git"; mv "${b.copy}" "${b.own}/old" && mv "${b.own}/new" "${b.copy}"; true`, b); assert.equal(readFileSync(join(b.copy, ".git"), "utf8"), "gitdir: here");
+  await runContained(`cd /; mv "${b.own}" "${b.copy}/x" && ln -s "${b.out}" "${b.own}"; rm -rf "${b.own}"; ln -s "${b.out}" "${b.own}"; true`, b); assert.equal(lstatSync(b.own).isDirectory(), true);
+  await runContained(`ln "${b.out}/kept" k; echo a > k; ln .git g; echo a > g; echo a > .GIT; mv .GIT h; true`, b); assert.equal(readFileSync(join(b.out, "kept"), "utf8"), "as it was"); assert.equal(readFileSync(join(b.copy, ".git"), "utf8"), "gitdir: here");
 }));
 
 test("it gets no variable that nobody named, and a failure that KILN caused says so", { skip }, () => box(async (b) => {

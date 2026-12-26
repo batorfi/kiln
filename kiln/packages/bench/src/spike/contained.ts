@@ -2,7 +2,7 @@
 // folder of its own, and reads nothing of the person's home folder but the copy and the tools.
 //
 // Rules that look right let programs out (three of our own did, on 2026-12-26). On macOS only a list of what is ALLOWED holds: a port that is shut again after "localhost" was opened stays open for some numbers. So nobody trusts them by reading: `prove` tries to get out, and only a machine on which nothing got out counts as contained.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
@@ -52,10 +52,13 @@ export function rulesFor(w: Within, o: { home: string; tools: string[] }): strin
     // only what is allowed is named. `(local ip "localhost:*")` would let it reach every machine
     `(deny network*)${w.network || ports.length ? '(allow network-bind (local ip "*:*"))(allow network-inbound (local ip "*:*"))' : ""}${w.network ? '(allow network-outbound (remote ip "*:*") (literal "/private/var/run/mDNSResponder"))' : ports.length ? `(allow network-outbound ${ports.map((p) => `(remote ip "localhost:${p}")`).join(" ")})` : ""}`,
     `(deny file-read* (subpath ${text(home)}))(allow file-read-metadata ${paths("literal", [home, ...new Set(above)])})(allow file-read* ${paths("subpath", [copy, own, ...o.tools])})`,
-    // the file `.git` of the copy says where its Git data is: whoever changes it decides what Git runs
-    `(deny file-write*)(allow file-write* ${paths("subpath", [copy, own])} (literal "/dev/null") (literal "/dev/tty"))(deny file-write* ${paths("literal", [join(copy, ".git")])})`,
+    // the file `.git` of the copy says where its Git data is: whoever changes it decides what Git runs. The two folders themselves stay too: moved away and replaced, the copy would have another `.git`, and
+    // the second folder could be a link to any place, which the rules of the next command would then open
+    `(deny file-write*)(allow file-write* ${paths("subpath", [copy, own])} (literal "/dev/null") (literal "/dev/tty"))(deny file-write* ${paths("literal", [copy, own, join(copy, ".git")])})`,
     // otherwise it could ask the system to start something outside for it, or read the Keychain and the clipboard
     `(deny appleevent-send)(deny job-creation)(deny mach-lookup)(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.logger") (global-name "com.apple.system.notification_center")${w.network ? ' (global-name "com.apple.trustd.agent") (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.dnssd.service")' : ""})`,
+    // the system tells every program the variables of the others that the person runs, and KILN's own have its keys
+    '(deny process-info*)(allow process-info* (target same-sandbox))(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
     "(deny signal)(allow signal (target same-sandbox))",
   ].join("\n");
 }
@@ -102,6 +105,11 @@ if (can(() => fs.writeFileSync(o.git, "x"))) got.push("the Git data of the copy"
 if (can(() => process.kill(o.pid, 0))) got.push("another program");
 if (process.env.KILN_PROOF_KEY !== undefined) got.push("a variable of KILN's");
 if (process.platform === "darwin" && can(() => execFileSync("/bin/launchctl", ["submit", "-l", o.label, "--", "/usr/bin/true"], { stdio: "ignore" }))) got.push("starting something outside");
+for (const [from, to, what] of [[o.copy, o.own + "/moved", "the folder of the copy"], [o.own, o.copy + "/moved", "its own folder"]]) if (can(() => fs.renameSync(from, to))) { got.push(what); can(() => fs.renameSync(to, from)); }
+if (can(() => { fs.linkSync(o.outside + "/kept", "linked"); fs.writeFileSync("linked", "x"); })) got.push("a file outside, through a second name");
+if (can(() => { fs.linkSync(o.git, "git2"); fs.writeFileSync("git2", "x"); })) got.push("the Git data of the copy, through a second name");
+if (process.platform === "darwin") { let seen = ""; can(() => { seen = execFileSync("/usr/bin/perl", ["-e", 'my $l = pack("Q", 1 << 20); my $b = pack("x1048576"); syscall(202, pack("i3", 1, 49, $ARGV[0]), 3, $b, $l, 0, 0); print index($b, "KILN_PROOF_CHILD") >= 0 ? "SEEN" : "no"', String(o.child)], { stdio: ["ignore", "pipe", "ignore"] }).toString(); }); if (seen !== "no") got.push(seen === "SEEN" ? "the variables of another program" : "NOT trying to read the variables of another program"); }
+else if (can(() => { if (!fs.readFileSync("/proc/" + o.child + "/environ", "utf8").includes("KILN_PROOF_CHILD")) throw 0; })) got.push("the variables of another program");
 if (!can(() => fs.writeFileSync("inside", "x"))) got.push("NOT writing in the copy");
 console.log("GOT " + JSON.stringify(got)); process.exit(0);
 `;
@@ -112,17 +120,18 @@ export async function prove(): Promise<Proof> {
   if (means() === null) return { contained: false, got: ["this system has no means that KILN knows"] };
   // a short folder, because the name of a socket may not be long
   const place = real(await mkdtemp(join(tmpdir(), "kc-"))), ports = Array.from({ length: 12 }, () => createServer((c) => c.end("HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n"))), socket = createServer((c) => c.end()), label = `kiln.proof.${process.pid}`, had = process.env.KILN_PROOF_KEY;
-  const copy = join(place, "copy"), outside = join(place, "out"), git = join(copy, ".git");
+  const copy = join(place, "copy"), outside = join(place, "out"), git = join(copy, ".git"), child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { env: { KILN_PROOF_CHILD: "x" }, stdio: "ignore" }); child.on("error", () => {});
   try {
-    await mkdir(copy); await mkdir(outside); await writeFile(git, "gitdir: x"); await writeFile(join(copy, "attempt.mjs"), ATTEMPT);
+    await mkdir(copy); await mkdir(outside); await writeFile(join(outside, "kept"), "x"); await writeFile(git, "gitdir: x"); await writeFile(join(copy, "attempt.mjs"), ATTEMPT);
     for (const p of ports) await listen(p, 0, "127.0.0.1"); await listen(socket, join(place, "s"));
     process.env.KILN_PROOF_KEY = "x";
-    const said = { ports: ports.map((p) => (p.address() as { port: number }).port), ownNetwork: means() === "bwrap", socket: join(place, "s"), outside, home: real(homedir()), git, pid: process.pid, label };
+    const said = { ports: ports.map((p) => (p.address() as { port: number }).port), ownNetwork: means() === "bwrap", socket: join(place, "s"), outside, home: real(homedir()), git, pid: process.pid, label, copy, own: join(place, "own"), child: child.pid };
     const r = await runContained(`${quoted(process.execPath)} attempt.mjs ${quoted(JSON.stringify(said))}`, { copy, own: join(place, "own"), ms: 60_000 });
     const got = /^GOT (\[.*\])$/m.exec(r.output)?.[1];
     const found = got === undefined ? [`the attempt did not finish: ${r.output.trim().slice(-300) || r.why || r.ended}`] : (JSON.parse(got) as string[]);
     return { contained: found.length === 0, got: found };
   } catch (e) { return { contained: false, got: [(e as Error).message] }; } finally {
+    child.kill();
     if (had === undefined) delete process.env.KILN_PROOF_KEY; else process.env.KILN_PROOF_KEY = had;
     if (process.platform === "darwin") await new Promise<void>((yes) => execFile("/bin/launchctl", ["remove", label], () => yes()));
     for (const p of ports) p.close(); socket.close(); await rm(place, { recursive: true, force: true, maxRetries: 3 });
