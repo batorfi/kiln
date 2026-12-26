@@ -96,7 +96,7 @@ export interface FeatureRecord {
   feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; requests: Request[]; usd: number; /** Null: it was not admitted yet, or never. */ journey: Journey | null;
   delegation: { by: string; at: number; ended: { at: number; why: string } | null } | null;
   /** Null: it is not archived. */ archive: { name: string; at: number; bytes: number; /** Null: the file is there and is what the record says. */ trouble: string | null } | null;
-  /** The number of its first event, which no other feature has. */ first: string; /** The last event that is told here. */ seq: number; /** Of the past: what is not from then. */ today?: string[];
+  /** The number of its first event, which no other feature has. */ first: string; /** The entry that ended it. Null: it goes on. */ over: number | null; /** The last event that is told here. */ seq: number; /** Of the past: what is not from then. */ today?: string[];
 }
 /** A moment of a record: its entry, and the time, which can be later than the entry. */
 export interface Moment { entry: number; at: number }
@@ -123,12 +123,12 @@ async function archiveOf(store: string, e: Event): Promise<NonNullable<FeatureRe
 /** Null: this record has no such feature. */
 export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition; /** False: nobody runs this factory now. */ running?: boolean; /** r36: as it was after this entry, at this time. */ then?: Moment; /** For tests. */ now?: number }): Promise<FeatureRecord | null> {
   return withReader(o.store, async (r) => {
-    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, later: FeatureRecord["archive"] = null, seq = 0, first = ""; const then = o.then;
+    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, later: FeatureRecord["archive"] = null, seq = 0, first = "", ends: number | null = null; const then = o.then;
     const flow = o.flow ?? (await r.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", o.feature))?.pinnedFlow, told = new Map<number, StepTold & { again: number }>(), returned: Returned[] = [], applies: Record<string, boolean> = {}, fixes: Record<string, number> = {}, clocks = new Set<string>(); let admitted: number | null = null;
     const moves: { gate: GateLine; ref: unknown }[] = [], say = (k: string): string => gateName(k, flow);
     for await (const e of readRun(src, o.feature)) {
       if (then && e.seq > then.entry) { if (e.type === "feature.archived") later = await archiveOf(o.store, e); continue; } // what was written down since then is not told, but the words of then stand in it
-      foldLine(lines, e); seq = e.seq; first ||= e.id; foldTold(told, e); const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
+      foldLine(lines, e); seq = e.seq; first ||= e.id; if ((lines.get(o.feature)?.ended ?? null) === null) ends = null; else ends ??= seq; foldTold(told, e); const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
       switch (e.type) {
         case "gate.opened": gates.push({ gateId: e.subject, gateKey: String(d.gateKey), name: say(String(d.gateKey)), round: /^cmd:roadmap-gate:/.test(e.causation ?? "") ? 1 : Number(e.subject.split(":").at(-1)) || 1, state: "waits", opened: at(e), ended: null, entry: e.seq, closed: null }); break;
         case "walk.admitted": admitted ??= at(e); for (const [k, a] of Object.entries((d.applicability ?? {}) as Record<string, { applies: boolean }>)) applies[k] = a.applies; break;
@@ -166,7 +166,7 @@ export async function featureRecord(o: { store: string; feature: string; /** The
     const over = line.outcome === "merged" || line.outcome === "given up" || line.outcome === "not admitted";
     const journey = journeyOf({ ...(flow ? { flow } : {}), admitted, to: line.ended ?? (then ? then.at : Math.max(now, k.lastAt)), over, gates: gates.map((g) => (clocks.has(g.gateId) ? { ...g, clock: true as const } : g)), steps: [...told.values()], returned, applies, fixes, off, nameOf: say });
     return {
-      feature: o.feature, name, gates, steps: all, requests, delegation, archive, first, seq, usd: sum(requests.map((q) => q.usd)),
+      feature: o.feature, name, gates, steps: all, requests, delegation, archive, first, over: ends, seq, usd: sum(requests.map((q) => q.usd)),
       line: { feature: line.feature, name, outcome: line.outcome, now: nowOf(line), began: line.began, ended: line.ended, steps: line.steps, gateId: line.gateId, archived: line.archived, decided: [...line.decided].map(([by, n]) => ({ by: whoIs(by, o.me), gates: n })) },
       journey, ...(then ? { today: ["Its name, and the roles and models of its steps, are read from today’s documents. The record does not keep older ones.", ...(kept?.trouble ? ["Its archive cannot be read any more, so its notes and models are not known."] : [])] } : {}),
     };

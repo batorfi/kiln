@@ -139,9 +139,12 @@
   /** The director answers from the record. */
   /** r36: what led to an entry stands on the page of its moment. It is read from the record alone, so no factory has to run. */
   function because(seq) { return h("div", { cls: "row row--gap" }, a(to("record#/at/" + seq), "Why is it there?", "secondary")); }
+  var traced = window.kilnTrace && window.kilnTrace(kit, { a: a, entry: function (n) { return to("record#/entry/" + n); }, policy: "/policy#/" + encodeURIComponent(kiln.factory) });
+  /** Where an entry about a step or a gate stands in the trace. */
+  function part(x) { var g = /^gate:.*:([^:]+):(\d+)$/.exec(x.what), p = x.feature === null ? null : Number.isInteger(x.data.unit) ? "step/" + x.data.unit : g ? "gate/" + g[1] + "/" + g[2] : null; return p ? h("p", {}, a(featureAt(x.feature) + "/trace/" + encodeURIComponent(p), "See it in the trace")) : null; }
   function entries(of, at, until) {
     var body = h("ul", { cls: "plain-list" }), older = at || until ? (at || until) + 1 : null, more = button("Show older ones", "secondary", function (e) { kit.run(e.currentTarget, read); }), host = h("div", {});
-    function read() { var q = {}; if (of) q.feature = of; if (older !== null) q.before = String(older); return kiln.get("/record/entries", q).then(function (d) { d.entries.forEach(function (x) { body.append(h("li", {}, h("details", {}, h("summary", {}, x.seq + " · " + x.type + " · " + kit.clock(x.at)), h("p", { cls: "meta" }, x.what + " · by " + x.by), h("pre", { cls: "pre", tabindex: "0" }, JSON.stringify(x.data, null, 2)), because(x.seq)))); }); older = d.older; more.hidden = older === null; }); }
+    function read() { var q = {}; if (of) q.feature = of; if (older !== null) q.before = String(older); return kiln.get("/record/entries", q).then(function (d) { d.entries.forEach(function (x) { body.append(h("li", {}, h("details", {}, h("summary", {}, x.seq + " · " + x.type + " · " + kit.clock(x.at)), h("p", { cls: "meta" }, x.what + " · by " + x.by), h("pre", { cls: "pre", tabindex: "0" }, JSON.stringify(x.data, null, 2)), because(x.seq), part(x)))); }); older = d.older; more.hidden = older === null; }); }
     host.append(button("Read entry by entry", "secondary", function (e) { kit.run(e.currentTarget, read, function () { host.replaceChildren(body, h("div", { cls: "row row--gap" }, more)); host.tabIndex = -1; host.focus(); }); })); if (at) read().then(function () { host.replaceChildren(body, h("div", { cls: "row row--gap" }, more)); var first = body.querySelector("details"); if (first) { first.open = true; first.firstChild.focus(); first.scrollIntoView({ block: "center" }); } }, function (e) { kit.trouble(e); }); return card("The entries themselves", [note(until ? "As KILN keeps them, from that moment back." : "As KILN keeps them, the newest first."), host]);
   }
   // ── a feature: where its time went, its steps, its entries (r36, designs 1 and 1b) ──
@@ -187,13 +190,14 @@
         card("Its archive", t ? (t.trouble ? h("p", {}, pill("danger", "!", "Trouble"), " " + t.trouble) : h("p", {}, "Kept as " + t.name + ", " + Math.ceil(t.bytes / 1024) + " KB, since " + kit.clock(t.at) + ".")) : h("p", {}, "It is not archived. That happens some time after it ended.")))];
   }
   function feature() {
-    var parts = location.hash.replace(/^#\/?/, "").split("/"), id = ""; try { id = decodeURIComponent(parts[0]); } catch (e) { /* no such name */ } if (!id) { location.replace(to("record")); return; } var on = parts[1] === "steps" || parts[1] === "entries" ? parts[1] : "", m = /\/at\/(\d{1,12})$/.exec(location.hash), n = m ? Number(m[1]) : 0;
-    kiln.get("/record/feature", n ? { name: id, entry: String(n) } : { name: id }).then(function (r) {
+    var parts = location.hash.replace(/^#\/?/, "").split("/"), id = ""; try { id = decodeURIComponent(parts[0]); } catch (e) { /* no such name */ } if (!id) { location.replace(to("record")); return; } var on = parts[1] === "steps" || parts[1] === "entries" || parts[1] === "trace" ? parts[1] : "", place = null; if (on === "trace" && parts[2] && parts[2] !== "at") try { place = decodeURIComponent(parts[2]); } catch (e) { /* no such part */ } var m = /\/at\/(\d{1,12})$/.exec(location.hash), n = m ? Number(m[1]) : 0;
+    var q = n ? { name: id, entry: String(n) } : { name: id }, readTrace = function () { return kiln.get("/record/trace", q); };
+    Promise.all([kiln.get("/record/feature", q), on === "trace" ? readTrace() : null]).then(function (got) { var r = got[0];
       var l = r.line, tab = function (t) { return h("li", {}, h("a", { href: featureAt(id) + (t[0] ? "/" + t[0] : "") + (n ? "/at/" + n : ""), "aria-current": t[0] === on ? "page" : null }, t[1])); };
       kit.place([header([a("/records", "Records"), factory()], r.name, big(l.now) + (l.ended ? ", " + kit.clock(l.ended) : "") + ".", n ? null : [l.gateId && r.running ? a(gateAt(l.gateId), "Open the brief", "primary") : null, feed()]),
         n ? past.bar(r.name + " in " + r.factoryName + " on " + past.exact(r.moment.at) + ", after entry " + past.number(n) + ".", featureAt(id), a(to("record#/at/" + n), "The factory at that moment", "secondary")) : null,
         r.running || n ? null : h("div", { cls: "standing standing--quiet" }, h("p", {}, r.factoryName + " is not running. This is read from its record alone.")),
-        h("nav", { "aria-label": "This feature" }, h("ul", { cls: "tabs" }, [["", "Journey"], ["steps", "Steps and models"], ["entries", "Entries"]].map(tab))), h("div", { cls: "stack" }, on === "steps" ? stepsOf(r) : on === "entries" ? [whole(id), entries(id, 0, n)] : journey(r), (r.today || []).map(function (t) { return note(t); }))]);
+        h("nav", { "aria-label": "This feature" }, h("ul", { cls: "tabs" }, [["", "Journey"], ["trace", "Trace"], ["steps", "Steps and models"], ["entries", "Entries"]].map(tab))), h("div", { cls: "stack" }, on === "trace" ? traced(got[1], readTrace, place, function (p) { history.replaceState(null, "", featureAt(id).replace(/^[^#]*/, "") + "/trace/" + encodeURIComponent(p) + (n ? "/at/" + n : "")); }) : on === "steps" ? stepsOf(r) : on === "entries" ? [whole(id), entries(id, 0, n)] : journey(r), (r.today || []).map(function (t) { return note(t); }))]);
     }).catch(failed("Feature record"));
   }
   function record() {
