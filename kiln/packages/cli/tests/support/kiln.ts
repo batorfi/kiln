@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 export const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 
+/** r44: what a test starts does not know that it is in a test. Without this it would find the real Zed, and could open files in the one a person is working in. */
+const NO_ZED = { KILN_ZED: "" };
 export interface Ran {
   code: number | null;
   signal: NodeJS.Signals | null;
@@ -14,7 +16,7 @@ export interface Ran {
 }
 export function kiln(args: string[], env: Record<string, string | undefined> = {}, timeoutMs = 30_000): Promise<Ran> {
   const t0 = performance.now();
-  const proc = spawn(process.execPath, [MAIN, ...args], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.execPath, [MAIN, ...args], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "";
   let stderr = "";
   proc.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
@@ -43,7 +45,7 @@ export interface KilnOwner {
 /** `kiln owner --store <dir>` as a child. */
 export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string, extraArgs: string[] = []): KilnOwner {
   const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...(extraArgs.includes("--host-dir") ? [] : ["--host-dir", `${store}.host`]), ...extraArgs]; // never the workshop of the person who runs the tests
-  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((res) => proc.once("exit", (code, signal) => res({ code, signal })));
@@ -66,7 +68,7 @@ export function startKilnOwner(store: string, env: Record<string, string | undef
  * watcher's default 30s tick — never a real wait that long in a test. */
 export function startKilnWorkshop(hostDir: string, repoRoot: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, extraArgs: string[] = []): KilnOwner {
   const args = [MAIN, "workshop", "start", "--host-dir", hostDir, "--repo-root", repoRoot, ...extraArgs];
-  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((res) => proc.once("exit", (code, signal) => res({ code, signal })));

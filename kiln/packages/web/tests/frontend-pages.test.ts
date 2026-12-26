@@ -88,11 +88,11 @@ const BUILT = ["s21-concepts", "s8-knowledge", "s17-bench", "s19-feed"], codeOf 
 test("the screens that are built by a script: nothing in them is run, fetched from elsewhere or put in as markup", () => {
   for (const name of BUILT) {
     const html = readFileSync(`${publicDir}${name}.html`, "utf8");
-    assert.doesNotMatch(html, new RegExp(`\\sstyle=|<style|\\son[a-z]+=|<script(?![^>]*\\ssrc="/(?:frame|screen-kit|${name})\\.js")`, "i"), name); assert.equal(html.match(/<script/g)!.length, 3, name);
+    assert.doesNotMatch(html, new RegExp(`\\sstyle=|<style|\\son[a-z]+=|<script(?![^>]*\\ssrc="/(?:frame|place|screen-kit|${name})\\.js")`, "i"), name); assert.equal(html.match(/<script/g)!.length, 4, name);
     assert.doesNotMatch(codeOf(name), /\bfetch\(/, "only the part they share asks the server");
   }
-  for (const js of [...BUILT, "screen-kit", "feed-dialog", "team-pages", "explore-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
-  for (const js of [...BUILT, "screen-kit", "work-pages", "factory-pages"].map(codeOf)) {
+  for (const js of [...BUILT, "screen-kit", "place", "feed-dialog", "team-pages", "explore-pages", "work-pages", "factory-pages"].map(codeOf)) assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|window\.(?:prompt|alert|confirm)/);
+  for (const js of [...BUILT, "screen-kit", "place", "work-pages", "factory-pages"].map(codeOf)) {
     assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\//);
     assert.doesNotMatch(js, /(?<![.\w])(?:get|post)\((?!path|"\/[a-z])|\bkit\.(?:get|post)\((?!path|"\/[a-z])|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\(/, "and only paths of the server it came from");
   }

@@ -24,7 +24,8 @@ type Sealed = Cite & Origin;
 export type Standing = { state: "same" } | { state: "moved"; line: number } | { state: "changed"; then: string[]; now: string[] } | { state: "gone" | "cannot compare" | "no copy" | "outside" };
 export type Opened = { state: "opened"; line: number; copy: Copy } | Exclude<Standing, { state: "same" }> | { state: "no editor" } | { state: "failed"; why: string };
 
-const MOST_LINES = 120, MOST_BYTES = 4 * 1024 * 1024, FEW = 5;
+export const MOST_BYTES = 4 * 1024 * 1024; // of a file that KILN compares
+const MOST_LINES = 120, FEW = 5;
 export const linesOf = (t: string): string[] => t.replace(/\r\n?/g, "\n").split("\n");
 /** How lines read, without what they say. */
 export const markOf = (lines: readonly string[]): string => createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 32);

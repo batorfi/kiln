@@ -12,7 +12,7 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 ## Phase 1: Setup
 
 - [X] T001 Charter 0.10.0 and the approved designs.
-- [ ] T002 The baseline: whole suite and `npm run check` on `main`'s code, names of failures in `notes.md`.
+- [x] T002 The baseline: whole suite and `npm run check` on `main`'s code, names of failures in `notes.md`.
 - [x] T003 [P] A stand-in for Zed in `packages/cli/tests/support/editor.ts`, which writes down its arguments; and a check that no test can start the real one.
 
 ## Phase 2: Places (part A, US1)
@@ -31,8 +31,8 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 - [x] T012 Tests, then the lookup at the judged commit when the verdict is recorded; older verdicts stay readable.
 - [x] T013 The role files of code reviewer, UI reviewer and verifier, with their versions.
 - [x] T014 The brief on the screen and in the terminal as design 1, with the hint about the factory's copy.
-- [ ] T015 Trial with a local model: how often does it name a place, and a right one? Result in `notes.md`.
-- [ ] T016 Security review, suite, notes of part A.
+- [x] T015 Trial with a local model: how often does it name a place, and a right one? Result in `notes.md`.
+- [x] T016 Security review, suite, notes of part A.
 
 ## Phase 4: Other agents (part B, US2)
 

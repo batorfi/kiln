@@ -2,7 +2,7 @@
 // out: a judge on a model elsewhere was refused every file, and no judge was told what there is. Worked out once, when the step is made, and never widened while it runs.
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { readFile, realpath } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import type { FindingPlace, JudgeFinding, ReviewApi, ReviewMaterial } from "#durable/types.ts";
 import { ownNames } from "#explore/built.ts";
 import { restrictedIn, vaultOf, type Restricted } from "#record/config/restricted.ts";
@@ -12,7 +12,7 @@ import { readerFor } from "#scan/lang/index.ts";
 import { onDisk } from "#scan/source.ts";
 import { readStructure } from "#scan/structure.ts";
 import { withholdSecrets } from "#scan/secrets.ts";
-import { inside, linesOf, markOf } from "./place-service.ts";
+import { inside, linesOf, markOf, MOST_BYTES } from "./place-service.ts";
 
 /** Of each part of the list. What is over is counted and said. */
 export const MOST_FILES = 300;
@@ -104,6 +104,7 @@ async function materialOf(feature: string, workspace: string, from: string | nul
 async function lookedUp(repo: string, head: string | null, p: FindingPlace): Promise<FindingPlace> {
   const file = (isAbsolute(p.file) ? relative(repo, p.file) : p.file).replace(/^(?:\.\/)+/, ""), at = inside(repo, file), named = { ...p, file: isAbsolute(p.file) && file.startsWith("..") ? p.file : file };
   if (typeof at !== "object") return { ...named, found: false, why: "no file" };
+  if ((await stat(at.path)).size > MOST_BYTES) return named; // not looked up, and the brief says so
   const text = await readFile(at.path, "utf8"), all = linesOf(text), count = all.at(-1) === "" ? all.length - 1 : all.length; if (p.from > count) return { ...named, found: false, why: "no line", lines: count };
   const to = Math.min(p.to, count), mine = p.from === 0 ? all : all.slice(p.from - 1, to), was = head === null ? null : await git(repo, ["cat-file", "blob", `${head}:./${file}`], { plain: true }).then(linesOf, () => null);
   const safe = withholdSecrets(text, file).text === text; // a digest of a line with a password could be guessed

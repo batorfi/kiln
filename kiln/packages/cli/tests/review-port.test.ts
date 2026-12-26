@@ -167,6 +167,9 @@ test("a judge on this machine is told the same, and may read any file as before"
   assert.match(r.first, /You judge the feature/);
   assert.match(r.reads["src/price.ts"]!, /price = 2/); assert.match(r.reads["src/alone.ts"]!, /alone = 1/);
 });
+test("r44: a file too large to compare is not read, and its place is said to be not looked up", () => withRepo(BASE, async (dir) => {
+  writeFileSync(join(dir, "big.txt"), "a\n".repeat(3 * 1024 * 1024)); const [f] = await reviewPort.placed!(dir, [{ text: "x", basis: ["specification"], places: [{ file: "big.txt", from: 2, to: 2 }] }] as never); assert.deepEqual(f!.places, [{ file: "big.txt", from: 2, to: 2 }]);
+}));
 test("r44: each place a judge names is looked up in the code it judged, committed or not", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "kiln-judged-"))), sh = (...a: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, encoding: "utf8" });
   try {
