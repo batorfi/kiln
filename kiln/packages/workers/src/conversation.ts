@@ -347,13 +347,22 @@ export function buildInterruptionNotice(toolCalls: readonly ToolCallLogEntry[] |
 function verdictResult(role: string, priorResults: string[], args: Record<string, unknown>): TurnResult {
   const verdict = args.verdict as "approve" | "objection";
   const note = args.note as string | undefined;
-  const findings = readFindings(args.findings), earlier = readEarlier(args.earlier);
-  return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note, ...(findings === undefined ? {} : { findings }), ...(earlier.length > 0 ? { earlier } : {}) } };
+  const findings = readFindings(args.findings), earlier = readEarlier(args.earlier), requirements = readRequirements(args.requirements);
+  return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note, ...(findings === undefined ? {} : { findings }), ...(earlier.length > 0 ? { earlier } : {}), ...(requirements.length > 0 ? { requirements } : {}) } };
 }
 /** r63 (R14): what it says to its earlier objections. An entry that cannot be read is left out: that objection then stays. */
 function readEarlier(v: unknown): NonNullable<UnitResult["earlier"]> {
   const out: NonNullable<UnitResult["earlier"]> = [];
   for (const e of (Array.isArray(v) ? v : []).slice(0, 200) as ({ n?: unknown; state?: unknown; why?: unknown } | null)[]) { const n = Number(/^O?(\d{1,4})$/i.exec(String(e?.n))?.[1]); if (n > 0 && (e!.state === "settled" || e!.state === "stays") && !out.some((x) => x.n === n)) out.push({ n, state: e!.state, ...(typeof e!.why === "string" && e!.why.trim() !== "" ? { why: e!.why.slice(0, 1500) } : {}) }); }
+  return out;
+}
+/** r63 T035: an entry that cannot be read is left out, and that requirement is then not proven. The first for each number counts. */
+function readRequirements(v: unknown): NonNullable<UnitResult["requirements"]> {
+  const out: NonNullable<UnitResult["requirements"]> = [], text = (x: unknown, most: number): string | undefined => (typeof x === "string" && x.trim() !== "" ? x.trim().slice(0, most) : undefined);
+  for (const e of (Array.isArray(v) ? v : []).slice(0, 500) as ({ id?: unknown; state?: unknown; shows?: unknown; command?: unknown; places?: unknown } | null)[]) {
+    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven") || out.some((x) => x.id === id)) continue;
+    const shows = text(e!.shows, 1500), command = text(e!.command, 2000)?.replace(/^`(.*)`$/, "$1"), places = readPlaces(e!.places); out.push({ id, state, ...(shows ? { shows } : {}), ...(command ? { command } : {}), ...(places.length > 0 ? { places } : {}) });
+  }
   return out;
 }
 /** r60 T008 (research.md R3): a list that cannot be read is null, and the verdict counts all the same. An empty list names nothing, so it is no list. */

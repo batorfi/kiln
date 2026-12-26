@@ -7,7 +7,7 @@ import type { Seen, Unseen } from "./seen.ts";
 import type { FindingBasis, FindingPlace, GateId, UnitResult } from "../types.ts";
 
 export interface Objection {
-  n: number; gate: GateKey; /** In which it was raised. */ round: number; /** The role of the judge. */ by: string; text: string; basis?: FindingBasis[]; places?: FindingPlace[];
+  n: number; gate: GateKey; /** In which it was raised. */ round: number; /** The role of the judge. */ by: string; text: string; basis?: FindingBasis[]; places?: FindingPlace[]; /** The requirement that is not proven, and how it stood. */ requirement?: string; unproven?: "failed" | "not-proven";
   /** The judge gave no judgment at all. That is no approval, so it stands here like an objection. */
   none?: true;
   answer?: { state: "changed" | "disagrees"; says: string; round: number; /** It says that it changed something, and the document is what it was. */ same?: true };
@@ -41,7 +41,7 @@ const said = (line: string, words: string): { n: number; word: string; rest: str
 /** One look of a judge. What it says nothing about stays, unless it approves: then nothing has to change. */
 export function look(before: readonly Objection[], at: { gate: GateKey; round: number; by: string }, r: Pick<UnitResult, "verdict" | "note" | "findings" | "earlier">): { list: Objection[]; raised: number; settled: number; stays: number } {
   const { round, gate, by } = at; let n = Math.max(0, ...before.map((o) => o.n)), settled = 0, stays = 0;
-  const raise = (o: Pick<Objection, "text" | "basis" | "places" | "none">): Objection => ({ n: ++n, gate, round, by, ...o, text: o.text.trim().slice(0, LONGEST), state: "open" });
+  const raise = (o: Pick<Objection, "text" | "basis" | "places" | "none" | "requirement" | "unproven">): Objection => ({ n: ++n, gate, round, by, ...o, text: o.text.trim().slice(0, LONGEST), state: "open" });
   if (!r.verdict) {
     const old = openAt(before, gate); stays = old.filter((o) => !o.none).length;
     return { list: old.some((o) => o.none) ? before.map((o) => (old.includes(o) && o.none ? { ...o, round } : o)) : [...before, raise({ text: `The ${by.replace(/-/g, " ")} gave no judgment.`, none: true })], raised: 0, settled, stays };
@@ -57,7 +57,7 @@ export function look(before: readonly Objection[], at: { gate: GateKey; round: n
     if (state === "settled") settled++; else stays++;
     return { ...o, state: state === "settled" ? "settled" : "open", looked: { ...w, state, round } };
   });
-  const fresh = found.filter((f, i) => !list.some((o) => o.gate === gate && o.state !== "settled" && same(o.text, f.text)) && found.findIndex((x) => same(x.text, f.text)) === i).map((f) => raise({ text: f.text, basis: f.basis, ...(f.places ? { places: f.places } : {}) }));
+  const fresh = found.filter((f, i) => !list.some((o) => o.gate === gate && o.state !== "settled" && same(o.text, f.text)) && found.findIndex((x) => same(x.text, f.text)) === i).map((f) => raise({ text: f.text, basis: f.basis, ...(f.places ? { places: f.places } : {}), ...(f.requirement ? { requirement: f.requirement, unproven: f.unproven } : {}) }));
   // it objects, and names nothing that could be answered: then its own words are the objection
   if (r.verdict === "objection" && fresh.length === 0 && stays === 0) fresh.push(raise({ text: r.note?.trim() || `The ${by.replace(/-/g, " ")} objects and does not say to what.` }));
   return { list: [...list, ...fresh], raised: fresh.length, settled, stays };

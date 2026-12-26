@@ -297,11 +297,13 @@ export interface UnitResult {
   findings?: JudgeFinding[] | null;
   /** r63 (R14): what the judge says to its earlier objections, by their numbers. */
   earlier?: { n: number; state: "settled" | "stays"; why?: string }[];
+  /** r63 T035: what the verifier says about each requirement. `command`: whose output shows it. */
+  requirements?: { id: string; state: "proven" | "failed" | "not-proven"; shows?: string; command?: string; places?: FindingPlace[] }[];
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
 /** r60 T008: `basis` is what the judge itself says a finding rests on — a help for the person who decides, and no control. */
-export interface JudgeFinding { text: string; basis: FindingBasis[]; places?: FindingPlace[] }
+export interface JudgeFinding { text: string; basis: FindingBasis[]; places?: FindingPlace[]; /** r63: the requirement that is not proven. KILN sets it. */ requirement?: string; unproven?: "failed" | "not-proven" }
 /** r44 (FR-006): what a judge named, and what KILN found there when the verdict came. `from` 0: it named no line. `found` left out: nobody could look. `mark`: how the lines read, as a digest, because what is judged need not be committed. */
 export interface FindingPlace { file: string; from: number; to: number; found?: boolean; why?: "no file" | "no line"; /** Of the file, where the line is not in it. */ lines?: number; commit?: string; mark?: string }
 /** A real, explicit, recorded reference a conversation is told about — never the referenced content itself (FR-002). */

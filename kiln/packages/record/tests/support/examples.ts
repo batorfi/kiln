@@ -110,6 +110,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "step.not-made": { feature: "photo-notes", gate: "3-spec", reason: "no model is set for the role spec-writer" },
   "document.checked": { feature: "photo-notes", gate: "3-spec", round: 1, files: ["spec.md"], faults: 2, kinds: ["section", "template"], again: true },
   "gate.answered": { comments: 2, words: 1, questions: 1, digest: "c".repeat(64) },
+  "requirements.judged": { feature: "photo-notes", gate: "7-verification", round: 1, commit: "e07d5b9", proven: 7, failed: 1, notProven: 1 },
   "judge.answered": { feature: "photo-notes", gate: "2-architecture", round: 1, role: "architecture-critic", verdict: "objection", raised: 2, settled: 0, stays: 0, again: true },
   "objections.answered": { feature: "photo-notes", gate: "2-architecture", asked: 2, changed: 1, disagrees: 1, silent: 0 },
   "task.committed": { feature: "photo-notes", gate: "6-review", task: "T002", of: 11, files: 3, repairs: 1, commit: "0f1e2d3c", with: ["T001"] },

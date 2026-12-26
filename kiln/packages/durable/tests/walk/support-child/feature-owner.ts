@@ -54,7 +54,7 @@ export function whole(dir: string, o: { tasks?: string; says?: PlayedCommands["s
     writes: (role) => (role === "plan-writer" ? { "plan.md": "# Plan\n\nTwo files.\n", "tasks.md": o.tasks ?? TASKS } : WHOLE[role] ?? {}),
     turn: (role, n) => {
       if (role === "worker") { const brief = turnsIn(dir).filter((t) => t.role === "worker").at(-1)!.brief, id = /Your part: the task (T\d+)/.exec(brief)?.[1] ?? "R", files = o.does?.(id, n) ?? [/Write only these files: ([^,\s]+?)[,.]?\s/.exec(brief)?.[1] ?? "src/none.ts"]; for (const f of files) appendFileSync(join(dir, "changed.txt"), `${f}\n`); }
-      return o.turn?.(role, n) ?? {};
+      return o.turn?.(role, n) ?? (role === "verifier" ? { verdict: "approve", requirements: ["FR-001", "FR-002"].map((id) => ({ id, state: "proven", shows: "Its test passed.", command: "npm test" })) } : {});
     },
     // the test of T001 fails until the file of T002 is there
     commands: { builds: true, ...(o.wait ? { wait: o.wait } : {}), says: (text, n) => o.says?.(text, n, dir) ?? (existsSync(join(dir, "changed.txt")) && readFileSync(join(dir, "changed.txt"), "utf8").includes("tests/retry.test.ts") && !readFileSync(join(dir, "changed.txt"), "utf8").includes("src/retry.ts") ? { exit: 1, output: "1 test failed: it tries again" } : {}) },

@@ -1,0 +1,41 @@
+{
+ "$id": "kiln:event:requirements.judged/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "failed": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "notProven": {
+   "type": "integer"
+  },
+  "proven": {
+   "type": "integer"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "commit",
+  "proven",
+  "failed",
+  "notProven"
+ ],
+ "title": "requirements.judged (version 1)",
+ "type": "object"
+}
