@@ -35,7 +35,7 @@ export async function nowCommand(args: string[]): Promise<number> {
   try {
     const all = await Promise.all(which.map((w) => sayOf(w.name, w.store))); if (a.has("json")) { process.stdout.write(`${JSON.stringify({ factories: all.map((x) => ({ ...x, features: x.features.map(({ feature, name, track, gate }) => ({ feature, name, track, gate })) })) }, null, 2)}\n`); return 0; }
     const out = all.flatMap((x, i) => {
-      const at = `--store ${which[i]!.store}`, body = !x.runs ? ["It is not running. It goes on where it was when you start it:", `kiln owner ${at}`] : x.features.length === 0 ? ["Nothing is worked on."] : x.features.flatMap((y, n) => [...(n > 0 ? [""] : []), ...nowText(y.name, y.track, Date.now()), ...(y.gate ? [`kiln gate read ${at} --gate ${y.gate.gateId}`] : [])]);
+      const at = `--store ${which[i]!.store}`, body = !x.runs ? ["It is not running. It goes on where it was when you start it:", `kiln owner ${at}`] : x.features.length === 0 ? ["Nothing is worked on."] : x.features.flatMap((y, n) => [...(n > 0 ? [""] : []), ...nowText(y.name, y.track, Date.now()), ...(y.gate ? [`kiln gate ${y.gate.gateId.includes(":gate0:") ? "brief" : "read"} ${at} --gate ${y.gate.gateId}`] : [])]);
       return [...(i > 0 ? [""] : []), ...(all.length > 1 || !x.runs || x.features.length === 0 ? [`── ${x.factory} ──`] : []), ...body];
     });
     process.stdout.write(`${plain(out.join("\n"))}\n`); return all.some((x) => x.runs) ? 0 : 3;
