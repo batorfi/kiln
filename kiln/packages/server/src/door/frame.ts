@@ -11,12 +11,15 @@ export function memoryNow(): Frame["memory"] {
 }
 /** `asks`: what waits and belongs to no factory. */
 type Made = Omit<Frame, "menu" | "memory" | "waits"> & { asks?: number };
+const ALIVE_MS = 3000;
 export class Frames {
   private readonly open = new Set<ServerResponse>();
   private last = "";
   private waiting: NodeJS.Timeout | null = null;
   private readonly make: () => Made;
   private readonly memory: () => Frame["memory"];
+  /** A sign of life, so that a page notices within ten seconds when nobody is there any more, also when the connection still looks open (R20). */
+  private readonly alive = setInterval(() => { for (const r of this.open) r.write(": here\n\n"); }, ALIVE_MS).unref();
   constructor(make: () => Made, memory = memoryNow) { this.make = make; this.memory = memory; }
   now(): Frame { const { asks, ...f } = this.make(); return { ...f, waits: f.factories.reduce((n, x) => n + (x.waits ?? x.gates.length), asks ?? 0), memory: this.memory(), menu: menu() }; }
   /** Many changes at once are one message, and none that says nothing new. */
@@ -26,5 +29,5 @@ export class Frames {
     this.open.add(res); res.on("close", () => this.open.delete(res)); req.resume();
     res.write(`data: ${JSON.stringify(this.now())}\n\n`);
   }
-  close(): void { if (this.waiting) clearTimeout(this.waiting); for (const r of this.open) r.end(); this.open.clear(); }
+  close(): void { clearInterval(this.alive); if (this.waiting) clearTimeout(this.waiting); for (const r of this.open) r.end(); this.open.clear(); }
 }

@@ -91,6 +91,12 @@ export class AtHand {
     return { ...a, delegated, needs: await this.needs() };
   }
 
+  /** r63 T044: where each feature of each factory is, as the factory itself says it. One that does not run or does not answer is not in it. */
+  async flows(): Promise<object> {
+    const f = this.o.factories(), all = await Promise.all(f.places().map(async ({ id }) => { const to = f.behind(id), now = to && (await ask<{ features?: { feature: string; name: string; track?: object; gate?: { gateId: string } | null; limit?: { spentUsd: number; limitUsd: number } | null }[] }>(to, "/now")); return Array.isArray(now?.features) ? { id, features: now.features.filter((x) => x.track).slice(0, 5).map((x) => ({ feature: x.feature, name: x.name, track: x.track, gateId: x.gate?.gateId ?? null, cost: x.limit ? { spentUsd: x.limit.spentUsd, limitUsd: x.limit.limitUsd } : null })), more: Math.max(0, now.features.length - 5) } : null; }));
+    return { factories: all.filter((x) => x !== null) };
+  }
+
   // ── what waits ──
   async needs(): Promise<{ items: Need[]; /** Factories that run and do not answer, and those that do not run. */ silent: { id: string; name: string; why: string }[]; factories: { id: string; name: string }[]; order: string }> {
     const f = this.o.factories(), places = f.places(), me = this.o.me(), silent: { id: string; name: string; why: string }[] = [], found: { item: NeedsYouItem; of: { id: string; name: string } }[] = [], shared = new Set<string>();
