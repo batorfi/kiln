@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No open clarifications remain
+- [x] No open clarifications remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Three questions wait for a person. Each has a suggestion, and the text follows it.
+- Three questions were answered on 2026-12-26, as suggested.
 - Zed, MCP, commits and repositories are named because the row is about them.
 - SC-010 and SC-011 need a person.

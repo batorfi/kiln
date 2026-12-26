@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft, for review
+**Status**: Approved on 2026-12-26
 
 **Input**: Roadmap row r44 — "KILN in Zed, phase 1". PRD requirements EDIT-1, EDIT-2 and EDIT-3. Proven when every citation in a brief opens at its line in Zed, KILN's tasks run from Zed, and an engineer's own agent asks KILN who is building a path and the answer is recorded. Concept: `docs/concepts/zed-integration.md`, directions D1, D4 and D7. The rows it depends on (r20, r24, r43) are done. The release r32 depends on this row.
 
@@ -19,15 +19,16 @@ Looked up in the code on 2026-12-26.
 - **No other agent can ask KILN anything.** What such an agent would need to know exists: search, questions, following a call, the map of modules, claims, territory and status.
 - **Tours do not exist.** They come with r47.
 
-What Zed can do was read in its documentation on 2026-12-26. Its command opens a file at a line and column. It runs tasks with the current file, line and selection. It takes tools from local servers and passes them on to other agents that run in it. Two things are not documented: whether a link in a web page can carry a line, and whether Zed follows `[[Loans]]` by itself. The plan has to try both in the installed Zed.
+What Zed can do was read in its documentation on 2026-12-26. Its command opens a file at a line and column. It runs tasks with the current file, line and selection. It takes tools from local servers and passes them on to other agents that run in it. Links that carry a line are not documented, but work in Zed 1.33.0 (`research.md` R1). Whether Zed follows `[[Loans]]` by itself is not documented either.
 
-## Open questions
+## Clarifications
 
-Each has a suggestion. The rest of this text follows the suggestions.
+### Session 2026-12-26
 
-- **Q1: Shall judges name the place of what they find?** Suggested: yes. The reviewers of code are asked for file and line. KILN looks the place up before it shows it, and says so when a finding names none or a wrong one. Without this, the brief that needs it most has nothing to open.
-- **Q2: May another agent make KILN's own model work?** Search, claims and status only look things up. A question, or following a call with explanations, uses a model. Suggested: only a model on this machine, one question at a time, and after all feature work. A model that runs elsewhere is not used, as nobody would see the price and say yes.
-- **Q3: May KILN write settings for Zed?** Suggested: only into knowledge bases that KILN keeps, and only when a person asks for it. Never into the person's own Zed settings, and never into the repository of the product. For those KILN shows the text to copy.
+- Q: Shall judges name the place of what they find? → A: Yes. Those who review code are asked for file and line. KILN looks each place up before it shows it (FR-006).
+- Q: May another agent make KILN's own model work? → A: Only a model on this machine, one question at a time, after all feature work (FR-037).
+- Q: May KILN write settings for Zed? → A: Only into knowledge bases that KILN keeps, and only when a person asks. Never into the person's Zed settings or the product's repository (FR-013, FR-020).
+- Q: Are the designs approved? → A: Yes, with their seven decisions and the charter 0.10.0 (`design/README.md`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -199,7 +200,7 @@ A curator asks KILN to prepare a knowledge base for Zed and opens it. `[[Loans]]
 The author's own calls, open to change on review.
 
 1. **The order of building** is places that open, then what agents may ask, then the tasks, then knowledge bases. Each part is usable without the next, and each has its own pull request if you wish.
-2. **New designs are needed** for the place with its actions, findings with places in the brief, and the clients under *Models & policy*. They are drawn in [`design/`](./design/README.md) and follow the suggested answers. A person approves them, and the change of the charter that comes with them, before anything is built on a screen.
+2. **New designs are needed** for the place with its actions, findings with places in the brief, and the clients under *Models & policy*. They are drawn in [`design/`](./design/README.md) and were approved on 2026-12-26 with the change of the charter.
 3. **Allowing a client is consent, and no wall.** A program that runs as the person can read their files anyway, and can use another program's name. KILN says so where a client is allowed. What allowing does is to keep KILN's knowledge from flowing out through an agent that nobody thought of.
 4. **The person's own copy** is the repository that was given to KILN in Setup or Explore. If a person has several, KILN uses that one.
 5. **Only on this machine**: what KILN offers to agents is started by the agent's program, and listens on no network address.

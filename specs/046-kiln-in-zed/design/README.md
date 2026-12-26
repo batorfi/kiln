@@ -1,6 +1,6 @@
 # r44 designs: KILN in Zed, part 1
 
-**Status**: proposed on 2026-12-26, for approval. They follow the suggested answers to the three open questions of the [specification](../spec.md). `./render.sh` draws the pictures again.
+**Status**: approved on 2026-12-26 by human@batorfi, with the seven decisions and the charter 0.10.0. `./render.sh` draws the pictures again.
 
 | File | Shows | Story |
 |---|---|---|
@@ -18,7 +18,7 @@ Dark: `1-findings-dark`, `3b-allow-dark`. Small headings above a box name a stat
 
 **Not certain yet**: which extension follows `[[links]]` in Zed, and what its setting is called. `6-knowledge` names Markdown Oxide as an example. The plan tries it first.
 
-## Decisions to approve
+## Decisions, approved
 
 1. **A place looks the same everywhere**: its name unfolds the lines, then come whose copy it is, *Open in Zed* and *Copy*.
 2. **KILN speaks up only when something is wrong.** If the lines are the cited ones, Zed opens at the first press. If they moved or changed, KILN says so on the page first.
