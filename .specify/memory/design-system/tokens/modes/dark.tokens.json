@@ -1,6 +1,23 @@
 {
   "$description": "Dark mode: overrides every semantic token.",
   "color": {
+    "chart": {
+      "1": {
+        "$type": "color",
+        "$value": "#1FA898",
+        "$description": "KILN's work"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#D08A1E",
+        "$description": "waiting for a person"
+      },
+      "rest": {
+        "$type": "color",
+        "$value": "#3A5450",
+        "$description": "what is left over; never carries meaning alone"
+      }
+    },
     "surface": {
       "page": {
         "$type": "color",

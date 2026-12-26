@@ -1,6 +1,6 @@
 # r36 designs: Observability in full
 
-**Status**: proposed on 2026-12-26, waiting for approval. `./render.sh` draws the pictures again.
+**Status**: approved on 2026-12-26 by human@batorfi, with the nine decisions, the charter 0.11.0 and the design system 0.3.0. `./render.sh` draws the pictures again.
 
 | File | Shows | Story |
 |---|---|---|
@@ -21,7 +21,7 @@
 
 Dark: `1-journey-dark`, `2-insights-dark`. Small headings above a box name a state for the reader of the drawing. People, factories and numbers are invented; those of `1-journey` add up. The tabs *Time* and *Judges and fixes* use the same parts and are not drawn.
 
-## Decisions to approve
+## Decisions
 
 1. **Insights gets its own place in the menu**, after Records. **Flows is a tab under Models & policy.**
 2. **A feature's record gets four tabs**: Journey, Trace, Steps and models, Entries. It opens at Journey.
@@ -42,4 +42,6 @@ Dark: `1-journey-dark`, `2-insights-dark`. Small headings above a box name a sta
 - New journey J18 **Learn from what happened**: open Insights → read a number and what it counts → open its cases → open a journey. Screens: S16, S5.
 - Two colours for charts, light and dark, and a neutral for what is left over.
 
-Neither document is changed before the approval.
+Both documents were changed with the approval.
+
+**A sentence that was drawn wrong**: under the table of gates stood that work after a gate was sent back counts for the gate that sent it. It counts for the gate that is reached next (research R4). The page says so.

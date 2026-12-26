@@ -1,6 +1,6 @@
 ---
 name: KILN design system
-version: 0.2.1
+version: 0.3.0
 owner: human@batorfi            # the named design owner (also the experience owner for now)
 charter: 0.1.0                  # the experience charter version this was made against
 modes: [light, dark]            # every semantic token has a value in each

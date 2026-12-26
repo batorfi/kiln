@@ -1,6 +1,23 @@
 {
   "$description": "KILN semantic tokens \u2014 roles. Light mode values; other modes in modes/.",
   "color": {
+    "chart": {
+      "1": {
+        "$type": "color",
+        "$value": "{color.chart.teal}",
+        "$description": "KILN's work"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "{color.chart.amber}",
+        "$description": "waiting for a person"
+      },
+      "rest": {
+        "$type": "color",
+        "$value": "{color.chart.sand}",
+        "$description": "what is left over; never carries meaning alone"
+      }
+    },
     "surface": {
       "page": {
         "$type": "color",
