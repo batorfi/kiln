@@ -32,6 +32,7 @@ import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { ownChanged, ownWordsKey, repliesIn, toldOf, type GateAnswersDocData, type OwnWordsDocData } from "../gate/answers.ts";
 import { tell, type Told } from "./told.ts";
 import { answererAt, answersIn, forAll, forAuthor, forJudge, look, openAt, toAnswer, type ObjectionsDocData } from "./objections.ts";
+import { seenOf } from "./seen.ts";
 import { gateDocumentKey, keepFiles, lookAt, MORE_TRIES, saidTo, type GateDocumentDocData } from "./document-check.ts";
 import { applyFeatureReject, applyMove, ownStep, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
 import type { Tx } from "../store.ts";
@@ -276,7 +277,7 @@ async function sentTo(s: Services, w: WalkState, flow: FlowDefinition, name: str
   return { ...a, comments: a.comments?.filter(is), words: a.words?.filter(is), answers: a.answers?.filter(is) };
 }
 /** What the next step of such a feature runs with, and what it is told. Everything is read before the commit that makes the step. */
-async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
+export async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string, changed?: string): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
   const doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature), copy = doc as FeatureCopy, step = ownStep(flow, w.cursor, name), role = step?.role ?? BUILDER, bound = doc?.roles?.[role];
   if (!doc?.place) throw new Error("the record does not say where the copy of this feature is");
   if (!bound) throw new Error(`no model is set for the role ${role}`);
@@ -287,8 +288,14 @@ async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: Walk
   const answers = w.instruction && step && step.place !== "judge" ? await sentTo(s, w, flow, name) : null, answering = name.startsWith("answer."), told_ = answers ? toldOf(answers) : undefined, sent = told_ && answering ? { ...told_, comments: "", answers: "", numbers: [] } : told_;
   const list = (await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.list, open = openAt(list, w.cursor).filter((o) => !o.none), objections = step?.place === "judge" ? forJudge(open) : step && answererAt(flow, w.cursor) !== null ? forAuthor(answering ? toAnswer(list, w.cursor, (w.rounds[w.cursor] ?? 0) + 1) : open) : undefined, over = forAll(list);
   const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
-  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && !objections && !answering && step?.place !== "judge" && (w.lastVerdict.gate === w.cursor || (step === null && w.rounds[w.cursor])) ? { judged: w.lastVerdict } : {}) });
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(changed ? { changed } : {}), ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && !objections && !answering && step?.place !== "judge" && (w.lastVerdict.gate === w.cursor || (step === null && w.rounds[w.cursor])) ? { judged: w.lastVerdict } : {}) });
   return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
+}
+
+/** What a step reads beside its task: what the product is meant to be, and for a judge what the feature changed. */
+export async function materialOf(s: Services, feature: string, own: { role: string; workspace: string }, flow: FlowDefinition, gate: GateKey): Promise<{ background?: unknown; review?: unknown }> {
+  const background = await backgroundFor((name, key) => s.store.snapshot(name, key), feature, gate), review = s.review && isJudge(own.role, flow.roster) ? await s.review.materialFor(feature, own.workspace, (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.beganAt ?? null) : undefined;
+  return { ...(background ? { background } : {}), ...(review ? { review } : {}) };
 }
 
 /** A step that KILN could not begin or end. The feature stops and says why. */
@@ -361,8 +368,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   const real = own ?? task.input.walk.script?.real;
   const realBinding = own ?? task.input.walk.script?.real?.roles[role];
   // r60 T007 (FR-001, FR-010): read when the step is made, so a version adopted later reaches the steps after it and never one that runs
-  const background = realBinding ? await backgroundFor((name, key) => s.store.snapshot(name, key), task.input.feature, w.cursor) : undefined;
-  const review = realBinding && s.review && isJudge(realBinding.role, flow.roster) ? await s.review.materialFor(task.input.feature, real!.workspace, (await s.store.snapshot<WalkDoc>("kiln.walk", task.input.feature))?.beganAt ?? null) : undefined;
+  const more = realBinding ? await materialOf(s, task.input.feature, { role: realBinding.role, workspace: real!.workspace }, flow, w.cursor) : {};
   await run.commit(async (tx) => {
     const label = `${role.replace(/\.\d+$/, "")}:${w.cursor}:${round}`;
     // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
@@ -375,7 +381,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}), ...(waiting && waiting.asked.length > 0 ? { asked: waiting.asked } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(review ? { review } : {}), ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(bounds !== undefined ? { territory: bounds } : {}), ...(own ? { told: own.told.text } : {}), ...(background ? { background } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(bounds !== undefined ? { territory: bounds } : {}), ...(own ? { told: own.told.text } : {}), ...more } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );
@@ -430,6 +436,7 @@ async function judged(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "
   await run.commit(async (tx) => {
     const d = await tx.doc<ObjectionsDocData>("kiln.objections", feature, { feature, list: [] }), r = look(plain(d.list ?? []), { gate: now.cursor, round, by: step.role }, result), again = author !== null && result.verdict !== undefined && !name.startsWith("again.") && toAnswer(r.list, now.cursor, round).length > 0;
     d.feature = feature; d.list = plain(r.list);
+    const read = author !== null && result.verdict ? (await tx.doc<GateDocumentDocData>("kiln.gate-document", gateDocumentKey(feature, now.cursor, round), {})).files : undefined; if (read) d.seen = { ...plain(d.seen ?? {}), [now.cursor]: seenOf(plain(read)) };
     await appendEvent(tx, { type: "judge.answered", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId}`, data: { feature, gate: now.cursor, round, role: step.role, verdict: result.verdict ?? "none", raised: r.raised, settled: r.settled, stays: r.stays, again } });
     const { lastVerdict, ...rest } = now, w = result.verdict ? { ...rest, ...(lastVerdict ? { lastVerdict } : {}) } : rest;
     return { status: "running", checkpoint: { phase: "work", w, todo: [...(again ? [`answer.${author}`, `again.${/\d+$/.exec(name)![0]}`] : []), ...task.checkpoint.todo] } };

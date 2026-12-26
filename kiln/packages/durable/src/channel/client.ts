@@ -61,6 +61,7 @@ export interface ChannelClient {
   /** r21 HITL-1: a short message to a running work step. */
   /** r63 (FR-013). `read` throws where the owner is not there; `save` can be sent again. */
   drafts: DraftsApi;
+  lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -239,6 +240,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       read: async (gateId, by) => { const r = await request({ op: "gate.draft", gateId, by }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as Draft | null; },
       save: async (gateId, by, item) => answered(await request({ op: "gate.draft", gateId, by, item }), (why) => refused("store-error", { detail: why })) as { status: "saved"; draft: Draft } | Refusal,
     },
+    lookAgain: async (gateId, key, by) => answered(await request({ op: "gate.look-again", gateId, key, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ role: string }>,
     raiseLimit: async (key, feature, toUsd, by) => answered(await request({ op: "feature.limit", key, feature, toUsd, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<SpendState>,
     steer: async (unit, text, by) => answered(await request({ op: "unit.steer", unit, text, by }), (why) => refused("store-error", { detail: why })) as SteerOutcome,
     decideRisky: async (unit, callId, tool, decision, decidedBy) => answered(await request({ op: "unit.decide-risky", unit, callId, tool, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as DecideRiskyOutcome,

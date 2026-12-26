@@ -18,7 +18,7 @@ export const FACTORY_LOG_MAP: Readonly<Record<string, LogRecordType | null>> = {
   "unit.queued": null, "unit.started": null, "unit.settled": null, "unit.failed": null, "unit.aborted": null,
   "lane.acquired": null, "lane.swapped": null, "lane.released": null,
   "command.accepted": null, "command.refused": null,
-  "feature.begun": null, "feature.not-begun": null, "step.not-made": null, "step.told": null, "document.checked": null, "gate.answered": null, "comments.replied": null, "judge.answered": null, "objections.answered": null, "objection.accepted": null, "document.committed": null, "spend.stopped": null, "spend.raised": null, // r63: how a feature of KILN's own works, which the first program did not know
+  "feature.begun": null, "feature.not-begun": null, "step.not-made": null, "step.told": null, "document.checked": null, "gate.answered": null, "comments.replied": null, "judge.answered": null, "judge.asked-again": null, "judge.not-seen": null, "objections.answered": null, "objection.accepted": null, "document.committed": null, "spend.stopped": null, "spend.raised": null, // r63: how a feature of KILN's own works, which the first program did not know
   "feature.archived": null, "transcript.aged-out": null,
   "charter.approved": null, "charter.amended": null, "design-system.approved": null, "design-system.amended": null,
   "server.started": null, "server.recovered": null, "store.migrated": null,

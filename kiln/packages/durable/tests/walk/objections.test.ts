@@ -94,3 +94,23 @@ test("a crash after the judge spoke loses nothing and counts nothing twice", asy
     const f2 = await openPlayed(dir, { writes, turn: two }); try { await f2.ready; assert.equal((await f2.walks.next("retry", C)).openGate?.gateId, A1); assert.equal(turnsIn(dir).filter((t) => t.role === "architecture-critic").length, 2); assert.deepEqual((await objects(dir)).map((o) => [o.n, o.state]), [[1, "settled"], [2, "open"]]); } finally { await f2.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+const mine = (x: X, text: string | null, part = "design/parts"): Promise<any> => x.f.drafts.save(A1, ME, { kind: "words", file: "design.md", part, text });
+const until = async (ok: () => Promise<boolean>): Promise<void> => { for (let n = 0; n < 200; n++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 25)); } assert.fail("it did not happen in time"); };
+const looked = async (x: X): Promise<void> => until(async () => !(await x.doc<ObjectionsDocData>("kiln.objections", "retry"))?.looking);
+test("a person's own words are approved without another reading, and the record keeps which parts no judge has read", () => atArchitecture(async (x) => {
+  assert.equal((await mine(x, "Two, and a worker.")).status, "saved"); const d = await x.f.drafts.read(A1, ME); assert.equal((await x.move(A1, { answers: d!.digest! })).status, "committed");
+  assert.deepEqual((await x.doc<ObjectionsDocData>("kiln.objections", "retry"))!.unseen, { [A1]: [{ file: "design.md", part: "design/parts", title: "Parts" }] }); assert.deepEqual(await x.events("judge.not-seen"), [{ gate: "2-architecture", round: 1, parts: 1 }]);
+  const g = (await x.f.walks.next("retry", A1)).openGate; if (g) assert.deepEqual(((await x.f.brief(g.gateId))!.evidence as any).objections.unseen, [{ gate: "2-architecture", parts: [{ file: "design.md", part: "design/parts", title: "Parts" }] }]);
+}, () => ({}), (role, n) => (role === "spec-writer" ? { "spec.md": "# Feature Specification: Retry\n\n## User Scenarios & Testing\n\n### User Story 1 - Pay (Priority: P1)\n\nA person pays.\n\n## Requirements\n\n### Functional Requirements\n\n- **FR-001**: It MUST try again.\n\n## Success Criteria\n\n- **SC-001**: It works.\n" } : writes(role, n))));
+test("asked to look again, the judge reads the person's changes beside its objections, and its new judgment counts at the open gate", () => atArchitecture(async (x) => {
+  await mine(x, "Two, and a worker."); const old = (await x.f.brief(A1))!; assert.equal((await x.f.lookAgain(A1, "l1", ME)).status, "applied"); assert.equal((await x.f.lookAgain(A1, "l1", ME)).status, "repeat"); await looked(x);
+  const b = x.briefs("architecture-critic"); assert.equal(b.length, 3); assert.match(b[2]!, /Changed by the person since you read it[\s\S]*design\.md, Parts now says:\nTwo, and a worker\.[\s\S]*Your earlier objections[\s\S]*O2\./); assert.ok((await x.list()).every((o) => o.state === "settled"));
+  assert.equal((await x.f.gates.submit(A1, "old", { kind: "approve", decidedBy: ME, briefRef: old.briefRef, stateVersion: old.stateVersion, answers: (await x.f.drafts.read(A1, ME))!.digest!, accepts: [{ n: 2, reason: "x" }] })).status, "refused", "what was read has changed"); assert.equal((await x.move(A1, { answers: (await x.f.drafts.read(A1, ME))!.digest! })).status, "committed");
+  assert.equal((await x.doc<ObjectionsDocData>("kiln.objections", "retry"))!.unseen, undefined, "the judge has read these words"); assert.deepEqual(await x.events("judge.asked-again"), [{ gate: "2-architecture", round: 1, role: "architecture-critic" }]);
+}, (role, n) => (role === "architecture-critic" && n === 3 ? { verdict: "approve" } : two(role, n))));
+test("looking again has its limits: a person, an open gate with a judged document, and three times", () => atArchitecture(async (x) => {
+  const no = async (gate: string, say: RegExp, by = ME): Promise<void> => { const r = await x.f.lookAgain(gate, `k${Math.random()}`, by) as any; assert.equal(r.status, "refused", JSON.stringify(r)); assert.match(r.detail ?? r.reason, say); };
+  await no(A1, /only a person/, "script:x"); await no("gate:retry:9-pr:1", /unknown-gate/); await no(C, /no judge reads/);
+  for (let n = 0; n < 3; n++) { assert.equal((await x.f.lookAgain(A1, `l${n}`, ME)).status, "applied"); await looked(x); } await no(A1, /3 times/); await x.move(A1, {}); await until(async () => { const r = await x.f.lookAgain(A1, `z${Math.random()}`, ME) as any; return r.status === "refused" && /decided/.test(r.detail); });
+}, () => ({})));

@@ -14,6 +14,8 @@ export const featureEntries: CatalogEntry[] = [
   entry("comments.replied", obj({ feature: nonEmpty, gate: nonEmpty, asked: int, changed: int, kept: int, silent: int, wordsChanged: int })),
   entry("judge.answered", obj({ feature: nonEmpty, gate: nonEmpty, round: int, role: nonEmpty, verdict: oneOfStr("approve", "objection", "none"), raised: int, settled: int, stays: int, again: { type: "boolean" } })),
   entry("objections.answered", obj({ feature: nonEmpty, gate: nonEmpty, asked: int, changed: int, disagrees: int, silent: int })),
+  entry("judge.asked-again", obj({ feature: nonEmpty, gate: nonEmpty, round: int, role: nonEmpty })),
+  entry("judge.not-seen", obj({ feature: nonEmpty, gate: nonEmpty, round: int, parts: int })),
   entry("objection.accepted", obj({ feature: nonEmpty, gate: nonEmpty, round: int, objections: arrayOf(int) })),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),

@@ -3,6 +3,7 @@ import { sha256Hex } from "../canonical.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { stepsAt } from "#contracts/flow/work.ts";
+import type { Seen, Unseen } from "./seen.ts";
 import type { FindingBasis, FindingPlace, GateId, UnitResult } from "../types.ts";
 
 export interface Objection {
@@ -15,7 +16,19 @@ export interface Objection {
   /** A person approved over it, and said why. */
   accepted?: { by: string; reason: string; gateId: GateId; at: number };
 }
-export interface ObjectionsDocData { feature?: string; list?: Objection[] }
+export interface ObjectionsDocData {
+  feature?: string; list?: Objection[];
+  /** By gate: what the judge has read. */
+  seen?: Record<string, Seen>;
+  /** A person asked the judge to look again, and it has not answered yet. */
+  looking?: { gateId: GateId; by: string; at: number };
+  /** The last such look came to nothing. */
+  failed?: { gateId: GateId; at: number; reason: string };
+  /** By gate and round: how often it was asked. */
+  asked?: Record<GateId, number>;
+  /** By approved gate: the parts that no judge had read as they were approved. */
+  unseen?: Record<GateId, Unseen[]>;
+}
 
 const LONGEST = 4000, WHY = 1500;
 export const openAt = (list: readonly Objection[] | undefined, gate: string): Objection[] => (list ?? []).filter((o) => o.gate === gate && o.state === "open");

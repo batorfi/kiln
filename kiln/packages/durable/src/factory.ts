@@ -34,6 +34,7 @@ import { baselineRefreshKind } from "./tasks/baseline-task.ts";
 import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
 import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
+import { askAgain, lookAgainKind } from "./walk/look-again.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -253,6 +254,8 @@ export interface Factory {
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   /** r63 (FR-013): what a person writes beside a document, until their move. `read` gives null where a gate has no document. */
   drafts: DraftsApi;
+  /** r63 (FR-024): the judge of an open gate looks again, also at what this person has written there and not sent yet. */
+  lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
@@ -396,6 +399,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     spend: (feature) => spendOf(services, feature),
     raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
     drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
+    lookAgain: (g, key, by) => askAgain(services, g, key, by),
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -482,6 +486,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
         raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
         drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
+        lookAgain: (g, key, by) => askAgain(services, g, key, by),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -536,7 +541,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**

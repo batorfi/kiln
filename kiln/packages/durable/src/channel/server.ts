@@ -54,6 +54,7 @@ export interface ChannelHandlers {
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1: a short message to a running work step. */
   drafts: DraftsApi;
+  lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -142,6 +143,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "delegation.arm": return send({ id: req.id, ok: true, result: await handlers.armDelegation(req.feature, req.specGateId, req.key, req.by, req.mergeIncluded) });
           case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
           case "gate.hand-over": return send({ id: req.id, ok: true, result: await handlers.handOver(req.gateId, req.key, req.from, req.to) });
+          case "gate.look-again": return send({ id: req.id, ok: true, result: await handlers.lookAgain(req.gateId, req.key, req.by) });
           case "gate.draft": return send({ id: req.id, ok: true, result: req.item === undefined ? await handlers.drafts.read(req.gateId, req.by) : await handlers.drafts.save(req.gateId, req.by, req.item) });
           case "feature.limit": return send({ id: req.id, ok: true, result: await handlers.raiseLimit(req.key, req.feature, req.toUsd, req.by) });
           case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });

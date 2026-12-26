@@ -29,6 +29,8 @@ export interface ToldBy {
   objections?: ToldObjections;
   /** This step is there only to answer the judge. */
   answering?: boolean;
+  /** What a person changed since the judge read it. It need not stand in the file yet. */
+  changed?: string;
   /** What a person approved although a judge objected, with the reason. */
   over?: ToldObjections;
   judged?: { verdict: string; note?: string; findings?: JudgeFinding[] | null };
@@ -63,6 +65,7 @@ export function tell(t: ToldBy): Told {
   if (t.sent?.words) { out.push("# Words of the person", "The person wrote these themselves, and KILN has put them into the document. Leave them letter by letter as they are, also in later rounds. If you see a problem in them, say so in your last message.", between("words", t.sent.words)); given.push({ kind: "note", name: "words", digest: sha256Hex(t.sent.words) }); }
   if (t.sent?.comments) { out.push("# Comments of the person", ["Each is about one part of the document. Deal with every one, and change nothing that none of them asks for.", "In your last message answer each on a line of its own, in exactly one of these two forms:", "  `C1: changed — what you changed`", "  `C1: kept — why you changed nothing`", `KILN shows your answer beside the comment, and names every comment without one. To answer: ${t.sent.numbers.map((n) => `C${n}`).join(", ")}.`].join("\n"), between("comments", t.sent.comments)); given.push({ kind: "note", name: "comments", digest: sha256Hex(t.sent.comments) }); }
   if (t.over) { out.push("# Decided by the person", "A judge objected to these, and the person approved all the same and said why. Keep to it, and do not raise them again.", between("decided", t.over.text)); given.push({ kind: "findings", name: "decided", digest: t.over.digest }); }
+  if (t.changed) { out.push("# Changed by the person since you read it", "This counts, also where the file still says something else. Look at it, and at whatever depends on it.", between("changed", t.changed)); given.push({ kind: "note", name: "changed", digest: sha256Hex(t.changed) }); }
   if (t.objections && t.step?.place === "judge") {
     out.push("# Your earlier objections", ["You raised these before. Look at each one in the document as it is now, with what the author says to it. Accept a good reason, also when you would have chosen differently.", `In submit-verdict give in \`earlier\` one entry for each of these numbers: ${t.objections.numbers.join(", ")}. \`settled\` when it needs nothing more, \`stays\` when it does, and why in one sentence. In \`findings\` give only what is new. The verdict is "objection" as long as one of them stays.`].join("\n"), between("objections", t.objections.text)); given.push({ kind: "findings", name: "objections", digest: t.objections.digest });
   } else if (t.objections) {

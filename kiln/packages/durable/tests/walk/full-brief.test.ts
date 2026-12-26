@@ -182,6 +182,7 @@ test("Merge gate (9-pr): the end-to-end story — work spans the WHOLE feature, 
       return {};
     });
 
+    await new Promise((r) => setTimeout(r, 5)); // "earlier" is told by the clock, in milliseconds
     const concept = await f.gates.open("k2", spec("gate:fb:1-concept:1", "1-concept"));
     assert.equal(concept.status, "opened");
     const conceptBrief = (await f.brief("gate:fb:1-concept:1"))!;
