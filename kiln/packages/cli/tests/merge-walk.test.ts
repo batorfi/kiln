@@ -39,6 +39,14 @@ for (const [point, words] of [["feature.pushed", "after the push"], ["feature.re
     try { const v = await until(f, "what was asked", (y) => (point === "feature.merged" ? y.stage === "merged" : y.stage === "stands" && !!y.seen)); assert.equal(v.number, 214); assert.equal(x.gh.state().prs.length, 1); assert.equal(x.gh.calls("pr create").length, 1); assert.ok(x.gh.calls("pr merge").length <= 1); assert.equal(git(x.remote, "rev-parse", "retry-a-payment"), v.commit); if (point === "feature.merged") assert.equal(git(x.remote, "rev-parse", "main"), v.commit); } finally { await f.close(); }
   });
 });
+test("KILN stops right after main was brought into the branch: it is brought once, the commands run on it, and the gate opens", { skip, timeout: 60_000 }, async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined, again: Factory | undefined, stopped: Promise<void> | null = null;
+  try {
+    b = await toMerge(dir, { to: "8-docs", hook: (p) => { if (p === "feature.main-brought" && b && !stopped) stopped = b.f.close(); } }); const { repo, copy } = b; put(repo, { "src/theirs.mjs": "export const theirs = 1;\n" }); git(repo, "add", "."); git(repo, "commit", "-qm", "Theirs"); git(repo, "push", "-q", "origin", "main"); const main = git(repo, "rev-parse", "main");
+    void b.approve().catch(() => {}); for (let i = 0; i < 400 && !stopped; i++) await new Promise((r) => setTimeout(r, 25)); assert.ok(stopped, "KILN was stopped there"); await stopped; again = (await b.again()).f; const v = await until(again, "the gate", (x) => x.stage === "gate" && !!x.gate && !x.gate.running);
+    assert.deepEqual([v.gate!.conflicts, v.gate!.failed], [[], []]); assert.equal(git(copy, "merge-base", "HEAD", main), main, "main is in the branch"); assert.equal(git(copy, "rev-list", "--merges", "--count", "HEAD"), "1", "and once"); assert.equal(git(copy, "status", "--porcelain"), "?? specs/001-retry-a-payment/pr.md", "only the text that waits at the gate, committed when it is approved"); assert.equal(git(copy, "log", "--format=%s", "HEAD").split("\n").filter((s) => /^Try again after a wait/.test(s)).length, 1, git(copy, "log", "--format=%s", "HEAD"));
+  } finally { await again?.close(); await b?.f.close().catch(() => {}); process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); }
+});
 test("work that was handed over, Merge included, still waits for a person before anything is pushed", { skip, timeout: 60_000 }, async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined;
   try {
