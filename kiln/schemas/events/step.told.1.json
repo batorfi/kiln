@@ -1,0 +1,75 @@
+{
+ "$id": "kiln:event:step.told/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "given": {
+   "items": {
+    "additionalProperties": false,
+    "properties": {
+     "digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "feature",
+       "document",
+       "note",
+       "findings",
+       "command"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "digest"
+    ],
+    "type": "object"
+   },
+   "type": "array"
+  },
+  "hooksLeftOut": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "hooksUnread": {
+   "type": "boolean"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "feature",
+  "gate",
+  "role",
+  "given"
+ ],
+ "title": "step.told (version 1)",
+ "type": "object"
+}

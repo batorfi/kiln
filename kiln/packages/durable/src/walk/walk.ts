@@ -20,19 +20,23 @@ import type { Services } from "../services.ts";
 import { stepOf, takeFeedQuestions } from "./feed-question.ts";
 import { backgroundFor, pinFor, type ConceptPinDocData } from "../concept/pin.ts";
 import type { NextState, RunningTask, Runtime } from "../store.ts";
-import type { Admit, JSON, RoadmapRowDocData, TaskId, UnitResult, WorktreeHead } from "../types.ts";
+import type { Admit, FeatureCopy, FeatureWorkDocData, JSON, RoadmapRowDocData, TaskId, UnitResult, WorktreeHead } from "../types.ts";
 import { admissionBrief, gateBrief } from "./brief.ts";
 import { proposeFlow } from "./flow-proposal.ts";
 import { isJudge } from "#contracts/roles.ts";
 import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
-import { applyFeatureReject, applyMove, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
+import { reopen } from "../tasks/roadmap.ts";
+import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
+import { tell, type Told } from "./told.ts";
+import { applyFeatureReject, applyMove, ownStep, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
 import type { Tx } from "../store.ts";
 
 export type WalkCheckpoint =
   | { phase: "admit"; round: number; instruction?: string }
   | { phase: "admission"; round: number; gateId: string }
   | { phase: "pin"; admission: { gateId: string; key: string; decidedBy: string; admit: Admit } }
+  | { phase: "begin"; w: WalkState; todo: string[] }
   | { phase: "work"; w: WalkState; todo: string[]; unitId?: TaskId }
   | { phase: "verify"; w: WalkState }
   | { phase: "open"; w: WalkState }
@@ -162,7 +166,7 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
   // file again after this point.
   const pinned: PinnedState = { applicability: applic, skipped, required, cap: capChecked(c), overrideTriage: adm.admit.overrideTriage === true, flow };
   const first = nextAfterGate0(flow, pinned);
-  const w = { ...startState(flow, pinned, first), fix: { used: 0, ix: 0, verdicts: [] as ("pass" | "fail")[], personRejected: false } };
+  const w = { ...startState(flow, pinned, first), fix: { used: 0, ix: 0, verdicts: [] as ("pass" | "fail")[], personRejected: false }, ...(walk.work ? { own: true as const } : {}) };
 
   // r60 T005 (FR-001): the concept set as it was when the person decided. Read before the commit: a version approved since is left out by its time.
   const decidedAt = (await s.store.snapshot<MoveDocData>("kiln.move", adm.gateId))?.record?.decidedAt ?? s.now();
@@ -189,7 +193,7 @@ export async function pin(s: Services, task: Task<Extract<WalkCheckpoint, { phas
     }
     for (const k of skip) await appendEvent(tx, { type: "gate.skipped", subject: feature, at: s.now(), actor: factoryActor, cause: `walk:${feature}:pin`, data: { gate: k, ...pairOf("reasoning", { kind: "triage", feature }, walk.triage!.reasoning) } });
     await s.hooks.at("walk.pin-after-write");
-    return { status: "running", checkpoint: { phase: "work", w, todo: queueFor(flow, w) } };
+    return { status: "running", checkpoint: { phase: walk.work ? "begin" : "work", w, todo: queueFor(flow, w) } };
   });
   await s.hooks.at("walk.pin-committed");
   s.watch.notify(feature);
@@ -229,6 +233,51 @@ async function consumePending(s: Services, feature: string, w: WalkState, walk: 
   return true;
 }
 
+// ── begin (r63): the copy of the project and its branch, once ────────────────────────────────────────────────────────────────────────────────
+/** An owner without the port cannot work on such a feature. It does nothing, and the next owner goes on from here. */
+async function withoutPort(run: Run): Promise<void> { if (!run.signal.aborted) await new Promise<void>((r) => run.signal.addEventListener("abort", () => r(), { once: true })); }
+export async function begin(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "begin" }>>, run: Run): Promise<void> {
+  const { feature, walk } = task.input, own = walk.work!, { w, todo } = task.checkpoint;
+  if (!s.work) return withoutPort(run);
+  let copy: FeatureCopy;
+  try { copy = await s.work.begin(feature, own.title); } catch (e) {
+    if (run.signal.aborted) return;
+    const why = (e as Error).message.slice(0, 300);
+    await run.commit(async (tx) => {
+      await appendEvent(tx, { type: "feature.not-begun", subject: feature, at: s.now(), actor: factoryActor, cause: own.admission.key, data: { feature, reason: why } });
+      Object.assign(await walkDoc(tx, feature), { status: "failed", openGateId: null });
+      await reopen(tx, own.factory);
+      return { status: "terminal", outcome: { status: "failed", message: `the feature could not begin: ${why}` } };
+    });
+    s.watch.notify(feature);
+    return;
+  }
+  await s.hooks.at("feature.copy-made");
+  if (run.signal.aborted) return;
+  await run.commit(async (tx) => {
+    (await walkDoc(tx, feature)).beganAt = copy.base;
+    Object.assign(await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}), plain({ feature, name: own.title, ...copy, roles: own.roles, ...(own.limitUsd !== undefined ? { limitUsd: own.limitUsd } : {}), begunAt: s.now(), begunBy: own.admission.decidedBy }));
+    await appendEvent(tx, { type: "feature.begun", subject: feature, at: s.now(), actor: own.admission.decidedBy, cause: own.admission.key, data: { feature, gate: own.admission.gateId, base: copy.base, ...(own.limitUsd !== undefined ? { limitUsd: own.limitUsd } : {}) } });
+    return { status: "running", checkpoint: { phase: "work", w, todo } };
+  });
+  await s.hooks.at("feature.begun");
+  s.watch.notify(feature);
+}
+
+/** What the next step of such a feature runs with, and what it is told. Everything is read before the commit that makes the step. */
+async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
+  const doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature), copy = doc as FeatureCopy, step = ownStep(flow, w.cursor, name), role = step?.role ?? BUILDER, bound = doc?.roles?.[role];
+  if (!doc?.place) throw new Error("the record does not say where the copy of this feature is");
+  if (!bound) throw new Error(`no model is set for the role ${role}`);
+  const gates = flow.gates.slice(0, flow.gates.findIndex((g) => g.key === w.cursor)).filter((g) => w.approved[g.key]), folder = copy.documents;
+  const approved = gates.flatMap((g) => (stepsAt(flow, g.key) ?? []).flatMap((x) => x.documents.map((d) => ({ path: `${folder}/${d}`, gate: g.name, round: w.approved[g.key]!.round }))));
+  const here = (stepsAt(flow, w.cursor) ?? []).flatMap((x) => x.documents.map((d) => `${folder}/${d}`)), g = flow.gates.find((x) => x.key === w.cursor)!;
+  const row = (await s.store.snapshot<RoadmapRowDocData>("kiln.roadmap-row", feature)) ?? {}, words = [walk.work!.title, ...(row.short && row.short !== walk.work!.title ? [row.short] : []), ...(w.instruction?.note ? [w.instruction.note] : [])].join("\n\n");
+  const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(w.instruction ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.lastVerdict && w.rounds[w.cursor] && step?.place !== "judge" && (step === null || w.lastVerdict.gate === w.cursor) ? { judged: w.lastVerdict } : {}) });
+  return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
+}
+
 // ── work: the scripted units of the cursor gate's next round, one at a time ──────────────────────────────────────────────────────────────────
 export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, run: Run): Promise<void> {
   const { todo, unitId } = task.checkpoint;
@@ -245,6 +294,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
         }
         const wd = await walkDoc(tx, task.input.feature);
         Object.assign(wd, { status: "failed", openGateId: null });
+        if (task.input.walk.work) await reopen(tx, task.input.walk.work.factory);
         return { status: "terminal", outcome: { status: "failed", message: `the unit ${unitId} of gate ${w.cursor} ended ${o.status}${why ? `: ${why}` : ""}` } };
       });
       s.watch.notify(task.input.feature);
@@ -254,13 +304,14 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // the ONE place this fact exists (the committed event carries no result data at all). Overwrites whatever
     // was there before; absent for every non-judge or scripted unit, exactly as before this row.
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
-    const named = (o.result as UnitResult | undefined)?.findings, judged = task.input.walk.script?.real?.workspace;
+    const named = (o.result as UnitResult | undefined)?.findings, judged = task.input.walk.work ? (await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", task.input.feature))?.place : task.input.walk.script?.real?.workspace;
     const findings = named?.some((f) => f.places) && judged && s.review?.placed ? await s.review.placed(judged, named) : named; // r44: looked up now, in the code that was judged
-    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }) } };
+    if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }), ...(w.own ? { gate: w.cursor } : {}) } };
   }
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
   if (await consumePending(s, task.input.feature, w, task.input.walk, run)) return;
+  if (task.input.walk.work && !s.work && todo.length > 0) return withoutPort(run);
   if (todo.length === 0) {
     // Verification runs its bounded automatic fix rounds before the gate opens for a person
     const next = flow.gates.find((g) => g.key === w.cursor)?.mitigationCap ? "verify" : "open";
@@ -273,28 +324,42 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   // r16 T038: `role` here is the unit-role NAME (unitRoles()'s "author"/"check"/"judge", or a fix-round's "workers"/"judge") —
   // not the real conversation's role resolved by #workers/config-roster.ts. `script.real` maps the former to the latter; absent, every
   // unit is created exactly as before this field existed (byte-identical scripted stand-in).
-  const real = task.input.walk.script?.real;
-  const realBinding = real?.roles[role];
+  let own: Awaited<ReturnType<typeof ownStepFor>> | undefined;
+  if (task.input.walk.work) try { own = await ownStepFor(s, task.input.feature, task.input.walk, w, flow, role); } catch (e) {
+    if (run.signal.aborted) return;
+    const why = (e as Error).message.slice(0, 300);
+    await run.commit(async (tx) => {
+      await appendEvent(tx, { type: "step.not-made", subject: task.input.feature, at: s.now(), actor: factoryActor, cause: `task:${task.id}`, data: { feature: task.input.feature, gate: w.cursor, reason: why } });
+      Object.assign(await walkDoc(tx, task.input.feature), { status: "failed", openGateId: null });
+      await reopen(tx, task.input.walk.work!.factory);
+      return { status: "terminal", outcome: { status: "failed", message: `a step at ${w.cursor} could not be made: ${why}` } };
+    });
+    s.watch.notify(task.input.feature);
+    return;
+  }
+  const real = own ?? task.input.walk.script?.real;
+  const realBinding = own ?? task.input.walk.script?.real?.roles[role];
   // r60 T007 (FR-001, FR-010): read when the step is made, so a version adopted later reaches the steps after it and never one that runs
   const background = realBinding ? await backgroundFor((name, key) => s.store.snapshot(name, key), task.input.feature, w.cursor) : undefined;
   const review = realBinding && s.review && isJudge(realBinding.role, flow.roster) ? await s.review.materialFor(task.input.feature, real!.workspace, (await s.store.snapshot<WalkDoc>("kiln.walk", task.input.feature))?.beganAt ?? null) : undefined;
   await run.commit(async (tx) => {
-    const label = `${role}:${w.cursor}:${round}`;
+    const label = `${role.replace(/\.\d+$/, "")}:${w.cursor}:${round}`;
     // r31 (BROWN-3, research.md R1): read once, at unit-creation time — the roadmap row sharing this
     // feature's own id (the established convention: a feature's name is the roadmap row it was admitted
     // from) — and threaded in as plain data (`UnitSpec.territory`), never a live lookup inside `unit.ts`'s
     // own hot path.
-    const territory = realBinding ? (await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", task.input.feature, {})).territory : undefined;
-    const step = realBinding ? stepOf(w.cursor, role) : undefined, waiting = step ? await takeFeedQuestions(tx, step, task.input.feature) : undefined; // r54: a scripted step reads nothing, so it uses up no question
+    const territory = realBinding ? (await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", task.input.feature, {})).territory : undefined, bounds = own && own.writes.length > 0 ? own.writes : territory; // r63: whoever writes documents writes only those
+    const step = realBinding ? stepOf(w.cursor, role.replace(/\.\d+$/, "")) : undefined, waiting = step ? await takeFeedQuestions(tx, step, task.input.feature) : undefined; // r54: a scripted step reads nothing, so it uses up no question
     const id = await tx.createTask(
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}), ...(waiting && waiting.asked.length > 0 ? { asked: waiting.asked } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(review ? { review } : {}), ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(territory !== undefined ? { territory } : {}), ...(background ? { background } : {}) } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(review ? { review } : {}), ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(bounds !== undefined ? { territory: bounds } : {}), ...(own ? { told: own.told.text } : {}), ...(background ? { background } : {}) } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );
     await appendUnitEvent(tx, s, "unit.queued", { unit: id, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `run:${task.input.feature}` });
+    if (own) await appendEvent(tx, { type: "step.told", subject: task.input.feature, at: s.now(), actor: factoryActor, cause: `task:${id}`, data: { unit: Number(id), feature: task.input.feature, gate: w.cursor, role: own.role, given: own.told.given, ...(own.hooks?.length ? { hooksLeftOut: own.hooks } : {}), ...(own.hooks === null ? { hooksUnread: true } : {}) } as unknown as JSON });
     await waiting?.read(id, s.now(), `task:${task.id}`);
     return { status: "waiting", checkpoint: { phase: "work", w, todo: rest, unitId: id }, on: [id] };
   });
@@ -412,6 +477,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     }
     if (out.end) {
       wd.status = out.end.status;
+      if (walk.work) await reopen(tx, walk.work.factory);
       // r31 (BROWN-5, research.md R3): the Merge gate's own approve, in the SAME commit as the walk's own
       // end — the SAME "a task created alongside the decision that needs it" pattern as `kiln.archive` below.
       if (gate === "9-pr" && rec?.move.kind === "approve") {

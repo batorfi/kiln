@@ -11,6 +11,7 @@ import { featureOfGateId, flowOfGate } from "./flow.ts";
 import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
 import { inTime } from "./known.ts";
+import { rowStates, whyNotReady } from "../roadmap/ready.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -26,7 +27,9 @@ const identity = (m: Move): unknown => {
 const sameMove = (a: Move, b: Move): boolean => canonicalJson(identity(a)) === canonicalJson(identity(b));
 
 const FIX_ROUNDS = [0, 1, 2, 3];
-const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds", "factorySettings"];
+const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds", "factorySettings", "row", "limitUsd"];
+/** r63: the factory's own Roadmap gate, and not the one in front of a feature that a command began. */
+const isRoadmapGate = (g: GateDocData): boolean => (g.gateKey as string) === "gate0" && /^roadmap-gate:/.test(g.openKey ?? "");
 const FACTORY_SETTINGS_KEYS = ["profile", "egress", "budget", "tierOverrides"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -56,6 +59,8 @@ function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined, 
       const bad = (a.require as string[]).find((k) => !conditional.includes(k));
       if (bad !== undefined) return `"${bad}" is not a gate a person can require (only the conditional gates: ${conditional.join(", ")})`;
     }
+    if (a.row !== undefined && (typeof a.row !== "string" || a.row === "" || !isRoadmapGate(g))) return "row names the feature that begins, at the factory's own Roadmap gate";
+    if (a.limitUsd !== undefined && (typeof a.limitUsd !== "number" || !Number.isFinite(a.limitUsd) || a.limitUsd < 0 || a.limitUsd > 10_000 || !isRoadmapGate(g))) return "limitUsd is an amount in dollars from 0 to 10000, at the factory's own Roadmap gate";
     if (a.factorySettings !== undefined) {
       if (!isObj(a.factorySettings)) return "factorySettings is an object";
       const extraFs = Object.keys(a.factorySettings).filter((k) => !FACTORY_SETTINGS_KEYS.includes(k));
@@ -118,6 +123,11 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // r29 (GREEN-5, research.md R9): a flow that asks for it is not approved at Verification until a clean clone passes.
     const cleanClone = await cleanCloneRefusal(s, g, gateId, move.kind);
     if (cleanClone) return refused("invalid-move", { detail: cleanClone });
+    // r63 (FR-001, FR-002): the person says which feature begins, so that it is the one they read; and nothing begins that could not go on
+    if (s.work && move.kind === "approve" && !ended?.record && isRoadmapGate(g)) {
+      const row = move.admit?.row, not = row === undefined ? "say which feature begins (admit.row)" : whyNotReady(await rowStates(s), row) ?? ((await s.work.start()).missing.join("; ") || null);
+      if (not) return refused("invalid-move", { detail: `cannot-begin: ${not}` });
+    }
     const concepts = await conceptRefusal(s, g, move.kind);
     if (concepts) return refused("invalid-move", { detail: concepts });
     // r35 (FR-020): a branch with code from a spike is not merged. Not asked again for a gate that was settled: a repeat gets the answer it had.

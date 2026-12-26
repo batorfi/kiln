@@ -5,11 +5,23 @@ import { validateFlow } from "#contracts/flow/validate.ts";
 import type { AdmissionFacts, BuiltFacts } from "#contracts/flow/types.ts";
 import { BUILTIN_ORDER } from "#contracts/flow/validate.ts";
 import type { GateKey } from "#contracts/moves.ts";
+import type { Admit } from "../types.ts";
 
 /** A custom flow's own file stem (`kiln.config/flows/<name>.yaml`) — letters, digits, hyphens, non-empty. */
 export const CUSTOM_FLOW_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
+/** r63 (R1, R22): a feature that KILN builds. Made by the approval of the factory's own Roadmap gate, never from outside. A walk without it goes on as it always did. */
+export interface OwnWork {
+  /** The factory whose Roadmap gate began it, and opens again when it ends. */
+  factory: string;
+  title: string;
+  limitUsd?: number;
+  roles: Record<string, { model: string; roleVersion?: number }>;
+  /** The decision. The gate in front of the feature is this one, so the walk opens none of its own. */
+  admission: { gateId: string; key: string; decidedBy: string; admit: Admit };
+}
 export interface WalkInput {
+  work?: OwnWork;
   /** `"v2"` (FR-052: v1 is never walked), or (r26) a custom flow's own file stem under `kiln.config/flows/`
    * — resolved fresh against `Services.configDir` by `walk.ts`'s own `resolveFlow`, never cached on this
    * input. A name this check cannot resolve against the loaded tree is caught lazily, at that walk's first

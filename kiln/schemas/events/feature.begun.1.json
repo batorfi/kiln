@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:feature.begun/1",
+ "additionalProperties": false,
+ "properties": {
+  "base": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "limitUsd": {
+   "minimum": 0,
+   "type": "number"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "base"
+ ],
+ "title": "feature.begun (version 1)",
+ "type": "object"
+}

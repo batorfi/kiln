@@ -39,7 +39,7 @@ export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResul
   return defineKilnTask<RowInput, RowCheckpoint, RowResult>({
     name: "kiln.row",
     version: 1,
-    initial: (input) => ("walk" in input && input.walk ? { phase: "admit", round: 1 } : { phase: "run", index: 0, unitIds: [] }),
+    initial: (input) => ("walk" in input && input.walk ? (input.walk.work ? { phase: "pin", admission: input.walk.work.admission } : { phase: "admit", round: 1 }) : { phase: "run", index: 0, unitIds: [] }),
     phases: {
       run: async (task, run) => {
         const { index, unitIds } = task.checkpoint;
@@ -67,6 +67,7 @@ export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResul
       admit: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.admit(s, task as never, run); },
       admission: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.admission(s, task as never, run); },
       pin: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.pin(s, task as never, run); },
+      begin: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.begin(s, task as never, run); },
       work: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.work(s, task as never, run); },
       verify: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.verify(s, task as never, run); },
       open: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.open(s, task as never, run); },

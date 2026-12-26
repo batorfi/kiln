@@ -72,7 +72,29 @@ export interface Admit {
    * (move.ts's own `applyFactorySettings`), never after. Each field's own shape is `record`'s to validate
    * (`durable` only carries it through); `unknown` here, same discipline `require`'s own `GateKey[]` aside. */
   factorySettings?: { profile?: unknown; egress?: unknown; budget?: unknown; tierOverrides?: unknown };
+  /** r63 (FR-001): only at the factory's own Roadmap gate, and needed there: the row that begins now, as the person read it. */
+  row?: string;
+  /** r63 (FR-050): the most that this feature may spend on models elsewhere, in dollars. */
+  limitUsd?: number;
 }
+/** r63 (FR-001 to FR-005): what beginning a feature and working on it needs from outside this layer. Absent: approving the factory's own Roadmap gate ends that gate and nothing else, as before. */
+export interface FeatureWorkApi {
+  /** Which model each role has now, and what is missing before a feature could begin, in words. It changes nothing. */
+  start(): Promise<FeatureStart>;
+  /** The copy of the project with its branch. Asked again after a crash, it gives the same one. */
+  begin(feature: string, title: string): Promise<FeatureCopy>;
+  /** Which of these documents are in the copy, and the command of Spec Kit with its scripts already run. */
+  prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
+}
+export interface FeatureBinding { model: string; roleVersion?: number }
+export interface FeatureStart { roles: Record<string, FeatureBinding>; missing: string[] }
+export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
+export interface FeatureMaterial {
+  documents: { path: string; digest: string }[];
+  command?: { text: string; source: string; digest: string; /** What the command may write, as patterns. */ writes: string[]; /** Hooks of the project that were not run. Null: their file cannot be read. */ hooks: string[] | null };
+}
+/** `kiln.feature-work`, by feature (r63): what a feature that KILN builds stands on. */
+export interface FeatureWorkDocData extends Partial<FeatureCopy> { feature?: string; name?: string; roles?: Record<string, FeatureBinding>; limitUsd?: number; begunAt?: number; begunBy?: string }
 export interface Move {
   kind: MoveKind;
   /** Never empty or blank: a move with no decider is refused (constitution V). */

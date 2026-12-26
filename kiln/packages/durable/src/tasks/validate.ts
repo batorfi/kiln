@@ -31,6 +31,8 @@ export interface UnitSpec {
   asked?: Asked[];
   /** The feature this step belongs to: its cost is counted there. */
   feature?: string;
+  /** r63 (FR-003): what KILN tells this step, word for word. The record has the list of it, with digests. */
+  told?: string;
   /** r45 (FR-010): what a judge may read, as it was when the step was made. */
   review?: ReviewMaterial;
   /** r17 T051 (research R13/R20): the resolved `agents/<role>.md` version this unit's role binding was
