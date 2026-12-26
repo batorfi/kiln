@@ -108,6 +108,8 @@ export interface FeatureWorkApi {
   /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
   loose?(copy: FeatureCopy): Promise<string[]>;
   putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;
+  /** Puts back what is changed and is not among these files, before the commands say whether the task is right. They would else judge what is not committed. */
+  keepOnly?(copy: FeatureCopy, files: string[]): Promise<string[]>;
   /** The branch goes back to this commit. All that was there, also what was not committed, stays readable under a name of its own. */
   setAside?(copy: FeatureCopy, o: { to: string; name: string }): Promise<void>;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
@@ -818,7 +820,7 @@ export interface NeedsYouItem {
   /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
   held?: true;
   /** r61 (FR-020): what it is about, so that a page can lead there. */
-  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
+  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | /** r63: it stands still, and a person says how it goes on. */ { kind: "halted"; what: string } | { kind: "limit" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

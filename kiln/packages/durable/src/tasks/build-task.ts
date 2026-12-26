@@ -124,13 +124,17 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
           return { status: "running", checkpoint: { phase: "check", i, c: 0 } }; }); s.watch.notify(t.feature);
       },
       check: async (task, run) => {
-        const t = task.input, { i, c } = task.checkpoint as { i: number; c: number }, d = await read(t), it = d.items[i]!, copy = await copyOf(t);
+        const t = task.input, { i, c, clean } = task.checkpoint as { i: number; c: number; clean?: true }, d = await read(t), it = d.items[i]!, copy = await copyOf(t);
         let r: CommandRun, commands: string[], digest: string, fetching = false;
         try {
           const now = await s.work!.commands!(copy); if (!now.allowed) return stop(task, run, i, "packages", "nobody has allowed commands for this factory any more");
           if (now.allowed.packages !== null && now.packagesChanged) return stop(task, run, i, "packages", "the list of packages has changed. The command that fetches them may use the network, so it needs a new yes");
           commands = now.allowed.commands; digest = now.allowed.digest; fetching = now.allowed.packages !== null && d.fetched !== digest;
           if (!fetching && c >= commands.length) { await run.commit(() => ({ status: "running", checkpoint: { phase: "keep", i } })); return; }
+          if (!fetching && c === 0 && !clean && !it.byHand && s.work!.keepOnly) { // what is not this task's business is put back first: a command that passes only because of it would prove nothing
+            const back = await s.work!.keepOnly(copy, mayHold([...it.files, ...d.items.filter((x) => x.state === "held").flatMap((h) => h.files), ...(it.more ?? [])])); if (run.signal.aborted) return;
+            if (back.length > 0) { await run.commit(async (tx) => { await change(tx, t, (all) => { const x = all[i]!; x.putBack = [...new Set([...(x.putBack ?? []), ...back])].slice(0, 100); }); return { status: "running", checkpoint: { phase: "check", i, c: 0, clean: true } }; }); return; }
+          }
           r = await s.work!.run!(copy, { kind: fetching ? "packages" : "check", text: fetching ? now.allowed.packages! : commands[c]!, signal: run.signal });
         } catch (e) { if (run.signal.aborted) return; return stop(task, run, i, "step", `the commands could not be run: ${(e as Error).message}`); }
         if (run.signal.aborted) return; await s.hooks.at("feature.command-ran");
@@ -154,8 +158,8 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
         if (!r.commit || (r.files.length === 0 && !r.made)) { if (it.kind === "task" && !it.byHand) return stop(task, run, i, "nothing", `the worker changed nothing${it.went?.at(-1)?.said ? `. It said: ${it.went.at(-1)!.said.slice(-700)}` : ""}`); }
         const real = r.made || r.files.length > 0;
         await run.commit(async (tx) => {
-          await change(tx, t, (all) => { for (const x of all) if (x === all[i] || x.state === "held") { x.state = "committed"; x.endedAt ??= s.now(); if (real) x.commit = r.commit; } const x = all[i]!; x.endedAt = s.now(); x.changed = r.files.slice(0, 500); if (r.putBack.length > 0) x.putBack = r.putBack.slice(0, 100); else delete x.putBack; });
-          await appendEvent(tx, { type: "task.committed", subject: t.feature, at: s.now(), actor: it.byHand ? ((await tx.doc<StopDocData>("kiln.stop", t.feature, {})).way?.by ?? "factory") : "factory", cause: `task:${task.id}`, data: { feature: t.feature, gate: t.w.cursor, task: it.id, ...(it.kind === "task" ? { of: tasks.length } : {}), files: r.files.length, repairs: Math.max(0, (it.went?.length ?? 1) - 1), ...(real ? { commit: r.commit } : {}), ...(held.length > 0 ? { with: held.map((h) => h.id) } : {}), ...(r.putBack.length > 0 ? { putBack: r.putBack.length } : {}) } });
+          await change(tx, t, (all) => { for (const x of all) if (x === all[i] || x.state === "held") { x.state = "committed"; x.endedAt ??= s.now(); if (real) x.commit = r.commit; } const x = all[i]!; x.endedAt = s.now(); x.changed = r.files.slice(0, 500); const back = [...new Set([...(x.putBack ?? []), ...r.putBack])].filter((f) => !r.files.includes(f)); if (back.length > 0) x.putBack = back.slice(0, 100); else delete x.putBack; });
+          await appendEvent(tx, { type: "task.committed", subject: t.feature, at: s.now(), actor: it.byHand ? ((await tx.doc<StopDocData>("kiln.stop", t.feature, {})).way?.by ?? "factory") : "factory", cause: `task:${task.id}`, data: { feature: t.feature, gate: t.w.cursor, task: it.id, ...(it.kind === "task" ? { of: tasks.length } : {}), files: r.files.length, repairs: Math.max(0, (it.went?.length ?? 1) - 1), ...(real ? { commit: r.commit } : {}), ...(held.length > 0 ? { with: held.map((h) => h.id) } : {}), ...(new Set([...(it.putBack ?? []), ...r.putBack]).size > 0 ? { putBack: new Set([...(it.putBack ?? []), ...r.putBack]).size } : {}) } });
           return { status: "running", checkpoint: { phase: "next" } };
         }); await s.hooks.at("feature.task-recorded"); s.watch.notify(t.feature);
       },

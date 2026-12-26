@@ -9,9 +9,10 @@
 | `kiln.gate-draft` | gate, round, person | `comments`, `words`, `answers`, `savedAt`. Emptied with the move |
 | `kiln.gate-answers` | gate and round | what was sent: each comment with part, version, words, person; the writer's answer: `changed`, `kept` with a reason, or none |
 | `kiln.objections` | feature | `list` of objections, each with number `n`, `gate`, `round`, `by`, `text`, `answer`, `looked`, `state` (settled, open, accepted) and `accepted` (person, reason, gate, time); `seen`: what the judge of each gate read; `looking`, `failed`: a second look that was asked for; `unseen`: what was approved without a judge's reading |
-| `kiln.build` | feature and attempt | tasks in order, each `waiting`, `running`, `held`, `committed`, `stopped`, with step, tries, commit |
-| `kiln.command-run` | number | command, commit, exit, time, end of the output, contained or allowed once |
-| `kiln.requirement-state` | feature and commit | for each requirement `proven`, `failed`, `not proven`, with the run that shows it |
+| `kiln.build` | feature and attempt | `from` (the safe commit), `state`, `red` (commands that failed at the safe point and have not passed since), `items` in order: `id`, `kind` (task, repair), `state` (`waiting`, `running`, `held`, `committed`, `stopped`), `files` that it may write, `requirements`, `went` (each try, and what failed), `runs`, `commit`, `changed`, `putBack`, `byHand` |
+| `kiln.stop` | feature | why it stands still: `n`, `kind`, `what`, `why`, `run`, `ways` on, and `way` with the person once it is decided |
+| `kiln.proof` | feature and commit | each allowed command as KILN ran it at exactly this commit, and `loose` files of the copy that are in no commit |
+| `kiln.requirement-state` | feature and commit | for each requirement `proven`, `failed` or `not-proven`, what shows it, the command, and `byKiln` where KILN did not take the verifier's word |
 | `kiln.spend` | feature | `limitUsd`, `spentUsd`, `reserved` by request, `raised` with person and time, `stopped` while a step waits for a higher limit |
 | `kiln.pull-request` (extended) | feature | also `number`, `head`, `state`, `checks`, `reviews`, `conflicts`, `askedAt`, `mergedBy`, `mergedAt` |
 
@@ -27,7 +28,7 @@
 
 They hold references, numbers and digests, no text of a person and no address.
 
-`feature.begun` · `step.told` · `document.checked` · `gate.answered` · `document.committed` · `judge.answered` · `objection.accepted` · `commands.allowed` · `commands.ran` · `task.committed` · `task.stopped` · `spend.stopped` · `spend.raised` · `branch.pushed` · `pull-request.opened` (as today) · `pull-request.state` · `feature.merged` · `copy.removed`
+`feature.begun` · `step.told` · `document.checked` · `gate.answered` · `document.committed` · `judge.answered` · `objection.accepted` · `commands.allowed` · `commands.ran` · `task.committed` · `task.stopped` · `task.resumed` · `spend.stopped` · `spend.raised` · `branch.pushed` · `pull-request.opened` (as today) · `pull-request.state` · `feature.merged` · `copy.removed`
 
 ## Rules
 

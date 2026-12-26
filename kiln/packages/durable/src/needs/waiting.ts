@@ -6,6 +6,9 @@ import { pinnedFlowOfGate } from "../gate/flow.ts";
 import { readConcepts, type Snapshot } from "../concept/documents.ts";
 import type { Services } from "../services.ts";
 import type { NeedsYouItem } from "../types.ts";
+import type { SpendDocData } from "../spend.ts";
+import { OVER, type WalkDoc } from "../walk/doc.ts";
+import type { StopDocData } from "../walk/stop.ts";
 
 const featureOf = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
 
@@ -39,6 +42,10 @@ export async function waitingOnYou(s: Services): Promise<NeedsYouItem[]> {
       ...(def?.judge ? { through: "judged" as const } : {}),
     });
   }
+  // r63 (FR-043, FR-050): a feature that stands still, or that has reached its limit, goes on only when a person says how
+  const live = async (feature: string): Promise<boolean> => { const w = await s.store.snapshot<WalkDoc>("kiln.walk", feature); return w !== undefined && !w.pending && !(OVER as readonly string[]).includes(w.status ?? ""); };
+  for (const { key, value: d } of await s.store.docs<StopDocData>("kiln.stop")) if (d.standing && !d.way && (await live(key))) items.push({ section: "waiting-on-you", headline: `${key} stands still at "${d.what ?? ""}": ${(d.why ?? "").split("\n")[0]!.slice(0, 200)}`, blocks: key, stakes: 2, blockingOthers: false, waitingSince: d.at ?? 0, about: { kind: "halted", what: d.what ?? "" } });
+  for (const { key, value: d } of await s.store.docs<SpendDocData>("kiln.spend")) if (d.stopped && (await live(key))) items.push({ section: "waiting-on-you", headline: `${key} has reached its limit of $${(d.limitUsd ?? 0).toFixed(2)}`, blocks: key, stakes: 2, blockingOthers: false, waitingSince: d.stopped.at, about: { kind: "limit" } });
   // r60 (FR-055): of concepts, only a draft that somebody shared waits for a person. A private draft, a suggestion, an open question and a difference never do. It holds nobody up, so it stands below the gates.
   for (const c of await readConcepts(((name: never, key: string) => s.store.snapshot(name, key)) as Snapshot))
     if (c.sharedDraft) items.push({ section: "waiting-on-you", headline: `Read and approve a concept: ${c.conceptId}, shared as a draft by ${c.sharedDraft.by.replace(/^human@/, "")}`, blocks: null, stakes: 0, blockingOthers: false, waitingSince: c.sharedDraft.at, conceptId: c.conceptId });

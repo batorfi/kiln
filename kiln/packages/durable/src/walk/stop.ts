@@ -28,6 +28,12 @@ export async function wayOn(s: Services, feature: string, signal: AbortSignal, r
     } finally { armed.disarm(); signal.removeEventListener("abort", gone); }
   } return null;
 }
+/** The stop that stands, with the models that could be tried instead. Null: nothing stands still. */
+export type StopView = StopDocData & { models: { id: string; tier: string; where: string }[] };
+export async function stopOf(s: Services, feature: string): Promise<StopView | null> {
+  const d = await s.store.snapshot<StopDocData>("kiln.stop", feature), w = await s.store.snapshot<WalkDoc>("kiln.walk", feature); if (!d?.standing || d.way || w?.pending || (OVER as readonly string[]).includes(w?.status ?? "")) return null;
+  return { ...d, models: d.ways?.includes("model") ? ((await s.work?.modelsFor?.(d.role ?? "").catch(() => [])) ?? []) : [] };
+}
 export async function stopEnded(tx: Tx, feature: string): Promise<void> { const d = await tx.doc<StopDocData>("kiln.stop", feature, {}); d.standing = false; }
 
 export async function goOn(s: Services, feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>> {

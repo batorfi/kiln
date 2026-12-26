@@ -61,8 +61,8 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T033 Tests, then the ways on after a stop (FR-043).
 - [x] T034 Tests, then what the reviewers get: changes, approved documents, output at this commit; start again at the safe commit.
 - [x] T035 Tests, then the state of each requirement with its proof (SC of US5, FR-021).
-- [ ] T036 The pages as designs g07 (with the command for packages added), 3-building, 3-task-stopped, g08, g08b, g09, g10.
-- [ ] T037 The first whole walk with played models, from the Roadmap gate to Verification. Security review, suite, notes of part D.
+- [x] T036 The pages as designs g07 (with the command for packages added), 3-building, 3-task-stopped, g08, g08b, g09, g10.
+- [x] T037 The first whole walk with played models, from the Roadmap gate to Verification. Security review, suite, notes of part D.
 
 ## Phase 7: Merging (part E, US7)
 

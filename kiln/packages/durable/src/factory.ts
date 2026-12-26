@@ -1,7 +1,7 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
 import { buildKind } from "./tasks/build-task.ts";
-import { goOn, type Way } from "./walk/stop.ts";
+import { goOn, stopOf, type StopView, type Way } from "./walk/stop.ts";
 import { readDraft, saveDraft, type DraftsApi } from "./gate/answers.ts";
 import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
@@ -265,6 +265,8 @@ export interface Factory {
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
   goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
+  /** Why a feature stands still, and what can be done. */
+  stopOf(feature: string): Promise<StopView | null>;
   /** r63 T030: what KILN may run for this factory, by a person. */
   allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
@@ -412,6 +414,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
     lookAgain: (g, key, by) => askAgain(services, g, key, by),
     commandsOf: (feature) => commandsView(services, feature),
+    stopOf: (feature) => stopOf(services, feature),
     goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
     allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
     steer: (unit, text, by) => steer(services, unit, text, by),
@@ -503,6 +506,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         lookAgain: (g, key, by) => askAgain(services, g, key, by),
         commandsOf: (feature) => commandsView(services, feature),
         goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
+        stopOf: (feature) => stopOf(services, feature),
         allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),

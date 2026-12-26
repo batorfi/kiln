@@ -10,6 +10,8 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln gate change <part> --with <file>|--undo
        kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]  (r63: decides, and sends what you wrote. --accept "O2: <why>" for each objection that is still open)
        kiln gate look-again [--gate <id>] [--in <factory>|--store <dir>]  (r63: the judge reads the document again, with your own words in it)
+       kiln gate commands [--allow "<command>"] [--packages "<command>"]  (r63: what KILN runs after each task, and what came of it at the safe point)
+       kiln gate built [--gate <id>]  (r63: what was built, by requirement and commit, and what KILN ran)
        kiln gate state --store <dir> --gate <id>
        kiln gate brief --store <dir> --gate <id>  (r20: the full ten-part brief, as readable text)
        kiln gate evidence --store <dir> --gate <id> --key <k> --by <actor> --model <model> --workspace <dir>  (r20: request more evidence — additive, costed, policy-bound)
@@ -28,6 +30,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln insights [gates|time|models|judges] [--in <factory>|--store <dir>] [--days 30|90|365|0] [--cases <name>]     (r36: what the record says in numbers)
        kiln flow list [--flow <name>] [--store <dir>]     (r36: which gates a feature passes, flow by flow)
        kiln trace export|keep [--in <factory>|--store <dir>]     (r36: traces to a program on this machine, and how long their details are kept)
+       kiln feature go-on [again|model <model>|self|end] [--hint "<text>"]     (r63: a feature that stands still)
        kiln feature limit --store <dir> --feature <f> --key <k> --by <person> --to <dollars>   (r63: a higher limit for what a feature may spend on models elsewhere)
        kiln feature move  --store <dir> --feature <f> --key <k> --by <decider> --target <gate|@build> --note <text>   (always a reject)
        kiln record show|status|verify --store <dir> [--run <feature>] [--from <n>] [--to <n>]

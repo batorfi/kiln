@@ -109,6 +109,10 @@ function ownKeys(o: FeatureStartOptions): Set<string> { const out = new Set<stri
 const MOST_SAID = 40_000;
 /** More than a person can read at a gate, and than the check lets through. */
 const MOST_READ = 2_000_000;
+/** Where Spec Kit notes which feature it works on. KILN writes it for each command itself: it belongs to no task, and nobody is told of it. */
+const KIT_NOTE = ".specify/feature.json";
+/** Is this file one of these, and none of the documents that were approved? Null: every file but those. */
+function isOf(copy: FeatureCopy, files: readonly string[] | null): (path: string) => boolean { const may = files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; return (p) => p !== KIT_NOTE && !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p))); }
 export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
   return {
     look: () => lookAtStart(o),
@@ -138,10 +142,11 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
       const own = ownKeys(o), commit = (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), r = await runContained(text, { copy: copy.place, own: copiesPort.ownFolderOf(copy.place), ms: a.minutes * 60_000, variables: a.variables.filter((v) => !own.has(v)), ...(a.local !== undefined && kind !== "packages" ? { local: a.local } : {}), ...(kind === "packages" ? { network: true } : {}), ...(signal ? { signal } : {}) });
       const said = r.output.length > MOST_SAID ? r.output.slice(-MOST_SAID) : r.output; return { kind, text, commit, exit: r.exit, ms: r.ms, ...(r.ended ? { ended: r.ended } : {}), output: said, cut: r.cut || said !== r.output, ...(r.refused ? { refused: true as const } : {}) };
     },
-    commitTask: async (copy, c) => { const may = c.files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; const { files: _, ...rest } = c; return copiesPort.commitTask(copy, rest, (p) => !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p)))); },
+    commitTask: async (copy, c) => { const { files, ...rest } = c; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files)); return { ...r, putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
     since: async (copy, from) => ({ head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }),
     loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
+    keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
     setAside: (copy, x) => copiesPort.setAside(copy, x),
     modelsFor: async (role) => {

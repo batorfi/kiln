@@ -34,6 +34,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   // loaded on demand: `kiln check` must not pull in the durable package (and the library behind it)
   if (command === "owner") return import("./gate-commands.ts").then((m) => m.ownerCommand(rest));
   if (command === "gate" && ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"].includes(rest[0] ?? "")) return import("./gate-paper-commands.ts").then((m) => m.paperCommand(rest[0]!, rest.slice(1))); // r63 T021
+  if ((command === "gate" && (rest[0] === "commands" || rest[0] === "built")) || (command === "feature" && rest[0] === "go-on")) return import("./build-commands.ts").then((m) => m.buildCommand(rest[0] as "commands" | "built" | "go-on", rest.slice(1))); // r63 T036
   if (command === "gate") return import("./gate-commands.ts").then((m) => m.gateCommand(rest[0], rest.slice(1)));
   if (command === "record") return import("./record-commands.ts").then((m) => m.recordCommand(rest[0], rest.slice(1)));
   if (command === "feature") return import("./feature-commands.ts").then((m) => m.featureCommand(rest[0], rest.slice(1)));

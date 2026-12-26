@@ -54,6 +54,7 @@ export type ChannelRequest =
   | { id: number; op: "gate.hand-over"; gateId: string; key: Key; from: string; to: string }
   // r21 HITL-1 (contracts/steering.md): a short message to a running work step.
   | { id: number; op: "feature.go-on"; feature: string; key: Key; by: string; n: number; way: Way }
+  | { id: number; op: "stop.of"; feature: string }
   | { id: number; op: "commands.of"; feature: string }
   | { id: number; op: "commands.allow"; feature: string; key: Key; by: string; set: CommandSet }
   | { id: number; op: "gate.look-again"; gateId: string; key: Key; by: string }
@@ -115,7 +116,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["feature.limit", "gate.draft", "gate.look-again", "commands.allow", "commands.of", "feature.go-on", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
+const OPS = ["feature.limit", "gate.draft", "gate.look-again", "commands.allow", "commands.of", "feature.go-on", "stop.of", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

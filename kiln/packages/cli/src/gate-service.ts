@@ -6,6 +6,8 @@ import type { CommandSet } from "#durable/types.ts";
 import { objectionsOf } from "./objections-view.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { buildTasks } from "#contracts/documents/tasks.ts";
 import type { GateDocumentDocData } from "#durable/walk/document-check.ts";
 import { earlierThan, flowOf, CURRENT_FLOW } from "#contracts/flow/index.ts";
 import type { FlowDefinition, GateDefinition } from "#contracts/flow/types.ts";
@@ -31,6 +33,7 @@ import type { DraftKind } from "#durable/gate/answers.ts";
 import { digestOf } from "./bench-views.ts";
 import { Fault, twice } from "./confirm.ts";
 import { ABOUT_DOCUMENT, documentOf } from "./document-view.ts";
+import { ABOUT_CODE, buildView, codeView, diffOf, safeView, stopShown, type CodeView, type Reads } from "./code-view.ts";
 import { leadsTo, MOVES, notThere, partsOf, railOf, type Block, type Item, type Part } from "./gate-words.ts";
 import { inside, type FactoryPlaces, type Shown } from "./place-service.ts";
 import { act, key as keyOf, look, modelSaid, only, plannerIn, query, text, type Fields } from "./web-acts.ts";
@@ -67,6 +70,12 @@ export class GateService {
   private readonly d: GateServiceDeps;
   constructor(d: GateServiceDeps) { this.d = d; }
   private read<T extends object>(name: string, key: string): Promise<T | undefined> { return withReader(this.d.storeDir, (r) => r.snapshot<T>(name as never, key)); }
+  private readonly reads: Reads = (name, key) => this.read(name, key);
+  /** Where the walk of a feature stands. */
+  private walkOf(feature: string): Promise<WalkState | undefined> { return withReader(this.d.storeDir, async (r) => ((await r.tasks({ kind: "kiln.row" })).filter((t) => (t.input as { feature?: string } | null)?.feature === feature).at(-1)?.checkpoint as { w?: WalkState } | null)?.w); }
+  /** What was built, at a gate that judges it, with places that a page can open. */
+  private async built(gateId: string, feature: string, k: Known): Promise<CodeView | null> { return codeView(this.reads, feature, gateId, await this.walkOf(feature), k.record); }
+  private async spots(ws: string, files: string[]): Promise<Record<string, Shown>> { const p = this.d.places, out: Record<string, Shown> = {}; if (p && existsSync(join(ws, "."))) for (const file of [...new Set(files)].slice(0, 200)) if (typeof inside(ws, file) === "object") out[file] = await p.at("work", { file, from: 0, to: 0 }, ws); return out; }
   private async known(feature: string, live?: string): Promise<Known> {
     const pinned = (await this.read<WalkDoc>("kiln.walk", feature))?.pinnedFlow; let flow = pinned ?? flowOf(CURRENT_FLOW); if (!pinned && live) try { flow = flowOf(live as never); } catch { /* a flow of its own that is not pinned yet: the standard names */ }
     const record = await featureRecord({ store: this.d.storeDir, feature, factory: this.d.f.factoryId, hostDir: this.d.hostDir, me: this.d.me(), flow });
@@ -94,12 +103,18 @@ export class GateService {
       const before = (await documentOf({ f: this.d.f, storeDir: this.d.storeDir, me }, gateId))?.earlier ?? []; if (before.length > 0) parts.find((p) => p.n === 8)!.blocks = [...at(8).filter((b) => !(b.kind === "note" && b.text.startsWith("No note"))), { kind: "items", items: before.map((e): Item => ({ text: `Round ${e.round}: ${e.who} wrote ${[[e.comments, "comment"], [e.words, "changed part"], [e.answers, "answer"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}` })) }];
       if (about) at(2).push({ kind: "say", text: about.fixes }); at(5).push({ kind: "title", text: "KILN checked it without a model" }, { kind: "items", items: (paper.fine ?? []).map((x): Item => ({ text: x, pill: { kind: "ok", word: "Right" } })) }, ...((paper.tries ?? 0) > 0 ? [{ kind: "note", text: `The writer had to put faults right ${paper.tries === 1 ? "once" : `${paper.tries} times`} before this version came here.` } as const] : []));
     }
+    const code = ABOUT_CODE[def.key] ? await this.built(gateId, feature, k) : null, commands = def.restorePoint ? await this.d.f.commandsOf(feature) : null, ofCode = code || commands ? ABOUT_CODE[def.key] : undefined, ws = code || commands ? await this.workspace(feature) : "";
+    const safe = commands ? await safeView(commands, { by: (who) => whoIs(who, me), place: ws, tasks: await this.tasksIn(feature) }) : null, objections = paper || (await this.read("kiln.feature-work", feature)) ? objectionsOf(b.evidence, { flow: k.flow, gate: def.key, me }) : undefined;
+    if (code && objections && this.d.places) for (const o of [...objections.open, ...objections.done]) if (o.places?.length) o.spots = await Promise.all(o.places.map(async (x) => (x.found ? await this.d.places!.at("work", { file: x.file, from: x.from, to: x.to, ...(x.commit ? { commit: x.commit } : {}), ...(x.mark ? { mark: x.mark } : {}) }, ws) : { missing: notThere(x) })));
+    if (ofCode) parts.find((p) => p.n === 2)!.blocks.push({ kind: "say", text: ofCode.fixes });
+    const drawn = code && def.key === "6a-ui-review" ? k.record?.gates.findLast((g) => g.gateKey === "2a-experience" && g.move === "approved")?.gateId : undefined, approved = drawn ? (await this.read<GateDocumentDocData>("kiln.gate-document", drawn))?.drawings?.map((x) => ({ gateId: drawn, name: x.name, digest: x.digest })) : undefined;
     return {
-      state: "open", gateId, gate: def.name, document: paper?.files !== undefined, canHandOver: def.key === "3-spec", feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? (begins?.next ? `Shall KILN build “${begins.next.name}” next?` : `Is the roadmap of ${k.name} right?`) : `May ${k.name} begin?`) : about ? about.asks : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
+      ...(approved?.length ? { approved } : {}), ...(safe ? { safe } : {}), ...(code && def.key === "6a-ui-review" ? await this.placeOf(feature) : {}), ...(code ? { code: { ...code, spots: await this.spots(ws, code.files.map((f) => f.path)) } } : {}),
+      state: "open", gateId, gateKey: def.key, gate: def.name, document: paper?.files !== undefined, canHandOver: def.key === "3-spec", feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? (begins?.next ? `Shall KILN build “${begins.next.name}” next?` : `Is the roadmap of ${k.name} right?`) : `May ${k.name} begin?`) : about ? about.asks : ofCode ? ofCode.asks : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
       moves: options.available.filter((m) => (m.kind !== "approve" || !stops) && !(begins && /-rows?$/.test(m.kind))).map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole, begins), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
       not: def.key === "gate0" ? (stops ? [MOVES.approve!] : []) : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
       ...(def.key === "gate0" ? { settings: { ...this.settings(c, k.flow, (b.orientation as any).triage), ...(whole ? { whole, triage: false, ...(begins ? {} : { require: [] }) } : {}), ...(begins?.next ? { begins: { id: begins.next.id, name: begins.next.name, limitUsd: begins.limitUsd } } : {}) } } : {}),
-      ...(paper || (await this.read("kiln.feature-work", feature)) ? { objections: objectionsOf(b.evidence, { flow: k.flow, gate: def.key, me }) } : {}),
+      ...(objections !== undefined ? { objections } : {}),
       evidence: cost.available && cost.cost && c ? { ...modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
       others: await this.others(gateId),
       opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
@@ -118,6 +133,13 @@ export class GateService {
     if (!here || gate === "gate0") return { parts: all };
     const changed = await this.changed(feature, ws); if (changed) all.find((x) => x.n === 3)!.blocks.push({ kind: "facts", rows: changed });
     return { parts: all, folder: await p!.at("work", { file: "", from: 0, to: 0 }, ws) };
+  }
+  /** The approved tasks, for a person who thinks about splitting them. */
+  private async tasksIn(feature: string): Promise<{ id: string; title: string }[]> { const c = await this.read<FeatureWorkDocData>("kiln.feature-work", feature); if (!c?.place || !c.documents) return []; const at = join(c.place, c.documents, "tasks.md"); try { return buildTasks(await readFile(at, "utf8")).map((t) => ({ id: t.id, title: inPlain(t.title).text })); } catch { return []; } }
+  /** What changed in one file that was built. */
+  async change(gateId: string, file: string, since: boolean): Promise<object> {
+    const feature = featureIn(gateId); if (feature === undefined) throw new Fault(404, NOT_HERE); const code = await this.built(gateId, feature, await this.known(feature)); if (!code) throw new Fault(404, "this gate has no code");
+    const all = since && code.since ? code.since : { from: code.from, files: code.files }; if (!all.files.some((f) => f.path === file)) throw new Fault(404, "this file was not changed"); return diffOf(await this.workspace(feature), all.from, code.head, file);
   }
   /** What the feature changed, counted from where it began. Nothing where that was not recorded. */
   private async changed(feature: string, ws: string): Promise<[string, string][] | null> {
@@ -165,21 +187,24 @@ export class GateService {
     return this.document(a.gateId as string);
   }
 
+  private async placeOf(feature: string): Promise<{ folder?: Shown }> { const ws = await this.workspace(feature), p = this.d.places; return p && existsSync(join(ws, ".")) ? { folder: await p.at("work", { file: "", from: 0, to: 0 }, ws) } : {}; }
+
   // ── what a factory does now ──
   async now(): Promise<object> {
     const me = this.d.me(), all = await featuresOf(this.d.storeDir, me), open = all.filter((l) => ["under way", "waits", "stopped"].includes(l.outcome));
     const units = await withReader(this.d.storeDir, async (r) => ({ steps: (await r.tasks({ kind: "kiln.unit" })).filter((t) => t.status !== "terminal"), rows: await r.tasks({ kind: "kiln.row" }) })); let c: ParsedConfig | null = null; try { c = readConfig(this.d.configDir); } catch { /* then the place of a model is not told */ }
     const features = await Promise.all(open.map(async (l) => {
       const k = await this.known(l.feature), rec = k.record!, running = rec.steps.filter((s) => s.state === "runs" && units.steps.some((t) => t.id === s.unit)).at(-1), task = running && units.steps.find((t) => t.id === running.unit), input = task?.input as { role?: string; model?: string } | undefined, waiting = running && (await this.waitingCall(running.unit));
-      const gate = l.gateId ? rec.gates.findLast((g) => g.gateId === l.gateId) : undefined, w = (units.rows.find((t) => (t.input as { feature?: string } | null)?.feature === l.feature)?.checkpoint as { w?: WalkState } | null)?.w, at = gate?.gateKey ?? w?.cursor ?? rec.gates.at(-1)?.gateKey ?? null, rail = railOf(k.flow, rec.gates, at), judge = input?.role !== undefined && isJudge(input.role, k.flow.roster);
+      const gate = l.gateId ? rec.gates.findLast((g) => g.gateId === l.gateId) : undefined, w = (units.rows.find((t) => (t.input as { feature?: string } | null)?.feature === l.feature)?.checkpoint as { w?: WalkState } | null)?.w, stop = l.gateId === null ? await this.d.f.stopOf(l.feature) : null, build = await buildView(this.reads, l.feature, w, running !== undefined), at = gate?.gateKey ?? w?.cursor ?? rec.gates.at(-1)?.gateKey ?? null, rail = railOf(k.flow, rec.gates, at), judge = input?.role !== undefined && isJudge(input.role, k.flow.roster);
       return {
         feature: l.feature, name: k.name, state: l.outcome, now: l.now, rail, gate: gate ? { gateId: gate.gateId, name: gate.name, since: gate.opened, round: gate.round } : null, next: rail.slice(rail.findIndex((x) => x.state === "now") + 1).filter((x) => x.state !== "out").slice(0, 3).map((x) => x.name),
         step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
         command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, ...saidOf(waiting), digest: digestOf(waiting) } : null,
-        stopped: l.outcome === "stopped" ? { what: rec.steps.findLast((s) => s.state === "failed")?.what ?? null, why: rec.steps.findLast((s) => s.state === "failed")?.reason ?? null } : null,
+        build, stop: stop ? { ...(await stopShown(this.reads, stop, w)), models: stop.models.map((m) => ({ id: m.id, tier: m.tier, ...(c ? modelSaid(c, m.id) : {}) })), ...(await this.placeOf(l.feature)) } : null,
+        stopped: l.outcome === "stopped" && !stop ? { what: rec.steps.findLast((s) => s.state === "failed")?.what ?? null, why: rec.steps.findLast((s) => s.state === "failed")?.reason ?? null } : null,
         limit: await this.d.f.spend(l.feature),
         handOver: await this.handOver(l.feature, k), soFar: { steps: rec.steps.filter((s) => s.state === "done").length, gates: rec.gates.filter((g) => g.state === "decided").length, usd: rec.usd, left: rec.requests.filter((q) => q.left).length },
-        sendBack: w && l.outcome !== "stopped" ? earlierThan(k.flow, w.cursor, pinsOf(w.pinned)).map((x) => ({ value: x as string, name: gateName(x, k.flow) })) : [],
+        sendBack: w && (l.ended === null || stop) ? earlierThan(k.flow, w.cursor, pinsOf(w.pinned)).map((x) => ({ value: x as string, name: gateName(x, k.flow) })) : [],
       };
     }));
     return { features, over: all.filter((l) => l.ended !== null && l.outcome !== "stopped").slice(0, 5).map((l) => ({ feature: l.feature, name: l.name, now: l.now, ended: l.ended })), all: all.length };
@@ -293,6 +318,6 @@ export class GateService {
   async prefs(): Promise<object> { const on = (await this.read<NotifyPrefsDocData>("kiln.notify-prefs", this.d.me()))?.notifyOn ?? []; return { on, gates: flowOf(CURRENT_FLOW).gates.map((g) => ({ value: g.key, name: g.name })) }; }
 
   routes(): Route[] {
-    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), act("/gate/draft", (a) => this.draft(a)), { path: "/gate/drawing", handle: (req, res) => this.drawing(req, res) }, look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
+    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), look("/gate/change", (r) => this.change(query(r, "id"), query(r, "file"), new URL(r.url ?? "/", "http://127.0.0.1").searchParams.get("since") === "yes")), act("/gate/draft", (a) => this.draft(a)), { path: "/gate/drawing", handle: (req, res) => this.drawing(req, res) }, look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
   }
 }

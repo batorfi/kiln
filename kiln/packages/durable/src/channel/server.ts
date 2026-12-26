@@ -1,7 +1,7 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { CommandsView } from "../walk/commands.ts";
-import type { Way } from "../walk/stop.ts";
+import type { StopView, Way } from "../walk/stop.ts";
 import type { CommandSet } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
@@ -62,6 +62,7 @@ export interface ChannelHandlers {
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
   goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
+  stopOf(feature: string): Promise<StopView | null>;
   allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
@@ -152,6 +153,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
           case "gate.hand-over": return send({ id: req.id, ok: true, result: await handlers.handOver(req.gateId, req.key, req.from, req.to) });
           case "feature.go-on": return send({ id: req.id, ok: true, result: await handlers.goOn(req.feature, req.key, req.by, req.n, req.way) });
+          case "stop.of": return send({ id: req.id, ok: true, result: await handlers.stopOf(req.feature) });
           case "commands.of": return send({ id: req.id, ok: true, result: await handlers.commandsOf(req.feature) });
           case "commands.allow": return send({ id: req.id, ok: true, result: await handlers.allowCommands(req.feature, req.key, req.by, req.set) });
           case "gate.look-again": return send({ id: req.id, ok: true, result: await handlers.lookAgain(req.gateId, req.key, req.by) });

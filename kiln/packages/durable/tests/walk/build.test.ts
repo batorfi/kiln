@@ -49,3 +49,6 @@ test("killed at each point of the build, no task is lost and none is committed t
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }));
 });
+test("what is not the task's business is put back before the commands run: a task that passes only because of it does not pass", () => begun(async (f, dir) => {
+  const v = await next(f); assert.equal(v.stop!.kind, "tests"); assert.match(v.stop!.what!, /^T003/); const d = (await plan(dir))!; assert.deepEqual(d.items![2]!.putBack, ["src/help.ts"]); assert.equal(d.items![2]!.went!.length, 3); assert.equal(built(dir).length, 1, "nothing that did not pass is committed");
+}, { does: (id) => (id === "T003" ? ["src/page.ts", "src/help.ts"] : undefined), says: (_t, _n, dir) => { const now = linesIn(join(dir, "changed.txt")); return now.includes("src/page.ts") && !now.includes("src/help.ts") ? { exit: 1, output: "help is missing" } : undefined; } }));

@@ -16,7 +16,8 @@ export async function assembleNeeds(s: Services, order: NeedsOrder = "default"):
   // never a fabricated item.
   const suggestions: NeedsYouItem[] = [];
   const worthKnowing = s.needs ? await s.needs.worthKnowing() : [];
-  return orderNeeds([...waiting, ...suggestions, ...worthKnowing, ...(await conceptDifferences(s)), ...(await corrections(s))], order);
+  const still = new Set(waiting.flatMap((i) => (i.about?.kind === "halted" ? [i.blocks] : []))); // the step that failed is why it stands still: said once
+  return orderNeeds([...waiting, ...suggestions, ...worthKnowing.filter((i) => !(i.about?.kind === "stopped" && still.has(i.blocks))), ...(await conceptDifferences(s)), ...(await corrections(s))], order);
 }
 /** r60 (FR-034): one line, whatever the number. Nothing waits for it, and it goes only when a person has decided. */
 async function conceptDifferences(s: Services): Promise<NeedsYouItem[]> {

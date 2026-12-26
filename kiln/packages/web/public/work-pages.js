@@ -57,7 +57,7 @@
 
   // ── Needs you ──
   var KIND = { command: ["danger", "!", "Command"], gate: ["wait", "●", "Gate"], stopped: ["danger", "!", "Stopped"], decided: ["info", "ⓘ", "Decided"], team: ["info", "ⓘ", "Team"], concept: ["wait", "●", "Concept"], bench: ["wait", "●", "Bench"], feed: ["info", "ⓘ", "Feed"], rule: ["info", "ⓘ", "Rule"], correction: ["info", "ⓘ", "Correction"], differences: ["info", "ⓘ", "Concept and code"] };
-  var OPEN = { command: "Read it and decide", gate: "Open the brief", stopped: "See what stopped", team: "Read it", concept: "Read it", bench: "Read it", feed: "Open it in the Feed", rule: "Open the rules", correction: "Look at it", differences: "See the differences" };
+  var OPEN = { command: "Read it and decide", gate: "Open the brief", stopped: "See why, and what can be done", team: "Read it", concept: "Read it", bench: "Read it", feed: "Open it in the Feed", rule: "Open the rules", correction: "Look at it", differences: "See the differences" };
   var one = function (n, big) {
     var k = KIND[n.kind] || ["info", "ⓘ", "Notice"], go = h("a", { href: n.to, "data-key": "need:" + n.to, cls: "button button--" + (big ? "secondary" : "quiet"), "aria-label": (OPEN[n.kind] || "Open it") + ": " + n.text }, OPEN[n.kind] || "Open it");
     return h("section", { cls: "card gate-card", "aria-label": n.text }, h("div", { cls: "gate-card__top" }, pill(k[0], k[1], k[2]), h("span", { cls: "gate-card__waited" }, n.since ? "waits " + kit.long(Date.now() - n.since) : "")), h("p", { cls: "gate-card__question as-written" }, n.text), n.about ? h("p", { cls: "gate-card__meta as-written" }, n.about) : null,

@@ -9,6 +9,7 @@ export const kindOf = (label: string): string => DOES[/^([a-z]+)\b/.exec(label)?
 /** `author:3-spec:1` is KILN's own name for a step. */
 export function inWords(label: string, flow?: FlowDefinition): string {
   const m = /^(author|judge|check|review|mitigate|workers|verify):([^:]+)/.exec(label);
+  if (/^workers:[^:]+:T\d+$/.test(label)) return "builds a task of the plan"; // r63
   return m ? `${DOES[m[1]!]}: ${gateName(m[2]!, flow)}` : /^build\b/.test(label) ? "builds the code" : `works on: ${label}`;
 }
 /** Who it was. `me`: the actor that reads this. */

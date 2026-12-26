@@ -96,3 +96,37 @@ What was found while building, and what differs from the plan. Newest part last.
 ### Known limits
 
 - A drawing with a script, an outside address or another kind of file is sent back to the designer twice, and then the step ends as failed, like any faulty document. T033 turns that into a stop with ways on.
+
+## Part D: KILN builds, and shows what it built (T030 to T037)
+
+### What works now
+
+- At the Implementation gate a person allows the commands by their exact text. KILN tries them at the safe point, shut in, and shows what each said. Before that nobody can approve.
+- After the approval each task is one step and one commit, in the approved order. A failing test waits for the task that makes it pass. The worker may repair twice, and then the feature stands still.
+- Whatever stands still says why and what can be done: try again with a hint, another model, repair it oneself, send it back, end it. KILN chooses none.
+- Code review, UI review and Verification show the code by requirement, file and commit, with the lines that changed, and what KILN itself ran at this commit. A person says to each finding whether they agree. What they agree with goes to the worker, the rest is decided with a reason.
+- At Verification each requirement is proven, failed or not proven. KILN takes the verifier's word only where a command that KILN ran is behind it.
+- Terminal: `kiln gate commands`, `kiln gate built`, `kiln feature go-on`.
+- The first whole walk: `cli/tests/whole-walk-browser.test.ts` goes from the Roadmap gate over Verification to Documentation. Git, Spec Kit, the containment and the browser are real, the models are played. No real model has built anything yet: that is T048.
+
+### Different from the plan and the designs
+
+- **A machine that cannot shut commands in** cannot begin a feature at all. FR-034 would let it ask before each run. This is stricter.
+- **What the reviewer gets**: the names of the changed files, which it can read, and the output of the commands. It does not get the changed lines themselves.
+- **UI review (g09)**: KILN takes no pictures of the built page and has no checker of accessibility. The page shows the approved screens and a way to the copy, and says by name what was not checked.
+- **Split (g07)**: KILN proposes no split. The person chooses the tasks that go into a feature of their own; they stand in the note that goes back.
+- **Hooks of Git** are not run when KILN commits. The page says so.
+- **Steps that gather more evidence** do not get the output of the commands.
+- **Agent files changed**: `plan-writer` (version 3) names the files of each task; `verifier` (version 7) answers for each requirement.
+
+### Found by the first whole walk and the security review of 2026-12-26
+
+- The commands ran before files that were not the task's business were put back. A task could pass only because of a file that was then not in its commit. They are put back first now.
+- Spec Kit's own note, `.specify/feature.json`, was shown as if the worker had changed it. It is left out.
+- A folder with Git data of its own was named as put back though it stays. The commit refuses it by name, as before.
+- More than 1000 changed files were cut without a word. The page says how many are not listed. A very long file is shown in part.
+- Tried and held: `.git` in other letters, a second name for it, and a project inside the copy with Git settings that start a program.
+
+### Known limits
+
+- `durable/tests/walk/real-worker-walk.test.ts` and `workers/tests/conversation.test.ts` share the local model. Run at the same time, one runs out of time; each passes alone.
