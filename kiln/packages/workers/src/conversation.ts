@@ -78,6 +78,8 @@ export interface TurnInput {
    * structurally: a SECOND, per-call risky trigger alongside the static per-tool `risky` flag below, never
    * replacing it. */
   isOutsideTerritory?: (toolName: string, args: Record<string, unknown>) => boolean;
+  /** r63 T048: a step that writes a document may write only these files. A call to another one is refused at once and says so: no person has to be asked. */
+  writesOnly?: readonly string[];
   /** r39 (TEAM-4, research.md R2): a THIRD, orthogonal per-call risky trigger, alongside `risky` and
    * `isOutsideTerritory` above — true when the call's own target path is held by another workshop's own
    * unexpired EXCLUSIVE claim. Async (unlike `isOutsideTerritory`, which is plain pre-threaded data): this
@@ -612,10 +614,11 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "isBlockedByClaim" | "sources" | "signal">,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "writesOnly" | "isBlockedByClaim" | "sources" | "signal">,
   round: number,
   used: (tool: string, at: number, failed: boolean) => void,
 ): Promise<ToolCallLogEntry | "pause"> {
+  if (input.writesOnly && input.isOutsideTerritory?.(call.name, call.arguments)) return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: `${call.name} refused: in this step you may write only ${[...new Set(input.writesOnly)].join(", ")}. Another step writes the other files. Go on without it.`, isError: true, round };
   let allowed = true;
   // r31 (BROWN-3, research.md R1) / r39 (TEAM-4, research.md R2): a SECOND and THIRD, orthogonal trigger
   // alongside the static per-tool `risky` flag — neither ever replaces it. An out-of-territory or
@@ -1038,7 +1041,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         if (next.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, next.arguments);
         const round = input.checkpoint.round ?? 0;
         const resolved = await resolveCall(toolDecls, next, input, round);
-        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
+        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, awaitingDecision: next, pending: rest.length > 0 ? rest : undefined }, call: next };
         return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
 
@@ -1066,7 +1069,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
       const call = { id: first.id, name: first.name, arguments: first.arguments };
       const resolved = await resolveCall(toolDecls, call, input, round);
-      if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
+      if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, awaitingDecision: call, pending: newPending, round }, call }; // r63 T048: the call is kept. Without it the answer of a person had nothing to run, and no page could show what waits
       return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },
   };

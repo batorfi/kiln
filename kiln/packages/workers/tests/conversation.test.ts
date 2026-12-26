@@ -7,7 +7,7 @@
 // `bindConversationRole`/`toolsFor` guards and the real tool-execution loop run unmocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,6 +174,24 @@ test("r31 (BROWN-3): an out-of-territory write-file call pauses even though writ
     const turn = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, decisionFor: async (callId) => { decided.push(callId); return undefined; } }, workspace));
     assert.equal(turn.kind, "awaiting-approval", "a write-file call outside territory pauses, despite write-file's own declared risky: false");
     assert.deepEqual(decided, ["call-1"]);
+  }));
+
+test("r63 T048: the call that waits for a person is kept: a yes runs it, a no goes back to the model, also when it was not the first of its reply", () =>
+  withWorkspace(async (workspace) => {
+    for (const several of [false, true]) for (const decision of ["allow", "refuse"] as const) {
+      const file = `outside-${several}-${decision}.ts`, reply = multiToolCallReply([...(several ? [{ name: "write-file", args: { path: "own.ts", content: "x" }, id: "call-0" }] : []), { name: "write-file", args: { path: file, content: "x" }, id: "call-1" }]);
+      const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => reply }), base = { isOutsideTerritory: (_t: string, a: Record<string, unknown>) => a.path === file };
+      let turn = await workers.runTurn(baseInput(base, workspace)); if (several) { assert.ok(turn.kind === "continue"); turn = await workers.runTurn(baseInput({ ...base, checkpoint: turn.checkpoint }, workspace)); }
+      assert.ok(turn.kind === "awaiting-approval"); assert.equal(turn.checkpoint.awaitingDecision?.id, "call-1"); assert.equal(existsSync(join(workspace, file)), false);
+      const then = await workers.runTurn(baseInput({ ...base, checkpoint: turn.checkpoint, decisionFor: async () => decision }, workspace)); assert.ok(then.kind === "continue"); assert.equal(then.checkpoint.awaitingDecision, undefined); assert.equal(existsSync(join(workspace, file)), decision === "allow"); if (decision === "refuse") assert.match(then.checkpoint.toolCalls!.at(-1)!.result, /refused by a person/);
+    }
+  }));
+
+test("r63 T048: a step that writes a document is refused another file at once, with the names of its own, and nobody is asked", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply("write-file", { path: "tasks.md", content: "x" }) });
+    const turn = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, writesOnly: ["plan.md"], decisionFor: async () => assert.fail("nobody is asked") }, workspace));
+    assert.ok(turn.kind === "continue"); assert.match(turn.checkpoint.toolCalls!.at(-1)!.result, /may write only plan\.md/); assert.equal(existsSync(join(workspace, "tasks.md")), false);
   }));
 
 test("r31 (BROWN-3): an in-territory write-file call never pauses for isOutsideTerritory", () =>

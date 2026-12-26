@@ -56,7 +56,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, background, asked, feature, review, told } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, writesOnly, background, asked, feature, review, told } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
@@ -110,6 +110,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
                 // live here.
                 isOutsideTerritory: (toolName, args) => WRITING_TOOLS.includes(toolName) && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
+                ...(writesOnly && territory ? { writesOnly: territory } : {}),
                 // r39 (TEAM-4, research.md R2): a THIRD per-call trigger, this one reaching the live `s.team`
                 // port (never a plain pre-threaded value like `territory` above, since a claim can be made or
                 // released by another workshop at any time) — absent `s.team` (no team space joined) means

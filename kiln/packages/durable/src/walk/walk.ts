@@ -440,7 +440,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
       "kiln.unit",
       {
         label, steps: 1, ...(stepMs ? { stepMs } : {}), ...(waiting && waiting.asked.length > 0 ? { asked: waiting.asked } : {}),
-        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(bounds !== undefined ? { territory: bounds } : {}), ...(own ? { told: own.told.text } : {}), ...more } : {}),
+        ...(realBinding ? { role: realBinding.role, model: realBinding.model, workspace: real!.workspace, needsLane: true, feature: task.input.feature, ...(realBinding.roleVersion !== undefined ? { roleVersion: realBinding.roleVersion } : {}), ...(bounds !== undefined ? { territory: bounds } : {}), ...(own && own.writes.length > 0 ? { writesOnly: true } : {}), ...(own ? { told: own.told.text } : {}), ...more } : {}),
       } as unknown as JSON,
       { kind: "task", taskId: task.id },
     );

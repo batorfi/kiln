@@ -370,6 +370,8 @@ export interface TurnInput {
    * its own declared set (an unnecessary read is never made).
    */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r63 T048: a step that writes a document may write only these files; a call to another one is refused at once. */
+  writesOnly?: readonly string[];
   /** r33 (T032, data-model.md §3/§7): mirrors `workers`'s own `TurnInput.factoryId`, structurally — which
    * `factories/<name>.yaml` this unit runs under, needed for `checkEgress`'s own factory lookup and
    * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`

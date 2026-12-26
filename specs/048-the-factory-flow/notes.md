@@ -192,6 +192,8 @@ A small project of its own, a played GitHub, and real models through OpenRouter.
 - **A person had to answer the same questions twice**, in the concept and in the research behind it. The research asks nothing now.
 - **A comment on the concept paid for the research again.** It is done again only when the person writes about it, or with a note.
 - **What a person wrote beside a document that they approved was told to nobody**, though KILN said that it was sent. Every later step hears it now.
+- **A call that waited for a person was not kept.** A step that wanted to change a file outside its own stood still, Now said that nothing needed anybody, and even a yes would not have run it. The call is kept now. A step that writes a document is refused another file at once instead, and nobody is asked. (The tests had played models that kept the call themselves.)
+- **One reply of a writer was cut off after two minutes**, while it still wrote its document. On a model elsewhere it has five.
 - `kiln gate read` did not show what a judge found that approved. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
 
 ### Known limits of part F
