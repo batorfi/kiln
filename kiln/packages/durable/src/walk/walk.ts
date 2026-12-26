@@ -289,6 +289,18 @@ async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: Walk
   return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
 }
 
+/** A step that KILN could not begin or end. The feature stops and says why. */
+async function notMade(s: Services, task: Task<WalkCheckpoint>, gate: string, reason: string, run: Run): Promise<void> {
+  const why = reason.slice(0, 300), feature = task.input.feature;
+  await run.commit(async (tx) => {
+    await appendEvent(tx, { type: "step.not-made", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.id}`, data: { feature, gate, reason: why } });
+    Object.assign(await walkDoc(tx, feature), { status: "failed", openGateId: null });
+    await reopen(tx, task.input.walk.work!.factory);
+    return { status: "terminal", outcome: { status: "failed", message: `a step at ${gate} could not be made: ${why}` } };
+  });
+  s.watch.notify(feature);
+}
+
 // ── work: the scripted units of the cursor gate's next round, one at a time ──────────────────────────────────────────────────────────────────
 export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, run: Run): Promise<void> {
   const { todo, unitId } = task.checkpoint;
@@ -340,15 +352,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   let own: Awaited<ReturnType<typeof ownStepFor>> | undefined;
   if (task.input.walk.work) try { own = await ownStepFor(s, task.input.feature, task.input.walk, w, flow, role); } catch (e) {
     if (run.signal.aborted) return;
-    const why = (e as Error).message.slice(0, 300);
-    await run.commit(async (tx) => {
-      await appendEvent(tx, { type: "step.not-made", subject: task.input.feature, at: s.now(), actor: factoryActor, cause: `task:${task.id}`, data: { feature: task.input.feature, gate: w.cursor, reason: why } });
-      Object.assign(await walkDoc(tx, task.input.feature), { status: "failed", openGateId: null });
-      await reopen(tx, task.input.walk.work!.factory);
-      return { status: "terminal", outcome: { status: "failed", message: `a step at ${w.cursor} could not be made: ${why}` } };
-    });
-    s.watch.notify(task.input.feature);
-    return;
+    return notMade(s, task, w.cursor, (e as Error).message, run);
   }
   const real = own ?? task.input.walk.script?.real;
   const realBinding = own ?? task.input.walk.script?.real?.roles[role];
@@ -493,13 +497,23 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
   const round = w.rounds[gate]!;
   const merging = gate === "9-pr" && rec?.move.kind === "approve" && (await s.store.snapshot<ConceptPinDocData>("kiln.concept-pin", feature))?.versions !== undefined, approved = merging ? await headOf(s) : null;
   // r63 (FR-015): the person's words and answers stand in the copy before anybody goes on from it. Done again after a crash it writes the same
+  let kept: { commit: string; made: boolean } | null = null, names: string[] = [];
   if (rec && walk.work && s.work?.write) {
     const a = await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", gateId), copy = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
     if (a?.files && copy?.place && (a.words?.length || a.answers?.length)) await s.work.write(copy as FeatureCopy, a.files.map((f) => ({ path: f.path, text: f.text })));
     await s.hooks.at("feature.answers-written");
     if (run.signal.aborted) return;
+    // FR-017: what was approved is one commit on the feature's branch, before the next step reads it
+    names = rec.move.kind === "approve" ? ((await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId))?.files ?? []).map((f) => f.name) : [];
+    if (names.length > 0 && copy?.place && s.work.commit) try { kept = await s.work.commit(copy as FeatureCopy, { feature, title: walk.work.title, gate: flow.gates.find((g) => g.key === gate)!.name, step: gateId }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, gate, `the approved document could not be committed: ${(e as Error).message}`, run); }
+    if (kept) await s.hooks.at("feature.document-committed");
+    if (run.signal.aborted) return;
   }
   await run.commit(async (tx) => {
+    if (kept) {
+      const fw = await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}); fw.commits = { ...plain(fw.commits ?? {}), [gateId]: kept.commit };
+      await appendEvent(tx, { type: "document.committed", subject: feature, at: s.now(), actor: factoryActor, cause: rec!.key, data: { feature, gate, round, commit: kept.commit, files: names } });
+    }
     const wd = await walkDoc(tx, feature);
     wd.openGateId = null;
     let out: Applied | null = null;

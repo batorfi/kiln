@@ -88,6 +88,8 @@ export interface FeatureWorkApi {
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
+  /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
+  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean }>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
 }
 export interface FeatureBinding { model: string; roleVersion?: number }
@@ -104,7 +106,7 @@ export interface FeatureMaterial {
   command?: { text: string; source: string; digest: string; /** What the command may write, as patterns. */ writes: string[]; /** Hooks of the project that were not run. Null: their file cannot be read. */ hooks: string[] | null };
 }
 /** `kiln.feature-work`, by feature (r63): what a feature that KILN builds stands on. */
-export interface FeatureWorkDocData extends Partial<FeatureCopy> { feature?: string; name?: string; roles?: Record<string, FeatureBinding>; limitUsd?: number; begunAt?: number; begunBy?: string }
+export interface FeatureWorkDocData extends Partial<FeatureCopy> { feature?: string; name?: string; roles?: Record<string, FeatureBinding>; limitUsd?: number; begunAt?: number; begunBy?: string; /** The commit of each approved round, by gate id. */ commits?: Record<string, string> }
 export interface Move {
   kind: MoveKind;
   /** Never empty or blank: a move with no decider is refused (constitution V). */

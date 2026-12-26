@@ -2,6 +2,7 @@
 // real record — walk/brief.ts's own gateBrief()/admissionBrief() stay exactly as they are (this file's own line 1 comment: "the full ten-part brief is r20's"); this adds the rest (the work, the
 // yardstick, provenance, history, the options) from the flow definition, the committed record and the gate's own stored documents. Never persisted (constitution IX): nothing here is a second
 // source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
+import type { GateDocumentDocData } from "./document-check.ts";
 import { beginsNow } from "../roadmap/ready.ts";
 import { spendOf } from "../spend.ts";
 import type { Event } from "#contracts/events/types.ts";
@@ -54,6 +55,8 @@ interface OpeningBrief {
  * any automatic fix rounds that have completed SINCE — the one thing that can actually change while a gate stays open and not yet decided (the walk never advances this gate's own cursor, nor
  * re-pins its applicability or triage, while a person's move is still pending on it; only an automatic `mitigate` round touches `fix.used`/`fix.verdicts` in that window).
  */
+/** r63: which versions of the documents stand at the gate, so that a decision on an older page is refused. Asked only of an owner that builds features: see the note on reads below. */
+async function versionsOf(s: Services, gateId: GateId): Promise<{ documents?: JSON }> { const d = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); return d?.files ? { documents: d.files.map((f) => [f.name, f.digest]) } : {}; }
 export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): Promise<JSON> {
   // r22 (US5, FR-040-045, contracts/gate0-binding.md, research.md R2): gate0's own `stateVersion` now
   // genuinely changes whenever the roadmap does — `gate/move.ts`'s existing staleness comparison starts
@@ -66,7 +69,7 @@ export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): 
   }
   const b = await s.store.snapshot<BriefDocData>("kiln.brief", gateId);
   const opening = (b?.content ?? null) as OpeningBrief | null;
-  const base = { applicability: (opening?.applicability ?? null) as JSON, recross: (opening?.recross ?? null) as JSON, triage: (opening?.triage ?? null) as JSON };
+  const base = { applicability: (opening?.applicability ?? null) as JSON, recross: (opening?.recross ?? null) as JSON, triage: (opening?.triage ?? null) as JSON, ...(s.work?.read ? await versionsOf(s, gateId) : {}) };
   // US6/T044 (data-model.md §2 names `evidenceGrants` as a live fact the digest should cover): NOT read here.
   // Found at code review: adding a second `s.store.snapshot` call to THIS function makes it a hardcoded
   // `[]` on purpose, not a placeholder left unfinished — `move.ts`'s `decide()` calls `stateVersion()` (and so
