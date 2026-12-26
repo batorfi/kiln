@@ -2,14 +2,18 @@
 // channel (`realWikiPort`, injected at `kiln owner` start-up) — the SAME discipline `roadmap-commands.ts`
 // already follows. Per Clarification 4 (CLI/channel-only this row), there is no browser route for any of this.
 import { readFile } from "node:fs/promises";
-import { basename, extname } from "node:path";
+import { basename, extname, resolve } from "node:path";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { WIKI_USAGE } from "./wiki-usage.ts";
 import { flags, need, unknown } from "./cli-flags.ts";
 import { sayFlag } from "#knowledge/flags.ts";
 import { plain, questionCommand } from "./question-commands.ts";
-import { openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { sayRight } from "#record/config/knowledge-rights.ts";
+import { addForZed, EXTENSION, forZed } from "./for-zed.ts";
+import { personHere } from "./web-operator.ts";
+import { mayWrite, openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
 
 const usage = (why: string): number => {
   console.error(`${why}\n${WIKI_USAGE}`);
@@ -161,6 +165,21 @@ async function maturity(args: string[]): Promise<number> {
   return "refused" in (r as object) ? 1 : 0;
 }
 
+/** r44 T033: shown first, added after a yes, and never over something that is there. No running factory is needed. */
+async function prepare(args: string[]): Promise<number> {
+  const yes = args.includes("--yes"), f = flags(args.filter((a) => a !== "--yes")); if ("error" in f) return usage(f.error); const odd = unknown(f, ["vault", "store", "vault-path", "config-dir", "host-dir", "by"]); if (odd) return usage(odd);
+  const scope = f.vault === undefined ? "factory" : SCOPES.find((s) => s === f.vault); if (!scope) return usage(`--vault must be "factory", "workshop" or "team", got "${f.vault}"`);
+  const c = openKnowledge({ store: f.store, vaultPath: f["vault-path"], configDir: f["config-dir"], hostDir: f["host-dir"] }), b = c.bases.find((x) => x.scope === scope); if (!b) { console.error(`there is no knowledge base of ${SCOPE_WORDS[scope]} here`); return 1; }
+  const z = forZed(b), text = z.text.trimEnd().split("\n").map((l) => `  ${l}`).join("\n"), install = `What you install in Zed, with "${EXTENSION.where}": ${EXTENSION.name}, made by ${EXTENSION.by}. KILN does not install it. ${EXTENSION.known}`;
+  if (z.state === "there") { console.log(`${plain(z.folder)} is prepared already: ${z.file} names ${EXTENSION.name}.\n${install}`); return 0; }
+  if (z.state === "without it") { console.log(`${z.file} is there already, and KILN leaves it as it is. What is missing in it:\n${text}\n${install}`); return 0; }
+  if (z.state === "shared") { console.log(`This is the copy of what your team shares, so KILN adds nothing to it. For your own settings of Zed, if you like:\n${text}\n${install}`); return 0; }
+  if (z.state === "in the way") { console.error(`Something else is at ${plain(z.folder)}/.zed. KILN leaves it as it is.`); return 1; }
+  console.log(`One new file, and no page is changed: ${plain(z.folder)}/${z.file}\n${text}\n${install}`); if (!yes) { console.log("Nothing was added yet. To add it: --yes"); return 0; }
+  const by = f.by ?? personHere(resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), c.configDir), right = mayWrite(c, scope, by); if (!right.may) { console.error(`${sayRight(right)}. Nothing was added.`); return 1; }
+  if (!(await addForZed(b, z.digest))) { console.error("Something is there now, so KILN added nothing."); return 1; } console.log("Added."); return 0;
+}
+
 export async function wikiCommand(sub: string | undefined, args: string[]): Promise<number> {
   if (sub === "search") return find(args);
   if (sub === "ingest") return ingest(args);
@@ -170,5 +189,6 @@ export async function wikiCommand(sub: string | undefined, args: string[]): Prom
   if (sub === "revert") return revert(args);
   if (sub === "maturity") return maturity(args);
   if (sub === "propose") return propose(args);
+  if (sub === "for-zed") return prepare(args);
   return usage(`unknown wiki command "${String(sub)}"`);
 }

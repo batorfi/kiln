@@ -58,8 +58,8 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 6: Knowledge bases (part C, US4)
 
-- [ ] T033 Tests, then `for-zed`: shows, asks, adds one file, overwrites none; KILN's check passes as before (FR-020, FR-022).
-- [ ] T034 The page as design 6, and *Open in Zed* for a knowledge base and for specifications.
+- [X] T033 Tests, then `for-zed`: shows, asks, adds one file, overwrites none; KILN's check passes as before (FR-020, FR-022).
+- [X] T034 The page as design 6, and *Open in Zed* for a knowledge base and for specifications.
 
 ## Phase 7: The whole
 

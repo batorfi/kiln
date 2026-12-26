@@ -11,6 +11,7 @@ export const WIKI_USAGE = `usage: kiln wiki search <words> [--vault factory|work
        kiln wiki findings --resolve <id> --store <dir> --by <actor>
        kiln wiki revert --ingest <unit-id> --store <dir> --by <actor> [--vault factory|workshop]
        kiln wiki propose --learning <id> --store <dir> --by <actor>
+       kiln wiki for-zed [--vault factory|workshop|team] [--store <dir>] [--by <person>] [--yes]    shows the one file that KILN adds so that Zed follows links; adds it with --yes
        kiln wiki maturity <page> --to validated --checked-against <code:…|measurement:…|source:…> --store <dir> --by <actor> [--vault factory|workshop]
        kiln wiki maturity <page> --to exploratory --store <dir> --by <actor> [--vault factory|workshop]
 The same can be done in the browser, on the Knowledge screen of kiln owner.`;

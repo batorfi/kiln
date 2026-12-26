@@ -9,7 +9,7 @@ export interface Behind { port: number; secret: string }
 export const PASSED: Record<"GET" | "POST", ReadonlySet<string>> = {
   GET: new Set(["/events", "/now", "/gate/read", "/notify/prefs", "/gate", "/needs", "/roadmap", "/roadmap/compare", "/roadmap/why", "/roadmap/pages", "/scan", "/foundations",
     "/concepts", "/concepts/check", "/concepts/differences", "/concepts/draft", "/concepts/opinion", "/concepts/page", "/concepts/prd", "/concepts/proposal", "/concepts/session", "/concepts/shareable", "/concepts/trace", "/concepts/versions",
-    "/knowledge", "/knowledge/document", "/knowledge/findings", "/knowledge/learnings", "/knowledge/page", "/knowledge/question", "/knowledge/questions", "/knowledge/revert", "/knowledge/search", "/knowledge/source", "/knowledge/work",
+    "/knowledge", "/knowledge/document", "/knowledge/findings", "/knowledge/for-zed", "/knowledge/learnings", "/knowledge/page", "/knowledge/question", "/knowledge/questions", "/knowledge/revert", "/knowledge/search", "/knowledge/source", "/knowledge/work",
     "/bench", "/bench/asked", "/bench/branches", "/bench/candidate", "/bench/command", "/bench/focus", "/bench/note", "/bench/promotion", "/bench/research", "/bench/search", "/bench/shared", "/bench/spike", "/bench/team",
     "/feed", "/feed/item", "/feed/original", "/place/editor", "/place/lines"]),
   POST: new Set(["/gate/decide", "/gate/act", "/notify/set-prefs",

@@ -67,7 +67,7 @@
     fill();
     place([header(look ? [home(), look[2]] : ["Knowledge"], look ? look[2] : "Knowledge", cap(all.bases.map(function (b) { return b.words; }).join(", ").replace(/, ([^,]+)$/, " and $1")), two()), seek(), tabs("/"), h("div", { cls: "wide" },
       h("section", { cls: "card", "aria-label": "Pages" }, h("div", { cls: "row row--between" }, count, h("div", { cls: "row" }, h("label", { for: "base" }, "From"), pick)), look ? h("p", {}, linkTo("/", "See all pages")) : null, list),
-      h("div", { cls: "stack" }, all.flags.length ? card("What needs a look", h("ul", { cls: "checks" }, all.flags.map(function (f) { var k = FLAG[f.flag]; return h("li", {}, h("span", { "aria-hidden": "true" }, k[1]), h("span", {}, linkTo("/flagged/" + f.flag, (f.yes ? f.yes + " " + k[2].toLowerCase() : k[2]) + (f.unknown ? (f.yes ? ", " : ": ") + f.unknown + " unknown" : "")))); }))) : null, who()))]);
+      h("div", { cls: "stack" }, all.flags.length ? card("What needs a look", h("ul", { cls: "checks" }, all.flags.map(function (f) { var k = FLAG[f.flag]; return h("li", {}, h("span", { "aria-hidden": "true" }, k[1]), h("span", {}, linkTo("/flagged/" + f.flag, (f.yes ? f.yes + " " + k[2].toLowerCase() : k[2]) + (f.unknown ? (f.yes ? ", " : ": ") + f.unknown + " unknown" : "")))); }))) : null, who(), card("In your editor", h("p", {}, linkTo("/zed/" + (chosenBase || "factory"), "Read these pages in Zed")))))]);
   }
   function seeSearch() {
     if (!sought.trim()) return place([header([home(), "Search"], "Search", "Titles and text of every page. No model is asked."), seek(), tabs("/")]);
@@ -324,6 +324,23 @@
     });
   }
 
+  // ── r44 T034 (design 6): a knowledge base in Zed ──
+  function seeZed(scope) {
+    return get("/knowledge/for-zed", { in: scope }).then(function (z) {
+      var name = z.scope === "factory" ? z.factory : cap(z.words), code = function () { return h("pre", { cls: "command", tabindex: "0", "aria-label": "The settings" }, z.text.trim()); }, stands = function (look, title, more) { return h("div", { cls: "standing" + (look ? " standing--" + look : "") }, h("p", {}, h("strong", {}, title)), h("p", {}, more)); }, path = function (t) { return h("span", { cls: "path" }, t); };
+      var add = function (e) { run(e.currentTarget, function () { return act("for-zed", { in: z.scope, digest: z.digest }); }, function () { say("The file is there. No page was changed."); return seeZed(scope); }, function (x) { if (x.status !== 409) return false; say(cap(x.message)); seeZed(scope); return true; }); };
+      var what = z.state === "new" ? card("What KILN adds", [stands("", "One new file. No page is changed.", [path(z.file), " in ", path(z.folder)]), code(), z.may ? h("div", { cls: "row" }, button("Add it", "primary", add), linkTo("/", "Leave it", { cls: "button button--secondary" })) : note(dot(z.why || "You may not change this knowledge base"))])
+        : z.state === "there" ? card("What KILN adds", stands("ok", "The file is there.", [path(z.file), " in ", path(z.folder), " names " + z.extension.name + ". KILN has nothing to add."]))
+        : z.state === "without it" ? card("What is missing", [stands("quiet", "The file is there already. KILN leaves it as it is.", ["Add this to ", path(z.file), " in ", path(z.folder), " yourself:"]), code()])
+        : z.state === "shared" ? card("What KILN adds", [stands("quiet", "Nothing. Your team shares this folder.", "A file of your own would keep KILN from taking and giving changes there. For your own settings of Zed, if you like:"), code()])
+        : card("What KILN adds", stands("quiet", "Nothing. Something else is there already.", ["KILN leaves ", path(".zed"), " in ", path(z.folder), " as it is."]));
+      var place_ = window.kilnPlace(kit), open = z.place ? place_(Object.assign({}, z.place, { words: "Open in Zed" })) : null, spec = z.spec && z.spec.place ? place_(Object.assign({}, z.spec.place)) : null, hidden = h("p", { hidden: true, cls: "side-note" }, "KILN finds no Zed on this machine."); get("/place/editor").then(function (r) { hidden.hidden = r.zed === true; }, function () {});
+      place([header([home(), name], "Read " + (z.scope === "factory" ? name + "’s knowledge" : "the knowledge of " + z.words) + " in Zed", "The pages can be read there already. This makes their links lead somewhere."), all.bases.length > 1 ? h("nav", { "aria-label": "Which knowledge base" }, h("ul", { cls: "tabs" }, all.bases.map(function (b) { return h("li", {}, linkTo("/zed/" + b.scope, cap(b.words), b.scope === z.scope ? { "aria-current": "page" } : {})); }))) : null, h("div", { cls: "wide" }, h("div", { cls: "stack" }, what,
+        card("What you install in Zed", [h("p", {}, "An extension that understands links such as ", path("[[Retries]]"), ". KILN does not install it."), h("dl", { cls: "facts" }, h("dt", {}, "Its name"), h("dd", {}, z.extension.name), h("dt", {}, "Made by"), h("dd", {}, z.extension.by), h("dt", {}, "Where"), h("dd", {}, "in Zed: ", h("strong", {}, z.extension.where))), note(z.extension.known)])),
+        h("div", { cls: "stack" }, card("Then", [open, hidden, note("Whoever may edit this knowledge base can correct pages there. KILN takes the change when it looks next.")]), spec ? card("The newest specification", [spec, note("It opens in your copy of the repository. KILN adds nothing there.")]) : null, z.state === "new" ? card("If the file is there already", stands("quiet", "KILN leaves it as it is.", "It shows what is missing, and you add it.")) : null, card("Without Zed", h("p", {}, "The pages stay plain Markdown, for Obsidian and any editor."))))]);
+    });
+  }
+
   // ── which of them ──
   function show() {
     if (leave) { leave(); leave = null; }
@@ -346,6 +363,7 @@
       if (at[1] === "edit" && at[3]) return seeEdit(at[2], rest(3));
       if (at[1] === "validate" && at[3]) return seeValidate(at[2], rest(3));
       if (at[1] === "upkeep") return seeUpkeep();
+      if (at[1] === "zed") return seeZed(at[2] || "factory");
       return place([header([home()], "There is no such page here"), h("p", {}, linkTo("/", "See the pages"))]);
     }).catch(function (e) {
       if (mine !== visit) return;
