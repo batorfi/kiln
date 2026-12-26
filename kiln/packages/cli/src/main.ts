@@ -40,6 +40,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "record") return import("./record-commands.ts").then((m) => m.recordCommand(rest[0], rest.slice(1)));
   if (command === "feature") return import("./feature-commands.ts").then((m) => m.featureCommand(rest[0], rest.slice(1)));
   // r20 (DIR-6/WEB-6): `kiln needs` and `kiln status` — the same channel-only discipline as owner/gate/feature above.
+  if (command === "now") return import("./now-commands.ts").then((m) => m.nowCommand(rest)); // r63
   if (command === "needs") return import("./needs-commands.ts").then((m) => m.needsCommand(rest));
   if (command === "insights") return import("./insight-commands.ts").then((m) => m.insightsCommand(rest)); // r36
   if (command === "flow") return import("./flow-commands.ts").then((m) => m.flowCommand(rest[0], rest.slice(1))); // r36

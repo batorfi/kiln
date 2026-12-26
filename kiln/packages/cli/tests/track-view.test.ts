@@ -5,6 +5,7 @@ import { v2 } from "#contracts/flow/v2.ts";
 import type { GateLine, StepLine } from "#server/records.ts";
 import { railOf } from "../src/gate-words.ts";
 import { beatOf, trackOf, type TrackOf } from "../src/track-view.ts";
+import { lasted, nowText } from "../src/now-commands.ts";
 import { states } from "./support/track-states.ts";
 
 test("every state has a word of its own, says what happens, and moves only while KILN works", () => {
@@ -21,4 +22,9 @@ test("the steps for a gate stand in their order, with what comes before a person
   const step = (what: string, state: StepLine["state"], began: number, ended: number | null): StepLine => ({ what, state, began, ended }) as StepLine, gate = { gateKey: "1-concept", state: "decided", ended: 50 } as GateLine;
   assert.deepEqual(beatOf(v2, "2-architecture", [gate], [step("writes: Concept", "done", 10, 40), step("writes: Architecture", "runs", 60, null)]).map((b) => [b.state, b.text]), [["on", "writes: Architecture"], ["next", "a judge reads it"], ["next", "the gate opens"]]);
   assert.deepEqual(beatOf(v2, "2-architecture", [gate], [step("writes: Architecture", "done", 60, 90), step("judges: Architecture", "runs", 91, null)]).map((b) => [b.state, b.ms]), [["done", 30], ["on", null], ["next", null]]); assert.deepEqual(beatOf(v2, "2-architecture", [gate], []), []);
+});
+test("kiln now says the same in words, and a factory that does not run says how it is started", () => {
+  const now = 1_000_000, all = states(now), t = (k: string): string[] => nowText("Retry a payment", all[k]!, now);
+  assert.deepEqual(t("works"), ["Retry a payment", "✓ Roadmap gate  ✓ Concept  ✓ Architecture  ✓ Experience design  ● Specification  ○ 7 more", "KILN works: Specification is being written. For 2 min 10.", "Nothing needs you."]);
+  assert.deepEqual(t("waits").slice(1), ["✓ Roadmap gate  ✓ Concept  ✓ Architecture  ✓ Experience design  ! Specification  ○ 7 more", "Waits for you: What exactly counts as done? For 10 min 00."]); assert.equal(t("merge")[1]!.endsWith("! Merge"), true); assert.equal(lasted(3 * 3_600_000 + 5 * 60_000), "3 h 05");
 });

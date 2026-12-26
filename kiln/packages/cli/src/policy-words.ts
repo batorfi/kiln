@@ -4,7 +4,7 @@ import type { ParsedConfig, FactoryFile } from "#record/config/read.ts";
 export const PROFILES: Record<string, string> = { "local-only": "only on this machine", hybrid: "here, and elsewhere where it is allowed", "remote-first": "elsewhere first" };
 /** What a request can hold, as KILN tells them apart. */
 export const KINDS: Record<string, string> = { diff: "changes to the code", spec: "specifications", design: "designs", source: "code and all other texts" };
-export const named = (role: string): string => { const t = role.replaceAll("-", " ").replace(/\bui\b/, "UI"); return t.charAt(0).toUpperCase() + t.slice(1); };
+export const named = (role: string): string => { const t = role.replaceAll("-", " ").replace(/\bu[ix]\b/, (x) => x.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
 export const list = (x: string[]): string => (x.length < 2 ? x.join("") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`);
 export const money = (n: number): string => `$${n.toFixed(2)}`;
 

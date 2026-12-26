@@ -1,16 +1,14 @@
 // r63 T044 (FR-041, SC-006, research R20): the track in the Chrome of this machine. It moves only while a step runs, stands still for a person who asked for less motion and when KILN is not heard, and says every state in words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { shot } from "./support/shot.ts";
 import { states } from "./support/track-states.ts";
 import { atDoor, workshop } from "./support/workshop-room.ts";
 
 const motion = (p: Page, reduce: boolean): Promise<unknown> => p.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" }] });
 /** The states in which something moves. */
 const moving = (p: Page): Promise<string[]> => p.run(`return [...new Set(document.getAnimations().filter((a) => a.playState === "running" && /^track-/.test(a.animationName || "")).map((a) => a.effect.target.closest("[data-of]").dataset.of))].sort();`);
-async function shot(p: Page, name: string): Promise<void> { const dir = process.env.KILN_SHOTS; if (!dir) return; mkdirSync(dir, { recursive: true }); for (const [width, dark] of [[1440, false], [1280, true], [390, false]] as const) { await p.look(width, dark); const m = await p.send("Page.getLayoutMetrics"), r = await p.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(3200, m.cssContentSize.height), scale: 1 } }); writeFileSync(join(dir, `${name}-${width}${dark ? "-dark" : ""}.png`), Buffer.from(r.data, "base64")); } }
 
 test("every state is told in words, moves only while KILN works, and stands still without a connection or with less motion", { skip: CHROME ? false : "there is no Chrome on this machine", timeout: 60_000 }, () => workshop((w) => atDoor(w, (a) => withChrome(`http://127.0.0.1:${a.door.port}/?secret=${a.door.secret}`, async (p) => {
   await p.until("document.querySelector('main .thirds')"); await motion(p, false);

@@ -23,6 +23,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln notify set --store <dir> --person <actor> --gates <key,key,…>  (r21: which gate kinds should actively notify this person — information only)
        kiln needs --store <dir> [--order default|oldest-first|teammates-first|by-factory]  (r20: Needs you — waiting on you, suggestions, worth knowing)
        kiln status --store <dir>  (r20: the same workshop/factory projection the browser's live view shows)
+       kiln now [--in <factory>|--store <dir>] [--json]  (r63: where each feature is, whose turn it is, and since when)
        kiln feature admit --store <dir> --key <k> --feature <f> --walk <file.json>
        kiln feature next  --store <dir> --feature <f> [--after <gateId>]     (waits for an event; one JSON line)
        kiln feature state --store <dir> --feature <f>
