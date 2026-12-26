@@ -609,7 +609,7 @@ test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachab
 test("a remote judge's request that comes back as a failed reply fails the step with its reason, and is never an empty review", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => ({ ...textReply(""), content: [], stopReason: "error", errorMessage: "402: no credit" }) as never });
-    await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /402: no credit/.test(e.message));
+    await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /^the credit at \S+ does not cover .* Add credit there, or go on with another model\. \(402: no credit\)$/.test(e.message));
   }));
 
 test("a router that holds back money for requests in flight is waited for as long as it says, three times at most; a real lack of credit is not (r63)", () =>

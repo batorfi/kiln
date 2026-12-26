@@ -211,6 +211,11 @@ export class RemoteJudgeUnreachableError extends Error {
 /** r63 (found by the first paid walk): the router holds back the price of the longest reply of each request, and lets go of it only a while after the reply. Requests that follow each other quickly add up, until it refuses one with 402, "in flight", and says how long to wait.
  * That is no lack of credit and nothing was charged, so the same request is sent again after that time, to the same model. Null: any other refusal. */
 export function heldBackFor(message: string): number | null { if (!/^402\b/.test(message) || !/in_flight_budget_exhausted/.test(message)) return null; const s = Number(/"retry-after"\s*:\s*"?(\d{1,5})/i.exec(message)?.[1] ?? 30); return Math.min(Math.max(s, 5), 180) * 1000; }
+/** r63: a person reads this where the feature stands still. A writer is no judge, and a lack of credit is no broken connection. */
+export function whyNotAsked(o: { model: string; provider: string; vendor: string }, message: string): string {
+  if (/^402\b/.test(message)) return `the credit at ${o.provider} does not cover the most that this request to "${o.model}" can cost, so it was not sent on and cost nothing. Add credit there, or go on with another model. (${message})`;
+  return `the model "${o.model}" (${o.provider}/${o.vendor}) is unreachable: ${message}`;
+}
 const HELD_BACK_TRIES = 3;
 class HeldBackError extends Error { readonly ms: number; constructor(ms: number) { super("held back"); this.ms = ms; } }
 
@@ -873,7 +878,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
               // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
               // step, named why, through the existing uncaught-error path — never a fallback, never a retry
               // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
-              if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+              if (remote) throw new RemoteJudgeUnreachableError(whyNotAsked({ model: input.model, provider: remote.piProviderId, vendor: remote.vendorModelId }, e instanceof Error ? e.message : String(e)));
               throw e;
             }
           })),

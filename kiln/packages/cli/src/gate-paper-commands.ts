@@ -44,6 +44,11 @@ export function objectionsText(x: ObjectionsView): string[] {
   const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1), say = (e: ObjectionView): string[] => [`O${e.n}   ${e.title}  (${e.state === "open" ? "open" : e.state === "settled" ? "settled" : `approved over at ${e.gate}`})`, ...(e.text ? [`      ${cap(e.by)}: ${one(e.text)}`] : []), ...(e.answer ? [`      ${cap(e.answer.who)}: ${e.answer.state === "changed" ? "Changed." : "I keep it."} ${cap(one(e.answer.says))}${e.answer.same ? "  (the document itself did not change)" : ""}`.trimEnd()] : []), ...(e.looked && (e.looked.says || e.looked.state === "stays") ? [`      ${cap(e.by)}, after the answer: ${e.looked.state === "settled" ? "It is settled." : "It stays."} ${one(e.looked.says ?? "")}`.trimEnd()] : []), ...(e.reason ? [`      ${cap(e.reason.who)}, who approved it all the same: ${one(e.reason.text)}`] : [])];
   const out = [...x.open, ...x.done, ...x.before].flatMap(say); return [...(x.looking ? [`The ${x.judge} reads it again now.`] : []), ...(x.failed ? [`! The ${x.judge} could not look again: ${x.failed}.`] : []), ...(out.length ? [x.open.length ? `! ${many(x.open.length, "objection")} of the ${x.judge} ${x.open.length === 1 ? "is" : "are"} open. An approval needs a reason for each: --accept "O${x.open[0]!.n}: …"` : "No objection is open.", ...out] : []), ...x.unseenThen.map((u) => `! Approved at ${u.gate} without a judge's reading: ${u.parts.join("; ")}`)];
 }
+/** r63 T048: a judge that approves may still have found something, or say what it could not look at. A person hears that before they decide. With an objection its own words stand there already. */
+export function judgedText(evidence: unknown, judge: string): string[] {
+  const v = (evidence as { judgeVerdict?: { verdict?: string; note?: string; findings?: { text?: string }[] } | null } | null)?.judgeVerdict; if (v?.verdict !== "approve") return [];
+  return [`The ${judge} has no objection.${v.note ? ` ${one(v.note)}` : ""}`, ...(v.findings ?? []).filter((x) => x.text).map((x) => `  - ${one(x.text!)}`)];
+}
 /** The gate with a document that waits. */
 async function gateOf(o: PaperOf, asked: string | undefined): Promise<DocumentView> {
   if (asked !== undefined) { const v = await documentOf({ f: o.client, storeDir: o.store, me: o.me }, asked); if (!v) throw new Wrong(`the gate ${named(asked, 80)} has no document`); return v; }
@@ -69,13 +74,14 @@ function rowText(f: FileView, r: Row, whole: boolean): string {
 }
 const changedText = (r: Row): string => (r.pieces ?? []).map((p) => (p.kind === "same" ? p.text : p.kind === "gone" ? `[-${p.text.trim()}-] ` : `{+${p.text.trim()}+} `)).join("").replace(/ {2,}/g, " ").trim();
 
-export function readText(v: DocumentView, o: { file?: string; part?: string; all?: boolean; changes?: boolean; objections?: ObjectionsView | null }): string {
+export function readText(v: DocumentView, o: { file?: string; part?: string; all?: boolean; changes?: boolean; objections?: ObjectionsView | null; judged?: string[] }): string {
   const f = fileOf(v, o.file), gate = v.gateId.split(":")[2]!, out: string[] = [];
   if (o.part !== undefined) { const r = partOf(f, o.part); return r.question ? [questionText(f, r), ...beside(r)].join("\n") : [rowText(f, r, true), ...(r.pieces ? ["", `      Since the last round: ${changedText(r)}`] : [])].join("\n"); }
   out.push(`${gateName(gate, flowOf(CURRENT_FLOW))}, round ${v.round}: ${ABOUT_DOCUMENT[gate]?.asks ?? f.name}`, `${f.name}${v.files.length > 1 ? `   also here: ${v.files.filter((x) => x !== f).map((x) => `${x.name}${x.counts.open ? ` (${many(x.counts.open, "question")} open)` : ""}`).join(", ")}` : ""}`, "");
   if (v.besides.length > 0) out.push(`Approving also commits ${many(v.besides.length, "file")} that this gate does not show: ${v.besides.slice(0, 8).join(", ")}${v.besides.length > 8 ? " …" : ""}`);
   for (const c of v.ownWords.changed) out.push(`! The writer changed your own words at ${c.title} (${c.file}). You wrote: ${one(c.was)}`); if (v.replies && v.replies.silent > 0) out.push(`! ${v.replies.silent} of ${many(v.replies.all, "comment")} of the last round ${v.replies.silent === 1 ? "has" : "have"} no answer.`);
   if (o.objections) { const t = objectionsText(o.objections); if (t.length > 0) out.push(...t, ""); }
+  if (o.judged?.length) out.push(...o.judged, "");
   if (v.unseen?.length) out.push(`! The ${o.objections?.judge ?? "judge"} has not seen as it stands now: ${v.unseen.slice(0, 8).map((u) => `${u.title} (${u.file})`).join(", ")}${v.unseen.length > 8 ? " …" : ""}. kiln gate look-again asks for it`, "");
   v.drawings.forEach((d, i) => { out.push(`S${i + 1}   ${d.title}  (${d.name}${d.change === "added" || d.change === "changed" ? `, ${d.change === "added" ? "new" : "changed"}` : ""})`, ...beside({ said: d.said } as unknown as Row), ...d.comments.map((c) => `      you, not sent yet${c.at ? `, at ${c.at.x},${c.at.y}` : ""}: ${one(c.text)}`)); }); if (v.drawings.length > 0) out.push("The page of this gate shows these as drawings.", "");
   if (o.changes) {
@@ -92,7 +98,7 @@ const keptText = (d: Draft): string => { const n = [[d.comments?.length ?? 0, "c
 export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ code: number; text: string }> {
   try {
     const { words, f, on, accept } = wordsOf(args), v = await gateOf(o, f.gate), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
-    if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), objections: x }) };
+    if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] }) };
     if (accept.length > 0 && sub !== "approve") throw new Wrong("--accept goes with approve", 2);
     if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${r.result.role.replace(/-/g, " ")} reads it again. kiln gate read shows what comes of it.` }; }
     if (sub === "comment" || sub === "answer" || sub === "change") {
