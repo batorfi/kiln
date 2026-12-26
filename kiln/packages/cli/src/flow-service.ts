@@ -10,7 +10,7 @@ import { factoryHome } from "./factory-home.ts";
 
 export interface StopSeen { key: string; name: string; /** Always there, only sometimes, or added by a file of the settings. An added one can also be there only sometimes: `when` says it. */ look: "always" | "sometimes" | "added"; /** Below its name, when it is not always there. */ small: string | null; question: string | null; after: string | null; when: string; judge: string | null; may: string[]; /** Of the features that began with this flow: for how many it had to be decided whether the gate applies, and for how many it did. */ cases: { all: number; applied: number } | null }
 export interface FlowSeen { name: string; /** Null: KILN's own. */ file: string | null; used: { name: string; features: number }[]; gates: StopSeen[]; noSkip: boolean; trouble: { why: string; /** Nothing of the file could be read, so no feature can begin with any flow of the files. */ unread: boolean } | null; /** Another file is broken, and so this one cannot be used either. */ held: boolean }
-export interface FlowsSeen { flows: FlowSeen[]; /** Files of gates that cannot be read. */ gates: { file: string; why: string }[]; folder: string; /** Flows that features began with, and whose file is not there any more. */ gone: { name: string; features: number }[]; /** Factories whose record could not be counted. */ left: string[] }
+export interface FlowsSeen { flows: FlowSeen[]; /** Files of gates that cannot be read. */ gates: { file: string; why: string }[]; folder: string; /** Flows that features began with, and whose file is not there any more. */ gone: { name: string; features: number }[]; /** Factories whose record could not be counted. */ left: string[]; /** Of how many factories KILN looked for features. */ asked: number }
 
 const MAY: Record<string, string> = { approve: "approve", revise: "ask for a revision", reject: "reject", restart: "restart", "split+revise": "split the work", "edit-rows": "edit rows", "add-row": "add rows", "drop-row": "drop rows", mitigate: "let KILN repair it" };
 const or = (all: readonly string[]): string => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} or ${all.at(-1)}`), folder = (glob: string): string | null => /^([^*?[{]+)\/\*\*(?:\/\*)?$/.exec(glob)?.[1] ?? null;
@@ -38,7 +38,7 @@ export async function flowsOf(configDir: string, factories: readonly { name: str
     if (f.flow !== null) return seen(f.name, f.name, f.file, f.flow); const no = NO_FILE.exec(f.why)?.[1]; return { name: f.name, file: f.file, used: used(f.name), gates: [], noSkip: false, held: false, trouble: { why: no !== undefined ? `It names a gate “${no}” that has no file` : f.why, unread: true } };
   })];
   const known = new Set(["v1", "v2", "", ...read.flows.map((f) => f.name)]);
-  return { flows, gates: read.badGates, folder: resolve(configDir), gone: [...begun].filter(([n]) => !known.has(n)).map(([name, x]) => ({ name, features: x.reduce((n, y) => n + y.features, 0) })), left: left.sort() };
+  return { flows, gates: read.badGates, folder: resolve(configDir), gone: [...begun].filter(([n]) => !known.has(n)).map(([name, x]) => ({ name, features: x.reduce((n, y) => n + y.features, 0) })), left: left.sort(), asked: factories.length };
 }
 /** The factories whose settings are in this folder. */
 export const inFolder = <T extends { store: string }>(dir: string, otherwise: string, all: readonly T[]): T[] => all.filter((f) => { let home; try { home = factoryHome(f.store)?.configDir; } catch { home = undefined; } return resolve(home ?? otherwise) === resolve(dir); });

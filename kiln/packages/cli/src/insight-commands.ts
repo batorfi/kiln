@@ -32,10 +32,10 @@ export function journeyText(r: FeatureRecord): string {
   const wide = Math.max(...j.stops.map((s) => named(s.name, 40).length)), rows = j.stops.flatMap((s) => s.rounds.map((x) => roundWords(x, s.name))), a = Math.min(60, Math.max(0, ...rows.map((x) => x[0].length))), b = Math.max(0, ...rows.map((x) => x[1].length));
   for (const s of j.stops) {
     const t = s.times, all = t ? t.worked + t.waited + t.neither : 0, head = named(s.name, 40).padEnd(wide);
-    if (s.rounds.length === 0 && s.state !== "works") { out.push(`${head}  ${AHEAD(s)}`); continue; }
+    if (s.rounds.length === 0 && s.state !== "works" && s.state !== "stopped") { out.push(`${head}  ${AHEAD(s)}`); continue; }
     out.push(`${head}  ${t && all > 0 ? `worked ${lasting(t.worked)}   waited ${lasting(t.waited)}   neither ${lasting(t.neither)}` : ""}`.trimEnd());
     for (const x of s.rounds) { const [what, who, at] = roundWords(x, s.name); out.push(`  ${s.rounds.length > 1 ? x.round : " "}  ${what.padEnd(a)}  ${who.padEnd(b)}  ${at}`.trimEnd()); if (x.note) out.push(`       “${named(x.note, 160)}”`); }
-    if (s.state === "works") out.push("     ⓘ worked on now"); if (s.again) out.push("     it must be passed again"); if (s.fixes) out.push(`     repaired by itself ${s.fixes === 1 ? "once" : `${s.fixes} times`}`);
+    if (s.state === "works") out.push("     ⓘ worked on now"); if (s.state === "stopped") out.push(`     ! stopped here: ${named(s.why ?? "a step failed", 200)}`); if (s.again) out.push("     it must be passed again"); if (s.fixes) out.push(`     repaired by itself ${s.fixes === 1 ? "once" : `${s.fixes} times`}`);
   }
   return plain(out.join("\n"));
 }

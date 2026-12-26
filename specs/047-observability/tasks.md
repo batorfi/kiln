@@ -72,10 +72,10 @@ description: "Task list for Observability in full (r36)"
 
 ## Phase 9: The whole
 
-- [ ] T038 After everything: repository, gates and roadmap are the same (FR-072).
-- [ ] T039 Quickstart 1 to 6 in a live KILN with a local model; result in `notes.md`.
-- [ ] T040 PRD, concepts, roadmap; the new row for targets and the comparison between workshops; the note on the trace field in `docs/concepts/the-record.md`.
-- [ ] T041 Security review, suite, notes of part D.
+- [x] T038 After everything: repository, gates and roadmap are the same (FR-072).
+- [x] T039 Quickstart 1 to 6 in a live KILN with a local model; result in `notes.md`. *Two walks, neither to Merge: a step of the local model failed in each.*
+- [x] T040 PRD, concepts, roadmap; the new row for targets and the comparison between workshops; the note on the trace field in `docs/concepts/the-record.md`.
+- [x] T041 Security review, suite, notes of part D.
 - [ ] T042 **Needs a yes first**: one real collector, tried before the release. It is a program to install.
 - [ ] T043 *Needs people*: SC-009, SC-010.
 

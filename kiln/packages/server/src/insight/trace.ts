@@ -31,8 +31,8 @@ export function traceOf(r: FeatureRecord, tools: ToolsKept, factory: string, now
     gates.push({ ...part(`gate/${g.gateKey}/${g.round}`, start, end, g.closed ?? (r.over)), key: g.gateKey, name: g.name, round: g.round, opened: g.opened, entry: g.entry, worked: x?.worked ?? 0, waited: x ? x.waited : (g.ended ?? now) - g.opened!, steps: [] }); from = end ?? now;
   }
   // The work for a gate that was not opened yet.
-  const begun = r.steps.filter((s) => s.began !== null).sort((a, b) => a.began! - b.began! || a.unit - b.unit), reached = gates.at(-1), rest = begun.filter((s) => !gates.some((g) => g.to === null || g.to > s.began!)), next = r.journey?.stops.find((s) => s.state === "works");
-  if ((rest.length > 0 || next) && !(over && reached)) { const key = next?.key ?? BUILD, round = gates.filter((g) => g.key === key).length + 1; gates.push({ ...part(`gate/${key}/${round}`, from, last, r.over), key, name: next?.name ?? "On the way to the next gate", round, opened: null, entry: null, worked: 0, waited: 0, steps: [] }); }
+  const begun = r.steps.filter((s) => s.began !== null).sort((a, b) => a.began! - b.began! || a.unit - b.unit), reached = gates.at(-1), rest = begun.filter((s) => !gates.some((g) => g.to === null || g.to > s.began!)), next = r.journey?.stops.find((s) => s.state === "works" || s.state === "stopped");
+  if (rest.length > 0 ? next || !(over && reached) : next && !over) { const key = next?.key ?? BUILD, round = gates.filter((g) => g.key === key).length + 1; gates.push({ ...part(`gate/${key}/${round}`, from, last, r.over), key, name: next?.name ?? "On the way to the next gate", round, opened: null, entry: null, worked: 0, waited: 0, steps: [] }); }
 
   // Each step belongs to the gate that it led to.
   const steps = new Map<number, TraceStep>();

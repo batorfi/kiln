@@ -151,3 +151,68 @@ Looked at: `/past`, `/record/at`, `/record/why`, `/record/feature` with an entry
 - SC-004 holds at every entry of a made record with a merged, a given up, a refused and a failed feature, a hand-over and a stop. It also holds at every gate of a real factory, before and after its feature went to the archive.
 - Slow tests, one after the other: all pass, except that `init-cloud` is skipped.
 - The three pages were looked at wide, dark and narrow. No screen reader was tried.
+
+## Part D (T030 to T041), 2026-12-26
+
+### Decisions on the way
+
+- **Where the export runs**: in the front door, and not in the owner of a factory. So a program that does not answer cannot hold up a step, and the export needs no owner. Traces go only while a front door is open. What happened in the meantime goes when one is open again. If two are open, some parts go twice, with the same numbers.
+- **When a part goes**: when the gate it stands under is over. A part that was sent is never changed afterwards. A program that collects traces therefore shows a feature gate by gate, and the feature itself last.
+- **From now on**: what was in the record when the export was turned on is not sent, also after it was off for a time.
+- **How far it came** stands in a file of its own, apart from the setting. A sending that ends late cannot turn on again what a person turned off.
+- **A step that KILN has no words for** goes as "works". Its label could hold anything. In KILN itself the label is shown.
+- **An address** is a port, or `127.0.0.1`, `localhost` or `[::1]` with a port. `localhost` is taken as `127.0.0.1`, so no list of names decides where it goes.
+- **How long tools are kept** has a card of its own beside the export, and `kiln trace keep`. Fewer days take details away for good, so KILN asks a second time. More days do not.
+- **One broken flow file** makes all flows of files unusable, because the engine reads them together. Design 5 says it only of the broken one. The page and the command say what is so. The engine was not changed.
+- A flow that can be read and breaks a rule is shown with its gates and "Not right". The engine does not check these rules when a feature begins, `kiln check flow` does, and the page says so.
+- "Used by" counts features that began with the flow. A flow whose file is gone, and with which features began, is named.
+- The gates have the names that KILN uses everywhere: "Architecture" and "Experience design", not "Design" and "Interface design" as in the drawing.
+
+### Faults found on the way
+
+- A gate that nobody worked for, such as the Roadmap gate, had no bar and no time in the trace. It now shows how long it waited.
+- The end of a feature was taken as the last entry of the record. It is the entry that ended the feature, also when others follow.
+- The page of the settings did not show that traces stopped arriving until it was opened again. The card now looks every five seconds while the export is on.
+- The front door of the workshop did not end what it had started when it was closed by itself. Setup had the same.
+- Found by the live walk: when a step failed, the journey still said "worked on now" of its gate, and the trace put the step under the gate before. Both now name the gate that the step was for, and say that the feature stopped there.
+- Found by the live walk: `kiln flow list` said "no feature began with it yet" in a workshop where it knew no factory and had counted nothing. It now says that it does not know, and `--store` names a record.
+
+### Security review (own)
+
+Looked at: the export, its setting, the three commands, `/record/trace`, `/policy/flows`, and what is kept of tools.
+
+- KILN calls only `127.0.0.1` or `::1`, by number, and checks this again directly before the call. A file that was changed by hand to another address sends nothing.
+- An answer that points elsewhere is not followed. Settings for a proxy have no effect; this was tried.
+- KILN reads at most 64 KB of an answer and waits at most ten seconds. It shows none of the words of that program.
+- What leaves is a fixed list: names of factory, feature, gate, step, role, model and tool, times, tokens, cost. A test plants phrases, names and paths in decisions, notes, reasons, labels, requests and tools, and looks for them in what is sent, in the trace, and in what is kept.
+- The names of features do leave, and a name can say something. The second look shows the real name of a feature.
+- Any program of this machine can listen at that port, also one of another user. KILN cannot know who listens, and the second look says that it may send it on.
+- To turn it on, a person confirms exactly that address and that state. Each change is in the workshop's events with who made it.
+- Files of traces are for the person alone (0600, folders 0700).
+- A second person has not reviewed it.
+
+### In a live KILN, with gemma4:12b (T039)
+
+A real owner in a scratch folder, all roles on the local model, traces to a played collector. The requests and tools were real. Two walks were made, one before and one after the two faults above were put right. **Neither reached Merge.**
+
+- First walk: seven gates passed after the Roadmap gate, then the step for Documentation failed. The walk was not asked why, and its folder is gone, so the reason is not known.
+- Second walk: the first step, for Experience design, failed: "The operation was aborted due to timeout". The model had answered once and read one file, and did not end its second answer.
+- Afterwards the existing test `durable/tests/walk/real-worker-walk.test.ts`, with the same model and the code of this row, reached Merge in 213 s. It runs without a front door, so it sends no traces.
+- What this row adds worked in both. The first walk arrived as 30 different parts in 9 messages: 1 feature, 8 gates, 10 steps, 10 requests, 1 tool. All 10 noted requests were there. None held a path, a person or text of the file.
+- The commands and the page addresses answered, and the settings were the same afterwards. The pages were not looked at in this walk, only in the tests with made records.
+
+**SC-008.** The same played feature, with export off and with a program that takes the connection and never answers: KILN worked 10,027 ms and 10,021 ms.
+
+### Tests
+
+- New: `trace-export` (9), `trace-setting` (4), `flows` (4), `trace-browser` (2), `observability-content` (1), `observability-unchanged` (1), and the trace itself (8).
+- The whole suite ran twice on a copy. The last run had 3 names that are not among the known 13: two limits of a second and one of 5 seconds. Each passes alone. In the run before, a health test about a gate that was settled by a non-human failed once, in code that this row did not touch. It then passed 51 times, 48 of them under load. Why it failed is not known.
+- Slow tests: 49 pass, the 2 with a cloud model are skipped.
+- `npm run check`: only the known failure (`agent.try-run`).
+
+### Limits
+
+- No real program that collects traces was tried (T042). Nobody but the author read the numbers, and nobody used a screen reader (T043).
+- Traces go only while a front door is open.
+- In a terminal, a factory that is not registered is called by the path of its record.
+

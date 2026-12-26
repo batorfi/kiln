@@ -218,6 +218,12 @@ Traces and fine-grained metrics are **telemetry**: high-volume, best-effort, can
 authority. Every domain event carries the trace context of the span that produced it, so the two link — but losing a span
 never loses a decision. Export of either is opt-in and, by default, only to the machine (`web-front-door.md` §6.7).
 
+**As built (r36, 2026-12-26).** The field `trace` stays empty. The number of a trace is worked out from the factory, the feature
+and its first entry, and the number of a part from its place in the trace. So the same part always has the same number, an older
+feature has a trace too, and sending twice makes no doubles. The field would only hold what can be worked out. Gates, steps and
+requests are read from the record and from the noted requests. Only the times of tools are kept beside it, for 90 days unless a
+person changes that.
+
 ## 15. Who reads it, and how
 
 | Person | Sees |

@@ -183,6 +183,11 @@ Insights exist to improve how the factory works. To keep them from becoming surv
 - **Across factories and hosts**: insights merge factory records by time, labelled as merged; team-level insights use only
   what workshops published to the team space.
 
+**As built (r36, 2026-12-26).** Insights read the record when somebody opens them and keep what they read in memory, so nothing is
+stored that could differ from it. Built are measures of gates, time, models and judges, and the page says which others KILN cannot
+measure yet, and why. Insights stand on their own page and in `kiln insights`. In briefs, at the Roadmap gate and beside the
+configuration they do not appear yet. Targets and the comparison between workshops (§11) come after the release (r62).
+
 ## 9. Export
 
 Insights can be exported — as CSV or a standard metrics format to a collector on the machine — by opt-in policy, filtered by

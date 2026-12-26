@@ -314,6 +314,11 @@ keeper only where the settings name one.*
 | OBS-5 | **Broken-guarantee signals** (gate settled without a move, judge off the strongest model, disallowed egress reached, non-identical projection rebuild, two store owners, a model loaded outside KILN's residency): always critical, never snoozed or configurable, kept as domain events; the director's fail-closed checks stop the affected factory, attributed separately. | Must |
 | OBS-6 | **Watching the watcher and diagnostics**: heartbeats, *unknown since* instead of healthy, recovery reports; `kiln health`; a local, content-free diagnostic bundle on request, in a versioned, documented format shown before export; acknowledged warnings re-surface once a day while they persist; baselines per host. **Pause-only director rules** on health conditions, written by an Operator and recorded — never settling, skipping or re-opening a gate, changing a model or resuming anything. | Should |
 | OBS-4 | **Insights**: evidence for people, never automatic change — measure families and definitions per `insights.md`; counts and sample sizes always shown; traceable to events; personal figures private to the person, no rankings of people; shown in context (briefs, Roadmap gate, candidates, configuration); **few-cases rule** (< 5 list cases · 5–19 rate with count · 20+ trends); **targets** only on system behaviour, never on human decision time, people or volume, with no automatic consequences; **team comparison** opt-in, system measures only, ≥ 3 contributing workshops, ranges not rankings. | Should |
+
+*OBS-2, EVT-6 and GATE-7 are built in r36: a feature's journey and trace, the record as it was at any entry, and traces to a program on this
+machine, off until a person turns them on for a factory. Of OBS-4, the measures of gates, time, models and judges are built, with their
+definitions, their counts and the cases behind them. Targets and the comparison between workshops come after the release (r62), measures of
+hosts with r37.*
 | PPL-1 | **People and roles** per factory: Decider, Operator, Curator, Observer, Auditor; identity on every decision. | Must (single user) / Should (team) |
 
 ### 6.14 Teams and the team space

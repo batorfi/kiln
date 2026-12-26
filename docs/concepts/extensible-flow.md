@@ -187,6 +187,10 @@ Every gate and flow is checked before it can be used — deterministically, fail
 
 A failing check names the problem and applies nothing. Like every KILN check, it is never vacuous.
 
+*As built in r36:* the tab *Flows* under *Models & policy*, and `kiln flow list`, show every flow with its gates in words, and what is
+wrong with a file that is broken. While one file of a flow or a gate cannot be read, KILN can begin no feature with any flow of these
+files, and both say so.
+
 ## 10. Trying a gate before using it
 
 `kiln gates try <gate> --on <feature>` replays a past feature as if the gate had been in its flow — runs the author and

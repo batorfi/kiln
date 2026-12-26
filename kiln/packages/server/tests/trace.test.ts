@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { partsOf, traceNumber, type Trace } from "#server/insight/trace.ts";
-import { min, Story, T0 } from "./support/made-record.ts";
+import { min, Story, T0, told } from "./support/made-record.ts";
 import { traced } from "./support/traced.ts";
 
 const at = (ms: number | null): number | null => ms === null ? null : (ms - T0) / min, shape = (t: Trace) => t.gates.map((g) => [g.name, g.round, at(g.from), at(g.to), g.worked / min, g.waited === null ? null : g.waited / min, g.steps.map((s) => [s.name, at(s.from), at(s.to), s.requests.length, s.tools.map((x) => x.tool)])]);
@@ -44,4 +44,11 @@ test("given up in the middle, never admitted, and a step beside a gate that wait
   const s = new Story().gate(0, 1, "gate0").admit(1).gate(1, 5, "3-spec"), u = s.begin(5, "build:1"); s.put(9, "unit.aborted", { unit: u, label: "build:1", owner: "task:1" }, { subject: `unit:${u}` }).put(9, "walk.left-lane", { from: "3-spec", round: 1, noteRef: "x", noteDigest: "a".repeat(64) }); const t = await traced(s); assert.ok(t.over && partsOf(t).every((p) => p.to !== null && p.closed !== null && p.to! <= t.to!), JSON.stringify(shape(t))); assert.equal(partsOf(t).filter((p) => p.kind === "step").length, 1);
   const n = await traced(new Story("none").gate(0, 5, "gate0", "reject").put(5, "walk.not-admitted", { gate: "gate:none:gate0:1", round: 1, noteRef: "x", noteDigest: "a".repeat(64) })); assert.deepEqual([n.gates.length, at(n.to), n.gates[0]!.waited! / min], [1, 5, 5]);
   const b = new Story().gate(0, 1, "gate0").admit(1); b.open(1, "3-spec"); const v = b.begin(3, "check:3-spec:1"); b.settle(6, "3-spec").end(12, v, "check:3-spec:1").gate(12, 20, "4-plan"); const p = await traced(b); assert.deepEqual(shape(p)[1]!.at(-1), [["checks: Specification", 3, 12, 0, []]]); assert.ok(p.gates[1]!.steps[0]!.closed! > p.gates[1]!.closed!);
+});
+test("a step for the next gate failed: it stands under that gate and not under the one before, and nobody says that it is worked on", async () => {
+  const s = new Story().gate(0, 1, "gate0").admit(1).gate(1, 5, "7-verification"), u = s.begin(5, "author:8-docs:1"); s.put(9, "unit.failed", { unit: u, label: "author:8-docs:1", owner: "task:1", reason: "the model did not answer" }, { subject: `unit:${u}` });
+  const t = await traced(s); assert.deepEqual(shape(t).slice(1), [["Verification", 1, 1, 5, 0, 4, []], ["Documentation", 1, 5, 9, 4, 0, [["writes: Documentation", 5, 9, 0, []]]]]); assert.ok(partsOf(t).every((p) => p.closed !== null));
+  const j = (await told(s)).journey!, docs = j.stops.find((x) => x.key === "8-docs")!; assert.deepEqual([docs.state, docs.why, docs.times!.worked / min], ["stopped", "writes: Documentation failed", 4]);
+  // it goes on, and the gate opens: the work stands under the same part as before, so another program gets no second one
+  const more = s.begin(20, "author:8-docs:1"); s.end(25, more, "author:8-docs:1").open(25, "8-docs"); const w = await traced(s); assert.deepEqual([w.gates.length, w.gates[2]!.id, w.gates[2]!.steps.length], [3, t.gates[2]!.id, 2]);
 });

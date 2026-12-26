@@ -9,14 +9,14 @@ export interface GateTold { gateId: string; gateKey: string; name: string; round
 export interface StepTold { unit: number; label: string; /** A real step asks for the lane before its model works. */ real: boolean; began: number[]; ended: number | null; /** While it held the lane. */ held: [number, number | null][]; /** While a command of it waited for a person's word. */ asked: [number, number | null][] }
 export interface Returned { at: number; from: string; round: number | null; target: string; /** The gates that must be passed again. */ recross: string[] }
 export interface Told {
-  flow?: FlowDefinition; admitted: number | null; /** The last moment to tell: the end of the feature, or now. */ to: number; over: boolean;
+  flow?: FlowDefinition; admitted: number | null; /** The last moment to tell: the end of the feature, or now. */ to: number; over: boolean; /** A step of it failed, and nothing goes on until a person does something. */ stopped?: string;
   gates: readonly GateTold[]; steps: readonly StepTold[]; returned: readonly Returned[]; /** What the admission, or a later look at what was built, said of gates with a condition. */ applies: Readonly<Record<string, boolean>>; fixes: Readonly<Record<string, number>>;
   /** When KILN did not run. */ off: readonly Span[];
   nameOf(key: string): string;
 }
 
 export interface Round { round: number; gateId: string; state: GateTold["state"]; opened: number; at: number | null; move?: string; by?: string; delegated?: true; target?: string; note?: string; worked: number; /** Null: it is not known, because the clock was set back. */ waited: number | null }
-export interface Stop { key: string; name: string; state: "passed" | "waits" | "works" | "sent back" | "ended here" | "ahead" | "does not apply" | "left out"; /** Ahead, and only if it applies. */ maybe?: true; /** It was passed, and must be passed again. */ again?: true; why?: string; by?: string; at?: number; rounds: Round[]; /** Null: none of the feature's time was spent on it. */ times: Times | null; /** How often KILN repaired by itself here. */ fixes?: number }
+export interface Stop { key: string; name: string; state: "passed" | "waits" | "works" | /** A step for it failed. */ "stopped" | "sent back" | "ended here" | "ahead" | "does not apply" | "left out"; /** Ahead, and only if it applies. */ maybe?: true; /** It was passed, and must be passed again. */ again?: true; why?: string; by?: string; at?: number; rounds: Round[]; /** Null: none of the feature's time was spent on it. */ times: Times | null; /** How often KILN repaired by itself here. */ fixes?: number }
 export interface Back { from: string; round: number; to: string; by: string; note?: string; at: number; /** Gates that had been passed and came again because of it. */ again: string[] }
 export interface Journey { from: number; to: number; over: boolean; whole: Times; stops: Stop[]; back: Back[]; /** The few waits that are most of the time, when there are such. */ mostly: { name: string; round: number; ms: number }[]; /** When KILN did not run, and nobody was asked. */ off: Span[]; clock: number }
 
@@ -62,7 +62,7 @@ export function journeyOf(t: Told): Journey | null {
     const own = rounds.get(key) ?? [], end = own.at(-1), aside = t.gates.findLast((g) => g.gateKey === key && (g.state === "does not apply" || g.state === "left out")), base = { key, name: t.gates.find((g) => g.gateKey === key)?.name ?? t.nameOf(key), rounds: own, times: parts.has(key) ? timesIn(parts.get(key)!) : null, ...(t.fixes[key] ? { fixes: t.fixes[key] } : {}) };
     if (key === "gate0") { const g = admission.at(-1); return { ...base, state: "passed", times: null, rounds: admission.map((a) => ({ round: a.round, gateId: a.gateId, state: a.state, opened: a.opened!, at: a.ended, ...(a.move ? { move: a.move } : {}), ...(a.by ? { by: a.by } : {}), ...(a.note ? { note: a.note } : {}), worked: 0, waited: a.clock ? null : (a.ended ?? from) - a.opened! })), ...(g?.by ? { by: g.by } : {}) }; }
     if (end && end.state === "waits" && !t.over) return { ...base, state: "waits" };
-    if (key === now) return { ...base, state: "works" };
+    if (key === now) return t.stopped === undefined ? { ...base, state: "works" } : { ...base, state: "stopped", why: t.stopped };
     if (!end && aside) return { ...base, state: aside.state as "does not apply" | "left out", ...(aside.why ? { why: aside.why } : {}), ...(aside.by ? { by: aside.by } : {}), ...(aside.ended !== null ? { at: aside.ended } : {}) };
     if (!end) return { ...base, state: t.over ? "does not apply" : "ahead", ...(!t.over && t.applies[key] !== true && flow.gates.find((g) => g.key === key)?.appliesWhen ? { maybe: true as const } : {}), ...(t.over ? { why: "the feature ended before it" } : {}) };
     if (!t.over && due.has(key)) return { ...base, state: "ahead", again: true };
