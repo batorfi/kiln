@@ -25,22 +25,22 @@ export interface FeatureLine {
   /** Who decided how many gates. */ decided: { by: string; gates: number }[];
   steps: number; /** The gate that waits. */ gateId: string | null; archived: boolean;
 }
-interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: Map<string, number>; running: Map<number, string>; open: Map<string, string>; last: string; reason: string }
+export interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: Map<string, number>; running: Map<number, string>; open: Map<string, string>; last: string; reason: string; /** Since when each step runs, and each gate waits. */ began_: Map<string, number>; lastAt: number }
 /** `starts`: when KILN began to run again, with the last entry before that. */
-interface Known { seq: number; lines: Map<string, Line>; starts: { at: number; before: number }[]; lastAt: number }
+interface Known { seq: number; lines: Map<string, Line>; /** A start was told, and no step got the lane since. */ fresh: boolean; starts: { at: number; before: number; seq: number }[]; lastAt: number }
 
 const at = (e: Event): number => Date.parse(e.time);
 /** The feature that an entry belongs to. */
 export const runOf = (e: Event): string | null => { const r = e.correlation?.startsWith("run:") ? e.correlation.slice(4) : null; return r !== null && !r.includes(":") ? r : null; };
-function foldLine(lines: Map<string, Line>, e: Event): void {
+export function foldLine(lines: Map<string, Line>, e: Event): void {
   const feature = runOf(e); if (feature === null || !/^(gate|unit|walk|feature)\./.test(e.type)) return;
-  let l = lines.get(feature); if (!l) lines.set(feature, l = { feature, outcome: "under way", began: at(e), ended: null, decided: new Map(), steps: 0, gateId: null, archived: false, running: new Map(), open: new Map(), last: "", reason: "" });
+  let l = lines.get(feature); if (!l) lines.set(feature, l = { feature, outcome: "under way", began: at(e), ended: null, decided: new Map(), steps: 0, gateId: null, archived: false, running: new Map(), open: new Map(), last: "", reason: "", began_: new Map(), lastAt: at(e) }); l.lastAt = at(e);
   const d = e.data as Record<string, unknown>, unit = Number(d.unit), end = (o: Outcome): void => { l.outcome = o; l.ended = at(e); l.running.clear(); l.open.clear(); };
   switch (e.type) {
-    case "gate.opened": l.open.set(e.subject, String(d.gateKey)); l.last = String(d.gateKey); break;
+    case "gate.opened": l.open.set(e.subject, String(d.gateKey)); l.began_.set(e.subject, at(e)); l.last = String(d.gateKey); break;
     case "gate.settled": { l.open.delete(e.subject); const by = String(d.decidedBy); l.decided.set(by, (l.decided.get(by) ?? 0) + 1); break; }
     case "gate.withdrawn": l.open.delete(e.subject); break;
-    case "unit.started": l.steps += l.running.has(unit) ? 0 : 1; l.running.set(unit, String(d.label)); if (l.outcome === "stopped") { l.outcome = "under way"; l.ended = null; } break;
+    case "unit.started": l.steps += l.running.has(unit) ? 0 : 1; l.running.set(unit, String(d.label)); l.began_.set(`${unit}`, at(e)); if (l.outcome === "stopped") { l.outcome = "under way"; l.ended = null; } break;
     case "unit.settled": case "unit.aborted": l.running.delete(unit); break;
     case "unit.failed": l.running.delete(unit); l.outcome = "stopped"; l.ended = at(e); l.last = String(d.label); l.reason = String(d.reason ?? ""); break;
     case "walk.completed": end("merged"); break;
@@ -52,7 +52,9 @@ function foldLine(lines: Map<string, Line>, e: Event): void {
   l.gateId = [...l.open.keys()].at(-1) ?? null;
   if (l.ended === null) l.outcome = l.gateId ? "waits" : "under way";
 }
-const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome === "given up" ? "went back to the roadmap" : l.outcome === "not admitted" ? "was not admitted" : l.outcome === "stopped" ? `stopped: ${inWords(l.last)} failed`
+/** Since when it is as `nowOf` says. */
+export const sinceOf = (l: Line): number => l.ended ?? (l.gateId ? l.began_.get(l.gateId) : l.running.size > 0 ? l.began_.get(`${[...l.running.keys()].at(-1)}`) : undefined) ?? l.lastAt;
+export const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome === "given up" ? "went back to the roadmap" : l.outcome === "not admitted" ? "was not admitted" : l.outcome === "stopped" ? `stopped: ${inWords(l.last)} failed`
   : l.gateId ? `waits at ${gateName(l.open.get(l.gateId)!)}` : l.running.size > 0 ? [...l.running.values()].at(-1)!.replace(/^.*$/, (x) => inWords(x)) : "between two steps";
 
 /** Of each store, what was read of it last. The record only grows, so the rest is read from there; a store that was replaced begins again. */
@@ -61,13 +63,16 @@ const NAMES = "kiln.roadmap-row";
 /** The last act of a start that no entry of its own told, in records from before r36: the lane is taken from a step that a stop had left holding it. */
 export const isStart = (e: Event): boolean => e.type === "server.started" || (e.type === "lane.released" && (e.data as { reason?: string }).reason === "owner-restart");
 async function upTo(store: string, src: ReturnType<typeof fromReader>): Promise<Known> {
-  const { next } = await headOf(src), old = known.get(store), k: Known = old && old.seq < next ? old : { seq: 0, lines: new Map(), starts: [], lastAt: 0 };
-  if (k.seq < next - 1) { known.delete(store); for await (const e of readRecord(src, { from: k.seq + 1 })) { if (e.seq <= k.seq) continue; foldLine(k.lines, e); if (isStart(e) && k.seq > 0) k.starts.push({ at: at(e), before: k.lastAt }); k.seq = e.seq; k.lastAt = at(e); } } // while it is read, nobody else goes on from half of it
+  const { next } = await headOf(src), old = known.get(store), k: Known = old && old.seq < next ? old : { seq: 0, lines: new Map(), fresh: false, starts: [], lastAt: 0 };
+  if (k.seq < next - 1) { known.delete(store); for await (const e of readRecord(src, { from: k.seq + 1 })) { if (e.seq <= k.seq) continue; foldLine(k.lines, e); if (isStart(e) && k.seq > 0 && !(k.fresh && e.type !== "server.started")) k.starts.push({ at: at(e), before: k.lastAt, seq: e.seq }); if (isStart(e)) k.fresh = true; else if (e.type === "lane.acquired") k.fresh = false; k.seq = e.seq; k.lastAt = at(e); } } // while it is read, nobody else goes on from half of it
   known.set(store, k); return k;
 }
-export async function featuresOf(store: string, me?: string): Promise<FeatureLine[]> {
+/** The starts of KILN over the whole record. */
+export const startsOf = (store: string): Promise<Known["starts"]> => withReader(store, async (r) => (await upTo(store, fromReader(r))).starts);
+/** `to` (r36): as it was after this entry. */
+export async function featuresOf(store: string, me?: string, to?: number): Promise<FeatureLine[]> {
   return withReader(store, async (r) => {
-    const src = fromReader(r), k = await upTo(store, src);
+    const src = fromReader(r); let k: Pick<Known, "lines">; if (to === undefined) k = await upTo(store, src); else { k = { lines: new Map() }; for await (const e of readRecord(src, { to })) foldLine(k.lines, e); }
     const names = new Map((await r.docs<{ id?: string; short?: string }>(NAMES)).map((x) => [x.key, x.value.short]));
     return [...k.lines.values()].map((l) => ({ feature: l.feature, name: names.get(l.feature) || l.feature, outcome: l.outcome, now: nowOf(l), began: l.began, ended: l.ended, steps: l.steps, gateId: l.gateId, archived: l.archived, decided: [...l.decided].map(([by, gates]) => ({ by: whoIs(by, me), gates })) }))
       .sort((a, b) => Number(a.ended !== null) - Number(b.ended !== null) || (b.ended ?? b.began) - (a.ended ?? a.began));
@@ -91,8 +96,10 @@ export interface FeatureRecord {
   feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; requests: Request[]; usd: number; /** Null: it was not admitted yet, or never. */ journey: Journey | null;
   delegation: { by: string; at: number; ended: { at: number; why: string } | null } | null;
   /** Null: it is not archived. */ archive: { name: string; at: number; bytes: number; /** Null: the file is there and is what the record says. */ trouble: string | null } | null;
-  /** The last event that is told here. */ seq: number;
+  /** The last event that is told here. */ seq: number; /** Of the past: what is not from then. */ today?: string[];
 }
+/** A moment of a record: its entry, and the time, which can be later than the entry. */
+export interface Moment { entry: number; at: number }
 /** The times of a step: when it held the lane, and when a command of it waited for a person's word. */
 export function foldTold(told: Map<number, StepTold & { again: number }>, e: Event): void {
   const d = e.data as Record<string, any>, id = e.type.startsWith("lane.") ? d.holder : d.unit, time = at(e); if (!Number.isInteger(id) || !/^(unit|lane|tool-approval)\./.test(e.type)) return;
@@ -109,13 +116,18 @@ export function foldTold(told: Map<number, StepTold & { again: number }>, e: Eve
   }
   if (typeof d.label === "string") s.label = d.label; told.set(id, s);
 }
+async function archiveOf(store: string, e: Event): Promise<NonNullable<FeatureRecord["archive"]>> {
+  const d = e.data as Record<string, any>, a: NonNullable<FeatureRecord["archive"]> = { name: String(d.archive), at: at(e), bytes: Number(d.bytes), trouble: null };
+  if (d.sha256) try { await verifyArchive(store, { name: a.name, sha256: String(d.sha256), bytes: a.bytes }); } catch (x) { a.trouble = x instanceof ArchiveError && x.code === "archive-missing" ? "its archive file is gone. The notes and the models of the steps were in it" : "its archive file is not the one that was written. KILN does not read it"; } return a;
+}
 /** Null: this record has no such feature. */
-export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition; /** False: nobody runs this factory now. */ running?: boolean }): Promise<FeatureRecord | null> {
+export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition; /** False: nobody runs this factory now. */ running?: boolean; /** r36: as it was after this entry, at this time. */ then?: Moment; }): Promise<FeatureRecord | null> {
   return withReader(o.store, async (r) => {
-    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, seq = 0;
+    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, later: FeatureRecord["archive"] = null, seq = 0; const then = o.then;
     const flow = o.flow ?? (await r.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", o.feature))?.pinnedFlow, told = new Map<number, StepTold & { again: number }>(), returned: Returned[] = [], applies: Record<string, boolean> = {}, fixes: Record<string, number> = {}, clocks = new Set<string>(); let admitted: number | null = null;
     const moves: { gate: GateLine; ref: unknown }[] = [], say = (k: string): string => gateName(k, flow);
     for await (const e of readRun(src, o.feature)) {
+      if (then && e.seq > then.entry) { if (e.type === "feature.archived") later = await archiveOf(o.store, e); continue; } // what was written down since then is not told, but the words of then stand in it
       foldLine(lines, e); seq = e.seq; foldTold(told, e); const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
       switch (e.type) {
         case "gate.opened": gates.push({ gateId: e.subject, gateKey: String(d.gateKey), name: say(String(d.gateKey)), round: /^cmd:roadmap-gate:/.test(e.causation ?? "") ? 1 : Number(e.subject.split(":").at(-1)) || 1, state: "waits", opened: at(e), ended: null }); break;
@@ -130,7 +142,7 @@ export async function featureRecord(o: { store: string; feature: string; /** The
         case "gate.skipped": { const g: GateLine = { gateId: e.subject, gateKey: String(d.gate), name: say(String(d.gate)), round: 1, state: "left out", opened: null, ended: at(e) }; gates.push(g); moves.push({ gate: g, ref: d.reasoningRef }); break; }
         case "delegation.armed": delegation = { by: whoIs(String(d.by), o.me), at: at(e), ended: null }; break;
         case "delegation.ended": if (delegation) delegation.ended = { at: at(e), why: d.reason === "disarmed" ? `${whoIs(String(d.by), o.me)} ended it` : `there was an objection at ${say(String(d.by))}` }; break;
-        case "feature.archived": archive = { name: String(d.archive), at: at(e), bytes: Number(d.bytes), trouble: null }; if (d.sha256) try { await verifyArchive(o.store, { name: archive.name, sha256: String(d.sha256), bytes: archive.bytes }); } catch (x) { archive.trouble = x instanceof ArchiveError && x.code === "archive-missing" ? "its archive file is gone. The notes and the models of the steps were in it" : "its archive file is not the one that was written. KILN does not read it"; } break;
+        case "feature.archived": archive = await archiveOf(o.store, e); break;
         default: break;
       }
       if (e.type.startsWith("unit.") && Number.isInteger(d.unit)) {
@@ -143,19 +155,19 @@ export async function featureRecord(o: { store: string; feature: string; /** The
     const line = lines.get(o.feature); if (!line) return null;
     for (const s of steps.values()) { const n = told.get(s.unit)?.again ?? 0; if (n > s.again) s.again = n; }
     const gone: { tasks: { id: number; input: any }[]; texts: { ref: string; text: string }[] } = { tasks: [], texts: [] };
-    if (archive && !archive.trouble) try { const a = readArchive(o.store, archive.name); gone.tasks = a.tasks; gone.texts = a.texts; for (const x of a.docs) if (x.name === "kiln.move" && x.value?.record?.move?.note) gone.texts.push({ ref: refString({ kind: "move", gateId: x.key }), text: x.value.record.move.note }); } catch { archive.trouble = "its archive file cannot be read"; }
-    for (const t of archive ? gone.tasks : await r.tasks({ kind: "kiln.unit" })) { const s = steps.get(t.id), i = t.input as { role?: string; model?: string } | null; if (s && i) { s.role = i.role ?? null; s.model = i.model ?? null; } }
+    const kept = archive ?? later; if (kept && !kept.trouble) try { const a = readArchive(o.store, kept.name); gone.tasks = a.tasks; gone.texts = a.texts; for (const x of a.docs) if (x.name === "kiln.move" && x.value?.record?.move?.note) gone.texts.push({ ref: refString({ kind: "move", gateId: x.key }), text: x.value.record.move.note }); } catch { kept.trouble = "its archive file cannot be read"; }
+    for (const t of kept ? gone.tasks : await r.tasks({ kind: "kiln.unit" })) { const s = steps.get(t.id), i = t.input as { role?: string; model?: string } | null; if (s && i) { s.role = i.role ?? null; s.model = i.model ?? null; } }
     for (const t of gone.texts) notes.set(t.ref, t.text);
     for (const { gate, ref } of moves) if (typeof ref === "string") { const text = notes.get(ref) ?? await resolveRef(r, ref); if (text) { if (gate.state === "left out") gate.why = text; else gate.note = text; } }
-    const row = await r.snapshot<{ short?: string }>(NAMES, o.feature), name = row?.short || o.feature, all = [...steps.values()], asked = requestsOf(o.hostDir, o.factory), requests = asked.filter((q) => q.feature === o.feature), sum = (x: number[]): number => x.reduce((a, b) => a + b, 0);
+    const row = await r.snapshot<{ short?: string }>(NAMES, o.feature), name = row?.short || o.feature, all = [...steps.values()], asked = requestsOf(o.hostDir, o.factory).filter((q) => !then || q.at <= then.at), requests = asked.filter((q) => q.feature === o.feature), sum = (x: number[]): number => x.reduce((a, b) => a + b, 0);
     // When KILN did not run: from its last sign of life, an entry or an answer of a model, to the next start; and until now, when nobody runs it.
-    const k = await upTo(o.store, src), now = Date.now(), alive = (before: number, until: number): number => asked.reduce((n, q) => (q.at > n && q.at <= until ? q.at : n), before), off = k.starts.map((s): Span => [alive(s.before, s.at), s.at]); if (o.running === false) off.push([alive(k.lastAt, now), now]);
+    const k = await upTo(o.store, src), now = then ? then.at : Date.now(), alive = (before: number, until: number): number => asked.reduce((n, q) => (q.at > n && q.at <= until ? q.at : n), before), off = k.starts.filter((s) => s.before <= now).map((s): Span => [alive(s.before, Math.min(s.at, now)), Math.min(s.at, now)]).filter((s) => s[1] > s[0]); if (o.running === false && !then) off.push([alive(k.lastAt, now), now]);
     const over = line.outcome === "merged" || line.outcome === "given up" || line.outcome === "not admitted";
-    const journey = journeyOf({ ...(flow ? { flow } : {}), admitted, to: line.ended ?? Math.max(now, k.lastAt), over, gates: gates.map((g) => (clocks.has(g.gateId) ? { ...g, clock: true as const } : g)), steps: [...told.values()], returned, applies, fixes, off, nameOf: say });
+    const journey = journeyOf({ ...(flow ? { flow } : {}), admitted, to: line.ended ?? (then ? then.at : Math.max(now, k.lastAt)), over, gates: gates.map((g) => (clocks.has(g.gateId) ? { ...g, clock: true as const } : g)), steps: [...told.values()], returned, applies, fixes, off, nameOf: say });
     return {
       feature: o.feature, name, gates, steps: all, requests, delegation, archive, seq, usd: sum(requests.map((q) => q.usd)),
       line: { feature: line.feature, name, outcome: line.outcome, now: nowOf(line), began: line.began, ended: line.ended, steps: line.steps, gateId: line.gateId, archived: line.archived, decided: [...line.decided].map(([by, n]) => ({ by: whoIs(by, o.me), gates: n })) },
-      journey,
+      journey, ...(then ? { today: ["Its name, and the roles and models of its steps, are read from today’s documents. The record does not keep older ones.", ...(kept?.trouble ? ["Its archive cannot be read any more, so its notes and models are not known."] : [])] } : {}),
     };
   });
 }

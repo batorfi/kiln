@@ -101,3 +101,53 @@ Looked at: `/insights`, `/insights/cases`, `/insights/gate`, the page, the line 
 - The whole suite after the change: 3014 tests, 13 failures, none with a new name. `npm run check`: only the known failure.
 - Slow tests, one after the other: all pass, except that `init-cloud` is skipped and that the real knowledge ingest failed in the first run and passed when it was run again.
 - **Found, not changed**: that failure is not from this part. Setup had tried `muse-glimmer:30b-mlx` and found that it can call tools. Before the ingest, KILN tries it again with a single request. The model answered in words, so KILN refused it, and the first knowledge of a new factory was not made. A second try before a refusal would help.
+
+## Part C (T023 to T029), 2026-12-26
+
+### How the past is made
+
+- Nothing is stored for it. The record is read again from its beginning up to the chosen entry, with the code that shows now. So the last entry as the past is now, by the way it is made and not by care.
+- A moment is an entry. A day and a time mean the last entry until then, with all seconds of that minute.
+- A step that ran at the moment of a stop is shown as running, and the page says that KILN wrote nothing more until it was started again. KILN does not know the second in which it stopped.
+
+### Decisions on the way
+
+- **What led to an entry**: KILN goes to the entry that is named as the cause. If there is none, a step leads to where it was planned, and everything else to the decision before it in the same feature. Each line says which of these it was. Today only the entry of an archive names another entry as its cause, so most lines are the decision before.
+- **Feed KILN is not on the pages of the past**, though designs 3 and 3b show the button. FR-031 says that such a page offers nothing that changes something.
+- "Why is it there?" beside an entry now leads to the page of that moment. Before, it asked the running factory and gave one step back. Now it works without a running factory. `kiln director ask` is as it was.
+- The name of the role that ran a step is not on the page of the moment, though the design has it. It is on the page of the feature, where it is marked as read from today's documents.
+- `kiln record at` with a time and no factory shows the whole workshop, if it has more than one factory.
+- The rule for which record a command means moved from `insight-commands.ts` to `which-record.ts`, because only numbers belong to the first.
+
+### Faults found on the way
+
+- A start of KILN was counted twice where a step had held the lane: once for the start and once for taking the lane from that step. For journeys it made no difference. "Next stop of KILN" would have stopped twice.
+- The button that was pressed lost the focus when the answer took a moment, so a person who goes on by keyboard had to find it again. It showed only on a busy machine.
+
+### Time (SC-007)
+
+101,080 entries: a factory at a moment 0.24 s the first time and at most 0.18 s after that, what led to an entry 2 ms, a feature then 8 ms.
+
+### Limits
+
+- Names of features and factories, and roles and models of steps, are from today. The pages say so. If an archive cannot be read any more, the notes and models of its feature are not known, and the page says that too.
+- The roadmap, the knowledge base and the settings of then are not shown. The spec asks for the overview and the features.
+- What came next leaves out entries of KILN's inside, such as the lane. "One entry on" goes through all of them.
+
+### Security review (own)
+
+Looked at: `/past`, `/record/at`, `/record/why`, `/record/feature` with an entry, the three pages, both commands.
+
+- All answers need the secret like every other, and they only read. A test compares the files of the workshop before and after, also byte by byte the database of the record.
+- An entry and a time are numbers with an upper limit. A number that the record does not have is refused with the numbers that it has. A factory must be one of this workshop.
+- A test looks at every button of these pages and fails if there is one that is not on a short list. None of them decides.
+- What a person or a model wrote is set as text on the page and cleaned in the terminal.
+- One request reads the record once. The bar of time asks when it is let go, not while it moves.
+- A second person has not reviewed it.
+
+### Tests
+
+- The whole suite after the change: 3022 tests, 13 failures, none with a new name. `npm run check`: only the known failure.
+- SC-004 holds at every entry of a made record with a merged, a given up, a refused and a failed feature, a hand-over and a stop. It also holds at every gate of a real factory, before and after its feature went to the archive.
+- Slow tests, one after the other: all pass, except that `init-cloud` is skipped.
+- The three pages were looked at wide, dark and narrow. No screen reader was tried.

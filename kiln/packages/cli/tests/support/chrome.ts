@@ -31,7 +31,7 @@ export async function withChrome(url: string, run: (p: Page) => Promise<void>): 
     ws.addEventListener("message", (e) => {
       const m = JSON.parse(String(e.data)) as Any;
       if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); return; }
-      if (m.method === "Network.requestWillBeSent") p.requests.push(m.params.request.url);
+      if (m.method === "Network.requestWillBeSent" && !m.params.request.url.startsWith("data:")) /* a picture that stands in its own address, as the calendar that Chrome draws in a date field: nobody is asked for it */ p.requests.push(m.params.request.url);
       if (m.method === "Page.javascriptDialogOpening") { p.dialogs.push(m.params.message); void p.send("Page.handleJavaScriptDialog", { accept: true }); }
       if (m.method === "Runtime.exceptionThrown") p.errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
       if (m.method === "Log.entryAdded" && m.params.entry.level === "error") p.errors.push(`${m.params.entry.text} ${m.params.entry.url ?? ""}`);

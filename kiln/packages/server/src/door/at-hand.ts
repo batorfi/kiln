@@ -5,7 +5,8 @@ import type { Event } from "#contracts/events/types.ts";
 import { orderNeeds } from "#durable/needs/order.ts";
 import { WorkshopStore, type Visit } from "../feed-store.ts";
 import { gateName, inWords, MOVED, whoIs } from "../in-words.ts";
-import { entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine } from "../records.ts";
+import { hasRecord, entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine } from "../records.ts";
+import { factoryAt, momentOf, whyOf, type Asked as Moment } from "../past.ts";
 import type { Factories } from "./factories.ts";
 import { ask } from "./pass-on.ts";
 
@@ -113,9 +114,19 @@ export class AtHand {
       .sort((a, b) => Number(!open.has(a.outcome)) - Number(!open.has(b.outcome)) || (b.ended ?? b.began) - (a.ended ?? a.began)), from = q.from ?? 0;
     return { features: fits.slice(from, from + MOST_LINES).map((l) => ({ ...l, usd: usd.get(`${l.factory} ${l.feature}`) ?? 0 })), found: fits.length, all: of.length, older: from + MOST_LINES < fits.length ? from + MOST_LINES : null, trouble, factories: all.map(({ id, name }) => ({ id, name })) };
   }
-  async feature(id: string, feature: string): Promise<object> {
-    const f = this.one(id), running = this.o.factories().behind(f.id) !== null, r = await featureRecord({ store: f.store, feature, factory: f.own, hostDir: this.o.hostDir, me: this.o.me(), running }); if (!r) throw new Unknown("the record of this factory has no such feature");
-    return { ...r, factory: f.id, factoryName: f.name, running };
+  async feature(id: string, feature: string, entry?: number): Promise<object> {
+    const f = this.one(id), running = this.o.factories().behind(f.id) !== null, then = entry === undefined ? null : await momentOf(f.store, { entry }), r = await featureRecord({ store: f.store, feature, factory: f.own, hostDir: this.o.hostDir, me: this.o.me(), running, ...(then ? { then: { entry: then.entry, at: then.at } } : {}) }); if (!r) throw new Unknown(then ? "this feature had not begun at that moment" : "the record of this factory has no such feature");
+    return { ...r, ...(then ? { moment: { entry: then.entry, at: then.at } } : {}), factory: f.id, factoryName: f.name, running };
+  }
+  // ── the past (r36) ──
+  /** A factory after an entry, or at a time. */
+  async at(id: string, q: Moment): Promise<object> { const f = this.one(id); return { ...await factoryAt(f.store, q, this.o.me()), factory: f.id, factoryName: f.name }; }
+  why(id: string, entry: number): Promise<object> { return whyOf(this.one(id).store, entry, this.o.me()); }
+  /** Every factory at its own last entry before that time (FR-033). One whose record cannot be read is named and hides no other. */
+  async allAt(time: number): Promise<object> {
+    if (!Number.isSafeInteger(time)) throw new RangeError("say a time"); const me = this.o.me();
+    const factories = await Promise.all(this.o.factories().places().map(async ({ id, name, store }) => { try { const p = await factoryAt(store, { time }, me); return { id, name, entry: p.moment?.entry ?? null, written: p.written, does: p.features.filter((f) => f.outcome !== "waits").map(({ feature, name, now, since }) => ({ feature, name, now, since })), waits: p.features.filter((f) => f.outcome === "waits").map(({ feature, name, now, since }) => ({ feature, name, now, since })), again: p.again }; } catch { return { id, name, trouble: hasRecord(store) ? "its record cannot be read now" : "it has no record yet" }; } }));
+    return { time, factories: factories.sort((a, b) => a.name.localeCompare(b.name)) };
   }
   entries(id: string, o: { feature?: string; before?: number }): Promise<object> { return entriesOf(this.one(id).store, { ...o, me: this.o.me() }); }
   async whole(id: string, feature?: string): Promise<object> { const v = await isWhole(this.one(id).store, feature); return { ok: v.ok, examined: v.examined, faults: v.faults.slice(0, 20), more: Math.max(0, v.faults.length - 20) }; }

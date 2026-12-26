@@ -104,7 +104,8 @@
   // ── Records ──
   var OUT = { "under way": ["info", "ⓘ"], waits: ["wait", "●"], stopped: ["danger", "!"], merged: ["ok", "✓"], "given up": ["neutral", "–"], "not admitted": ["neutral", "–"] };
   function records() {
-    var asked = new URLSearchParams(location.hash.slice(1)), q = { factory: asked.get("factory") || "", outcome: asked.get("outcome") || "", text: "" }, rows = [], last = null, turn = 0, list = h("div", {}), wholes = h("div", {});
+    var past = window.kilnPast(kit), at = new URLSearchParams(location.hash.slice(1)).get("at"); if (at && /^\d{1,15}$/.test(at)) { window.addEventListener("hashchange", function () { location.reload(); }); past.workshop(at).catch(failed("The workshop as it was")); return; }
+    var asked = new URLSearchParams(location.hash.slice(1)), q = { factory: asked.get("factory") || "", outcome: asked.get("outcome") || "", text: "" }, rows = [], last = null, turn = 0, list = h("div", {}), wholes = h("div", { cls: "after" });
     var select = function (name, first, options) { var s = h("select", { name: name, on: { change: function () { q[name] = s.value; read(false); } } }, h("option", { value: "" }, first), options.map(function (o) { return h("option", { value: o[0] }, o[1]); })); s.value = q[name]; return s; }, soon = null;
     function draw() {
       kit.renew(list, [h("section", { cls: "card", "aria-label": "Features" }, h("p", { cls: "section-label" }, "Features"),
@@ -118,7 +119,7 @@
     }
     function build() {
       var text = h("input", { type: "search", name: "text", on: { input: function () { clearTimeout(soon); soon = setTimeout(function () { q.text = text.value; read(false).catch(kit.trouble); }, 250); } } });
-      kit.place([header(["Workshop"], "Records", "Every feature of your factories, from the record alone.", [feed()]), h("div", { cls: "seek", role: "search" }, kit.field("Search by name", text), kit.field("Factory", select("factory", "All factories", last.factories.map(function (f) { return [f.id, f.name]; }))), kit.field("Outcome", select("outcome", "All outcomes", [["under way", "Under way"], ["merged", "Merged"], ["given up", "Given up"], ["not admitted", "Not admitted"]]))), list, wholes]);
+      kit.place([header(["Workshop"], "Records", "Every feature of your factories, from the record alone.", [feed()]), h("div", { cls: "seek", role: "search" }, kit.field("Search by name", text), kit.field("Factory", select("factory", "All factories", last.factories.map(function (f) { return [f.id, f.name]; }))), kit.field("Outcome", select("outcome", "All outcomes", [["under way", "Under way"], ["merged", "Merged"], ["given up", "Given up"], ["not admitted", "Not admitted"]]))), list, wholes]); wholes.append(past.door(function (q) { location.hash = "at=" + q.time; location.reload(); }, 0, "See all factories as they were at a time. Nothing changes by looking."));
       wholes.append(card("Is a record whole?", [h("p", {}, "KILN can read a record from its beginning and say whether an entry is missing or was changed."), h("ul", { cls: "plain-list" }, last.factories.map(function (f) { return h("li", {}, h("div", { cls: "row row--between" }, h("strong", {}, f.name), a("/f/" + encodeURIComponent(f.id) + "/record", "Check it, and read entry by entry"))); }))]));
     }
     read(false).catch(failed("Records"));

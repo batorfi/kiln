@@ -45,13 +45,13 @@ description: "Task list for Observability in full (r36)"
 
 ## Phase 5: The past (part C, US3)
 
-- [ ] T023 Tests, then an upper limit in `packages/server/src/records.ts`; the last entry gives the same as now, for every kind of entry (FR-030, FR-035).
-- [ ] T024 Tests, then what the record does not keep: from today, or not known (FR-032).
-- [ ] T025 Tests, then what led to an entry, and where the record names no cause (R6, FR-034).
-- [ ] T026 Tests, then the workshop at a time (FR-033).
-- [ ] T027 The pages as designs 3 and 3b, with the blue bar and nothing that decides (FR-031).
-- [ ] T028 `kiln record at` and `kiln record why`, with their places.
-- [ ] T029 Security review, suite, notes of part C.
+- [x] T023 Tests, then an upper limit in `packages/server/src/records.ts`; the last entry gives the same as now, for every kind of entry (FR-030, FR-035).
+- [x] T024 Tests, then what the record does not keep: from today, or not known (FR-032).
+- [x] T025 Tests, then what led to an entry, and where the record names no cause (R6, FR-034).
+- [x] T026 Tests, then the workshop at a time (FR-033).
+- [x] T027 The pages as designs 3 and 3b, with the blue bar and nothing that decides (FR-031).
+- [x] T028 `kiln record at` and `kiln record why`, with their places.
+- [x] T029 Security review, suite, notes of part C.
 
 ## Phase 6: Traces (part D, US4)
 
