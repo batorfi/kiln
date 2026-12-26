@@ -1,0 +1,43 @@
+// r36 T025: what an entry of a record says, in a sentence. Only of the kinds that a person asks about. The others keep their own name, readable.
+import type { Event } from "#contracts/events/types.ts";
+import type { FlowDefinition } from "#contracts/flow/types.ts";
+import { gateName, inWords, MOVED, whoIs } from "./in-words.ts";
+
+/** Kinds of entries that tell how the work went on. What belongs to the inside of KILN, as the lane, is not among them. */
+export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.archived|roadmap\.(?:row-edited|version-produced))/;
+const up = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+export const entrySays: typeof says = (e, o) => up(says(e, o));
+function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step had begun before. */ again?: boolean; /** When KILN gave its last sign before this start. */ before?: number; /** A time, as the reader sees it. */ clock?: (at: number) => string } = {}): string {
+  const d = e.data as Record<string, any>, who = (a: unknown): string => up(whoIs(String(a), o.me)), gate = (k: unknown): string => gateName(String(k), o.flow), at = /^gate:[^:]+:([^:]+):(\d+)/.exec(e.subject), here = at ? `${gate(at[1])}${Number(at[2]) > 1 && Number(at[2]) < 1000 ? `, round ${at[2]}` : ""}` : "a gate", step = `The step “${inWords(String(d.label ?? ""), o.flow)}”`;
+  switch (e.type) {
+    case "gate.opened": return `${here} opened.`;
+    case "gate.settled": { const m = MOVED[String(d.move)] ?? String(d.move); return `${who(d.decidedBy)} ${m === "approved" ? `approved ${here}` : `${m} at ${here}`}.`; }
+    case "gate.withdrawn": return `${here} was closed, because the whole feature was sent to ${gate(d.target)}.`;
+    case "gate.not-applicable": return `${gate(d.gate)} does not apply.`;
+    case "gate.became-applicable": return `${gate(d.gate)} applies now.`;
+    case "gate.skipped": return `${gate(d.gate)} was left out.`;
+    case "gate.hand-over": return `${here} was handed to ${whoIs(String(d.to), o.me)}.`;
+    case "unit.queued": return `${step} was planned.`;
+    case "unit.started": return `${step} ${o.again ? "was taken up again" : "began"}.`;
+    case "unit.settled": return `${step} is done${d.verdict === "objection" ? ", with an objection" : ""}.`;
+    case "unit.failed": return `${step} failed.`;
+    case "unit.aborted": return `${step} was ended.`;
+    case "unit.steered": return `${who(d.by)} told a step what to look at.`;
+    case "walk.admitted": return "The feature was admitted.";
+    case "walk.returned": return `The work went back to ${gate(d.target)}.`;
+    case "walk.fix-round": return `KILN repairs by itself, ${d.n} of ${d.cap}.`;
+    case "walk.split": return "The work was split.";
+    case "walk.completed": return "The feature was merged.";
+    case "walk.left-lane": return "The feature went back to the roadmap.";
+    case "walk.not-admitted": return "The feature was not admitted.";
+    case "delegation.armed": return `${who(d.by)} handed over the rest of the feature.`;
+    case "delegation.ended": return d.reason === "objection" ? `The hand-over ended, because of an objection at ${gate(d.by)}.` : `${who(d.by)} ended the hand-over.`;
+    case "tool-approval.requested": return "A command of a step waits for a yes.";
+    case "tool-approval.decided": return `${who(d.decidedBy)} ${d.decision === "allow" ? "allowed" : "refused"} a command of a step.`;
+    case "lane.acquired": return "A step got the lane.";
+    case "lane.released": return "A step gave the lane back.";
+    case "server.started": return `KILN started.${o.before !== undefined && o.clock ? ` Its last sign before was at ${o.clock(o.before)}.` : ""}`;
+    case "feature.archived": return "The feature was put into the archive.";
+    default: return `${up(e.type.replace(/[.-]/g, " "))}.`;
+  }
+}
