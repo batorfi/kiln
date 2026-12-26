@@ -70,3 +70,13 @@ test("killed after the words were put into the copy, the walk goes on with them,
     const f = await openPlayed(dir, { writes: faultyFirst(0) }); try { await f.ready; assert.equal((await f.walks.next("retry", G1)).openGate?.gateId, G2); const t = turnsIn(dir).filter((x) => x.role === "concept-writer"); assert.equal(t.length, 2); assert.match(t[1]!.brief, /My words\./); assert.equal((await f.inspect()).outbox.filter((e) => e.type === "gate.answered").length, 1); } finally { await f.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test("a comment on the concept leaves the research as it is, and it still belongs to the new round; a comment on the research, or a note, sends the researcher out again (r63, found by the first paid walk)", () => atConcept(async (x) => {
+  const went = () => turnsIn(x.dir).filter((t) => t.role === "feature-researcher").length; assert.equal(went(), 1); assert.match(turnsIn(x.dir)[0]!.brief, /Ask no question in it/); assert.doesNotMatch(turnsIn(x.dir)[0]!.brief, /Ask at most three/);
+  await x.put("comment", `${P}premises`, "Who measured it?"); await x.move(G1, {}); assert.equal((await x.f.walks.next("retry", G1)).openGate?.gateId, G2); assert.equal(went(), 1);
+  assert.deepEqual((await x.doc<GateDocumentDocData>("kiln.gate-document", G2))!.files!.map((f) => f.name), ["known.md", "concept.md"]);
+  assert.equal((await x.f.drafts.save(G2, ME, { kind: "comment", file: "known.md", part: "known", text: "How short?" })).status, "saved"); await x.move(G2, {}); const G3 = G2.replace(/2$/, "3"); assert.equal((await x.f.walks.next("retry", G2)).openGate?.gateId, G3); assert.equal(went(), 2);
+  await x.move(G3, { note: "Find out more." }); assert.equal((await x.f.walks.next("retry", G3)).openGate?.gateId, G3.replace(/3$/, "4")); assert.equal(went(), 3);
+}));
+test("the researcher asks the person nothing: a question in its document goes back to it before anybody sees it", () => atConcept(async (x) => {
+  const all = turnsIn(x.dir).filter((t) => t.role === "feature-researcher"); assert.equal(all.length, 2); assert.match(all[1]!.brief, /known\.md asks a person: How many\? Only the next writer asks/); assert.equal((await x.f.drafts.read(G1, ME))!.open, 2, "only those of the concept");
+}, { writes: (role, n) => (role === "feature-researcher" ? { "known.md": `# Known\n\nShort.\n${n === 1 ? "\n## Open questions\n\n- Q: How many? → suggested: 3 | 5\n" : ""}` } : { "concept.md": ASKS }) }));

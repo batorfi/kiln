@@ -16,10 +16,10 @@ export interface GateDocumentDocData { feature?: string; gate?: GateKey; round?:
 export const gateDocumentKey = (feature: string, gate: string, round: number): string => `gate:${feature}:${gate}:${round}`;
 
 const TEMPLATES: Record<string, string> = { "spec.md": ".specify/templates/spec-template.md" };
-export async function lookAt(work: Required<Pick<FeatureWorkApi, "read">> & Pick<FeatureWorkApi, "list">, copy: FeatureCopy, step: Pick<GateStep, "documents" | "drawings">, name: string): Promise<{ faults: Fault[]; fine: string[]; files: GateFile[]; drawings?: GateFile[] }> {
+export async function lookAt(work: Required<Pick<FeatureWorkApi, "read">> & Pick<FeatureWorkApi, "list">, copy: FeatureCopy, step: Pick<GateStep, "documents" | "drawings"> & Partial<Pick<GateStep, "place">>, name: string): Promise<{ faults: Fault[]; fine: string[]; files: GateFile[]; drawings?: GateFile[] }> {
   const wanted = step.documents.map((d) => ({ name: d, path: `${copy.documents}/${d}` })), besides = [...step.documents.flatMap((d) => (TEMPLATES[d] ? [TEMPLATES[d]] : [])), ...(step.documents.includes("tasks.md") ? [`${copy.documents}/spec.md`] : [])];
   const got = new Map((await work.read(copy, [...wanted.map((w) => w.path), ...besides])).map((f) => [f.path, f])), textOf = (p: string | undefined): string | null => (p === undefined ? null : got.get(p)?.text ?? null);
-  const all = wanted.map((w) => checkDocument({ file: w.name, text: textOf(w.path), template: textOf(TEMPLATES[w.name]), spec: w.name === "tasks.md" ? textOf(`${copy.documents}/spec.md`) : null }));
+  const all = wanted.map((w) => checkDocument({ file: w.name, text: textOf(w.path), asksNobody: step.place === "before", template: textOf(TEMPLATES[w.name]), spec: w.name === "tasks.md" ? textOf(`${copy.documents}/spec.md`) : null }));
   const d = await drawingsOf(work, copy, step.drawings, name);
   return { ...(d.drawings ? { drawings: d.drawings } : {}), faults: [...all.flatMap((c) => c.faults), ...d.faults], fine: all.flatMap((c, i) => c.fine.map((x) => `${wanted[i]!.name}: ${x}`)), files: wanted.flatMap((w) => { const f = got.get(w.path); return f ? [{ ...w, digest: f.digest, text: f.text, step: name }] : []; }) };
 }

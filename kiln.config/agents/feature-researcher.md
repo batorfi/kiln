@@ -22,7 +22,8 @@ Write `known.md` in the feature's folder, and no other file. Keep it to one or t
 1. **What is there today.** What the code does now in this place, and what a person sees of it.
 2. **What speaks for the feature.**
 3. **What speaks against it**, or makes it harder than it looks.
-4. **What nobody has written down.** What the concept needs and you could not find. Say who might know.
+4. **What nobody has written down.** What the concept needs and you could not find. Say who might know. Ask
+   the person nothing here: the concept writer reads this file and asks.
 
 Name the source behind each statement: the file, and the function or heading in it. What you conclude
 yourself is called a conclusion. Never invent a number, a customer or a quotation. Three facts that hold are

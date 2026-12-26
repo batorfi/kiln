@@ -15,6 +15,8 @@ export interface ToCheck {
   template?: string | null;
   /** For `tasks.md`: the approved specification. */
   spec?: string | null;
+  /** It is written for the next writer, who asks the person. A question here would have to be answered twice. */
+  asksNobody?: boolean;
 }
 export const MOST_QUESTIONS = 3;
 const MOST_LETTERS = 400_000, MOST_NAMED = 12;
@@ -67,6 +69,7 @@ export function checkDocument(d: ToCheck): Checked {
   for (const p of parts) if (p.id && p.text.trim() === "") fault("empty", p.from + 1, `${p.id} says nothing`);
   const fr = requirements(parts); if (d.file === "spec.md") { if (fr.length === 0) fault("number", null, "no requirement has a number, as FR-001"); else if (twice.length === 0) fine.push(`${fr.length} requirement${fr.length === 1 ? "" : "s"}, each with a number of its own`); }
 
+  if (d.asksNobody) for (const p of parts.filter((x) => x.kind === "question").slice(0, MOST_NAMED)) fault("question", null, `${d.file} asks a person: ${p.title.slice(0, 100)} Only the next writer asks. Say it as something that nobody has written down, without "Q:"`);
   const asked = parts.filter((p) => p.kind === "question"), open = asked.filter((p) => !p.question!.answer);
   if (open.length > MOST_QUESTIONS) fault("question", open[MOST_QUESTIONS]!.from + 1, `${open.length} questions are open; ask at most ${MOST_QUESTIONS}, and settle the others with an assumption that you name`);
   for (const q of open) if (q.question!.asks === "") fault("question", q.from + 1, "a question has no words"); else if (q.question!.options.length === 0) fault("question", q.from + 1, `the question “${q.question!.asks.slice(0, 80)}” has no suggested answer`);

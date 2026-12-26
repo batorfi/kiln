@@ -399,6 +399,10 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     await s.hooks.at("feature.set-aside"); if (run.signal.aborted) return; await run.commit(() => ({ status: "running", checkpoint: { phase: "work", w: { ...w, build: { ...w.build!, aside: true } }, todo } })); return;
   }
   const [role, ...rest] = todo;
+  // r63 T048: what was gathered before the writer began still stands when the person wrote only about the writer's document. It is looked at and kept for the new round, and no model is paid for it again
+  if (task.input.walk.work && s.work?.read && !w.faulty && w.force?.step !== role && ownStep(flow, w.cursor, role)?.place === "before" && w.instruction?.from.split(":")[2] === w.cursor && !w.instruction.note.trim()) {
+    const about = await sentTo(s, w, flow, role); if (about && !about.comments?.length) { await run.commit(() => ({ status: "running", checkpoint: { phase: "work", w, todo: rest, step: role } })); return; }
+  }
   if (task.input.walk.work && s.work?.commitTask && ownStep(flow, w.cursor, role) === null) return build(s, task, w, flow, role, rest, run);
   // r63 T034: a judge of the code reads what the commands said at this commit. Where nobody ran them there yet, KILN does it first
   if (task.input.walk.work && s.work?.run && s.work.since && s.work.commands && ownStep(flow, w.cursor, role)?.place === "judge" && judgesCode(flow, w)) {
