@@ -33,7 +33,7 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 4: Documents and answers (part B, US2)
 
-- [ ] T014 [P] Tests, then parts of a document and the difference of two rounds: `contracts/src/documents/{parts,compare}.ts` (R5).
+- [x] T014 [P] Tests, then parts of a document and the difference of two rounds: `contracts/src/documents/{parts,compare}.ts` (R5).
 - [ ] T015 [P] Tests with 20 faulty documents, then `contracts/src/documents/check.ts` (R6, FR-011, SC-003).
 - [ ] T016 Tests, then the check between writer and gate, two more tries, then a stop: `durable/src/tasks/document-check-task.ts`.
 - [ ] T017 Tests, then drafts, comments, own words, questions, sent with the move in one commit: `durable/src/gate/answers.ts` (R18, FR-012 to FR-016).
