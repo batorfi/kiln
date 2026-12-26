@@ -58,6 +58,8 @@ export interface UnitResult {
   note?: string;
   /** r60 (FR-012) — mirrors #durable/types.ts's own field, structurally. */
   findings?: { text: string; basis: FindingBasis[]; places?: { file: string; from: number; to: number }[] }[] | null;
+  /** r63 (R16) — mirrors #durable/types.ts's own field, structurally. */
+  outOfRounds?: number;
 }
 export interface TurnInput {
   unit: TaskId;
@@ -227,6 +229,8 @@ export function requireCapability(model: Model<"openai-completions">, need: "too
 const MAX_TOOL_ROUNDS = 20;
 /** r34: the last result of a conversation that used up its rounds without an answer. */
 export const ROUND_LIMIT_RESULT = "[tool-round budget exhausted]";
+/** r63 (R16): a role that builds needs more replies than one that writes a page. Its file says how many. */
+const roundsOf = (role: string): number => { try { const n = currentConfig().roles.get(role)?.rounds; return typeof n === "number" ? n : MAX_TOOL_ROUNDS; } catch { return MAX_TOOL_ROUNDS; } };
 /** r21 (GATE-4, research.md R1): never run through the ordinary tool-result path — its call becomes the unit's own terminal result. */
 const VERDICT_TOOL = "submit-verdict";
 const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configured (most unit tests); T033 wires the real probed value in whenever one is
@@ -436,6 +440,15 @@ async function readFileForRemoteJudge(
   return result;
 }
 
+const COPY_TOOLS = new Set(["list-files", "find-in-files", "edit-file"]);
+/** r63 (R17): the tools that go through many files keep the rules of `read-file`: a judge elsewhere sees only what it may read and nothing that looks like a key, and no model elsewhere sees a restricted page. */
+function showsFor(input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist">): { shows?(abs: string, text: string): Promise<boolean> } {
+  const judge = isRemoteJudge(input), elsewhere = leavesFrom(input);
+  if (!judge && !elsewhere) return {};
+  const gate = gatekeeper();
+  return { shows: async (abs, text) => (!judge || (input.judgeContextAllowlist?.has(abs) === true && !findSecretLike(text))) && (await gate.seen(abs, text)) === text };
+}
+
 export class EgressBlockedError extends Error {
   override name = "EgressBlockedError";
 }
@@ -583,7 +596,7 @@ async function executeOrPause(
       const kept = call.name === "write-file" && leavesFrom(input) ? await gatekeeper().written(resolveInWorkspace(input.workspace, call.arguments.path as string), String(call.arguments.content ?? "")) : undefined;
       if (kept === null) res = { content: `write-file refused: ${WITHHELD}`, isError: true };
       else if (kept !== undefined) res = await decl.run({ ...call.arguments, content: kept }, { workspace: input.workspace, sources: input.sources, signal: input.signal });
-      else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
+      else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal, ...(COPY_TOOLS.has(call.name) ? showsFor(input) : {}) });
       failed = res.isError;
     } catch (e) {
       if (!(e instanceof WorkspaceEscapeError)) throw e;
@@ -613,12 +626,12 @@ export const NO_CREDIT = "the provider says there is not enough credit";
 /** r44 (FR-006): a judge names lines, so it sees their numbers. Nobody who writes files does: the numbers would end up in one. The step's own record keeps the file as it was read. */
 const namesLines = (role: string): boolean => { try { const r = currentConfig().roles.get(role); return r?.kind === "judge" && !r.tools.some((t) => t === "write-file"); } catch { return false; } };
 const withNumbers = (text: string): string => { const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop(); return lines.map((l, i) => `${i + 1}: ${l}`).join("\n"); };
-function buildMessages(input: TurnInput): Message[] {
+function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
   const numbered = namesLines(input.role);
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}${askedText(input.asked)}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
-  const notice = buildInterruptionNotice(log);
+  const notice = buildInterruptionNotice(log.slice(0, stoppedAfter)); // r63 (R16): what was done before a real stop, and nothing when there was none
   if (notice && !input.acts) messages.push( // in a spike a command may well be run again: a person decides each time, and none is ever repeated by itself
     renderInterruptionNotice(notice));
   const byRound = new Map<number, ToolCallLogEntry[]>();
@@ -673,6 +686,8 @@ export interface WorkersConfig {
 }
 
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
+  // r63 (R16): the units this process works on, with the number of calls that another process had made before. More than none is a real interruption; a step that simply goes on after a tool is not one.
+  const stopped = new Map<TaskId, number>();
   const models = createModels();
   models.setProvider(createOllamaProvider({ port: config.port }));
   // r45 (research.md R1): registered whenever the loaded config roster declares a provider of that type —
@@ -920,6 +935,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
   return {
     async runTurn(input: TurnInput): Promise<TurnResult> {
+      if (!stopped.has(input.unit)) stopped.set(input.unit, input.checkpoint.toolCalls?.length ?? 0);
       let bound: ReturnType<typeof bindConversationRole>;
       try {
         bound = bindConversationRole(input.role, flows.v2.roster, !resolveRemoteBinding(input.model) && !resolvePrivateBinding(input.model)); // throws BEFORE any pi-ai call (constitution II, T015)
@@ -968,10 +984,11 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
       // 2) nothing pending: ask the model for a fresh round, bounded so a model that never stops calling tools cannot loop forever.
       const round = (input.checkpoint.round ?? -1) + 1;
-      if (round >= (input.mostRounds ?? MAX_TOOL_ROUNDS)) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT] } };
+      const most = input.mostRounds ?? roundsOf(input.role);
+      if (round >= most) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT], outOfRounds: most } };
 
       const piTools = toolDecls.map(toPiTool);
-      const messages = buildMessages(input);
+      const messages = buildMessages(input, stopped.get(input.unit));
       // r21 (HITL-1, research.md R4): a queued steering message is popped and prepended as a real user-turn
       // message, exactly once, before the model's next round — never mid-tool-call (branches 0/1 above never reach here).
       const steer = await input.steerNext?.();

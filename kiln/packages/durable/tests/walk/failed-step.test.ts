@@ -32,3 +32,19 @@ test("a failed step is in the record with its reason, and whoever waits for the 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a step that used up its replies has failed: no gate opens on half a work (r63 T003)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "out-of-rounds-"));
+  const lane = createLane(), workers = { runTurn: async () => ({ kind: "done", result: { label: "worker", results: ["half"], outOfRounds: 60 } }) };
+  const f = await openFactory({ store: join(dir, "s"), lane: lane.api, tasks: lane.kinds, workers: workers as never });
+  try {
+    await f.ready;
+    const role = { role: "worker", model: "m" };
+    await f.walks.admit("k1", "billing", { ...INTERFACE, script: { real: { roles: { author: role, workers: role, judge: role }, workspace: dir } } } as never);
+    const d = await drive(f, "billing", approveAll, 20);
+    assert.equal(d.last.status, "failed");
+    const all = (await f.inspect()).outbox;
+    assert.match(String((all.find((e) => e.type === "unit.failed")!.data as { reason: string }).reason), /not finished after 60 replies/);
+    assert.equal(all.some((e) => e.type === "unit.settled"), false);
+  } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+});

@@ -40,6 +40,7 @@ import { readConcepts } from "../concept/documents.ts";
 import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
+import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
@@ -102,14 +103,14 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 // r31 (BROWN-3, research.md R1): the SAME per-call closure-injection shape as `decisionFor`
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
                 // live here.
-                isOutsideTerritory: (toolName, args) => toolName === "write-file" && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
+                isOutsideTerritory: (toolName, args) => WRITING_TOOLS.includes(toolName) && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
                 // r39 (TEAM-4, research.md R2): a THIRD per-call trigger, this one reaching the live `s.team`
                 // port (never a plain pre-threaded value like `territory` above, since a claim can be made or
                 // released by another workshop at any time) — absent `s.team` (no team space joined) means
                 // never blocked, the SAME "absent degrades to never acting" discipline every other optional
                 // port here documents.
                 isBlockedByClaim: async (toolName, args) => {
-                  if (toolName !== "write-file" || !s.team) return false;
+                  if (!WRITING_TOOLS.includes(toolName) || !s.team) return false;
                   const path = String((args as { path?: unknown }).path ?? "");
                   const overlap = await s.team.overlapFor([path]);
                   return overlap.some((o) => o.blocking);
@@ -152,6 +153,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
               }
             }
             await s.hooks.at("unit.step-after-work"); // the work is done and NOT yet recorded: a kill here redoes it
+            if (turn.kind === "done" && turn.result.outOfRounds !== undefined) throw new Error(`it had not finished after ${turn.result.outOfRounds} replies`); // r63 (R16): it used to count as done
             if (turn.kind === "done") await s.hooks.at("unit.pre-result-commit"); // r16 T026: the generation is finished, its result not yet committed
             await run.commit(async (tx) => {
               if (turn.kind === "continue") return { status: "running", checkpoint: turn.checkpoint };

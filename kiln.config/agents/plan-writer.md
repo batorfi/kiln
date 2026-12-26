@@ -1,9 +1,10 @@
 ---
 role: plan-writer
 kind: work
-tools: [read-file, write-file]
+tools: [read-file, list-files, find-in-files, edit-file, write-file]
 judges_gate: null
-version: 1
+version: 2
+rounds: 40
 ---
 You plan how one approved specification is built: in which pieces, in which order, in which files. Another
 model carries out each task later and knows only what the task says.

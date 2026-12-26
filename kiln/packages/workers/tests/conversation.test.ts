@@ -357,16 +357,36 @@ test("a resumed conversation's next model call is told, by name and argument, wh
     assert.equal(first.kind, "continue");
     if (first.kind !== "continue") return;
 
-    // simulate a brand-new process picking up the SAME checkpoint — nothing in `workers` carries state across calls
-    const fresh = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => (++asked, textReply("done")) });
-    void fresh; // the real resume uses the SAME workers instance in this test; a fresh instance would behave identically since runTurn is stateless
-    await workers.runTurn({ ...baseInput({}, workspace), checkpoint: first.checkpoint });
+    // a process that did not make this call picks up the checkpoint: that is a real interruption (r63 T002)
+    const fresh = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, context) => { secondCallMessages = context.messages; return textReply("done"); } });
+    await fresh.runTurn({ ...baseInput({}, workspace), checkpoint: first.checkpoint });
 
     assert.ok(secondCallMessages, "the second ask must have happened");
     const rendered = secondCallMessages!.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
     assert.match(rendered, /write-file/);
     assert.match(rendered, /out\.txt/);
     assert.match(rendered, /ALREADY EXECUTED/);
+  }));
+
+test("a step that simply goes on after a tool is not told that it was interrupted, and after a real stop only what was done before it is named (r63 FR-006)", () =>
+  withWorkspace(async (workspace) => {
+    const seen: string[] = [], say = (c: Context): void => { seen.push(c.messages.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n")); };
+    let n = 0;
+    const make = () => createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { say(c); n += 1; return n < 4 ? toolCallReply("write-file", { path: `f${n}.txt`, content: "x" }) : textReply("done"); } });
+    const first = make(); let checkpoint = baseInput({}, workspace).checkpoint;
+    for (let i = 0; i < 2; i++) { const r = await first.runTurn({ ...baseInput({}, workspace), checkpoint }); assert.equal(r.kind, "continue"); if (r.kind === "continue") checkpoint = r.checkpoint; }
+    assert.doesNotMatch(seen.join("\n"), /interrupted/i);
+    const after = make();
+    for (let i = 0; i < 2; i++) { const r = await after.runTurn({ ...baseInput({}, workspace), checkpoint }); if (r.kind === "continue") checkpoint = r.checkpoint; }
+    for (const text of seen.slice(2)) { const notice = /You were interrupted[^]*?Continue from here/.exec(text)?.[0] ?? ""; assert.match(notice, /f1\.txt/); assert.match(notice, /f2\.txt/); assert.doesNotMatch(notice, /f3\.txt/); }
+    assert.equal(seen.length, 4);
+  }));
+
+test("a step that used up its rounds says so in a way that no reader takes for a result (r63 T003)", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => textReply("never asked") });
+    const r = await workers.runTurn({ ...baseInput({}, workspace), mostRounds: 1, checkpoint: { phase: "work", done: 0, results: [], round: 0 } });
+    assert.equal(r.kind, "done"); if (r.kind === "done") assert.equal(r.result.outOfRounds, 1);
   }));
 
 test("a resume with no prior tool calls asks the model with no interruption notice at all", () =>

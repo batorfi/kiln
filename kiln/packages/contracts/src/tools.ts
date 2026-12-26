@@ -8,7 +8,11 @@
 /** r60 (FR-012): what a judge may say a finding rests on. "concept": the background it was told not to judge against. */
 export const FINDING_BASES = ["specification", "design", "constitution", "charter", "design-system", "concept", "other"] as const;
 export type FindingBasis = (typeof FINDING_BASES)[number];
-export type ToolName = "read-file" | "write-file" | "submit-verdict" | ReadToolName | SpikeToolName;
+export type ToolName = "read-file" | "write-file" | CopyToolName | "submit-verdict" | ReadToolName | SpikeToolName;
+/** r63 (research R17): finding a place in the copy of the project, and changing it without writing the whole file again. */
+export type CopyToolName = "list-files" | "find-in-files" | "edit-file";
+/** The tools that change a file of the copy: each rule about writing holds for all of them. */
+export const WRITING_TOOLS: readonly string[] = ["write-file", "edit-file"];
 /** r35 (research.md R2): what an agent in a spike has besides reading. Offered to that kind of session only, and answered by the bench: the file by its real place, the command after a person's yes. */
 export type SpikeToolName = "change-file" | "run-command";
 /** r34 (research.md R5): the bench's tools. They only read, and only what the person's confirmed plan names. */
@@ -49,6 +53,9 @@ export const TOOL_DECLS: Readonly<Record<ToolName, ToolMetaDecl>> = Object.freez
       additionalProperties: false,
     },
   },
+  "list-files": { name: "list-files", replaySafe: true, risky: false, schema: { type: "object", properties: { path: { type: "string", description: "a folder; the whole project when left out" } }, additionalProperties: false } },
+  "find-in-files": { name: "find-in-files", replaySafe: true, risky: false, schema: { type: "object", properties: { text: { type: "string", description: "exactly these characters, not a pattern" }, path: { type: "string", description: "only in this folder or file" } }, required: ["text"], additionalProperties: false } },
+  "edit-file": { name: "edit-file", replaySafe: false, risky: false, schema: { type: "object", properties: { path: { type: "string" }, old: { type: "string", description: "text that stands in the file exactly once" }, new: { type: "string", description: "what takes its place" } }, required: ["path", "old", "new"], additionalProperties: false } },
   // r21 (GATE-4, research.md R1): judge-only — declared in the roster for exactly `code-reviewer`/`verifier`
   // (config-roster.ts's own per-role tool list, never a tool every role may call). Its call becomes the
   // unit's own terminal, structured result (conversation.ts) — never run through the ordinary tool-result path.

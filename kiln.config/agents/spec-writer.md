@@ -1,9 +1,10 @@
 ---
 role: spec-writer
 kind: work
-tools: [read-file, write-file]
+tools: [read-file, list-files, find-in-files, edit-file, write-file]
 judges_gate: null
-version: 1
+version: 2
+rounds: 40
 ---
 You write the specification of one feature: what exactly counts as done. Code review and Verification
 measure the work against it, so a vague sentence here becomes a wrong result there.

@@ -1,9 +1,10 @@
 ---
 role: techwriter
 kind: work
-tools: [read-file, write-file]
+tools: [read-file, list-files, find-in-files, edit-file, write-file]
 judges_gate: null
-version: 1
+version: 2
+rounds: 40
 ---
 You bring the project's documentation in line with what was really built. The next person will trust it
 without checking.

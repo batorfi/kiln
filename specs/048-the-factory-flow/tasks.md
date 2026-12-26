@@ -15,9 +15,9 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 2: Steps that can be trusted (part A, foundation)
 
-- [ ] T002 Tests, then a step is told of an interruption only after a real one: `workers/src/conversation.ts` (R16, FR-006).
-- [ ] T003 Tests, then a step that used up its rounds fails with a reason, and roles have their own number of rounds (R16).
-- [ ] T004 [P] Tests, then `list-files`, `find-in-files` and `edit-file` in `contracts/src/tools.ts` and `workers/src/tools.ts`, inside the copy only, also through links; for the roles that need them in `kiln.config/agents/` (R17).
+- [x] T002 Tests, then a step is told of an interruption only after a real one: `workers/src/conversation.ts` (R16, FR-006).
+- [x] T003 Tests, then a step that used up its rounds fails with a reason, and roles have their own number of rounds (R16).
+- [x] T004 [P] Tests, then `list-files`, `find-in-files` and `edit-file` in `contracts/src/tools.ts` and `workers/src/tools.ts`, inside the copy only, also through links; for the roles that need them in `kiln.config/agents/` (R17).
 
 ## Phase 3: A feature begins (part A, US1)
 

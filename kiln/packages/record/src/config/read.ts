@@ -20,6 +20,8 @@ export interface RoleFile {
   tools: unknown;
   judgesGate: unknown;
   version: unknown;
+  /** r63: how many replies one step of this role may have. Left out: 20. */
+  rounds?: unknown;
   systemPrompt: string;
   /** The file this role was read from, relative to kiln.config/ — for a failure to name. */
   file: string;
@@ -242,6 +244,7 @@ function readRoleFile(dir: string, name: string): RoleFile {
     tools: f.tools,
     judgesGate: f.judges_gate ?? null,
     version: f.version,
+    ...(f.rounds === undefined ? {} : { rounds: f.rounds }),
     systemPrompt: body.trim(),
     file: rel,
   };

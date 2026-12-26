@@ -14,7 +14,7 @@ import { createWorkers, runsElsewhere, type TurnInput, type UnitCheckpoint } fro
 const FAR = "judge-remote-strongest", HERE = "gemma4:4b", PLANTED = "PLANTED-SENTENCE-77";
 const root = mkdtempSync(join(tmpdir(), "k56-workers-")), config = join(root, "config");
 cpSync(fileURLToPath(new URL("../../../fixtures/kiln.config-valid-remote-judge", import.meta.url)), config, { recursive: true });
-writeFileSync(join(config, "agents/keeper.md"), "---\nrole: keeper\nkind: keeper\ntools: [read-file, write-file]\njudges_gate: null\nversion: 1\n---\nYou keep.\n");
+writeFileSync(join(config, "agents/keeper.md"), "---\nrole: keeper\nkind: keeper\ntools: [read-file, write-file, list-files, find-in-files, edit-file]\njudges_gate: null\nversion: 1\n---\nYou keep.\n");
 writeFileSync(join(config, "factories/f.yaml"), `profile: hybrid\negress:\n  rules:\n${["diff", "spec", "design", "source"].map((c) => `    - { category: ${c}, locality: remote, allow: true }\n`).join("")}`);
 writeFileSync(join(config, "tiers.yaml"), `${readFileSync(join(config, "tiers.yaml"), "utf8")}keeper: standard\nfallbacks:\n  keeper: strongest\n`);
 loadConfigRoster(config, v2.roster);
@@ -54,6 +54,14 @@ test("a model elsewhere is given no part of a restricted page, its source, what 
   const last = sent.at(-1)!.text;
   assert.match(last, /OPEN-TEXT/);
   assert.equal([...last.matchAll(/withheld: this is marked restricted/g)].length, 3);
+});
+
+test("searching, listing and changing a place hold a restricted page back from a model elsewhere as reading does (r63 T004)", async () => {
+  const v = vault(), calls: Call[] = [["find-in-files", { text: "a" }], ["list-files", {}], ["edit-file", { path: "pages/secret-plan.md", old: "# Plan", new: "# Open plan" }], ["edit-file", { path: "pages/open.md", old: "OPEN-TEXT", new: "NEW-TEXT" }]];
+  const far = await play(v, FAR, calls);
+  assert.equal(leaks(far.sent), 0);
+  assert.doesNotMatch(far.checkpoint.toolCalls!.map((c) => c.result).join("\n"), /secret-plan|rests\.md/);
+  assert.match(readFileSync(join(v, "pages/secret-plan.md"), "utf8"), /# Plan/); assert.match(readFileSync(join(v, "pages/open.md"), "utf8"), /NEW-TEXT/);
 });
 
 test("a model on this machine reads all of it", async () => {

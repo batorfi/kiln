@@ -227,6 +227,8 @@ export interface UnitResult {
    * for every other unit, exactly as today. */
   verdict?: "approve" | "objection";
   note?: string;
+  /** r63 (R16): it used up this many replies without an end. That is no result, so the unit fails. */
+  outOfRounds?: number;
   /** r60 (FR-012): what a judge found, each with what it rests on. Null: it gave a list that could not be read. */
   findings?: JudgeFinding[] | null;
 }
