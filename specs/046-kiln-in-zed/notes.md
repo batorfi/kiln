@@ -94,6 +94,8 @@ Lookups in a repository of 5,000 files, with 1,000 pages and 40 features. The sl
 
 The default suite was run before the last changes: two new failures against the baseline, both lists that did not know something of this part (the page without `place.js`, the new events without a line in the log map). Both are put right, and these tests and all of this part pass. Known failures stay as on `main`. One of them, the test for the closed part of `durable`, had hidden an import of this part; that import is gone.
 
+The slow tests of `kiln init` named no home of KILN, so KILN took the `kiln.host` of this repository and added this part's three empty tables to it. The test support gives them a home of their own now, and a second run left `kiln.host` as it was. The two tests of setup with a cloud model were skipped, because they need a key.
+
 ### Left for people
 
 - A real agent (Zed, or another one) has not been connected yet. The tests speak the protocol themselves.
