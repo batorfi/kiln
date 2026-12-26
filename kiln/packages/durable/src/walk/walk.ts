@@ -254,7 +254,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // the ONE place this fact exists (the committed event carries no result data at all). Overwrites whatever
     // was there before; absent for every non-judge or scripted unit, exactly as before this row.
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
-    const findings = (o.result as UnitResult | undefined)?.findings;
+    const named = (o.result as UnitResult | undefined)?.findings, judged = task.input.walk.script?.real?.workspace;
+    const findings = named?.some((f) => f.places) && judged && s.review?.placed ? await s.review.placed(judged, named) : named; // r44: looked up now, in the code that was judged
     if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }) } };
   }
   const flow = flowFor(w, task.input.walk, s.configDir);

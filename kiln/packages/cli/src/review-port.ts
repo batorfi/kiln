@@ -1,8 +1,9 @@
 // What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
 // out: a judge on a model elsewhere was refused every file, and no judge was told what there is. Worked out once, when the step is made, and never widened while it runs.
 import { lstat } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import type { ReviewApi, ReviewMaterial } from "#durable/types.ts";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { readFile, realpath } from "node:fs/promises";
+import type { FindingPlace, JudgeFinding, ReviewApi, ReviewMaterial } from "#durable/types.ts";
 import { ownNames } from "#explore/built.ts";
 import { restrictedIn, vaultOf, type Restricted } from "#record/config/restricted.ts";
 import { currentCommit, git } from "#scan/git.ts";
@@ -10,6 +11,8 @@ import { excludes, parseIgnoreFile } from "#scan/kilnignore.ts";
 import { readerFor } from "#scan/lang/index.ts";
 import { onDisk } from "#scan/source.ts";
 import { readStructure } from "#scan/structure.ts";
+import { withholdSecrets } from "#scan/secrets.ts";
+import { inside, linesOf, markOf } from "./place-service.ts";
 
 /** Of each part of the list. What is over is counted and said. */
 export const MOST_FILES = 300;
@@ -97,7 +100,22 @@ async function materialOf(feature: string, workspace: string, from: string | nul
   return { files: allowed, text };
 }
 
+/** r44 T012 (FR-006, research R5): a place that a judge named, in the code as it stands when the verdict comes. A commit is named only where it holds the same lines. */
+async function lookedUp(repo: string, head: string | null, p: FindingPlace): Promise<FindingPlace> {
+  const file = (isAbsolute(p.file) ? relative(repo, p.file) : p.file).replace(/^(?:\.\/)+/, ""), at = inside(repo, file), named = { ...p, file: isAbsolute(p.file) && file.startsWith("..") ? p.file : file };
+  if (typeof at !== "object") return { ...named, found: false, why: "no file" };
+  const text = await readFile(at.path, "utf8"), all = linesOf(text), count = all.at(-1) === "" ? all.length - 1 : all.length; if (p.from > count) return { ...named, found: false, why: "no line", lines: count };
+  const to = Math.min(p.to, count), mine = p.from === 0 ? all : all.slice(p.from - 1, to), was = head === null ? null : await git(repo, ["cat-file", "blob", `${head}:./${file}`], { plain: true }).then(linesOf, () => null);
+  const safe = withholdSecrets(text, file).text === text; // a digest of a line with a password could be guessed
+  return { ...named, to, found: true, ...(was && markOf(p.from === 0 ? was : was.slice(p.from - 1, to)) === markOf(mine) ? { commit: head! } : {}), ...(safe ? { mark: markOf(mine) } : {}) };
+}
+async function placed(workspace: string, findings: JudgeFinding[]): Promise<JudgeFinding[]> {
+  const repo = await realpath(workspace).catch(() => resolve(workspace)), head = await currentCommit(repo).catch(() => null);
+  return Promise.all(findings.map(async (f) => (f.places ? { ...f, places: await Promise.all(f.places.map((p) => lookedUp(repo, head, p).catch(() => p))) } : f)));
+}
+
 export const reviewPort: ReviewApi = {
+  placed,
   start: (workspace) => currentCommit(workspace).catch(() => null),
   materialFor: (feature, workspace, from) => materialOf(feature, workspace, from).catch((e: unknown) => ({ files: [], text: `You judge the feature "${feature}". KILN could not work out its files (${e instanceof Error ? e.message.split("\n")[0] : "error"}), so there is nothing you can judge. Say so, and do not approve.` })),
 };

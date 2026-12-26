@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS health_heartbeat (
   component TEXT PRIMARY KEY,
   last_seen_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS own_copy (about TEXT PRIMARY KEY, folder TEXT NOT NULL, named_by TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS visit (
   person TEXT PRIMARY KEY,
   seen_at INTEGER NOT NULL,
@@ -688,6 +689,10 @@ export class WorkshopStore {
   setFeedSetting(name: "sorting" | "folder", value: string, by: string, now: number): void {
     this.db.prepare("INSERT INTO feed_setting (name, value, changed_by, changed_at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value, changed_by = excluded.changed_by, changed_at = excluded.changed_at").run(name, value, by, now);
   }
+
+  // ── r44: where a person's own copy of a repository is, when KILN cannot know it. `about`: a factory or an explore space ──
+  ownCopy(about: string): { folder: string; by: string; at: number } | null { return (this.db.prepare("SELECT folder, named_by AS by, at FROM own_copy WHERE about = ?").get(about) as { folder: string; by: string; at: number } | undefined) ?? null; }
+  nameOwnCopy(about: string, folder: string, by: string, at: number): void { this.db.prepare("INSERT INTO own_copy (about, folder, named_by, at) VALUES (?, ?, ?, ?) ON CONFLICT (about) DO UPDATE SET folder = excluded.folder, named_by = excluded.named_by, at = excluded.at").run(about, folder, by, at); }
 
   // ── r54: the watched folder ──
   folderFiles(): FolderFile[] { return this.db.prepare("SELECT seq, name, number, size, changed, state, why, item_id AS itemId FROM feed_folder_file ORDER BY seq").all() as unknown as FolderFile[]; }

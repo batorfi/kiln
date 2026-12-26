@@ -6,6 +6,8 @@
   function press(b, what, words) { return kit.run(b, what, function () { kit.say(words); return again(true); }, function (e) { if (e.body && e.body.stale) { again(true).then(function () { kit.trouble(e); kit.say("Not done: " + e.message); }); return true; } return false; }); }
   var short = function (ms) { return ms < 90000 ? many(Math.max(1, Math.round(ms / 1000)), "second") : kit.long(ms); };
 
+  var spot = function (s) { return h("li", {}, s.at ? kit.spot(s.at) : h("code", {}, s.text)); };
+
   // ── the scan ──
   function start(d) {
     var out = h("div", {}), models = d.models.length > 1 ? h("select", { "data-key": "model" }, d.models.map(function (m) { return h("option", { value: m.model, selected: d.model && m.model === d.model.model }, m.model + ", " + m.place); })) : null, m = d.model, left = d.left && d.left.changed + d.left.untracked;
@@ -33,8 +35,8 @@
       var k = "code:" + f.field + ":" + kiln.factory, says = f.says.length ? f.says.map(function (s) { return h("p", {}, f.code ? h("code", {}, s) : h("span", { cls: "as-written" }, s)); }) : h("p", { cls: "meta" }, "nothing found"), box = h("input", { type: "text", maxlength: "1000", autocomplete: "off", "data-key": "text:" + f.field, value: kept.read(k) || "", on: { input: function () { kept.write(k, box.value); } } });
       return h("div", { cls: "item" }, h("div", { cls: "named" }, h("p", { cls: "meta" }, f.name), f.corrected ? [h("p", { cls: "as-written" }, h("strong", {}, f.corrected.text)), h("p", { cls: "meta" }, "Corrected by " + f.corrected.by + ", " + kit.clock(f.corrected.at) + ". KILN read:")] : null, says),
         h("details", { cls: "wide-part", "data-key": "fix:" + f.field }, h("summary", { "aria-label": "Correct: " + f.name }, "Correct"), h("form", { "aria-label": "Correct: " + f.name, on: { submit: function (e) { e.preventDefault(); press(e.submitter, function () { return send({ act: "correct", field: f.field, text: box.value })().then(function (r) { kept.write(k, null); box.value = ""; box.closest("details").open = false; return r; }); }, "It is corrected."); } } }, field("What is right", box), h("div", { cls: "row" }, button("Save", "secondary", null, { type: "submit", "aria-label": "Save: " + f.name })))));
-    })), note("Your correction wins over every later scan."), d.risks.secrets.length ? h("details", { "data-key": "secrets" }, h("summary", {}, many(d.risks.secrets.length, "file") + " with something that looks like a secret"), h("ul", { cls: "plain-list" }, d.risks.secrets.map(function (s) { return h("li", {}, h("code", {}, s)); }))) : null,
-      d.risks.fixed.length ? h("details", { "data-key": "fixed" }, h("summary", {}, many(d.risks.fixed.length, "file") + " that had to be put right often"), h("ul", { cls: "plain-list" }, d.risks.fixed.map(function (s) { return h("li", {}, h("code", {}, s)); }))) : null]);
+    })), note("Your correction wins over every later scan."), d.risks.secrets.length ? h("details", { "data-key": "secrets" }, h("summary", {}, many(d.risks.secrets.length, "file") + " with something that looks like a secret"), h("ul", { cls: "plain-list" }, d.risks.secrets.map(spot))) : null,
+      d.risks.fixed.length ? h("details", { "data-key": "fixed" }, h("summary", {}, many(d.risks.fixed.length, "file") + " that had to be put right often"), h("ul", { cls: "plain-list" }, d.risks.fixed.map(spot))) : null]);
   }
   function questions(d) {
     var r = d.last; if (!r) return null; var open = r.questions.filter(function (q) { return !q.answer; }), done = r.questions.filter(function (q) { return q.answer; });
@@ -42,7 +44,7 @@
       var k = "answer:" + q.id + ":" + kiln.factory, box = of.writing(k, { maxlength: "1000", rows: "2", "data-key": "answer:" + q.id });
       return h("div", { cls: "item" }, h("div", {}, h("p", { cls: "as-written" }, h("strong", {}, kit.inline(q.text))), h("p", { cls: "meta" }, "about ", page(q.ref, q.about))), h("details", { cls: "wide-part", "data-key": "say:" + q.id }, h("summary", { "aria-label": "Answer: " + q.text }, "Answer"), field("What you know", box, "It stands on the page of the module, with your name."), h("div", { cls: "row" }, button("Save the answer", "secondary", function (e) { press(e.currentTarget, function () { return send({ act: "answer", question: q.id, text: box.value })().then(function (x) { kept.write(k, null); return x; }); }, "Your answer stands on the page."); }))));
     }), done.length ? h("details", { "data-key": "answered" }, h("summary", {}, many(done.length, "answer")), done.map(function (q) { return h("div", { cls: "part" }, h("p", { cls: "as-written" }, h("strong", {}, kit.inline(q.text))), h("p", { cls: "as-written" }, q.answer.text), h("p", { cls: "meta" }, q.answer.by + ", " + kit.clock(q.answer.at) + " · ", page(q.ref, q.about))); })) : null]),
-      r.disagree.length ? card("Where a document and the code disagree", [r.disagree.map(function (x) { return h("div", { cls: "part" }, h("p", { cls: "as-written" }, h("strong", {}, x.source + (x.line ? ", line " + x.line : ""))), kit.facts([["It says", h("span", { cls: "as-written" }, x.says)], ["Found", h("span", { cls: "as-written" }, x.found)]])); })]) : null];
+      r.disagree.length ? card("Where a document and the code disagree", [r.disagree.map(function (x) { return h("div", { cls: "part" }, h("p", { cls: "as-written" }, x.at ? kit.spot(x.at) : h("strong", {}, x.source + (x.line ? ", line " + x.line : ""))), kit.facts([["It says", h("span", { cls: "as-written" }, x.says)], ["Found", h("span", { cls: "as-written" }, x.found)]])); })]) : null];
   }
 
   function show(d) {

@@ -9,14 +9,16 @@ import { fingerprint } from "../../explore/tests/support/fingerprint.ts";
 import { commitAll, gitIn, played, PRICES, put, SHOP, sourceWith, withWorld, type World } from "../../explore/tests/support/world.ts";
 import type { Files } from "../../scan/tests/support/repo.ts";
 import { ExploreService, withoutCommands } from "../src/explore-service.ts";
+import { PlaceService } from "../src/place-service.ts";
+import { playedZed, type PlayedZed } from "./support/editor.ts";
 
 const good = (i: TurnInput): unknown => ({ answer: "In price.py.", claims: [{ text: "Above the limit ten percent go off.", source: sourceWith(i, "def apply_discount"), quote: "def apply_discount(total):" }] });
-interface At { w: World; s: ExploreService; act(a: object): Promise<any>; sure(a: object): Promise<{ said: any; done: any }>; one(): Promise<any>; until(what: string): Promise<any>; ended(id: string): Promise<any> }
+interface At { w: World; s: ExploreService; p: PlaceService; zed: PlayedZed; act(a: object): Promise<any>; sure(a: object): Promise<{ said: any; done: any }>; one(): Promise<any>; until(what: string): Promise<any>; ended(id: string): Promise<any> }
 async function room(files: Files, run: (x: At) => Promise<void>, o: { answer?: (i: TurnInput) => unknown; open?: boolean } = {}): Promise<void> {
   await withWorld(files, async (w) => {
-    const s = new ExploreService({ hostDir: w.home.hostDir, configDir: join(w.root, "no-config"), me: () => "human@ana", changed: () => {}, model: async () => played(() => "", { answer: o.answer ?? good }), installed: () => ["played:1"] });
+    const zed = playedZed(w.root), p = new PlaceService({ hostDir: w.home.hostDir, me: () => "human@ana", zed: () => zed.command }), s = new ExploreService({ places: p, hostDir: w.home.hostDir, configDir: join(w.root, "no-config"), me: () => "human@ana", changed: () => {}, model: async () => played(() => "", { answer: o.answer ?? good }), installed: () => ["played:1"] });
     const act = (a: object): Promise<any> => s.act(a as never), wait = async (ready: () => Promise<any>): Promise<any> => { for (let n = 0; n < 1200; n++) { const r = await ready(); if (r) return r; await new Promise((r2) => setTimeout(r2, 50)); } throw new Error("it did not end"); };
-    const x: At = { w, s, act, sure: async (a) => { const p = await act(a); assert.ok(p.seen && p.digest, `it is said first: ${JSON.stringify(p)}`); return { said: p.seen, done: await act({ ...a, confirmed: p.digest }) }; }, one: () => s.one("shop") as Promise<any>,
+    const x: At = { w, s, p, zed, act, sure: async (a) => { const p = await act(a); assert.ok(p.seen && p.digest, `it is said first: ${JSON.stringify(p)}`); return { said: p.seen, done: await act({ ...a, confirmed: p.digest }) }; }, one: () => s.one("shop") as Promise<any>,
       until: (what) => wait(async () => { const j = (await x.one()).work.find((k: any) => k.what === what); return j && j.state !== "running" ? j : null; }), ended: (id) => wait(async () => { const q: any = await s.question(id); return q.waits ? null : q; }) };
     if (o.open !== false) { await x.sure({ act: "open", repository: w.repo }); await wait(async () => ((await s.list()) as any).spaces.some((r: any) => r.name === "shop" && r.state !== "opening") && !((await s.list()) as any).opening.length); }
     await run(x);
@@ -30,19 +32,17 @@ test("from a folder to a map, hot spots, what enters, and a page, and each fact 
   await assert.rejects(x.s.map("shop"), no(409, /has not read this repository yet/));
   assert.ok((await x.one()).scan.estimateMs > 0, "how long it takes is said before it starts");
   await read(x); const one = await x.one(); assert.deepEqual([one.scan.state, one.behind, one.scanned.modules, one.tests.commands.length > 0, one.tests.ran], ["done", 0, one.scanned.modules, true, null]);
-  const m = await x.s.map("shop") as any, orders = m.modules.find((k: any) => k.id === "orders"); assert.deepEqual(orders.uses, [{ module: "prices", tests: false, at: { file: "packages/orders/index.js", from: 1, to: 1 } }]); assert.deepEqual(m.modules.find((k: any) => k.id === "prices").usedBy, ["orders"]);
-  const p = await x.s.place("shop", { ...orders.uses[0].at, from: "1", to: "1", commit: "" }) as any; assert.equal(p.lines[0], 'import { price } from "prices";');
+  const m = await x.s.map("shop") as any, orders = m.modules.find((k: any) => k.id === "orders"); const at = orders.uses[0].at; assert.deepEqual([orders.uses.length, orders.uses[0].module, orders.uses[0].tests, at.file, at.from, at.to, at.copy], [1, "prices", false, "packages/orders/index.js", 1, 1, "own"]); assert.deepEqual(m.modules.find((k: any) => k.id === "prices").usedBy, ["orders"]);
+  const p = await x.p.lines(at.seal) as any; assert.equal(p.lines[0], 'import { price } from "prices";'); assert.equal((await x.p.open(at.seal)).state, "opened"); assert.deepEqual(x.zed.starts(), [[x.w.repo, join(x.w.repo, "packages/orders/index.js") + ":1"]], "in the person's own copy, not in KILN's");
   const about = await x.s.module("shop", "orders") as any; assert.equal(about.page, "codebase/modules/orders"); const page = await x.s.page("shop", about.page) as any; assert.ok(page.parts.length > 0); assert.ok(((await x.s.page("shop", "")) as any).pages.length > 3);
   assert.deepEqual((await x.s.hot("shop") as any).failed, null); assert.ok(Array.isArray((await x.s.enters("shop") as any).entries));
-  for (const q of [{ file: "../../etc/passwd", from: "1", to: "1", commit: "" }, { file: "nothing.js", from: "1", to: "1", commit: "" }]) await assert.rejects(x.s.place("shop", q), no(404, /not in that commit/));
-  for (const q of [{ file: "README.md", from: "0", to: "1", commit: "" }, { file: "README.md", from: "1", to: "1", commit: "--output=x" }]) await assert.rejects(x.s.place("shop", q), no(400, /no place/));
 }));
 test("a question is answered with its places, stays private until it is kept, and is forgotten after a second yes", () => room(PRICES, async (x) => {
   await read(x); const r = await x.act({ act: "ask", space: "shop", question: "Where is the discount?" }); assert.match(r.id, /^q-[0-9a-f]{6}$/); const q = await x.ended(r.id);
   assert.deepEqual([q.word, q.answer.says, q.answer.claims.map((c: any) => [c.text, c.sure, c.places[0].file])], ["answered", "In price.py.", [["Above the limit ten percent go off.", true, "src/orders/price.py"]]]);
-  const c = q.answer.claims[0].places[0], p = await x.s.place("shop", { file: c.file, from: String(c.from), to: String(c.to), commit: c.commit }) as any; assert.ok(p.lines.some((l: string) => l.includes("def apply_discount"))); assert.doesNotMatch(p.lines.join("\n"), /zebra/, "a secret is taken out of what is shown");
+  const c = q.answer.claims[0].places[0], p = await x.p.lines(c.seal) as any; assert.ok(p.lines.some((l: string) => l.includes("def apply_discount"))); assert.doesNotMatch(p.lines.join("\n"), /zebra/, "a secret is taken out of what is shown");
   assert.equal((await x.s.page("shop", "") as any).pages.some((k: any) => k.answer), false);
-  const k = await x.act({ act: "keep", question: r.id }); assert.equal(k.already, false); assert.ok(((await x.s.page("shop", k.page)) as any).parts.length > 0);
+  const k = await x.act({ act: "keep", question: r.id }); assert.equal(k.already, false); const page = await x.s.page("shop", k.page) as any; assert.ok(page.parts.length > 0); const named = Object.keys(page.places); assert.ok(named.some((n) => n.startsWith("src/orders/price.py:")) && JSON.stringify(page.parts).includes(`\`${named.find((n) => n.startsWith("src/orders/price.py:"))}\``), "a kept answer names its places, and they open too");
   const f = await x.act({ act: "correct", space: "shop", page: k.page, replaces: "Above the limit ten percent go off.", text: "Above the limit twelve percent go off." }); assert.equal(f.already, false); assert.match(JSON.stringify((await x.s.page("shop", k.page) as any).parts), /twelve percent/);
   await assert.rejects(x.act({ act: "correct", space: "shop", page: k.page, replaces: "It rains.", text: "no" }), no(422, /does not say/));
   const g = await x.sure({ act: "forget", question: r.id }); assert.match(g.said.says.join(" "), /cannot be undone.*page that was kept stays/); assert.deepEqual((await x.s.questions("shop") as any).questions, []); assert.ok(((await x.s.page("shop", k.page)) as any).parts.length > 0);

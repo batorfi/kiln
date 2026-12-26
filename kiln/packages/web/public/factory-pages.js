@@ -77,11 +77,17 @@
     }
     function draw(d) {
       if (d.state === "decided") return decided(d);
-      var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, kit.blocks(p.blocks, to)) : null; }, changed = h("div", {});
+      var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, [kit.blocks(p.blocks, to), n === 3 && d.folder ? h("p", {}, kit.spot(d.folder)) : null]) : null; }, changed = h("div", {});
       kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.question, d.gate + (d.round > 1 ? " · round " + d.round : "") + " · waits " + kit.long(Date.now() - d.since) + (d.roadmap ? " · only a person decides here" : ""), [pill("wait", "●", "Waits for you"), feed()]), changed, part(1),
-        h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part))), h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
+        h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d))), h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
       function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify(x.parts) === JSON.stringify(d.parts)) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
       soonAgain = function () { clearTimeout(look.t); look.t = setTimeout(look, 600); };
+    }
+    /** r44 (design 1): said until the person has read it once. */
+    function whose(d) {
+      if (!d.folder || d.folder.copy !== "work" || !JSON.stringify(d.parts).includes("\"seal\"")) return null; try { if (localStorage.getItem("kiln_read_copy")) return null; } catch (e) { return null; }
+      var box = card("Opening in Zed", [h("p", {}, h("strong", {}, "This is the factory’s copy.")), h("p", {}, "Read and try it there. What you change in it is not part of the feature. Say what should change with your decision."), h("div", { cls: "row" }, button("I have read it", "secondary", function () { try { localStorage.setItem("kiln_read_copy", "yes"); } catch (e) { /* it is said again */ } box.remove(); }))]); box.hidden = true;
+      kiln.get("/place/editor").then(function (r) { box.hidden = r.zed !== true; }, function () {}); return box;
     }
     var chosen = null;
     /** What the Roadmap gate sets for this feature and this factory. Only what differs is sent. */

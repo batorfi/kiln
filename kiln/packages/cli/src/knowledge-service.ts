@@ -98,6 +98,8 @@ export const shownParts = (parts: PagePart[]): ShownPart[] => parts.map((p, i): 
 export const partsOf = (text: string): ShownPart[] => shownParts(pageParts(text));
 const last = (name: string): string => name.split("/").at(-1)!.replace(/\.md$/i, "").toLowerCase();
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.flat(3) : [x]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+/** The files that a page says it was read from: `src/a.ts@<commit>`. */
+export const citesOf = (text: string): string[] => strings(readFront(text).data.code);
 export async function pageView(c: KnowledgeCtx, scope: string, name: string): Promise<PageView | null> {
   const all = await listPages(c.bases), e = pageNamed(all, scope, name);
   if (!e) return null;

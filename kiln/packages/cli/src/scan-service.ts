@@ -20,6 +20,7 @@ import { estimateMs, renderProfilePage } from "#scan/profile-page.ts";
 import { buildProfile, recordCorrection, type CodebaseProfile } from "#scan/profile.ts";
 import type { ReconciliationResult } from "#scan/reconciliation.ts";
 import { printable, withholdSecrets } from "#scan/secrets.ts";
+import type { FactoryPlaces, Shown } from "./place-service.ts";
 import { withSource } from "#scan/source.ts";
 import { moduleId, type StructureResult } from "#scan/structure.ts";
 import { ALL_SCAN_PASS_NAMES, lastUnderstanding, type AllScanPassName, type ScanCheckpoint, type ScanResult } from "#scan/task.ts";
@@ -119,7 +120,7 @@ export async function scanReport(store: string, at?: { repoPath: string; vaultPa
 // ── the page ──
 /** Set by a person, read by the scan before each module. It holds for the scan that runs now, and as long as this process does. */
 export interface Stops { now: boolean }
-export interface ScanServiceDeps { f: Factory; storeDir: string; configDir: string; repoPath: string; vaultPath: string; me: () => string; stops: Stops }
+export interface ScanServiceDeps { f: Factory; storeDir: string; configDir: string; repoPath: string; vaultPath: string; me: () => string; stops: Stops; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 const ROLE = "codebase-understanding", QUESTIONS = "pages/codebase/Open questions.md", MOST = 200;
 const PHASE: Record<string, string> = { inventory: "KILN looks at every file", structure: "KILN reads what the modules are and use", repository: "KILN reads the history", "build-ci": "KILN reads how it is built and tested", reconciliation: "KILN compares the documents with the code", synthesis: "KILN writes the pages" };
 const clean = (s: string): string => withholdSecrets(printable(s)).text;
@@ -174,9 +175,11 @@ export class ScanService {
       ended: !running && last?.outcome && last.outcome.status !== "completed" ? (last.outcome.status === "aborted" ? "It was stopped. What it had written stays, and the next scan goes on from there." : `It came to nothing: ${clean(last.outcome.message ?? "the reason was not kept")}`) : null,
       last: done ? await this.report(done, fresh.commit) : null, came: done?.fromSpace ?? (came?.commit ? came.space ?? null : null),
       profile: FIELDS.map((x) => { const own = corrections.filter((k) => k.field === x.field).at(-1); return { field: x.field, name: x.name, code: x.code === true, says: x.says(fresh.profile, repo).filter((s) => s !== "").slice(0, 12).map(clean), corrected: own ? { text: clean(own.value), by: whoIs(own.by, me), at: own.at } : null }; }),
-      risks: { secrets: fresh.profile.risks.filter((r) => r.kind === "secrets-like").slice(0, 20).map((r) => clean(r.location)), fixed: fresh.profile.risks.filter((r) => r.kind === "frequently-fixed").slice(0, 20).map((r) => clean(r.location)) },
+      risks: Object.fromEntries(await Promise.all(([["secrets", "secrets-like"], ["fixed", "frequently-fixed"]] as const).map(async ([name, kind]) => [name, await Promise.all(fresh.profile.risks.filter((r) => r.kind === kind).slice(0, 20).map(async (r) => ({ text: clean(r.location), at: await this.spot(r.location, fresh.commit) })))]))),
     };
   }
+  /** r44: `src/a.ts:12` or a file alone, as it stood at a commit. */
+  private async spot(where: string, commit: string, line?: number): Promise<Shown | null> { const m = /^(.+):(\d+)$/.exec(where), from = line ?? Number(m?.[2] ?? 0); return this.d.places ? this.d.places.at("own", { file: m?.[1] ?? where, from, to: from, commit }) : null; }
   private async report(r: Report, head: string): Promise<object> {
     const { vaultPath: vault, repoPath: repo } = this.d, me = this.d.me(), [inv, rec, f, corrections, behind] = await Promise.all([readRawScanFact(vault, r.commit, "inventory"), readRawScanFact(vault, r.commit, "reconciliation"), this.found(r.commit), readCorrections(vault), r.commit === head ? 0 : git(repo, ["rev-list", "--count", `${r.commit}..${head}`]).then((n) => Number(n.trim()), () => null)]);
     const inventory = inv === undefined ? null : (JSON.parse(inv) as InventoryResult), why: Record<string, string[]> = {}; for (const s of inventory?.skipped ?? []) (why[s.reason] ??= []).push(clean(s.relPath));
@@ -184,7 +187,7 @@ export class ScanService {
       commit: r.commit.slice(0, 7), behind, fromSpace: r.fromSpace ?? null, read: inventory?.totalFiles ?? null, skipped: Object.entries(why).map(([reason, files]) => ({ reason, count: files.length, files: files.slice(0, MOST) })), modules: f.modules.length, described: f.described, not: f.not,
       pages: [...new Set([...r.pagesWritten, ...(r.modulePages ?? [])])].filter((p) => p.startsWith("pages/") && p.endsWith(".md")).map((p) => ({ name: basename(p, ".md"), ref: `factory/${p.slice(6, -3)}`, old: r.drifted?.includes(p) ?? false })),
       questions: f.questions.map((q) => { const a = corrections.filter((x) => x.page === q.page && x.replaces === q.text).at(-1); return { id: q.id, about: q.about, ref: `factory/${q.page.slice(6, -3)}`, text: clean(q.text), answer: a ? { text: clean(a.text), by: whoIs(a.by, me), at: a.at } : null }; }),
-      disagree: rec === undefined ? [] : (JSON.parse(rec) as ReconciliationResult).contradictions.slice(0, MOST).map((x) => ({ source: clean(x.source), line: x.line ?? null, says: clean(x.docClaim), found: clean(x.actualFinding) })),
+      disagree: rec === undefined ? [] : await Promise.all((JSON.parse(rec) as ReconciliationResult).contradictions.slice(0, MOST).map(async (x) => ({ source: clean(x.source), line: x.line ?? null, at: await this.spot(x.source, r.commit, x.line ?? 0), says: clean(x.docClaim), found: clean(x.actualFinding) }))),
       about: `factory/${QUESTIONS.slice(6, -3)}`,
     };
   }

@@ -2,7 +2,7 @@
 "use strict";
 /** `own.link(name, label)`: what a link to another page becomes: an element, or the text alone where there is no such page. */
 window.kilnScreen = function (own) {
-  var view = document.getElementById("view"), status = document.getElementById("status"), saidAt = 0;
+  var view = document.getElementById("view"), status = document.getElementById("status"), saidAt = 0, spots = null;
   var secret = window.kiln.secret, get = window.kiln.get, post = window.kiln.post;
 
   // ── elements ──
@@ -91,18 +91,22 @@ window.kilnScreen = function (own) {
   }
   /** The few marks a page uses inside a line: bold, code, and a link to another page. Everything else stays the text it is. */
   function inline(text) {
-    var out = [], re = /\[\[([^\]|#\n]+)(?:#[^\]|\n]+)?(?:\\?\|([^\]\n]*))?\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, at = 0, m;
+    var out = [], re = /\[\[([^\]|#\n]+)(?:#[^\]|\n]+)?(?:\\?\|([^\]\n]*))?\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`|([^\s|`]+:\d+(?:-\d+)?)(?=, at [0-9a-f]{7,64}\b)/g, at = 0, m;
     while ((m = re.exec(text))) {
       if (m.index > at) out.push(text.slice(at, m.index));
       if (m[1]) out.push(own.link(m[1].trim(), m[2]));
-      else out.push(m[3] ? h("strong", {}, m[3]) : h("code", {}, m[4]));
+      else if (m[3]) out.push(h("strong", {}, m[3]));
+      else { var w = m[4] || m[5], p = spots && Object.prototype.hasOwnProperty.call(spots, w) ? spots[w] : null; out.push(p ? spotOf(p) : m[4] ? h("code", {}, w) : w); }
       at = re.lastIndex;
     }
     if (at < text.length) out.push(text.slice(at));
     return out;
   }
-  /** A text in its parts, as KILN read them: headings, lists, tables, pictures. `title`: it stands above it already. */
-  function text(parts, title) {
+  /** r44: a place in the code, as place.js shows it. */
+  var placed = null, spotOf = function (p) { return (placed = placed || window.kilnPlace(kit))(p); };
+  /** A text in its parts, as KILN read them: headings, lists, tables, pictures. `title`: it stands above it already. `places`: those that it names, by how they are written. */
+  function text(parts, title, places) { spots = places || null; try { return written(parts, title); } finally { spots = null; } }
+  function written(parts, title) {
     var out = [], stack = [], level = 1, first = true;
     parts.forEach(function (p) {
       if (p.kind !== "item") stack = [];
@@ -179,10 +183,10 @@ window.kilnScreen = function (own) {
         case "table": return table("Table, can be scrolled", b.head, b.rows);
         case "rail": return rail(b.gates);
         case "quote": return h("details", { "data-key": "q:" + b.title }, h("summary", {}, b.title), h("div", { cls: "pre" }, b.text));
-        default: return h("ul", { cls: "plain-list" }, b.items.map(function (i) { return h("li", {}, h("div", { cls: "row row--between" }, i.to ? h("a", { href: to(i.to) }, i.text) : h("span", { cls: "as-written" }, i.text), i.pill ? pill(i.pill.kind, GLYPH[i.pill.kind], i.pill.word) : null), i.meta ? h("p", { cls: "meta" }, i.meta) : null, (i.more || []).map(function (m) { return h("p", { cls: "as-written" }, m); })); }));
+        default: return h("ul", { cls: "plain-list" }, b.items.map(function (i) { return h("li", {}, h("div", { cls: "row row--between" }, i.to ? h("a", { href: to(i.to) }, i.text) : h("span", { cls: "as-written" }, i.text), i.pill ? pill(i.pill.kind, GLYPH[i.pill.kind], i.pill.word) : null), i.meta ? h("p", { cls: "meta" }, i.meta) : null, (i.places || []).map(function (p) { return h("div", {}, p.seal ? spotOf(p) : h("p", { cls: "meta" }, p.missing)); }), (i.more || []).map(function (m) { return h("p", { cls: "as-written" }, m); })); }));
       }
     });
   }
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  return { view: view, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept };
+  var kit = { view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
 };

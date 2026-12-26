@@ -11,10 +11,10 @@ export const PASSED: Record<"GET" | "POST", ReadonlySet<string>> = {
     "/concepts", "/concepts/check", "/concepts/differences", "/concepts/draft", "/concepts/opinion", "/concepts/page", "/concepts/prd", "/concepts/proposal", "/concepts/session", "/concepts/shareable", "/concepts/trace", "/concepts/versions",
     "/knowledge", "/knowledge/document", "/knowledge/findings", "/knowledge/learnings", "/knowledge/page", "/knowledge/question", "/knowledge/questions", "/knowledge/revert", "/knowledge/search", "/knowledge/source", "/knowledge/work",
     "/bench", "/bench/asked", "/bench/branches", "/bench/candidate", "/bench/command", "/bench/focus", "/bench/note", "/bench/promotion", "/bench/research", "/bench/search", "/bench/shared", "/bench/spike", "/bench/team",
-    "/feed", "/feed/item", "/feed/original"]),
+    "/feed", "/feed/item", "/feed/original", "/place/editor", "/place/lines"]),
   POST: new Set(["/gate/decide", "/gate/act", "/notify/set-prefs",
     "/roadmap/act", "/scan/act", "/foundations/act",
-    "/concepts/act", "/concepts/picture", "/knowledge/act", "/bench/act", "/feed/act", "/feed/capture", "/feed/upload"]),
+    "/concepts/act", "/concepts/picture", "/knowledge/act", "/bench/act", "/feed/act", "/feed/capture", "/feed/upload", "/place/open", "/place/copy"]),
 };
 export const passes = (method: string | undefined, path: string): boolean => (method === "GET" || method === "POST") && PASSED[method].has(path);
 /** The Feed belongs to the workshop, so any factory that runs answers for it. */

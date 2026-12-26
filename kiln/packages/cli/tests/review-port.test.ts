@@ -1,7 +1,8 @@
 // r45 FR-010, FR-011, FR-013 (repaired 2026-12-24): what a judge may read, and that it is told so — a real git repository, a real walk, and a stand-in for the model.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -165,4 +166,18 @@ test("a judge on this machine is told the same, and may read any file as before"
   const r = await judged("kiln.config-valid", "fake-model", { provider: "kiln-ollama", model: "fake-model" });
   assert.match(r.first, /You judge the feature/);
   assert.match(r.reads["src/price.ts"]!, /price = 2/); assert.match(r.reads["src/alone.ts"]!, /alone = 1/);
+});
+test("r44: each place a judge names is looked up in the code it judged, committed or not", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "kiln-judged-"))), sh = (...a: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, encoding: "utf8" });
+  try {
+    mkdirSync(join(dir, "src")); writeFileSync(join(dir, "src/a.ts"), "one\ntwo\nthree\n"); sh("init", "-q"); sh("add", "."); sh("commit", "-q", "-m", "x"); const head = sh("rev-parse", "HEAD").trim();
+    writeFileSync(join(dir, "src/a.ts"), "one\nTWO\nthree\n"); writeFileSync(join(dir, "src/key.ts"), 'const password = "hunter2-zebra-9931";\n');
+    const look = async (file: string, from: number, to = from): Promise<any> => (await reviewPort.placed!(dir, [{ text: "x", basis: ["other"], places: [{ file, from, to }] }]))[0]!.places![0];
+    const same = await look("./src/a.ts", 1); assert.deepEqual([same.file, same.found, same.commit], ["src/a.ts", true, head]); assert.match(same.mark, /^[0-9a-f]{32}$/);
+    const open = await look(join(dir, "src/a.ts"), 2); assert.deepEqual([open.file, open.found, open.commit], ["src/a.ts", true, undefined], "no commit holds that line");
+    assert.deepEqual(await look("src/a.ts", 210), { file: "src/a.ts", from: 210, to: 210, found: false, why: "no line", lines: 3 }); assert.equal((await look("src/a.ts", 2, 99)).to, 3); assert.equal((await look("src/a.ts", 0)).found, true);
+    for (const f of ["src/none.ts", "../x", "/etc/passwd", ".git/config", "src"]) assert.equal((await look(f, 1)).why, "no file", f);
+    assert.equal((await look("src/key.ts", 1)).mark, undefined, "a line with a password leaves no digest");
+    assert.deepEqual(await reviewPort.placed!(dir, [{ text: "y", basis: ["other"] }]), [{ text: "y", basis: ["other"] }]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

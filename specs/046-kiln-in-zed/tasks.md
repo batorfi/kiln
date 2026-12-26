@@ -13,24 +13,24 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 - [X] T001 Charter 0.10.0 and the approved designs.
 - [ ] T002 The baseline: whole suite and `npm run check` on `main`'s code, names of failures in `notes.md`.
-- [ ] T003 [P] A stand-in for Zed in `packages/cli/tests/support/editor.ts`, which writes down its arguments; and a check that no test can start the real one.
+- [x] T003 [P] A stand-in for Zed in `packages/cli/tests/support/editor.ts`, which writes down its arguments; and a check that no test can start the real one.
 
 ## Phase 2: Places (part A, US1)
 
-- [ ] T004 Tests, then `place-service.ts`: seal, real path inside the repository, no request with a file name (R2, FR-004).
-- [ ] T005 Which copy: find out what a factory of Setup knows of its origin; tests, then factory's copy, own copy, named folder (R4, FR-002).
-- [ ] T006 Tests, then the comparison: same, moved, changed, gone, cannot compare; odd names, links, large files (R3, FR-003).
-- [ ] T007 Tests, then opening with a list of arguments, finding Zed on macOS and Linux, and its failures (R1, FR-007).
-- [ ] T008 Routes `/place/open`, `/place/lines` and `kiln editor open`, with their entries in `places.ts` and the lists of the checks.
-- [ ] T009 `web/public/place.js` with every state of design 2; Explore uses it.
-- [ ] T010 Knowledge pages, answers, *Code*, concepts and the brief's claims use it too; a test finds places that do not (FR-001).
+- [x] T004 Tests, then `place-service.ts`: seal, real path inside the repository, no request with a file name (R2, FR-004).
+- [x] T005 Which copy: find out what a factory of Setup knows of its origin; tests, then factory's copy, own copy, named folder (R4, FR-002).
+- [x] T006 Tests, then the comparison: same, moved, changed, gone, cannot compare; odd names, links, large files (R3, FR-003).
+- [x] T007 Tests, then opening with a list of arguments, finding Zed on macOS and Linux, and its failures (R1, FR-007).
+- [x] T008 Routes `/place/open`, `/place/lines` and `kiln editor open`, with their entries in `places.ts` and the lists of the checks.
+- [x] T009 `web/public/place.js` with every state of design 2; Explore uses it.
+- [x] T010 Knowledge pages, answers, *Code*, concepts and the brief's claims use it too; a test finds places that do not (FR-001).
 
 ## Phase 3: Findings with places (part A, US1)
 
-- [ ] T011 Tests, then `places` in `submit-verdict`; one that cannot be read never costs the verdict (R5).
-- [ ] T012 Tests, then the lookup at the judged commit when the verdict is recorded; older verdicts stay readable.
-- [ ] T013 The role files of code reviewer, UI reviewer and verifier, with their versions.
-- [ ] T014 The brief on the screen and in the terminal as design 1, with the hint about the factory's copy.
+- [x] T011 Tests, then `places` in `submit-verdict`; one that cannot be read never costs the verdict (R5).
+- [x] T012 Tests, then the lookup at the judged commit when the verdict is recorded; older verdicts stay readable.
+- [x] T013 The role files of code reviewer, UI reviewer and verifier, with their versions.
+- [x] T014 The brief on the screen and in the terminal as design 1, with the hint about the factory's copy.
 - [ ] T015 Trial with a local model: how often does it name a place, and a right one? Result in `notes.md`.
 - [ ] T016 Security review, suite, notes of part A.
 

@@ -57,7 +57,7 @@ export interface UnitResult {
   verdict?: "approve" | "objection";
   note?: string;
   /** r60 (FR-012) — mirrors #durable/types.ts's own field, structurally. */
-  findings?: { text: string; basis: FindingBasis[] }[] | null;
+  findings?: { text: string; basis: FindingBasis[]; places?: { file: string; from: number; to: number }[] }[] | null;
 }
 export interface TurnInput {
   unit: TaskId;
@@ -337,10 +337,20 @@ function readFindings(v: unknown): UnitResult["findings"] {
   if (v === undefined || v === null || (Array.isArray(v) && v.length === 0)) return undefined;
   if (!Array.isArray(v) || v.length > 100) return null;
   const known = (b: unknown): b is FindingBasis => (FINDING_BASES as readonly unknown[]).includes(b);
-  const out: { text: string; basis: FindingBasis[] }[] = [];
-  for (const f of v as { text?: unknown; basis?: unknown }[]) {
+  const out: NonNullable<UnitResult["findings"]> = [];
+  for (const f of v as { text?: unknown; basis?: unknown; places?: unknown }[]) {
     if (typeof f?.text !== "string" || f.text.trim() === "" || !Array.isArray(f.basis) || f.basis.length === 0 || !f.basis.every(known)) return null;
-    out.push({ text: f.text, basis: [...new Set(f.basis)] });
+    const places = readPlaces(f.places); out.push({ text: f.text, basis: [...new Set(f.basis)], ...(places.length > 0 ? { places } : {}) });
+  }
+  return out;
+}
+/** r44 T011 (FR-006): what cannot be read as a place is left out, and the finding stays. A model may write the line into the name of the file, or as a text. */
+function readPlaces(v: unknown): { file: string; from: number; to: number }[] {
+  const out: { file: string; from: number; to: number }[] = [], num = (x: unknown): number => (/^[1-9]\d{0,6}$/.test(String(x)) ? Number(x) : 0);
+  for (const p of (Array.isArray(v) ? v : []).slice(0, 20) as ({ file?: unknown; line?: unknown; to?: unknown } | null)[]) {
+    if (typeof p?.file !== "string" || p.file.length > 500 || /[\x00-\x1f\x7f]/.test(p.file)) continue;
+    const said = /^(.+?):(\d+)(?:[-–](\d+))?$/.exec(p.file.trim()), range = /^(\d+)\s*[-–]\s*(\d+)$/.exec(String(p.line)), file = (said?.[1] ?? p.file).trim(), from = num(range?.[1] ?? p.line) || num(said?.[2]), to = Math.max(from, num(p.to) || num(range?.[2] ?? said?.[3]));
+    if (file !== "" && !out.some((x) => x.file === file && x.from === from && x.to === to)) out.push({ file, from, to: from === 0 ? 0 : to });
   }
   return out;
 }
@@ -595,7 +605,11 @@ export function askedText(asked: TurnInput["asked"]): string {
 /** Rebuilds the WHOLE message history from the checkpoint alone — nothing else is trusted (research R4). Grouped by `round` so a round's assistant message carries exactly the tool calls the model made in that one reply, in order. */
 /** KILN's own words for a provider's 402. */
 export const NO_CREDIT = "the provider says there is not enough credit";
+/** r44 (FR-006): a judge names lines, so it sees their numbers. Nobody who writes files does: the numbers would end up in one. The step's own record keeps the file as it was read. */
+const namesLines = (role: string): boolean => { try { const r = currentConfig().roles.get(role); return r?.kind === "judge" && !r.tools.some((t) => t === "write-file"); } catch { return false; } };
+const withNumbers = (text: string): string => { const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop(); return lines.map((l, i) => `${i + 1}: ${l}`).join("\n"); };
 function buildMessages(input: TurnInput): Message[] {
+  const numbered = namesLines(input.role);
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}${askedText(input.asked)}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
@@ -619,7 +633,7 @@ function buildMessages(input: TurnInput): Message[] {
       timestamp: Date.now(),
     });
     for (const e of entries) {
-      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.result }], isError: e.isError, timestamp: Date.now() });
+      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.name === "read-file" && !e.isError && numbered ? withNumbers(e.result) : e.result }], isError: e.isError, timestamp: Date.now() });
     }
   }
   return messages;

@@ -17,6 +17,7 @@ import { recordFact, withPlace } from "./concept-port.ts";
 import { aimOf, bringIn, chosen, mine, type Ctx } from "./concept-service.ts";
 import { dataOf, digestOf, pictureView, seeCheck, seeDraft, seePage, seePrd, seeShared, seeSession, seeSet, seeTrace, seeVersions } from "./concept-view.ts";
 import { confirm } from "./research-commands.ts";
+import type { FactoryPlaces } from "./place-service.ts";
 import { seeOpinion } from "./concept-opinion.ts";
 import { seeProposal, seeShareable } from "./concept-team-view.ts";
 
@@ -31,7 +32,7 @@ const ALLOWED: Record<string, { options?: string[]; /** It changes a draft the p
 };
 const SWITCH = new Set(["with-brief", "experience", "draft", "confirm", "undo", "all", "yes", "measured-only", "opinion"]);
 
-export interface ConceptRoutesDeps { storeDir: string; hostDir: string; configDir: string }
+export interface ConceptRoutesDeps { storeDir: string; hostDir: string; configDir: string; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 class Changed extends Error { readonly text: string; readonly digest: string; constructor(text: string, digest: string) { super("the draft was changed in another place: nothing was saved"); this.text = text; this.digest = digest; } }
 class Absent extends Error {}
 /** A page has buttons: what to type in a terminal is left out of what it says. */
@@ -58,7 +59,7 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
     try {
       const q = new URL(req.url ?? "/", "http://127.0.0.1").searchParams, found = await as({}, (c) => see(c, q));
       if (found === null) throw new Absent("there is no such page or draft");
-      json(res, 200, found);
+      json(res, 200, d.places ? await d.places.inParts(found) : found);
     } catch (e) { failed(res, e); }
   } });
 
@@ -120,7 +121,7 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
     look("/concepts/versions", (c, q) => seeVersions(c, nameIn(q), number(q, "from"), number(q, "to"))),
     look("/concepts/trace", (c, q) => (q.has("feature") ? seeTrace(c, { feature: q.get("feature")! }) : seeTrace(c, { name: nameIn(q) }))),
     look("/concepts/prd", (c) => seePrd(c)),
-    look("/concepts/differences", async (c, q) => dataOf(c, "differences", "", [], q.has("all") ? { all: true } : {})),
+    look("/concepts/differences", async (c, q) => { const r = await dataOf<{ differences: { commit: string; places: { file: string; from: number; to: number }[] }[] }>(c, "differences", "", [], q.has("all") ? { all: true } : {}), at = d.places; return at ? { ...r, differences: await Promise.all(r.differences.map(async (x) => ({ ...x, places: await Promise.all(x.places.map(async (p) => ({ ...p, ...(await at.at("own", { file: p.file, from: p.from, to: p.to, commit: x.commit })) }))) }))) } : r; }),
     look("/concepts/draft", (c, q) => seeDraft(c, nameIn(q))),
     look("/concepts/session", async (c, q) => { const s = await seeSession(c, nameIn(q)), key = nameIn(q); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.get(key) ?? null }; }),
     look("/concepts/opinion", async (c, q) => { const key = `${nameIn(q)} opinion`, s = await seeOpinion(c, nameIn(q), q.get("model") ?? undefined); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.has(key) }; }),

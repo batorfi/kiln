@@ -5,7 +5,9 @@
 | Path | Does |
 |---|---|
 | `POST /place/open` `{seal, anyway?}` | opens, or says what is different |
-| `GET /place/lines?seal=` | the cited lines, and the lines there now |
+| `GET /place/lines?seal=` | the cited lines with some around them; those there now, if the cited ones were not kept |
+| `GET /place/editor` | whether there is a Zed on this machine |
+| `POST /place/copy` `{seal, folder}` | names the person's own copy of that repository, when KILN cannot know it |
 | `GET /agents`, `GET /agents/one?name=` | clients, refused ones, what one was given |
 | `POST /agents/act` | `allow`, `change`, `end`; the first two show first and ask again |
 | `GET /editor`, `POST /editor/act` | the texts to copy, whether Zed is there; `copy`: name a folder |
@@ -13,7 +15,7 @@
 
 ## Terminal
 
-`kiln here needs | status | gate | ask <file:line> | known <file>` `[--factory <name>]` · `kiln agent list | show | allow | change | end` · `kiln editor open <file:line> | text | copy` · `kiln wiki for-zed` · `kiln mcp --client <name>`
+`kiln here needs | status | gate | ask <file:line> | known <file>` `[--factory <name>]` · `kiln agent list | show | allow | change | end` · `kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway] | text | copy` · `kiln wiki for-zed` · `kiln mcp --client <name>`
 
 `mcp` has no place in the browser: it is for programs.
 

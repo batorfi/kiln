@@ -65,6 +65,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "spike") return import("./spike-commands.ts").then((m) => m.spikeCommand(rest)); // r35 (BENCH-5)
   if (command === "concept") return import("./concept-commands.ts").then((m) => m.conceptCommand(rest)); // r59
   if (command === "explore") return import("./explore-commands.ts").then((m) => m.exploreCommand(rest)); // r43
+  if (command === "editor") return import("./editor-commands.ts").then((m) => m.editorCommand(rest)); // r44
   if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));
   // r17 T034: `kiln check model <id>` needs lane's real residency.probe(), which transitively pulls in durable
   // — never reached through the static checks/index.ts path, exactly like owner/gate/record/feature above.

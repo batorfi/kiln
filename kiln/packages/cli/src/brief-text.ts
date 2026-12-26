@@ -1,8 +1,10 @@
 // The ten-part brief, as readable plain text (WEB-6, FR-027) — the ONE renderer `kiln gate brief` uses, mirroring main.ts's own `render()` for `kiln check` (never a second, divergent text format
 // invented per command, research.md R10). The CLI and the browser read the exact same JSON (durable's `assembleBrief`, via the owner channel's `gate.brief` op) — this file only formats it.
+import { printable } from "#scan/secrets.ts";
+import { notThere } from "./gate-words.ts";
 import type { ConceptContext, GateMarks } from "#durable/concept/brief.ts";
 import type { ConceptEvidence } from "#durable/concept/coverage.ts";
-import type { JudgeFinding } from "#durable/types.ts";
+import type { FindingPlace, JudgeFinding } from "#durable/types.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import type { EvidenceView } from "./candidate-service.ts";
 import type { ForGate, LookInto } from "./gate-links.ts";
@@ -56,7 +58,8 @@ export function describeMarks(m: Partial<GateMarks>, rows: Record<string, string
 export function describeFindings(v: { findings?: (JudgeFinding & { restsOnlyOnBackground: boolean })[]; basisNamed?: boolean } | null | undefined): string[] {
   if (!v || v.basisNamed === undefined) return [];
   if (!v.findings) return ["The judge did not say what its findings rest on."];
-  return v.findings.map((f) => `- ${f.text} [rests on: ${f.basis.join(", ")}]${f.restsOnlyOnBackground ? "  ← only on a concept, which is background: the work is not measured against it" : ""}`);
+  const at = (p: FindingPlace): string => (p.found ? `at ${printable(p.file)}${p.from > 0 ? `:${p.from}${p.to > p.from ? `-${p.to}` : ""}` : ""}` : notThere(p));
+  return v.findings.map((f) => `- ${f.text} [rests on: ${f.basis.join(", ")}]${f.restsOnlyOnBackground ? "  ← only on a concept, which is background: the work is not measured against it" : ""}${(f.places ?? []).map((p) => `\n    ${at(p)}`).join("")}`);
 }
 
 const when = (at: number): string => new Date(at).toISOString().slice(0, 10);

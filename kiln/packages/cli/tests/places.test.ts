@@ -10,7 +10,7 @@ import { PLACES, type Place } from "../src/places.ts";
 const at = (p: string): string => fileURLToPath(new URL(p, import.meta.url)), read = (p: string): string => readFileSync(at(p), "utf8"), src = readdirSync(at("../src/")).filter((f) => /(?:-commands|-usage)\.ts$|^main\.ts$/.test(f));
 const names = Object.keys(PLACES), pageOf = (p: string) => (p.startsWith("/f/x/") ? FACTORY_PAGES[p.slice(5)] : WORKSHOP_PAGES[p]);
 /** Answered by the front door itself, also for a factory that does not run. */
-const DOOR = new Set(["/setup", "/setup/act", "/frame", "/needs", "/record/feature", "/record/entries", "/record/whole", "/health", "/health/bundle", "/health/act", "/policy", "/policy/act", "/factories", "/factories/act", "/team/act", "/people", "/people/act", "/explore", "/explore/act", "/explore/space", "/explore/map", "/explore/enters", "/explore/hot", "/explore/questions"]);
+const DOOR = new Set(["/setup", "/setup/act", "/frame", "/needs", "/record/feature", "/record/entries", "/record/whole", "/health", "/health/bundle", "/health/act", "/policy", "/policy/act", "/factories", "/factories/act", "/team/act", "/people", "/people/act", "/explore", "/explore/act", "/explore/space", "/explore/map", "/explore/enters", "/explore/hot", "/explore/questions", "/place/open"]);
 const real = Object.entries(PLACES).filter((e): e is [string, Extract<Place, { at: string }>] => "at" in e[1]);
 
 test("every command that the program knows is on the list", () => {

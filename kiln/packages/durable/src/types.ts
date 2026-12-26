@@ -233,7 +233,9 @@ export interface UnitResult {
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
 /** r60 T008: `basis` is what the judge itself says a finding rests on — a help for the person who decides, and no control. */
-export interface JudgeFinding { text: string; basis: FindingBasis[] }
+export interface JudgeFinding { text: string; basis: FindingBasis[]; places?: FindingPlace[] }
+/** r44 (FR-006): what a judge named, and what KILN found there when the verdict came. `from` 0: it named no line. `found` left out: nobody could look. `mark`: how the lines read, as a digest, because what is judged need not be committed. */
+export interface FindingPlace { file: string; from: number; to: number; found?: boolean; why?: "no file" | "no line"; /** Of the file, where the line is not in it. */ lines?: number; commit?: string; mark?: string }
 /** A real, explicit, recorded reference a conversation is told about — never the referenced content itself (FR-002). */
 export interface ArtifactRef {
   ref: string;
@@ -797,6 +799,8 @@ export interface ReviewApi {
   start(workspace: string): Promise<string | null>;
   /** What a judge of this feature may read. Never throws. */
   materialFor(feature: string, workspace: string, from: string | null): Promise<ReviewMaterial>;
+  /** r44 (FR-006): each place that a judge named, looked up in the code it judged. Never throws. */
+  placed?(workspace: string, findings: JudgeFinding[]): Promise<JudgeFinding[]>;
 }
 
 // ── the baseline port (r31, BROWN-2, research.md R2; implemented in packages/cli from packages/scan's own

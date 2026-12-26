@@ -1,5 +1,7 @@
 // r61 T018 (FR-021, FR-022): the ten parts of a gate brief as blocks that a page shows as they are. What KILN knows by a key, a path or a code is said in words here; what a person, a model or the code wrote is passed on as text and never as markup.
 // It says what is there and what is missing, and recommends nothing.
+import type { FindingPlace } from "#durable/types.ts";
+import type { Shown } from "./place-service.ts";
 import type { FlowDefinition, GateDefinition } from "#contracts/flow/types.ts";
 import type { ConceptContext, GateMarks } from "#durable/concept/brief.ts";
 import type { ConceptEvidence } from "#durable/concept/coverage.ts";
@@ -12,7 +14,8 @@ import type { ForGate } from "./gate-links.ts";
 import type { Beginning, RoadmapEvidence } from "./roadmap-evidence.ts";
 
 /** `to`: an address inside the factory's pages. */
-export interface Item { text: string; meta?: string; more?: string[]; to?: string; pill?: { kind: "ok" | "wait" | "danger" | "info" | "neutral"; word: string } }
+/** r44: `named` and `paths` are what the brief says; `gate-service.ts` makes `places` of them, which a page can open. */
+export interface Item { text: string; meta?: string; more?: string[]; to?: string; named?: FindingPlace[]; paths?: string[]; places?: (Shown | { missing: string })[]; pill?: { kind: "ok" | "wait" | "danger" | "info" | "neutral"; word: string } }
 export type Block =
   | { kind: "say"; text: string; strong?: true } | { kind: "note"; text: string } | { kind: "title"; text: string } | { kind: "missing"; text: string }
   | { kind: "facts"; rows: [string, string][] } | { kind: "items"; items: Item[] } | { kind: "table"; head: string[]; rows: string[][] }
@@ -39,13 +42,26 @@ export function railOf(flow: FlowDefinition, gates: readonly GateLine[], at: str
   });
 }
 
+const LOOKS_AT_CODE = new Set(["code-reviewer", "ui-reviewer", "verifier"]);
+/** r44 T014 (FR-006, design 1): a finding never hides that its place is missing or wrong. */
+export function notThere(p: FindingPlace): string {
+  const at = `The judge named ${t(p.file)}${p.from > 0 ? `:${p.from}` : ""}.`;
+  return p.found === undefined ? `${at} KILN could not look there.` : p.why === "no line" ? `${at} The file has ${one(p.lines ?? 0, "line")}, so KILN does not open it.` : `${at} There is no such file in the judged code, so KILN does not open it.`;
+}
+/** Of the findings, how many KILN can show in the code. Null: nobody named a place, or this judge does not look at code. */
+export function placedIn(v: any, who: string | null): string | null {
+  if (!has(v?.findings) || (!LOOKS_AT_CODE.has(who ?? "") && !v.findings.some((f: any) => f.places))) return null;
+  const n = v.findings.filter((f: any) => f.places?.some((p: FindingPlace) => p.found)).length, all = v.findings.length;
+  return `It has ${one(all, "finding")}. ${n === all ? `KILN found the place${all === 1 ? "" : "s"} in the judged code.` : n === 0 ? `KILN has no place in the code for ${all === 1 ? "it" : "any of them"}.` : `For ${n} of them KILN found the place in the judged code.`}`;
+}
 function judged(v: any, who: string | null): Block[] {
   if (!who) return [{ kind: "note", text: "No judge looks at this gate." }];
   const by = who.replace(/-/g, " ");
   if (!v) return [{ kind: "missing", text: `The ${by} has not said anything about this round.` }];
   const out: Block[] = [{ kind: "say", text: v.verdict === "objection" ? `The ${by} objects.` : `The ${by} has no objection.`, strong: true }, ...(v.note ? [{ kind: "say", text: t(v.note) } as const] : [])];
   if (v.basisNamed !== undefined && !v.findings) out.push({ kind: "note", text: "The judge did not say what its findings rest on." });
-  if (has(v.findings)) out.push({ kind: "items", items: v.findings.map((f: any): Item => ({ text: t(f.text), meta: `rests on: ${f.basis.join(", ")}`, ...(f.restsOnlyOnBackground ? { more: ["Only on a concept, which is background: the work is not measured against it"] } : {}) })) });
+  const placed = placedIn(v, who); if (placed) out.push({ kind: "say", text: placed });
+  if (has(v.findings)) out.push({ kind: "items", items: v.findings.map((f: any): Item => ({ text: t(f.text), meta: `rests on: ${f.basis.join(", ")}`, ...(f.places ? { named: f.places } : placed ? { places: [{ missing: "The judge named no place." }] } : {}), ...(f.restsOnlyOnBackground ? { more: ["Only on a concept, which is background: the work is not measured against it"] } : {}) })) });
   return out;
 }
 const READY = { ready: ["ok", "Ready"], thin: ["wait", "Thin"], unknown: ["neutral", "Unknown"] } as const;
@@ -111,8 +127,8 @@ function proof(e: Record<string, any>, def: GateDefinition, me: string): { block
     territory: (v) => blocks.push({ kind: "facts", rows: [["Where this feature may change code", v.map(t).join(", ")]] }),
     codeOwners: (v) => { title("Who owns the code"); blocks.push({ kind: "table", head: ["Code", "Owners"], rows: v.map((r: any) => [t(r.pattern), r.owners.map(t).join(", ") || "nobody"]) }); },
     sharedPaths: (v) => blocks.push({ kind: "note", text: `Shared files outside its own code: ${v.map(t).join(", ")}.` }),
-    claims: (v) => { const live = v.filter((c: any) => !c.releasedAt); if (live.length === 0) return; title("Work that teammates have claimed"); items(live.map((c: any): Item => ({ text: c.paths.map(t).join(", "), meta: `${t(c.workshop)}, ${c.kind === "exclusive" ? "for them alone" : "so that others know"}` }))); },
-    overlap: (v) => { title("Overlaps with teammates"); items(v.map((o: any): Item => ({ text: o.claim.paths.map(t).join(", "), meta: t(o.claim.workshop), pill: o.blocking ? { kind: "danger", word: "Blocks" } : { kind: "wait", word: "Overlaps" } }))); },
+    claims: (v) => { const live = v.filter((c: any) => !c.releasedAt); if (live.length === 0) return; title("Work that teammates have claimed"); items(live.map((c: any): Item => ({ text: c.paths.map(t).join(", "), paths: c.paths, meta: `${t(c.workshop)}, ${c.kind === "exclusive" ? "for them alone" : "so that others know"}` }))); },
+    overlap: (v) => { title("Overlaps with teammates"); items(v.map((o: any): Item => ({ text: o.claim.paths.map(t).join(", "), paths: o.claim.paths, meta: t(o.claim.workshop), pill: o.blocking ? { kind: "danger", word: "Blocks" } : { kind: "wait", word: "Overlaps" } }))); },
     requests: (v) => { title("What you asked teammates for"); items(v.map((r: any): Item => ({ text: `${r.kind === "opinion" ? "An opinion" : "A required review"} of ${whoIs(r.to, me)}`, pill: r.revoked ? { kind: "neutral", word: "Taken back" } : r.decision ? { kind: r.decision === "approve" ? "ok" : "info", word: r.decision === "approve" ? "Approved" : t(r.decision) } : { kind: "wait", word: "No answer yet" }, ...(r.late ? { meta: "came late" } : {}) }))); },
     pullRequest: (v) => blocks.push({ kind: "facts", rows: [["Pull request", t(v.url)], ["Opened", day(v.openedAt)]] }),
     spikeCode: (v) => blocks.push({ kind: "say", text: t(v), strong: true }),
