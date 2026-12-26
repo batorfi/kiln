@@ -25,7 +25,6 @@ test("a real kiln owner process acquires a lane lease and settles a unit with a 
   const store = join(dir, "s");
   const workspace = join(dir, "ws");
   mkdirSync(workspace, { recursive: true });
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
 
   // the committed fixture's workspace is a relative placeholder for the quickstart demo; this test points it at a real tmpdir
   const fixture = JSON.parse(readFileSync(fxPath, "utf8"));
@@ -35,7 +34,7 @@ test("a real kiln owner process acquires a lane lease and settles a unit with a 
   writeFileSync(walkPath, JSON.stringify(fixture));
 
   const owner = startKilnOwner(store, {}, 20_000);
-  t.after(() => owner.kill());
+  t.after(async () => { owner.kill(); await owner.exited; rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }); // in this order: an owner that still writes would keep the folder, and then nobody would end the owner
   await owner.ready;
 
   const admit = await kiln(["feature", "admit", "--store", store, "--key", "k1", "--feature", "demo", "--walk", walkPath]);

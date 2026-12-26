@@ -1,5 +1,6 @@
 // r63 T008 (FR-003, research R3): what KILN tells a step, put together in one place and always in the same order. The step gets the text; the record gets the list, with versions and digests.
 // Whoever writes a title, a note of a judge or a page can be somebody else than the person who decides here. Such text stands between marks and is named as material: it does not say what to do.
+import type { ToldAnswers } from "../gate/answers.ts";
 import type { GateStep } from "#contracts/flow/work.ts";
 import { sha256Hex } from "../canonical.ts";
 import type { FeatureMaterial, JudgeFinding, RoadmapRowDocData } from "../types.ts";
@@ -18,6 +19,8 @@ export interface ToldBy {
   material: FeatureMaterial;
   /** What a person asked for when the work came back. */
   note?: { from: string; text: string };
+  /** What a person wrote beside the document and sent with their move. */
+  sent?: ToldAnswers;
   /** What KILN itself found wrong in the document of this step. It quotes lines of it. */
   faulty?: string;
   /** What the judge said last at this gate. */
@@ -49,6 +52,9 @@ export function tell(t: ToldBy): Told {
   if (t.step?.documents.length) out.push("# How KILN reads your document", ["KILN checks it before a person reads it, and shows it in parts, so that they can comment on each one.", "- Keep the headings of the template or of your instructions. Leave no words of a template.", "- A requirement is one point of a list, with a number that occurs once: `- **FR-001**: …`. Never give the number of a removed one to another.", "- Ask at most three questions, and only if the answer would change the work. Each stands in the document, under a heading `## Open questions`, on one line in exactly this form, with your suggestion first:", "  `- Q: How often does it try? → suggested: 3 times | 5 times`", "- For each place that you mark with NEEDS CLARIFICATION ask one such question. KILN writes the answer behind it, as `→ A: …`. Take the mark away then, and leave the answered question where it is."].join("\n"));
   if (t.faulty) { out.push("# What KILN found in your document", "The document is not ready for a person yet. Put each of these right, and leave the rest as it is.", between("faults", t.faulty)); given.push({ kind: "findings", name: "faults", digest: sha256Hex(t.faulty) }); }
   if (t.note?.text.trim()) { out.push("# What the person asked for", "The work came back with this note. Deal with each point of it, and say in your last message what you did about each.", between("note", t.note.text)); given.push({ kind: "note", name: "note", digest: sha256Hex(t.note.text) }); }
+  if (t.sent?.answers) { out.push("# Your questions, answered", "The person has answered. KILN has written the answers into the document. Bring the rest of it in line with them.", between("answers", t.sent.answers)); given.push({ kind: "note", name: "answers", digest: sha256Hex(t.sent.answers) }); }
+  if (t.sent?.words) { out.push("# Words of the person", "The person wrote these themselves, and KILN has put them into the document. Leave them letter by letter as they are, also in later rounds. If you see a problem in them, say so in your last message.", between("words", t.sent.words)); given.push({ kind: "note", name: "words", digest: sha256Hex(t.sent.words) }); }
+  if (t.sent?.comments) { out.push("# Comments of the person", ["Each is about one part of the document. Deal with every one, and change nothing that none of them asks for.", "In your last message answer each on a line of its own, in exactly one of these two forms:", "  `C1: changed — what you changed`", "  `C1: kept — why you changed nothing`", `KILN shows your answer beside the comment, and names every comment without one. To answer: ${t.sent.numbers.map((n) => `C${n}`).join(", ")}.`].join("\n"), between("comments", t.sent.comments)); given.push({ kind: "note", name: "comments", digest: sha256Hex(t.sent.comments) }); }
   if (t.judged && (t.judged.findings?.length || t.judged.note?.trim())) {
     const said = [...(t.judged.note?.trim() ? [t.judged.note.trim()] : []), ...(t.judged.findings ?? []).map((f, i) => `${i + 1}. ${f.text}`)].join("\n");
     out.push("# What the judge found", "Check each point. Change the work where the judge is right, and say why where not.", between("findings", said)); given.push({ kind: "findings", name: "findings", digest: sha256Hex(said) });

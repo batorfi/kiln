@@ -1,0 +1,27 @@
+{
+ "$id": "kiln:event:gate.answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "comments": {
+   "type": "integer"
+  },
+  "digest": {
+   "pattern": "^[0-9a-f]{64}$",
+   "type": "string"
+  },
+  "questions": {
+   "type": "integer"
+  },
+  "words": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "comments",
+  "words",
+  "questions",
+  "digest"
+ ],
+ "title": "gate.answered (version 1)",
+ "type": "object"
+}

@@ -1,5 +1,6 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
+import type { DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import { isModelChecked, type ModelChecked } from "../record/model-check.ts";
@@ -52,6 +53,7 @@ export interface ChannelHandlers {
   /** r39 (PPL-1/HITL-4): the in-workshop hand-over of a gate's own waiting decision. */
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1: a short message to a running work step. */
+  drafts: DraftsApi;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -140,6 +142,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "delegation.arm": return send({ id: req.id, ok: true, result: await handlers.armDelegation(req.feature, req.specGateId, req.key, req.by, req.mergeIncluded) });
           case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
           case "gate.hand-over": return send({ id: req.id, ok: true, result: await handlers.handOver(req.gateId, req.key, req.from, req.to) });
+          case "gate.draft": return send({ id: req.id, ok: true, result: req.item === undefined ? await handlers.drafts.read(req.gateId, req.by) : await handlers.drafts.save(req.gateId, req.by, req.item) });
           case "feature.limit": return send({ id: req.id, ok: true, result: await handlers.raiseLimit(req.key, req.feature, req.toUsd, req.by) });
           case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });
           case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });

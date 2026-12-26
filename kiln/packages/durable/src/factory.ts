@@ -1,5 +1,6 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
+import { readDraft, saveDraft, type DraftsApi } from "./gate/answers.ts";
 import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
@@ -250,6 +251,8 @@ export interface Factory {
   /** r63 (FR-050): what a feature has cost, and a person's higher limit for it. */
   spend(feature: string): Promise<SpendState | null>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
+  /** r63 (FR-013): what a person writes beside a document, until their move. `read` gives null where a gate has no document. */
+  drafts: DraftsApi;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
@@ -392,6 +395,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
     spend: (feature) => spendOf(services, feature),
     raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
+    drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -477,6 +481,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
         handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
         raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
+        drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),

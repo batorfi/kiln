@@ -1,5 +1,6 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ModelChecked } from "../record/model-check.ts";
@@ -58,6 +59,8 @@ export interface ChannelClient {
   disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1: a short message to a running work step. */
+  /** r63 (FR-013). `read` throws where the owner is not there; `save` can be sent again. */
+  drafts: DraftsApi;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -232,6 +235,10 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     armDelegation: async (feature, specGateId, key, by, mergeIncluded) => answered(await request({ op: "delegation.arm", feature, specGateId, key, by, mergeIncluded }), (why) => refused("store-error", { detail: why })) as ArmOutcome,
     disarmDelegation: async (feature, key, by) => answered(await request({ op: "delegation.disarm", feature, key, by }), (why) => refused("store-error", { detail: why })) as DisarmOutcome,
     handOver: async (gateId, key, from, to) => answered(await request({ op: "gate.hand-over", gateId, key, from, to }), (why) => refused("store-error", { detail: why })) as HandOverOutcome,
+    drafts: {
+      read: async (gateId, by) => { const r = await request({ op: "gate.draft", gateId, by }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as Draft | null; },
+      save: async (gateId, by, item) => answered(await request({ op: "gate.draft", gateId, by, item }), (why) => refused("store-error", { detail: why })) as { status: "saved"; draft: Draft } | Refusal,
+    },
     raiseLimit: async (key, feature, toUsd, by) => answered(await request({ op: "feature.limit", key, feature, toUsd, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<SpendState>,
     steer: async (unit, text, by) => answered(await request({ op: "unit.steer", unit, text, by }), (why) => refused("store-error", { detail: why })) as SteerOutcome,
     decideRisky: async (unit, callId, tool, decision, decidedBy) => answered(await request({ op: "unit.decide-risky", unit, callId, tool, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as DecideRiskyOutcome,

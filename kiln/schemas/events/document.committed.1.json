@@ -1,0 +1,37 @@
+{
+ "$id": "kiln:event:document.committed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "files": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "commit",
+  "files"
+ ],
+ "title": "document.committed (version 1)",
+ "type": "object"
+}

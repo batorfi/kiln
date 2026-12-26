@@ -87,6 +87,8 @@ export interface FeatureWorkApi {
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
+  /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
+  write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
 }
 export interface FeatureBinding { model: string; roleVersion?: number }
 export interface FeatureStart {
@@ -118,6 +120,8 @@ export interface Move {
   target?: Target;
   /** r14: only on `approve` at gate0. */
   admit?: Admit;
+  /** r63 (FR-013): the digest of what this person wrote beside the document. It goes out with the move. */
+  answers?: string;
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }

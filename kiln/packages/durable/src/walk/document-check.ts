@@ -12,7 +12,7 @@ export const MORE_TRIES = 2;
 export interface Faulty { step: string; tries: number; said: string }
 export interface GateFile { name: string; path: string; digest: string; text: string; step: string }
 /** `kiln.gate-document`, by gate and round. */
-export interface GateDocumentDocData { feature?: string; gate?: GateKey; round?: number; files?: GateFile[]; /** What was looked at and found right. */ fine?: string[]; /** How often a writer had to try again. */ tries?: number; /** Only when the feature stopped here. */ faults?: Fault[]; at?: number }
+export interface GateDocumentDocData { feature?: string; gate?: GateKey; round?: number; files?: GateFile[]; /** What was looked at and found right. */ fine?: string[]; /** How often a writer had to try again. */ tries?: number; /** The gate whose move made this round. */ after?: string; /** Words of a person that this version changed. */ ownChanged?: { file: string; key: string; was: string; now: string | null }[]; /** Only when the feature stopped here. */ faults?: Fault[]; at?: number }
 export const gateDocumentKey = (feature: string, gate: string, round: number): string => `gate:${feature}:${gate}:${round}`;
 
 const TEMPLATES: Record<string, string> = { "spec.md": ".specify/templates/spec-template.md" };

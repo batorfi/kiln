@@ -11,6 +11,7 @@ import { featureOfGateId, flowOfGate } from "./flow.ts";
 import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
 import { inTime } from "./known.ts";
+import { sentWith } from "./answers.ts";
 import { rowStates, whyNotReady } from "../roadmap/ready.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
@@ -34,11 +35,12 @@ const FACTORY_SETTINGS_KEYS = ["profile", "egress", "budget", "tierOverrides"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The r14 fields of a move, judged against the gate's STORED document (never against the walk's memory). Returns the refusal detail, or `null` when they are fine. */
-function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined, factoryId: string): string | null {
+function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: string | undefined, factoryId: string): string | null {
   if (move.note !== undefined && typeof move.note !== "string") return "the note is a string";
   if (move.target !== undefined && typeof move.target !== "string") return "the target is a gate key, @build or roadmap";
   const needsNote = g.noteRequired ?? [];
-  if (needsNote.includes(move.kind) && (typeof move.note !== "string" || move.note.trim() === "")) return `a corrective move needs a note ("${move.kind}" at this gate carries the next step's instruction)`;
+  if (move.answers !== undefined && (typeof move.answers !== "string" || !/^[0-9a-f]{64}$/.test(move.answers))) return "answers is the digest of what was written beside the document";
+  if (needsNote.includes(move.kind) && !wrote && (typeof move.note !== "string" || move.note.trim() === "")) return `a corrective move needs a note ("${move.kind}" at this gate carries the next step's instruction)`;
   if (move.target !== undefined) {
     if (move.kind !== "reject") return "a target belongs to a reject";
     const allowed = [g.gateKey as string, ...(g.returnsTo ?? [])];
@@ -118,7 +120,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // through moveOptions()'s own enumeration, which only ever lists the closed MOVE_KINDS set) so an arbitrary string that is not even a move kind at all is refused exactly as it always was.
     if (!g.vocabulary.includes(move.kind)) return refused("invalid-move", { detail: `"${move.kind}" is not a move of this gate (allowed: ${g.vocabulary.join(", ")})` });
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
-    const extras = judgeExtras(g, move, s.configDir, s.factoryId);
+    const extras = judgeExtras(g, move, move.answers !== undefined, s.configDir, s.factoryId);
     if (extras) return refused("invalid-move", { detail: extras });
     // r29 (GREEN-5, research.md R9): a flow that asks for it is not approved at Verification until a clean clone passes.
     const cleanClone = await cleanCloneRefusal(s, g, gateId, move.kind);
@@ -135,7 +137,9 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     if (spike) return refused("invalid-move", { detail: spike });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
-    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
+    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}) };
+    // r63 (FR-013, FR-016): what the person wrote goes out with their move. Not asked again for a gate that was settled: then the draft is empty
+    const with_ = ended?.record ? { sent: null } : await sentWith(s, gateId, move); if ("status" in with_) return with_;
     // r35 (R11): read before the slot is taken, so that it goes into the same commit as the decision. It never holds one up: not by failing, and not by taking long
     const known = g.gateKey === "gate0" && !ended?.record && s.evidence ? await inTime(s.evidence.forRoadmap(featureOfGateId(gateId))) : undefined;
     let how: "arrived" | "raced" = "arrived";
@@ -166,7 +170,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
       slot.taken = true;
       let finish!: () => void;
       slot.inflight = new Promise<void>((r) => (finish = r));
-      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, ...(known !== undefined ? { known } : {}), done: resolve }));
+      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, ...(known !== undefined ? { known } : {}), ...(with_.sent ? { sent: with_.sent } : {}), done: resolve }));
       finish();
       if (typeof result === "object") return refused("store-error", { detail: result.error });
       if (result === "committed") {

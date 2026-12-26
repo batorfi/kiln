@@ -1,0 +1,40 @@
+{
+ "$id": "kiln:event:comments.replied/1",
+ "additionalProperties": false,
+ "properties": {
+  "asked": {
+   "type": "integer"
+  },
+  "changed": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kept": {
+   "type": "integer"
+  },
+  "silent": {
+   "type": "integer"
+  },
+  "wordsChanged": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "asked",
+  "changed",
+  "kept",
+  "silent",
+  "wordsChanged"
+ ],
+ "title": "comments.replied (version 1)",
+ "type": "object"
+}

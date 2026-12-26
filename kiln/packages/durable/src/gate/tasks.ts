@@ -5,6 +5,7 @@
 //                  `move.committed` AND returns the task's own terminal state: the move and the completion are the same commit by construction (a).
 // Nothing here sleeps, so there is no timer on a gate or its decision (d, I7). A failed commit is answered `store-error` and the step re-arms its slot — a step never returns without
 // durable progress, or the library would fault it.
+import { send } from "./answers.ts";
 import { plain } from "../canonical.ts";
 import { appendEvent } from "../record/append.ts";
 import { pairOf } from "../record/refs.ts";
@@ -79,6 +80,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                 const decidedAt = s.now();
                 md.record = plain({ gateId, key: request.key, move: { ...request.move }, decidedAt, seq: 1 as const });
                 if (request.known !== undefined) md.known = request.known;
+                if (request.sent) await send(tx, s, gateId, request.key, request.sent);
                 await appendEvent(tx, { type: "move.committed", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { kind: request.move.kind, briefRef: request.move.briefRef, decidedBy: request.move.decidedBy } });
                 await s.hooks.at("move.commit-after-write"); // mid-commit: written in the callback, not yet stored
                 return { status: "terminal", outcome: { status: "completed", result: { key: request.key } } };

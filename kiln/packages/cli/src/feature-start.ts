@@ -1,8 +1,8 @@
 // r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
 // a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
 import { createHash } from "node:crypto";
-import { lstat, open, readFile, realpath } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { lstat, open, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
 import { prove, type Proof } from "#bench/spike/contained.ts";
 import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -102,6 +102,13 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     start: () => lookAtStart(o),
     read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
     begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
+    write: async (copy, files) => {
+      for (const f of files) {
+        const at = join(copy.place, f.path), folder = await realpath(dirname(at)); if (!folder.startsWith((await realpath(copy.place)) + sep)) throw new Error("a document of this feature leads out of its copy");
+        const to = join(folder, basename(at)), there = await lstat(to).catch(() => null); if (there?.isFile() && (await readFile(to, "utf8")) === f.text) continue;
+        const part = `${to}.kiln-new`; await rm(part, { force: true }); await writeFile(part, f.text, { flag: "wx" }); await rename(part, to); // never half a document, and in place of a link, not through it
+      }
+    },
     prepare: async (copy, { documents, command, words }) => {
       const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;
       const found = await Promise.all(documents.map(async (path) => ({ path, digest: await digestIn(copy.place, path) })));

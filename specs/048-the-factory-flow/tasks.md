@@ -36,8 +36,8 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T014 [P] Tests, then parts of a document and the difference of two rounds: `contracts/src/documents/{parts,compare}.ts` (R5).
 - [x] T015 [P] Tests with 20 faulty documents, then `contracts/src/documents/check.ts` (R6, FR-011, SC-003).
 - [x] T016 Tests, then the check between writer and gate, two more tries, then a stop: `durable/src/walk/document-check.ts`.
-- [ ] T017 Tests, then drafts, comments, own words, questions, sent with the move in one commit: `durable/src/gate/answers.ts` (R18, FR-012 to FR-016).
-- [ ] T018 Tests, then the answers of the writer in the next round, those that are missing, own words that were changed (FR-014, FR-015).
+- [x] T017 Tests, then drafts, comments, own words, questions, sent with the move in one commit: `durable/src/gate/answers.ts` (R18, FR-012 to FR-016).
+- [x] T018 Tests, then the answers of the writer in the next round, those that are missing, own words that were changed (FR-014, FR-015).
 - [ ] T019 Tests with a kill at each point, then one commit for each approval, without hooks: `workshop/src/commit.ts` (R10, FR-017).
 - [ ] T020 The document at the gate as designs g02, g05, g05b, g06: `web/public/document.js`, `gate.html`; keyboard, 390 pixels, dark.
 - [ ] T021 `kiln gate read|comment|answer|change` as design 5.
