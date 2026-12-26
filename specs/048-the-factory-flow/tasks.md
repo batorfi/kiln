@@ -80,7 +80,7 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T045 Tests, then setup writes the same agent files and tiers, overwrites none and names newer ones (R21, FR-060).
 - [x] T046 The tab Agents as design 4; `kiln now` as design 5; 390 pixels as design 6.
 - [x] T047 A scratch project from the Roadmap gate to a merge in the browser alone (SC-001), and a kill at each point (SC-005).
-- [ ] T048 The same with real models, *after a yes to its estimated cost* (SC-002).
+- [x] T048 The same with real models, *after a yes to its estimated cost* (SC-002). Done for $2.50 of the $5 allowed; what it found is in `notes.md`.
 - [ ] T049 Documents, places of the commands, `quickstart.md` followed step by step, the whole suite and the slow tests. *SC-008 needs people.*
 - [ ] T050 Push and pull request, *after a yes*.
 

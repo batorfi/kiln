@@ -201,10 +201,42 @@ A small project of its own, a played GitHub, and real models through OpenRouter.
 - **Titles of commits broke off in the middle of a sentence**, because a model wraps its lines and only the first line of a task was read; and "FR-001–FR-007" counted as two requirements in what was built, so FR-005 had "no file". Both are read whole now.
 - **The keeper was also a step of the Documentation gate, and wrote its pages into the project**, where they would have gone into the pull request. It had no list of files either, so it could have changed the code after Verification. The step is gone: the keeper gets every decided gate by itself and writes into the knowledge base.
 - **Whoever writes after Verification was not told what had been run and proven.** The text of the pull request said that no run of the tests was recorded, although KILN had run them and all 17 requirements were proven. The writers of the documentation and of the pull request now get the commands with their results, the state of each requirement, and the files that the feature changed.
-- `kiln gate read` did not show what a judge found that approved. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
+- `kiln gate read` did not show what a judge found that approved, and at Documentation not the question of the gate. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
+
+### What the walk with paid models gave
+
+"Try a card payment again when the bank was only out of reach", in a shop of two files, from the Roadmap gate to the merge into a stand-in for GitHub:
+
+| Gate | What happened |
+|---|---|
+| Concept | Sent back once with a remark, then approved |
+| Architecture | Read by a judge, approved with a remark |
+| Specification | 17 requirements |
+| Work plan | Sent back once, because it had 14 tasks for a change of 20 lines; then four |
+| Implementation | `npm test` allowed; four tasks in three commits |
+| Code review | Three good objections: the second pause was not proven. Sent back, repaired, all settled |
+| Verification | 15 of 17 proven. KILN had the other two repaired by itself, then 17 of 17 |
+| Documentation | Three questions, answered. Once more after Merge was rejected |
+| Merge | Rejected once, because the text said that no test run was recorded (see above). Then approved, one pull request, merged |
+
+The code that arrived on main is 20 lines in one file, one sentence in the README and 23 tests. All 25 tests pass on main, and the two old ones were not changed.
+
+It cost $2.40, and $0.10 in a first attempt, of the $5 that were allowed. The keeper took $0.70 of it, the concept writer 0.32, the verifier 0.28, the plan writer 0.25, the code reviewer 0.25, the designer 0.23, the researcher 0.22, the critic 0.07, and all others together 0.06. The roles did not run on one model: Gemini and Sonnet did the early gates and the judging, and the cheap DeepSeek built and wrote the rest, because the credit left at OpenRouter did not cover what Gemini or Opus reserve for a request. So Opus has not been tried.
+
+Still open from it:
+
+- An answer at the Work plan gate reaches `plan.md` and not `tasks.md`, so the same question can stand there again.
+- The plan writer makes too many tasks for a small feature, unless a person says so. Its agent file has no rule for it yet.
+- The boxes in `tasks.md` stay empty although every task is built. KILN shows the right state on its page.
+- The keeper is the dearest role, and it is paid after a step that failed too.
+- When the keeper cannot run for lack of credit, nobody is told, and what was decided then is missing in the knowledge base.
+- `kiln now` does not say that KILN waits for OpenRouter.
+- Documentation (2,300 words) and the text of the pull request (1,600) are far too long for 20 lines of code. What a person writes when they reject at Merge reaches the gate it goes back to, and not the writer of the pull request.
+- At Documentation, the text of an earlier pull request is committed along.
+- A judge on a model elsewhere may read the documents, the diff and the rules, and no other file, while `architecture-critic.md` tells it to look into the code.
 
 ### Known limits of part F
 
-- No real model has gone the whole way yet: that is T048, and it costs money.
+- With real models it was gone the whole way once (T048), with one small feature, and with a played GitHub. No pull request of KILN's has been opened on the real one yet.
 - SC-008, whether somebody new sees after ten seconds whose turn it is, needs people.
 - A changed agent file is used by each factory with the same settings folder. The page names those factories, and there it waits until somebody says that it is used.
