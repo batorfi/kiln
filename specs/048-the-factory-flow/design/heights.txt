@@ -1,0 +1,21 @@
+1-now 900
+1b-now-states 1960
+2-factories 900
+3-building 1050
+3-task-stopped 1000
+4-agents 1120
+5-terminal 1060
+g01-roadmap 1720
+g02-concept 1900
+g03-architecture 2700
+g04-experience 2300
+g05-specification 2760
+g05b-specification-round-2 2300
+g06-work-plan 1900
+g07-implementation 1900
+g08-code-review 1980
+g09-ui-review 2250
+g10-verification 2200
+g11-documentation 1850
+g12-merge 2180
+6-narrow 1760 1690
