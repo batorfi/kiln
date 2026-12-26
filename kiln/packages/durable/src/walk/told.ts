@@ -37,6 +37,8 @@ export interface ToldBy {
   prove?: { ids: string[]; commands: string[] };
   /** What a person approved although a judge objected, with the reason. */
   over?: ToldObjections;
+  /** r63 T048: what the person wrote beside a document that they approved. The document itself is not written again, so every later step hears it. */
+  remarks?: { text: string; digest: string };
   /** What a person said when this step stood still. */
   hint?: string;
   /** r63 T032: the task of the build that this step does. */
@@ -81,6 +83,7 @@ export function tell(t: ToldBy): Told {
   if (t.sent?.answers) { out.push("# Your questions, answered", "The person has answered. KILN has written the answers into the document. Bring the rest of it in line with them.", between("answers", t.sent.answers)); given.push({ kind: "note", name: "answers", digest: sha256Hex(t.sent.answers) }); }
   if (t.sent?.words) { out.push("# Words of the person", "The person wrote these themselves, and KILN has put them into the document. Leave them letter by letter as they are, also in later rounds. If you see a problem in them, say so in your last message.", between("words", t.sent.words)); given.push({ kind: "note", name: "words", digest: sha256Hex(t.sent.words) }); }
   if (t.sent?.comments) { out.push("# Comments of the person", ["Each is about one part of the document. Deal with every one, and change nothing that none of them asks for.", "In your last message answer each on a line of its own, in exactly one of these two forms:", "  `C1: changed — what you changed`", "  `C1: kept — why you changed nothing`", `KILN shows your answer beside the comment, and names every comment without one. To answer: ${t.sent.numbers.map((n) => `C${n}`).join(", ")}.`].join("\n"), between("comments", t.sent.comments)); given.push({ kind: "note", name: "comments", digest: sha256Hex(t.sent.comments) }); }
+  if (t.remarks) { out.push("# Remarks with an approval", "The person approved these documents, and wrote this beside them. It counts like the documents: where it says more than they do, or something else, keep to the remark.", between("remarks", t.remarks.text)); given.push({ kind: "note", name: "remarks", digest: t.remarks.digest }); }
   if (t.over) { out.push("# Decided by the person", "A judge objected to these, and the person approved all the same and said why. Keep to it, and do not raise them again.", between("decided", t.over.text)); given.push({ kind: "findings", name: "decided", digest: t.over.digest }); }
   if (t.changed) { out.push("# Changed by the person since you read it", "This counts, also where the file still says something else. Look at it, and at whatever depends on it.", between("changed", t.changed)); given.push({ kind: "note", name: "changed", digest: sha256Hex(t.changed) }); }
   if (t.proof) { out.push("# What KILN ran at this commit", t.proof.head, ...t.proof.runs.flatMap((r) => [r.says, ...(r.output.trim() ? [between("output", r.output)] : ["It said nothing."])])); given.push({ kind: "findings", name: "output", digest: t.proof.digest }); }
