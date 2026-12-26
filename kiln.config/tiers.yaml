@@ -4,6 +4,8 @@ code-reviewer: strongest
 ui-reviewer: strongest
 verifier: strongest
 architecture-designer: standard # its judge has the strongest, and must be of another family
+concept-writer: standard
+ux-designer: standard # its judge has the strongest, and must be of another family
 spec-writer: strongest # every later gate measures against the specification (human@batorfi, 2026-12-26)
 worker: standard
 spike-engineer: standard # like the worker: it writes code (r35)
