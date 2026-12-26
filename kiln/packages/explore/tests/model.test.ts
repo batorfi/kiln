@@ -18,6 +18,7 @@ test("each reply of a model elsewhere is recorded with its cost, no memory is cl
   const s = await w.open(), away = played((m) => `# ${m}\n\nText.\n`, { sentTo: "far (https://far.invalid)" });
   const r = await scan(w.home, "shop", { by: "ana", model: async () => away });
   assert.equal(used(w).length, r.result.modulesWritten);
+  assert.ok(used(w).every((u) => Number.isInteger(u.unit) && Number.isInteger(u.ms) && (u.ms as number) >= 0), "r36: which step asked, and how long the model took");
   assert.ok(used(w).every((u) => u.factory === "explore-shop" && u.row === "explore" && u.locality === "remote" && u.costUsd === 0.5));
   assert.ok((away.lane.api as unknown as { asked: unknown[] }).asked.every((m) => m === undefined));
   const report = readdirSync(join(s.knowledge, "pages/codebase")).find((n) => n.startsWith("Scan report"))!;

@@ -20,6 +20,9 @@
   "mismatch": {
    "type": "boolean"
   },
+  "ms": {
+   "type": "number"
+  },
   "provider": {
    "minLength": 1,
    "type": "string"
@@ -55,6 +58,9 @@
     "output"
    ],
    "type": "object"
+  },
+  "unit": {
+   "type": "integer"
   }
  },
  "required": [

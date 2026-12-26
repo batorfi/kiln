@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readEvents } from "#durable/record/simple-log.ts";
 import { raiseSignal } from "#workshop/health-telemetry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
 import { type Limits, createHealthApi, EGRESS_BLOCKED_CONDITION_KEY, FACTORY_BUDGET_CONDITION_KEY, MODEL_UNREACHABLE_CONDITION_KEY, parsePauseRules, REMOTE_JUDGE_BUDGET_CONDITION_KEY, ROW_BUDGET_CONDITION_KEY, shouldHoldFor, type PauseRule } from "#server/health/pause-rules.ts";
@@ -254,4 +255,11 @@ test("a rule that a person wrote for a budget goes before KILN's own", () =>
   withHost((hostDir, store) => {
     const a = live(hostDir, store, { judgesUsd: 0.1 }, "billing", [{ name: "mine", when: REMOTE_JUDGE_BUDGET_CONDITION_KEY, action: "hold" }]);
     spend(a, judge(0.2)); assert.equal(a.shouldHold("r61"), "hold");
+  }));
+
+test("a request is recorded with the step that made it and how long it took; one without them is still valid", () =>
+  withHost((hostDir, store) => {
+    const api = createHealthApi(hostDir, store, []); api.recordModelRequest!(record({ unit: 41, ms: 1200 })); api.recordModelRequest!(record());
+    const all = readEvents(join(hostDir, "events.jsonl")).filter((e) => e.type === "model.request-settled").map((e) => e.data as Record<string, unknown>);
+    assert.deepEqual(all.map((d) => [d.unit, d.ms]), [[41, 1200], [undefined, undefined]]);
   }));

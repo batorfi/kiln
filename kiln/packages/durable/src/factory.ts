@@ -18,6 +18,9 @@ import { unitKind } from "./tasks/unit.ts";
 import { NO_HOOKS, type Hooks } from "./hooks.ts";
 import { inspectStore } from "./inspect.ts";
 import { openStore } from "./library/open.ts";
+import { INSTALLED_LIBRARY_VERSION } from "./library/version.ts";
+import { STORE_CONTRACT } from "./store-version.ts";
+import { appendEvent } from "./record/append.ts";
 import { acquireLock } from "./owner-lock.ts";
 import type { Services } from "./services.ts";
 import type { Report, Store, TaskKind } from "./store.ts";
@@ -195,6 +198,8 @@ export interface FactoryOptions {
   readyTimeoutMs?: number;
   /** TESTS ONLY: overrides the installed library version used by the store-version guard (FR-047). There is no environment variable. */
   installedLibraryVersion?: string;
+  /** r36: this is the owner that runs the factory, and not something that opens its record for a moment. Set by `startOwner` alone. */
+  owner?: true;
   /** r15: consumers of the record, registered before the backbone starts (or built from the services). Tests register their own; the factory-log projection joins in US3. */
   consumers?: Consumer[] | ((s: Services) => Consumer[]);
 }
@@ -317,6 +322,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     lock.release();
     throw e;
   }
+  // r36 (research R5): before anything goes on that a stop had interrupted, so that the entries before this one are the last signs of life of the time before.
+  if (opts.owner) try { await store.commit((tx) => appendEvent(tx, { type: "server.started", subject: "factory", at: services.now(), actor: "system", cause: "start", correlation: null, data: { contract: STORE_CONTRACT, libraryVersion: opts.installedLibraryVersion ?? INSTALLED_LIBRARY_VERSION } })); } catch (e) { await store.close().catch(() => {}); lock.release(); throw e; }
   store.resume();
   try {
     await opts.lane?.start?.(); // the lane task exists and no dead generation still holds the lane — before any step can ask for it

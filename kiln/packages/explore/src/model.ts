@@ -33,7 +33,7 @@ export function forSpace(m: SpaceModel, o: { hostDir: string; factoryId: string;
           ...input, noFallback: true, factoryId: o.factoryId,
           onUsage: (u) => {
             input.onUsage?.(u);
-            appendEvent(join(o.hostDir, "events.jsonl"), { type: "model.request-settled", subject: `factory:${o.factoryId}`, actor: "system", data: { role: input.role, requestedModel: u.requestedModel, servedModel: u.servedModel, provider: u.provider, locality: u.locality, factory: o.factoryId, row: "explore", tokens: u.tokens, costUsd: u.costUsd, mismatch: false } });
+            appendEvent(join(o.hostDir, "events.jsonl"), { type: "model.request-settled", subject: `factory:${o.factoryId}`, actor: "system", data: { role: input.role, requestedModel: u.requestedModel, servedModel: u.servedModel, provider: u.provider, locality: u.locality, factory: o.factoryId, row: "explore", tokens: u.tokens, costUsd: u.costUsd, mismatch: false, unit: input.unit, ms: u.ms } });
           },
         });
       },

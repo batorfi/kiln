@@ -2,15 +2,33 @@
  "$id": "kiln:event:unit.settled/1",
  "additionalProperties": false,
  "properties": {
+  "findings": {
+   "type": "integer"
+  },
   "label": {
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
    "type": "string"
   },
   "owner": {
    "minLength": 1,
    "type": "string"
   },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
   "unit": {
    "type": "integer"
+  },
+  "verdict": {
+   "enum": [
+    "approve",
+    "objection"
+   ],
+   "type": "string"
   }
  },
  "required": [

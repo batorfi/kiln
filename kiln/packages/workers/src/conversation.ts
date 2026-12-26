@@ -163,7 +163,7 @@ export interface HealthApi {
    * factory's own per-factory/per-row budget ceilings (§9), raising its own health signal once either is
    * reached. Only called when `factoryId`/`row` are both known (absent means "nothing to scope this to" —
    * never a malformed, unscoped commit). */
-  recordModelRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; locality: "local" | "private" | "remote"; factory: string; row: string; tokens: { input: number; output: number }; costUsd: number; mismatch: boolean }): void;
+  recordModelRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; locality: "local" | "private" | "remote"; factory: string; row: string; tokens: { input: number; output: number }; costUsd: number; mismatch: boolean; /** r36: the step that asked, and how long the model took. */ unit?: number; ms?: number }): void;
   /** r33 (T035, data-model.md §10, research.md R7): fired exactly once when a non-judge role's primary
    * request fails and a configured fallback is retried instead — never for a judge (unreachable by
    * construction, gated before this is ever looked up). Fire-and-forget, the same discipline as every other
@@ -837,6 +837,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       }
       throw e;
     }
+    const ms = Date.now() - generationStarted;
     input.onUsage?.({
       requestedModel: input.model,
       servedModel: reply.responseModel ?? reply.model,
@@ -844,7 +845,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       locality: locality ?? "local",
       tokens: { input: reply.usage.input, output: reply.usage.output },
       costUsd: locality ? reply.usage.cost.total : 0,
-      ms: Date.now() - generationStarted,
+      ms,
     });
     // r34: the provider library reports a failed request as a REPLY with this stop reason, not as an exception (measured against a closed port). Other callers still read it as an
     // empty answer — see specs/038-the-bench-part-1/notes.md.
@@ -866,6 +867,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         tokens: { input: reply.usage.input, output: reply.usage.output },
         costUsd: locality === "local" ? 0 : reply.usage.cost.total,
         mismatch: remote ? servedModelForRecord !== remote.vendorModelId : false,
+        unit: input.unit,
+        ms,
       });
     }
     if (remote) {

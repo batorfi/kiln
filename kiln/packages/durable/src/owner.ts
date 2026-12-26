@@ -13,7 +13,7 @@ export interface RunningOwner {
 }
 
 export async function startOwner(opts: FactoryOptions): Promise<RunningOwner> {
-  const factory = await openFactory(opts);
+  const factory = await openFactory({ ...opts, owner: true });
   let channel: Channel;
   try {
     channel = await factory.serve();
