@@ -4,7 +4,8 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { gateName, inWords, MOVED, whoIs } from "./in-words.ts";
 
 /** Kinds of entries that tell how the work went on. What belongs to the inside of KILN, as the lane, is not among them. */
-export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.archived|roadmap\.(?:row-edited|version-produced))/;
+export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun)|step\.not-made|spend\.|roadmap\.(?:row-edited|version-produced))/;
+const usd = (n: unknown): string => `$${Number(n).toFixed(2)}`;
 const up = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const entrySays: typeof says = (e, o) => up(says(e, o));
 function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step had begun before. */ again?: boolean; /** When KILN gave its last sign before this start. */ before?: number; /** A time, as the reader sees it. */ clock?: (at: number) => string } = {}): string {
@@ -37,6 +38,12 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "lane.acquired": return "A step got the lane.";
     case "lane.released": return "A step gave the lane back.";
     case "server.started": return `KILN started.${o.before !== undefined && o.clock ? ` Its last sign before was at ${o.clock(o.before)}.` : ""}`;
+    case "feature.begun": return "KILN made the branch and the copy of the project for this feature.";
+    case "feature.not-begun": return "The feature could not begin.";
+    case "step.told": return "A step was told what it needs.";
+    case "step.not-made": return "A step could not begin.";
+    case "spend.stopped": return `The feature reached its limit: it has cost ${usd(d.spentUsd)} of at most ${usd(d.limitUsd)}, and the next request can cost up to ${usd(d.needsUsd)}.`;
+    case "spend.raised": return `${who(d.by ?? e.actor)} raised the limit from ${usd(d.fromUsd)} to ${usd(d.toUsd)}.`;
     case "feature.archived": return "The feature was put into the archive.";
     default: return `${up(e.type.replace(/[.-]/g, " "))}.`;
   }
