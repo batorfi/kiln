@@ -8,7 +8,7 @@ import type { Base, Scope } from "#knowledge/find.ts";
 export const SETTINGS = ".zed/settings.json", SERVER = "markdown-oxide";
 export const SETTINGS_TEXT = `{\n  "languages": { "Markdown": { "language_servers": ["${SERVER}", "..."] } }\n}\n`;
 /** What a person installs in Zed themselves, so that links lead somewhere. */
-export const EXTENSION = { name: "Markdown Oxide", by: "other people, not by KILN or Zed", where: "zed: extensions", /** Until T038 is done. */ known: "Its makers say that it completes such links and marks broken ones. KILN has not tried it in Zed yet." };
+export const EXTENSION = { name: "Markdown Oxide", by: "Felix Zeller, not by KILN or Zed", where: "zed: extensions", /** Until T038 is done. */ known: "Its makers say that it completes such links and marks broken ones. KILN has not tried it in Zed yet." };
 export type ForZedState = "new" | "there" | "without it" | "shared" | "in the way";
 export interface ForZed { scope: Scope; folder: string; file: string; text: string; state: ForZedState; /** What was shown, so that a yes is to exactly this. */ digest: string }
 

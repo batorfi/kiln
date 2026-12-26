@@ -288,7 +288,7 @@ the watched inbox (FEED-6, 7). Both rows are admitted at the Roadmap gate; the p
 - **The states are three**: *waiting for you*, *not sorted* with the reason, and *dealt with*. The events are those in
   `specs/044-the-feed-part-2/data-model.md`. They carry no word of an item.
 
-Not built: feeding from a phone (r37); a plugin for editors (r44); reading text out of pictures, recordings and PDF files;
+Not built: feeding from a phone (r37); a plugin for editors (r44 gives tasks and keys for Zed instead); reading text out of pictures, recordings and PDF files;
 fetching a linked page; tickets from a tracker; one item with several parts; a whole folder as one item; a new version of an item.
 
 ## 19. Open questions

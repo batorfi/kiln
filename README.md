@@ -90,8 +90,9 @@ own — a threat model, a security review — without removing any. → [`the-fl
 - **[Work with the team](./docs/concepts/team-space.md)** — a team roadmap, claims on code, reviews across workshops.
 
 Everything waiting on you is in one place, **[Needs you](./docs/concepts/the-director.md)**. Nothing decides itself. You
-work in the browser or the terminal — and, as proposed, inside the **[Zed editor](./docs/concepts/zed-integration.md)**,
-where briefs, findings and moves sit next to the code.
+work in the browser or the terminal. Findings, citations and knowledge open at their line in the
+**[Zed editor](./docs/editor-zed.md)**, and your own agent there can ask KILN; deciding inside Zed
+[comes later](./docs/concepts/zed-integration.md).
 
 <p align="center"><a href="./docs/concepts/infographic/kiln-engineer-at-the-center.png"><img src="./docs/concepts/infographic/kiln-engineer-at-the-center.png" alt="The engineer at the center — six roles, KILN's actors and the team, one real day, and the full agentic lifecycle" width="820"></a><br>
 <sub>The engineer at the center — your roles, your crew and your team, one real day, and one feature's full lifecycle. Click for full size.</sub></p>
@@ -161,7 +162,7 @@ All concept documents live in [`docs/concepts/`](./docs/concepts). Start with th
 | | [Vision](./docs/concepts/vision.md) | why KILN exists, what it believes, the human's role, the pillars, where it is going |
 | | [The web front door](./docs/concepts/web-front-door.md) | the main design: Pi 1.0 and Pi Durable, the factory as a durable task graph, events, many factories, models beyond the machine |
 | | [The user experience](./docs/concepts/user-experience.md) | personas, vocabulary, core experiences, the ten-part gate brief, trust and safety |
-| | [KILN in Zed](./docs/concepts/zed-integration.md) | briefs, moves and knowledge inside the Zed editor — an ACP agent, an MCP server, deep links, Code review decided where the code is (proposal) |
+| | [KILN in Zed](./docs/concepts/zed-integration.md) | briefs, moves and knowledge inside the Zed editor — an ACP agent, an MCP server, deep links, Code review decided where the code is (phase 1, links, tasks and the MCP server, is built; the rest is proposed) |
 | **The process** | [The flow](./docs/concepts/the-flow.md) | the twelve gates in depth, what runs between them, where every move leads |
 | | [The interface gates](./docs/concepts/ui-flow.md) | Experience design and UI review: the two built-in gates that apply to interface work |
 | | [The gate brief](./docs/concepts/the-gate-brief.md) | the ten-part brief every gate comes with: what each part answers, where its facts come from, the headline, what it must never do, and how it is recorded as seen |

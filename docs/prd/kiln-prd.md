@@ -470,6 +470,9 @@ there is no sandbox. The clipper in the browser (BENCH-1) is not built.*
 | EDIT-7 | **KILN language server**: territory and claims, knowledge on hover, drift, preserved behaviour, judges' findings, code actions. | Could |
 | EDIT-8 | **Team review in Zed**: a teammate's required review given from a shared Zed workspace and mirrored into the owner's record. | Could |
 
+*EDIT-1 and EDIT-3 are built in r44. Of EDIT-2, a knowledge base and the newest specification open in Zed, and KILN adds the settings for links after a
+yes; that links lead somewhere in Zed is not tried yet, and tours come with r46.*
+
 ### 6.23 Experience charter, design system and interface gates
 
 *Concepts: [the experience charter](../concepts/experience-charter.md) · [the design system](../concepts/design-system.md) · [the interface gates](../concepts/ui-flow.md) · [team space §11a](../concepts/team-space.md)*

@@ -93,6 +93,14 @@ When nothing could be fed, the terminal stays open with the reason:
 | *save the file first* | the selected text is not in the file as it is saved |
 | *this file is in no repository* | there is no commit to name. Feed the whole file with `kiln feed capture --file <path>` |
 
+## Knowledge in Zed
+
+A knowledge base is a folder of Markdown, so Zed opens it as it is. For links such as `[[Retries]]` it needs an extension.
+
+1. In KILN: *Knowledge*, then *Read these pages in Zed*. Or `kiln wiki for-zed` in a terminal, which shows what it would add, and adds it with `--yes`.
+2. KILN adds one file with settings, and only where there is none. It changes no page and commits nothing.
+3. In Zed, install *Markdown Oxide* with `zed: extensions`. It is made by Felix Zeller, not by KILN or Zed. KILN has not tried it in Zed yet.
+
 ## Another editor
 
 Any editor that can run a command will do. The commands are the ones in `args`, and they work in a plain terminal too. For the Feed, an editor that knows the first and last line can say `--code <file>:<first>-<last>` and leave out `--selected`.

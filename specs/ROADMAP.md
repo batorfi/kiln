@@ -253,7 +253,9 @@
     "r24",
     "r43"
    ],
-   "status": "queued"
+   "status": "done",
+   "spec": "specs/046-kiln-in-zed/spec.md",
+   "outcome": "@PR#59"
   },
   {
    "id": "r31",
