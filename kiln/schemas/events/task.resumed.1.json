@@ -1,0 +1,36 @@
+{
+ "$id": "kiln:event:task.resumed/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "hint": {
+   "type": "boolean"
+  },
+  "how": {
+   "enum": [
+    "again",
+    "model",
+    "self"
+   ],
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "how"
+ ],
+ "title": "task.resumed (version 1)",
+ "type": "object"
+}

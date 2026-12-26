@@ -99,6 +99,16 @@ export interface FeatureWorkApi {
   /** Runs one command, contained. Only a text that is allowed at this moment; any other throws. */
   run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
+  /** r63 T032: one commit with what this step changed, once for each step. Of the changed files only those that `files` names go in (null: all but the feature's documents); every other is put back and named. */
+  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
+  /** Which of these steps the branch has a commit of. */
+  taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
+  /** Where the branch stands, and which files were changed since a commit. */
+  since?(copy: FeatureCopy, from: string | null): Promise<{ head: string; files: string[] }>;
+  /** The branch goes back to this commit. All that was there, also what was not committed, stays readable under a name of its own. */
+  setAside?(copy: FeatureCopy, o: { to: string; name: string }): Promise<void>;
+  /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
+  modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
 }
 /** r63 T030: what a person allows KILN to run for a factory. */
 export interface CommandSet { /** After each task, in this order. */ commands: string[]; /** The one that may use the network. */ packages?: string | null; /** Ports of this machine that they may reach, or all. Absent: none. */ local?: number[] | "all"; /** Names of variables that they get. */ variables?: string[]; minutes?: number }
@@ -453,6 +463,8 @@ export interface RiskyDecisionDocData {
   decidedBy?: string;
   decision?: "allow" | "refuse";
   decidedAt?: number;
+  /** r63: by unit. The files outside its task that a step asked to write. */
+  outside?: { callId: string; path: string }[];
 }
 /** `kiln.notify-prefs`, keyed by person (data-model.md §5). */
 export interface NotifyPrefsDocData {

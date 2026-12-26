@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:task.stopped/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "tests",
+    "nothing",
+    "packages",
+    "document",
+    "step"
+   ],
+   "type": "string"
+  },
+  "tries": {
+   "type": "integer"
+  },
+  "what": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "kind",
+  "what"
+ ],
+ "title": "task.stopped (version 1)",
+ "type": "object"
+}

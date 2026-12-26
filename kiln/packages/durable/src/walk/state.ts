@@ -53,6 +53,8 @@ export interface WalkState {
   recross: Recross | null;
   /** Verification's automatic rounds: used so far, the verdict index, the verdicts consumed, and whether a person has rejected (no more automatic rounds after that). */
   fix: { used: number; ix: number; verdicts: ("pass" | "fail")[]; personRejected: boolean };
+  /** r63 T032: the build that belongs to the approved plan: which attempt, for which round of the Implementation gate, and whether it is finished or was set aside. */
+  build?: { n: number; round: number; done?: true; aside?: true; repairs?: number };
   /** r63: a feature that KILN builds: its steps are those of `flow/work.ts`. */
   own?: true;
   /** Units to run before the cursor's own (the build step after a reject or restart). */
@@ -90,7 +92,9 @@ export const queueFor = (flow: FlowDefinition, w: WalkState): string[] => [...w.
 /** r63: the steps of the flow's own table, named by their place and number. The first gate behind the restore point is where the code is built. */
 function ownQueue(flow: FlowDefinition, w: WalkState): string[] {
   const steps = stepsAt(flow, w.cursor); if (steps === null) throw new Error(`KILN does not know the work of the gate ${w.cursor}`);
-  const at = flow.gates.findIndex((g) => g.key === w.cursor), safe = flow.gates.findIndex((g) => g.restorePoint), first = safe >= 0 && at > safe && w.prelude.length === 0 && !flow.gates.slice(safe + 1).some((g) => w.rounds[g.key] !== undefined);
+  const at = flow.gates.findIndex((g) => g.key === w.cursor), safe = flow.gates.findIndex((g) => g.restorePoint), behind = safe >= 0 && at > safe && w.prelude.length === 0;
+  // built is what belongs to the plan as it was approved last. A walk without that note goes by the gates that were open
+  const first = behind && (w.build ? !(w.build.done && w.build.round === w.rounds[flow.gates[safe]!.key]) : !flow.gates.slice(safe + 1).some((g) => w.rounds[g.key] !== undefined));
   return [...(first ? ["workers"] : []), ...steps.map((s, i) => `${s.place === "judge" ? "judge" : "author"}.${i}`)];
 }
 /** The step that a name in the queue stands for. Null: the build. */

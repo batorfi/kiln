@@ -45,7 +45,8 @@ import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
-import type { ArtifactRef, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
+import { plain } from "../canonical.ts";
+import type { ArtifactRef, RiskyDecisionDocData, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
 import type { UnitSpec } from "./validate.ts";
 
 export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitResult> {
@@ -150,6 +151,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 await run.commit(async (tx) => {
                   const correlation = await correlationOfTask(tx, (await tx.task(task.id))?.owner ?? null);
                   await appendEvent(tx, { type: "tool-approval.requested", subject: `unit:${task.id}`, at: s.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, correlation, data: { unit: task.id, tool: turn.call.name, callId: turn.call.id } });
+                  const path = turn.call.arguments.path; if (feature !== undefined && typeof path === "string" && isPathOutsideTerritory(territory, path)) { const d = await tx.doc<RiskyDecisionDocData>("kiln.risky-decision", String(task.id), {}); d.outside = [...plain(d.outside ?? []), { callId: turn.call.id, path }]; } // r63: with a person's yes the file belongs to the commit of the task
                   return { status: "running", checkpoint };
                 });
               }

@@ -51,7 +51,7 @@ export const KILL_POINTS = [
   "feature.row-after-write",
   "feature.copy-made",
   "feature.begun",
-  "feature.spend-reserved", "feature.document-read", "feature.answers-written", "feature.document-committed", "feature.judge-read", "feature.command-ran", // the most that a request can cost is reserved, and the request is not sent
+  "feature.spend-reserved", "feature.document-read", "feature.answers-written", "feature.document-committed", "feature.judge-read", "feature.command-ran", "feature.task-commit-made", "feature.task-recorded", "feature.set-aside", // the most that a request can cost is reserved, and the request is not sent
   // the record (r15): mid-commit, after the event is written into its chunk and before the commit returns — a kill here loses the state AND its event together
   "record.append-after-write",
   // the backbone (r15): a batch read; inside the commit that applies it (transactional); after the commit; after a delivery and before its cursor moves (effect)

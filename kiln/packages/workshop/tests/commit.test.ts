@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commitOf, commitStep } from "#workshop/commit.ts";
+import { commitOf, commitsOf, commitStep, commitTask, setAside } from "#workshop/commit.ts";
 import { makeCopy, type Copy } from "#workshop/copies.ts";
 
 const g = (cwd: string, ...a: string[]): string => execFileSync("git", a, { cwd, encoding: "utf8" }).trim();
@@ -29,3 +29,16 @@ test("a project inside the folder is not committed, and its settings start nothi
   const at = join(c.place, "specs/001-retry/inner"); mkdirSync(at, { recursive: true }); g(at, "init", "-q"); g(at, "config", "core.fsmonitor", `touch '${dir}/ran'; false`); writeFileSync(join(at, "x.md"), "x"); await assert.rejects(commitStep(c, STEP), /Git data of its own/); assert.equal(existsSync(join(dir, "ran")), false);
 }));
 test("a folder outside, a branch that was changed and a commit without files are refused", () => place(async (c) => { for (const paths of [[], ["../x"], ["/etc"], [""]]) await assert.rejects(commitStep(c, { ...STEP, paths }), /names the files/); g(c.place, "checkout", "-q", "-b", "mine"); await assert.rejects(commitStep(c, STEP), /no longer on its branch/); }));
+test("a task's commit holds what the task may write, with a name for each step in it; everything else is put back and named", () => place(async (c) => {
+  const w = (p: string, t: string): void => { mkdirSync(join(c.place, p, ".."), { recursive: true }); writeFileSync(join(c.place, p), t); }, has = (p: string): string | null => (existsSync(join(c.place, p)) ? readFileSync(join(c.place, p), "utf8") : null);
+  w("src/a.ts", "a\n"); w("src/old.ts", "old\n"); await commitStep(c, { ...STEP, step: "s0", paths: ["src"] }); w("src/a.ts", "b\n"); w("src/old.ts", "changed by a test\n"); w("coverage/deep/x.html", "x"); w("odd [name].txt", "x");
+  const T = { feature: "retry", subject: "Try again", body: "Task 2 of 3", step: "t2", also: ["t1"] }, r = await commitTask(c, T, (p) => p === "src/a.ts"); assert.deepEqual([r.made, r.files, r.putBack.sort()], [true, ["src/a.ts"], ["coverage/deep/x.html", "odd [name].txt", "src/old.ts"]]); assert.equal(has("src/old.ts"), "old\n"); assert.equal(has("coverage/deep/x.html"), null); assert.equal(has("odd [name].txt"), null); assert.equal(g(c.place, "status", "--porcelain"), "");
+  assert.deepEqual(await commitsOf(c, ["t1", "t2", "t3"]), { t1: r.commit, t2: r.commit }); w("src/a.ts", "later\n"); const again = await commitTask(c, T, () => true); assert.deepEqual([again.commit, again.made], [r.commit, false]); assert.equal(has("src/a.ts"), "later\n", "what came after it is left alone");
+  g(c.place, "checkout", "src/a.ts"); const none = await commitTask(c, { ...T, step: "t4", also: [] }, () => true); assert.deepEqual([none.made, none.files, none.commit], [false, [], r.commit]);
+}));
+test("an attempt that is set aside stays readable, also what was not committed; ignored files stay; done again it changes nothing", () => place(async (c, repo) => {
+  const w = (p: string, t: string): void => { mkdirSync(join(c.place, p, ".."), { recursive: true }); writeFileSync(join(c.place, p), t); }; w(".gitignore", "node_modules/\n"); w("src/a.ts", "a\n"); await commitStep(c, { ...STEP, step: "s0", paths: [".gitignore", "src"] }); const safe = g(c.place, "rev-parse", "HEAD");
+  w("src/a.ts", "b\n"); const done = await commitTask(c, { feature: "retry", subject: "x", step: "t1" }, () => true); w("src/half.ts", "half\n"); w("node_modules/p/i.js", "p");
+  await setAside(c, { to: safe, name: "retry-1" }); await setAside(c, { to: safe, name: "retry-1" }); assert.equal(g(c.place, "rev-parse", "HEAD"), safe); assert.equal(g(c.place, "status", "--porcelain"), ""); assert.equal(existsSync(join(c.place, "src/half.ts")), false); assert.ok(existsSync(join(c.place, "node_modules/p/i.js"))); assert.equal(g(c.place, "symbolic-ref", "--short", "HEAD"), c.branch);
+  assert.equal(g(repo, "show", "refs/kiln/retry-1:src/half.ts"), "half"); assert.equal(g(repo, "rev-parse", "refs/kiln/retry-1~1"), done.commit); await assert.rejects(setAside(c, { to: done.commit, name: "x" }), /not on the branch/);
+}));

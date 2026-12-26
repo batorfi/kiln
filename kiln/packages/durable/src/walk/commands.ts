@@ -64,11 +64,11 @@ export async function allowCommands(s: Services, feature: string, key: Key, by: 
   if (!known && at && (await s.store.snapshot<SafePointDocData>("kiln.safe-point", at))?.state === "running") return refused("invalid-move", { detail: "KILN tries the commands just now. Wait until that is done" });
   // the permission stays on this machine, in a file of the workshop. It is written first: after a crash the same request writes the same again
   let digest = ""; try { if (!known) await s.work.allow(copy as FeatureCopy, set, by); digest = (await s.work.commands!(copy as FeatureCopy)).allowed!.digest; } catch (e) { return refused("invalid-move", { detail: (e as Error).message.slice(0, 300) }); }
-  return runCommand(s, key, "commands.allow", { feature, set: plain(set), by }, async (tx) => {
+  const out = await runCommand(s, key, "commands.allow", { feature, set: plain(set), by }, async (tx) => {
     const tried = at !== null && (await walkDoc(tx, feature)).openGateId === at;
     await appendEvent(tx, { type: "commands.allowed", subject: feature, at: s.now(), actor: by, cause: key, data: { feature, commands: set.commands, ...(set.packages ? { packages: set.packages } : {}), ...(set.local !== undefined ? { local: set.local === "all" ? "all" : set.local.join(",") } : {}), ...(set.variables?.length ? { variables: set.variables } : {}) } });
     if (tried) await beginSafePoint(tx, s, feature, at!); return { digest, tried };
-  }, by);
+  }, by); s.watch.notify(feature); return out;
 }
 
 export const ranEvent = (feature: string, r: CommandRun, cause: string, at: number): Parameters<typeof appendEvent>[1] => ({ type: "commands.ran", subject: feature, at, actor: "factory", cause, data: { feature, kind: r.kind, command: r.text, commit: r.commit, ms: Math.round(r.ms), ...(r.exit === null ? {} : { exit: r.exit }), ...(r.ended ? { ended: r.ended } : {}) } });

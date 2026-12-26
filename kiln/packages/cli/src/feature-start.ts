@@ -2,6 +2,7 @@
 // a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
 import { listsOf, readAllowed, suggest, writeAllowed } from "./allowed-commands.ts";
 import type { AllowedCommands } from "#durable/types.ts";
+import { matches, parsePattern } from "#contracts/glob.ts";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
@@ -136,6 +137,19 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
       const proof = await (o.proof ?? proven)(); if (!proof.contained) throw new Error(`KILN cannot shut in commands on this machine: ${proof.got.join("; ").slice(0, 200)}`);
       const own = ownKeys(o), commit = (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), r = await runContained(text, { copy: copy.place, own: copiesPort.ownFolderOf(copy.place), ms: a.minutes * 60_000, variables: a.variables.filter((v) => !own.has(v)), ...(a.local !== undefined && kind !== "packages" ? { local: a.local } : {}), ...(kind === "packages" ? { network: true } : {}), ...(signal ? { signal } : {}) });
       const said = r.output.length > MOST_SAID ? r.output.slice(-MOST_SAID) : r.output; return { kind, text, commit, exit: r.exit, ms: r.ms, ...(r.ended ? { ended: r.ended } : {}), output: said, cut: r.cut || said !== r.output, ...(r.refused ? { refused: true as const } : {}) };
+    },
+    commitTask: async (copy, c) => { const may = c.files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; const { files: _, ...rest } = c; return copiesPort.commitTask(copy, rest, (p) => !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p)))); },
+    taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
+    since: async (copy, from) => ({ head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }),
+    setAside: (copy, x) => copiesPort.setAside(copy, x),
+    modelsFor: async (role) => {
+      const c = o.config(), env = o.env ?? process.env; let have: Set<string> | null = null; const now = modelOf(c, o.factory, role)?.id;
+      return [...c.models.values()].flatMap((m) => {
+        const where = modelLocalityOf(c, m) ?? null; if (!where || m.id === now || typeof m.tier !== "string") return [];
+        const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type), is = { id: String(m.id), tier: m.tier, where };
+        if (where === "local") { have ??= new Set((o.installed ?? listInstalledModels)()); return have.has(is.id) || have.has(`${is.id}:latest`) ? [is] : []; }
+        return (key && !env[key]) || (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) || shut(c, o.factory, role, where).length > 0 ? [] : [is];
+      });
     },
     prepare: async (copy, { documents, command, words }) => {
       const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;

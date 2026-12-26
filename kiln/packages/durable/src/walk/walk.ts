@@ -31,7 +31,7 @@ import { LIMIT_USD, openSpend } from "../spend.ts";
 import { reopen } from "../tasks/roadmap.ts";
 import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { ownChanged, ownWordsKey, repliesIn, toldOf, type GateAnswersDocData, type OwnWordsDocData } from "../gate/answers.ts";
-import { tell, type Told } from "./told.ts";
+import { tell, type Told, type ToldTask } from "./told.ts";
 import { answererAt, answersIn, forAll, forAuthor, forJudge, look, openAt, toAnswer, type ObjectionsDocData } from "./objections.ts";
 import { seenOf } from "./seen.ts";
 import { gateDocumentKey, keepFiles, lookAt, MORE_TRIES, saidTo, type GateDocumentDocData } from "./document-check.ts";
@@ -278,7 +278,7 @@ async function sentTo(s: Services, w: WalkState, flow: FlowDefinition, name: str
   return { ...a, comments: a.comments?.filter(is), words: a.words?.filter(is), answers: a.answers?.filter(is) };
 }
 /** What the next step of such a feature runs with, and what it is told. Everything is read before the commit that makes the step. */
-export async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string, changed?: string): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
+export async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string, changed?: string, build?: ToldTask & { model?: string }): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
   const doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature), copy = doc as FeatureCopy, step = ownStep(flow, w.cursor, name), role = step?.role ?? BUILDER, bound = doc?.roles?.[role];
   if (!doc?.place) throw new Error("the record does not say where the copy of this feature is");
   if (!bound) throw new Error(`no model is set for the role ${role}`);
@@ -291,8 +291,8 @@ export async function ownStepFor(s: Services, feature: string, walk: WalkInput, 
   const answers = w.instruction && step && step.place !== "judge" ? await sentTo(s, w, flow, name) : null, answering = name.startsWith("answer."), told_ = answers ? toldOf(answers) : undefined, sent = told_ && answering ? { ...told_, comments: "", answers: "", numbers: [] } : told_;
   const list = (await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.list, open = openAt(list, w.cursor).filter((o) => !o.none), objections = step?.place === "judge" ? forJudge(open) : step && answererAt(flow, w.cursor) !== null ? forAuthor(answering ? toAnswer(list, w.cursor, (w.rounds[w.cursor] ?? 0) + 1) : open) : undefined, over = forAll(list);
   const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
-  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(changed ? { changed } : {}), ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && !objections && !answering && step?.place !== "judge" && (w.lastVerdict.gate === w.cursor || (step === null && w.rounds[w.cursor])) ? { judged: w.lastVerdict } : {}) });
-  return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(step?.drawings ? [`${folder}/${step.drawings}/**`] : []), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(build ? { task: build } : {}), ...(changed ? { changed } : {}), ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && !objections && !answering && step?.place !== "judge" && (w.lastVerdict.gate === w.cursor || (step === null && w.rounds[w.cursor])) ? { judged: w.lastVerdict } : {}) });
+  return { role, ...bound, ...(build?.model ? { model: build.model } : {}), workspace: copy.place, told, writes: [...(build?.files ?? []).map((f) => (f.includes("/") ? f : `/${f}`)), ...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(step?.drawings ? [`${folder}/${step.drawings}/**`] : []), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
 }
 
 /** What a step reads beside its task: what the product is meant to be, and for a judge what the feature changed. */
@@ -316,7 +316,7 @@ async function notMade(s: Services, task: Task<WalkCheckpoint>, gate: string, re
 // ── work: the scripted units of the cursor gate's next round, one at a time ──────────────────────────────────────────────────────────────────
 export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, run: Run): Promise<void> {
   const { todo, unitId } = task.checkpoint;
-  let w = task.checkpoint.w, report = "", result: Partial<UnitResult> = {};
+  let w = task.checkpoint.w, report = "", result: Partial<UnitResult> & { state?: string } = {};
   if (unitId !== undefined) {
     const [o] = await run.outcomes([unitId]);
     if (o.status !== "completed") {
@@ -345,6 +345,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     result = { ...((o.result as UnitResult | undefined) ?? {}), ...(findings === undefined ? {} : { findings }) };
     if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }), ...(w.own ? { gate: w.cursor } : {}) } };
   }
+  if (unitId !== undefined && task.checkpoint.step === "workers" && result.state === "done" && w.build) w = { ...w, build: { ...w.build, done: true } };
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
   if (await consumePending(s, task.input.feature, w, task.input.walk, run)) return;
@@ -357,7 +358,13 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     await run.commit(() => ({ status: "running", checkpoint: { phase: next, w } }));
     return;
   }
+  // r63 T032: back in front of the build, the code of the attempt before does not stay in the way. It stays readable
+  if (task.input.walk.work && s.work?.setAside && w.build && !w.build.aside && beforeBuild(flow, w)) {
+    const at = await buildAt(s, task.input.feature, w.build.n); if (at.copy && at.from) try { await s.work.setAside(at.copy, { to: at.from, name: `${task.input.feature}-${w.build.n}` }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, w.cursor, `the code that was built could not be set aside: ${(e as Error).message}`, run); }
+    await s.hooks.at("feature.set-aside"); if (run.signal.aborted) return; await run.commit(() => ({ status: "running", checkpoint: { phase: "work", w: { ...w, build: { ...w.build!, aside: true } }, todo } })); return;
+  }
   const [role, ...rest] = todo;
+  if (task.input.walk.work && s.work?.commitTask && ownStep(flow, w.cursor, role) === null) return build(s, task, w, flow, role, rest, run);
   const round = (w.rounds[w.cursor] ?? 0) + 1;
   const stepMs = task.input.walk.script?.stepMs;
   // r16 T038: `role` here is the unit-role NAME (unitRoles()'s "author"/"check"/"judge", or a fix-round's "workers"/"judge") —
@@ -394,6 +401,21 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     return { status: "waiting", checkpoint: { phase: "work", w, todo: rest, unitId: id, ...(own ? { step: role } : {}) }, on: [id] };
   });
   await s.hooks.at("walk.unit-created");
+}
+
+const safeRound = (flow: FlowDefinition, w: WalkState): number => w.rounds[flow.gates.find((g) => g.restorePoint)?.key ?? SAFE_POINT] ?? 0;
+const beforeBuild = (flow: FlowDefinition, w: WalkState): boolean => flow.gates.findIndex((g) => g.key === w.cursor) <= flow.gates.findIndex((g) => g.restorePoint);
+async function buildAt(s: Services, feature: string, n: number): Promise<{ copy: FeatureCopy | null; from: string | null }> { const c = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature); return { copy: c?.place ? (c as FeatureCopy) : null, from: (await s.store.snapshot<{ from?: string }>("kiln.build", `${feature}:${n}`))?.from ?? null }; }
+/** r63 T032: the build is a task of its own (tasks/build-task.ts), which makes the steps. Once the plan is built, "workers" is a repair; "rebuild" begins again at the safe point. */
+async function build(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, w: WalkState, flow: FlowDefinition, role: string, rest: string[], run: Run): Promise<void> {
+  const feature = task.input.feature, had = w.build, round = safeRound(flow, w), current = had && !had.aside && had.round === round ? had : undefined, again = role === "rebuild" && had !== undefined && !had.aside, repair = current?.done === true && !again;
+  const next = repair ? { ...current!, repairs: (current!.repairs ?? 0) + 1 } : current && !again ? current : { n: (had?.n ?? 0) + 1, round }, from = again ? (await buildAt(s, feature, had!.n)).from : null;
+  const w2: WalkState = { ...w, build: next };
+  await run.commit(async (tx) => {
+    const id = await tx.createTask("kiln.build", plain({ feature, n: next.n, walk: task.input.walk, w: w2, flow, ...(repair ? { repair: { id: `R${next.repairs}`, gate: /^gate:[^:]+:([^:]+):/.exec(w.instruction?.from ?? "")?.[1] ?? w.lastVerdict?.gate ?? w.cursor } } : {}), ...(again && from ? { aside: { to: from, name: `${feature}-${had!.n}` } } : {}) }) as unknown as JSON, { kind: "task", taskId: task.id });
+    return { status: "waiting", checkpoint: { phase: "work", w: w2, todo: rest, unitId: id, step: "workers" }, on: [id] };
+  });
+  await s.hooks.at("walk.unit-created"); s.watch.notify(feature);
 }
 
 /** r63 T016 (FR-011): the document that the step wrote. With a fault the same step is made again, with the list; after that the feature stops, and no gate opens with half a document. True: the walk goes on from the commit made here. */
