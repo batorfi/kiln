@@ -182,6 +182,18 @@ What was found while building, and what differs from the plan. Newest part last.
 - After the pull request was opened, the page looked again only after a minute, though GitHub's answer was there after a second. The button to merge came that late. It looks again at once now, until there is a first answer.
 - The stop right after main was brought in had no test. It has one: main is brought once, and no commit is lost.
 
+### Found by the first walk with paid models (T048)
+
+A small project of its own, a played GitHub, and real models through OpenRouter. The played models of the tests could not show any of this:
+
+- **The researcher had no tools for a feature.** It is the role that reads private notes, so it may only read, and `known.md` was never written. Every feature with real models stood still at its first step. There is a role of its own now, `feature-researcher`, and a test that whoever writes a document may write.
+- **Closing KILN as usual lost a feature that stood still.** The same could happen while a pull request stood open. The task ended without a result, counted as failed, and after the start the Roadmap gate opened as if nothing was under way. A kill had been tested, a normal close had not.
+- **OpenRouter holds back the price of the longest reply** of each request for a while. Requests in quick succession were refused with 402. KILN waits as long as it is told, three times at most, and always names 32,000 tokens as the longest reply instead of 64,000.
+- **A person had to answer the same questions twice**, in the concept and in the research behind it. The research asks nothing now.
+- **A comment on the concept paid for the research again.** It is done again only when the person writes about it, or with a note.
+- **What a person wrote beside a document that they approved was told to nobody**, though KILN said that it was sent. Every later step hears it now.
+- `kiln gate read` did not show what a judge found that approved. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
+
 ### Known limits of part F
 
 - No real model has gone the whole way yet: that is T048, and it costs money.
