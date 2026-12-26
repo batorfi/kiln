@@ -2,7 +2,7 @@
 
 **Branch**: `048-the-factory-flow` | **Date**: 2026-12-26 | **Spec**: [spec.md](./spec.md)
 
-**Status**: waiting for approval. One question is open: R9, how a project gets its packages.
+**Status**: approved on 2026-12-26 by human@batorfi, with R9: a separate command for packages, allowed by a person.
 
 ## Summary
 

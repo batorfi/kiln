@@ -42,6 +42,7 @@ A trial with an invented feature and Spec Kit's own command `specify` showed: th
 - Q: If a person changes the words of a document after a critic has judged it, must the critic read it again before they can approve? → A: No. KILN runs its own check again, the page says that the critic has not seen the change, and the person can ask for another look.
 - Q: When should KILN commit a feature's documents to the project's Git history? → A: When a person approves a gate: one commit for each approval, on the feature's branch. Drafts stay in KILN's record.
 - Q: What happens when a person approves at the Merge gate? → A: KILN pushes all changes and opens a real pull request. Merging is a second step of the person, in KILN or on the code host.
+- Q: How does a project get its packages, when tests run without a network? → A: By one separate command that a person allows at the Implementation gate. It may use the network, gets no keys, writes only in the copy, and runs before a model has written code. KILN asks again when the list of packages changes.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -254,7 +255,7 @@ Ben sets up his first factory. It has all the agents that this repository has. H
 - **FR-031**: KILN MUST run the approved commands after each task, give the worker their output, and commit when they pass, one commit for each task.
 - **FR-032**: After two failed repairs of a task the feature MUST stop and show the output.
 - **FR-033**: The commands MUST be approved by a person before their first run and after each change.
-- **FR-034**: What these commands start MUST NOT get KILN's keys, MUST NOT reach another machine, and MUST be able to write only inside the feature's own copy. Where the system cannot enforce this, KILN MUST say so and ask a person before each run.
+- **FR-034**: What these commands start MUST NOT get KILN's keys, MUST NOT reach another machine, and MUST be able to write only inside the feature's own copy. Where the system cannot enforce this, KILN MUST say so and ask a person before each run. One separate command that fetches packages MAY use the network: a person allows it by itself, it runs before a model has written code, and again only after a new yes when the list of packages has changed.
 - **FR-035**: Nothing MUST be pushed before a person approves at the Merge gate.
 
 **Merging**
