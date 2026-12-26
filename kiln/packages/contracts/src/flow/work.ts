@@ -7,7 +7,7 @@ import type { FlowDefinition } from "./types.ts";
 export type SpecCommand = "specify" | "plan" | "tasks";
 export interface GateStep {
   /** The place of the step in the gate, as `unitRoles` names it, and what is done before the author. */
-  place: "before" | "author" | "judge" | "after";
+  place: "before" | "author" | "judge";
   role: string;
   /** What it is for, as a page says it: "KILN works: writes the requirements". */
   does: string;
@@ -29,7 +29,7 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "6-review": [step("judge", "code-reviewer", "reviews the code")],
   "6a-ui-review": [step("judge", "ui-reviewer", "compares the screens with their design")],
   "7-verification": [step("judge", "verifier", "checks each requirement")],
-  "8-docs": [step("author", "techwriter", "brings the documents up to date", ["documentation.md"]), step("after", "keeper", "keeps what was learned")],
+  "8-docs": [step("author", "techwriter", "brings the documents up to date", ["documentation.md"])], // r63 T048: the keeper is no step here. It gets every decided gate by itself, and writes into the knowledge base; as a step it wrote its pages into the project, and any other file too
   "9-pr": [step("author", "pr-writer", "writes the text of the pull request", ["pr.md"])],
 };
 /** The steps before a gate opens. Null: the flow has a gate that KILN does not know the work of, as in a flow of the person's own. */

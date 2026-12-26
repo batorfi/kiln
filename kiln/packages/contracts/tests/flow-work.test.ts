@@ -17,8 +17,9 @@ test("every gate that a feature goes through says who works there, and each judg
 test("whoever writes a document in a feature has the tools for it, in the file that KILN ships (r63: the researcher had none, and every feature with real models stood still at its first step)", () => {
   for (const g of v2.gates) for (const s of stepsAt(v2, g.key) ?? []) if (s.documents.length > 0) { const text = readFileSync(new URL(`../../../../kiln.config/agents/${s.role}.md`, import.meta.url), "utf8"), tools = /^tools: \[(.*)\]$/m.exec(text)![1]!.split(", "); for (const t of ["read-file", "list-files", "write-file"]) assert.ok(tools.includes(t), `${s.role}: ${t}`); }
 });
+test("every step that is no judge has files of its own to write, so none can change the code after it was verified (r63 T048)", () => { for (const g of v2.gates) for (const s of stepsAt(v2, g.key) ?? []) if (s.place !== "judge") assert.ok(s.documents.length > 0, `${g.key}: ${s.role}`); });
 test("the roles of a feature, once each, and those of a gate that is left out are not asked for", () => {
-  assert.deepEqual(rolesNeeded(v2), ["feature-researcher", "concept-writer", "architecture-designer", "architecture-critic", "ux-designer", "design-critic", "spec-writer", "plan-writer", "worker", "code-reviewer", "ui-reviewer", "verifier", "techwriter", "keeper", "pr-writer"]);
+  assert.deepEqual(rolesNeeded(v2), ["feature-researcher", "concept-writer", "architecture-designer", "architecture-critic", "ux-designer", "design-critic", "spec-writer", "plan-writer", "worker", "code-reviewer", "ui-reviewer", "verifier", "techwriter", "pr-writer"]);
   assert.equal(rolesNeeded(v2, new Set(["2a-experience", "6a-ui-review"])).some((r) => /ux|ui|design-critic/.test(r)), false);
 });
 test("a flow of the person's own: its judge counts, and work that KILN does not know is said", () => {

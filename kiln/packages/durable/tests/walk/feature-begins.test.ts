@@ -72,7 +72,7 @@ test("while no feature is under way the Roadmap gate waits: after a revision, af
   const a = await roadmapGate(f); await decideRoadmap(f, { kind: "revise", note: "refunds later" }); const b = await roadmapGate(f); await decideRoadmap(f, { kind: "reject", note: "not now" }); const c = await roadmapGate(f); assert.equal(new Set([a, b, c]).size, 3);
   await approveRoadmap(f, "retry"); await assert.rejects(roadmapGate(f)); const d = await drive(f, "retry"); assert.equal(d.last.status, "done");
   assert.deepEqual(d.steps.map((s) => s.gateKey), ["1-concept", "2-architecture", "3-spec", "4-plan", "5-checkpoint", "6-review", "7-verification", "8-docs", "9-pr"]);
-  assert.deepEqual(turnsIn(dir).map((t) => t.role), ["feature-researcher", "concept-writer", "architecture-designer", "architecture-critic", "spec-writer", "plan-writer", "plan-writer", "worker", "code-reviewer", "verifier", "techwriter", "keeper", "pr-writer"]);
+  assert.deepEqual(turnsIn(dir).map((t) => t.role), ["feature-researcher", "concept-writer", "architecture-designer", "architecture-critic", "spec-writer", "plan-writer", "plan-writer", "worker", "code-reviewer", "verifier", "techwriter", "pr-writer"]);
   await roadmapGate(f); assert.equal((await approveRoadmap(f, "refund")).status, "committed"); assert.equal((await f.walks.next("refund")).openGate?.gateKey, "1-concept");
 }));
 
