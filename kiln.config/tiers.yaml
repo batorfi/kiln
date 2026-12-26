@@ -3,6 +3,7 @@ design-critic: strongest
 code-reviewer: strongest
 ui-reviewer: strongest
 verifier: strongest
+spec-writer: strongest # every later gate measures against the specification (human@batorfi, 2026-12-26)
 worker: standard
 spike-engineer: standard # like the worker: it writes code (r35)
 keeper: standard # it works often, and judges nothing (human@batorfi, 2026-12-24)
