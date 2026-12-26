@@ -199,7 +199,7 @@ A curator asks KILN to prepare a knowledge base for Zed and opens it. `[[Loans]]
 The author's own calls, open to change on review.
 
 1. **The order of building** is places that open, then what agents may ask, then the tasks, then knowledge bases. Each part is usable without the next, and each has its own pull request if you wish.
-2. **New designs are needed** for the place with its actions, findings with places in the brief, and the clients under *Models & policy*. A person approves them, and the change of the charter that comes with them, before anything is built on a screen.
+2. **New designs are needed** for the place with its actions, findings with places in the brief, and the clients under *Models & policy*. They are drawn in [`design/`](./design/README.md) and follow the suggested answers. A person approves them, and the change of the charter that comes with them, before anything is built on a screen.
 3. **Allowing a client is consent, and no wall.** A program that runs as the person can read their files anyway, and can use another program's name. KILN says so where a client is allowed. What allowing does is to keep KILN's knowledge from flowing out through an agent that nobody thought of.
 4. **The person's own copy** is the repository that was given to KILN in Setup or Explore. If a person has several, KILN uses that one.
 5. **Only on this machine**: what KILN offers to agents is started by the agent's program, and listens on no network address.
