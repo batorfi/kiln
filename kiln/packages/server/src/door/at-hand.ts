@@ -114,8 +114,8 @@ export class AtHand {
     return { features: fits.slice(from, from + MOST_LINES).map((l) => ({ ...l, usd: usd.get(`${l.factory} ${l.feature}`) ?? 0 })), found: fits.length, all: of.length, older: from + MOST_LINES < fits.length ? from + MOST_LINES : null, trouble, factories: all.map(({ id, name }) => ({ id, name })) };
   }
   async feature(id: string, feature: string): Promise<object> {
-    const f = this.one(id), r = await featureRecord({ store: f.store, feature, factory: f.own, hostDir: this.o.hostDir, me: this.o.me() }); if (!r) throw new Unknown("the record of this factory has no such feature");
-    return { ...r, factory: f.id, factoryName: f.name, running: this.o.factories().behind(f.id) !== null };
+    const f = this.one(id), running = this.o.factories().behind(f.id) !== null, r = await featureRecord({ store: f.store, feature, factory: f.own, hostDir: this.o.hostDir, me: this.o.me(), running }); if (!r) throw new Unknown("the record of this factory has no such feature");
+    return { ...r, factory: f.id, factoryName: f.name, running };
   }
   entries(id: string, o: { feature?: string; before?: number }): Promise<object> { return entriesOf(this.one(id).store, { ...o, me: this.o.me() }); }
   async whole(id: string, feature?: string): Promise<object> { const v = await isWhole(this.one(id).store, feature); return { ok: v.ok, examined: v.examined, faults: v.faults.slice(0, 20), more: Math.max(0, v.faults.length - 20) }; }

@@ -13,6 +13,7 @@ const usage = (why: string): number => {
 };
 
 export async function featureCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "journey") return (await import("./insight-commands.ts")).journeyCommand(args); // r36: it reads the record and needs no owner
   const f = flags(args);
   if ("error" in f) return usage(f.error);
   const wants = sub === "admit" ? ["store", "key", "feature", "walk"] : sub === "next" ? ["store", "feature"] : sub === "state" ? ["store", "feature"] : sub === "move" ? ["store", "feature", "key", "by", "target", "note"] : null;

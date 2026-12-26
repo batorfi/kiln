@@ -22,6 +22,7 @@
   --color-action-primary: #0F766E;
   --color-action-primary-hover: #0B5F58;
   --color-action-subtle: #DCEEEA;
+  --color-chart-1: #008A7C; --color-chart-2: #C97A12; --color-chart-rest: #D5CFC0; /* r36: KILN's work, waiting for a person, what is left over */
   --color-action-on-rail: #2DD4BF;
   --color-action-on-rail-tint: #173633;
   --color-status-wait-on-rail: #F2B24A; --color-status-info-on-rail: #8FB0F5; --color-status-danger-on-rail: #F59E92; /* the dots of the factories: the rail is dark in both looks */
@@ -75,6 +76,7 @@
     --color-action-primary: #2DD4BF;
     --color-action-primary-hover: #5EEAD4;
     --color-action-subtle: #16403B;
+    --color-chart-1: #1FA898; --color-chart-2: #D08A1E; --color-chart-rest: #3A5450;
     --color-action-on-rail: #2DD4BF;
     --color-focus-ring: #2DD4BF;
     --color-status-wait-fg: #F2B24A;

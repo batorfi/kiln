@@ -12,6 +12,7 @@ import { readEvents, type SimpleLogEvent } from "#durable/record/simple-log.ts";
 import { STORE_FILE } from "#durable/library/open.ts";
 import { verifyRecord, withReader as readerOf, type Verification } from "#durable/record/tools.ts";
 import { gateName, inWords, MOVED, placeWord, whoIs } from "./in-words.ts";
+import { journeyOf, type Journey, type Returned, type Span, type StepTold } from "./insight/journey.ts";
 
 /** Only where a record is: to look at one never begins one. */
 /** Whether a factory has kept a record at this place. */
@@ -25,7 +26,8 @@ export interface FeatureLine {
   steps: number; /** The gate that waits. */ gateId: string | null; archived: boolean;
 }
 interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: Map<string, number>; running: Map<number, string>; open: Map<string, string>; last: string; reason: string }
-interface Known { seq: number; lines: Map<string, Line> }
+/** `starts`: when KILN began to run again, with the last entry before that. */
+interface Known { seq: number; lines: Map<string, Line>; starts: { at: number; before: number }[]; lastAt: number }
 
 const at = (e: Event): number => Date.parse(e.time), runOf = (e: Event): string | null => { const r = e.correlation?.startsWith("run:") ? e.correlation.slice(4) : null; return r !== null && !r.includes(":") ? r : null; };
 function foldLine(lines: Map<string, Line>, e: Event): void {
@@ -54,12 +56,17 @@ const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome
 /** Of each store, what was read of it last. The record only grows, so the rest is read from there; a store that was replaced begins again. */
 const known = new Map<string, Known>();
 const NAMES = "kiln.roadmap-row";
+/** The last act of a start that no entry of its own told, in records from before r36: the lane is taken from a step that a stop had left holding it. */
+const isStart = (e: Event): boolean => e.type === "server.started" || (e.type === "lane.released" && (e.data as { reason?: string }).reason === "owner-restart");
+async function upTo(store: string, src: ReturnType<typeof fromReader>): Promise<Known> {
+  const { next } = await headOf(src), old = known.get(store), k: Known = old && old.seq < next ? old : { seq: 0, lines: new Map(), starts: [], lastAt: 0 };
+  if (k.seq < next - 1) { known.delete(store); for await (const e of readRecord(src, { from: k.seq + 1 })) { if (e.seq <= k.seq) continue; foldLine(k.lines, e); if (isStart(e) && k.seq > 0) k.starts.push({ at: at(e), before: k.lastAt }); k.seq = e.seq; k.lastAt = at(e); } } // while it is read, nobody else goes on from half of it
+  known.set(store, k); return k;
+}
 export async function featuresOf(store: string, me?: string): Promise<FeatureLine[]> {
   return withReader(store, async (r) => {
-    const src = fromReader(r), { next } = await headOf(src), old = known.get(store), k: Known = old && old.seq < next ? old : { seq: 0, lines: new Map() };
+    const src = fromReader(r), k = await upTo(store, src);
     const names = new Map((await r.docs<{ id?: string; short?: string }>(NAMES)).map((x) => [x.key, x.value.short]));
-    if (k.seq < next - 1) { known.delete(store); for await (const e of readRecord(src, { from: k.seq + 1 })) { if (e.seq <= k.seq) continue; foldLine(k.lines, e); k.seq = e.seq; } } // while it is read, nobody else goes on from half of it
-    known.set(store, k);
     return [...k.lines.values()].map((l) => ({ feature: l.feature, name: names.get(l.feature) || l.feature, outcome: l.outcome, now: nowOf(l), began: l.began, ended: l.ended, steps: l.steps, gateId: l.gateId, archived: l.archived, decided: [...l.decided].map(([by, gates]) => ({ by: whoIs(by, me), gates })) }))
       .sort((a, b) => Number(a.ended !== null) - Number(b.ended !== null) || (b.ended ?? b.began) - (a.ended ?? a.began));
   });
@@ -79,24 +86,44 @@ export const requestsOf = (hostDir: string, factory: string, of: { feature?: str
 export interface GateLine { gateId: string; gateKey: string; name: string; round: number; state: "waits" | "decided" | "sent back" | "does not apply" | "left out"; opened: number | null; ended: number | null; /** For a reader. */ by?: string; delegated?: true; move?: string; target?: string; note?: string; why?: string }
 export interface StepLine { unit: number; what: string; state: "waits its turn" | "runs" | "done" | "failed" | "ended"; role: string | null; model: string | null; began: number | null; ended: number | null; /** How often it was begun again after KILN had stopped. */ again: number; reason?: string }
 export interface FeatureRecord {
-  feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; requests: Request[]; usd: number; workedMs: number; waitedMs: number;
+  feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; requests: Request[]; usd: number; /** Null: it was not admitted yet, or never. */ journey: Journey | null;
   delegation: { by: string; at: number; ended: { at: number; why: string } | null } | null;
   /** Null: it is not archived. */ archive: { name: string; at: number; bytes: number; /** Null: the file is there and is what the record says. */ trouble: string | null } | null;
   /** The last event that is told here. */ seq: number;
 }
+/** The times of a step: when it held the lane, and when a command of it waited for a person's word. */
+function foldTold(told: Map<number, StepTold & { again: number }>, e: Event): void {
+  const d = e.data as Record<string, any>, id = e.type.startsWith("lane.") ? d.holder : d.unit, time = at(e); if (!Number.isInteger(id) || !/^(unit|lane|tool-approval)\./.test(e.type)) return;
+  const s = told.get(id) ?? { unit: id, label: "", real: false, began: [], ended: null, held: [], asked: [], again: 0 }, close = (x: [number, number | null][]): void => { const last = x.at(-1); if (last && last[1] === null) last[1] = time; };
+  switch (e.type) {
+    case "unit.queued": break;
+    case "unit.started": if (s.began.length > 0) s.again++; s.began.push(time); s.real = Number.isInteger(d.roleVersion); break;
+    case "lane.acquired": close(s.asked); close(s.held); s.held.push([time, null]); break; // an answer from before r36 stands in another run: the step going on is the sign of it
+    case "lane.released": close(s.held); if (d.reason === "owner-restart") s.again++; break;
+    case "tool-approval.requested": s.asked.push([time, null]); break;
+    case "tool-approval.decided": close(s.asked); break;
+    case "unit.settled": case "unit.failed": case "unit.aborted": close(s.held); close(s.asked); s.ended = time; break;
+    default: return;
+  }
+  if (typeof d.label === "string") s.label = d.label; told.set(id, s);
+}
 /** Null: this record has no such feature. */
-export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition }): Promise<FeatureRecord | null> {
+export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition; /** False: nobody runs this factory now. */ running?: boolean }): Promise<FeatureRecord | null> {
   return withReader(o.store, async (r) => {
     const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, seq = 0;
-    const moves: { gate: GateLine; ref: unknown }[] = [], say = (k: string): string => gateName(k, o.flow);
+    const flow = o.flow ?? (await r.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", o.feature))?.pinnedFlow, told = new Map<number, StepTold & { again: number }>(), returned: Returned[] = [], applies: Record<string, boolean> = {}, fixes: Record<string, number> = {}, clocks = new Set<string>(); let admitted: number | null = null;
+    const moves: { gate: GateLine; ref: unknown }[] = [], say = (k: string): string => gateName(k, flow);
     for await (const e of readRun(src, o.feature)) {
-      foldLine(lines, e); seq = e.seq; const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
+      foldLine(lines, e); seq = e.seq; foldTold(told, e); const d = e.data as Record<string, any>, mine = gates.findLast((g) => g.gateId === e.subject);
       switch (e.type) {
         case "gate.opened": gates.push({ gateId: e.subject, gateKey: String(d.gateKey), name: say(String(d.gateKey)), round: /^cmd:roadmap-gate:/.test(e.causation ?? "") ? 1 : Number(e.subject.split(":").at(-1)) || 1, state: "waits", opened: at(e), ended: null }); break;
+        case "walk.admitted": admitted ??= at(e); for (const [k, a] of Object.entries((d.applicability ?? {}) as Record<string, { applies: boolean }>)) applies[k] = a.applies; break;
+        case "gate.became-applicable": applies[String(d.gate)] = true; break;
+        case "walk.fix-round": { const k = [...told.values()].findLast((s) => /^judge:/.test(s.label))?.label.split(":")[1] ?? "7-verification"; fixes[k] = (fixes[k] ?? 0) + 1; break; }
         case "walk.returned": { // where a decision sent the work. A move of the whole feature has no gate of its own: it ended the one that was open
-          const g = d.scope === "feature" ? gates.findLast((x) => x.state !== "does not apply" && x.state !== "left out") : gates.findLast((x) => x.gateKey === d.from && x.round === d.round); if (g) { g.target = say(String(d.target)); if (d.scope === "feature") moves.push({ gate: g, ref: d.noteRef }); } break; }
-        case "gate.settled": if (mine) Object.assign(mine, { state: "decided", ended: at(e), move: MOVED[String(d.move)] ?? String(d.move), by: whoIs(String(d.decidedBy), o.me), ...(String(d.decidedBy).startsWith("delegation:") ? { delegated: true } : {}) }), moves.push({ gate: mine, ref: refString({ kind: "move", gateId: mine.gateId }) }); break;
-        case "gate.withdrawn": if (mine) { Object.assign(mine, { state: "sent back", ended: at(e), target: say(String(d.target)), by: whoIs(e.actor, o.me) }); } break;
+          const g = d.scope === "feature" ? gates.findLast((x) => x.state !== "does not apply" && x.state !== "left out") : gates.findLast((x) => x.gateKey === d.from && x.round === d.round); returned.push({ at: at(e), from: String(d.from), round: Number.isInteger(d.round) ? Number(d.round) : null, target: String(d.target), recross: (d.recross ?? []) as string[] }); if (g) { g.target = say(String(d.target)); if (d.scope === "feature") moves.push({ gate: g, ref: d.noteRef }); } break; }
+        case "gate.settled": if (mine && /^human@/.test(String(d.decidedBy)) && at(e) === mine.opened) clocks.add(mine.gateId); if (mine) Object.assign(mine, { state: "decided", ended: at(e), move: MOVED[String(d.move)] ?? String(d.move), by: whoIs(String(d.decidedBy), o.me), ...(String(d.decidedBy).startsWith("delegation:") ? { delegated: true } : {}) }), moves.push({ gate: mine, ref: refString({ kind: "move", gateId: mine.gateId }) }); break;
+        case "gate.withdrawn": if (mine) { if (/^human@/.test(e.actor) && at(e) === mine.opened) clocks.add(mine.gateId); Object.assign(mine, { state: "sent back", ended: at(e), target: say(String(d.target)), by: whoIs(e.actor, o.me) }); } break;
         case "gate.not-applicable": gates.push({ gateId: e.subject, gateKey: String(d.gate), name: say(String(d.gate)), round: 1, state: "does not apply", opened: null, ended: at(e), why: "none of the paths, labels or journeys that this gate looks at is part of it" }); break;
         case "gate.skipped": { const g: GateLine = { gateId: e.subject, gateKey: String(d.gate), name: say(String(d.gate)), round: 1, state: "left out", opened: null, ended: at(e) }; gates.push(g); moves.push({ gate: g, ref: d.reasoningRef }); break; }
         case "delegation.armed": delegation = { by: whoIs(String(d.by), o.me), at: at(e), ended: null }; break;
@@ -106,22 +133,27 @@ export async function featureRecord(o: { store: string; feature: string; /** The
       }
       if (e.type.startsWith("unit.") && Number.isInteger(d.unit)) {
         const u = Number(d.unit), s = steps.get(u) ?? { unit: u, what: "", state: "waits its turn", role: null, model: null, began: null, ended: null, again: 0 } as StepLine; steps.set(u, s);
-        if (typeof d.label === "string") s.what = inWords(d.label, o.flow);
+        if (typeof d.label === "string") s.what = inWords(d.label, flow);
         if (e.type === "unit.started") { if (s.began !== null) s.again++; s.began ??= at(e); s.state = "runs"; }
         else if (e.type !== "unit.queued" && e.type !== "unit.steered") { s.state = e.type === "unit.settled" ? "done" : e.type === "unit.failed" ? "failed" : "ended"; s.ended = at(e); if (d.reason) s.reason = String(d.reason); }
       }
     }
     const line = lines.get(o.feature); if (!line) return null;
+    for (const s of steps.values()) { const n = told.get(s.unit)?.again ?? 0; if (n > s.again) s.again = n; }
     const gone: { tasks: { id: number; input: any }[]; texts: { ref: string; text: string }[] } = { tasks: [], texts: [] };
     if (archive && !archive.trouble) try { const a = readArchive(o.store, archive.name); gone.tasks = a.tasks; gone.texts = a.texts; for (const x of a.docs) if (x.name === "kiln.move" && x.value?.record?.move?.note) gone.texts.push({ ref: refString({ kind: "move", gateId: x.key }), text: x.value.record.move.note }); } catch { archive.trouble = "its archive file cannot be read"; }
     for (const t of archive ? gone.tasks : await r.tasks({ kind: "kiln.unit" })) { const s = steps.get(t.id), i = t.input as { role?: string; model?: string } | null; if (s && i) { s.role = i.role ?? null; s.model = i.model ?? null; } }
     for (const t of gone.texts) notes.set(t.ref, t.text);
     for (const { gate, ref } of moves) if (typeof ref === "string") { const text = notes.get(ref) ?? await resolveRef(r, ref); if (text) { if (gate.state === "left out") gate.why = text; else gate.note = text; } }
-    const row = await r.snapshot<{ short?: string }>(NAMES, o.feature), name = row?.short || o.feature, all = [...steps.values()], requests = requestsOf(o.hostDir, o.factory, { feature: o.feature }), sum = (x: number[]): number => x.reduce((a, b) => a + b, 0);
+    const row = await r.snapshot<{ short?: string }>(NAMES, o.feature), name = row?.short || o.feature, all = [...steps.values()], asked = requestsOf(o.hostDir, o.factory), requests = asked.filter((q) => q.feature === o.feature), sum = (x: number[]): number => x.reduce((a, b) => a + b, 0);
+    // When KILN did not run: from its last sign of life, an entry or an answer of a model, to the next start; and until now, when nobody runs it.
+    const k = await upTo(o.store, src), now = Date.now(), alive = (before: number, until: number): number => asked.reduce((n, q) => (q.at > n && q.at <= until ? q.at : n), before), off = k.starts.map((s): Span => [alive(s.before, s.at), s.at]); if (o.running === false) off.push([alive(k.lastAt, now), now]);
+    const over = line.outcome === "merged" || line.outcome === "given up" || line.outcome === "not admitted";
+    const journey = journeyOf({ ...(flow ? { flow } : {}), admitted, to: line.ended ?? Math.max(now, k.lastAt), over, gates: gates.map((g) => (clocks.has(g.gateId) ? { ...g, clock: true as const } : g)), steps: [...told.values()], returned, applies, fixes, off, nameOf: say });
     return {
       feature: o.feature, name, gates, steps: all, requests, delegation, archive, seq, usd: sum(requests.map((q) => q.usd)),
       line: { feature: line.feature, name, outcome: line.outcome, now: nowOf(line), began: line.began, ended: line.ended, steps: line.steps, gateId: line.gateId, archived: line.archived, decided: [...line.decided].map(([by, n]) => ({ by: whoIs(by, o.me), gates: n })) },
-      workedMs: sum(all.map((s) => (s.began !== null && s.ended !== null ? s.ended - s.began : 0))), waitedMs: sum(gates.map((g) => (g.opened !== null && !g.delegated ? (g.ended ?? Date.now()) - g.opened : 0))),
+      journey,
     };
   });
 }

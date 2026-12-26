@@ -16,19 +16,19 @@ description: "Task list for Observability in full (r36)"
 
 ## Phase 2: New facts (part A)
 
-- [ ] T003 Tests, then `unit.settled` with `role`, `model`, `verdict` and `findings`, all optional, in `packages/contracts/src/events/catalog/unit.ts` and `packages/durable/src/{tasks/unit,record/unit-events}.ts`; entries without them stay valid (R7).
-- [ ] T004 [P] Tests, then `unit` and `ms` in `model.request-settled`: `packages/workers/src/conversation.ts`, `packages/explore/src/model.ts` (R7).
-- [ ] T005 Tests, then `server.started`, written when the owner of a factory starts, once per start, and by nothing else that opens a record (R5).
+- [x] T003 Tests, then `unit.settled` with `role`, `model`, `verdict` and `findings`, all optional, in `packages/contracts/src/events/catalog/unit.ts` and `packages/durable/src/{tasks/unit,record/unit-events}.ts`; entries without them stay valid (R7).
+- [x] T004 [P] Tests, then `unit` and `ms` in `model.request-settled`: `packages/workers/src/conversation.ts`, `packages/explore/src/model.ts` (R7).
+- [x] T005 Tests, then `server.started`, written when the owner of a factory starts, once per start, and by nothing else that opens a record (R5).
 
 ## Phase 3: The journey (part A, US1)
 
-- [ ] T006 Tests with prepared events, then `packages/server/src/insight/journey.ts`: approvals, revision, restart, a move of the whole feature, skipped, does not apply, handed over, steps side by side. The three times add up in each (R3, R4, FR-001, FR-002).
-- [ ] T007 Tests, then KILN not running, the clock set back, a step taken up again, under way, given up, archive gone (R5).
-- [ ] T008 Tests, then the gates ahead from the pinned flow, and which gates were passed again.
-- [ ] T009 `workedMs` and `waitedMs` give way to the journey everywhere.
-- [ ] T010 The feature page with its tabs, opening at *Journey*, as designs 1 and 1b: tokens in `shared.css`, the bar, the table; 390 pixels, keyboard, dark. *Trace* comes with part D and has no tab until then.
-- [ ] T011 `kiln feature journey`, as design 7, with its place (FR-003, FR-070).
-- [ ] T012 A real walk with a stop in between, compared with times worked out by hand (SC-001).
+- [x] T006 Tests with prepared events, then `packages/server/src/insight/journey.ts`: approvals, revision, restart, a move of the whole feature, skipped, does not apply, handed over, steps side by side. The three times add up in each (R3, R4, FR-001, FR-002).
+- [x] T007 Tests, then KILN not running, the clock set back, a step taken up again, under way, given up, archive gone (R5).
+- [x] T008 Tests, then the gates ahead from the pinned flow, and which gates were passed again.
+- [x] T009 `workedMs` and `waitedMs` give way to the journey everywhere.
+- [x] T010 The feature page with its tabs, opening at *Journey*, as designs 1 and 1b: tokens in `shared.css`, the bar, the table; 390 pixels, keyboard, dark. *Trace* comes with part D and has no tab until then.
+- [x] T011 `kiln feature journey`, as design 7, with its place (FR-003, FR-070).
+- [x] T012 A real walk with a stop in between, compared with times worked out by hand (SC-001).
 - [ ] T013 Security review, suite, notes of part A.
 
 ## Phase 4: Numbers (part B, US2)

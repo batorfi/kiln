@@ -142,6 +142,8 @@ window.kilnScreen = function (own) {
   var table = function (label, heads, rows) { return h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": label }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, heads.map(function (x) { return h("th", { scope: "col" }, x); }))), h("tbody", {}, rows.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, c); })); })))); };
   var long = function (ms) { var m = Math.round(ms / 60000); return m < 1 ? "less than a minute" : m < 60 ? many(m, "minute") : m < 1440 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : many(Math.floor(m / 1440), "day"); };
   var usd = function (n) { return "$" + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)); };
+  /** Shorter and finer than `long`, for numbers that stand below each other and add up. */
+  var lasting = function (ms) { var m = Math.round(ms / 60000), two = function (n) { return (n < 10 ? "0" : "") + n; }; return ms <= 0 ? "–" : m < 1 ? "under 1 min" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h " + two(m % 60) : Math.floor(m / 1440) + " d " + Math.floor((m % 1440) / 60) + " h"; };
   var clock = function (at) { return at ? new Date(at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
   /** One key for one intention: pressing again after a lost answer is not a second decision. */
   var newKey = function () { return window.crypto.randomUUID(); };
@@ -188,7 +190,7 @@ window.kilnScreen = function (own) {
     });
   }
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  var kit = { view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
+  var kit = { view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, lasting: lasting, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
 };
 
 /** r44 T030: a question that begins with a place in a file, opened from an editor. It is only written down: the person says the rest and asks. */
