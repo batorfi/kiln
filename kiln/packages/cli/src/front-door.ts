@@ -16,6 +16,7 @@ import { AgentService } from "./agent-service.ts";
 import { EditorService } from "./editor-service.ts";
 import { PolicyService } from "./policy-service.ts";
 import { Machine } from "./machine-look.ts";
+import { Exporter } from "#server/insight/export.ts";
 import type { Runs } from "./setup-owner.ts";
 import { SetupService } from "./setup-service.ts";
 import { startSupervisor, type SupervisorOptions } from "#server/supervisor/supervisor.ts";
@@ -31,11 +32,15 @@ const ofWorkshop = (hostDir: string, configDir: string, owner?: Runs, ends: (() 
   asked: () => new TeamService({ hostDir, configDir, me: () => personHere(hostDir, configDir), factories: () => [], changed: () => {} }).asked(),
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
-    const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }); ends.push(() => setup.end());
-    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
+    const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }), exporter = new Exporter({ hostDir, factories: places, changed: look }).start(); ends.push(() => setup.end(), () => exporter.stop());
+    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look, exporter }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
-export const workshopDoor = (hostDir: string, configDir: string, port?: number, owner?: Runs, ends?: (() => void)[]): Promise<Door> => openDoor({ dir: hostDir, hostDir, me: () => personHere(hostDir, configDir), alone: false, factories: () => factoriesOf(hostDir, configDir), files: pageFiles(), started: owner ? "kiln init" : "kiln workshop start", ...ofWorkshop(hostDir, configDir, owner, ends), ...(port === undefined ? {} : { port }) });
+/** `ends`: what is to be ended with it, for whoever ends more than the door. Without it, the door ends it when it closes. */
+export async function workshopDoor(hostDir: string, configDir: string, port?: number, owner?: Runs, given?: (() => void)[]): Promise<Door> {
+  const ends = given ?? [], door = await openDoor({ dir: hostDir, hostDir, me: () => personHere(hostDir, configDir), alone: false, factories: () => factoriesOf(hostDir, configDir), files: pageFiles(), started: owner ? "kiln init" : "kiln workshop start", ...ofWorkshop(hostDir, configDir, owner, ends), ...(port === undefined ? {} : { port }) });
+  return given ? door : { ...door, close: async () => { for (const end of ends) end(); await door.close(); } };
+}
 
 export interface Workshop { door: Door; close(): Promise<void> }
 export const BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // the same documented default that `real-workers.ts` uses when the settings name none
@@ -57,6 +62,6 @@ export async function doorForOwner(o: { storeDir: string; hostDir: string; confi
     } finally { client.close(); }
   } catch { /* no workshop runs, or one of before r61 */ }
   const known = (): Known[] => { const f = factoriesOf(o.hostDir, o.configDir).find((k) => resolve(k.store) === resolve(o.storeDir)); return [f ?? { id: o.factoryId, name: o.factoryId, store: resolve(o.storeDir) }]; };
-  const door = await openDoor({ dir: resolve(o.storeDir), hostDir: o.hostDir, me: () => personHere(o.hostDir, o.configDir), alone: true, factories: known, files: pageFiles(), started: "kiln owner", ...ofWorkshop(o.hostDir, o.configDir) });
-  return { url: door.url, door, notes: door.notes };
+  const ends: (() => void)[] = [], door = await openDoor({ dir: resolve(o.storeDir), hostDir: o.hostDir, me: () => personHere(o.hostDir, o.configDir), alone: true, factories: known, files: pageFiles(), started: "kiln owner", ...ofWorkshop(o.hostDir, o.configDir, undefined, ends) });
+  return { url: door.url, door: { ...door, close: async () => { for (const end of ends) end(); await door.close(); } }, notes: door.notes };
 }

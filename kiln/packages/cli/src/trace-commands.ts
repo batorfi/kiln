@@ -7,7 +7,10 @@ import { traceSettings } from "#server/insight/trace-settings.ts";
 import { traceOf, type Trace, type TraceGate, type TraceStep } from "#server/insight/trace.ts";
 import { featureRecord } from "#server/records.ts";
 import { flags, unknown } from "./cli-flags.ts";
+import { Fault, type ToConfirm } from "./confirm.ts";
+import { terminal, type Asker } from "./spike-commands.ts";
 import { named, plain } from "./team-words.ts";
+import { again, keep, send, tracesOf, type Done, type Traces, type TracesAt } from "./trace-service.ts";
 import { recordOf } from "./which-record.ts";
 
 const TRACE = `usage: kiln feature trace <feature> [--step <number>] [--in <factory>|--store <dir>] [--host-dir <dir>] [--config-dir <dir>]    its gates, steps, requests and tools, in the order of time
@@ -46,4 +49,29 @@ export async function featureTrace(args: string[]): Promise<number> {
     const now = Date.now(), r = await featureRecord({ store: of.store, feature: asked, factory: of.own, hostDir: of.hostDir, me: of.me, running: await answers(channelSocketPath(of.store)) }); if (!r) { console.error(`the record of ${named(of.name)} has no feature "${named(asked)}"`); return 1; }
     const text = traceText(traceOf(r, toolsOf(of.hostDir, of.own, asked, now), of.own, now), r.line.now, traceSettings(of.hostDir, of.own).keepDays, f.step === undefined ? undefined : Number(f.step)); if (text === "") { console.error(`${named(asked)} has no step ${f.step}`); return 1; } console.log(text); return 0;
   } catch (e) { console.error(`the record cannot be read: ${e instanceof Error ? e.message : String(e)}`); return 3; }
+}
+
+const USAGE = `usage: kiln trace export [--to 127.0.0.1:<port>] [--off] [--again] [--yes] [--in <factory>|--store <dir>] [--host-dir <dir>] [--config-dir <dir>] [--json]    sends the traces of a factory to a program on this machine: shown first, then asked. Without an option: how it stands
+       kiln trace keep [--days <number>] [--yes] [--in <factory>|--store <dir>] [--host-dir <dir>] [--config-dir <dir>] [--json]    how long KILN keeps when each step used which tool`;
+const stands = (name: string, t: Traces): string => {
+  const s = t.sending, who = t.by === null ? "" : ` by ${named(t.by)}`; if (!s) return `Traces of ${named(name)} go nowhere: it is off. To turn it on: kiln trace export --to ${t.address}`;
+  return [`Traces of ${named(name)} go to the program at ${t.address}, since ${clock(t.at!)}, turned on${who}.`, s.failing ? `They do not arrive since ${clock(s.failing.since)}: ${s.failing.why}. Your features go on. When it answers again, KILN sends what is missing.` : s.last === null ? "Nothing was sent yet: a part goes when its gate is over, while the front door of KILN is open." : `Last arrived ${clock(s.last)}.`, ...(s.refused ? [`${many(s.refused, "part")} refused by that program: ${s.why}. They are not sent again.`] : [])].join("\n");
+};
+export async function traceCommand(what: string | undefined, args: string[], asker: Asker = terminal): Promise<number> {
+  const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; }, set = new Set(["--off", "--again", "--yes", "--json"]), on = (x: string): boolean => args.includes(x); if (what !== "export" && what !== "keep") return usage(what === undefined ? "say export or keep" : `"${named(what)}" is not a command of kiln trace`);
+  const f = flags(args.filter((a) => !set.has(a))); if ("error" in f) return usage(String(f.error)); const odd = unknown(f, [...(what === "export" ? ["to"] : ["days"]), "in", "store", "host-dir", "config-dir"]); if (odd) return usage(odd);
+  if (what === "keep" && (on("--off") || on("--again"))) return usage("--off and --again belong to kiln trace export"); if (Number(f.to !== undefined) + Number(on("--off")) + Number(on("--again")) > 1) return usage("give one of --to, --off and --again"); if (f.days !== undefined && !/^\d{1,6}$/.test(f.days)) return usage("--days is a number of days");
+  const of = recordOf(f); if (typeof of === "string") { console.error(of); return 2; } const o: TracesAt = of, say = (text: string, data: unknown): void => console.log(on("--json") ? JSON.stringify(data) : text);
+  const go = (confirmed?: string): Promise<Done> => what === "keep" ? keep(o, { days: Number(f.days), confirmed }) : on("--again") ? again(o) : send(o, on("--off") ? { off: true } : { address: f.to, confirmed });
+  const told = (t: Traces): string => what === "keep" ? `KILN keeps when each step used which tool for ${many(t.keepDays, "day")}. Gates, steps and requests stay for good.` : stands(of.name, t);
+  try {
+    if (what === "keep" ? f.days === undefined : f.to === undefined && !on("--off") && !on("--again")) { const t = tracesOf(o.hostDir, o.own, o.me); say(told(t), t); return 0; }
+    let r = await go();
+    if (!("done" in r)) {
+      const c: ToConfirm = r, s = c.seen as { title: string; example?: string[]; says: string[] }, shown = plain([s.title, ...(s.example ? ["", ...s.example.map((l) => `  ${l}`), ""] : []), ...s.says].join("\n"));
+      if (!on("--yes")) { const answer = on("--json") ? null : await asker.ask(`${shown}\n\n${what === "keep" ? "Keep them for less?" : "Send traces?"} [y/N] `); if (answer === null || !/^y(es)?$/i.test(answer)) { say(answer === null ? `${shown}\n\nNothing was changed. To agree: --yes` : "Nothing was changed.", { needs: "yes", ...s }); return 1; } } else if (!on("--json")) console.log(`${shown}\n`);
+      r = await go(c.digest); if (!("done" in r)) return 1;
+    }
+    say(told(r.traces), r.traces); return 0;
+  } catch (e) { if (e instanceof Fault) { console.error(e.message); return 1; } throw e; }
 }

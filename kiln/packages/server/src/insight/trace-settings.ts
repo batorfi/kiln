@@ -19,6 +19,8 @@ export function traceSettings(hostDir: string, factory: string): TraceSettings {
   const all = object(file(hostDir)), x = (Object.hasOwn(all, factory) ? all[factory] : {}) as Partial<TraceSettings>, here = (x?.host === "127.0.0.1" || x?.host === "::1") && goodPort(x.port);
   return { on: x?.on === true && here && Number.isSafeInteger(x.from), host: here ? x.host! : FIRST.host, port: here ? x.port! : FIRST.port, by: typeof x?.by === "string" ? x.by : null, at: Number.isSafeInteger(x?.at) ? x.at! : null, from: Number.isSafeInteger(x?.from) ? x.from! : 0, keepDays: goodDays(x?.keepDays) ? x.keepDays : KEEP_DAYS };
 }
+/** Those for which something was set here. */
+export const factoriesWithTraces = (hostDir: string): string[] => Object.keys(object(file(hostDir)));
 /** Changes it, and notes who did in the workshop's events. */
 export function setTraces(hostDir: string, factory: string, change: Partial<Pick<TraceSettings, "on" | "host" | "port" | "from" | "keepDays">>, by: string, now = Date.now()): TraceSettings {
   const all = object(file(hostDir)), was = traceSettings(hostDir, factory), sends = "on" in change || "port" in change || "host" in change, next: TraceSettings = { ...was, ...change, ...(sends ? { by, at: now } : {}) };

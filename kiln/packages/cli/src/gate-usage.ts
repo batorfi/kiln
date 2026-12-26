@@ -20,6 +20,8 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln feature state --store <dir> --feature <f>
        kiln feature journey <feature> [--in <factory>] [--store <dir>]     (r36: where its time went, gate by gate)
        kiln insights [gates|time|models|judges] [--in <factory>|--store <dir>] [--days 30|90|365|0] [--cases <name>]     (r36: what the record says in numbers)
+       kiln flow list [--flow <name>]     (r36: which gates a feature passes, flow by flow)
+       kiln trace export|keep [--in <factory>|--store <dir>]     (r36: traces to a program on this machine, and how long their details are kept)
        kiln feature move  --store <dir> --feature <f> --key <k> --by <decider> --target <gate|@build> --note <text>   (always a reject)
        kiln record show|status|verify --store <dir> [--run <feature>] [--from <n>] [--to <n>]
        kiln record at <entry|"18 Dec 03:12"> [--in <factory>|--store <dir>]     (r36: a factory, or with a time all of them, as they were)

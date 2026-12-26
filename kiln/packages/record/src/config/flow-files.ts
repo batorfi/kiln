@@ -156,3 +156,12 @@ export function readFlowFiles(dir: string, builtin: FlowDefinition): Map<string,
   }
   return out;
 }
+
+export interface EachFlow { flows: ({ name: string; file: string; flow: FlowDefinition } | { name: string; file: string; flow: null; why: string })[]; gates: Map<string, GateDefinition>; badGates: { file: string; why: string }[] }
+/** r36 (R16): every file by itself, for a page that shows what is wrong with one and still shows the others. What a feature begins with is read by `readFlowFiles`, which stops at the first broken file. */
+export function readEachFlow(dir: string, builtin: FlowDefinition): EachFlow {
+  const files = (at: string, of: RegExp): string[] => { try { return readdirSync(join(dir, at)).filter((n) => of.test(n)).sort(); } catch { return []; } }, gates = new Map<string, GateDefinition>(), badGates: EachFlow["badGates"] = [];
+  const why = (e: unknown, file: string): string => { const m = e instanceof ConfigParseError ? e.message : "it cannot be read"; return (m.startsWith(`${file}: `) ? m.slice(file.length + 2) : m).split("\n")[0]!.replace(/[.:]$/, ""); };
+  for (const n of files("gates", /\.md$/)) try { const g = readGateFile(dir, n); gates.set(g.key as string, g); } catch (e) { badGates.push({ file: join("gates", n), why: why(e, join("gates", n)) }); }
+  return { gates, badGates, flows: files("flows", /\.ya?ml$/).map((n) => { const name = basename(n).replace(/\.ya?ml$/, ""), file = join("flows", n); try { return { name, file, flow: readFlowFile(dir, n, builtin, gates).flow }; } catch (e) { return { name, file, flow: null, why: why(e, file) }; } }) };
+}

@@ -7,8 +7,11 @@ import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_UNKNOWN_SINCE_MS, isUnknownSince } from "#server/health/heartbeat.ts";
 import { BrokenGuaranteeNeverSnoozed, WorkshopStore, type HealthSignal } from "#server/health/store.ts";
 import { digestDue } from "#server/health/watcher.ts";
+import { factoriesWithTraces } from "#server/insight/trace-settings.ts";
 import { flags } from "./cli-flags.ts";
 import { acknowledge, bundleText, leave, parseDuration } from "./health-service.ts";
+import { plain } from "./team-words.ts";
+import { traceChecks } from "./trace-service.ts";
 
 /** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `workshop-commands.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -72,6 +75,7 @@ function list(rawArgs: string[]): number {
     console.log(signals.length === 0 ? "no open signal" : signals.map((s) => renderSignal(s, now)).join("\n\n"));
     console.log("");
     console.log(renderHeartbeats(store, now, DEFAULT_UNKNOWN_SINCE_MS));
+    for (const c of traceChecks(hostDir, factoriesWithTraces(hostDir).map((own) => ({ own, name: own })))) console.log(`${plain(c.what)}: ${c.word}${c.since === null ? "" : `${c.kind === "ok" ? " (last" : " (since"} ${new Date(c.since).toISOString()})`}`); // r36
     return 0;
   } finally {
     store.close();

@@ -20,6 +20,9 @@ import { gateName } from "#server/in-words.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { planSetup, settleSetup, trySetup, type SetupWishes } from "./concept-setup.ts";
 import { Fault, twice } from "./confirm.ts";
+import { flowsOf, inFolder } from "./flow-service.ts";
+import { again, keep, send, tracesOf, type TracesAt } from "./trace-service.ts";
+import type { Exporter } from "#server/insight/export.ts";
 import { factoryHome } from "./factory-home.ts";
 import { atHealth } from "./health-service.ts";
 import { checkModel, ModelCheckError } from "./model-check.ts";
@@ -44,7 +47,7 @@ export async function changeSettings(store: string, dir: string, factoryId: stri
 
 /** A factory, and where its settings stand. `sure`: it has said itself under which name they do. */
 export interface PolicyFactory { id: string; own: string; name: string; store: string; sure: boolean }
-export interface PolicyDeps { hostDir: string; configDir: string; me: () => string; factories: () => PolicyFactory[]; changed?: () => void; env?: Record<string, string | undefined> }
+export interface PolicyDeps { hostDir: string; configDir: string; me: () => string; factories: () => PolicyFactory[]; changed?: () => void; /** r36: the one that sends the traces, so that "now" goes through it. */ exporter?: Exporter; env?: Record<string, string | undefined> }
 interface At { id: string; name: string; store: string; dir: string; own: string; /** Why nothing can be changed here now. */ closed: string | null }
 const SOURCE = { local: "on this machine", private: "on your own network", remote: "elsewhere" };
 const did = (out: ApplyResult | ApplyRefusal): string[] => { if ("refused" in out) throw new Fault(422, `${out.applied?.length ? "Only a part of it could be recorded" : "Nothing was changed"}. ${whyNotAll(out.refused)}`); return out.applied.map((a) => a.file); };
@@ -84,7 +87,7 @@ export class PolicyService {
       keys: [...c.providers].flatMap(([name, p]) => { const k = this.key(p.credentials) ?? (p.type === "openrouter" ? this.key("OPENROUTER_API_KEY") : p.type === "anthropic" ? this.key("ANTHROPIC_API_KEY") : null); return k ? [{ provider: name, ...k }] : []; }),
       roles: this.roles(c, at.own), tiers: tiers.map((t) => { const m = [...c.models.values()].find((x) => x.tier === t)!; return { tier: t, model: String(m.id), place: SOURCE[modelLocalityOf(c, m) ?? "remote"] }; }),
       models: [...c.models.keys()].map((m) => { const e = checked.get(m), can = (e?.data as { capabilities?: Record<string, unknown> } | undefined)?.capabilities; return { ...modelSaid(c, m), tier: String(c.models.get(m)!.tier ?? ""), used: this.roles(c, at.own).filter((r) => r.model === m).map((r) => r.name), checked: e && can ? { at: Date.parse(e.time), says: canDo(can) } : null }; }),
-      concepts: this.concepts(c, at.own),
+      concepts: this.concepts(c, at.own), traces: tracesOf(this.d.hostDir, at.own, this.d.me()),
       blocked: atHealth(this.d.hostDir, (s) => s.listSignals().filter((x) => x.conditionKey === EGRESS_BLOCKED_CONDITION_KEY).map((x) => { const e = x.evidence as { role?: unknown; reason?: unknown } | null; return { role: named(String(e?.role ?? "a role")), why: blockedWhy(String(e?.reason ?? "")), times: x.recurrenceCount + 1, last: x.updatedAt }; })),
       changes: await changesOf(at.store, this.d.hostDir), seqs: (await configChangeLog(at.store)).slice(0, 50).map((e) => { const x = e.data as { file?: string; role?: string; fromVersion?: number | null; toVersion?: number }, file = x.file ?? `agents/${x.role}.md`; return { seq: e.seq, file, words: fileInWords(file), at: Date.parse(e.time), by: e.actor.replace(/^human@/, ""), version: x.toVersion ?? null }; }),
     };
@@ -171,11 +174,16 @@ export class PolicyService {
       const client = await connect(channelSocketPath(at.store)).catch(() => null); try { const x = await settleSetup({ ...w, ...(client ? { client: client as NonNullable<SetupWishes["client"]> } : {}), ...(this.d.env ? { env: this.d.env } : {}) }, plan); this.d.changed?.(); return { done: "concepts", model: x.model, noKey: x.noKey ? x.source!.credentialEnv : null }; } catch (e) { throw e instanceof Fault ? e : new Fault(422, `Not done: ${(e as Error).message}`); } finally { client?.close(); }
     });
   }
+  /** r36: traces. They are not of the settings that a team can share, so no file of the settings changes. */
+  private async traces(a: Fields, act: "traces" | "traces-again" | "tools-kept"): Promise<object> {
+    only(a, act === "traces" ? ["factory", "address", "off"] : act === "tools-kept" ? ["factory", "days"] : ["factory"]); const at = this.open(a), o: TracesAt = { own: at.own, store: at.store, hostDir: this.d.hostDir, name: at.name, me: this.d.me() }, address = text(a, "address", 200, false); if (a.off !== undefined && a.off !== true) throw new Fault(400, "off is yes, or is not there");
+    const r = act === "traces" ? await send(o, { ...(address === undefined ? {} : { address }), ...(a.off === true ? { off: true } : {}), confirmed: a.confirmed }) : act === "tools-kept" ? await keep(o, { days: a.days, confirmed: a.confirmed }) : await again(o, this.d.exporter); if ("done" in r) this.d.changed?.(); return r;
+  }
   async act(a: Fields): Promise<object> {
-    switch (a.act) { case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
+    switch (a.act) { case "traces": case "traces-again": case "tools-kept": return this.traces(a, a.act); case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
   }
   routes(): Route[] {
-    return [look("/policy", (q) => this.page(query(q, "factory"))), look("/policy/disk", (q) => this.waiting(query(q, "factory"))), look("/policy/change", (q) => this.change(query(q, "factory"), Number(query(q, "seq")))), look("/policy/role", (q) => this.role(query(q, "factory"), query(q, "role"))), act("/policy/act", (a) => this.act(a))];
+    return [look("/policy", (q) => this.page(query(q, "factory"))), look("/policy/disk", (q) => this.waiting(query(q, "factory"))), look("/policy/change", (q) => this.change(query(q, "factory"), Number(query(q, "seq")))), look("/policy/flows", (q) => { const at = this.at(query(q, "factory")); return flowsOf(at.dir, inFolder(at.dir, this.d.configDir, this.d.factories())); }), look("/policy/role", (q) => this.role(query(q, "factory"), query(q, "role"))), act("/policy/act", (a) => this.act(a))];
   }
 }
 const TOOLS: Record<string, string> = { "read-file": "read files", "write-file": "write files", "run-command": "run commands in its own folder", "change-file": "change files", "list-sources": "see which sources there are", "read-source": "read a source: a page, a note or a file of the code", "search-sources": "search in the sources", "read-web": "read pages of the web, when research allows it", "submit-verdict": "say what it thinks of the work" };

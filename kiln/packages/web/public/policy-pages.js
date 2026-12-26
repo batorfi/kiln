@@ -12,7 +12,7 @@
   var changed = function (rows) { return rows.length ? h("div", { cls: "scroll" }, kit.sourceLines(rows)) : h("p", {}, "Nothing is different in it."); };
 
   function tabs(d, on) {
-    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], ["/policy/agents", "Other agents", false], ["/policy/zed", "Zed", false], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
+    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], [(on === "roles" ? "/policy" : "") + at(d.factory, "flows"), "Flows", on === "flows"], ["/policy/agents", "Other agents", false], ["/policy/zed", "Zed", false], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
     return h("nav", { "aria-label": "Models and policy" }, h("ul", { cls: "tabs" }, t.map(function (x) { return h("li", {}, h("a", { href: (on === "roles" && x[0].charAt(0) === "#" ? "/policy" : "") + x[0], "aria-current": x[2] ? "page" : null }, x[1])); })));
   }
   /** On the pages that are about one factory out of several: which one. */
@@ -61,7 +61,21 @@
   function factory(d) {
     var change = h("div", {});
     var open = d.closed ? null : button("Change", "secondary", function () { change.replaceChildren(form(d)); change.firstChild.focus(); change.firstChild.scrollIntoView({ block: "nearest" }); });
-    return h("div", { cls: "wide" }, h("div", { cls: "stack" }, card(d.name, [facts(d), h("div", { cls: "row" }, open)]), change, concepts(d)), h("div", { cls: "stack" }, onDisk(d), blocked(d), card("What cannot be changed", h("p", {}, "A judge always uses the strongest model. No setting of a factory can change that."))));
+    return h("div", { cls: "wide" }, h("div", { cls: "stack" }, card(d.name, [facts(d), h("div", { cls: "row" }, open)]), change, traces(d), concepts(d)), h("div", { cls: "stack" }, onDisk(d), blocked(d), card("What cannot be changed", h("p", {}, "A judge always uses the strongest model. No setting of a factory can change that."))));
+  }
+
+  /** r36 (designs 6 and 4): whether traces go to a program on this machine, and how long the tools of a step are kept. */
+  function traces(d) {
+    var t = d.traces, s = t.sending, out = h("div", {}), kept = h("div", {}), act = function (more) { return post(Object.assign({ act: "traces", factory: d.factory }, more)); }, who = t.by === null ? "" : " by " + t.by, days = h("input", { type: "number", min: "1", max: "3650", step: "1", inputmode: "numeric", value: String(t.keepDays) }), to = h("input", { type: "text", autocomplete: "off", spellcheck: "false", value: t.address });
+    var off = d.closed ? null : button("Turn off", "secondary", function (e) { kit.run(e.currentTarget, function () { return act({ off: true })({}); }, done("Off. Nothing is sent any more.")); }), now = d.closed ? null : button("Try again now", "secondary", function (e) { kit.run(e.currentTarget, function () { return post({ act: "traces-again", factory: d.factory })({}); }, function (r) { return done(r.traces.sending && r.traces.sending.failing ? "It still does not arrive." : "It answers, and has what was missing.")(); }); });
+    var state = function () { return !t.on ? [h("p", {}, pill("neutral", "–", "Off")), h("p", {}, "If you have a program on this machine that collects traces, KILN can send it those of this factory. You see everything here without it."), d.closed ? null : [field("Where it listens", to, "Only on this machine."), h("div", { cls: "row row--gap" }, button("Turn on…", "secondary", function (e) { kit.twice(e.currentTarget, out, "Yes, send traces", act({ address: to.value }), done("On. Each part is sent when its gate is over.")); })), out]]
+      : [h("p", {}, pill("ok", "✓", "On"), " since " + clock(t.at) + ", turned on" + who), s.failing ? kit.notice("wait", first(s.failing.why) + " at " + t.address + ", since " + clock(s.failing.since) + ".", h("p", {}, "Your features go on. When it answers again, KILN sends what is missing.")) : h("p", {}, "To " + t.address + ". " + (s.last === null ? "Nothing was sent yet: a part goes when its gate is over." : "Last arrived " + clock(s.last) + ".")),
+        s.refused ? note((s.refused === 1 ? "One part was" : s.refused + " parts were") + " refused by that program: " + s.why + ". They are not sent again.") : null, h("div", { cls: "row row--gap" }, s.failing ? now : null, off)]; };
+    var one = h("div", {}, card("Traces to another program", state(), { id: "traces" }));
+    // whether they arrive changes while nobody presses anything
+    var look = function () { setTimeout(function () { if (!one.isConnected) return; if (document.hidden) return look(); kiln.get("/policy", { factory: d.factory }).then(function (n) { if (n.traces && n.traces.on && JSON.stringify(n.traces.sending) !== JSON.stringify(s)) { t = n.traces; s = t.sending; kit.renew(one, [card("Traces to another program", state(), { id: "traces" })]); } }).catch(function () { /* the frame says when KILN is away */ }).then(look); }, 5000); }; if (t.on) look();
+    return [one, card("How long tools are kept", [h("p", {}, "When each step used which tool, and for how long: " + t.keepDays + (t.keepDays === 1 ? " day." : " days.") + " Gates, steps and requests stay for good."),
+      d.closed ? null : [field("Keep them for, in days", days, "From 1 to 3650."), h("div", { cls: "row row--gap" }, button("Change it", "secondary", function (e) { kit.twice(e.currentTarget, kept, "Yes, keep them for less", post({ act: "tools-kept", factory: d.factory, days: Number(days.value) }), done("Changed.")); })), kept]])];
   }
 
   // ── models and changes ──
@@ -73,6 +87,22 @@
   function models(d) {
     var host = h("div", { cls: "halves" }), draw = function () { kit.renew(host, d.models.map(function (m) { return card(m.model, [kit.facts([["Runs", m.place], ["Costs", m.price], ["Kind", m.tier], ["Used by", m.used.length ? m.used.join(", ") : "no role of this factory"]]), trying(d, m, draw)]); })); }; draw();
     return [which(d, "models"), host, h("p", { cls: "side-note" }, "Which models there are stands in ", file(d, "models.yaml"), ". You edit it yourself.")];
+  }
+  /** r36 (design 5): every flow with its gates, in words. It only shows them. */
+  function flows(d, all) {
+    var chosen = null, host = h("div", { cls: "stack" }), side = h("div", {}), times = function (n) { return n === 1 ? "1 time" : n + " times"; };
+    var used = function (f) { return f.used.length ? "used by " + f.used.map(function (u) { return u.name; }).join(", ") : "no feature began with it yet"; };
+    var stop = function (f, g) { var k = f.name + " " + g.key; return h("li", {}, h("button", { cls: "stop" + (g.look === "added" ? " stop--added" : g.look === "sometimes" ? " stop--maybe" : ""), type: "button", "aria-pressed": chosen === k ? "true" : "false", "data-key": "gate:" + k, on: { click: function () { chosen = chosen === k ? null : k; draw(); } } }, g.name, g.small ? h("small", {}, g.small) : null)); };
+    var draw = function () {
+      kit.renew(host, all.flows.map(function (f) {
+        var t = f.trouble; return h("section", { cls: "card", "aria-label": f.name }, h("div", { cls: "row row--between flow__head" }, h("h2", { cls: "flow__name" }, f.name), h("span", { cls: "side-note" }, t ? [pill("danger", "!", t.unread ? "Cannot be used" : "Not right"), " "] : f.held ? [pill("wait", "●", "Cannot be used now"), " "] : null, (f.file || "KILN’s own") + " · " + used(f))),
+          t ? kit.notice("danger", t.why + ".", h("p", {}, t.unread ? "No feature can begin with a flow of these files until this is put right." : "Put it right before a feature begins with it. KILN’s check refuses it: ", t.unread ? null : h("code", {}, "kiln check flow"))) : f.held ? note("Another file here is broken. Until that is put right, KILN reads none of these files.") : null,
+          f.gates.length ? h("ol", { cls: "flow", "aria-label": "Gates of " + f.name + ", in order" }, f.gates.map(function (g) { return stop(f, g); })) : null, f.noSkip ? note("Nothing can be skipped in this flow.") : null);
+      }).concat(all.gates.map(function (g) { return kit.notice("danger", g.file + " cannot be read.", h("p", {}, first(g.why) + ".")); }), all.gone.map(function (g) { return note((g.features === 1 ? "One feature" : g.features + " features") + " began with “" + g.name + "”, whose file is not there any more. A feature keeps the flow it began with."); }), all.left.length ? note("Not counted, because the record cannot be read: " + all.left.join(", ") + ".") : null));
+      var g = null; all.flows.forEach(function (f) { f.gates.forEach(function (x) { if (f.name + " " + x.key === chosen) g = x; }); });
+      side.replaceChildren(g ? card(g.name, [g.question ? h("p", {}, g.question) : null, kit.facts([g.after ? ["Stands after", g.after] : null, ["Applies when", g.when], ["Judge", g.judge || "none: a person looks alone"], ["A person may", g.may.join(", ")], g.cases ? ["So far", g.cases.all ? (g.cases.all === 1 ? "1 case" : g.cases.all + " cases") + ": applied " + times(g.cases.applied) : "no case yet"] : null].filter(Boolean))]) : card("One gate", h("p", {}, "Choose a gate to see its question, and when it applies."))); side.setAttribute("aria-live", "polite");
+    }; draw();
+    return [which(d, "flows"), h("div", { cls: "wide" }, host, h("div", { cls: "stack" }, side, card("What the frames mean", h("ul", { cls: "flow flow--key" }, h("li", {}, h("span", { cls: "stop" }, "always there")), h("li", {}, h("span", { cls: "stop stop--maybe" }, "only sometimes, and says when")), h("li", {}, h("span", { cls: "stop stop--added" }, "added by your team")))), card("To change a flow", h("p", {}, "Flows are files in ", file(d, "flows"), ". This page only shows them."))))];
   }
   function changes(d) {
     var rows = d.seqs.map(function (c) {
@@ -98,12 +128,12 @@
   function show(keep) {
     var a = asked(), mine = ++asking;
     return kiln.get("/policy", a.id ? { factory: a.id } : {}).then(function (d) {
-      if (page === "roles" && d.roles && a.more) return kiln.get("/policy/role", { factory: d.factory, role: a.more }).then(function (r) { return [d, r]; }); return [d];
+      if (page === "roles" && d.roles && a.more) return kiln.get("/policy/role", { factory: d.factory, role: a.more }).then(function (r) { return [d, r]; }); if (page !== "roles" && a.more === "flows" && !d.trouble && d.factory) return kiln.get("/policy/flows", { factory: d.factory }).then(function (r) { return [d, r]; }); return [d];
     }).then(function (x) {
-      if (mine !== asking) return; var d = data = x[0], on = page === "roles" ? "roles" : a.more === "models" || a.more === "changes" ? a.more : "";
-      var top = page === "roles" ? header([h("a", { href: "/policy" }, "Models & policy")], "Roles and their models", "Who does what in a factory. Roles are files that you edit.", [feed()]) : header(["Workshop"], "What may leave this machine, and what it may cost", "For each factory. Enforced, not advised.", [feed()]);
+      if (mine !== asking) return; var d = data = x[0], on = page === "roles" ? "roles" : a.more === "models" || a.more === "flows" || a.more === "changes" ? a.more : "";
+      var top = page === "roles" ? header([h("a", { href: "/policy" }, "Models & policy")], "Roles and their models", "Who does what in a factory. Roles are files that you edit.", [feed()]) : on === "flows" ? header([h("a", { href: "/policy" }, "Models & policy")], "Flows", "Which gates a feature passes. A feature keeps the flow it began with.", [feed()]) : header(["Workshop"], "What may leave this machine, and what it may cost", "For each factory. Enforced, not advised.", [feed()]);
       if (!d.factories.length) return kit.place([top, card("No factory yet", [h("p", {}, "These settings belong to a factory. As soon as there is one, they stand here."), h("p", {}, h("a", { href: "/" }, "Factories"), " · ", h("a", { href: "/policy/agents" }, "Other agents"))])], keep);
-      var body = d.trouble ? [kit.notice("danger", d.trouble + ".", null), d.disk ? onDisk(d) : null] : on === "roles" ? roles(d, x[1]) : on === "models" ? models(d) : on === "changes" ? changes(d) : factory(d);
+      var body = d.trouble ? [kit.notice("danger", d.trouble + ".", null), d.disk ? onDisk(d) : null] : on === "roles" ? roles(d, x[1]) : on === "models" ? models(d) : on === "flows" ? flows(d, x[1]) : on === "changes" ? changes(d) : factory(d);
       kit.place([top, tabs(d, on), d.closed && !d.trouble ? kit.standing("quiet", "It can only be read now.", d.closed + ".") : null, body], keep);
     }).catch(function (e) { if (mine !== asking) return; if (keep && data) return kit.say("Not read again: " + e.message); kit.place([header(["Workshop"], "Models & policy", null, [feed()]), card("Models & policy", [h("p", {}, first(e.message) + "."), h("p", {}, h("a", { href: "/policy" }, "Models & policy"), " · ", h("a", { href: "/" }, "Factories"))])]); });
   }
