@@ -1,0 +1,96 @@
+// r63 T023 to T025 (FR-020 to FR-023, US3): a judge's objections have numbers, the author answers them once, the judge looks again, and a person who approves over one says why.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Factory } from "#durable/factory.ts";
+import { withReader } from "#durable/record/tools.ts";
+import type { DocName } from "#durable/store.ts";
+import type { Move } from "#durable/types.ts";
+import { acceptsFault, answersIn, look, notAccepted, type Objection, type ObjectionsDocData } from "#durable/walk/objections.ts";
+import { GOOD, openPlayed, turnsIn, type Writes } from "./support-child/feature-owner.ts";
+import { approveRoadmap, openRoadmap, withRows } from "./support-child/roadmap.ts";
+
+const ME = "human@anna", C = "gate:retry:1-concept:1", A1 = "gate:retry:2-architecture:1", A2 = "gate:retry:2-architecture:2", at = { gate: "2-architecture" as const, round: 1, by: "architecture-critic" }, f = (text: string) => ({ text, basis: ["design" as const] });
+const DESIGN = (n: number): string => `# Design\n\n## Parts\n\nOne, version ${n}.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n`;
+export const writes: Writes = (role, n) => (role === "researcher" ? { "known.md": GOOD["known.md"]! } : role === "concept-writer" ? { "concept.md": GOOD["concept.md"]! } : role === "architecture-designer" ? { "design.md": DESIGN(n) } : {});
+type Turn = (role: string, n: number) => object;
+const two: Turn = (role, n) => (role === "architecture-critic" ? (n === 1 ? { verdict: "objection", note: "Two things.", findings: [f("The tries are lost."), f("The page asks too often.")] } : { verdict: "objection", note: "One is left.", earlier: [{ n: 1, state: "settled" }, { n: 2, state: "stays", why: "It is still often." }] }) : role === "architecture-designer" && n === 2 ? { results: ["Done.\n**O1: changed** — they are saved now\n- O2: I disagree, because at most 12 people wait."] } : {});
+interface X { f: Factory; dir: string; doc<T>(name: DocName, key: string): Promise<T | undefined>; list(): Promise<Objection[]>; move(gate: string, m: Partial<Move>, key?: string): Promise<any>; briefs(role: string): string[]; events(type: string): Promise<any[]> }
+async function atArchitecture(run: (x: X) => Promise<void>, turn: Turn, more: Writes = writes): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k63o-")), f = await openPlayed(dir, { writes: more, turn });
+  const doc = <T,>(name: DocName, key: string): Promise<T | undefined> => withReader(join(dir, "s"), (r) => r.snapshot(name, key)) as never;
+  const x: X = { f, dir, doc, list: async () => (await doc<ObjectionsDocData>("kiln.objections", "retry"))?.list ?? [], briefs: (role) => turnsIn(dir).filter((t) => t.role === role).map((t) => t.brief), events: async (type) => (await f.inspect()).outbox.filter((e) => e.type === type).map((e) => { const { feature: _, ...d } = e.data as any; return d; }),
+    move: async (gate, m, key = `m-${Math.random()}`) => { const b = (await f.brief(gate))!; return f.gates.submit(gate, key, { kind: "approve", decidedBy: ME, briefRef: b.briefRef, stateVersion: b.stateVersion, ...m } as Move); } };
+  try { await f.ready; await withRows(f, [{ id: "retry", short: "Retry a payment" }]); await openRoadmap(f); await approveRoadmap(f, "retry"); await f.walks.next("retry"); assert.equal((await x.move(C, {})).status, "committed"); assert.equal((await f.walks.next("retry", C)).openGate?.gateId, A1); await run(x); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+}
+
+test("a look numbers what it finds, settles what is named or approved, and keeps what it says nothing about", () => {
+  const one = look([], at, { verdict: "objection", findings: [f("A"), f("B"), f(" a ")] }); assert.deepEqual([one.list.map((o) => [o.n, o.text, o.state]), one.raised], [[[1, "A", "open"], [2, "B", "open"]], 2], "the same thing twice is one objection");
+  const two = look(one.list, { ...at, round: 2 }, { verdict: "objection", findings: [f("C")], earlier: [{ n: 1, state: "settled", why: "good" }] }); assert.deepEqual(two.list.map((o) => [o.n, o.state, o.looked?.state]), [[1, "settled", "settled"], [2, "open", "stays"], [3, "open", undefined]]);
+  assert.deepEqual(look(two.list, at, { verdict: "approve" }).list.map((o) => o.state), ["settled", "settled", "settled"]); assert.deepEqual(look(two.list, at, { verdict: "approve", earlier: [{ n: 3, state: "stays" }] }).list.map((o) => o.state), ["settled", "settled", "open"]);
+  assert.equal(look(one.list, at, { verdict: "objection", findings: [f("A")], earlier: [{ n: 1, state: "settled" }, { n: 2, state: "settled" }] }).list.filter((o) => o.state === "open").length, 1, "what is raised again is not settled");
+  assert.deepEqual(look(one.list, at, { verdict: "objection", note: "O1: settled — fine\nO2: stays — no" }).list.map((o) => [o.state, o.looked?.says]), [["settled", "fine"], ["open", "no"]]); assert.equal(look([], at, { verdict: "objection", note: "Too big." }).list[0]!.text, "Too big."); assert.equal(look([], at, { verdict: "approve", findings: [f("A")] }).list.length, 0);
+});
+test("without a verdict there is an entry that says so, once, and the next verdict ends it", () => {
+  const none = look([], at, {}); assert.deepEqual(none.list.map((o) => [o.none, o.text]), [[true, "The architecture critic gave no judgment."]]); assert.equal(look(none.list, { ...at, round: 2 }, {}).list.length, 1); assert.equal(look(none.list, at, { verdict: "approve" }).list[0]!.state, "settled");
+});
+test("an answer needs its form, a reason where it disagrees, and is marked where nothing was changed", () => {
+  const { list } = look([], at, { verdict: "objection", findings: [f("A"), f("B"), f("C")] }), r = answersIn("O1: changed — it is saved\nO2: I disagree\nO3: disagree — too rare\nO9: changed", list, { gate: at.gate, round: 1, changed: false });
+  assert.deepEqual([r.changed, r.disagrees, r.silent], [1, 1, 1]); assert.deepEqual(r.list.map((o) => o.answer), [{ state: "changed", says: "it is saved", round: 1, same: true }, undefined, { state: "disagrees", says: "too rare", round: 1 }]);
+});
+test("a list of reasons has to be readable, and fits exactly what is open", () => {
+  for (const [v, say] of [["x", /is a list/], [[{ n: 0, reason: "x" }], /number/], [[{ n: 1, reason: " " }], /say why/], [[{ n: 1, reason: "x".repeat(2001) }], /at most 2000/], [[{ n: 1, reason: "a" }, { n: 1, reason: "b" }], /twice/], [[{ n: 1, reason: "a", by: "x" }], /number/]] as const) assert.match(acceptsFault(v)!, say);
+  const { list } = look([], at, { verdict: "objection", findings: [f("A"), f("B")] }); assert.match(notAccepted(list, at.gate, [{ n: 1, reason: "x" }])!, /^objections-open: one objection is open \(O2\)/); assert.match(notAccepted(list, at.gate, [1, 2, 7].map((n) => ({ n, reason: "x" })))!, /O7 is not open/); assert.equal(notAccepted(list, "3-spec", undefined), null);
+});
+
+test("the author answers each objection once, the judge looks once more, and then the gate opens with what stays", () => atArchitecture(async (x) => {
+  assert.deepEqual(turnsIn(x.dir).slice(-4).map((t) => t.role), ["architecture-designer", "architecture-critic", "architecture-designer", "architecture-critic"]);
+  assert.deepEqual((await x.list()).map((o) => [o.n, o.state, o.answer?.state, o.looked?.state]), [[1, "settled", "changed", "settled"], [2, "open", "disagrees", "stays"]]);
+  const [, answers] = x.briefs("architecture-designer"), [first, again] = x.briefs("architecture-critic"); assert.match(answers!, /Your part: answer the judge/); assert.match(answers!, /To answer: O1, O2\.[\s\S]*O1\. The tries are lost\./); assert.doesNotMatch(first!, /earlier objections/); assert.match(again!, /Your earlier objections[\s\S]*O1\. The tries are lost\.\nThe author: changed — they are saved now[\s\S]*O2\.[\s\S]*I disagree — at most 12 people wait/);
+  assert.deepEqual(await x.events("judge.answered"), [{ gate: "2-architecture", round: 1, role: "architecture-critic", verdict: "objection", raised: 2, settled: 0, stays: 0, again: true }, { gate: "2-architecture", round: 1, role: "architecture-critic", verdict: "objection", raised: 0, settled: 1, stays: 1, again: false }]);
+  assert.deepEqual(await x.events("objections.answered"), [{ gate: "2-architecture", asked: 2, changed: 1, disagrees: 1, silent: 0 }]); assert.doesNotMatch(JSON.stringify((await x.f.inspect()).outbox), /tries are lost|12 people/, "no text of an objection is in the log");
+  const e = (await x.f.brief(A1))!.evidence as any; assert.equal(e.objections.here.length, 2); assert.equal(e.objections.over.length, 0);
+}, two));
+test("a judge that has no objection looks once, and the author is not asked again", () => atArchitecture(async (x) => { assert.equal(x.briefs("architecture-critic").length, 1); assert.equal(x.briefs("architecture-designer").length, 1); assert.deepEqual(await x.list(), []); assert.equal((await x.move(A1, {})).status, "committed"); }, () => ({})));
+test("approving over an open objection needs a reason for each, and every later step and gate is told of it", () => atArchitecture(async (x) => {
+  const no = async (m: Partial<Move>, say: RegExp): Promise<void> => { const r = await x.move(A1, m); assert.equal(r.status, "refused"); assert.match(r.detail, say); };
+  await no({}, /^objections-open: one objection is open \(O2\)/); await no({ accepts: [{ n: 1, reason: "x" }, { n: 2, reason: "x" }] }, /O1 is not open/); await no({ accepts: [{ n: 2, reason: "" }] }, /say why/); await no({ kind: "revise", note: "x", accepts: [{ n: 2, reason: "x" }] }, /belongs to an approval/);
+  const b = (await x.f.brief(A1))!, m: Move = { kind: "approve", decidedBy: ME, briefRef: b.briefRef, stateVersion: b.stateVersion, accepts: [{ n: 2, reason: "At most 12 wait at once." }] }; assert.equal((await x.f.gates.submit(A1, "k", m)).status, "committed"); assert.equal((await x.f.gates.submit(A1, "k", m)).status, "repeat"); assert.equal((await x.f.gates.submit(A1, "k", { ...m, accepts: [{ n: 2, reason: "Other." }] })).status, "refused");
+  const o = (await x.list())[1]!; assert.deepEqual([o.state, o.accepted!.by, o.accepted!.reason, o.accepted!.gateId], ["accepted", ME, "At most 12 wait at once.", A1]); assert.deepEqual(await x.events("objection.accepted"), [{ gate: "2-architecture", round: 1, objections: [2] }]);
+  for (let n = 0; n < 200 && x.briefs("spec-writer").length === 0; n++) await new Promise((r) => setTimeout(r, 25)); assert.match(x.briefs("spec-writer")[0]!, /Decided by the person[\s\S]*O2\. The page asks too often\.\nThe person: At most 12 wait at once\./);
+}, two));
+test("after a person sends it back, the author has the open objections with numbers, and the judge gets the answers in its first look", () => atArchitecture(async (x) => {
+  assert.equal((await x.move(A1, { kind: "revise", note: "Make it simpler." })).status, "committed"); assert.equal((await x.f.walks.next("retry", A1)).openGate?.gateId, A2);
+  const d = x.briefs("architecture-designer"), c = x.briefs("architecture-critic"); assert.match(d[2]!, /Make it simpler[\s\S]*To answer: O2\.[\s\S]*You said: I disagree[\s\S]*The judge: it stays — It is still often\./); assert.match(c[2]!, /O2\.[\s\S]*changed — every 30 seconds/); assert.equal(c.length, 3); assert.equal(d.length, 3, "what was answered in this round is not asked a second time"); assert.ok((await x.list()).every((o) => o.state === "settled"));
+}, (role, n) => (role === "architecture-critic" && n === 3 ? { verdict: "approve" } : role === "architecture-designer" && n === 3 ? { results: ["O2: changed — every 30 seconds"] } : two(role, n))));
+test("a judge without a verdict is no approval: the gate says so, asks for a reason, and the author has nothing to answer", () => atArchitecture(async (x) => {
+  assert.equal(x.briefs("architecture-critic").length, 1); assert.deepEqual((await x.list()).map((o) => [o.none, o.state]), [[true, "open"]]); assert.equal(((await x.f.brief(A1))!.evidence as any).judgeVerdict, null); assert.match((await x.move(A1, {})).detail, /objections-open/); assert.equal((await x.move(A1, { accepts: [{ n: 1, reason: "I read it myself." }] })).status, "committed");
+}, (role) => (role === "architecture-critic" ? { verdict: undefined } : {})));
+
+async function toVerification(run: (f: Factory, dir: string) => Promise<void>, turn: Turn, rounds?: number): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k63v-")), f = await openPlayed(dir, { turn });
+  try {
+    await f.ready; await withRows(f, [{ id: "retry", short: "Retry a payment" }]); await openRoadmap(f); await approveRoadmap(f, "retry", rounds === undefined ? {} : { fixRounds: rounds }); let g = (await f.walks.next("retry")).openGate!;
+    while (g.gateKey !== "7-verification") { const b = (await f.brief(g.gateId))!; assert.equal((await f.gates.submit(g.gateId, `a-${g.gateId}`, { kind: "approve", decidedBy: ME, briefRef: b.briefRef, stateVersion: b.stateVersion })).status, "committed"); g = (await f.walks.next("retry", g.gateId)).openGate!; }
+    await run(f, dir);
+  } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+}
+const verifier = (dir: string): number => turnsIn(dir).filter((t) => t.role === "verifier").length, repairs = async (f: Factory): Promise<number> => (await f.inspect()).outbox.filter((e) => e.type === "walk.fix-round").length;
+const failsUntil = (last: number): Turn => (role, n) => (role === "verifier" ? (n <= last ? { verdict: "objection", findings: [f(`FR-1 is not proven, look ${n}`)] } : { verdict: "approve" }) : {});
+const objects = async (dir: string): Promise<Objection[]> => (await withReader(join(dir, "s"), (r) => r.snapshot("kiln.objections", "retry")) as ObjectionsDocData).list!;
+test("Verification repairs what the verifier really found, and stops when it is content", () => toVerification(async (f, dir) => {
+  assert.equal(verifier(dir), 2); assert.equal(await repairs(f), 1); const w = turnsIn(dir).filter((t) => t.role === "worker"); assert.match(w.at(-1)!.brief, /What the judge found[\s\S]*FR-1 is not proven, look 1/); assert.ok((await objects(dir)).every((o) => o.state === "settled"));
+}, failsUntil(1)));
+test("it repairs at most as often as the person allowed, and what is not proven then needs a reason", () => toVerification(async (f, dir) => {
+  assert.equal(await repairs(f), 1); assert.equal(verifier(dir), 2); const g = "gate:retry:7-verification:1", b = (await f.brief(g))!, r = await f.gates.submit(g, "k", { kind: "approve", decidedBy: ME, briefRef: b.briefRef, stateVersion: b.stateVersion }); assert.match((r as any).detail, /objections-open: 2 objections are open/);
+}, failsUntil(9), 1));
+test("a verifier without a verdict opens the gate and uses up no repair", () => toVerification(async (f, dir) => { assert.equal(await repairs(f), 0); assert.equal(verifier(dir), 1); assert.deepEqual((await objects(dir)).map((o) => [o.gate, o.none, o.state]), [["7-verification", true, "open"]]); }, (role) => (role === "verifier" ? { verdict: undefined } : {})));
+test("a crash after the judge spoke loses nothing and counts nothing twice", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k63k-")); try {
+    const r = spawnSync(process.execPath, [join(import.meta.dirname, "support-child/feature-owner.ts"), dir, "feature.judge-read", "open", "approves", "objects"], { encoding: "utf8", timeout: 60_000 }); assert.equal(r.signal, "SIGKILL", r.stderr.slice(-800)); assert.equal(turnsIn(dir).filter((t) => t.role === "architecture-critic").length, 1);
+    const f2 = await openPlayed(dir, { writes, turn: two }); try { await f2.ready; assert.equal((await f2.walks.next("retry", C)).openGate?.gateId, A1); assert.equal(turnsIn(dir).filter((t) => t.role === "architecture-critic").length, 2); assert.deepEqual((await objects(dir)).map((o) => [o.n, o.state]), [[1, "settled"], [2, "open"]]); } finally { await f2.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

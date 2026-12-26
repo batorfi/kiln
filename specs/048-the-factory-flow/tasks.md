@@ -45,9 +45,9 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 5: Judges (part C, US3, US5)
 
-- [ ] T023 Tests, then author, judge, answer, second look; numbered objections: `contracts/src/flow/engine.ts`, `durable/src/walk/walk.ts` (R14, FR-020).
-- [ ] T024 Tests, then a reason for each objection that is approved over, shown at every later gate (FR-021).
-- [ ] T025 Tests, then repairs at Verification follow the real verdict; no verdict is no approval (R15, FR-022, FR-023).
+- [x] T023 Tests, then author, judge, answer, second look; numbered objections: `contracts/src/flow/engine.ts`, `durable/src/walk/walk.ts` (R14, FR-020).
+- [x] T024 Tests, then a reason for each objection that is approved over, shown at every later gate (FR-021).
+- [x] T025 Tests, then repairs at Verification follow the real verdict; no verdict is no approval (R15, FR-022, FR-023).
 - [ ] T026 Tests, then what a judge has not seen, and *look again* (FR-024).
 - [ ] T027 The pages as designs g03, g04 with drawings that run no script (R19), and `g-moves`.
 - [ ] T028 Security review, suite, notes of part C.

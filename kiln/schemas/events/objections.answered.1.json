@@ -1,0 +1,36 @@
+{
+ "$id": "kiln:event:objections.answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "asked": {
+   "type": "integer"
+  },
+  "changed": {
+   "type": "integer"
+  },
+  "disagrees": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "silent": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "asked",
+  "changed",
+  "disagrees",
+  "silent"
+ ],
+ "title": "objections.answered (version 1)",
+ "type": "object"
+}

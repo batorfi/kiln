@@ -31,6 +31,7 @@ import { reopen } from "../tasks/roadmap.ts";
 import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { ownChanged, ownWordsKey, repliesIn, toldOf, type GateAnswersDocData, type OwnWordsDocData } from "../gate/answers.ts";
 import { tell, type Told } from "./told.ts";
+import { answererAt, answersIn, forAll, forAuthor, forJudge, look, openAt, toAnswer, type ObjectionsDocData } from "./objections.ts";
 import { gateDocumentKey, keepFiles, lookAt, MORE_TRIES, saidTo, type GateDocumentDocData } from "./document-check.ts";
 import { applyFeatureReject, applyMove, ownStep, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
 import type { Tx } from "../store.ts";
@@ -283,9 +284,10 @@ async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: Walk
   const approved = gates.flatMap((g) => (stepsAt(flow, g.key) ?? []).flatMap((x) => x.documents.map((d) => ({ path: `${folder}/${d}`, gate: g.name, round: w.approved[g.key]!.round }))));
   const here = (stepsAt(flow, w.cursor) ?? []).flatMap((x) => x.documents.map((d) => `${folder}/${d}`)), g = flow.gates.find((x) => x.key === w.cursor)!;
   const row = (await s.store.snapshot<RoadmapRowDocData>("kiln.roadmap-row", feature)) ?? {}, words = [walk.work!.title, ...(row.short && row.short !== walk.work!.title ? [row.short] : []), ...(w.instruction?.note ? [w.instruction.note] : [])].join("\n\n");
-  const answers = w.instruction && step && step.place !== "judge" ? await sentTo(s, w, flow, name) : null, sent = answers ? toldOf(answers) : undefined;
+  const answers = w.instruction && step && step.place !== "judge" ? await sentTo(s, w, flow, name) : null, answering = name.startsWith("answer."), told_ = answers ? toldOf(answers) : undefined, sent = told_ && answering ? { ...told_, comments: "", answers: "", numbers: [] } : told_;
+  const list = (await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.list, open = openAt(list, w.cursor).filter((o) => !o.none), objections = step?.place === "judge" ? forJudge(open) : step && answererAt(flow, w.cursor) !== null ? forAuthor(answering ? toAnswer(list, w.cursor, (w.rounds[w.cursor] ?? 0) + 1) : open) : undefined, over = forAll(list);
   const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
-  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(w.instruction ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && w.rounds[w.cursor] && step?.place !== "judge" && (step === null || w.lastVerdict.gate === w.cursor) ? { judged: w.lastVerdict } : {}) });
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(w.lastVerdict && !objections && !answering && step?.place !== "judge" && (w.lastVerdict.gate === w.cursor || (step === null && w.rounds[w.cursor])) ? { judged: w.lastVerdict } : {}) });
   return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
 }
 
@@ -304,7 +306,7 @@ async function notMade(s: Services, task: Task<WalkCheckpoint>, gate: string, re
 // ── work: the scripted units of the cursor gate's next round, one at a time ──────────────────────────────────────────────────────────────────
 export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, run: Run): Promise<void> {
   const { todo, unitId } = task.checkpoint;
-  let w = task.checkpoint.w, report = "";
+  let w = task.checkpoint.w, report = "", result: Partial<UnitResult> = {};
   if (unitId !== undefined) {
     const [o] = await run.outcomes([unitId]);
     if (o.status !== "completed") {
@@ -328,14 +330,16 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // was there before; absent for every non-judge or scripted unit, exactly as before this row.
     report = String((o.result as UnitResult | undefined)?.results?.at(-1) ?? "");
     const verdict = (o.result as { verdict?: "approve" | "objection"; note?: string } | undefined)?.verdict;
-    const named = (o.result as UnitResult | undefined)?.findings, judged = task.input.walk.work ? (await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", task.input.feature))?.place : task.input.walk.script?.real?.workspace;
-    const findings = named?.some((f) => f.places) && judged && s.review?.placed ? await s.review.placed(judged, named) : named; // r44: looked up now, in the code that was judged
+    const named = (o.result as UnitResult | undefined)?.findings, lookedAt = task.input.walk.work ? (await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", task.input.feature))?.place : task.input.walk.script?.real?.workspace;
+    const findings = named?.some((f) => f.places) && lookedAt && s.review?.placed ? await s.review.placed(lookedAt, named) : named; // r44: looked up now, in the code that was judged
+    result = { ...((o.result as UnitResult | undefined) ?? {}), ...(findings === undefined ? {} : { findings }) };
     if (verdict) w = { ...w, lastVerdict: { verdict, note: (o.result as { note?: string }).note, ...(findings === undefined ? {} : { findings }), ...(w.own ? { gate: w.cursor } : {}) } };
   }
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
   if (await consumePending(s, task.input.feature, w, task.input.walk, run)) return;
   if (task.input.walk.work && !s.work && (todo.length > 0 || unitId !== undefined)) return withoutPort(run);
+  if (task.input.walk.work && unitId !== undefined && task.checkpoint.step !== undefined && ownStep(flow, w.cursor, task.checkpoint.step)?.place === "judge") return judged(s, task, w, flow, task.checkpoint.step, result, run);
   if (task.input.walk.work && s.work?.read && task.checkpoint.step !== undefined && ownStep(flow, w.cursor, task.checkpoint.step)?.documents.length) { if (await checked(s, task, w, flow, task.checkpoint.step, report, run)) return; if (run.signal.aborted) return; }
   if (todo.length === 0) {
     // Verification runs its bounded automatic fix rounds before the gate opens for a person
@@ -388,7 +392,7 @@ async function checked(s: Services, task: Task<Extract<WalkCheckpoint, { phase: 
   const feature = task.input.feature, step = ownStep(flow, w.cursor, name)!, round = (w.rounds[w.cursor] ?? 0) + 1, doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
   if (!doc?.place) return false; // the next step says it
   const { faults, fine, files } = await lookAt({ read: (c, p) => s.work!.read!(c, p) }, doc as FeatureCopy, step, name), tries = w.faulty?.step === name ? w.faulty.tries : 0, again = faults.length > 0 && tries < MORE_TRIES, { faulty: _, ...clean } = w;
-  const own = await s.store.snapshot<OwnWordsDocData>("kiln.own-words", ownWordsKey(feature, w.cursor)), sent = w.instruction ? await sentTo(s, w, flow, name) : null, mine = new Set(sent?.comments?.map((c) => c.n));
+  const own = await s.store.snapshot<OwnWordsDocData>("kiln.own-words", ownWordsKey(feature, w.cursor)), before = await latestFiles(s, feature, w.cursor, round), sent = w.instruction && !name.startsWith("answer.") ? await sentTo(s, w, flow, name) : null, mine = new Set(sent?.comments?.map((c) => c.n));
   await s.hooks.at("feature.document-read");
   if (run.signal.aborted) return true;
   await run.commit(async (tx) => {
@@ -396,6 +400,10 @@ async function checked(s: Services, task: Task<Extract<WalkCheckpoint, { phase: 
     if (sent && mine.size > 0) {
       const a = await tx.doc<GateAnswersDocData>("kiln.gate-answers", w.instruction!.from, {}), now = repliesIn(report, plain(a.comments ?? []).filter((c) => mine.has(c.n))); a.comments = plain(a.comments ?? []).map((c) => { const r = now.find((x) => x.n === c.n)?.reply; return r ? { ...c, reply: r } : c; });
       if (faults.length === 0) a.answeredAt = s.now();
+    }
+    if (step.place === "author" && answererAt(flow, w.cursor) !== null) {
+      const d = await tx.doc<ObjectionsDocData>("kiln.objections", feature, { feature, list: [] }), asked = openAt(d.list, w.cursor).filter((o) => !o.none).length;
+      if (asked > 0) { const r = answersIn(report, plain(d.list!), { gate: w.cursor, round, changed: files.some((f) => before.get(f.name) !== f.text) }); d.list = plain(r.list); if (faults.length === 0) await appendEvent(tx, { type: "objections.answered", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId}`, data: { feature, gate: w.cursor, asked, changed: r.changed, disagrees: r.disagrees, silent: r.silent } }); }
     }
     if (faults.length === 0) {
       const changed = ownChanged(own, files), all = sent ? plain((await tx.doc<GateAnswersDocData>("kiln.gate-answers", w.instruction!.from, {})).comments ?? []).filter((c) => mine.has(c.n)) : [], as = (x: string): number => all.filter((c) => c.reply?.state === x).length;
@@ -412,6 +420,23 @@ async function checked(s: Services, task: Task<Extract<WalkCheckpoint, { phase: 
   s.watch.notify(feature); return true;
 }
 
+/** The text of each document of this gate before this step: of this round, or of the one before. */
+async function latestFiles(s: Services, feature: string, gate: GateKey, round: number): Promise<Map<string, string>> { for (const n of [round, round - 1]) { const d = n > 0 ? await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateDocumentKey(feature, gate, n)) : undefined; if (d?.files) return new Map(d.files.map((f) => [f.name, f.text])); } return new Map(); }
+/** r63 T023 (FR-020, FR-023): what a judge said. Its objections are kept with a number; where an author works at the same gate, they answer once and the judge looks once more. Without a verdict the record says so. */
+async function judged(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, now: WalkState, flow: FlowDefinition, name: string, result: Partial<UnitResult>, run: Run): Promise<void> {
+  const feature = task.input.feature, step = ownStep(flow, now.cursor, name)!, round = (now.rounds[now.cursor] ?? 0) + 1, author = answererAt(flow, now.cursor);
+  await s.hooks.at("feature.judge-read");
+  if (run.signal.aborted) return;
+  await run.commit(async (tx) => {
+    const d = await tx.doc<ObjectionsDocData>("kiln.objections", feature, { feature, list: [] }), r = look(plain(d.list ?? []), { gate: now.cursor, round, by: step.role }, result), again = author !== null && result.verdict !== undefined && !name.startsWith("again.") && toAnswer(r.list, now.cursor, round).length > 0;
+    d.feature = feature; d.list = plain(r.list);
+    await appendEvent(tx, { type: "judge.answered", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId}`, data: { feature, gate: now.cursor, round, role: step.role, verdict: result.verdict ?? "none", raised: r.raised, settled: r.settled, stays: r.stays, again } });
+    const { lastVerdict, ...rest } = now, w = result.verdict ? { ...rest, ...(lastVerdict ? { lastVerdict } : {}) } : rest;
+    return { status: "running", checkpoint: { phase: "work", w, todo: [...(again ? [`answer.${author}`, `again.${/\d+$/.exec(name)![0]}`] : []), ...task.checkpoint.todo] } };
+  });
+  s.watch.notify(feature);
+}
+
 // ── verify: Verification's automatic fix rounds (GATE-6, spec FR-032) — bounded by the pinned cap, never a person's move, never a settlement ──────────────────────────────────────────────────────
 /**
  * The scripted verifier gives its next verdict. While it is `fail` and fewer than `cap` rounds have run — and no person has rejected yet (no more automatic rounds after that) — the factory runs a round: a
@@ -422,8 +447,9 @@ export async function verify(s: Services, task: Task<Extract<WalkCheckpoint, { p
   const { feature, walk } = task.input;
   const { w } = task.checkpoint;
   if (await consumePending(s, feature, w, walk, run)) return;
-  const verdict = (walk.verifier ?? [])[w.fix.ix] ?? "pass";
-  const fix = { ...w.fix, ix: w.fix.ix + 1, verdicts: [...w.fix.verdicts, verdict] };
+  // r63 (R15): a feature of its own follows what the verifier really said. No verdict is no approval, and there is nothing to repair by: a person looks at it
+  const verdict = walk.work ? (w.lastVerdict?.gate !== w.cursor ? null : w.lastVerdict.verdict === "objection" ? "fail" : "pass") : ((walk.verifier ?? [])[w.fix.ix] ?? "pass");
+  const fix = { ...w.fix, ix: w.fix.ix + 1, verdicts: verdict ? [...w.fix.verdicts, verdict] : w.fix.verdicts };
   if (verdict === "fail" && !w.fix.personRejected && w.fix.used < w.pinned.cap) {
     const n = w.fix.used + 1;
     const pass = (w.rounds[w.cursor] ?? 0) + 1;

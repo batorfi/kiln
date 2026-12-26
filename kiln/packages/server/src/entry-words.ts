@@ -4,7 +4,7 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { gateName, inWords, MOVED, whoIs } from "./in-words.ts";
 
 /** Kinds of entries that tell how the work went on. What belongs to the inside of KILN, as the lane, is not among them. */
-export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun)|step\.not-made|document\.(?:checked|committed)|comments\.replied|gate\.answered|spend\.|roadmap\.(?:row-edited|version-produced))/;
+export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun)|step\.not-made|document\.(?:checked|committed)|comments\.replied|judge\.answered|objections?\.(?:answered|accepted)|gate\.answered|spend\.|roadmap\.(?:row-edited|version-produced))/;
 const list = (x: unknown): string => (Array.isArray(x) ? x.map(String) : []).join(" and ") || "a document";
 const usd = (n: unknown): string => `$${Number(n).toFixed(2)}`;
 const up = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -43,6 +43,9 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "feature.not-begun": return "The feature could not begin.";
     case "document.checked": return d.faults === 0 ? `KILN checked ${list(d.files)} and found no fault.` : `KILN checked ${list(d.files)} and found ${d.faults} fault${d.faults === 1 ? "" : "s"}. ${d.again ? "The writer tries again." : "The feature stopped."}`;
     case "gate.answered": return `${up(whoIs(String(e.actor), o.me))} sent ${list([[d.comments, "comment"], [d.words, "change of the words"], [d.questions, "answer"]].filter(([n]) => Number(n) > 0).map(([n, w]) => `${n} ${n === 1 ? w : w === "change of the words" ? "changes of the words" : `${w}s`}`))} with the decision.`;
+    case "judge.answered": { const who = `The ${String(d.role).replace(/-/g, " ")}`, open = Number(d.raised) + Number(d.stays), n = (x: unknown): string => `${x} objection${Number(x) === 1 ? "" : "s"}`; return d.verdict === "none" ? `${who} gave no judgment.` : open === 0 ? `${who} has no objection${Number(d.settled) > 0 ? " any more" : ""}.` : `${who} raised ${n(d.raised)}${Number(d.settled) > 0 ? `, and settled ${d.settled}` : ""}${Number(d.stays) > 0 ? `; ${n(d.stays)} from before ${Number(d.stays) === 1 ? "stays" : "stay"}` : ""}.`; }
+    case "objections.answered": return `The writer answered ${Number(d.changed) + Number(d.disagrees)} of ${d.asked} objection${d.asked === 1 ? "" : "s"}: ${d.changed} with a change, ${d.disagrees} with a reason against it.`;
+    case "objection.accepted": return `Approved with ${(d.objections as unknown[]).length === 1 ? "one objection" : `${(d.objections as unknown[]).length} objections`} open, with a reason.`;
     case "comments.replied": return `The writer answered ${Number(d.changed) + Number(d.kept)} of ${d.asked} comment${d.asked === 1 ? "" : "s"}${Number(d.wordsChanged) > 0 ? `, and changed ${d.wordsChanged === 1 ? "one of a person's own words" : `${d.wordsChanged} of a person's own words`}` : ""}.`;
     case "document.committed": return `${up(list(d.files))} as approved ${Array.isArray(d.files) && d.files.length > 1 ? "are" : "is"} in a commit on the feature's branch.`;
     case "step.told": return "A step was told what it needs.";

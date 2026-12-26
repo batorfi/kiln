@@ -1,0 +1,54 @@
+{
+ "$id": "kiln:event:judge.answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "again": {
+   "type": "boolean"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "raised": {
+   "type": "integer"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "round": {
+   "type": "integer"
+  },
+  "settled": {
+   "type": "integer"
+  },
+  "stays": {
+   "type": "integer"
+  },
+  "verdict": {
+   "enum": [
+    "approve",
+    "objection",
+    "none"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "role",
+  "verdict",
+  "raised",
+  "settled",
+  "stays",
+  "again"
+ ],
+ "title": "judge.answered (version 1)",
+ "type": "object"
+}

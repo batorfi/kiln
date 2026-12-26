@@ -2,6 +2,7 @@
 // real record — walk/brief.ts's own gateBrief()/admissionBrief() stay exactly as they are (this file's own line 1 comment: "the full ten-part brief is r20's"); this adds the rest (the work, the
 // yardstick, provenance, history, the options) from the flow definition, the committed record and the gate's own stored documents. Never persisted (constitution IX): nothing here is a second
 // source of truth, and every part is recomputed on every read, same discipline as gateBrief()/admissionBrief() already follow.
+import { openAt, type ObjectionsDocData } from "./objections.ts";
 import type { GateDocumentDocData } from "./document-check.ts";
 import { beginsNow } from "../roadmap/ready.ts";
 import { spendOf } from "../spend.ts";
@@ -56,7 +57,7 @@ interface OpeningBrief {
  * re-pins its applicability or triage, while a person's move is still pending on it; only an automatic `mitigate` round touches `fix.used`/`fix.verdicts` in that window).
  */
 /** r63: which versions of the documents stand at the gate, so that a decision on an older page is refused. Asked only of an owner that builds features: see the note on reads below. */
-async function versionsOf(s: Services, gateId: GateId): Promise<{ documents?: JSON }> { const d = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); return d?.files ? { documents: d.files.map((f) => [f.name, f.digest]) } : {}; }
+async function versionsOf(s: Services, gateId: GateId): Promise<{ documents?: JSON; objections?: JSON }> { const d = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); const o = openAt((await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOf(gateId) ?? ""))?.list, String(gateId).split(":")[2] ?? ""); return { ...(d?.files ? { documents: d.files.map((f) => [f.name, f.digest]) } : {}), ...(o.length > 0 ? { objections: o.map((x) => x.n) } : {}) }; }
 export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): Promise<JSON> {
   // r22 (US5, FR-040-045, contracts/gate0-binding.md, research.md R2): gate0's own `stateVersion` now
   // genuinely changes whenever the roadmap does — `gate/move.ts`'s existing staleness comparison starts
@@ -313,7 +314,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
   const began = s.evidence && g.gateKey !== "gate0" && first && featureOf(gateId) ? await inTime(s.evidence.beginningOf(feature) as Promise<JSON>) : null;
   // r35 (FR-065): what became a page out of work that was linked to this gate, and what one could look into. Neither is part of the state version
   const bench = s.evidence?.forGate && g.gateKey !== "gate0" && featureOf(gateId) ? await inTime(s.evidence.forGate(feature, g.gateKey as string, (verdictGiven?.findings ?? []).map((f) => f.text)) as Promise<JSON>) : null;
-  const evidence: Record<string, JSON> = { ...(began ? { beganWith: began } : {}), ...(bench ? { bench } : {}), ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
+  // r63 (FR-020, FR-021): what the judge of this gate objects to, and what a person approved over at an earlier one
+  const raised = s.work && featureOf(gateId) ? (await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.list : undefined, objections = raised?.length ? { here: raised.filter((o) => o.gate === g.gateKey), over: raised.filter((o) => o.state === "accepted" && o.gate !== g.gateKey) } : null;
+  const evidence: Record<string, JSON> = { ...(objections ? { objections: objections as unknown as JSON } : {}), ...(began ? { beganWith: began } : {}), ...(bench ? { bench } : {}), ...(context ? { conceptContext: context as unknown as JSON } : {}), verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON, judgeVerdict: judgeVerdict as unknown as JSON, granted: evidenceGrants as unknown as JSON, fromFeed };
   if (g.gateKey === "2a-experience" || g.gateKey === "6a-ui-review") {
     // BRIEF-4/EXP-3/US5 (T039, FR-014): "an approved-versus-built comparison" — honestly built from the ONLY
     // structured signal that actually exists (no mockup/screenshot artifact is tracked anywhere in the system,

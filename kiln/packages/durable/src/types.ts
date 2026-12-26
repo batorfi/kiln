@@ -124,6 +124,8 @@ export interface Move {
   admit?: Admit;
   /** r63 (FR-013): the digest of what this person wrote beside the document. It goes out with the move. */
   answers?: string;
+  /** r63 (FR-021): only on `approve`: why it is approved over each objection that is still open. */
+  accepts?: { n: number; reason: string }[];
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }
@@ -267,6 +269,8 @@ export interface UnitResult {
   outOfRounds?: number;
   /** r60 (FR-012): what a judge found, each with what it rests on. Null: it gave a list that could not be read. */
   findings?: JudgeFinding[] | null;
+  /** r63 (R14): what the judge says to its earlier objections, by their numbers. */
+  earlier?: { n: number; state: "settled" | "stays"; why?: string }[];
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
