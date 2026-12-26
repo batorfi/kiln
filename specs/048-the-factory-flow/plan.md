@@ -75,7 +75,7 @@ The pages of each part are built with it, from the approved designs. The first c
 
 ## Risks
 
-- **Containment is only as good as its rules.** The obvious ones let a program out (R8). So a test tries to break out on every machine, and KILN does not promise what it did not prove there. `sandbox-exec` is marked as outdated by Apple, though the system still uses it. If it goes, KILN asks before each run.
+- **Containment is only as good as its rules.** The obvious ones let a program out (R8), and local servers of tests need a further yes. So a test tries to break out on every machine, and KILN does not promise what it did not prove there. `sandbox-exec` is marked as outdated by Apple, though the system still uses it. If it goes, KILN asks before each run.
 - **Contained is not harmless.** The code can still fill the disk of its copy or use the processor. Time and output are limited.
 - **A document that passes the check can still be wrong.** The check finds what is missing, not what is false. That stays with judges and the person.
 - **Agents may be weaker on real projects** than in the trial. The first real walk shows it, and the files can be changed without code.

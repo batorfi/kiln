@@ -18,17 +18,20 @@ Looked up in the code or tried on 2026-12-26, on macOS with Apple silicon.
 
 **R8. Containment on macOS** works with `sandbox-exec`, and costs about 0.02 s for each start. What was tried:
 
-| Rules for the network | Another machine | Own test server | A port that is to be shut |
-|---|---|---|---|
-| `(allow network* (local ip "localhost:*"))`, the short form | **reached** | reached | shut |
-| connecting only to `localhost`, the port shut with `remote ip` | shut | reached | **reached** |
-| connecting only to `localhost`, the port shut with `remote tcp` | shut, also by UDP and IPv6 | reached | shut |
+| Rules for the network | Another machine | Programs on this machine |
+|---|---|---|
+| `(allow network* (local ip "localhost:*"))` | **reached** | reached |
+| `localhost` open, KILN's port shut again | shut | **KILN's port reached for some numbers and not for others** |
+| all shut | shut | shut |
+| all shut, one port named as allowed | shut | only that port |
+| all shut, `localhost` allowed | shut | all |
 
-The first two look right and are not. An earlier trial of ours had used the first. So the third is used, and KILN never trusts the rules by reading them: before the first run on a machine, and again when the system was updated, it tries to get out itself. It tries another folder, the home folder, KILN's own port, by both the local and the network address of this machine, and socket, the Keychain, and a key in the environment. If one gets through, this machine counts as not contained. Whether another *machine* can be reached is part of the tests, not of this trial, because finding out sends something outside.
+The first two look right and are not. The plan of the morning had the second, after a single port had happened to be shut in the trial. The last three held in 2,880 tries with 720 addresses each. So KILN only ever names what is **allowed**, and never shuts something again.
 
-*To know*: the system counts all addresses of this machine as `localhost`. So a test can reach other programs here that begin to listen after it has started.
+KILN does not trust the rules by reading them. Before the first run on a machine, and again when the system was updated, it tries to get out itself: another folder, the home folder, twelve ports and a socket of KILN's own, an address that belongs to nobody, another program, starting something outside, and a key in the environment. If one gets through, this machine counts as not contained.
 
-- *Ports*: those that already listen when a command starts, KILN and Ollama among them, are shut. A project that needs its database gets that one port when the person allows it with the commands.
+- *Programs on this machine* are shut, also a server that a test starts itself. A project whose tests need that gets it when the person allows it with the commands: one named port, or all of them. "All" includes Ollama and other programs of the person; KILN's own page still asks for its secret. The page says this.
+- *Starting something outside*: a contained command cannot ask the system to start a program for it, nor reach the clipboard, nor end other programs.
 - *Writing*: only the copy and a temporary folder in it. The copy's Git data lies outside, so a test cannot commit.
 - *Reading*: the person's home folder is shut, except the copy and the folders of the tools. The Keychain is shut. This goes further than FR-034 asks, because the output goes to a model, perhaps elsewhere.
 - *Environment*: a short list of variables, as `bench/src/spike/command.ts` does today.

@@ -18,7 +18,7 @@
 ## In the workshop's folder
 
 - `copies/<factory>/<feature>/`: the copy of the project
-- `allowed-commands.json`: for each factory the commands, their ports, the command for packages, by whom and when. It never travels with the project
+- `allowed-commands.json`: for each factory the commands, what of this machine they may reach (nothing, named ports, all), the command for packages, by whom and when. It never travels with the project
 - `contained.json`: whether containment was proven on this machine, when, for which version of the system
 
 ## New events

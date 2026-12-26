@@ -54,7 +54,7 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 6: Building (part D, US4, US5)
 
-- [ ] T029 Tests that try to get out, then `bench/src/spike/contained.ts` with the rules of R8, and the trial of a machine (FR-034, SC-007).
+- [x] T029 Tests that try to get out, then `bench/src/spike/contained.ts` with the rules of R8, and the trial of a machine (FR-034, SC-007).
 - [ ] T030 Tests, then allowing commands, asking again when they change, and the separate command for packages (R9, FR-033).
 - [ ] T031 Tests, then reading `tasks.md` and the order of tasks, those held back with a failing test (R7, FR-030).
 - [ ] T032 Tests with a kill at each point, then the loop of building with a commit for each task, two repairs, then a stop: `durable/src/tasks/build-task.ts` (FR-031, FR-032, SC-005).
