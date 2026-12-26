@@ -81,3 +81,14 @@ test("steering a unit that already settled is refused by name", async () => {
     assert.match(out.detail ?? "", /not currently running/);
   });
 });
+
+test("r36: a word to a step of a feature stands in the record of that feature, and not in a run of its own", async () => {
+  const hang = hangingWorkers();
+  await withFactory(hang.workers, async (f) => {
+    await f.tasks.create("r1", "kiln.row", { feature: "billing", script: [{ label: "worker", steps: 1, needsLane: true, model: "m1", role: "worker", workspace: "/tmp" }] } as never, { kind: "factory" });
+    const unit = async () => (await f.inspect()).tasks.find((t) => t.kind === "kiln.unit" && t.status === "running"); await until(async () => (await unit()) !== undefined, "the unit to be running");
+    assert.equal((await f.steer((await unit())!.id, "focus on the error path", "human@a")).status, "accepted");
+    assert.deepEqual((await f.inspect()).outbox.filter((e) => e.type === "unit.steered").map((e) => e.correlation), ["run:billing"]);
+    hang.release({ kind: "done", result: { label: "worker", results: ["ok"] } });
+  });
+});

@@ -1,0 +1,14 @@
+1-journey 1260
+1b-journey-states 1160
+2-insights 1430
+2b-insights-new 900
+2c-measure 760
+2d-models 1240
+3-past 1080
+3b-past-workshop 780
+4-trace 800
+4b-trace-states 860
+5-flows 1080
+6-export 1200
+7-terminal 860
+8-narrow 1760 1690

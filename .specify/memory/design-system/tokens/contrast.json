@@ -400,6 +400,46 @@
       "ratio": 6.98,
       "required": 4.5,
       "pass": true
+    },
+    {
+      "mode": "light",
+      "fg": "T:color.chart.1",
+      "bg": "T:color.surface.raised",
+      "fgValue": "#008A7C",
+      "bgValue": "#FFFFFF",
+      "ratio": 4.26,
+      "required": 3,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "fg": "T:color.chart.2",
+      "bg": "T:color.surface.raised",
+      "fgValue": "#C97A12",
+      "bgValue": "#FFFFFF",
+      "ratio": 3.35,
+      "required": 3,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "fg": "T:color.chart.1",
+      "bg": "T:color.surface.raised",
+      "fgValue": "#1FA898",
+      "bgValue": "#152624",
+      "ratio": 5.33,
+      "required": 3,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "fg": "T:color.chart.2",
+      "bg": "T:color.surface.raised",
+      "fgValue": "#D08A1E",
+      "bgValue": "#152624",
+      "ratio": 5.5,
+      "required": 3,
+      "pass": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { flowOf } from "#contracts/flow/index.ts";
 import { readFlowFiles } from "#record/config/flow-files.ts";
 import { pairOf } from "../record/refs.ts";
 import { appendEvent } from "../record/append.ts";
+import { correlationOfTask } from "../record/runs.ts";
 import type { Services } from "../services.ts";
 import { refused, type Refusal, type SteerDocData, type TaskId } from "../types.ts";
 
@@ -31,11 +32,12 @@ export async function steer(s: Services, unitId: TaskId, text: string, by: strin
   const role = (t.input as { role?: string } | null)?.role;
   if (role && isJudge(role, flowOf("v2").roster, allJudges(s.configDir))) return refused("invalid-move", { detail: `"${role}" is a judge role — it cannot be steered (constitution I)` });
   await s.store.commit(async (tx) => {
+    const correlation = await correlationOfTask(tx, unitId); // r36: read before the first write; a word to a step belongs to its feature
     const doc = await tx.doc<SteerDocData>("kiln.steer", String(unitId), { entries: [], delivered: 0 });
     const at = s.now();
     const index = doc.entries.length;
     doc.entries.push({ text, by, at });
-    await appendEvent(tx, { type: "unit.steered", subject: `unit:${unitId}`, at, actor: by, cause: `unit:${unitId}`, data: { unit: unitId, by, ...pairOf("text", { kind: "steer", unit: unitId, index }, text) } });
+    await appendEvent(tx, { type: "unit.steered", subject: `unit:${unitId}`, at, actor: by, cause: `unit:${unitId}`, correlation, data: { unit: unitId, by, ...pairOf("text", { kind: "steer", unit: unitId, index }, text) } });
   });
   return { status: "accepted" };
 }

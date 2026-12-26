@@ -3,6 +3,7 @@
 // memory by design (nothing durable needs to know a slot is registered; everything that matters is judged
 // against the STORED `kiln.risky-decision` document, never this map).
 import { appendEvent } from "../record/append.ts";
+import { correlationOfTask } from "../record/runs.ts";
 import type { Services } from "../services.ts";
 import { refused, type Refusal, type RiskyDecisionDocData, type TaskId } from "../types.ts";
 
@@ -62,12 +63,13 @@ export async function decideRisky(s: Services, unitId: TaskId, callId: string, t
   if (!slot || !slot.registered) return refused("invalid-move", { detail: `no risky call "${callId}" of unit ${unitId} is waiting for a decision` });
   const at = s.now();
   await s.store.commit(async (tx) => {
+    const correlation = await correlationOfTask(tx, unitId); // r36: read before the first write; without it the answer stood in a run of its own, and not in its feature's
     const doc = await tx.doc<RiskyDecisionDocData>("kiln.risky-decision", `${unitId}:${callId}`, {});
     doc.tool = tool;
     doc.decidedBy = decidedBy;
     doc.decision = decision;
     doc.decidedAt = at;
-    await appendEvent(tx, { type: "tool-approval.decided", subject: `unit:${unitId}`, at, actor: decidedBy, cause: `unit:${unitId}:${callId}`, data: { unit: unitId, tool, callId, decision, decidedBy } });
+    await appendEvent(tx, { type: "tool-approval.decided", subject: `unit:${unitId}`, at, actor: decidedBy, cause: `unit:${unitId}:${callId}`, correlation, data: { unit: unitId, tool, callId, decision, decidedBy } });
   });
   slot.deliver?.();
   return { status: "accepted" };

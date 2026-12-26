@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The same in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="browser.css"></head>
+<body><div class="app"><main class="content" data-nav="Records" data-factory="">
+<div class="page-header"><div><p class="breadcrumb">States</p><h1>The same in the terminal</h1><p class="page-header__subtext">For the reader of the drawing.</p></div><div class="row"><button class="button button--secondary" type="button">Feed KILN</button></div></div>
+<div class="stack"><div><p class="state-name">The journey</p><pre class="term"><b>$ kiln feature journey r42 --in orders-api</b>
+Checkout retry limit, merged on 19 December
+5 d 0 h: KILN worked 9 h 58, waited for a person 4 d 8 h, neither 6 h 44
+
+Code review    worked 3 h 20   waited 2 d 7 h
+  1  restarted, back to the build           you   15 Dec 23:26
+  2  asked for a revision, back to the build  you   17 Dec 18:29
+  3  approved                               Ben   17 Dec 20:22
+<i>… 8 more gates. --all shows them.</i></pre></div><div><p class="state-name">Insights</p><pre class="term"><b>$ kiln insights gates --days 90</b>
+How often a gate sends work back
+Code review      11 of 34  32%
+Design            3 of 14  21%  small sample
+UI review         3 cases: approved, sent back, sent back
+<i>--cases "Code review" lists what is behind a number.</i></pre></div><div><p class="state-name">The past</p><pre class="term"><b>$ kiln record at "18 Dec 03:12" --in orders-api</b>
+orders-api after entry 17302, 18 December 03:12:41. This is the past.
+Checkout retry limit       verifies, since 03:09
+Retry limits as a setting  Specification waits, since 17 December 22:40
+<i>kiln record why 17302 shows what led to it.</i></pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

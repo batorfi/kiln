@@ -140,3 +140,13 @@ test("a real restart resumes a still-waiting risky call unchanged — never auto
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("r36: the question and the answer of a step of a feature both stand in the record of that feature", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "k36-risky-run-")), f = await openFactory({ store: join(dir, "s"), lane: fakeLane(), workers: riskyWorkers() });
+  try {
+    await f.ready; await f.tasks.create("r1", "kiln.row", { feature: "billing", script: [{ label: "worker", steps: 1, needsLane: true, model: "m1", role: "worker", workspace: "/tmp" }] } as never, { kind: "factory" });
+    const asked = async () => (await f.inspect()).outbox.find((e) => e.type === "tool-approval.requested"); await until(async () => (await asked()) !== undefined, "the question");
+    assert.equal((await f.decideRisky((await asked())!.data.unit as number, "call-1", "risky-tool", "allow", "human@a")).status, "accepted");
+    assert.deepEqual((await f.inspect()).outbox.filter((e) => e.type.startsWith("tool-approval.")).map((e) => [e.type, e.correlation]), [["tool-approval.requested", "run:billing"], ["tool-approval.decided", "run:billing"]]);
+  } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+});

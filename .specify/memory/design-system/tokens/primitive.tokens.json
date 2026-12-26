@@ -1,6 +1,32 @@
 {
   "$description": "KILN primitive tokens \u2014 raw values. DTCG format. Only semantic tokens may reference these.",
   "color": {
+    "chart": {
+      "teal": {
+        "$type": "color",
+        "$value": "#008A7C"
+      },
+      "teal-light": {
+        "$type": "color",
+        "$value": "#1FA898"
+      },
+      "amber": {
+        "$type": "color",
+        "$value": "#C97A12"
+      },
+      "amber-light": {
+        "$type": "color",
+        "$value": "#D08A1E"
+      },
+      "sand": {
+        "$type": "color",
+        "$value": "#D5CFC0"
+      },
+      "sand-deep": {
+        "$type": "color",
+        "$value": "#3A5450"
+      }
+    },
     "sand": {
       "50": {
         "$type": "color",

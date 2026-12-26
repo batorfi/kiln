@@ -124,3 +124,15 @@ test("a unit with neither role nor needsLane still runs the scripted stand-in un
     const unit = wreck.tasks.find((t) => t.kind === "kiln.unit")!;
     assert.deepEqual(unit.outcome, { status: "completed", result: { label: "bare", results: ["bare:0"] } });
   }));
+
+// ── r36 T003 (R7): what a step says of itself when it ends, so that nobody needs its archive to count ──
+const settledBy = async (role: string, result: object): Promise<Record<string, unknown>> => { let data: Record<string, unknown> = {}; await withFactory({ workers: fakeWorkers(() => ({ kind: "done", result: { label: role, results: [], ...result } as never })) }, async (f) => {
+  await f.tasks.create("u1", "kiln.unit", { label: "judge:6-review:1", steps: 1, needsLane: true, model: "m1", role, workspace: "/tmp" } as never, { kind: "factory" });
+  await until(async () => (await unitEvents(f)).some((e) => e.type === "unit.settled"), "the step to settle"); const { unit: _u, owner: _o, label: _l, ...rest } = (await unitEvents(f)).find((e) => e.type === "unit.settled")!.data as Record<string, unknown>; data = rest;
+}); return data; };
+test("a step's end names its role and its model; a judge's also its verdict and how many findings it had, and none of their words", async () => {
+  assert.deepEqual(await settledBy("worker", {}), { role: "worker", model: "m1" });
+  assert.deepEqual(await settledBy("code-reviewer", { verdict: "objection", note: "a secret word", findings: [{ text: "a secret word", basis: [] }, { text: "another", basis: [] }] }), { role: "code-reviewer", model: "m1", verdict: "objection", findings: 2 });
+  assert.deepEqual(await settledBy("code-reviewer", { verdict: "approve", findings: [] }), { role: "code-reviewer", model: "m1", verdict: "approve", findings: 0 });
+  assert.deepEqual(await settledBy("code-reviewer", { verdict: "approve", findings: null }), { role: "code-reviewer", model: "m1", verdict: "approve" }, "a list that could not be read is not a list without findings");
+});

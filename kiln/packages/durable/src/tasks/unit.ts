@@ -155,7 +155,8 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             if (turn.kind === "done") await s.hooks.at("unit.pre-result-commit"); // r16 T026: the generation is finished, its result not yet committed
             await run.commit(async (tx) => {
               if (turn.kind === "continue") return { status: "running", checkpoint: turn.checkpoint };
-              await appendUnitEvent(tx, s, "unit.settled", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}` });
+              const { verdict, findings } = turn.result; // r36: only their number goes into the record; null is a list that could not be read
+              await appendUnitEvent(tx, s, "unit.settled", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}`, ended: { role, ...(model ? { model } : {}), ...(verdict ? { verdict } : {}), ...(findings ? { findings: findings.length } : {}) } });
               return { status: "terminal", outcome: { status: "completed", result: turn.result } };
             });
             if (turn.kind === "continue") {

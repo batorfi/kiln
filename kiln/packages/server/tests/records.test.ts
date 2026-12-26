@@ -13,7 +13,7 @@ const ME = "human@anna";
 async function place(run: (x: { store: string; hostDir: string; open(): Promise<Factory>; read(feature: string): Promise<any> }) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k61-rec-")), store = join(dir, "s"), hostDir = join(dir, "host"), all: Factory[] = []; mkdirSync(hostDir);
   try { await run({ store, hostDir, open: async () => { const f = await openFactory({ store }); all.push(f); await f.ready; return f; }, read: (feature) => featureRecord({ store, feature, factory: "shop", hostDir, me: ME }) }); }
-  finally { for (const f of all) await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+  finally { for (const f of all) await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }
 const spent = (hostDir: string, d: object): void => appendFileSync(join(hostDir, "events.jsonl"), `${JSON.stringify({ seq: 1, type: "model.request-settled", subject: "factory:shop", time: "2026-12-25T10:00:00.000Z", actor: "system", data: { role: "worker", servedModel: "big", provider: "p", locality: "remote", factory: "shop", row: "billing", tokens: { input: 5, output: 7 }, costUsd: 0.25, mismatch: false, ...d } })}\n`);
 

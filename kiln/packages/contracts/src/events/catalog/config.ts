@@ -36,7 +36,10 @@ export const configEntries: CatalogEntry[] = [
       tokens: obj({ input: num, output: num }),
       costUsd: num,
       mismatch: bool,
-    }),
+      // r36 (research R7), optional: the step that asked, and how long the model took. Entries from before have neither.
+      unit: int,
+      ms: num,
+    }, ["role", "requestedModel", "servedModel", "provider", "locality", "factory", "row", "tokens", "costUsd", "mismatch"]),
   ),
   // r33 (data-model.md §10, research.md R7): fired once per fallback attempt by a NON-judge role only — a
   // judge role is made unreachable here by construction (schema.ts's own `judge-fallback-forbidden`), never by

@@ -19,4 +19,6 @@ export function whoIs(actor: string, me?: string): string {
   return actor.replace(/^human@/, "");
 }
 export const MOVED: Record<string, string> = { approve: "approved", revise: "asked for a revision", reject: "rejected", restart: "restarted", "split+revise": "split the work", mitigate: "repaired by itself", "edit-rows": "edited rows", "add-row": "added a row", "drop-row": "dropped a row" };
+/** A duration, fine enough for numbers that stand below each other. The page has the same in `screen-kit.js`. */
+export const lasting = (ms: number): string => { const m = Math.round(ms / 60_000); return ms <= 0 ? "–" : m < 1 ? "under 1 min" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`; };
 export const placeWord = (locality: unknown): string => locality === "local" ? "on this machine" : locality === "private" ? "on your own network" : locality === "remote" ? "elsewhere" : "place not known";
