@@ -41,7 +41,7 @@ description: "Task list for Observability in full (r36)"
 - [x] T019 The line in a gate's brief, on the page and in the terminal (FR-020).
 - [x] T020 `kiln insights`, with its place.
 - [x] T021 Nothing in KILN reads an insight to act: a test over the imports (FR-017).
-- [ ] T022 Time at 100,000 entries (SC-007); security review, suite, notes of part B.
+- [x] T022 Time at 100,000 entries (SC-007); security review, suite, notes of part B.
 
 ## Phase 5: The past (part C, US3)
 

@@ -95,3 +95,9 @@ Looked at: `/insights`, `/insights/cases`, `/insights/gate`, the page, the line 
 - Names of features, gates and models are set as text on the page and cleaned in the terminal.
 - Nothing is written. Only the page and the command read the measures, and a test over all imports holds that.
 - A second person has not reviewed it.
+
+### Tests
+
+- The whole suite after the change: 3014 tests, 13 failures, none with a new name. `npm run check`: only the known failure.
+- Slow tests, one after the other: all pass, except that `init-cloud` is skipped and that the real knowledge ingest failed in the first run and passed when it was run again.
+- **Found, not changed**: that failure is not from this part. Setup had tried `muse-glimmer:30b-mlx` and found that it can call tools. Before the ingest, KILN tries it again with a single request. The model answered in words, so KILN refused it, and the first knowledge of a new factory was not made. A second try before a refusal would help.
