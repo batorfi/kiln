@@ -610,6 +610,17 @@ test("no readiness probe is consulted at all for a remote judge — the static j
 
 // ── r45 US3 (research.md R10, FR-022): a remote judge's own unreachable provider fails THIS step, named why ──
 
+test("after a real stop a model elsewhere is told that it was interrupted, and gets each answer of a tool once (r63 T048)", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "a.md"), "plain"); writeFileSync(join(workspace, "b.md"), "plain too");
+    for (const files of [["a.md"], ["a.md", "b.md"]]) {
+      const seen: { role: string; toolCallId?: string; content: unknown }[][] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { seen.push(c.messages as never); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } });
+      const toolCalls = files.map((path, i) => ({ id: `call-${i}`, name: "read-file", arguments: { path }, replaySafe: true, executed: true as const, result: readFileSync(join(workspace, path), "utf8"), isError: false, round: i }));
+      await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", checkpoint: { phase: "work", done: 0, results: [], round: files.length - 1, toolCalls } }, workspace));
+      const sent = seen[0]!; assert.deepEqual(sent.filter((m) => m.role === "toolResult").map((m) => m.toolCallId), files.map((_, i) => `call-${i}`)); assert.equal(sent.filter((m) => /You were interrupted/.test(JSON.stringify(m.content))).length, 1);
+    }
+  }));
+
 test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachableError, never a fallback or retry", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({
@@ -912,6 +923,7 @@ test("redact: true sends the request with every secret removed — from inputs, 
       for (const secret of SECRETS) assert.ok(!wire.includes(secret), `a secret was sent: ${secret}`);
       for (const kept of ["keep this line", "and this one", "first", "last", "b.txt"]) assert.ok(wire.includes(kept), `lost "${kept}"`);
       assert.equal(checkpoint.toolCalls[0].result.includes(SECRETS[0]), true, "the local checkpoint is not rewritten");
+      assert.deepEqual(sent!.messages.flatMap((m) => (m.role === "toolResult" ? [m.toolCallId] : [])), ["c0", "c1"], "each answer of a tool is sent once"); assert.equal(wire.split("You were interrupted").length, 2, "and it is told of the stop");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -45,3 +45,9 @@ test("the secret-material fixture (T007) is caught; the valid fixture's provider
   const good = fileURLToPath(new URL("../../../../fixtures/kiln.config-valid/providers/ollama-local.yaml", import.meta.url));
   assert.equal(findSecretLike(readFileSync(good, "utf8")), null);
 });
+
+test("the keys of today, with a family between hyphens, are found in running text, and ordinary words with hyphens are not (r63 T048)", () => {
+  for (const family of ["sk-ant-api03", "sk-or-v1", "sk-proj", "sk-svcacct", "sk-admin"]) assert.equal(findSecretLike(`first\nuse ${family}-${"FAKE1234_".repeat(4)} here`)?.line, 2, family);
+  assert.ok(findSecretLike(`use github_pat_${"FAKE1234".repeat(4)} here`));
+  for (const text of ["the task-or-the-longest-of-all-steps goes on", "sk-or not", "an sk-learn-like-library-for-the-shop", "risk-proj-abcdefghijklmnopqrst"]) assert.equal(findSecretLike(text), null, text);
+});

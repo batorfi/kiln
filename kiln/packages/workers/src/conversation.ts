@@ -755,6 +755,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
+  /** The history anew, from what may leave this machine, and after it what was added to it for this request. Both are counted with the notice of a stop: without it the last answer of a tool was sent twice (r63 T048). */
+  const rebuilt = (from: TurnInput, to: TurnInput, messages: Message[]): Message[] => [...buildMessages(to, stopped.get(to.unit)), ...messages.slice(buildMessages(from, stopped.get(from.unit)).length)];
   async function callModel(
     input: TurnInput,
     timeoutMs: number,
@@ -771,7 +773,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     // r56 (research R1): for every request anew, from the files as they are now. So it holds for what an earlier round read with another model, and for a fallback.
     if (runsElsewhere(input.model)) {
       const open = await withoutRestricted(input);
-      [messages, input] = [[...buildMessages(open), ...messages.slice(buildMessages(input).length)], open];
+      [messages, input] = [rebuilt(input, open, messages), open];
     }
     let model: Model<Api>;
     if (remote) {
@@ -835,7 +837,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           // Rebuilt from a cleaned history, not only cleaned afterwards: the interruption notice repeats a call's
           // arguments as one line of JSON, where a line-based scan cannot see the secret any more.
           const clean = { ...input, checkpoint: { ...input.checkpoint, toolCalls: input.checkpoint.toolCalls?.map((e) => ({ ...e, result: redactAll(e.result), arguments: mapStrings(e.arguments, redactAll) as Record<string, unknown> })) } };
-          messages = withBackground([...buildMessages(clean), ...messages.slice(buildMessages(input).length)], background).map((m) => mapMessageText(m, redactAll));
+          messages = withBackground(rebuilt(input, clean, messages), background).map((m) => mapMessageText(m, redactAll));
           const left = findSecretLike(flattenRequestContent(systemPrompt, messages));
           if (left) throw new EgressBlockedError(`egress.blocked: role "${input.role}"'s request still contains secret-shaped content after redaction (${left.pattern}) — withheld`);
         }
