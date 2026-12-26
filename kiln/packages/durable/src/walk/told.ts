@@ -33,6 +33,8 @@ export interface ToldBy {
   changed?: string;
   /** r63 T034: what KILN saw when it ran the commands at the commit that is judged. */
   proof?: { head: string; runs: { says: string; output: string }[]; digest: string };
+  /** r63 T048: what was run and proven at Verification, for whoever writes after it. */
+  checked?: { text: string; digest: string };
   /** r63 T035: the requirements that the verifier judges, one by one. */
   prove?: { ids: string[]; commands: string[] };
   /** What a person approved although a judge objected, with the reason. */
@@ -87,6 +89,7 @@ export function tell(t: ToldBy): Told {
   if (t.over) { out.push("# Decided by the person", "A judge objected to these, and the person approved all the same and said why. Keep to it, and do not raise them again.", between("decided", t.over.text)); given.push({ kind: "findings", name: "decided", digest: t.over.digest }); }
   if (t.changed) { out.push("# Changed by the person since you read it", "This counts, also where the file still says something else. Look at it, and at whatever depends on it.", between("changed", t.changed)); given.push({ kind: "note", name: "changed", digest: sha256Hex(t.changed) }); }
   if (t.proof) { out.push("# What KILN ran at this commit", t.proof.head, ...t.proof.runs.flatMap((r) => [r.says, ...(r.output.trim() ? [between("output", r.output)] : ["It said nothing."])])); given.push({ kind: "findings", name: "output", digest: t.proof.digest }); }
+  if (t.checked) { out.push("# How it was checked", "Say it as it stands here: this is the result, and you need not run anything.", between("checked", t.checked.text)); given.push({ kind: "findings", name: "checked", digest: t.checked.digest }); }
   if (t.prove) out.push("# The requirements to judge", [`In submit-verdict give in \`requirements\` one entry for each of these ${t.prove.ids.length}: ${t.prove.ids.join(", ")}.`, "`proven` only when a test or a measurement that would fail without it has passed in the output above. `failed` when the output shows that it does not work. Otherwise `not-proven`: that is an honest answer.", `In \`shows\` name the test and what the output says${t.prove.commands.length > 0 ? `, in \`command\` which of KILN's commands it was: ${t.prove.commands.map((c) => `\`${c}\``).join(", ")}` : ""}. A requirement without an entry counts as not proven.`].join("\n"));
   if (t.objections && t.step?.place === "judge") {
     out.push("# Your earlier objections", [`You raised these before. ${t.step.documents.length === 0 && t.proof ? "Look at each one in the code as it is now, with what the worker says to it." : "Look at each one in the document as it is now, with what the author says to it."} Accept a good reason, also when you would have chosen differently.`, `In submit-verdict give in \`earlier\` one entry for each of these numbers: ${t.objections.numbers.join(", ")}. \`settled\` when it needs nothing more, \`stays\` when it does, and why in one sentence. In \`findings\` give only what is new. The verdict is "objection" as long as one of them stays.`].join("\n"), between("objections", t.objections.text)); given.push({ kind: "findings", name: "objections", digest: t.objections.digest });

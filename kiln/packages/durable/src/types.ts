@@ -103,8 +103,8 @@ export interface FeatureWorkApi {
   commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
   /** Which of these steps the branch has a commit of. */
   taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
-  /** Where the branch stands, and which files were changed since a commit. */
-  since?(copy: FeatureCopy, from: string | null): Promise<{ head: string; files: string[] }>;
+  /** Where the branch stands, and which files the feature changed since a commit (null: none are asked for). Once the main branch was brought in, they are counted from there, so that its files are not the feature's; with `exactly` always from that commit. */
+  since?(copy: FeatureCopy, from: string | null, exactly?: true): Promise<{ head: string; files: string[] }>;
   /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
   loose?(copy: FeatureCopy): Promise<string[]>;
   putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;

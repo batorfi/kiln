@@ -145,7 +145,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     },
     commitTask: async (copy, c) => { const { files, ...rest } = c; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files)); return { ...r, putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
-    since: async (copy, was) => { const from = was === null ? null : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
+    since: async (copy, was, exactly) => { const from = was === null || exactly ? was : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
     loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
     keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
