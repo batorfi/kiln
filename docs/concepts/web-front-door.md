@@ -495,6 +495,10 @@ Telemetry follows **OpenTelemetry** conventions so it can be read by standard to
 - model and tool spans come from Pi Durable's own events (`watchEvents()`, task graph), annotated with
   durations and token counts — **never content**.
 
+*As built in r36:* the trace is made when somebody looks, from the record, the noted requests and the times of tools. It has no
+spans for swaps of models. The export sends each part when its gate is over, only to `127.0.0.1` or `::1`, and only for a
+factory for which a person turned it on.
+
 The **built-in** path needs nothing extra: spans and metrics are kept locally by KILN and served to the web
 surface. The **optional** path exports OTLP to a collector on **127.0.0.1** (for example a local Grafana /
 Tempo / Prometheus or Jaeger stack). Export is opt-in, loopback-only, filtered by the `privacy` field, and

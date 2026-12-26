@@ -164,6 +164,8 @@ export interface HealthApi {
    * reached. Only called when `factoryId`/`row` are both known (absent means "nothing to scope this to" —
    * never a malformed, unscoped commit). */
   recordModelRequest?(record: { role: string; requestedModel: string; servedModel: string; provider: string; locality: "local" | "private" | "remote"; factory: string; row: string; tokens: { input: number; output: number }; costUsd: number; mismatch: boolean; /** r36: the step that asked, and how long the model took. */ unit?: number; ms?: number }): void;
+  /** r36 (FR-040, research R8): one use of a tool: which, when and how long. Never what it was asked or answered. It must not throw: no step may end because of it. */
+  recordToolUse?(record: { factory: string; row: string; unit: number; tool: string; at: number; ms: number; failed: boolean }): void;
   /** r33 (T035, data-model.md §10, research.md R7): fired exactly once when a non-judge role's primary
    * request fails and a configured fallback is retried instead — never for a judge (unreachable by
    * construction, gated before this is ever looked up). Fire-and-forget, the same discipline as every other
@@ -560,6 +562,7 @@ async function executeOrPause(
   call: { id: string; name: string; arguments: Record<string, unknown> },
   input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "isBlockedByClaim" | "sources" | "signal">,
   round: number,
+  used: (tool: string, at: number, failed: boolean) => void,
 ): Promise<ToolCallLogEntry | "pause"> {
   let allowed = true;
   // r31 (BROWN-3, research.md R1) / r39 (TEAM-4, research.md R2): a SECOND and THIRD, orthogonal trigger
@@ -575,15 +578,17 @@ async function executeOrPause(
   if (!allowed) {
     res = { content: "refused by a person before it ran", isError: true };
   } else {
+    const began = Date.now(); let failed = true;
     try {
       const kept = call.name === "write-file" && leavesFrom(input) ? await gatekeeper().written(resolveInWorkspace(input.workspace, call.arguments.path as string), String(call.arguments.content ?? "")) : undefined;
       if (kept === null) res = { content: `write-file refused: ${WITHHELD}`, isError: true };
       else if (kept !== undefined) res = await decl.run({ ...call.arguments, content: kept }, { workspace: input.workspace, sources: input.sources, signal: input.signal });
       else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
+      failed = res.isError;
     } catch (e) {
       if (!(e instanceof WorkspaceEscapeError)) throw e;
       res = { content: `refused: ${e.message}`, isError: true }; // nothing was read or written; the model is told and can go on, instead of losing its whole step to one wrong path (2026-12-24)
-    }
+    } finally { used(call.name, began, failed); }
   }
   return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: res.content, isError: res.isError, round };
 }
@@ -901,12 +906,14 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     return reply;
   }
 
+  /** r36: only of work for a feature, the same as its requests. What a report does wrong is not the step's fault. */
+  const usedBy = (input: TurnInput) => (tool: string, at: number, failed: boolean): void => { if (input.factoryId !== undefined && input.row !== undefined) try { config.health?.recordToolUse?.({ factory: input.factoryId, row: input.row, unit: input.unit, tool, at, ms: Math.max(0, Date.now() - at), failed }); } catch { /* the trace is shorter by it */ } };
   /** Runs a call to a declared tool. "read_file" is taken as `read-file` in every step: it can only reach a tool the role has. An undeclared one ends the step — except in a private session (r34), which can only read: there any other
    * name goes back to the model as an error, because small models misspell names and nothing it calls can do harm. The round limit still ends a model that never gets it right. */
   async function resolveCall(decls: ReturnType<typeof toolsFor>, call: { id: string; name: string; arguments: Record<string, unknown> }, input: TurnInput, round: number) {
     const spelled = call.name.toLowerCase().replaceAll("_", "-");
     const decl = decls.find((d) => d.name === call.name) ?? decls.find((d) => d.name === spelled);
-    if (decl) return executeOrPause(decl, { ...call, name: decl.name }, input, round);
+    if (decl) return executeOrPause(decl, { ...call, name: decl.name }, input, round, usedBy(input));
     if (!input.sources) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
     return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: true, executed: true as const, result: `there is no tool "${call.name}". Your tools are: ${decls.map((d) => d.name).join(", ")}`, isError: true, round };
   }
@@ -942,7 +949,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const call = input.checkpoint.awaitingDecision;
         const decl = toolDecls.find((d) => d.name === call.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
-        const resolved = await executeOrPause(decl, call, input, input.checkpoint.round ?? 0);
+        const resolved = await executeOrPause(decl, call, input, input.checkpoint.round ?? 0, usedBy(input));
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: input.checkpoint, call };
         const { awaitingDecision: _drop, ...rest } = input.checkpoint;
         return { kind: "continue", checkpoint: { ...rest, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved] } };

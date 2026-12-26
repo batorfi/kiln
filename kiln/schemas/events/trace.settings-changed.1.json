@@ -1,0 +1,31 @@
+{
+ "$id": "kiln:event:trace.settings-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "export": {
+   "enum": [
+    "on",
+    "off"
+   ],
+   "type": "string"
+  },
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "keepDays": {
+   "type": "integer"
+  },
+  "port": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "factory",
+  "export",
+  "port",
+  "keepDays"
+ ],
+ "title": "trace.settings-changed (version 1)",
+ "type": "object"
+}

@@ -5,8 +5,11 @@ import type { Event } from "#contracts/events/types.ts";
 import { orderNeeds } from "#durable/needs/order.ts";
 import { WorkshopStore, type Visit } from "../feed-store.ts";
 import { gateName, inWords, MOVED, whoIs } from "../in-words.ts";
-import { hasRecord, entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine } from "../records.ts";
+import { hasRecord, entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine, type FeatureRecord } from "../records.ts";
 import { factoryAt, momentOf, whyOf, type Asked as Moment } from "../past.ts";
+import { toolsOf } from "../insight/tools-file.ts";
+import { traceSettings } from "../insight/trace-settings.ts";
+import { traceOf } from "../insight/trace.ts";
 import type { Factories } from "./factories.ts";
 import { ask } from "./pass-on.ts";
 
@@ -117,6 +120,11 @@ export class AtHand {
   async feature(id: string, feature: string, entry?: number): Promise<object> {
     const f = this.one(id), running = this.o.factories().behind(f.id) !== null, then = entry === undefined ? null : await momentOf(f.store, { entry }), r = await featureRecord({ store: f.store, feature, factory: f.own, hostDir: this.o.hostDir, me: this.o.me(), running, ...(then ? { then: { entry: then.entry, at: then.at } } : {}) }); if (!r) throw new Unknown(then ? "this feature had not begun at that moment" : "the record of this factory has no such feature");
     return { ...r, ...(then ? { moment: { entry: then.entry, at: then.at } } : {}), factory: f.id, factoryName: f.name, running };
+  }
+  /** r36: when each part of it was. Of the past, as it was then. */
+  async trace(id: string, feature: string, entry?: number): Promise<object> {
+    const r = await this.feature(id, feature, entry) as FeatureRecord & { moment?: { at: number } }, own = this.one(id).own, now = r.moment?.at ?? this.now(), tools = toolsOf(this.o.hostDir, own, feature, this.now());
+    return { ...traceOf(r, { ...tools, uses: tools.uses.filter((u) => u.at + u.ms <= now) }, own, now), then: r.moment !== undefined, keepDays: traceSettings(this.o.hostDir, own).keepDays };
   }
   // ── the past (r36) ──
   /** A factory after an entry, or at a time. */

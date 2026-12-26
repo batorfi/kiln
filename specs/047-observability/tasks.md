@@ -55,27 +55,27 @@ description: "Task list for Observability in full (r36)"
 
 ## Phase 6: Traces (part D, US4)
 
-- [ ] T030 Tests, then tools in a file of their own, 90 days, with a setting; a full disk stops no step (R8, FR-043).
-- [ ] T031 Tests, then `packages/server/src/insight/trace.ts`: parts, stable numbers, stopped, older, aged out (R9, FR-040 to FR-042).
-- [ ] T032 The tab *Trace* as designs 4 and 4b; entries and parts lead to each other; `kiln feature trace`.
+- [x] T030 Tests, then tools in a file of their own, 90 days, with a setting; a full disk stops no step (R8, FR-043).
+- [x] T031 Tests, then `packages/server/src/insight/trace.ts`: parts, stable numbers, stopped, older, aged out (R9, FR-040 to FR-042).
+- [x] T032 The tab *Trace* as designs 4 and 4b; entries and parts lead to each other; `kiln feature trace`.
 
 ## Phase 7: Export (part D, US6)
 
-- [ ] T033 Tests with a played collector, then the format, checked against the specification (R10).
-- [ ] T034 Tests, then this machine only, no redirect, slow, gone, refusing in part; the cursor (R11, FR-051, FR-052).
-- [ ] T035 The setting with a second look, as design 6, with `trace.settings-changed`; `kiln trace export`; one entry more in `checks/network-allowlist.json` (FR-050).
-- [ ] T036 Planted phrases, names and paths appear in no trace and in no export (FR-042, FR-051).
+- [x] T033 Tests with a played collector, then the format, checked against the specification (R10).
+- [x] T034 Tests, then this machine only, no redirect, slow, gone, refusing in part; the cursor (R11, FR-051, FR-052).
+- [x] T035 The setting with a second look, as design 6, with `trace.settings-changed`; `kiln trace export`; one entry more in `checks/network-allowlist.json` (FR-050).
+- [x] T036 Planted phrases, names and paths appear in no trace and in no export (FR-042, FR-051).
 
 ## Phase 8: Flows (part D, US5)
 
-- [ ] T037 Tests, then reading each flow file by itself; the tab *Flows* as design 5; `kiln flow list` (R16, FR-060).
+- [x] T037 Tests, then reading each flow file by itself; the tab *Flows* as design 5; `kiln flow list` (R16, FR-060).
 
 ## Phase 9: The whole
 
-- [ ] T038 After everything: repository, gates and roadmap are the same (FR-072).
-- [ ] T039 Quickstart 1 to 6 in a live KILN with a local model; result in `notes.md`.
-- [ ] T040 PRD, concepts, roadmap; the new row for targets and the comparison between workshops; the note on the trace field in `docs/concepts/the-record.md`.
-- [ ] T041 Security review, suite, notes of part D.
+- [x] T038 After everything: repository, gates and roadmap are the same (FR-072).
+- [x] T039 Quickstart 1 to 6 in a live KILN with a local model; result in `notes.md`. *Two walks, neither to Merge: a step of the local model failed in each.*
+- [x] T040 PRD, concepts, roadmap; the new row for targets and the comparison between workshops; the note on the trace field in `docs/concepts/the-record.md`.
+- [x] T041 Security review, suite, notes of part D.
 - [ ] T042 **Needs a yes first**: one real collector, tried before the release. It is a program to install.
 - [ ] T043 *Needs people*: SC-009, SC-010.
 

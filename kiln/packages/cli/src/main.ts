@@ -39,6 +39,8 @@ function run(argv: readonly string[]): number | Promise<number> {
   // r20 (DIR-6/WEB-6): `kiln needs` and `kiln status` — the same channel-only discipline as owner/gate/feature above.
   if (command === "needs") return import("./needs-commands.ts").then((m) => m.needsCommand(rest));
   if (command === "insights") return import("./insight-commands.ts").then((m) => m.insightsCommand(rest)); // r36
+  if (command === "flow") return import("./flow-commands.ts").then((m) => m.flowCommand(rest[0], rest.slice(1))); // r36
+  if (command === "trace") return import("./trace-commands.ts").then((m) => m.traceCommand(rest[0], rest.slice(1))); // r36
   if (command === "status") return import("./needs-commands.ts").then((m) => m.statusCommand(rest));
   // r21 (HITL-1/HITL-2/WEB-5): `kiln unit steer|decide-risky` and `kiln notify set` — same channel-only discipline.
   if (command === "unit") return import("./unit-commands.ts").then((m) => m.unitCommand(rest[0], rest.slice(1)));

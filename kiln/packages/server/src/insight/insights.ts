@@ -34,6 +34,13 @@ async function read(store: string): Promise<{ facts: Facts; names: Map<string, s
   }));
 }
 
+/** r36 T037: which flows the features of a record began with, and how often a gate with a condition applied. Null: the record cannot be counted. */
+export async function flowsBegun(store: string): Promise<Map<string, { features: number; gates: Map<string, { all: number; applied: number }> }> | null> {
+  const out = new Map<string, { features: number; gates: Map<string, { all: number; applied: number }> }>(); if (!hasRecord(store)) return out; const r = await read(store); if (typeof r === "string") return null;
+  for (const f of r.facts.features.values()) { if (f.admitted === null) continue; let x = out.get(f.flowName); if (!x) out.set(f.flowName, x = { features: 0, gates: new Map() }); x.features++; for (const [k, yes] of Object.entries(f.applies)) { const g = x.gates.get(k) ?? { all: 0, applied: 0 }; g.all++; if (yes) g.applied++; x.gates.set(k, g); } }
+  return out;
+}
+
 export class Insights {
   private readonly o: InsightsOptions; private readonly now: () => number;
   constructor(o: InsightsOptions) { this.o = o; this.now = o.now ?? Date.now; }

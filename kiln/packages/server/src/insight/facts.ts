@@ -8,7 +8,7 @@ export interface StepFact extends StepTold { again: number; role: string | null;
 export interface FixFact { at: number; seq: number; n: number; cap: number; pass: number }
 export interface AsideFact { key: string; state: "does not apply" | "left out"; at: number; seq: number }
 export interface FeatureFacts {
-  feature: string; admitted: number | null; admittedSeq: number; flow: string; applies: Record<string, boolean>; outcome: "merged" | "given up" | "not admitted" | null; ended: number | null; endedSeq: number; stopped: boolean;
+  feature: string; admitted: number | null; admittedSeq: number; flow: string; /** The name of the flow it began with; `flow` tells two versions of one name apart. */ flowName: string; applies: Record<string, boolean>; outcome: "merged" | "given up" | "not admitted" | null; ended: number | null; endedSeq: number; stopped: boolean;
   gates: GateFact[]; asides: AsideFact[]; steps: Map<number, StepFact>; returned: Returned[]; fixes: FixFact[]; armed: { at: number; seq: number; by: string; endedBy: "objection" | "disarmed" | null; endedAt: number | null; endedSeq: number }[];
 }
 export interface Facts { seq: number; lastAt: number; starts: { at: number; before: number }[]; features: Map<string, FeatureFacts>; /** When the record began to say of steps which role they had. */ rolesSince: number | null }
@@ -18,7 +18,7 @@ const at = (e: Event): number => Date.parse(e.time), PERSON = /^human@/;
 export function foldFacts(f: Facts, e: Event): void {
   if (e.seq <= f.seq) return; const time = at(e); if (isStart(e) && f.seq > 0) f.starts.push({ at: time, before: f.lastAt }); f.seq = e.seq; f.lastAt = time;
   const run = runOf(e); if (run === null || !/^(gate|unit|walk|lane|tool-approval|delegation)\./.test(e.type)) return;
-  let x = f.features.get(run); if (!x) f.features.set(run, x = { feature: run, admitted: null, admittedSeq: 0, flow: "", applies: {}, outcome: null, ended: null, endedSeq: 0, stopped: false, gates: [], asides: [], steps: new Map(), returned: [], fixes: [], armed: [] });
+  let x = f.features.get(run); if (!x) f.features.set(run, x = { feature: run, admitted: null, admittedSeq: 0, flow: "", flowName: "", applies: {}, outcome: null, ended: null, endedSeq: 0, stopped: false, gates: [], asides: [], steps: new Map(), returned: [], fixes: [], armed: [] });
   const d = e.data as Record<string, any>, mine = x.gates.findLast((g) => g.gateId === e.subject), over = (o: FeatureFacts["outcome"]): void => { x.outcome = o; x.ended = time; x.endedSeq = e.seq; };
   foldTold(x.steps as Map<number, StepTold & { again: number }>, e);
   switch (e.type) {
@@ -28,7 +28,7 @@ export function foldFacts(f: Facts, e: Event): void {
     case "gate.not-applicable": x.asides.push({ key: String(d.gate), state: "does not apply", at: time, seq: e.seq }); break;
     case "gate.skipped": x.asides.push({ key: String(d.gate), state: "left out", at: time, seq: e.seq }); break;
     case "gate.became-applicable": x.applies[String(d.gate)] = true; break;
-    case "walk.admitted": x.admitted ??= time; x.admittedSeq ||= e.seq; x.flow = String(d.flowDigest ?? d.flow ?? ""); for (const [k, a] of Object.entries((d.applicability ?? {}) as Record<string, { applies: boolean }>)) x.applies[k] = a.applies; break;
+    case "walk.admitted": x.admitted ??= time; x.admittedSeq ||= e.seq; x.flow = String(d.flowDigest ?? d.flow ?? ""); x.flowName = String(d.flow ?? ""); for (const [k, a] of Object.entries((d.applicability ?? {}) as Record<string, { applies: boolean }>)) x.applies[k] = a.applies; break;
     case "walk.returned": x.returned.push({ at: time, from: String(d.from), round: Number.isInteger(d.round) ? Number(d.round) : null, target: String(d.target), recross: (d.recross ?? []) as string[] }); break;
     case "walk.fix-round": x.fixes.push({ at: time, seq: e.seq, n: Number(d.n), cap: Number(d.cap), pass: Number(d.pass) }); break;
     case "walk.completed": over("merged"); break;
