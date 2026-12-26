@@ -15,6 +15,6 @@
 | `client.allowed`, `client.changed` | name, where, about |
 | `client.ended` | name |
 | `client.answered` | name, tool, about, served (names of pages; files with lines and commit; ids of claims), held (yes or no), model and seconds for a question |
-| `client.refused` | name, tool, why: `not allowed` · `not this one` · `rules` · `busy` · `no model` · `not known` |
+| `client.refused` | name, tool, about (where it is known), more (tries not noted before), why: `not allowed` · `not this one` · `rules` · `busy` · `no model` · `not known` |
 
 A client that nobody allowed can write `client.refused` once a minute at most; the rest is counted.

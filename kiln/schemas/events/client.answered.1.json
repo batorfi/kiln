@@ -1,0 +1,101 @@
+{
+ "$id": "kiln:event:client.answered/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "pattern": "^(factory|space):.+$",
+   "type": "string"
+  },
+  "held": {
+   "type": "boolean"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "seconds": {
+   "type": "integer"
+  },
+  "served": {
+   "additionalProperties": false,
+   "properties": {
+    "claims": {
+     "items": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "features": {
+     "items": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "commit": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "file": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "from": {
+        "type": "integer"
+       },
+       "to": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "file",
+       "from",
+       "to"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "pages": {
+     "items": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "tool": {
+   "enum": [
+    "kiln_who_builds",
+    "kiln_search",
+    "kiln_module",
+    "kiln_calls",
+    "kiln_territory",
+    "kiln_status",
+    "kiln_ask"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "tool",
+  "about",
+  "held",
+  "served"
+ ],
+ "title": "client.answered (version 1)",
+ "type": "object"
+}

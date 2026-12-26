@@ -12,6 +12,7 @@ import { statusView } from "#explore/look.ts";
 import { materialOf, type CodePlace, type Material } from "#explore/sources.ts";
 import { outlineOf, startOf, treeOf, walkFrom } from "#explore/trace.ts";
 import { listPages, searchIn, type Entry } from "#knowledge/find.ts";
+import { FLAG_WORDS, type Flag } from "#knowledge/flags.ts";
 import { lastPageCommits } from "#knowledge/vault.ts";
 import { readTeamConfig } from "#record/config/read.ts";
 import { modulePagePath } from "#scan/pages.ts";
@@ -69,6 +70,7 @@ export class AgentAnswers implements Tools {
       const given = await this.answer(name, args, x, signal); if (signal.aborted) throw new No(null, "It was stopped");
       // it may have taken minutes: what was allowed when it began need not be allowed now
       const still = atClients(this.d.hostDir, (s) => s.client(client.name)); if (!still || still.endedAt !== null || !stillThere(still, [t]).length || still.where !== client.where) throw new No("not allowed", "What you may ask was changed meanwhile. Ask again");
+      if (name === "kiln_ask") { const then = (await this.open(client, t)).terms; if (JSON.stringify([then.nothing, then.patterns, then.texts]) !== JSON.stringify([x.terms.nothing, x.terms.patterns, x.terms.texts])) throw new No("rules", "The rules were changed meanwhile. Ask again."); }
       const { clean, took } = wash({ text: given.text, data: given.data }), held = given.held || took, text = held ? `${clean.text}\n\n${HELD}` : clean.text;
       await recordClient(this.d.hostDir, `script:${slug(client.name)}`, { type: "client.answered", data: { name: client.name, tool: name, about: t.key, held, served: wash(given.served).clean, ...(given.model ? { model: given.model } : {}), ...(given.seconds === undefined ? {} : { seconds: given.seconds }) } });
       return { text, data: { about: t.name, ...clean.data, ...(held ? { heldBack: true } : {}) } };
@@ -155,9 +157,11 @@ export class AgentAnswers implements Tools {
     const { open, closed } = await this.pages(x), found = searchIn(open, words, 10); let held = searchIn(closed, words, 1).total > 0;
     const ctx = x.t.kind === "factory" ? openKnowledge({ store: x.t.store, configDir: x.at.configDir, hostDir: this.d.hostDir }) : { bases: x.at.bases, code: x.at.repo ?? "", configDir: x.at.configDir, findings: async () => undefined }, of = found.hits.length > 0 ? await judges({ ...ctx, bases: x.at.bases, ...(x.at.repo ? { code: x.at.repo } : {}) }) : null;
     const commits = new Map(await Promise.all(x.at.bases.filter((b) => b.scope !== "team" && found.hits.some((h) => h.entry.scope === b.scope)).map(async (b) => [b.scope as string, new Map((await lastPageCommits(b.path)).map((c) => [c.page, c.commit]))] as const)));
+    // the reason of a warning can repeat what another page says, or name a file: for one whose model runs elsewhere it is told only which warning it is
+    const warned = (f: Flag): string => { if (x.client.where === "here") return f.reason; const t = f.flag === "contradicted" ? null : x.terms.words(f.reason); if (t === null) held = true; return t ?? FLAG_WORDS[f.flag]; };
     const hits = await Promise.all(found.hits.map(async (h) => {
       const l = await line(h.entry, of!), lines = h.around.flatMap((r) => { const t = x.terms.words(r.text); if (t === null) { held = true; return []; } return [t.trim()]; });
-      return { page: l.name, title: l.title, of: x.t.space ? "this explore space" : SCOPE_WORDS[l.scope], path: h.entry.path, commit: commits.get(h.entry.scope)?.get(h.entry.path) ?? null, says: l.labels, warnings: l.flags.filter((f) => f.state === "yes").map((f) => f.reason), lines };
+      return { page: l.name, title: l.title, of: x.t.space ? "this explore space" : SCOPE_WORDS[l.scope], path: h.entry.path, commit: commits.get(h.entry.scope)?.get(h.entry.path) ?? null, says: l.labels, warnings: l.flags.filter((f) => f.state === "yes").map((f) => warned(f)), lines };
     }));
     const text = hits.length === 0 ? "No page has all of these words." : [`${found.total} page${found.total === 1 ? " has" : "s have"} these words${found.total > hits.length ? `. The first ${hits.length}` : ""}:`, ...hits.map((h) => [`\n${h.title} (${h.page}, in the knowledge of ${h.of})`, `  ${h.path}${h.commit ? `, commit ${shortId(h.commit)}` : ""}; ${h.says}`, ...h.warnings.map((w) => `  Careful: ${w}`), ...h.lines.map((t) => `  > ${t.replace(/\n/g, "\n  > ")}`)].join("\n"))].join("\n");
     return { text, held, data: { total: found.total, pages: hits }, served: { pages: found.hits.map((h) => `${h.entry.scope}:${h.entry.name}`) } };
@@ -183,10 +187,10 @@ export class AgentAnswers implements Tools {
   }
   private async calls(a: Record<string, unknown>, x: About): Promise<Given> {
     const said = /^(.+):([1-9]\d{0,6})$/s.exec(field(a, "from", 320)); if (!said) throw wrong('Give "from" as a file and a line, such as src/api/orders.ts:42'); const file = inside(said[1]!), m = await this.material(x); this.spot(m, x, file);
-    let start; try { start = await startOf(m, `${file}:${said[2]}`); } catch (e) { throw new No("not known", `${(e as Error).message.replace(/\nName one as it is written here$/, "\nName the line of one of them")}.`); }
+    let start; try { start = await startOf(m, `${file}:${said[2]}`); } catch (e) { if (!x.terms.name((e as Error).message)) throw new No("rules", "The rules hold this back."); throw new No("not known", `${(e as Error).message.replace(/\nName one as it is written here$/, "\nName the line of one of them")}.`); }
     if (!x.terms.name(start.name)) throw new No("rules", "The rules hold this back.");
-    const walk = await walkFrom(m, start), all = outlineOf(start, walk), ok = all.boxes.map((b) => x.terms.path(b.file) && x.terms.name(b.name)), place = new Map<number, number>(); ok.forEach((yes, i) => { if (yes) place.set(i, place.size); });
-    const t = { ...all, boxes: all.boxes.filter((_, i) => ok[i]), links: all.links.filter((l) => ok[l.from] && ok[l.to]).map((l) => ({ ...l, from: place.get(l.from)!, to: place.get(l.to)! })) }, lost = walk.lost.filter((l) => x.terms.path(l.file) && x.terms.name(l.name)), held = ok.includes(false) || lost.length < walk.lost.length, few = lost.slice(0, 20);
+    const walk = await walkFrom(m, start), whole = outlineOf(start, walk), all = { ...whole, stopped: whole.stopped.filter((s) => x.terms.name(s)) }, ok = all.boxes.map((b) => x.terms.path(b.file) && x.terms.name(b.name)), place = new Map<number, number>(); ok.forEach((yes, i) => { if (yes) place.set(i, place.size); });
+    const t = { ...all, boxes: all.boxes.filter((_, i) => ok[i]), links: all.links.filter((l) => ok[l.from] && ok[l.to]).map((l) => ({ ...l, from: place.get(l.from)!, to: place.get(l.to)! })) }, lost = walk.lost.filter((l) => x.terms.path(l.file) && x.terms.name(l.name)), held = ok.includes(false) || all.stopped.length < whole.stopped.length || lost.length < walk.lost.length, few = lost.slice(0, 20);
     const text = [...treeOf(t), ...(t.links.length === 0 ? ["KILN found no call from here to other code of this repository."] : []), ...t.stopped, ...(few.length > 0 ? ["", "KILN could not tell which code these call:", ...few.map((l) => `- ${l.name}, ${l.file}:${l.line}`), ...(lost.length > few.length ? [`and ${lost.length - few.length} more`] : [])] : []), "", `Measured at commit ${shortId(m.commit)}, without a model. Calls that are only made while the program runs are not among them.`].join("\n");
     return { text, held, data: { start: t.start, places: t.boxes, calls: t.links.map(({ from, to }) => ({ from, to })), stopped: t.stopped, notFollowed: few, commit: m.commit, how: "measured" }, served: { files: t.boxes.map((b) => ({ file: b.file, from: b.line, to: b.line, commit: m.commit })) } };
   }

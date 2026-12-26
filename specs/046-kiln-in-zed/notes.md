@@ -52,3 +52,46 @@ The suite after the change: 1797 tests, one new failure against the baseline. It
 - A second person's security review.
 - Pressing *Open in Zed* with the real Zed from a page: tests use a stand-in.
 - A screen reader.
+
+## Part B (T017 to T027), 2026-12-26
+
+### Decisions while building
+
+- **A permission is for the very thing that was meant.** It holds the name and the place. A new explore space with an old name gets nothing by itself.
+- **Permission and rules are read anew for every request.** After a question to a model, which can take minutes, both are looked at once more before the answer goes out.
+- **"Not there", "left out" and "held back" are one answer** for a file. Which of them it is would already say something.
+- **What goes to a model elsewhere.** Names, paths, claims, territory and state go, unless a rule about paths or names holds them. What pages and code say goes only if the factory's rules let source text leave. A factory that works only on this machine tells such an agent nothing. In an explore space the rules count that hold for its own model.
+- **A rule about names holds back wherever it stands** among the rules. For KILN's own models the first rule that fits decides.
+- **A secret is taken out for every agent**, also for one whose model runs here.
+- **An agent that nobody allowed** is noted once a minute at most, for all such names together, and 50 names at most are kept. A person can take one off the list (*Leave it*), which the plan did not have.
+- **Wrong fields and "which one do you mean" are not recorded**: nothing was looked up.
+- **Questions to a model** are answered one at a time for the whole machine. The question stands in the private store only while it is answered, on none of the person's lists. If the program is killed, the next start or question clears up.
+- **Background work now also waits for the feature work of other factories** on the same machine, and not only of its own.
+- **A factory that `kiln init` did not make** is known only while it runs. Until then KILN does not guess where its pages are.
+- **The protocol is written by hand**, without a new dependency: the version of 2026-07-28 and four older ones. Wrong fields are an answer with `isError`, because then the model of the agent can read what was wrong. The contract said otherwise and is corrected.
+
+### Time (T026)
+
+Lookups in a repository of 5,000 files, with 1,000 pages and 40 features. The slowest was a search, with 256 ms. The first question about calls took 148 ms, all others less. The limit is one second. It is a test now.
+
+### Security review (own)
+
+- Planted phrases stood in a restricted page, a page made from it, a notebook, the Feed, research, and questions of the person; a planted key stood in code, in a page and in the name of a feature. None reached an agent that must not have it.
+- `kiln mcp` was asked every tool as a real process: before it was allowed, allowed, under a rule that forbids it, and after it was ended. The repository, the work folder, the knowledge base, the settings and the whole record of the factory were the same afterwards.
+- **Found and closed**: the warning "contradicted" repeated the text of the finding, which can quote a restricted page. An agent whose model runs elsewhere is now told only that there is such a warning.
+- **Found and closed**: a message about where a trace stopped, or which functions begin on a line, could name something that a rule holds back.
+- **Found and closed**: a rule that changed while a model worked did not count for that answer.
+- **Stays open, as designed**: a permission is consent and no wall. A program that a person starts can read the files itself, and can call itself by another name. The page says so.
+- **Stays open**: a page that becomes restricted while a model is answering from it is not noticed for that one answer.
+- **Stays open**: the record grows with each answer of an allowed agent. Nothing limits how often it may ask.
+
+### Not as in the designs
+
+- The question *Look at it once more* comes after a press, not beside the form from the beginning, as everywhere in KILN. Another choice takes the question away.
+- The tab *Zed* comes with part C.
+
+### Left for people
+
+- A real agent (Zed, or another one) has not been connected yet. The tests speak the protocol themselves.
+- No question has been answered by a real local model through this way: the tests play the model.
+- A second person's security review, and a screen reader.

@@ -1,10 +1,12 @@
 // r44 T022 (FR-037, research R9): a question of another agent, answered by a played model: only on this machine, one at a time, and nothing of it stays.
 import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TurnInput } from "#durable/types.ts";
 import { BenchStore } from "#bench/store.ts";
 import { ensureVault, commitUnitWork } from "#knowledge/vault.ts";
+import { factoryIdOf } from "#explore/serve.ts";
 import { enterFactory, WorkshopStore } from "#server/factory-registry.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
 import { sourceWith, played } from "../../explore/tests/support/world.ts";
@@ -14,7 +16,6 @@ import { atClients } from "../src/agent-service.ts";
 import { realWikiPort } from "../src/wiki-port.ts";
 import { agentRoom } from "./support/agent-room.ts";
 import { makeWorld, openResearch, reply } from "./support/research.ts";
-import { writeFileSync } from "node:fs";
 
 const Q = "PLANTED-QUESTION: where is the price of tea?", good = (i: TurnInput): unknown => ({ answer: "PLANTED-ANSWER in prices.", claims: [{ text: "Tea costs three.", source: sourceWith(i, "export function price"), quote: 'return name === "tea" ? 3 : 5;' }, { text: "It changes every day.", source: 1, quote: "nothing of this kind is there" }] });
 const play = (answer: (i: TurnInput) => unknown) => ({ everyMs: 5, model: async () => played(() => "", { answer }) });
@@ -58,3 +59,7 @@ test("asked by one whose model runs elsewhere, the local model does not read a r
   const a = await x.ask("claude", "how much does a lease cost, and how long is it?"); assert.ok(a.data, a.text); assert.equal(a.data.heldBack, true); assert.doesNotMatch(JSON.stringify([a, x.sent]), /PLANTED-PRICE|Lease price/); await x.ask("zed", "how much does a lease cost, and how long is it?"); assert.match(JSON.stringify(x.sent), /PLANTED-PRICE/);
 }, { open: true }));
 test("a local-only factory answers nothing to one whose model runs elsewhere", () => running(async (x) => { const a = await x.ask("claude", "how long is a lease?"); assert.match(a.text, /works only on this machine/); assert.equal(x.sent.length, 0); }));
+test("rules that change while the model works count for the answer", () => agentRoom(async (r) => {
+  r.allow("claude", "elsewhere", ["space:shop"]); const file = join(r.space.config, "factories", `${factoryIdOf(r.space)}.yaml`), open = "profile: hybrid\negress:\n  rules:\n    - { category: source, locality: remote, allow: true }\n"; mkdirSync(join(r.space.config, "factories"), { recursive: true }); writeFileSync(file, open); const ok = await r.ask("kiln_ask", { question: Q }, { play: play(good) }); assert.ok(ok.data, ok.text);
+  const no = await r.ask("kiln_ask", { question: Q }, { play: play((i) => { writeFileSync(file, "profile: local-only\n"); return good(i); }) }); assert.deepEqual([no.data, no.failed], [undefined, true]); assert.match(no.text, /rules were changed meanwhile/); assert.equal(r.events().at(-1).data.why, "rules"); assert.match(readFileSync(file, "utf8"), /local-only/); assert.deepEqual(left(r.w.hostDir), [0, 0]);
+}));

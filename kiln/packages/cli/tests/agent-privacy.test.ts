@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BenchStore } from "#bench/store.ts";
+import { openAdminWriter } from "#durable/admin.ts";
 import { atClients } from "../src/agent-service.ts";
 import { agentRoom, page, SECRET, type AgentRoom } from "./support/agent-room.ts";
 
@@ -45,4 +46,9 @@ test("what is a person's own is in no answer: notebook, Feed, own questions and 
   r.allow("zed", "here", ["factory:billing", "space:shop"]); const b = new BenchStore(r.w.hostDir); try { b.setSetting("owner", "human@anna"); b.askExplore({ factoryId: "explore-shop", space: r.space.id, mode: "ask", text: "PLANTED-QUESTION", commit: r.space.commit }); b.askKnowledge({ factoryId: "billing", text: "PLANTED-ASKED", scopes: ["factory"], model: "m", place: "local" }); b.createSession({ kind: "research", factoryId: "billing", question: "PLANTED-RESEARCH" } as never); } finally { b.close(); }
   atClients(r.w.hostDir, (s) => s.captureItem({ kind: "text", contentHash: "PLANTED-FEED", source: "PLANTED-FEED", secretFlagged: false }, 1));
   for (const about of ["billing", "shop"]) assert.doesNotMatch(await every(r, about, "zed"), /PLANTED-/);
+}));
+
+test("a warning about a page does not tell what another page says", () => agentRoom(async (r) => {
+  r.w.write("factories/billing.yaml", OPEN); r.pages(PAGES); r.allow("claude", "elsewhere", ["factory:billing"]); r.allow("zed", "here", ["factory:billing"]); const a = await openAdminWriter(r.w.store); try { await a.run("test:finding", "test.finding", {}, async (tx) => { Object.assign(await tx.doc<Record<string, unknown>>("kiln.wiki-finding", "f1", {}), { id: "f1", status: "open", kind: "contradiction", page: "pages/late-fees.md", text: "[[late-fees]] and [[margin]] contradict each other: PLANTED-FINDING nine" }); return {}; }); } finally { await a.close(); }
+  const [far, near] = [await r.ask("kiln_search", { words: "late fee" }), await r.ask("kiln_search", { words: "late fee" }, { client: "zed" })]; assert.deepEqual([far.data.pages[0].warnings.includes("Contradicted"), far.data.heldBack], [true, true]); assert.doesNotMatch(JSON.stringify(far), /PLANTED-FINDING|margin/); assert.match(JSON.stringify(near), /PLANTED-FINDING/);
 }));

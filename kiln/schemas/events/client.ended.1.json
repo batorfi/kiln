@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:client.ended/1",
+ "additionalProperties": false,
+ "properties": {
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "name"
+ ],
+ "title": "client.ended (version 1)",
+ "type": "object"
+}
