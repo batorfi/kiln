@@ -2,6 +2,7 @@
 import { startWebServer, type IncomingMessage, type Route, type ServerResponse, type WebServer } from "../http.ts";
 import { AtHand, Unknown, type Asked } from "./at-hand.ts";
 import { atKeptPort, keepAddress } from "./address.ts";
+import { Insights, NoSuch } from "../insight/insights.ts";
 import { Factories, type Known } from "./factories.ts";
 import { Frames, type Frame } from "./frame.ts";
 import { FACTORY_PAGES, OLD, PAGE_HEADERS, saying, WORKSHOP_PAGES, type PageAt } from "./pages.ts";
@@ -46,18 +47,20 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
   const countFed = async (): Promise<void> => { const id = factories.usual(last), to = id === null ? null : factories.behind(id), r = to && (await ask<{ waiting: number }>(to, "/feed?only=count")); fed = r && Number.isInteger(r.waiting) ? r.waiting : null; frames.changed(); };
 
   const atHand = new AtHand({ hostDir: o.hostDir, me: o.me, factories: () => factories, ...(o.asked ? { asked: o.asked } : {}) });
+  const insights = new Insights({ hostDir: o.hostDir, me: o.me, factories: () => { const now = new Map(factories.now().map((f) => [f.id, f.state])); return factories.places().map((f) => ({ ...f, running: now.get(f.id) !== "not running" })); } });
   const here = (): void => { void atHand.here().catch(() => {}); }; // it is only where an account begins
   const answer = (res: ServerResponse, status: number, body: object): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
   /** What the door knows by itself. False: it is something else. `id`: in the address of a factory. */
   async function own(req: IncomingMessage, res: ServerResponse, path: string, id?: string): Promise<boolean> {
     const q = new URL(req.url ?? "/", "http://127.0.0.1").searchParams, num = (n: string): number | undefined => { const x = q.get(n); if (x === null) return undefined; if (!/^[0-9]{1,15}$/.test(x)) throw new RangeError(`${n} is a number`); return Number(x); }, text = (n: string): string | undefined => { const x = q.get(n); if (x === null || x === "") return undefined; if (x.length > 200) throw new RangeError(`${n} is too long`); return x; };
     const read: Record<string, () => Promise<object>> = id === undefined
-      ? { "/today": () => atHand.today(), "/needs": () => atHand.needs(), "/coming-back": () => atHand.comingBack(), "/records": () => atHand.records({ factory: text("factory"), outcome: text("outcome"), text: text("text"), from: num("from") }) }
+      ? { "/today": () => atHand.today(), "/needs": () => atHand.needs(), "/coming-back": () => atHand.comingBack(), "/records": () => atHand.records({ factory: text("factory"), outcome: text("outcome"), text: text("text"), from: num("from") }),
+          "/insights": () => insights.all({ factory: text("factory"), days: num("days") }), "/insights/cases": () => insights.cases({ factory: text("factory"), days: num("days"), measure: text("measure") ?? "", group: text("group") ?? "", which: text("which"), from: num("from") }), "/insights/gate": () => insights.gate(text("key") ?? "") }
       : { "/record/feature": () => atHand.feature(id, text("name") ?? ""), "/record/entries": () => atHand.entries(id, { feature: text("feature"), before: num("before") }), "/record/whole": () => atHand.whole(id, text("feature")) };
     const go = req.method === "GET" && Object.hasOwn(read, path) ? read[path]! : req.method === "POST" && id === undefined && path === "/coming-back/close" ? async () => { await atHand.seen(readSeen(await readJson(req))); return { closed: true }; } : null;
     if (!go) return false;
     try { answer(res, 200, await go()); } catch (e) {
-      if (e instanceof RangeError) say(res, 400, e.message); else if (e instanceof Unknown) say(res, 404, e.message); else say(res, 500, "the record cannot be read now. Nothing was changed");
+      if (e instanceof RangeError) say(res, 400, e.message); else if (e instanceof Unknown || e instanceof NoSuch) say(res, 404, e.message); else say(res, 500, "the record cannot be read now. Nothing was changed");
     }
     return true;
   }

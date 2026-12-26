@@ -17,7 +17,7 @@ import { journeyOf, type Journey, type Returned, type Span, type StepTold } from
 /** Only where a record is: to look at one never begins one. */
 /** Whether a factory has kept a record at this place. */
 export const hasRecord = (store: string): boolean => existsSync(join(store, STORE_FILE));
-const withReader: typeof readerOf = (store, use) => { if (!hasRecord(store)) return Promise.reject(new Error("there is no record at this place")); return readerOf(store, use); };
+export const withReader: typeof readerOf = (store, use) => { if (!hasRecord(store)) return Promise.reject(new Error("there is no record at this place")); return readerOf(store, use); };
 
 export type Outcome = "under way" | "waits" | "stopped" | "merged" | "given up" | "not admitted";
 export interface FeatureLine {
@@ -29,7 +29,9 @@ interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: 
 /** `starts`: when KILN began to run again, with the last entry before that. */
 interface Known { seq: number; lines: Map<string, Line>; starts: { at: number; before: number }[]; lastAt: number }
 
-const at = (e: Event): number => Date.parse(e.time), runOf = (e: Event): string | null => { const r = e.correlation?.startsWith("run:") ? e.correlation.slice(4) : null; return r !== null && !r.includes(":") ? r : null; };
+const at = (e: Event): number => Date.parse(e.time);
+/** The feature that an entry belongs to. */
+export const runOf = (e: Event): string | null => { const r = e.correlation?.startsWith("run:") ? e.correlation.slice(4) : null; return r !== null && !r.includes(":") ? r : null; };
 function foldLine(lines: Map<string, Line>, e: Event): void {
   const feature = runOf(e); if (feature === null || !/^(gate|unit|walk|feature)\./.test(e.type)) return;
   let l = lines.get(feature); if (!l) lines.set(feature, l = { feature, outcome: "under way", began: at(e), ended: null, decided: new Map(), steps: 0, gateId: null, archived: false, running: new Map(), open: new Map(), last: "", reason: "" });
@@ -57,7 +59,7 @@ const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome
 const known = new Map<string, Known>();
 const NAMES = "kiln.roadmap-row";
 /** The last act of a start that no entry of its own told, in records from before r36: the lane is taken from a step that a stop had left holding it. */
-const isStart = (e: Event): boolean => e.type === "server.started" || (e.type === "lane.released" && (e.data as { reason?: string }).reason === "owner-restart");
+export const isStart = (e: Event): boolean => e.type === "server.started" || (e.type === "lane.released" && (e.data as { reason?: string }).reason === "owner-restart");
 async function upTo(store: string, src: ReturnType<typeof fromReader>): Promise<Known> {
   const { next } = await headOf(src), old = known.get(store), k: Known = old && old.seq < next ? old : { seq: 0, lines: new Map(), starts: [], lastAt: 0 };
   if (k.seq < next - 1) { known.delete(store); for await (const e of readRecord(src, { from: k.seq + 1 })) { if (e.seq <= k.seq) continue; foldLine(k.lines, e); if (isStart(e) && k.seq > 0) k.starts.push({ at: at(e), before: k.lastAt }); k.seq = e.seq; k.lastAt = at(e); } } // while it is read, nobody else goes on from half of it
@@ -73,10 +75,10 @@ export async function featuresOf(store: string, me?: string): Promise<FeatureLin
 }
 
 // ── what models did for it ──
-export interface Request { at: number; feature: string; role: string; model: string; place: string; /** It left this machine. */ left: boolean; tokens: number; usd: number }
+export interface Request { at: number; feature: string; role: string; model: string; place: string; /** It left this machine. */ left: boolean; tokens: number; usd: number; /** Of requests since r36: the step that made it, and how long it took. */ unit: number | null; ms: number | null }
 const requestOf = (e: SimpleLogEvent): Request & { factory: string } => {
   const d = e.data as Record<string, any>, n = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-  return { at: Date.parse(e.time), factory: String(d.factory), feature: String(d.row), role: String(d.role), model: String(d.servedModel), place: placeWord(d.locality), left: d.locality !== "local", tokens: n(d.tokens?.input) + n(d.tokens?.output), usd: n(d.costUsd) };
+  return { at: Date.parse(e.time), unit: Number.isInteger(d.unit) ? Number(d.unit) : null, ms: Number.isInteger(d.ms) ? Number(d.ms) : null, factory: String(d.factory), feature: String(d.row), role: String(d.role), model: String(d.servedModel), place: placeWord(d.locality), left: d.locality !== "local", tokens: n(d.tokens?.input) + n(d.tokens?.output), usd: n(d.costUsd) };
 };
 /** The requests to models that this workshop noted for a factory. */
 export const requestsOf = (hostDir: string, factory: string, of: { feature?: string; since?: number } = {}): Request[] =>
@@ -92,7 +94,7 @@ export interface FeatureRecord {
   /** The last event that is told here. */ seq: number;
 }
 /** The times of a step: when it held the lane, and when a command of it waited for a person's word. */
-function foldTold(told: Map<number, StepTold & { again: number }>, e: Event): void {
+export function foldTold(told: Map<number, StepTold & { again: number }>, e: Event): void {
   const d = e.data as Record<string, any>, id = e.type.startsWith("lane.") ? d.holder : d.unit, time = at(e); if (!Number.isInteger(id) || !/^(unit|lane|tool-approval)\./.test(e.type)) return;
   const s = told.get(id) ?? { unit: id, label: "", real: false, began: [], ended: null, held: [], asked: [], again: 0 }, close = (x: [number, number | null][]): void => { const last = x.at(-1); if (last && last[1] === null) last[1] = time; };
   switch (e.type) {

@@ -79,9 +79,13 @@
       if (d.state === "decided") return decided(d);
       var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, [kit.blocks(p.blocks, to), n === 3 && d.folder ? h("p", {}, kit.spot(d.folder)) : null]) : null; }, changed = h("div", {});
       kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.question, d.gate + (d.round > 1 ? " · round " + d.round : "") + " · waits " + kit.long(Date.now() - d.since) + (d.roadmap ? " · only a person decides here" : ""), [pill("wait", "●", "Waits for you"), feed()]), changed, part(1),
-        h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d))), h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
+        h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d), usual(d))), h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
       function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify(x.parts) === JSON.stringify(d.parts)) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
       soonAgain = function () { clearTimeout(look.t); look.t = setTimeout(look, 600); };
+    }
+    /** r36 (design 1b): how it usually goes at this gate. It is asked beside the brief, so the brief never waits for it. */
+    function usual() {
+      var key = id.split(":")[2], box = h("div", {}); if (key) kiln.get("/insights/gate", { key: key }, true).then(function (r) { if (r.says) box.append(card("Good to know", [h("p", {}, r.says.join(" ")), note("Only for your information. ", a("/insights#days=0&of=" + encodeURIComponent(r.measure) + "&group=" + encodeURIComponent(r.group), "How this is counted"))])); }, function () { /* a brief is whole without it */ }); return box;
     }
     /** r44 (design 1): said until the person has read it once. */
     function whose(d) {

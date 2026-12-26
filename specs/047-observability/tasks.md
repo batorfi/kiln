@@ -33,15 +33,15 @@ description: "Task list for Observability in full (r36)"
 
 ## Phase 4: Numbers (part B, US2)
 
-- [ ] T014 Tests with 0, 4, 5, 19 and 20 cases, then the one function that decides the form of a number, and "a colleague" (FR-011, FR-016).
-- [ ] T015 Tests, then the measures of people and gates, time, fixes and flows in `packages/server/src/insight/measures.ts` (FR-013).
-- [ ] T016 Tests, then the measures of models and judges, each with since when it counts (FR-013, FR-019).
-- [ ] T017 Tests, then going on from the last entry, a record that is not whole, factories taken off the list (R13).
-- [ ] T018 *Insights* in the menu with its tabs, as designs 2, 2b, 2c, 2d; every number to its cases; tables beside charts; 390 pixels, dark (FR-012, FR-071).
-- [ ] T019 The line in a gate's brief, on the page and in the terminal (FR-020).
-- [ ] T020 `kiln insights`, with its place.
-- [ ] T021 Nothing in KILN reads an insight to act: a test over the imports (FR-017).
-- [ ] T022 Time at 100,000 entries (SC-007); security review, suite, notes of part B.
+- [x] T014 Tests with 0, 4, 5, 19 and 20 cases, then the one function that decides the form of a number, and "a colleague" (FR-011, FR-016).
+- [x] T015 Tests, then the measures of people and gates, time, fixes and flows in `packages/server/src/insight/measures.ts` (FR-013).
+- [x] T016 Tests, then the measures of models and judges, each with since when it counts (FR-013, FR-019).
+- [x] T017 Tests, then going on from the last entry, a record that is not whole, factories taken off the list (R13).
+- [x] T018 *Insights* in the menu with its tabs, as designs 2, 2b, 2c, 2d; every number to its cases; tables beside charts; 390 pixels, dark (FR-012, FR-071).
+- [x] T019 The line in a gate's brief, on the page and in the terminal (FR-020).
+- [x] T020 `kiln insights`, with its place.
+- [x] T021 Nothing in KILN reads an insight to act: a test over the imports (FR-017).
+- [x] T022 Time at 100,000 entries (SC-007); security review, suite, notes of part B.
 
 ## Phase 5: The past (part C, US3)
 

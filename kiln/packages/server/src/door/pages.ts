@@ -5,6 +5,7 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/needs": { name: "Needs you", file: "needs.html", menu: true },
   "/coming-back": { name: "Coming back", file: "coming-back.html" },
   "/records": { name: "Records", file: "records.html", menu: true },
+  "/insights": { name: "Insights", file: "insights.html", menu: true },
   "/feed": { name: "Feed", file: "s19-feed.html", menu: true },
   "/health": { name: "Health", file: "health.html", menu: true },
   "/policy": { name: "Models & policy", file: "policy.html", menu: true },
@@ -29,7 +30,7 @@ export const FACTORY_PAGES: Record<string, PageAt> = {
   concepts: { name: "Concepts", file: "s21-concepts.html", menu: true },
 };
 /** The order of the approved design (decision 1). */
-const MENU = ["/needs", "/feed", "/", "concepts", "knowledge", "bench", "/records", "/explore", "/team", "/policy", "/health"];
+const MENU = ["/needs", "/feed", "/", "concepts", "knowledge", "bench", "/records", "/insights", "/explore", "/team", "/policy", "/health"];
 export interface MenuEntry { name: string; to: string; ofFactory: boolean }
 export const menu = (): MenuEntry[] => MENU.flatMap((at) => { const p = WORKSHOP_PAGES[at] ?? FACTORY_PAGES[at]!; return p.file && p.menu ? [{ name: p.name, to: at, ofFactory: !at.startsWith("/") }] : []; });
 

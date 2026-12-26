@@ -13,14 +13,14 @@ import { withChrome, type Page } from "./chrome.ts";
 /** What an owner tells of itself: nothing happens in this one. */
 export const quietEvents: Route = { path: "/events", handle: (_q, r) => { r.writeHead(200, { "content-type": "text/event-stream" }); r.write(`event: snapshot\ndata: ${JSON.stringify({ workshop: { needsAttention: false }, lastSeq: 0, metrics: {}, factory: { openGates: [], running: [], liveGate: null, runningStep: null, upNext: [] } })}\n\n`); } };
 export interface Pages { /** Where the browser is, and nowhere else. */ origin: string; /** The address of a page, with the secret: `f/shop/bench`, `feed`. */ at(page: string): string; stop(): Promise<void> }
-export async function pagesOf(server: { port: number }, secret: string): Promise<Pages> {
+export async function pagesOf(server: { port: number }, secret: string, /** Other factories of the same workshop, with records. */ more: { id: string; name: string; store: string }[] = []): Promise<Pages> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k61-pages-"))), store = join(dir, "shop"); mkdirSync(store); writeFileSync(join(store, STORE_FILE), "");
   const channel = await startChannel(channelSocketPath(store), { ready: () => true, webDoor: () => ({ factoryId: "shop", port: server.port, secret }) } as unknown as ChannelHandlers);
-  const door = await openDoor({ dir: join(dir, "host"), hostDir: join(dir, "host"), me: () => "human@anna", alone: false, factories: () => [{ id: "shop", name: "shop", store }], files: pageFiles(), started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }) }), origin = `http://127.0.0.1:${door.port}`;
+  const door = await openDoor({ dir: join(dir, "host"), hostDir: join(dir, "host"), me: () => "human@anna", alone: false, factories: () => [{ id: "shop", name: "shop", store }, ...more], files: pageFiles(), started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }) }), origin = `http://127.0.0.1:${door.port}`;
   return { origin, at: (page) => { const [path, hash] = page.split("#"); return `${origin}/${path}?secret=${door.secret}${hash === undefined ? "" : `#${hash}`}`; }, stop: async () => { await door.close(); await channel.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 /** A browser at `page` of the front door before the server at `origin`. `at` is the door's own address. */
-export async function onPage(origin: string, secret: string, page: string, run: (p: Page, at: string) => Promise<void>): Promise<void> {
-  const door = await pagesOf({ port: Number(new URL(origin).port) }, secret);
+export async function onPage(origin: string, secret: string, page: string, run: (p: Page, at: string) => Promise<void>, more: { id: string; name: string; store: string }[] = []): Promise<void> {
+  const door = await pagesOf({ port: Number(new URL(origin).port) }, secret, more);
   try { await withChrome(door.at(page), (p) => run(Object.assign(p, { place: door.origin }), door.origin)); } finally { await door.stop(); }
 }
