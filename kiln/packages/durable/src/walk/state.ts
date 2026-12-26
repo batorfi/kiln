@@ -1,5 +1,6 @@
 // The walk's state and its pure reducers (data-model §3.2, research R3/R9). The WHOLE state of a walk lives in the row's checkpoint, so kill-and-resume is the library's, not a new mechanism.
 // Everything here is a function of (flow data, state, inputs): no I/O, no clock — the same inputs give the same next state, which is what lets a restarted row recompute exactly what a killed one was about to do.
+import type { Faulty } from "./document-check.ts";
 import { atUiSlot, consequence, featureReject, order, unitRoles, upstreamOf, type Pins } from "#contracts/flow/index.ts";
 import type { Applicability, BuiltFacts, FlowDefinition, Target } from "#contracts/flow/types.ts";
 import { stepsAt, type GateStep } from "#contracts/flow/work.ts";
@@ -47,6 +48,8 @@ export interface WalkState {
   revs: Record<string, string>;
   /** The previous move's note: the next step's instruction (GATE-5). */
   instruction?: { from: string; note: string };
+  /** r63: what KILN found wrong in the document of the step that is made next. */
+  faulty?: Faulty;
   recross: Recross | null;
   /** Verification's automatic rounds: used so far, the verdict index, the verdicts consumed, and whether a person has rejected (no more automatic rounds after that). */
   fix: { used: number; ix: number; verdicts: ("pass" | "fail")[]; personRejected: boolean };

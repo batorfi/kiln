@@ -30,6 +30,7 @@ import { LIMIT_USD, openSpend } from "../spend.ts";
 import { reopen } from "../tasks/roadmap.ts";
 import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { tell, type Told } from "./told.ts";
+import { gateDocumentKey, keepFiles, lookAt, MORE_TRIES, saidTo, type GateDocumentDocData } from "./document-check.ts";
 import { applyFeatureReject, applyMove, ownStep, pinsOf, queueFor, startState, withRev, type Applied, type OutboxIntent, type PinnedState, type WalkState } from "./state.ts";
 import type { Tx } from "../store.ts";
 
@@ -38,7 +39,7 @@ export type WalkCheckpoint =
   | { phase: "admission"; round: number; gateId: string }
   | { phase: "pin"; admission: { gateId: string; key: string; decidedBy: string; admit: Admit } }
   | { phase: "begin"; w: WalkState; todo: string[] }
-  | { phase: "work"; w: WalkState; todo: string[]; unitId?: TaskId }
+  | { phase: "work"; w: WalkState; todo: string[]; unitId?: TaskId; /** r63: the name of that step in the queue. */ step?: string }
   | { phase: "verify"; w: WalkState }
   | { phase: "open"; w: WalkState }
   | { phase: "decide"; w: WalkState; gateId: string };
@@ -276,7 +277,7 @@ async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: Walk
   const here = (stepsAt(flow, w.cursor) ?? []).flatMap((x) => x.documents.map((d) => `${folder}/${d}`)), g = flow.gates.find((x) => x.key === w.cursor)!;
   const row = (await s.store.snapshot<RoadmapRowDocData>("kiln.roadmap-row", feature)) ?? {}, words = [walk.work!.title, ...(row.short && row.short !== walk.work!.title ? [row.short] : []), ...(w.instruction?.note ? [w.instruction.note] : [])].join("\n\n");
   const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
-  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(w.instruction ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.lastVerdict && w.rounds[w.cursor] && step?.place !== "judge" && (step === null || w.lastVerdict.gate === w.cursor) ? { judged: w.lastVerdict } : {}) });
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(w.instruction ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(w.lastVerdict && w.rounds[w.cursor] && step?.place !== "judge" && (step === null || w.lastVerdict.gate === w.cursor) ? { judged: w.lastVerdict } : {}) });
   return { role, ...bound, workspace: copy.place, told, writes: [...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
 }
 
@@ -313,7 +314,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   const flow = flowFor(w, task.input.walk, s.configDir);
   // a feature-level move wins over whatever step this was: the finished step's result is ignored (spec FR-023) and the walk goes back
   if (await consumePending(s, task.input.feature, w, task.input.walk, run)) return;
-  if (task.input.walk.work && !s.work && todo.length > 0) return withoutPort(run);
+  if (task.input.walk.work && !s.work && (todo.length > 0 || unitId !== undefined)) return withoutPort(run);
+  if (task.input.walk.work && s.work?.read && task.checkpoint.step !== undefined && ownStep(flow, w.cursor, task.checkpoint.step)?.documents.length) { if (await checked(s, task, w, flow, task.checkpoint.step, run)) return; if (run.signal.aborted) return; }
   if (todo.length === 0) {
     // Verification runs its bounded automatic fix rounds before the gate opens for a person
     const next = flow.gates.find((g) => g.key === w.cursor)?.mitigationCap ? "verify" : "open";
@@ -363,9 +365,28 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     await appendUnitEvent(tx, s, "unit.queued", { unit: id, label, owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `run:${task.input.feature}` });
     if (own) await appendEvent(tx, { type: "step.told", subject: task.input.feature, at: s.now(), actor: factoryActor, cause: `task:${id}`, data: { unit: Number(id), feature: task.input.feature, gate: w.cursor, role: own.role, given: own.told.given, ...(own.hooks?.length ? { hooksLeftOut: own.hooks } : {}), ...(own.hooks === null ? { hooksUnread: true } : {}) } as unknown as JSON });
     await waiting?.read(id, s.now(), `task:${task.id}`);
-    return { status: "waiting", checkpoint: { phase: "work", w, todo: rest, unitId: id }, on: [id] };
+    return { status: "waiting", checkpoint: { phase: "work", w, todo: rest, unitId: id, ...(own ? { step: role } : {}) }, on: [id] };
   });
   await s.hooks.at("walk.unit-created");
+}
+
+/** r63 T016 (FR-011): the document that the step wrote. With a fault the same step is made again, with the list; after that the feature stops, and no gate opens with half a document. True: the walk goes on from the commit made here. */
+async function checked(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, w: WalkState, flow: FlowDefinition, name: string, run: Run): Promise<boolean> {
+  const feature = task.input.feature, step = ownStep(flow, w.cursor, name)!, round = (w.rounds[w.cursor] ?? 0) + 1, doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
+  if (!doc?.place) return false; // the next step says it
+  const { faults, fine, files } = await lookAt({ read: (c, p) => s.work!.read!(c, p) }, doc as FeatureCopy, step, name), tries = w.faulty?.step === name ? w.faulty.tries : 0, again = faults.length > 0 && tries < MORE_TRIES, { faulty: _, ...clean } = w;
+  await s.hooks.at("feature.document-read");
+  if (run.signal.aborted) return true;
+  await run.commit(async (tx) => {
+    await appendEvent(tx, { type: "document.checked", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId}`, data: { feature, gate: w.cursor, round, files: step.documents, faults: faults.length, kinds: [...new Set(faults.map((f) => f.kind))], again } });
+    if (faults.length === 0) { await keepFiles(tx, { feature, gate: w.cursor, round, files, fine, tries, at: s.now() }); return { status: "running", checkpoint: { phase: "work", w: clean, todo: task.checkpoint.todo } }; }
+    if (again) return { status: "running", checkpoint: { phase: "work", w: { ...clean, faulty: { step: name, tries: tries + 1, said: saidTo(faults) } }, todo: [name, ...task.checkpoint.todo] } };
+    await keepFiles(tx, { feature, gate: w.cursor, round, files, fine: [], tries, at: s.now() }); (await tx.doc<GateDocumentDocData>("kiln.gate-document", gateDocumentKey(feature, w.cursor, round), {})).faults = plain(faults) as never;
+    Object.assign(await walkDoc(tx, feature), { status: "failed", openGateId: null });
+    await reopen(tx, task.input.walk.work!.factory);
+    return { status: "terminal", outcome: { status: "failed", message: `${step.documents.join(" and ")} still ${faults.length === 1 ? "has a fault" : `have ${faults.length} faults`} after ${MORE_TRIES + 1} tries: ${faults.slice(0, 3).map((f) => f.says).join("; ").slice(0, 300)}` } };
+  });
+  s.watch.notify(feature); return true;
 }
 
 // ── verify: Verification's automatic fix rounds (GATE-6, spec FR-032) — bounded by the pinned cap, never a person's move, never a settlement ──────────────────────────────────────────────────────

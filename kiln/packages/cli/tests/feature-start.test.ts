@@ -55,3 +55,10 @@ test("at the start a Roadmap gate is opened only when none waits and no feature 
   assert.equal(await ensureRoadmapGate(play([]), "f"), false); assert.equal(await ensureRoadmapGate(play([t(1, "kiln.roadmap", "waiting")]), "f"), false); assert.equal(await ensureRoadmapGate(play([t(1, "kiln.roadmap", "terminal"), t(2, "kiln.row", "running")]), "f"), false); assert.deepEqual(made, []);
   const over = [t(1, "kiln.roadmap", "terminal"), t(2, "kiln.row", "terminal")]; assert.equal(await ensureRoadmapGate(play(over), "f"), true); assert.equal(await ensureRoadmapGate(play(over), "f"), false);
 });
+test("documents are read from the copy alone: through no link, from nowhere outside, and a very long one only in part", async () => {
+  const d = mkdtempSync(join(tmpdir(), "k63r-")), place = join(d, "copy"); try {
+    mkdirSync(join(place, "specs"), { recursive: true }); writeFileSync(join(d, "secret.md"), "secret"); writeFileSync(join(place, "specs/spec.md"), "# S\n"); writeFileSync(join(place, "specs/long.md"), "x".repeat(3_000_000)); symlinkSync(join(d, "secret.md"), join(place, "specs/link.md")); symlinkSync(d, join(place, "out"));
+    const w = makeFeatureWork({ repo: d, copies: d, factory: "shop", config: () => { throw new Error("not asked"); } }), got = await w.read!({ place, branch: "b", base: "c", baseName: "main", documents: "specs" }, ["specs/spec.md", "specs/link.md", "out/secret.md", "../secret.md", "specs/none.md", "specs", "specs/long.md"]);
+    assert.deepEqual(got.map((g) => [g.path, g.text.length]), [["specs/spec.md", 4], ["specs/long.md", 2_000_000]]);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});

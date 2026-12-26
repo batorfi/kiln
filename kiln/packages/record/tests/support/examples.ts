@@ -108,6 +108,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "spend.stopped": { feature: "photo-notes", unit: 12, spentUsd: 4.61, limitUsd: 5, needsUsd: 0.72 },
   "spend.raised": { feature: "photo-notes", fromUsd: 5, toUsd: 8 },
   "step.not-made": { feature: "photo-notes", gate: "3-spec", reason: "no model is set for the role spec-writer" },
+  "document.checked": { feature: "photo-notes", gate: "3-spec", round: 1, files: ["spec.md"], faults: 2, kinds: ["section", "template"], again: true },
   "step.told": { unit: 12, feature: "photo-notes", gate: "3-spec", role: "spec-writer", given: [{ kind: "feature", name: "roadmap-row", digest: "a".repeat(64) }, { kind: "document", name: "concept.md", version: 2, digest: "b".repeat(64) }], hooksLeftOut: ["after_specify: speckit.git.commit"] },
   "concept.pinned": { feature: "photo-notes", versions: [{ id: "vision", version: 1 }, { id: "offline-capture", version: 2 }] },
   "concept.version-adopted": { feature: "photo-notes", conceptId: "offline-capture", from: 2, to: 3, by: "human@ana" },

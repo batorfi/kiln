@@ -18,6 +18,8 @@ export interface ToldBy {
   material: FeatureMaterial;
   /** What a person asked for when the work came back. */
   note?: { from: string; text: string };
+  /** What KILN itself found wrong in the document of this step. It quotes lines of it. */
+  faulty?: string;
   /** What the judge said last at this gate. */
   judged?: { verdict: string; note?: string; findings?: JudgeFinding[] | null };
 }
@@ -44,6 +46,8 @@ export function tell(t: ToldBy): Told {
   for (const d of own) given.push({ kind: "document", name: fileOf(d.path), digest: d.digest });
   if (own.length > 0) out.push("# Written so far at this gate", "Not approved yet:", own.map((d) => `- ${d.path}`).join("\n"));
 
+  if (t.step?.documents.length) out.push("# How KILN reads your document", ["KILN checks it before a person reads it, and shows it in parts, so that they can comment on each one.", "- Keep the headings of the template or of your instructions. Leave no words of a template.", "- A requirement is one point of a list, with a number that occurs once: `- **FR-001**: …`. Never give the number of a removed one to another.", "- Ask at most three questions, and only if the answer would change the work. Each stands in the document, under a heading `## Open questions`, on one line in exactly this form, with your suggestion first:", "  `- Q: How often does it try? → suggested: 3 times | 5 times`", "- For each place that you mark with NEEDS CLARIFICATION ask one such question. KILN writes the answer behind it, as `→ A: …`. Take the mark away then, and leave the answered question where it is."].join("\n"));
+  if (t.faulty) { out.push("# What KILN found in your document", "The document is not ready for a person yet. Put each of these right, and leave the rest as it is.", between("faults", t.faulty)); given.push({ kind: "findings", name: "faults", digest: sha256Hex(t.faulty) }); }
   if (t.note?.text.trim()) { out.push("# What the person asked for", "The work came back with this note. Deal with each point of it, and say in your last message what you did about each.", between("note", t.note.text)); given.push({ kind: "note", name: "note", digest: sha256Hex(t.note.text) }); }
   if (t.judged && (t.judged.findings?.length || t.judged.note?.trim())) {
     const said = [...(t.judged.note?.trim() ? [t.judged.note.trim()] : []), ...(t.judged.findings ?? []).map((f, i) => `${i + 1}. ${f.text}`)].join("\n");

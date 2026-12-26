@@ -71,7 +71,7 @@ export function checkDocument(d: ToCheck): Checked {
   const asked = parts.filter((p) => p.kind === "question"), open = asked.filter((p) => !p.question!.answer);
   if (open.length > MOST_QUESTIONS) fault("question", open[MOST_QUESTIONS]!.from + 1, `${open.length} questions are open; ask at most ${MOST_QUESTIONS}, and settle the others with an assumption that you name`);
   for (const q of open) if (q.question!.asks === "") fault("question", q.from + 1, "a question has no words"); else if (q.question!.options.length === 0) fault("question", q.from + 1, `the question “${q.question!.asks.slice(0, 80)}” has no suggested answer`);
-  if (unclear.length > open.length) fault("unclear", unclear[0]!, `${unclear.length} place${unclear.length === 1 ? " is" : "s are"} marked as unclear (line${unclear.length === 1 ? "" : "s"} ${some(unclear.map(String))}), and ${open.length === 0 ? "no question is asked" : `only ${open.length} question${open.length === 1 ? " is" : "s are"} asked`}`);
+  if (unclear.length > asked.length) fault("unclear", unclear[0]!, `${unclear.length} place${unclear.length === 1 ? " is" : "s are"} marked as unclear (line${unclear.length === 1 ? "" : "s"} ${some(unclear.map(String))}), and ${asked.length === 0 ? "no question is asked" : `only ${asked.length} question${asked.length === 1 ? " is" : "s are"} asked`}`);
 
   if (d.file === "tasks.md") {
     const tasks = parts.filter((p) => p.kind === "task"); if (tasks.length === 0) fault("task", null, "there is no task in the form “- [ ] T001 …”");

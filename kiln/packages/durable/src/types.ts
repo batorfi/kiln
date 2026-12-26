@@ -85,6 +85,8 @@ export interface FeatureWorkApi {
   begin(feature: string, title: string): Promise<FeatureCopy>;
   /** Which of these documents are in the copy, and the command of Spec Kit with its scripts already run. */
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
+  /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
+  read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
 }
 export interface FeatureBinding { model: string; roleVersion?: number }
 export interface FeatureStart {

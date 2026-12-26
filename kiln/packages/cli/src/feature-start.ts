@@ -1,7 +1,7 @@
 // r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
 // a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
 import { createHash } from "node:crypto";
-import { lstat, readFile, realpath } from "node:fs/promises";
+import { lstat, open, readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { prove, type Proof } from "#bench/spike/contained.ts";
 import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
@@ -88,15 +88,19 @@ export async function lookAtStart(o: FeatureStartOptions): Promise<StartLook> {
 }
 
 /** A file of the copy, never through a link and never from outside. Null: it is not there. */
-async function digestIn(place: string, path: string): Promise<string | null> {
+async function insideOf(place: string, path: string): Promise<string | null> {
   const at = join(place, path), there = await lstat(at).catch(() => null); if (!there?.isFile()) return null;
   const real = await realpath(at); if (!real.startsWith((await realpath(place)) + sep)) return null;
-  return createHash("sha256").update(await readFile(real)).digest("hex");
+  return real;
 }
+const digestIn = async (place: string, path: string): Promise<string | null> => { const real = await insideOf(place, path); return real === null ? null : createHash("sha256").update(await readFile(real)).digest("hex"); };
+/** More than a person can read at a gate, and than the check lets through. */
+const MOST_READ = 2_000_000;
 export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
   return {
     look: () => lookAtStart(o),
     start: () => lookAtStart(o),
+    read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
     begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
     prepare: async (copy, { documents, command, words }) => {
       const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;

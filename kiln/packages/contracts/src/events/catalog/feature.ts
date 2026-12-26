@@ -10,6 +10,7 @@ export const featureEntries: CatalogEntry[] = [
   entry("spend.stopped", obj({ feature: nonEmpty, unit: int, spentUsd: usd, limitUsd: usd, needsUsd: usd })),
   entry("spend.raised", obj({ feature: nonEmpty, fromUsd: usd, toUsd: usd })),
   entry("step.not-made", obj({ feature: nonEmpty, gate: nonEmpty, reason: str })),
+  entry("document.checked", obj({ feature: nonEmpty, gate: nonEmpty, round: int, files: arrayOf(nonEmpty), faults: int, kinds: arrayOf(nonEmpty), again: { type: "boolean" } })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
   entry("transcript.aged-out", obj({ archive: nonEmpty }), false),
 ];

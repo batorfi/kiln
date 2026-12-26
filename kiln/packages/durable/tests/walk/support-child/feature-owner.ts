@@ -1,5 +1,6 @@
 // A process that owns a factory whose features KILN builds itself, with played models and a played copy. It ends itself at a chosen point, as a crash would.
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { FeatureStart, FeatureWorkApi, Purse } from "#durable/types.ts";
@@ -8,25 +9,31 @@ import { rolesNeeded } from "#contracts/flow/work.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 
 export const ROLES = Object.fromEntries(rolesNeeded(v2).map((r) => [r, { model: "played", roleVersion: 1 }]));
+/** What a role writes in its n-th turn, by the name of the document. */
+export type Writes = (role: string, n: number) => Record<string, string>;
+export const GOOD: Record<string, string> = { "known.md": "# Known\n\nMost failures are short.\n", "concept.md": "# Concept: Retry\n\n## The problem\n\nOrders are lost.\n\n## Premises\n\nMost failures are short.\n\n## In scope and out of scope\n\nCards only.\n" };
+/** The concept is without its premises at first, `bad` times. */
+export const faultyFirst = (bad: number): Writes => (role, n) => (role === "researcher" ? { "known.md": GOOD["known.md"]! } : role === "concept-writer" ? { "concept.md": n <= bad ? GOOD["concept.md"]!.replace("## Premises", "## Thoughts") : GOOD["concept.md"]! } : {});
 /** Writes down each copy that it really makes. */
-export function playedWork(dir: string, o: { missing?: string[]; fails?: string; look?: Partial<FeatureStart> } = {}): FeatureWorkApi {
+export function playedWork(dir: string, o: { missing?: string[]; fails?: string; look?: Partial<FeatureStart>; writes?: Writes } = {}): FeatureWorkApi {
   return {
     start: async () => ({ roles: ROLES, missing: o.missing ?? [], ...o.look }),
     begin: async (feature, title) => { if (o.fails) throw new Error(o.fails); const place = join(dir, "copy", feature); if (!existsSync(place)) { mkdirSync(place, { recursive: true }); appendFileSync(join(dir, "copies.txt"), `${feature}\n`); } return { place, branch: title.toLowerCase().replaceAll(" ", "-"), base: "c0ffee", baseName: "main", documents: `specs/001-${feature}` }; },
+    ...(o.writes ? { read: async (c, paths) => paths.filter((p) => existsSync(join(c.place, p))).map((path) => { const text = readFileSync(join(c.place, path), "utf8"); return { path, text, digest: createHash("sha256").update(text).digest("hex") }; }) } : {}),
     prepare: async (_c, p) => ({ documents: p.documents.filter((d) => d.endsWith("/concept.md")).map((path) => ({ path, digest: "d".repeat(64) })), ...(p.command ? { command: { text: `HOW TO ${p.command}: ${p.words}`, source: `speckit.${p.command}.md`, digest: "e".repeat(64), writes: [`specs/001/${p.command}/**`], hooks: ["after_specify: speckit.git.commit"] } } : {}) }),
   };
 }
 export const turnsIn = (dir: string): { role: string; brief: string }[] => (existsSync(join(dir, "turns.txt")) ? readFileSync(join(dir, "turns.txt"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { role: string; brief: string }) : []);
 /** How many requests were really sent. */
 export const sentIn = (dir: string): number => (existsSync(join(dir, "sent.txt")) ? readFileSync(join(dir, "sent.txt"), "utf8").length : 0);
-export async function openPlayed(dir: string, o: { at?: string; missing?: string[]; fails?: string; work?: false; turn?: (role: string) => object; pays?: { most: number; real: number }; look?: Partial<FeatureStart> } = {}): Promise<Factory> {
+export async function openPlayed(dir: string, o: { at?: string; missing?: string[]; fails?: string; work?: false; turn?: (role: string) => object; pays?: { most: number; real: number }; look?: Partial<FeatureStart>; writes?: Writes } = {}): Promise<Factory> {
   const lane = createLane(), judges = v2.roster.judges;
-  const workers = { runTurn: async (i: { role: string; brief?: string; workspace: string; purse?: Purse }) => { if (o.pays) { const id = await i.purse!.reserve(o.pays.most); if (id === null) throw new Error("no room"); appendFileSync(join(dir, "sent.txt"), "x"); await i.purse!.settle(id, o.pays.real); } appendFileSync(join(dir, "turns.txt"), `${JSON.stringify({ role: i.role, brief: i.brief ?? "", workspace: i.workspace })}\n`); return { kind: "done", result: { label: i.role, results: ["done"], ...(judges.includes(i.role) ? { verdict: "approve" } : {}), ...(o.turn?.(i.role) ?? {}) } }; } };
+  const workers = { runTurn: async (i: { role: string; brief?: string; workspace: string; purse?: Purse }) => { if (o.pays) { const id = await i.purse!.reserve(o.pays.most); if (id === null) throw new Error("no room"); appendFileSync(join(dir, "sent.txt"), "x"); await i.purse!.settle(id, o.pays.real); } if (o.writes) { const at = join(i.workspace, "specs/001-retry"), n = turnsIn(dir).filter((t) => t.role === i.role).length + 1; mkdirSync(at, { recursive: true }); for (const [name, text] of Object.entries(o.writes(i.role, n))) writeFileSync(join(at, name), text); } appendFileSync(join(dir, "turns.txt"), `${JSON.stringify({ role: i.role, brief: i.brief ?? "", workspace: i.workspace })}\n`); return { kind: "done", result: { label: i.role, results: ["done"], ...(judges.includes(i.role) ? { verdict: "approve" } : {}), ...(o.turn?.(i.role) ?? {}) } }; } };
   return openFactory({ store: join(dir, "s"), lane: lane.api, tasks: lane.kinds, workers: workers as never, factoryId: "shop", ...(o.work === false ? {} : { work: playedWork(dir, o) }), ...(o.at ? { hooks: { at: (p: string) => { if (p === o.at) { writeFileSync(join(dir, "killed"), p); process.kill(process.pid, "SIGKILL"); } }, fault() {} } } : {}) });
 }
 if (process.argv[1] === import.meta.filename) {
   setInterval(() => {}, 1000); // nothing else keeps this process alive while it waits
-  const [, , dir, at] = process.argv, f = await openPlayed(dir!, { at, ...(process.argv[5] === "pays" ? { pays: { most: 1, real: 0.25 } } : {}) }); await f.ready; const { approveRoadmap, openRoadmap, withRows } = await import("./roadmap.ts");
+  const [, , dir, at] = process.argv, f = await openPlayed(dir!, { at, ...(process.argv[5] === "writes" ? { writes: faultyFirst(1) } : {}), ...(process.argv[5] === "pays" ? { pays: { most: 1, real: 0.25 } } : {}) }); await f.ready; const { approveRoadmap, openRoadmap, withRows } = await import("./roadmap.ts");
   if (process.argv[4] === "open") { await withRows(f, [{ id: "retry", short: "Retry a payment" }]); await openRoadmap(f); }
   await approveRoadmap(f, "retry"); await f.walks.next("retry"); await f.close(); process.exit(0);
 }
