@@ -47,7 +47,7 @@ function partOf(f: FileView, said: string): Row {
 const LETTERS = "abcdefghij", answered = (r: Row): string | null => r.answer ?? r.question!.answer;
 function questionText(f: FileView, r: Row): string { const a = answered(r); return `${handle(f, r).padEnd(4)}${r.question!.asks}\n      ${a !== null ? `answered: ${a}${r.answer !== undefined ? "  (not sent yet)" : ""}` : r.question!.options.map((x, i) => `[${LETTERS[i]}] ${x}${i === 0 ? " (suggested)" : ""}`).join("  ") || "kiln gate answer takes your own words"}`; }
 function beside(r: Row): string[] {
-  return [...(r.said ?? []).flatMap((s) => [`      ${s.who}, round ${s.round}: ${one(s.text)}`, `      writer: ${s.reply ? `${s.reply.state === "changed" ? "Changed." : "Not changed."}${s.reply.says ? ` ${s.reply.says}` : ""}` : "– no answer"}`]), ...(r.kept ? ["      your words, kept"] : []), ...(r.comment !== undefined ? [`      you, not sent yet: ${one(r.comment)}`] : []), ...(r.mine ? [`      your words, not sent yet: ${one(r.mine.text)}`] : [])];
+  return [...(r.said ?? []).flatMap((s) => [`      ${s.who}, round ${s.round}: ${one(s.text)}`, `      writer: ${s.reply ? `${s.reply.state === "changed" ? "Changed." : "Not changed."}${s.reply.says ? ` ${s.reply.says}` : ""}${s.reply.state === "changed" && r.change === "same" ? "  (this part itself is the same as before)" : ""}` : "– no answer"}`]), ...(r.kept ? ["      your words, kept"] : []), ...(r.comment !== undefined ? [`      you, not sent yet: ${one(r.comment)}`] : []), ...(r.mine ? [`      your words, not sent yet: ${one(r.mine.text)}`] : [])];
 }
 const wholeText = (r: Row): string => r.text.split("\n").map((l) => `      ${l}`).join("\n");
 function rowText(f: FileView, r: Row, whole: boolean): string {
@@ -60,6 +60,7 @@ export function readText(v: DocumentView, o: { file?: string; part?: string; all
   const f = fileOf(v, o.file), gate = v.gateId.split(":")[2]!, out: string[] = [];
   if (o.part !== undefined) { const r = partOf(f, o.part); return r.question ? [questionText(f, r), ...beside(r)].join("\n") : [rowText(f, r, true), ...(r.pieces ? ["", `      Since the last round: ${changedText(r)}`] : [])].join("\n"); }
   out.push(`${gateName(gate, flowOf(CURRENT_FLOW))}, round ${v.round}: ${ABOUT_DOCUMENT[gate]?.asks ?? f.name}`, `${f.name}${v.files.length > 1 ? `   also here: ${v.files.filter((x) => x !== f).map((x) => `${x.name}${x.counts.open ? ` (${many(x.counts.open, "question")} open)` : ""}`).join(", ")}` : ""}`, "");
+  if (v.besides.length > 0) out.push(`Approving also commits ${many(v.besides.length, "file")} that this gate does not show: ${v.besides.slice(0, 8).join(", ")}${v.besides.length > 8 ? " …" : ""}`);
   for (const c of v.ownWords.changed) out.push(`! The writer changed your own words at ${c.title} (${c.file}). You wrote: ${one(c.was)}`); if (v.replies && v.replies.silent > 0) out.push(`! ${v.replies.silent} of ${many(v.replies.all, "comment")} of the last round ${v.replies.silent === 1 ? "has" : "have"} no answer.`);
   if (o.changes) {
     if (f.since === null) return [...out, "This is its first round. Nothing can have changed."].join("\n"); let same = 0;

@@ -1,5 +1,8 @@
 // r63 T020, T021 (FR-012 to FR-016, designs g02, g05, g05b, g06): a gate's documents as a person reads and answers them: in parts, with what changed since the last round, what they wrote, and what the writer answered.
 // The page and the terminal show the same. It only reads.
+import { existsSync } from "node:fs";
+import { git } from "#scan/git.ts";
+import type { FeatureWorkDocData } from "#durable/types.ts";
 import { compare, pieces, type Change, type Pair, type Piece } from "#contracts/documents/compare.ts";
 import { partsOf, type Part } from "#contracts/documents/parts.ts";
 import type { Factory } from "#durable/factory.ts";
@@ -30,6 +33,8 @@ export interface DocumentView {
   /** Of the last round's comments. Null: there were none. */
   replies: { all: number; changed: number; kept: number; silent: number } | null;
   ownWords: { kept: number; changed: { file: string; title: string; was: string; now: string | null }[] };
+  /** Files in the feature's folder that go into the commit of an approval, and that this gate does not show. */
+  besides: string[];
   earlier: { round: number; gateId: string; who: string; at: number; comments: number; words: number; answers: number }[];
 }
 /** The question of a gate whose work is a document, and what approving fixes (designs g02 to g06). */
@@ -44,13 +49,17 @@ export const ABOUT_DOCUMENT: Record<string, { asks: string; fixes: string }> = {
 const FIRST = ["tasks.md", "spec.md", "concept.md", "design.md"];
 const NOT_ITS_OWN = (p: Part): boolean => p.title === p.id;
 
+async function besidesOf(copy: FeatureWorkDocData | undefined, shown: string[]): Promise<string[]> {
+  if (!copy?.place || !copy.documents || !existsSync(copy.place)) return [];
+  const out = await git(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", `:(literal)${copy.documents}`]).catch(() => ""); return out.split("\0").filter(Boolean).map((l) => l.slice(3)).filter((p) => !shown.includes(p)).slice(0, 100);
+}
 export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: string; me: string }, gateId: string): Promise<DocumentView | null> {
   const got = await withReader(o.storeDir, async (r) => {
     const read = <T>(name: DocName, key: string): Promise<T | undefined> => r.snapshot(name as never, key) as Promise<T | undefined>;
     const d = await read<GateDocumentDocData>("kiln.gate-document", gateId); if (!d?.files?.length || !d.feature || !d.gate) return null;
     const rounds: { round: number; gateId: string; d?: GateDocumentDocData; a?: GateAnswersDocData }[] = [];
     for (let n = 1; n < (d.round ?? 1); n++) { const id = gateDocumentKey(d.feature, d.gate, n); rounds.push({ round: n, gateId: id, d: await read("kiln.gate-document", id), a: await read("kiln.gate-answers", id) }); }
-    return { d, rounds, after: d.after ? await read<GateAnswersDocData>("kiln.gate-answers", d.after) : undefined, own: await read<OwnWordsDocData>("kiln.own-words", ownWordsKey(d.feature, d.gate)) };
+    return { d, rounds, after: d.after ? await read<GateAnswersDocData>("kiln.gate-answers", d.after) : undefined, own: await read<OwnWordsDocData>("kiln.own-words", ownWordsKey(d.feature, d.gate)), copy: await read<FeatureWorkDocData>("kiln.feature-work", d.feature) };
   });
   if (!got) return null; const { d, rounds, after, own } = got, draft = await o.f.drafts.read(gateId, o.me), round = d.round ?? 1;
   const mine = (list: { file: string; part: string; text: string }[] | undefined, file: string, part: string): string | undefined => list?.find((w) => w.file === file && w.part === part)?.text;
@@ -72,6 +81,6 @@ export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: stri
   const files = d.files!.map(fileView), first = files.find((f) => FIRST.includes(f.name)) ?? files.at(-1)!, all = after?.comments ?? [], state = (s: string): number => all.filter((c) => c.reply?.state === s).length;
   for (const c of left) (files.find((f) => f.name === c.file) ?? first).loose.push(said(c));
   return { gateId, feature: d.feature!, round, first: first.name, files, fine: d.fine ?? [], tries: d.tries ?? 0, digest: draft?.digest ?? null, written: { comments: draft?.comments?.length ?? 0, words: draft?.words?.length ?? 0, answers: draft?.answers?.length ?? 0 },
-    questions: { all: files.reduce((n, f) => n + f.counts.questions, 0), open: draft?.open ?? 0 }, replies: all.length === 0 ? null : { all: all.length, changed: state("changed"), kept: state("kept"), silent: all.filter((c) => !c.reply).length }, ownWords: { kept, changed: changedOwn },
+    questions: { all: files.reduce((n, f) => n + f.counts.questions, 0), open: draft?.open ?? 0 }, replies: all.length === 0 ? null : { all: all.length, changed: state("changed"), kept: state("kept"), silent: all.filter((c) => !c.reply).length }, ownWords: { kept, changed: changedOwn }, besides: await besidesOf(got.copy, d.files!.map((f) => f.path)),
     earlier: rounds.filter((x) => x.a?.gateId).map((x) => ({ round: x.round, gateId: x.gateId, who: whoIs(x.a!.by ?? "", o.me), at: x.a!.at ?? 0, comments: x.a!.comments?.length ?? 0, words: x.a!.words?.length ?? 0, answers: x.a!.answers?.length ?? 0 })) };
 }

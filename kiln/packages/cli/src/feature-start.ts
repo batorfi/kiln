@@ -102,7 +102,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     start: () => lookAtStart(o),
     read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
     begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
-    commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents], subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made }; },
+    commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents], subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made, files: r.files.slice(0, 200) }; },
     write: async (copy, files) => {
       for (const f of files) {
         const at = join(copy.place, f.path), folder = await realpath(dirname(at)); if (!folder.startsWith((await realpath(copy.place)) + sep)) throw new Error("a document of this feature leads out of its copy");

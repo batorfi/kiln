@@ -45,3 +45,7 @@ test("the command itself: a folder without a record, and an option that it does 
   const main = join(import.meta.dirname, "../src/main.ts"), dir = mkdtempSync(join(tmpdir(), "k63u-")), kiln = (...a: string[]) => spawnSync(process.execPath, [main, "gate", ...a], { encoding: "utf8", timeout: 30_000 });
   try { const a = kiln("read", "--store", dir); assert.equal(a.status, 2); assert.match(a.stderr, /there is no record at/); const b = kiln("approve", "--stor", dir); assert.equal(b.status, 2); assert.match(b.stderr, /--stor is not an option[\s\S]*usage:/); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test("a file that the gate does not show, and that an approval would commit, is named", () => shop(async (x) => {
+  const copy = join(x.dir, "copy/retry"); assert.doesNotMatch(ok(await x.run("read")), /does not show/); spawnSync("git", ["init", "-q"], { cwd: copy }); writeFileSync(join(copy, "specs/001-retry/extra \u001b[31m.sh"), "x"); writeFileSync(join(copy, "elsewhere.txt"), "x");
+  const t = ok(await x.run("read")); assert.match(t, /Approving also commits 1 file that this gate does not show: specs\/001-retry\/extra/); assert.ok(!t.includes("elsewhere"));
+}));

@@ -76,3 +76,6 @@ test("every document of this repository's own features is read whole: no line is
   assert.ok(n > 100);
 });
 test("a hostile text is read in little time", () => { const t0 = performance.now(); for (const s of ["- Q: " + " ->".repeat(60_000), "#".repeat(200_000), "- **".repeat(60_000), "`".repeat(200_000), "<!--".repeat(50_000), ("# a" + " #".repeat(60_000)), "# " + "*(".repeat(60_000), "- **FR-001**: " + " ".repeat(200_000) + "x"]) partsOf(s); partsOf("- **FR-001**: a\n".repeat(20_000)); assert.ok(performance.now() - t0 < 2000, `${performance.now() - t0} ms`); });
+test("a document in which every point is another one does not hold KILN up", () => {
+  const all = (c: string) => partsOf(Array.from({ length: 1500 }, (_, i) => `- **FR-${i + 1}**: ${Array.from({ length: 60 }, (_, k) => `${c}${(i * 60 + k) % 99991}`).join(" ")}`).join("\n")), a = all("a"), b = all("b"), t0 = performance.now(), r = compare(a, b); assert.equal(r.length, 1500); assert.ok(performance.now() - t0 < 3000, `${performance.now() - t0} ms`);
+});

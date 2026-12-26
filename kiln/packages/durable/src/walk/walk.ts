@@ -497,10 +497,11 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
   const round = w.rounds[gate]!;
   const merging = gate === "9-pr" && rec?.move.kind === "approve" && (await s.store.snapshot<ConceptPinDocData>("kiln.concept-pin", feature))?.versions !== undefined, approved = merging ? await headOf(s) : null;
   // r63 (FR-015): the person's words and answers stand in the copy before anybody goes on from it. Done again after a crash it writes the same
-  let kept: { commit: string; made: boolean } | null = null, names: string[] = [];
+  let kept: { commit: string; made: boolean; files?: string[] } | null = null, names: string[] = [];
   if (rec && walk.work && s.work?.write) {
     const a = await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", gateId), copy = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
-    if (a?.files && copy?.place && (a.words?.length || a.answers?.length)) await s.work.write(copy as FeatureCopy, a.files.map((f) => ({ path: f.path, text: f.text })));
+    const read = rec.move.kind === "approve" ? (a?.files ?? (await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId))?.files) : a?.words?.length || a?.answers?.length ? a.files : undefined; // approved is what was read, also when the file was changed since
+    if (read && copy?.place) await s.work.write(copy as FeatureCopy, read.map((f) => ({ path: f.path, text: f.text })));
     await s.hooks.at("feature.answers-written");
     if (run.signal.aborted) return;
     // FR-017: what was approved is one commit on the feature's branch, before the next step reads it
@@ -512,7 +513,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
   await run.commit(async (tx) => {
     if (kept) {
       const fw = await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}); fw.commits = { ...plain(fw.commits ?? {}), [gateId]: kept.commit };
-      await appendEvent(tx, { type: "document.committed", subject: feature, at: s.now(), actor: factoryActor, cause: rec!.key, data: { feature, gate, round, commit: kept.commit, files: names } });
+      await appendEvent(tx, { type: "document.committed", subject: feature, at: s.now(), actor: factoryActor, cause: rec!.key, data: { feature, gate, round, commit: kept.commit, files: kept.files ?? names } });
     }
     const wd = await walkDoc(tx, feature);
     wd.openGateId = null;

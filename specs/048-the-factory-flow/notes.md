@@ -36,3 +36,30 @@ What was found while building, and what differs from the plan. Newest part last.
 - A step that fails for good ends its feature until the ways on after a stop are built (T032, T033).
 - A contained command reads files outside the home folder, such as `/Library` or another disk. It cannot send them anywhere, but its output goes to the model of the step.
 - Git does not work inside a contained command: its data lies in the person's own project.
+
+## Part B: a document is read and answered (T014 to T022)
+
+### What works now
+
+- KILN checks a document without a model before a person reads it. The writer tries again twice at most.
+- At the gate the document stands in its parts, on the page and in the terminal. A person comments on a part, writes their own words and answers the writer's questions. All of it is kept half a second after the last key, also when KILN stops, and goes out in the same commit as the move.
+- The next round shows what changed, the writer's answer to each comment, and each comment without one. Words of the person that the writer changed are named.
+- An approval waits for the answers to all questions. It puts the person's words into the document, and makes one commit on the feature's branch, once, also after a crash.
+- `kiln gate read|comment|answer|change|approve|revise|reject` find the gate that waits by themselves.
+- SC-004: twelve comments over three rounds, with a restart while they were written: none was lost (`cli/tests/gate-paper.test.ts`).
+
+### Different from the plan and the designs
+
+- **Move and Split** at the Work plan write the beginning of a comment, which the plan's writer carries out. KILN does not change the order by itself, because numbers and dependencies hang on it.
+- **Approve and hand over the routine gates** approves first and then asks once more which gates KILN may pass.
+- **Long specifications** are shown whole in the first round, and not folded after a few requirements.
+- The terminal asks once before it decides. `--yes` leaves the question out.
+- **The front door** has a list of what it lets through. `gate/document` and `gate/draft` are on it.
+
+### Found by the security review of 2026-12-26
+
+- An approval committed the whole folder of the feature, also files that the gate did not show. They are now named before the approval, and stand in the record after it.
+- A document changed after the approval and before the commit would have been committed as changed. What was read is now written first.
+- A project inside the folder, with Git settings of its own, is refused, and starts nothing.
+- A document of 1500 points in which every one is new kept KILN busy for 25 seconds. The search by words has a limit now.
+- A writer can say "changed" where nothing changed. The page and the terminal say when the part is the same as before.

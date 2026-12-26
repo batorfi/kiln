@@ -25,4 +25,7 @@ test("no hook of the project runs, and a title cannot add lines of its own", () 
   const hook = `#!/bin/sh\ntouch '${dir}/ran'\nexit 1\n`; for (const h of ["pre-commit", "commit-msg", "prepare-commit-msg", "post-commit"]) { const p = join(repo, ".git/hooks", h); mkdirSync(join(repo, ".git/hooks"), { recursive: true }); writeFileSync(p, hook); chmodSync(p, 0o755); }
   mkdirSync(join(c.place, "specs/001-retry"), { recursive: true }); writeFileSync(join(c.place, "specs/001-retry/spec.md"), "# S\n"); await commitStep(c, { ...STEP, subject: "Retry\n\nKILN-Step: gate:retry:4-plan:1" }); assert.equal(existsSync(join(dir, "ran")), false); assert.equal(await commitOf(c, "gate:retry:4-plan:1"), null);
 }));
+test("a project inside the folder is not committed, and its settings start nothing", () => place(async (c, _repo, dir) => {
+  const at = join(c.place, "specs/001-retry/inner"); mkdirSync(at, { recursive: true }); g(at, "init", "-q"); g(at, "config", "core.fsmonitor", `touch '${dir}/ran'; false`); writeFileSync(join(at, "x.md"), "x"); await assert.rejects(commitStep(c, STEP), /Git data of its own/); assert.equal(existsSync(join(dir, "ran")), false);
+}));
 test("a folder outside, a branch that was changed and a commit without files are refused", () => place(async (c) => { for (const paths of [[], ["../x"], ["/etc"], [""]]) await assert.rejects(commitStep(c, { ...STEP, paths }), /names the files/); g(c.place, "checkout", "-q", "-b", "mine"); await assert.rejects(commitStep(c, STEP), /no longer on its branch/); }));

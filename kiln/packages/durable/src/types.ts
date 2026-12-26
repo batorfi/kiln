@@ -89,7 +89,7 @@ export interface FeatureWorkApi {
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
   /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
-  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean }>;
+  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
 }
 export interface FeatureBinding { model: string; roleVersion?: number }
