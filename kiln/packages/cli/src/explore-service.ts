@@ -57,7 +57,7 @@ export function withoutCommands(said: string): string {
 }
 const why = (e: unknown): string => (e instanceof GitFailure ? `git could not read the repository: ${e.reason}` : withoutCommands((e as Error).message));
 /** A reason that a person can read becomes the answer. Anything else is KILN's own fault, and stays one. */
-async function told<T>(go: () => Promise<T>): Promise<T> { try { return await go(); } catch (e) { if (e instanceof ExploreError || e instanceof GitFailure) throw new Fault(422, why(e)); throw e; } }
+async function told<T>(go: () => Promise<T>): Promise<T> { try { return await go(); } catch (e) { if (/works without a model, so it cannot answer/.test((e as Error)?.message)) throw new Fault(409, "something else works in this space now, such as its tests. Your question was not asked. Ask it when that has finished"); if (e instanceof ExploreError || e instanceof GitFailure) throw new Fault(422, why(e)); throw e; } }
 const clean = <T>(x: T): T => (typeof x === "string" ? printable(x) : Array.isArray(x) ? x.map(clean) : x !== null && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [printable(k), clean(v)])) : x) as T;
 const size = (n: number): string => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;

@@ -131,14 +131,14 @@ Paths are under `kiln/` unless they start with `specs/`, `docs/` or `.specify/`.
 - [x] T064 [US6] *Explore* (designs 6d, 6e): spaces, map with its list, ask, entries, hot spots, tests after a yes to exactly these commands, questions, traces, keep, correct, forget (FR-053, FR-054; depends on T063, T015).
 - [x] T065 [US6] Nothing is written into the explored repository, proven for every act.
 - [x] T066 [US6] From an empty home to the first Roadmap gate in the browser with a played model, for an existing and an empty repository.
-- [ ] T067 [US6] Security review, suite, documents, pull request 6.
+- [X] T067 [US6] Security review, suite, documents, pull request 6.
 
 ## Phase 8: The whole
 
-- [ ] T068 The list of places without "not yet" (FR-070, SC-002).
-- [ ] T069 Everything by keyboard, at 390 and 1280 pixels, light and dark, on every page (FR-073, SC-009). No page asks for a path, key or id (SC-007).
-- [ ] T070 Quickstart 1 to 10 in a live KILN with a local model; result in `notes.md`.
-- [ ] T071 PRD, concepts, roadmap: the row is closed, r44 is next.
+- [X] T068 The list of places without "not yet" (FR-070, SC-002).
+- [X] T069 Everything by keyboard, at 390 and 1280 pixels, light and dark, on every page (FR-073, SC-009). No page asks for a path, key or id (SC-007).
+- [X] T070 Quickstart 1 to 10 in a live KILN with a local model; result in `notes.md`.
+- [X] T071 PRD, concepts, roadmap: the row is closed, r44 is next.
 - [ ] T072 A person goes from `kiln init` to the first Roadmap gate and says how long it took (SC-006). Someone who never used the terminal tries SC-011. *Needs people.*
 
 ## Dependencies
