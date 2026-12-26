@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:remark.decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "how": {
+   "enum": [
+    "worker",
+    "roadmap",
+    "left"
+   ],
+   "type": "string"
+  },
+  "remark": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "remark",
+  "how"
+ ],
+ "title": "remark.decided (version 1)",
+ "type": "object"
+}

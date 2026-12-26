@@ -66,12 +66,13 @@ description: "Task list for KILN builds a real feature (r63)"
 
 ## Phase 7: Merging (part E, US7)
 
-- [ ] T038 Tests, then the search for keys and private paths in commits and text (FR-036, US7.9).
-- [ ] T039 Tests with a local "remote" and a played `gh`, then push and one pull request, also after a failure or a crash: `workshop/src/publish.ts` (R12, FR-035, FR-036).
-- [ ] T040 Tests, then the state on the code host, merged elsewhere, somebody else's commit, main moved on (R13, FR-037, FR-039).
-- [ ] T041 Tests, then merging the approved commit, and without a code host into the local main branch (FR-038).
-- [ ] T042 The pages as designs g11, g12, g12b, g12c; `kiln feature merge|publish`.
-- [ ] T043 Security review, suite, notes of part E.
+- [x] T038 Tests, then the search for keys and private paths in commits and text (FR-036, US7.9).
+- [x] T039 Tests with a local "remote" and a played `gh`, then push and one pull request, also after a failure or a crash: `workshop/src/publish.ts` (R12, FR-035, FR-036).
+- [x] T040 Tests, then the state on the code host, merged elsewhere, somebody else's commit, main moved on (R13, FR-037, FR-039).
+- [x] T041 Tests, then merging the approved commit, and without a code host into the local main branch (FR-038).
+- [x] T042 The pages as designs g11, g12, g12b, g12c; `kiln feature merge|publish`.
+- [x] T043 Security review, suite, notes of part E.
+- [x] T051 Asked for by the user on 2026-12-26, to be done after part E: the screen of the Implementation gate shows all tasks of `tasks.md`, each with its state (not started, in work, completed, stopped), and stays true while KILN builds.
 
 ## Phase 8: Seeing, and new projects (part F, US6, US8)
 

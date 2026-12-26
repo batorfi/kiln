@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:branch.pushed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commits": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "commit",
+  "commits"
+ ],
+ "title": "branch.pushed (version 1)",
+ "type": "object"
+}

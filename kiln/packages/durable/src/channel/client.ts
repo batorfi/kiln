@@ -2,6 +2,7 @@
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
+import type { MergeAct, MergeView } from "../walk/merge.ts";
 import type { CommandSet } from "../types.ts";
 import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
@@ -70,6 +71,8 @@ export interface ChannelClient {
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
   goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
   stopOf(feature: string): Promise<StopView | null>;
+  mergeOf(feature: string): Promise<MergeView | null>;
+  mergeAct(feature: string, key: Key, by: string, act: MergeAct): Promise<CommandOutcome<{ kind: string }>>;
   allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
@@ -251,6 +254,8 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     goOn: async (feature, key, by, n, way) => answered(await request({ op: "feature.go-on", feature, key, by, n, way }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ kind: string }>,
     stopOf: async (feature) => { const r = await request({ op: "stop.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as StopView | null; },
+    mergeOf: async (feature) => { const r = await request({ op: "merge.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as MergeView | null; },
+    mergeAct: async (feature, key, by, act) => answered(await request({ op: "merge.act", feature, key, by, act }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ kind: string }>,
     commandsOf: async (feature) => { const r = await request({ op: "commands.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as CommandsView | null; },
     allowCommands: async (feature, key, by, set) => answered(await request({ op: "commands.allow", feature, key, by, set }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ digest: string; tried: boolean }>,
     lookAgain: async (gateId, key, by) => answered(await request({ op: "gate.look-again", gateId, key, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ role: string }>,

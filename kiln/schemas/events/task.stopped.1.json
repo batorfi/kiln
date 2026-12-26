@@ -16,7 +16,10 @@
     "nothing",
     "packages",
     "document",
-    "step"
+    "step",
+    "private",
+    "push",
+    "request"
    ],
    "type": "string"
   },

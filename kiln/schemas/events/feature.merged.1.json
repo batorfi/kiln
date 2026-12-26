@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:feature.merged/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "where": {
+   "enum": [
+    "here",
+    "host"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "commit",
+  "where",
+  "by"
+ ],
+ "title": "feature.merged (version 1)",
+ "type": "object"
+}

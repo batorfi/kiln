@@ -42,7 +42,7 @@ export interface BuildDocData { feature?: string; n?: number; /** The commit it 
 export const buildKey = (feature: string, n: number): string => `${feature}:${n}`;
 export const taskStep = (feature: string, n: number, id: string): string => `task:${feature}:${n}:${id}`;
 
-export interface BuildInput { feature: string; n: number; walk: WalkInput; w: WalkState; flow: FlowDefinition; /** A repair that a gate asked for. Absent: the tasks of the plan. */ repair?: { id: string; gate: string }; /** Begin again at the safe point: the attempt before is set aside. */ aside?: { to: string; name: string } }
+export interface BuildInput { feature: string; n: number; walk: WalkInput; w: WalkState; flow: FlowDefinition; /** A repair that a gate asked for. Absent: the tasks of the plan. */ repair?: { id: string; gate: string }; /** Begin again at the safe point: the attempt before is set aside. */ aside?: { to: string; name: string; published?: true } }
 type Run = Runtime<any, BuildResult>;
 type BuildCheckpoint = { phase: "begin" } | { phase: "next" } | { phase: "take"; i: number; unitId: TaskId } | { phase: "check"; i: number; c: number } | { phase: "keep"; i: number } | { phase: "stopped"; i: number };
 export type BuildResult = { state: "done" | "moved" | "ended" };

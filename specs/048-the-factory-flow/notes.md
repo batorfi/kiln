@@ -130,3 +130,33 @@ What was found while building, and what differs from the plan. Newest part last.
 ### Known limits
 
 - `durable/tests/walk/real-worker-walk.test.ts` and `workers/tests/conversation.test.ts` share the local model. Run at the same time, one runs out of time; each passes alone.
+
+## Part E: merging, and the list of tasks (T038 to T043, T051), 2026-12-26
+
+- Approving at Merge pushes all commits of the feature's branch and opens one pull request with the approved text. It merges nothing. The page says before what goes out and where to.
+- While the pull request is open, the page shows its checks, reviews, conflicts and what colleagues wrote, and says when GitHub was asked last. Merging is a second step of a person, in KILN or on GitHub.
+- A failed check or a remark goes to the worker only when a person sends it. The new commits go into the same pull request.
+- Without a code host the branch goes into the local main branch.
+- Terminal: `kiln feature publish`, `kiln feature merge`.
+- T051: the Implementation gate lists every task of `tasks.md` as not started, in work, completed or stopped, with its files, requirements, commit and repairs. The list renews itself while KILN builds.
+- All tests use a folder that stands for GitHub and a played `gh`. The real GitHub was not reached by any of them.
+
+### Different from the plan and the designs
+
+- **Main that moved** is brought in with a merge commit and not by rebase (R13).
+- **Handed-over work** waits at the Merge gate for a person when the project has a code host, also when Merge was included. `the-flow.md` §8.2 lets a person include Merge; FR-035 asks for a person before a push. The stricter one is built.
+- **A found place** can be cleared by a person with a reason, which is recorded.
+- **One request**, `gate/act`, instead of one for each act.
+
+### Found by the crash tests and the security review
+
+- The four points at which KILN can be stopped between approval and main were not declared, so no proof would have missed them. They are, and a stop after the push, after opening and after the merge ends with one pull request and one merge.
+- A delegation with Merge included would have pushed without a person at the gate. It is refused.
+- Names of checks, people and files that come from GitHub could have put lines of their own into what the worker reads. They are kept to one line, and texts of others stand quoted.
+- A feature from before r63 was offered "Push, and open the pull request?" though nothing is pushed for it. It has its old words again.
+
+
+### Known limits of part E
+
+- `durable/tests/proof/real-worker-walk-kill.proof.test.ts` fails with gemma4:12b, on the commit before part E in the same way. Its sample config lets a worker only read and write files, and the model calls `list-files`, or a command line. With the agent files that KILN ships, the kill and the restart work, and then the model needs more than the 2 to 3 minutes that one reply may take.
+- `real-worker-walk.test.ts` and `conversation.test.ts` use a paid cloud model as soon as `OPENROUTER_API_KEY` is set. Take it out of the environment for a local run.

@@ -174,6 +174,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/workshop/src/publish.ts",
+      "reason": "r63 (FR-036 to FR-038): pushes the branch of an approved feature with the system's own git, and opens, reads and merges its pull request with the person's own gh. Only after a person approved at the Merge gate. No URL in the file.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/workshop/src/copies.ts",
       "reason": "r63 (FR-001): the same precedent as worktree.ts: the system's own `git` binary (worktree add/remove, status, and one fetch of the main branch from the remote that the person configured). No URL in the file.",
       "loopbackOnly": true

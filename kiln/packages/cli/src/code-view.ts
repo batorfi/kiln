@@ -2,12 +2,14 @@
 import type { FeatureRecord } from "#server/records.ts";
 import type { BuildDocData, BuildItem } from "#durable/tasks/build-task.ts";
 import type { CommandRun, FeatureWorkDocData } from "#durable/types.ts";
+import type { BuildTask } from "#contracts/documents/tasks.ts";
 import type { CommandsView } from "#durable/walk/commands.ts";
 import type { ProofDocData } from "#durable/walk/proof.ts";
 import { requirementsOf, sameId, type RequirementState, type RequirementStateDocData } from "#durable/walk/requirements.ts";
 import type { StopView } from "#durable/walk/stop.ts";
 import type { WalkState } from "#durable/walk/state.ts";
 import { git } from "#scan/git.ts";
+import { mainIn } from "#server/copies-port.ts";
 import { inPlain } from "#bench/spike/command.ts";
 
 export type Reads = <T extends object>(name: string, key: string) => Promise<T | undefined>;
@@ -42,6 +44,15 @@ export async function buildView(read: Reads, feature: string, w: WalkState | und
       went: [...(it.went ?? []).map((g, k) => ({ ok: !g.failed, text: g.failed ? `${k === 0 ? "First try" : `Repair ${k}`}: “${plain(g.failed.command)}” failed` : `${k === 0 ? "The worker wrote" : `Repair ${k} was written`}` })), ...ran.filter((r) => r.exit === 0).map((r) => ({ ok: true, text: `“${plain(r.text)}” passed` }))] } : null,
   };
 }
+/** T051: all tasks of `tasks.md`, each with how it stands, for the screen of the Implementation gate: before it is approved, while KILN builds, and after it. Repairs that a later gate asked for stand below them. */
+export type Progress = "not-started" | "in-work" | "completed" | "stopped";
+export interface ProgressView { state: "waits" | "building" | "stopped" | "done"; done: number; all: number; tasks: { id: string; title: string; state: Progress; /** Its test is written and waits for the task that makes it pass. */ held: boolean; repair: boolean; test: boolean; files: string[]; requirements: string[]; commit: string | null; tries: number; byHand: boolean; at: number | null; endedAt: number | null }[] }
+const STANDS: Record<string, Progress> = { waiting: "not-started", running: "in-work", held: "in-work", committed: "completed", stopped: "stopped" };
+export async function progressView(read: Reads, feature: string, w: WalkState | undefined, plan: BuildTask[]): Promise<ProgressView | null> {
+  const d = w?.build && !w.build.aside ? await read<BuildDocData>("kiln.build", `${feature}:${w.build.n}`) : undefined, items = d?.items ?? [], of = new Map(items.map((x) => [x.id, x])), own = items.filter((x) => x.kind === "task"), list = [...(own.length > 0 ? own : plan), ...items.filter((x) => x.kind === "repair")]; if (list.length === 0) return null;
+  const tasks = list.map((t) => { const x = of.get(t.id); return { id: t.id, title: plain(t.title), state: STANDS[x?.state ?? "waiting"] ?? "not-started", held: x?.state === "held", repair: x?.kind === "repair", test: t.test, files: t.files.map(plain), requirements: t.requirements, commit: x?.commit ? short(x.commit) : null, tries: Math.max(0, (x?.went?.length ?? 1) - 1), byHand: x?.byHand === true, at: x?.at ?? null, endedAt: x?.endedAt ?? null }; });
+  return { state: tasks.some((t) => t.state === "stopped") ? "stopped" : items.length === 0 ? "waits" : tasks.every((t) => t.state === "completed") ? "done" : "building", done: tasks.filter((t) => t.state === "completed").length, all: tasks.length, tasks };
+}
 export interface StopShown { n: number; kind: string; what: string; why: string; at: number | null; run: RunView | null; ways: { kind: string }[]; models: StopView["models"]; tried: { text: string; output: string | null }[]; role: string | null }
 export async function stopShown(read: Reads, stop: StopView, w: WalkState | undefined): Promise<StopShown> {
   const d = w?.build ? await read<BuildDocData>("kiln.build", `${stop.feature}:${w.build.n}`) : undefined, it = d?.items?.find((x) => x.state === "stopped");
@@ -67,7 +78,7 @@ async function counted(place: string, from: string, to: string): Promise<Pick<Co
 export async function codeView(read: Reads, feature: string, gateId: string, w: WalkState | undefined, record: FeatureRecord | null): Promise<CodeView | null> {
   if (!w?.build?.done || w.build.aside) return null;
   const copy = await read<FeatureWorkDocData>("kiln.feature-work", feature), d = await read<BuildDocData>("kiln.build", `${feature}:${w.build.n}`); if (!copy?.place || !copy.documents || !d?.items || !d.from) return null;
-  const place = copy.place, docs = `${copy.documents}/`, from = d.from, head = (await git(place, ["rev-parse", "HEAD"])).trim(), own = (x: { path: string }): boolean => !x.path.startsWith(docs);
+  const place = copy.place, docs = `${copy.documents}/`, from = (await mainIn({ place, base: copy.base! })) ?? d.from, head = (await git(place, ["rev-parse", "HEAD"])).trim(), own = (x: { path: string }): boolean => !x.path.startsWith(docs);
   const spec = await git(place, ["show", `${head}:${docs}spec.md`]).catch(() => ""), asked = requirementsOf(spec), asWritten = new Map(asked.map((r) => [sameId(r.id), r.id]));
   const items = d.items, by = (path: string): BuildItem[] => items.filter((x) => x.changed?.includes(path)), wants = (path: string): string[] => [...new Set(by(path).flatMap((x) => x.requirements.map((r) => asWritten.get(sameId(r)) ?? r)))];
   const seen = (all: Awaited<ReturnType<typeof counted>>): CodeFile[] => all.filter(own).slice(0, MOST_FILES).map((f) => ({ ...f, test: isTest(f.path), commits: [...new Set(by(f.path).flatMap((x) => (x.commit ? [short(x.commit)] : [])))], requirements: wants(f.path) }));
@@ -77,7 +88,7 @@ export async function codeView(read: Reads, feature: string, gateId: string, w: 
   const proof = await read<ProofDocData>("kiln.proof", `${feature}:${head}`), states = await read<RequirementStateDocData>("kiln.requirement-state", `${feature}:${head}`), [, , key, round] = gateId.split(":");
   // the repairs that were made after the gate had opened the last time before this
   const last = Number(round) > 1 ? record?.gates.findLast((g) => g.gateKey === key && g.gateId !== gateId && g.opened !== null) : undefined, fresh = last ? items.filter((x) => x.kind === "repair" && x.commit && (x.at ?? 0) >= last.opened!) : [];
-  let since: CodeView["since"] = null; if (last && fresh.length > 0) { const base = (await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^`]).catch(() => "")).trim(); if (base) since = { from: base, round: last.round, files: seen(await counted(place, base, head)), commits: [...new Set(fresh.map((x) => short(x.commit!)))] }; }
+  let since: CodeView["since"] = null; if (last && fresh.length > 0 && !(await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^2`]).catch(() => "")).trim()) { const base = (await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^`]).catch(() => "")).trim(); if (base) since = { from: base, round: last.round, files: seen(await counted(place, base, head)), commits: [...new Set(fresh.map((x) => short(x.commit!)))] }; }
   return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], states: key === "7-verification" ? states?.list?.map((s) => ({ ...s, asks: plain(s.asks), shows: plain(s.shows) })) ?? null : null, since };
 }
 export interface DiffLine { kind: "same" | "gone" | "new" | "skip"; was: number | null; now: number | null; text: string }

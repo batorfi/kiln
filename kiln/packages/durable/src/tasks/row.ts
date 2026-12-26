@@ -7,6 +7,7 @@ import { defineKilnTask, type TaskKind } from "../store.ts";
 import type { JSON, TaskId } from "../types.ts";
 import { appendUnitEvent } from "../record/unit-events.ts";
 import * as walk from "../walk/walk.ts";
+import * as merge from "../walk/merge.ts";
 import type { RowInput } from "./validate.ts";
 
 type ScriptCheckpoint = { phase: "run"; index: number; unitIds: TaskId[] } | { phase: "collect"; index: number; unitIds: TaskId[] };
@@ -70,6 +71,8 @@ export function rowKind(s: Services): TaskKind<RowInput, RowCheckpoint, RowResul
       begin: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.begin(s, task as never, run); },
       work: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.work(s, task as never, run); },
       verify: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.verify(s, task as never, run); },
+      send: async (task, run) => merge.send(s, task as never, run),
+      stands: async (task, run) => merge.stands(s, task as never, run),
       halted: async (task, run) => walk.halted(s, task as never, run),
       open: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.open(s, task as never, run); },
       decide: async (task, run) => { await awaitHold(s, task.input.feature, run.signal); return walk.decide(s, task as never, run); },

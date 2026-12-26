@@ -198,7 +198,7 @@ export function leadsTo(def: GateDefinition, kind: string, next: string | null, 
   if (whole && begins) return kind === "approve" ? "The branch is made and the first step starts." : `${kind === "reject" ? "Nothing begins. " : ""}It is written down with your note, and this gate waits again. The features are changed on the Roadmap page.`;
   if (whole) return kind === "approve" ? "The roadmap is right as it stands. No feature begins by that: each one gets its own Roadmap gate." : "It is written down with your note, and nothing else happens. The features are changed on the Roadmap page.";
   const leads = def.rules?.[kind as keyof typeof def.rules]?.leads;
-  if (kind === "approve") return def.key === "9-pr" ? "The feature is merged." : def.key === "gate0" ? "The feature begins." : next ? `The work goes on to ${next}.` : "The work goes on.";
+  if (kind === "approve") return def.key === "9-pr" ? "The branch is sent and the pull request is opened. Main does not change yet." : def.key === "gate0" ? "The feature begins." : next ? `The work goes on to ${next}.` : "The work goes on.";
   switch (leads) {
     case "workers-then-same-gate": return "The workers change the code with your note, and it comes back here.";
     case "rebuild-then-recross": return "The code is built again from the safe point. The gates after it are crossed again.";

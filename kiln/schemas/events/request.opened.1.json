@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:request.opened/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "made": {
+   "type": "boolean"
+  },
+  "number": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "commit",
+  "number",
+  "made"
+ ],
+ "title": "request.opened (version 1)",
+ "type": "object"
+}

@@ -111,9 +111,43 @@ export interface FeatureWorkApi {
   /** Puts back what is changed and is not among these files, before the commands say whether the task is right. They would else judge what is not committed. */
   keepOnly?(copy: FeatureCopy, files: string[]): Promise<string[]>;
   /** The branch goes back to this commit. All that was there, also what was not committed, stays readable under a name of its own. */
-  setAside?(copy: FeatureCopy, o: { to: string; name: string }): Promise<void>;
+  setAside?(copy: FeatureCopy, o: { to: string; name: string; /** It is on the code host: a new commit takes the work back, and nothing is pushed by force. */ published?: boolean }): Promise<void>;
+  /** r63 T038 to T041: the way of the finished branch to the code host and into main. Absent (tests of the walk alone): approving at Merge ends the feature, as before. */
+  host?: FeatureHostApi;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
+}
+/** Where something stands that must not leave this machine. Never what it is. */
+export interface PrivatePlace { id: string; kind: "key" | "path"; where: "text" | "message" | "file"; commit?: string; subject?: string; file?: string; line: number }
+export type MergeWay = "merge" | "squash" | "rebase";
+export interface HostCheck { name: string; state: "passed" | "failed" | "running" | "skipped"; url: string | null; ms: number | null }
+export interface HostRemark { id: string; by: string; text: string; at: number | null; file?: string; line?: number }
+/** What the code host says of the pull request. */
+export interface HostState { number: number; url: string; state: "open" | "merged" | "closed"; draft: boolean; head: string; checks: HostCheck[]; reviews: { by: string; state: "approved" | "asks-for-changes" | "commented"; at: number | null }[]; remarks: HostRemark[]; conflicts: boolean | null; /** What keeps it from being merged, in words. What cannot be read counts too. */ missing: string[]; ways: MergeWay[]; merged?: { by: string; at: number | null; commit: string | null } }
+export interface MainNow { commit: string; name: string; /** Commits that the branch does not have. */ ahead: number; conflicts: string[]; asked: boolean | null }
+/** With `git` and `gh`, in the person's own name (workshop/src/publish.ts). An error has a `kind`, so that a page can say what helps. */
+export interface FeatureHostApi {
+  /** Null: the project is kept nowhere else. */
+  place(copy: FeatureCopy): Promise<{ name: string; repo: string | null } | null>;
+  sends(copy: FeatureCopy): Promise<{ commit: string; subject: string; ofFeature: boolean }[]>;
+  search(copy: FeatureCopy, o: { title: string; text: string }): Promise<{ found: PrivatePlace[]; more: boolean; commits: number }>;
+  push(copy: FeatureCopy, commit: string): Promise<void>;
+  open(copy: FeatureCopy, o: { title: string; text: string; number?: number }): Promise<{ number: number; url: string; made: boolean }>;
+  state(copy: FeatureCopy, number: number): Promise<HostState>;
+  theirs(copy: FeatureCopy): Promise<{ commit: string; by: string; subject: string }[]>;
+  take(copy: FeatureCopy, feature: string): Promise<{ took: { commit: string; by: string; subject: string }[]; conflicts: string[] }>;
+  merge(copy: FeatureCopy, o: { number: number; commit: string; way: MergeWay }): Promise<void>;
+  mergeHere(copy: FeatureCopy, o: { commit: string; feature: string; title: string }): Promise<{ state: "merged"; commit: string; made: boolean } | { state: "moved" }>;
+  close(copy: FeatureCopy, number: number): Promise<void>;
+  again(copy: FeatureCopy, url: string | null): Promise<void>;
+  output(copy: FeatureCopy, url: string | null): Promise<string | null>;
+  main(copy: FeatureCopy, o: { ask: boolean }): Promise<MainNow>;
+  /** Whether main, as this machine knows it, has this commit. */
+  inMain(copy: FeatureCopy, commit: string): Promise<boolean>;
+  /** Files of which the branch still holds both sides. */
+  conflicts(copy: FeatureCopy): Promise<string[]>;
+  /** Brings the newest main in, by a commit with both as parents. With conflicts only when `mark` is set. */
+  bring(copy: FeatureCopy, o: { feature: string; ask: boolean; mark?: boolean }): Promise<MainNow & { brought: boolean }>;
 }
 /** r63 T030: what a person allows KILN to run for a factory. */
 export interface CommandSet { /** After each task, in this order. */ commands: string[]; /** The one that may use the network. */ packages?: string | null; /** Ports of this machine that they may reach, or all. Absent: none. */ local?: number[] | "all"; /** Names of variables that they get. */ variables?: string[]; minutes?: number }
@@ -820,7 +854,7 @@ export interface NeedsYouItem {
   /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
   held?: true;
   /** r61 (FR-020): what it is about, so that a page can lead there. */
-  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | /** r63: it stands still, and a person says how it goes on. */ { kind: "halted"; what: string } | { kind: "limit" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
+  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | /** r63: it stands still, and a person says how it goes on. */ { kind: "halted"; what: string } | /** r63: its pull request is open, or it can go into main. */ { kind: "merge"; what: string } | { kind: "limit" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

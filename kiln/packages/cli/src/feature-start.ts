@@ -15,6 +15,7 @@ import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.
 import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
 import * as copiesPort from "#server/copies-port.ts";
 import { KINDS, list, named, rulesOf } from "./policy-words.ts";
+import { privateIn } from "./private-search.ts";
 import { installedIn, prepare } from "./spec-kit.ts";
 import { listInstalledModels } from "#server/setup/models.ts";
 
@@ -144,11 +145,18 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     },
     commitTask: async (copy, c) => { const { files, ...rest } = c; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files)); return { ...r, putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
-    since: async (copy, from) => ({ head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }),
+    since: async (copy, was) => { const from = was === null ? null : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
     loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
     keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
-    setAside: (copy, x) => copiesPort.setAside(copy, x),
+    setAside: (copy, x) => copiesPort.setAside(copy, { ...x, feature: basename(copy.place) }),
+    host: {
+      place: (copy) => copiesPort.hostOf(copy.place), sends: (copy) => copiesPort.toSend(copy), search: (copy, x) => privateIn(copy.place, x), push: (copy, commit) => copiesPort.pushBranch(copy, commit), open: (copy, x) => copiesPort.openRequest(copy, x), state: (copy, n) => copiesPort.stateOf(copy, n), theirs: (copy) => copiesPort.theirsOf(copy),
+      take: (copy, feature) => copiesPort.takeTheirs(copy, feature), merge: (copy, x) => copiesPort.mergeThere(copy, x), mergeHere: (copy, x) => copiesPort.mergeHere(copy, x), close: (copy, n) => copiesPort.closeThere(copy, n), again: (copy, url) => copiesPort.checkAgain(copy, url), output: (copy, url) => copiesPort.outputOf(copy, url),
+      main: (copy, x) => copiesPort.mainNow(copy, x), inMain: (copy, commit) => copiesPort.inMain(copy, commit), conflicts: (copy) => copiesPort.openConflicts(copy.place),
+      // Spec Kit's own note may lie changed in the copy, and main may bring another one
+      bring: async (copy, x) => { await copiesPort.putBack(copy.place, [KIT_NOTE]); return copiesPort.bringMain(copy, x); },
+    },
     modelsFor: async (role) => {
       const c = o.config(), env = o.env ?? process.env; let have: Set<string> | null = null; const now = modelOf(c, o.factory, role)?.id;
       return [...c.models.values()].flatMap((m) => {

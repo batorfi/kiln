@@ -3,6 +3,7 @@
 // A move is validated against the gate's STORED vocabulary, must name a decider and the brief the gate was opened with (invalid-move otherwise). `committed` is returned only after the
 // commit resolved: it means durable.
 import { SAFE_POINT, safePointFault } from "../walk/commands.ts";
+import { MERGE, mergeFault } from "../walk/merge.ts";
 import { KEY_MAX, refused, type FeatureMove, type GateId, type Key, type Move, type MoveRecord, type Outcome } from "../types.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { isActor } from "#contracts/events/grammar.ts";
@@ -142,6 +143,8 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // r63 T030 (FR-033): nothing is built before a person allowed the commands, and they were tried where the build begins
     const unready = g.gateKey === SAFE_POINT && move.kind === "approve" && !ended?.record ? await safePointFault(s, gateId) : null;
     if (unready) return refused("invalid-move", { detail: unready });
+    // r63 T038 (FR-036): nothing is sent that conflicts, fails, or holds a key. Said while the gate is still open, so that every way back is there
+    const unfit = g.gateKey === MERGE && move.kind === "approve" && !ended?.record ? await mergeFault(s, gateId, move.decidedBy) : null; if (unfit) return refused("invalid-move", { detail: unfit });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
     move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}) };

@@ -34,6 +34,7 @@ import { ownChanged, ownWordsKey, repliesIn, toldOf, type GateAnswersDocData, ty
 import { judgesCode, proofNow, proofTold } from "./proof.ts";
 import { judgedBy, requirementsOf, statesOf, UNSAID, type RequirementState, type RequirementStateDocData } from "./requirements.ts";
 import { stopEnded, stopHere, wayOn, type StopKind } from "./stop.ts";
+import { approvedToSend, atMerge, MERGE, type MergeDocData } from "./merge.ts";
 import { tell, type Told, type ToldTask } from "./told.ts";
 import { answererAt, answersIn, forAll, forAuthor, forJudge, look, openAt, repairOf, toAnswer, type ObjectionsDocData } from "./objections.ts";
 import { seenOf } from "./seen.ts";
@@ -46,10 +47,12 @@ export type WalkCheckpoint =
   | { phase: "admission"; round: number; gateId: string }
   | { phase: "pin"; admission: { gateId: string; key: string; decidedBy: string; admit: Admit } }
   | { phase: "begin"; w: WalkState; todo: string[] }
-  | { phase: "work"; w: WalkState; todo: string[]; unitId?: TaskId; /** r63: the name of that step in the queue. */ step?: string }
+  | { phase: "work"; w: WalkState; todo: string[]; unitId?: TaskId; /** r63: the name of that step in the queue. */ step?: string; /** r63 T040: so often was main brought in since the last step. */ main?: number }
   | { phase: "verify"; w: WalkState }
   | { phase: "open"; w: WalkState }
   | { phase: "decide"; w: WalkState; gateId: string; /** r63 T033: the feature was sent away while its document could not be committed. */ uncommitted?: true }
+  | /** r63 T039: approved at Merge: the branch is sent and the pull request opened. */ { phase: "send"; w: WalkState; pushed?: true; stopped?: true }
+  | /** r63 T040: it stands on the code host, or can go into the local main. */ { phase: "stands"; w: WalkState; n: number }
   | { phase: "halted"; w: WalkState; todo: string[]; /** The step that stopped. */ step?: string; gateId?: string };
 export interface WalkResult {
   outcome: "merged" | "not-admitted" | "left-lane";
@@ -223,10 +226,10 @@ function nextAfterGate0(flow: FlowDefinition, pinned: PinnedState): GateKey {
 
 // ── a feature-level move waiting for the walk (recorded while no gate was open, or left by a withdrawn gate): applied BEFORE anything else, and the step that was running is ignored ──────────────
 /** If a feature-level move is pending, applies it in ONE commit (clearing it) and returns true; the caller then ends its phase. */
-async function consumePending(s: Services, feature: string, w: WalkState, walk: WalkInput, run: Run): Promise<boolean> {
+export async function consumePending(s: Services, feature: string, w: WalkState, walk: WalkInput, run: Run): Promise<boolean> {
   const peek = await s.store.snapshot<WalkDoc>("kiln.walk", feature);
   if (!peek?.pending) return false;
-  const flow = flowFor(w, walk, s.configDir);
+  const flow = flowFor(w, walk, s.configDir), peekMerge = await s.store.snapshot<MergeDocData>("kiln.merge", feature);
   await run.commit(async (tx) => {
     const wd = await walkDoc(tx, feature);
     const f = wd.pending;
@@ -234,6 +237,7 @@ async function consumePending(s: Services, feature: string, w: WalkState, walk: 
     const out = applyFeatureReject(flow, w, { feature, key: f.key, decidedBy: f.move.decidedBy, target: f.move.target, note: f.move.note, gateId: f.gateId });
     wd.pending = null;
     wd.openGateId = null;
+    if (peekMerge?.standing) delete (await tx.doc<MergeDocData>("kiln.merge", feature, {})).standing;
     for (const e of out.outbox) await emit(tx, s, feature, e);
     await s.hooks.at("walk.consume-after-write");
     return { status: "running", checkpoint: { phase: "work", w: out.w, todo: out.todo } };
@@ -307,8 +311,13 @@ export async function materialOf(s: Services, feature: string, own: { role: stri
   return { ...(background ? { background } : {}), ...(review ? { review } : {}) };
 }
 
+/** It is merged: the walk ends as it does without a code host. */
+export async function finished(tx: Tx, s: Services, task: Task<Extract<WalkCheckpoint, { phase: "stands" }>>, by: string, cause: string): Promise<NextState<any, WalkResult>> {
+  const { feature, walk } = task.input, approved = Object.keys(task.checkpoint.w.approved), endSeq = await emit(tx, s, feature, { type: "walk.completed", actor: by, cause, data: { approved } });
+  Object.assign(await walkDoc(tx, feature), { status: "done", openGateId: null }); await reopen(tx, walk.work!.factory); await tx.createTask("kiln.archive", { feature, endSeq } as never, { kind: "factory" }); return done({ outcome: "merged", approved });
+}
 /** The feature is over without a merge. */
-async function endedHere(tx: Tx, task: Task<WalkCheckpoint>, message: string): Promise<NextState<any, WalkResult>> { Object.assign(await walkDoc(tx, task.input.feature), { status: "failed", openGateId: null }); await reopen(tx, task.input.walk.work!.factory); return { status: "terminal", outcome: { status: "failed", message } }; }
+export async function endedHere(tx: Tx, task: Task<WalkCheckpoint>, message: string): Promise<NextState<any, WalkResult>> { Object.assign(await walkDoc(tx, task.input.feature), { status: "failed", openGateId: null }); await reopen(tx, task.input.walk.work!.factory); return { status: "terminal", outcome: { status: "failed", message } }; }
 type Back = Omit<Extract<WalkCheckpoint, { phase: "halted" }>, "phase">;
 /** r63 T033 (FR-043): it stands still and says why, in the commit of what else has to be written. A person says how it goes on. */
 async function halt(tx: Tx, s: Services, task: Task<WalkCheckpoint>, flow: FlowDefinition, back: Back, kind: StopKind, why: string): Promise<NextState<any, WalkResult>> {
@@ -376,6 +385,8 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   if (task.input.walk.work && !s.work && (todo.length > 0 || unitId !== undefined)) return withoutPort(run);
   if (task.input.walk.work && unitId !== undefined && task.checkpoint.step !== undefined && ownStep(flow, w.cursor, task.checkpoint.step)?.place === "judge") return judged(s, task, w, flow, task.checkpoint.step, result, run);
   if (task.input.walk.work && s.work?.read && task.checkpoint.step !== undefined && ownStep(flow, w.cursor, task.checkpoint.step)?.documents.length) { if (await checked(s, task, w, flow, task.checkpoint.step, report, run)) return; if (run.signal.aborted) return; }
+  // r63 T040 (R13): in front of the Merge gate main is brought in, and the commands run at the commit that a person will approve
+  if (task.input.walk.work && s.work?.host && w.cursor === MERGE && unitId === undefined) try { if (await atMerge(s, task, run)) return; } catch (e) { if (run.signal.aborted) return; return notMade(s, task, w.cursor, `main could not be brought in: ${(e as Error).message}`, run, { w, todo }); }
   if (todo.length === 0) {
     // Verification runs its bounded automatic fix rounds before the gate opens for a person
     const next = flow.gates.find((g) => g.key === w.cursor)?.mitigationCap ? "verify" : "open";
@@ -384,7 +395,7 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
   }
   // r63 T032: back in front of the build, the code of the attempt before does not stay in the way. It stays readable
   if (task.input.walk.work && s.work?.setAside && w.build && !w.build.aside && beforeBuild(flow, w)) {
-    const at = await buildAt(s, task.input.feature, w.build.n); if (at.copy && at.from) try { await s.work.setAside(at.copy, { to: at.from, name: `${task.input.feature}-${w.build.n}` }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, w.cursor, `the code that was built could not be set aside: ${(e as Error).message}`, run, { w, todo }); }
+    const at = await buildAt(s, task.input.feature, w.build.n); if (at.copy && at.from) try { await s.work.setAside(at.copy, { to: at.from, name: `${task.input.feature}-${w.build.n}`, ...(await publishedOf(s, task.input.feature)) }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, w.cursor, `the code that was built could not be set aside: ${(e as Error).message}`, run, { w, todo }); }
     await s.hooks.at("feature.set-aside"); if (run.signal.aborted) return; await run.commit(() => ({ status: "running", checkpoint: { phase: "work", w: { ...w, build: { ...w.build!, aside: true } }, todo } })); return;
   }
   const [role, ...rest] = todo;
@@ -437,14 +448,15 @@ export async function work(s: Services, task: Task<Extract<WalkCheckpoint, { pha
 
 const safeRound = (flow: FlowDefinition, w: WalkState): number => w.rounds[flow.gates.find((g) => g.restorePoint)?.key ?? SAFE_POINT] ?? 0;
 const beforeBuild = (flow: FlowDefinition, w: WalkState): boolean => flow.gates.findIndex((g) => g.key === w.cursor) <= flow.gates.findIndex((g) => g.restorePoint);
+const publishedOf = async (s: Services, feature: string): Promise<{ published?: true }> => ((await s.store.snapshot<MergeDocData>("kiln.merge", feature))?.pushed ? { published: true } : {});
 async function buildAt(s: Services, feature: string, n: number): Promise<{ copy: FeatureCopy | null; from: string | null }> { const c = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature); return { copy: c?.place ? (c as FeatureCopy) : null, from: (await s.store.snapshot<{ from?: string }>("kiln.build", `${feature}:${n}`))?.from ?? null }; }
 /** r63 T032: the build is a task of its own (tasks/build-task.ts), which makes the steps. Once the plan is built, "workers" is a repair; "rebuild" begins again at the safe point. */
 async function build(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, w: WalkState, flow: FlowDefinition, role: string, rest: string[], run: Run): Promise<void> {
   const feature = task.input.feature, had = w.build, round = safeRound(flow, w), current = had && !had.aside && had.round === round ? had : undefined, again = role === "rebuild" && had !== undefined && !had.aside, repair = current?.done === true && !again;
   const next = repair ? { ...current!, repairs: (current!.repairs ?? 0) + 1 } : current && !again ? current : { n: (had?.n ?? 0) + 1, round }, from = again ? (await buildAt(s, feature, had!.n)).from : null;
-  const w2: WalkState = { ...w, build: next };
+  const w2: WalkState = { ...w, build: next }, published = again ? await publishedOf(s, feature) : {};
   await run.commit(async (tx) => {
-    const id = await tx.createTask("kiln.build", plain({ feature, n: next.n, walk: task.input.walk, w: w2, flow, ...(repair ? { repair: { id: `R${next.repairs}`, gate: repairOf(w) } } : {}), ...(again && from ? { aside: { to: from, name: `${feature}-${had!.n}` } } : {}) }) as unknown as JSON, { kind: "task", taskId: task.id });
+    const id = await tx.createTask("kiln.build", plain({ feature, n: next.n, walk: task.input.walk, w: w2, flow, ...(repair ? { repair: { id: `R${next.repairs}`, gate: repairOf(w) } } : {}), ...(again && from ? { aside: { to: from, name: `${feature}-${had!.n}`, ...published } } : {}) }) as unknown as JSON, { kind: "task", taskId: task.id });
     return { status: "waiting", checkpoint: { phase: "work", w: w2, todo: rest, unitId: id, step: "workers" }, on: [id] };
   });
   await s.hooks.at("walk.unit-created"); s.watch.notify(feature);
@@ -571,7 +583,7 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // never retroactively in the brief already computed above for THIS round.
     if (gate === "5-checkpoint") await tx.createTask("kiln.rebase", { feature, point: "pre-implementation" } as never, { kind: "factory" });
     if (gate === SAFE_POINT && walk.work && s.work?.run) await beginSafePoint(tx, s, feature, gateId);
-    if (gate === "9-pr") await tx.createTask("kiln.rebase", { feature, point: "pre-pull-request" } as never, { kind: "factory" });
+    if (gate === "9-pr" && !(walk.work && s.work?.host)) await tx.createTask("kiln.rebase", { feature, point: "pre-pull-request" } as never, { kind: "factory" });
     // r29 (GREEN-5, research.md R9): a flow that asks for it (the foundation flow) is verified from a clean clone,
     // created in the SAME commit that opens Verification — a standard flow never creates this task.
     if (gate === "7-verification" && flow.verifyFromCleanClone) await tx.createTask("kiln.clean-clone-verify", { feature } as never, { kind: "factory" });
@@ -606,6 +618,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     if (kept) await s.hooks.at("feature.document-committed");
     if (run.signal.aborted) return;
   }
+  const copyNow = gate === MERGE && s.work?.host && s.work.since && !kept ? ((await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature)) as FeatureCopy) : null, at = copyNow?.place ? (await s.work!.since!(copyNow, null)).head : undefined;
   await run.commit(async (tx) => {
     if (kept) {
       const fw = await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}); fw.commits = { ...plain(fw.commits ?? {}), [gateId]: kept.commit };
@@ -618,6 +631,8 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
       // what the stored move means for the walk — a pure function of (flow data, state, the record): a restarted row recomputes exactly what a killed one was about to do
       out = applyMove(flow, w, { gate, round, gateId, kind: rec.move.kind, note: rec.move.note, target: rec.move.target, decidedBy: rec.move.decidedBy, key: rec.key }, walk.built, feature);
     }
+    // r63 T039 (FR-036): the approval sends it and merges nothing, so the walk goes on
+    const sends = walk.work !== undefined && s.work?.host !== undefined && rec?.move.kind === "approve" && out?.end?.outcome === "merged"; if (sends) { out = { ...out!, outbox: out!.outbox.filter((e) => e.type !== "walk.completed") }; delete out.end; }
     const f = wd.pending;
     if (f) {
       // a feature-level move that arrived while this gate's own move was being committed (or that withdrew the gate): applied AFTER the gate's own outcome — unless the walk has just ended
@@ -654,6 +669,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
       await s.hooks.at("walk.consume-after-write");
       return done({ outcome: out.end.outcome, approved: Object.keys(out.w.approved) });
     }
+    if (sends && !f) { await approvedToSend(tx, s, feature, { gateId, commit: kept?.commit ?? at!, by: rec!.move.decidedBy }); await s.hooks.at("walk.consume-after-write"); return { status: "running", checkpoint: { phase: "send", w: out.w } }; }
     await s.hooks.at("walk.consume-after-write");
     return { status: "running", checkpoint: { phase: "work", w: out.w, todo: out.todo } };
   });

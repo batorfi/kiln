@@ -31,6 +31,8 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln flow list [--flow <name>] [--store <dir>]     (r36: which gates a feature passes, flow by flow)
        kiln trace export|keep [--in <factory>|--store <dir>]     (r36: traces to a program on this machine, and how long their details are kept)
        kiln feature go-on [again|model <model>|self|end] [--hint "<text>"]     (r63: a feature that stands still)
+       kiln feature publish [--feature <f>] [--yes]     (r63: how it stands after Merge was approved; after a stop, push and open the pull request again)
+       kiln feature merge [--way merge|squash|rebase] [--yes]     (r63: merge exactly the approved commit)
        kiln feature limit --store <dir> --feature <f> --key <k> --by <person> --to <dollars>   (r63: a higher limit for what a feature may spend on models elsewhere)
        kiln feature move  --store <dir> --feature <f> --key <k> --by <decider> --target <gate|@build> --note <text>   (always a reject)
        kiln record show|status|verify --store <dir> [--run <feature>] [--from <n>] [--to <n>]

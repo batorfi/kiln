@@ -8,7 +8,7 @@ import { refused, type CommandOutcome, type CommandRun, type JSON, type Key } fr
 import { OVER, type WalkDoc } from "./doc.ts";
 
 /** `tests`: they failed after two repairs. `nothing`: the worker changed nothing. `packages`: the command for them needs a new yes, or failed. `document`: it still has faults. `step`: the step itself could not be made or ended. */
-export type StopKind = "tests" | "nothing" | "packages" | "document" | "step";
+export type StopKind = "tests" | "nothing" | "packages" | "document" | "step" | /** r63 T039: something in it must not leave this machine; the push was not possible; the pull request was not opened. */ "private" | "push" | "request";
 /** `again` with the person's words, or without; `model`: with another one; `self`: the person has repaired it in the copy, and KILN looks at it. Sending the feature back is a move of its own. */
 export type Way = { kind: "again"; hint?: string } | { kind: "model"; model: string; hint?: string } | { kind: "self" } | /** The feature ends here. Its branch stays. */ { kind: "end" };
 export interface StopDocData { feature?: string; /** Counted, so that an answer to an earlier stop never counts for this one. */ n?: number; standing?: boolean; gate?: string; kind?: StopKind; /** The task or the step, as a person reads it. */ what?: string; why?: string; run?: CommandRun; ways?: Way["kind"][]; /** Whose step it is. */ role?: string; at?: number; way?: (Way & { by: string; at: number }) | null }

@@ -159,6 +159,7 @@ export function needOf(i: NeedsYouItem, of: { id: string; name: string }, called
     case "risky": return as("command", inF(""), { about: "The step stands until you allow or refuse it" });
     case "stopped": return as("stopped", inF(`feature#/${names(i.blocks ?? "")}`), { text: `${feature ?? i.blocks} has stopped`, about: `The step “${inWords(/the step (\S+) failed/.exec(i.headline)?.[1] ?? "")}” failed` });
     case "halted": return as("stopped", inF(""), { text: `${feature ?? i.blocks} stands still. How does it go on?`, about: i.about.what });
+    case "merge": return as("gate", inF(""), { text: `${feature ?? i.blocks}: shall it be merged?`, about: i.about.what });
     case "limit": return as("stopped", inF(""), { text: `${feature ?? i.blocks} has reached its limit of cost`, about: "Nothing more is sent until you raise it" });
     case "feed": return as("feed", `/feed#/item/${names(i.about.itemId)}`, workshop);
     case "policy": return as("rule", "/policy", workshop);

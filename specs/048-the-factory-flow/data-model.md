@@ -39,3 +39,9 @@ They hold references, numbers and digests, no text of a person and no address.
 - **States of a feature**: `beginning`, `works`, `waits` (for a gate, a yes to commands, money), `stopped` (task, check, push), `on the code host`, `merged`, `dropped`. The track shows these states and invents none.
 - **One commit for each step** at most: the number of the step stands in it.
 - **Spent** is the sum of settled requests, and of reserved ones that were never settled.
+
+## The way into main (part E)
+
+`kiln.merge`, one for each feature: the approved commit and by whom, title and text, the code host, what was pushed and when, the number and address of the pull request, what the code host said last and when, commits of others, how main stands, what a person asked for last, the places that look private with those that a person cleared and why, the decided remarks, and who merged it and when.
+
+Events: `branch.pushed`, `request.opened`, `main.brought`, `merge.asked`, `private.cleared`, `remark.decided`, `feature.merged`, `feature.closed`. None holds a title, a path or an address.

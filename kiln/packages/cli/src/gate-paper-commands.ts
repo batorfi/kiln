@@ -13,6 +13,7 @@ import { gateName } from "#server/in-words.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { named, plain } from "./team-words.ts";
 import { recordOf } from "./which-record.ts";
+import { sendView } from "./merge-view.ts";
 
 export const PAPER_USAGE = `usage: kiln gate read [part] [--all] [--changes] [--file <document>] [--gate <id>] [--in <factory>|--store <dir>]    the document that waits for you, by its parts
        kiln gate comment <part> "<text>"        kept until you decide. "" takes it back
@@ -25,7 +26,7 @@ A part is its number (FR-002, T007), Q1 for a question, S1 for a drawing (S1@40,
 export const PAPER = ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"];
 const SWITCH = ["all", "changes", "yes", "undo"], VALUE = ["file", "gate", "in", "store", "host-dir", "config-dir", "note", "target", "with", "accept"];
 /** What this needs of an owner. */
-export type PaperClient = Pick<ChannelClient, "drafts" | "brief" | "submit" | "lookAgain">;
+export type PaperClient = Pick<ChannelClient, "drafts" | "brief" | "submit" | "lookAgain"> & Partial<Pick<ChannelClient, "mergeOf">>;
 export interface PaperOf { client: PaperClient; store: string; me: string; /** Null: nobody can be asked here. */ ask: ((q: string) => Promise<string | null>) | null }
 class Wrong extends Error { readonly code: number; constructor(why: string, code = 1) { super(why); this.code = code; } }
 const many = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`, one = (s: string): string => s.replace(/\s+/g, " ").trim(), short = (s: string, n = 90): string => { const t = one(s); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -109,7 +110,9 @@ export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ 
     const accepts = sub === "approve" ? reasonsOf(accept) : []; if (sub === "approve" && x) for (const e of x.open) if (!accepts.some((a) => a.n === e.n)) {
       const said = on.has("yes") ? null : await o.ask?.(`${objectionsText({ ...x, open: [e], done: [], before: [], unseenThen: [], looking: false, failed: null }).slice(1).join("\n")}\nWhy do you accept it? It is shown again at Code review and at Merge: `); if (!said?.trim()) throw new Wrong(`O${e.n} is still open: ${e.title}. An approval needs your reason: --accept "O${e.n}: …"`); accepts.push({ n: e.n, reason: said.trim() });
     }
-    if (!on.has("yes")) { const a = await o.ask?.(`${sub === "approve" ? "Approve" : sub === "revise" ? "Send back" : "Reject"} ${gate}, round ${v.round}, of ${v.feature}${wrote ? `, with ${wrote}` : ""}? [y/N] `); if (a === undefined || a === null) throw new Wrong("nobody can be asked here. --yes says that you have read it", 2); if (!/^y(es)?$/i.test(a.trim())) return { code: 1, text: "Nothing was decided. What you wrote is kept." }; }
+    // r63 T038: at Merge the approval sends the branch, so it is said before
+    const way = sub === "approve" && v.gateId.split(":")[2] === "9-pr" ? await o.client.mergeOf?.(v.feature) : null, sends = way ? sendView(way, null, undefined, String) : null; if (sends?.stops) throw new Wrong([sends.stops, ...sends.conflicts, ...sends.failed, ...sends.found.map((x) => `${x.what}: ${x.where}`)].join("\n  "));
+    if (!on.has("yes")) { const a = await o.ask?.(`${sends ? `${sends.does}${sends.host ? ` It goes to ${sends.host.name}.` : ""}\n` : ""}${sub === "approve" ? "Approve" : sub === "revise" ? "Send back" : "Reject"} ${gate}, round ${v.round}, of ${v.feature}${wrote ? `, with ${wrote}` : ""}? [y/N] `); if (a === undefined || a === null) throw new Wrong("nobody can be asked here. --yes says that you have read it", 2); if (!/^y(es)?$/i.test(a.trim())) return { code: 1, text: "Nothing was decided. What you wrote is kept." }; }
     const out = await o.client.submit(v.gateId, `cli:${randomUUID()}`, { kind: sub as "approve", decidedBy: o.me, briefRef: b.briefRef as string, stateVersion: b.stateVersion, ...(f.note?.trim() ? { note: f.note } : {}), ...(f.target ? { target: f.target as never } : {}), ...(v.digest ? { answers: v.digest } : {}), ...(accepts.length > 0 ? { accepts } : {}) });
     if (out.status === "refused") throw new Wrong(`nothing was decided: ${(out.detail ?? out.reason).replace(/^(open-questions|your-words|not-sent|objections-open): /, "")}`);
     return { code: 0, text: sub === "approve" ? `${gate} is approved${wrote ? `, with ${wrote}` : ""}.` : sub === "revise" ? `Sent back to the writer${wrote ? ` with ${wrote}` : ""}.` : `${gate} is rejected. The work goes back to ${f.target}.` };

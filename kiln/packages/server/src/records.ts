@@ -25,7 +25,7 @@ export interface FeatureLine {
   /** Who decided how many gates. */ decided: { by: string; gates: number }[];
   steps: number; /** The gate that waits. */ gateId: string | null; archived: boolean;
 }
-export interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: Map<string, number>; running: Map<number, string>; open: Map<string, string>; last: string; reason: string; /** r63: where it stands still until a person says how it goes on. */ halted?: { what: string; at: number } | null; /** Since when each step runs, and each gate waits. */ began_: Map<string, number>; lastAt: number }
+export interface Line extends Omit<FeatureLine, "name" | "decided" | "now"> { decided: Map<string, number>; running: Map<number, string>; open: Map<string, string>; last: string; reason: string; /** r63: where it stands still until a person says how it goes on. */ halted?: { what: string; at: number } | null; /** r63: it was closed without merging. */ closed?: boolean; /** r63: approved at Merge, and not merged yet. */ sent?: { says: string; at: number } | null; /** Since when each step runs, and each gate waits. */ began_: Map<string, number>; lastAt: number }
 /** `starts`: when KILN began to run again, with the last entry before that. */
 interface Known { seq: number; lines: Map<string, Line>; /** A start was told, and no step got the lane since. */ fresh: boolean; starts: { at: number; before: number; seq: number }[]; lastAt: number }
 
@@ -33,14 +33,16 @@ const at = (e: Event): number => Date.parse(e.time);
 /** The feature that an entry belongs to. */
 export const runOf = (e: Event): string | null => { const r = e.correlation?.startsWith("run:") ? e.correlation.slice(4) : null; return r !== null && !r.includes(":") ? r : null; };
 export function foldLine(lines: Map<string, Line>, e: Event): void {
-  const feature = runOf(e); if (feature === null || !/^(gate|unit|walk|feature)\.|^task\.(stopped|resumed)$/.test(e.type)) return;
+  const feature = runOf(e); if (feature === null || !/^(gate|unit|walk|feature)\.|^task\.(stopped|resumed)$|^request\.opened$/.test(e.type)) return;
   let l = lines.get(feature); if (!l) lines.set(feature, l = { feature, outcome: "under way", began: at(e), ended: null, decided: new Map(), steps: 0, gateId: null, archived: false, running: new Map(), open: new Map(), last: "", reason: "", began_: new Map(), lastAt: at(e) }); l.lastAt = at(e);
   const d = e.data as Record<string, unknown>, unit = Number(d.unit), end = (o: Outcome): void => { l.outcome = o; l.ended = at(e); l.running.clear(); l.open.clear(); };
   switch (e.type) {
-    case "gate.opened": l.open.set(e.subject, String(d.gateKey)); l.began_.set(e.subject, at(e)); l.last = String(d.gateKey); l.halted = null; break;
-    case "gate.settled": { l.open.delete(e.subject); const by = String(d.decidedBy); l.decided.set(by, (l.decided.get(by) ?? 0) + 1); break; }
+    case "gate.opened": l.open.set(e.subject, String(d.gateKey)); l.began_.set(e.subject, at(e)); l.last = String(d.gateKey); l.halted = null; l.sent = null; break;
+    case "gate.settled": { l.open.delete(e.subject); const by = String(d.decidedBy); l.decided.set(by, (l.decided.get(by) ?? 0) + 1); if (/:9-pr:/.test(e.subject) && d.move === "approve") l.sent = { says: "waits to be merged", at: at(e) }; break; }
     case "gate.withdrawn": l.open.delete(e.subject); break;
-    case "walk.returned": l.halted = null; break;
+    case "walk.returned": l.halted = null; l.sent = null; break;
+    case "request.opened": l.sent = { says: "its pull request is open", at: at(e) }; break;
+    case "feature.closed": end("given up"); l.closed = true; break;
     case "unit.started": l.halted = null; l.steps += l.running.has(unit) ? 0 : 1; l.running.set(unit, String(d.label)); l.began_.set(`${unit}`, at(e)); if (l.outcome === "stopped") { l.outcome = "under way"; l.ended = null; } break;
     case "unit.settled": case "unit.aborted": l.running.delete(unit); break;
     case "unit.failed": l.running.delete(unit); l.outcome = "stopped"; l.ended = at(e); l.last = String(d.label); l.reason = String(d.reason ?? ""); break;
@@ -56,9 +58,9 @@ export function foldLine(lines: Map<string, Line>, e: Event): void {
   if (l.ended === null) l.outcome = l.gateId ? "waits" : l.halted ? "stopped" : "under way";
 }
 /** Since when it is as `nowOf` says. */
-export const sinceOf = (l: Line): number => l.ended ?? (l.gateId === null && l.halted ? l.halted.at : undefined) ?? (l.gateId ? l.began_.get(l.gateId) : l.running.size > 0 ? l.began_.get(`${[...l.running.keys()].at(-1)}`) : undefined) ?? l.lastAt;
-export const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome === "given up" ? "went back to the roadmap" : l.outcome === "not admitted" ? "was not admitted" : l.outcome === "stopped" ? (l.halted ? (l.ended === null ? `stands still at “${l.halted.what}”` : `was ended at “${l.halted.what}”`) : `stopped: ${inWords(l.last)} failed`)
-  : l.gateId ? `waits at ${gateName(l.open.get(l.gateId)!)}` : l.running.size > 0 ? [...l.running.values()].at(-1)!.replace(/^.*$/, (x) => inWords(x)) : "between two steps";
+export const sinceOf = (l: Line): number => l.ended ?? (l.gateId === null && l.halted ? l.halted.at : l.gateId === null && l.running.size === 0 && l.sent ? l.sent.at : undefined) ?? (l.gateId ? l.began_.get(l.gateId) : l.running.size > 0 ? l.began_.get(`${[...l.running.keys()].at(-1)}`) : undefined) ?? l.lastAt;
+export const nowOf = (l: Line): string => l.outcome === "merged" ? "merged" : l.outcome === "given up" ? (l.closed ? "was closed without merging" : "went back to the roadmap") : l.outcome === "not admitted" ? "was not admitted" : l.outcome === "stopped" ? (l.halted ? (l.ended === null ? `stands still at “${l.halted.what}”` : `was ended at “${l.halted.what}”`) : `stopped: ${inWords(l.last)} failed`)
+  : l.gateId ? `waits at ${gateName(l.open.get(l.gateId)!)}` : l.running.size > 0 ? [...l.running.values()].at(-1)!.replace(/^.*$/, (x) => inWords(x)) : l.sent ? l.sent.says : "between two steps";
 
 /** Of each store, what was read of it last. The record only grows, so the rest is read from there; a store that was replaced begins again. */
 const known = new Map<string, Known>();

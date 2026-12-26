@@ -53,6 +53,7 @@ export const ABOUT_DOCUMENT: Record<string, { asks: string; fixes: string }> = {
   "2a-experience": { asks: "Is this the right experience?", fixes: "Approving fixes the screens and their states. The UI review compares what is built with them." },
   "3-spec": { asks: "What exactly counts as done?", fixes: "Approving makes these requirements the measure. Code review and Verification check against them, not against taste." },
   "4-plan": { asks: "In what pieces and order will it be built?", fixes: "Approving fixes the order. Each task gets a test first and is one commit at the end. No code is written before the next gate." },
+  "9-pr": { asks: "Shall KILN open the pull request?", fixes: "Approving sends the branch and opens the pull request with this text. It does not merge: that is your second step. Nothing has left this machine until now." },
 };
 /** What a gate is about, before what stands beside it. */
 const FIRST = ["tasks.md", "spec.md", "concept.md", "design.md"];

@@ -3,6 +3,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { CopyError, gitIn, type Copy } from "./copies.ts";
+import { mainIn, openConflicts, stillMarked, together } from "./publish.ts";
 
 export interface ToCommit {
   /** Files and folders, from the top of the project. Nothing else goes into the commit. */
@@ -13,6 +14,8 @@ export interface ToCommit {
   step: string;
   /** Steps whose work goes in with this one. */
   also?: string[];
+  /** In place of the last commit, with its parents. */
+  amend?: true;
 }
 export interface Committed { commit: string; /** False: it was there already, or nothing had changed. */ made: boolean; files: string[] }
 const clean = (s: string): string => s.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
@@ -46,11 +49,17 @@ export async function commitTask(copy: Pick<Copy, "place" | "base" | "branch">, 
   await gitIn(copy.place, ["reset", "--quiet"]);
   const all = await changedIn(copy.place), own = all.filter((x) => mine(x.path)), other = all.filter((x) => !mine(x.path)); if (own.length > MOST_FILES) throw new CopyError(`this step changed ${own.length} files; more than ${MOST_FILES} are no single step`);
   await asCommitted(copy.place, other);
+  // r63 T040: the commit before holds both sides of a conflict. This one takes its place, so that no commit of the branch has the marks
+  const open = await openConflicts(copy.place); if (open.length > 0) {
+    const left = await stillMarked(copy.place, open); if (left.length > 0) throw new CopyError(`both sides still stand in ${left.join(", ")}: the conflict with main is not settled`);
+    const main = await mainIn(copy); return { ...(await commitStep(copy, { ...c, paths: own.length > 0 ? own.map((x) => x.path) : open, also: [...(c.also ?? []), ...(main ? [`main:${main}`] : [])], amend: true })), putBack: other.map((x) => x.path) };
+  }
   if (own.length === 0) return { commit: (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), made: false, files: [], putBack: other.map((x) => x.path) };
   return { ...(await commitStep(copy, { ...c, paths: own.map((x) => x.path) })), putBack: other.map((x) => x.path) };
 }
-/** The branch goes back to a commit. What was there stays under `refs/kiln/<name>`, with what was not committed as a last commit of its own. Done again after a crash it changes nothing. */
-export async function setAside(copy: Pick<Copy, "place" | "base" | "branch">, o: { to: string; name: string; feature?: string }): Promise<void> {
+/** The branch goes back to a commit. What was there stays under `refs/kiln/<name>`, with what was not committed as a last commit of its own. Done again after a crash it changes nothing.
+ * `published`: the commits are on the code host already, and nothing is pushed there by force. Then a new commit takes the work back instead, and what main brought stays. */
+export async function setAside(copy: Pick<Copy, "place" | "base" | "branch">, o: { to: string; name: string; feature?: string; published?: boolean }): Promise<void> {
   const ref = `refs/kiln/${o.name.replace(/[^A-Za-z0-9_-]+/g, "-")}`, on = (await gitIn(copy.place, ["symbolic-ref", "--short", "HEAD"]).catch(() => "")).trim(); if (on !== copy.branch) throw new CopyError(`the copy of this feature is no longer on its branch ${copy.branch}`);
   await gitIn(copy.place, ["merge-base", "--is-ancestor", o.to, "HEAD"]).catch(() => { throw new CopyError("the safe point is not on the branch of this feature"); });
   if (!(await gitIn(copy.place, ["rev-parse", "--verify", "--quiet", ref]).catch(() => "")).trim()) {
@@ -58,7 +67,13 @@ export async function setAside(copy: Pick<Copy, "place" | "base" | "branch">, o:
     if (left.length > 0) { for (let i = 0; i < left.length; i += 500) await gitIn(copy.place, ["add", "--all", "--", ...left.slice(i, i + 500)]); const tree = (await gitIn(copy.place, ["write-tree"])).trim(); last = (await gitIn(copy.place, ["commit-tree", tree, "-p", "HEAD", "-m", "Not finished when this attempt was set aside"])).trim(); }
     await gitIn(copy.place, ["update-ref", ref, last]);
   }
-  await gitIn(copy.place, ["reset", "--quiet", "--hard", o.to]); const fresh = (await changedIn(copy.place)).filter((x) => x.isNew && !x.path.endsWith("/")).map((x) => `:(literal)${x.path}`);
+  if (o.published) {
+    const step = `aside:${o.name}`; if ((await commitOf(copy, step)) === null) {
+      const main = await mainIn(copy), had = main !== null && (await gitIn(copy.place, ["merge-base", "--is-ancestor", main, o.to]).then(() => true, () => false)), t = main === null || had ? { tree: `${o.to}^{tree}`, conflicts: [] } : await together(copy.place, o.to, main); if (t.conflicts.length > 0) throw new CopyError(`the safe point and the newest main conflict in ${t.conflicts.join(", ")}`);
+      const back = (await gitIn(copy.place, ["commit-tree", t.tree, "-p", "HEAD", "-m", "Take back what was built, to build it again", "-m", `${o.feature ? `KILN-Feature: ${clean(o.feature)}\n` : ""}KILN-Step: ${step}`])).trim(); await gitIn(copy.place, ["reset", "--quiet", "--hard", back]);
+    } else await gitIn(copy.place, ["reset", "--quiet", "--hard", "HEAD"]);
+  } else await gitIn(copy.place, ["reset", "--quiet", "--hard", o.to]);
+  const fresh = (await changedIn(copy.place)).filter((x) => x.isNew && !x.path.endsWith("/")).map((x) => `:(literal)${x.path}`);
   for (let i = 0; i < fresh.length; i += 500) await gitIn(copy.place, ["clean", "-fdq", "--", ...fresh.slice(i, i + 500)]);
 }
 /** A folder with Git data of its own inside the copy: Git would keep it as a project of its own, and look into it with the settings that lie there. */
@@ -74,9 +89,9 @@ export async function commitStep(copy: Pick<Copy, "place" | "base" | "branch">, 
   for (const p of c.paths) { const f = await foreignGit(join(copy.place, p)); if (f) throw new CopyError("a folder of this step has Git data of its own, so KILN does not commit it"); }
   await gitIn(copy.place, ["reset", "--quiet"]); // what an attempt before a crash had put on the list. The files stay as they are
   const spec = c.paths.map((p) => `:(literal)${p}`), changed = (await gitIn(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", ...spec])).split("\0").filter(Boolean);
-  const head = async (): Promise<string> => (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(); if (changed.length === 0) return { commit: await head(), made: false, files: [] };
+  const head = async (): Promise<string> => (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(); if (changed.length === 0 && !c.amend) return { commit: await head(), made: false, files: [] };
   await gitIn(copy.place, ["add", "--all", "--", ...spec]);
   const tail = [`KILN-Feature: ${clean(c.feature)}`, ...[c.step, ...(c.also ?? [])].map((x) => `KILN-Step: ${clean(x)}`)].join("\n");
-  await gitIn(copy.place, ["commit", "--quiet", "--no-verify", "--cleanup=whitespace", "-m", clean(c.subject).slice(0, 200) || "A step of KILN", ...(c.body?.trim() ? ["-m", c.body.trim()] : []), "-m", tail]);
+  await gitIn(copy.place, ["commit", "--quiet", "--no-verify", "--cleanup=whitespace", ...(c.amend ? ["--amend", "--allow-empty"] : []), "-m", clean(c.subject).slice(0, 200) || "A step of KILN", ...(c.body?.trim() ? ["-m", c.body.trim()] : []), "-m", tail]);
   const commit = await head(); return { commit, made: true, files: await filesOf(commit) };
 }

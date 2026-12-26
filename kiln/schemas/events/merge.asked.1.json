@@ -1,0 +1,39 @@
+{
+ "$id": "kiln:event:merge.asked/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "way": {
+   "enum": [
+    "merge",
+    "squash",
+    "rebase"
+   ],
+   "type": "string"
+  },
+  "what": {
+   "enum": [
+    "merge",
+    "close",
+    "rerun",
+    "take",
+    "main"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "what",
+  "commit"
+ ],
+ "title": "merge.asked (version 1)",
+ "type": "object"
+}
