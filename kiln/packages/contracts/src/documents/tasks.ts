@@ -28,14 +28,20 @@ export function pathIn(word: string): string | null {
   return BARE.test(w) ? (code ? w : null) : /^\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,9}$/.test(w) && !/^(?:e\.g|i\.e)$/i.test(w) ? w : null;
 }
 const filesIn = (text: string): string[] => [...new Set(text.split(/\s+/).flatMap((w) => { const p = pathIn(w); return p === null ? [] : [p]; }))].slice(0, 60);
+/** r63 T048: models wrap their lines, so the first sentence can go on in the next ones. */
+function beginOf(says: string): string { const lines = says.split("\n"); let t = lines[0] ?? ""; for (let i = 1; i < Math.min(lines.length, 8) && t.length < 1200 && !/[.;:)]\s*$/.test(t); i++) { const next = lines[i]!.trim(); if (next === "" || /^(?:[-*+] |\d+[.)] |```|\w+:)/.test(next)) break; t += ` ${next}`; } return t; }
+/** "FR-003 to FR-006" names all between them, written as in the specification. */
+function requirementsIn(text: string): string[] {
+  const out = new Set<string>(); for (const m of text.matchAll(/\b(FR|SC|NFR)-(\d{1,5})(?:\s{0,3}(?:to|through|–|-|\.\.\.?)\s{0,3}\1-(\d{1,5}))?\b/g)) { out.add(`${m[1]}-${m[2]}`); if (m[3] !== undefined) for (let n = Number(m[2]) + 1; n <= Math.min(Number(m[3]), Number(m[2]) + 200); n++) out.add(`${m[1]}-${String(n).padStart(m[2]!.length, "0")}`); } return [...out];
+}
 function titleOf(says: string): string {
-  let t = (says.split("\n")[0] ?? "").replace(LABEL, " ").replace(/\((?:[^()]*\b(?:FR|SC|NFR)-\d[^()]*)\)/g, " ").replace(/\*\*|`/g, "").replace(/\s+/g, " ").trim();
+  let t = beginOf(says).replace(LABEL, " ").replace(/\((?:[^()]*\b(?:FR|SC|NFR)-\d[^()]*)\)/g, " ").replace(/\*\*|`/g, "").replace(/\s+/g, " ").trim();
   const end = /[.;:](?= [A-Z])/.exec(t); if (end && end.index >= 12) t = t.slice(0, end.index);
-  t = t.replace(/[.;:,]+$/, ""); return t.length > 100 ? `${t.slice(0, 99).replace(/\s+\S*$/, "")}…` : t;
+  t = t.replace(/[\s.;:,]+$/, ""); return t.length > 100 ? `${t.slice(0, 99).replace(/\s+\S*$/, "")}…` : t;
 }
 export function buildTasks(text: string): BuildTask[] {
   return partsOf(text).filter((p) => p.kind === "task").map((p) => {
-    const files = filesIn(p.text), requirements = [...new Set([...p.text.matchAll(/\b(FR|SC|NFR)-(\d{1,5})\b/g)].map((m) => m[0]))];
+    const files = filesIn(p.text), requirements = requirementsIn(p.text);
     return { id: p.id!, title: titleOf(p.text) || p.id!, says: p.text.trim(), files, requirements, test: MARK.test(p.text) || (files.length > 0 && files.every((f) => IS_TEST.test(f))) };
   });
 }

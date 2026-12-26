@@ -198,6 +198,7 @@ A small project of its own, a played GitHub, and real models through OpenRouter.
 - **Keys of today passed the check for secrets as ordinary text** in what is sent to a model: `sk-ant-…`, `sk-or-…`, `sk-proj-…`, `github_pat_…`. It is older than r63, and was found by the test of the point above.
 - **Five gates could not be decided with `kiln gate approve`**: Implementation, Code review, UI review, Verification and Documentation have no document of their own, and the command refused them, right after KILN had said "can be approved". `read`, `approve`, `revise` and `reject` work there now. The Roadmap gate keeps its own command, because beginning a feature takes settings.
 - **The line numbers that a judge gets confused the check for secrets.** They were put in before it: a path alone on its line passed for a key and stopped Code review, and `12: password: …` was not found. The numbers are put in after the check now. (Files that a judge elsewhere reads were checked once before that already, without numbers.)
+- **Titles of commits broke off in the middle of a sentence**, because a model wraps its lines and only the first line of a task was read; and "FR-001–FR-007" counted as two requirements in what was built, so FR-005 had "no file". Both are read whole now.
 - `kiln gate read` did not show what a judge found that approved. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
 
 ### Known limits of part F
