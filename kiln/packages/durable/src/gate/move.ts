@@ -2,6 +2,7 @@
 //   same key + equal move → repeat · same key + other move → key-conflict · another key → stale (the record existed when we arrived) or lost-race (it appeared while we waited for the slot).
 // A move is validated against the gate's STORED vocabulary, must name a decider and the brief the gate was opened with (invalid-move otherwise). `committed` is returned only after the
 // commit resolved: it means durable.
+import { SAFE_POINT, safePointFault } from "../walk/commands.ts";
 import { KEY_MAX, refused, type FeatureMove, type GateId, type Key, type Move, type MoveRecord, type Outcome } from "../types.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { isActor } from "#contracts/events/grammar.ts";
@@ -137,6 +138,10 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // r35 (FR-020): a branch with code from a spike is not merged. Not asked again for a gate that was settled: a repeat gets the answer it had.
     const spike = g.gateKey === "9-pr" && move.kind === "approve" && !ended?.record ? await s.pullRequest?.spikeCode?.(featureOfGateId(gateId) ?? "") : null;
     if (spike) return refused("invalid-move", { detail: spike });
+
+    // r63 T030 (FR-033): nothing is built before a person allowed the commands, and they were tried where the build begins
+    const unready = g.gateKey === SAFE_POINT && move.kind === "approve" && !ended?.record ? await safePointFault(s, gateId) : null;
+    if (unready) return refused("invalid-move", { detail: unready });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
     move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}) };

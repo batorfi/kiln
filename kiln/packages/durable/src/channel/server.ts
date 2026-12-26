@@ -1,5 +1,7 @@
 // The owner's private local channel — the server side (FR-045). A Unix-domain socket in a directory this user made safe (0700), the socket itself 0600; NEVER a port: this file is one of the two
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
+import type { CommandsView } from "../walk/commands.ts";
+import type { CommandSet } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
@@ -55,6 +57,9 @@ export interface ChannelHandlers {
   /** r21 HITL-1: a short message to a running work step. */
   drafts: DraftsApi;
   lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
+  commandsOf(feature: string): Promise<CommandsView | null>;
+  allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
@@ -143,6 +148,8 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "delegation.arm": return send({ id: req.id, ok: true, result: await handlers.armDelegation(req.feature, req.specGateId, req.key, req.by, req.mergeIncluded) });
           case "delegation.disarm": return send({ id: req.id, ok: true, result: await handlers.disarmDelegation(req.feature, req.key, req.by) });
           case "gate.hand-over": return send({ id: req.id, ok: true, result: await handlers.handOver(req.gateId, req.key, req.from, req.to) });
+          case "commands.of": return send({ id: req.id, ok: true, result: await handlers.commandsOf(req.feature) });
+          case "commands.allow": return send({ id: req.id, ok: true, result: await handlers.allowCommands(req.feature, req.key, req.by, req.set) });
           case "gate.look-again": return send({ id: req.id, ok: true, result: await handlers.lookAgain(req.gateId, req.key, req.by) });
           case "gate.draft": return send({ id: req.id, ok: true, result: req.item === undefined ? await handlers.drafts.read(req.gateId, req.by) : await handlers.drafts.save(req.gateId, req.by, req.item) });
           case "feature.limit": return send({ id: req.id, ok: true, result: await handlers.raiseLimit(req.key, req.feature, req.toUsd, req.by) });

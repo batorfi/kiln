@@ -17,6 +17,8 @@ export const featureEntries: CatalogEntry[] = [
   entry("judge.asked-again", obj({ feature: nonEmpty, gate: nonEmpty, round: int, role: nonEmpty })),
   entry("judge.not-seen", obj({ feature: nonEmpty, gate: nonEmpty, round: int, parts: int })),
   entry("objection.accepted", obj({ feature: nonEmpty, gate: nonEmpty, round: int, objections: arrayOf(int) })),
+  entry("commands.allowed", obj({ feature: nonEmpty, commands: arrayOf(nonEmpty), packages: nonEmpty, local: nonEmpty, variables: arrayOf(nonEmpty) }, ["feature", "commands"])),
+  entry("commands.ran", obj({ feature: nonEmpty, kind: oneOfStr("packages", "check"), command: nonEmpty, commit: nonEmpty, ms: int, exit: int, ended: oneOfStr("time", "stopped", "not-started") }, ["feature", "kind", "command", "commit", "ms"])),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
   entry("transcript.aged-out", obj({ archive: nonEmpty }), false),

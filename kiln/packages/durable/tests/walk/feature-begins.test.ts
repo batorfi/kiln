@@ -30,7 +30,7 @@ test("the approval makes the copy and the first steps, without a gate of the fea
 }));
 
 test("killed at each point, there is one feature, one copy and one first step", async (t) => {
-  const points = FEATURE_KILL_POINTS.filter((p) => p !== "feature.spend-reserved" && p !== "feature.document-read" && p !== "feature.answers-written" && p !== "feature.document-committed" && p !== "feature.judge-read"); assert.equal(points.length, 4); // these: spend.test.ts, document-check.test.ts
+  const points = FEATURE_KILL_POINTS.filter((p) => p !== "feature.spend-reserved" && p !== "feature.document-read" && p !== "feature.answers-written" && p !== "feature.document-committed" && p !== "feature.judge-read" && p !== "feature.command-ran"); assert.equal(points.length, 4); // these: spend.test.ts, document-check.test.ts
   await Promise.all(points.map((at) => t.test(at, async () => {
     const dir = mkdtempSync(join(tmpdir(), "k63k-"));
     try {

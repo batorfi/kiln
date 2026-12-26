@@ -1,9 +1,11 @@
 // r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
 // a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
+import { listsOf, readAllowed, suggest, writeAllowed } from "./allowed-commands.ts";
+import type { AllowedCommands } from "#durable/types.ts";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
-import { prove, type Proof } from "#bench/spike/contained.ts";
+import { means, prove, runContained, type Proof } from "#bench/spike/contained.ts";
 import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import type { Factory } from "#durable/factory.ts";
@@ -26,6 +28,8 @@ export interface FeatureStartOptions {
   installed?(): string[];
   /** Whether commands can be shut in here. For tests. */
   proof?(): Promise<Proof>;
+  /** The folder of this machine with what people allowed. */
+  allowed?: string;
 }
 export interface RoleLook { role: string; name: string; model: string | null; where: ProviderLocality | null }
 export interface StartLook extends FeatureStart { who: RoleLook[]; /** Kinds of text that may go to models elsewhere, in words. */ leaves: string[]; main: { name: string; commit: string } | null; specKit: string | null }
@@ -94,6 +98,14 @@ async function insideOf(place: string, path: string): Promise<string | null> {
   return real;
 }
 const digestIn = async (place: string, path: string): Promise<string | null> => { const real = await insideOf(place, path); return real === null ? null : createHash("sha256").update(await readFile(real)).digest("hex"); };
+/** All files of the copy as Git names them, also new ones, and how to read one. */
+async function project(place: string): Promise<{ paths: string[]; read(path: string): Promise<Buffer | null> }> {
+  const paths = (await copiesPort.gitIn(place, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])).split("\0").filter(Boolean); return { paths, read: async (path) => { const at = await insideOf(place, path); return at === null ? null : readFile(at); } };
+}
+/** The names of the variables that have KILN's own keys. */
+function ownKeys(o: FeatureStartOptions): Set<string> { const out = new Set<string>([...Object.values(KEYS), "PARALLEL_API_KEY"]); try { for (const p of o.config().providers.values()) { const k = keyOf(p.credentials, p.type); if (k) out.add(k); } } catch { /* the known ones */ } return out; }
+/** The end of what a command said, as a page and a worker read it. */
+const MOST_SAID = 40_000;
 /** More than a person can read at a gate, and than the check lets through. */
 const MOST_READ = 2_000_000;
 export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
@@ -111,6 +123,19 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
         const to = join(folder, basename(at)), there = await lstat(to).catch(() => null); if (there?.isFile() && (await readFile(to, "utf8")) === f.text) continue;
         const part = `${to}.kiln-new`; await rm(part, { force: true }); await writeFile(part, f.text, { flag: "wx" }); await rename(part, to); // never half a document, and in place of a link, not through it
       }
+    },
+    commands: async (copy) => { const allowed = await readAllowed(o.allowed!, o.factory), f = await project(copy.place), { lists, ...a } = allowed ?? { lists: null }; return { allowed: allowed && (a as AllowedCommands), suggested: await suggest(f.paths, f.read), packagesChanged: allowed !== null && allowed.packages !== null && lists !== (await listsOf(f.paths, f.read)) }; },
+    allow: async (copy, set, by) => {
+      const own = ownKeys(o), bad = (set.variables ?? []).find((v) => own.has(v)); if (bad) throw new Error(`${bad} is a key of KILN's. No command gets it`);
+      if (set.local !== undefined && means() === "bwrap") throw new Error("on this system KILN cannot open programs of this machine to a contained command");
+      const f = await project(copy.place); await writeAllowed(o.allowed!, o.factory, set, { by, at: Date.now(), lists: set.packages ? await listsOf(f.paths, f.read) : null });
+    },
+    run: async (copy, { kind, text, signal }) => {
+      const a = await readAllowed(o.allowed!, o.factory); if (!a || (kind === "packages" ? a.packages !== text : !a.commands.includes(text))) throw new Error("this command is not allowed");
+      if (kind === "packages") { const f = await project(copy.place); if (a.lists !== (await listsOf(f.paths, f.read))) throw new Error("the list of packages has changed, so the command that fetches them needs a new yes"); }
+      const proof = await (o.proof ?? proven)(); if (!proof.contained) throw new Error(`KILN cannot shut in commands on this machine: ${proof.got.join("; ").slice(0, 200)}`);
+      const own = ownKeys(o), commit = (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), r = await runContained(text, { copy: copy.place, own: copiesPort.ownFolderOf(copy.place), ms: a.minutes * 60_000, variables: a.variables.filter((v) => !own.has(v)), ...(a.local !== undefined && kind !== "packages" ? { local: a.local } : {}), ...(kind === "packages" ? { network: true } : {}), ...(signal ? { signal } : {}) });
+      const said = r.output.length > MOST_SAID ? r.output.slice(-MOST_SAID) : r.output; return { kind, text, commit, exit: r.exit, ms: r.ms, ...(r.ended ? { ended: r.ended } : {}), output: said, cut: r.cut || said !== r.output, ...(r.refused ? { refused: true as const } : {}) };
     },
     prepare: async (copy, { documents, command, words }) => {
       const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;

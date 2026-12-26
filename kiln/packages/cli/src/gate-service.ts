@@ -1,5 +1,7 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import { commandsFault } from "#durable/walk/commands.ts";
+import type { CommandSet } from "#durable/types.ts";
 import { objectionsOf } from "./objections-view.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -260,6 +262,10 @@ export class GateService {
       case "look-again": {
         only(a, ["gateId", "key"]); const { gateId } = await this.openGate(a), r = await this.d.f.lookAgain(gateId, keyOf(a), this.d.me());
         if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "the judge cannot be asked", r.reason === "stale" ? { stale: true } : {}); return { done: "look-again", role: r.result.role.replace(/-/g, " ") };
+      }
+      case "allow-commands": {
+        only(a, ["feature", "key", "commands", "packages", "local", "variables", "minutes"]); const feature = this.text(a, "feature", 200, true)!, set = { commands: a.commands, packages: a.packages ?? null, ...(a.local !== undefined && a.local !== null ? { local: a.local } : {}), ...(a.variables !== undefined ? { variables: a.variables } : {}), ...(a.minutes !== undefined ? { minutes: a.minutes } : {}) };
+        const wrong = commandsFault(set); if (wrong) throw new Fault(400, wrong); const r = await this.d.f.allowCommands(feature, keyOf(a), this.d.me(), set as CommandSet); if (r.status === "refused") throw new Fault(422, r.detail ?? "these commands cannot be allowed"); return { done: "allow-commands", tried: r.result.tried };
       }
       case "to-colleague": {
         only(a, ["gateId", "key", "to"]); const { gateId } = await this.openGate(a), key = keyOf(a), to = (await this.others(gateId)).can.find((p) => p.value === a.to); if (!to) throw new Fault(400, "choose somebody who may decide in this workshop", { field: "to" });

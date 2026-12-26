@@ -5,6 +5,7 @@
 // The owner advances it: after a gate's task ends, the row wakes, reads the STORED move record (never memory), applies the consequence the flow data gives, and opens the next gate under a
 // deterministic key — so a kill between the move and the next opening is repaired by the same key coming back as a `repeat`. THE ROW NEVER WRITES A MOVE RECORD and has no path that completes a
 // gate: `decide` ends only because the gate task ended. The people's moves are r13's gate contract, unchanged.
+import { beginSafePoint, SAFE_POINT } from "./commands.ts";
 import { applicability, cap as capOf, flowOf, targetsOf, triage as triageOf, triageProposal } from "#contracts/flow/index.ts";
 import type { Applicability, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
@@ -510,6 +511,7 @@ export async function open(s: Services, task: Task<Extract<WalkCheckpoint, { pha
     // opening — drift in the feature's own touched files is shown in the NEXT brief (BROWN-8's own text),
     // never retroactively in the brief already computed above for THIS round.
     if (gate === "5-checkpoint") await tx.createTask("kiln.rebase", { feature, point: "pre-implementation" } as never, { kind: "factory" });
+    if (gate === SAFE_POINT && walk.work && s.work?.run) await beginSafePoint(tx, s, feature, gateId);
     if (gate === "9-pr") await tx.createTask("kiln.rebase", { feature, point: "pre-pull-request" } as never, { kind: "factory" });
     // r29 (GREEN-5, research.md R9): a flow that asks for it (the foundation flow) is verified from a clean clone,
     // created in the SAME commit that opens Verification — a standard flow never creates this task.

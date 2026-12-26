@@ -3,12 +3,12 @@
 //
 // Rules that look right let programs out (three of our own did, on 2026-12-26). On macOS only a list of what is ALLOWED holds: a port that is shut again after "localhost" was opened stays open for some numbers. So nobody trusts them by reading: `prove` tries to get out, and only a machine on which nothing got out counts as contained.
 import { execFile, spawn } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
-import { environmentFor, runShell, type RunResult } from "./command.ts";
+import { endGroup, environmentFor, runShell, type RunResult } from "./command.ts";
 
 export interface Within {
   /** The copy of the project: what the command may write. */
@@ -82,9 +82,10 @@ const REFUSAL = /\bEPERM\b|Operation not permitted|\bENOTFOUND\b|\bEAI_AGAIN\b|C
 export const DID_NOT_ALLOW = "KILN did not allow something that this command tried: it may not reach other machines or programs, and may write only in this copy.";
 export async function runContained(command: string, w: Within): Promise<ContainedResult> {
   const home = join(w.own, "home"), temporary = join(w.own, "tmp");
+  const mark = `${w.own}.pid`, left = Number(await readFile(mark, "utf8").catch(() => "")); if (Number.isSafeInteger(left) && left > 1) await endGroup(real(w.copy), left); // KILN was ended while a command ran: two must not work in the same copy
   await mkdir(home, { recursive: true, mode: 0o700 }); await mkdir(temporary, { recursive: true, mode: 0o700 });
   const env = { ...environmentFor(w.variables ?? [], process.env, real(temporary)), HOME: real(home) };
-  const r = await runShell(wrapped(command, w), { cwd: real(w.copy), env, ...(w.ms === undefined ? {} : { ms: w.ms }), ...(w.signal ? { signal: w.signal } : {}) });
+  const r = await runShell(wrapped(command, w), { cwd: real(w.copy), env, ...(w.ms === undefined ? {} : { ms: w.ms }), ...(w.signal ? { signal: w.signal } : {}), onStart: (pid) => { try { writeFileSync(mark, String(pid), { mode: 0o600 }); } catch { /* it runs all the same */ } } }); await rm(mark, { force: true });
   const refused = r.exit !== 0 && REFUSAL.test(r.output);
   return { ...r, refused, output: refused ? `${r.output.trimEnd()}\n\n${DID_NOT_ALLOW}\n` : r.output };
 }

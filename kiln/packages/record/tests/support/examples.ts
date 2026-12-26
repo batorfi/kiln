@@ -112,6 +112,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "gate.answered": { comments: 2, words: 1, questions: 1, digest: "c".repeat(64) },
   "judge.answered": { feature: "photo-notes", gate: "2-architecture", round: 1, role: "architecture-critic", verdict: "objection", raised: 2, settled: 0, stays: 0, again: true },
   "objections.answered": { feature: "photo-notes", gate: "2-architecture", asked: 2, changed: 1, disagrees: 1, silent: 0 },
+  "commands.allowed": { feature: "photo-notes", commands: ["npm test"], packages: "npm ci" },
+  "commands.ran": { feature: "photo-notes", kind: "check", command: "npm test", commit: "0f1e2d3c", ms: 41000, exit: 0 },
   "judge.asked-again": { feature: "photo-notes", gate: "2-architecture", round: 1, role: "architecture-critic" },
   "judge.not-seen": { feature: "photo-notes", gate: "2-architecture", round: 1, parts: 2 },
   "objection.accepted": { feature: "photo-notes", gate: "2-architecture", round: 1, objections: [1] },

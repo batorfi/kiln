@@ -92,8 +92,19 @@ export interface FeatureWorkApi {
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
   /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
   commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
+  /** r63 T030: what may be run for this project. */
+  commands?(copy: FeatureCopy): Promise<CommandsNow>;
+  /** Keeps what a person allowed, on this machine. It throws in words when it may not be. */
+  allow?(copy: FeatureCopy, set: CommandSet, by: string): Promise<void>;
+  /** Runs one command, contained. Only a text that is allowed at this moment; any other throws. */
+  run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
 }
+/** r63 T030: what a person allows KILN to run for a factory. */
+export interface CommandSet { /** After each task, in this order. */ commands: string[]; /** The one that may use the network. */ packages?: string | null; /** Ports of this machine that they may reach, or all. Absent: none. */ local?: number[] | "all"; /** Names of variables that they get. */ variables?: string[]; minutes?: number }
+export interface AllowedCommands extends Required<Omit<CommandSet, "local">> { local?: number[] | "all"; by: string; at: number; digest: string }
+export interface CommandsNow { allowed: AllowedCommands | null; /** What this project most likely needs. */ suggested: { commands: string[]; packages: string | null }; /** Against the list of packages as it was when the person allowed the command for them. */ packagesChanged: boolean }
+export interface CommandRun { kind: "packages" | "check"; text: string; /** Where the copy stood. */ commit: string; /** Null: it was ended. */ exit: number | null; ms: number; ended?: "time" | "stopped" | "not-started"; /** The end of what it said. */ output: string; cut: boolean; /** It tried something that KILN does not allow. */ refused?: true }
 export interface FeatureBinding { model: string; roleVersion?: number }
 export interface FeatureStart {
   roles: Record<string, FeatureBinding>; missing: string[];

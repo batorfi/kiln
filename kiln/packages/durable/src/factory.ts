@@ -35,6 +35,8 @@ import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
 import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
 import { askAgain, lookAgainKind } from "./walk/look-again.ts";
+import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
+import type { CommandSet } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -256,6 +258,10 @@ export interface Factory {
   drafts: DraftsApi;
   /** r63 (FR-024): the judge of an open gate looks again, also at what this person has written there and not sent yet. */
   lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
+  commandsOf(feature: string): Promise<CommandsView | null>;
+  /** r63 T030: what KILN may run for this factory, by a person. */
+  allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
@@ -400,6 +406,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
     drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
     lookAgain: (g, key, by) => askAgain(services, g, key, by),
+    commandsOf: (feature) => commandsView(services, feature),
+    allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -487,6 +495,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
         drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
         lookAgain: (g, key, by) => askAgain(services, g, key, by),
+        commandsOf: (feature) => commandsView(services, feature),
+        allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -541,7 +551,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), safePointKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**
