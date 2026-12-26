@@ -25,12 +25,12 @@ export function sayWho(k: ModelChoice, scopes: readonly Scope[]): string {
   return `${k.model} answers. It runs ${where}. ${may}${k.locality === "local" ? "" : " Your question and the pages it reads go there. Restricted pages do not."}`;
 }
 
-export function begin(store: BenchStore, ctx: KnowledgeCtx, o: { factoryId: string; text: string; scopes?: Scope[]; feature?: string; keeper: ModelChoice }): KnowledgeQuestion {
+export function begin(store: BenchStore, ctx: KnowledgeCtx, o: { factoryId: string; text: string; scopes?: Scope[]; feature?: string; keeper: ModelChoice; /** r44: another agent asks. */ agent?: { elsewhere: boolean } }): KnowledgeQuestion {
   const text = o.text.trim(), scopes = o.scopes ?? ctx.bases.map((b) => b.scope), none = scopes.find((s) => !ctx.bases.some((b) => b.scope === s));
   if (text === "") throw new QuestionError("say what you want to know");
   if (text.length > MOST_SIGNS) throw new QuestionError("a question can have at most 2,000 characters");
   if (none !== undefined || scopes.length === 0) throw new QuestionError(none === undefined ? "there is no knowledge base here yet" : `there is no knowledge base of ${SCOPE_WORDS[none] ?? none} here`);
-  return store.askKnowledge({ factoryId: o.factoryId, text, scopes, model: o.keeper.model, place: o.keeper.locality, ...(o.feature ? { feature: o.feature } : {}) });
+  return store.askKnowledge({ factoryId: o.factoryId, text, scopes, model: o.keeper.model, place: o.keeper.locality, ...(o.feature ? { feature: o.feature } : {}), ...(o.agent ? { agent: o.agent } : {}) });
 }
 export function named(store: BenchStore, name: string): KnowledgeQuestion {
   const id = name.replace(/^[qs]-/, ""), all = /^[0-9a-f]{4,10}$/.test(id) ? store.knowledgeQuestions().filter((q) => q.sessionId.startsWith(`s-${id}`)) : [];

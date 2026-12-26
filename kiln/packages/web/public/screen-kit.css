@@ -125,7 +125,7 @@ h1:focus { outline: none; }
 .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); }
 .item:first-of-type { border-top: 0; padding-top: 0; } .item > * { margin: 0 !important; min-width: 0; } .item > .row { justify-content: flex-end; } .item > details, .item > .wide-part { grid-column: 1 / -1; } .item details > summary { cursor: pointer; color: var(--color-text-link); }
 .seek--even .field { flex: 1 1 220px !important; }
-.item ~ .side-note, .item ~ .row { margin-top: var(--space-3); }
+.item ~ .side-note, .item ~ .row { margin-top: var(--space-3); } .item > div > p { margin: 0; } .standing p + .facts { margin-top: var(--space-3); }
 .changed ins { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); text-decoration: none; padding: 0 2px; } .changed del { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); padding: 0 2px; }
 .pick { max-height: 280px; overflow-y: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); }
 .part { margin: 0 0 var(--space-4); } .part > legend, .part > .label { font-weight: 600; font-size: 1rem; margin-bottom: var(--space-1); } .part small { display: block; color: var(--color-text-muted); font-size: .8rem; } .wrong { color: var(--color-status-danger-fg); font-weight: 600; margin: var(--space-1) 0 0; }

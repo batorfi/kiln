@@ -1,6 +1,7 @@
 // Test support: run the REAL command line (`node packages/cli/src/main.ts …`) as separate processes — what a completer is. `TMPDIR` can be pointed at a scratch directory, which moves the owner's
 // private socket directory (`<tmp>/kiln-<uid>`) so the safe-directory rule can be attacked without touching the real one.
 import { spawn, type ChildProcess } from "node:child_process";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
@@ -14,9 +15,11 @@ export interface Ran {
   stderr: string;
   ms: number;
 }
+/** Setup that is told no home of KILN takes the one of this repository, which can be a person's own. A test that gives it another HOME gets one there. */
+const ownHome = (args: string[], env: Record<string, string | undefined>): string[] => (args[0] === "init" && !args.includes("--host-dir") && env.HOME ? [...args, "--host-dir", join(env.HOME, "kiln.host")] : args);
 export function kiln(args: string[], env: Record<string, string | undefined> = {}, timeoutMs = 30_000): Promise<Ran> {
   const t0 = performance.now();
-  const proc = spawn(process.execPath, [MAIN, ...args], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.execPath, [MAIN, ...ownHome(args, env)], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "";
   let stderr = "";
   proc.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));

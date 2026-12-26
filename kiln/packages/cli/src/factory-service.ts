@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { STORE_FILE } from "#durable/library/open.ts";
 import { enterFactory, retireFactory, WorkshopStore, type FactoryRegistryEntry } from "#server/factory-registry.ts";
+import type { Known } from "#server/door/factories.ts";
 import type { Route } from "#server/http.ts";
 import { Fault, twice } from "./confirm.ts";
 import { act, look, only, text, type Fields } from "./web-acts.ts";
@@ -11,6 +12,15 @@ import { act, look, only, text, type Fields } from "./web-acts.ts";
 const at = (dir: string): string => { try { return realpathSync(dir); } catch { return resolve(dir); } };
 /** Those of `kiln init` are registered beside the settings, the others with the workshop itself. */
 export const registries = (hostDir: string, configDir: string): string[] => [hostDir, join(configDir, "workshop")].filter((d) => existsSync(join(d, "workshop.sqlite")));
+/** The factories of a workshop. Those of `kiln init` are registered beside the settings, the others with the workshop itself. */
+export function factoriesOf(hostDir: string, configDir: string): Known[] {
+  const out: Known[] = [];
+  for (const dir of registries(hostDir, configDir)) {
+    const store = new WorkshopStore(dir);
+    try { for (const f of store.listFactories()) if (f.status === "active" && !out.some((k) => resolve(k.store) === resolve(f.store))) out.push({ id: f.factoryId, name: f.name, store: f.store }); } finally { store.close(); }
+  }
+  return out;
+}
 const inside = <T>(dir: string, use: (s: WorkshopStore) => T): T => { const s = new WorkshopStore(dir); try { return use(s); } finally { s.close(); } };
 
 export interface FactoryListDeps { hostDir: string; configDir: string; /** As the front door shows them. */ shown: () => { id: string; store: string; runs: boolean }[]; changed: () => void }

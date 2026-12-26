@@ -1,0 +1,31 @@
+{
+ "$id": "kiln:event:client.changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "items": {
+    "pattern": "^(factory|space):.+$",
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "where": {
+   "enum": [
+    "here",
+    "elsewhere"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "where",
+  "about"
+ ],
+ "title": "client.changed (version 1)",
+ "type": "object"
+}

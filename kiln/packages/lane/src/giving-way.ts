@@ -3,6 +3,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type { LaneApi } from "#durable/types.ts";
 
 export interface LaneFile {
   pid: number;
@@ -91,3 +92,10 @@ export async function giveWay(host: HostLane, o: { signal?: AbortSignal; everyMs
   }
   return { waited: true };
 }
+
+/** r44 T022: a factory's lane whose background work also waits for the feature and gate work of the other factories of this machine, and gives the lane back to it after the reply in progress. */
+export const behindOthers = (api: LaneApi, host: HostLane, everyMs?: number): LaneApi => ({
+  ...api,
+  acquire: async (step, o) => { if (o?.background) await giveWay(host, { ...(o.signal ? { signal: o.signal } : {}), ...(everyMs ? { everyMs } : {}) }); return api.acquire(step, o); },
+  contended: (step) => api.contended?.(step) === true || (api.holds?.(step) === true && host.mustWait()),
+});

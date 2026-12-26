@@ -71,7 +71,7 @@ const eight = async <T, R>(all: readonly T[], f: (x: T) => Promise<R>): Promise<
 
 export interface PageLine { scope: Scope; name: string; title: string; kind: Kind; labels: string; flags: Flag[]; /** When its file was last changed, where that is known. */ at?: number }
 export interface HitLine extends PageLine { around: Around[] }
-const line = async (e: Entry, of: (e: Entry) => Promise<Flag[]>): Promise<PageLine> => ({ scope: e.scope, name: e.name, title: e.title, kind: e.kind, labels: describePageLabels(readPageLabels(e.text)), flags: await of(e) });
+export const line = async (e: Entry, of: (e: Entry) => Promise<Flag[]>): Promise<PageLine> => ({ scope: e.scope, name: e.name, title: e.title, kind: e.kind, labels: describePageLabels(readPageLabels(e.text)), flags: await of(e) });
 
 export interface Overview { bases: Scope[]; total: number; kinds: { kind: Kind; pages: PageLine[] }[]; flags: { flag: FlagName; words: string; yes: number; unknown: number }[] }
 export async function overview(c: KnowledgeCtx): Promise<Overview> {

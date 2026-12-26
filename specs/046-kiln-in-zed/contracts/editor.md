@@ -9,13 +9,13 @@
 | `GET /place/editor` | whether there is a Zed on this machine |
 | `POST /place/copy` `{seal, folder}` | names the person's own copy of that repository, when KILN cannot know it |
 | `GET /agents`, `GET /agents/one?name=` | clients, refused ones, what one was given |
-| `POST /agents/act` | `allow`, `change`, `end`; the first two show first and ask again |
+| `POST /agents/act` | `allow`, `change`, `end`, and `leave` for one that asked and that nobody allowed; the first two show first and ask again |
 | `GET /editor`, `POST /editor/act` | the texts to copy, whether Zed is there; `copy`: name a folder |
 | `POST /knowledge/act` `for-zed` | prepare a knowledge base, after a second yes |
 
 ## Terminal
 
-`kiln here needs | status | gate | ask <file:line> | known <file>` `[--factory <name>]` · `kiln agent list | show | allow | change | end` · `kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway] | text | copy` · `kiln wiki for-zed` · `kiln mcp --client <name>`
+`kiln here needs | status | gate | ask <file:line> | known <file>` `[--factory <name>]` · `kiln agent list | show | allow | change | end | leave` · `kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway] | text | copy` · `kiln wiki for-zed` · `kiln mcp --client <name>`
 
 `mcp` has no place in the browser: it is for programs.
 
@@ -33,4 +33,4 @@ All only read. Each takes `about`, which may be left out if the client may ask a
 | `kiln_status` | – | feature, gate, what waits |
 | `kiln_ask` | `question` | statements with place, commit and *measured*, *inferred* or *not confirmed* |
 
-Unknown tool or wrong fields: error `-32602`. Refused: a result with `isError` and one sentence.
+Unknown tool: error `-32602`. Refused, or wrong fields: a result with `isError` and one sentence, so that the model of the agent can read what was wrong.

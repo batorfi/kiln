@@ -259,6 +259,9 @@ CREATE TABLE IF NOT EXISTS health_heartbeat (
   last_seen_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS own_copy (about TEXT PRIMARY KEY, folder TEXT NOT NULL, named_by TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS client (name TEXT PRIMARY KEY COLLATE NOCASE, runs TEXT NOT NULL, about TEXT NOT NULL, allowed_by TEXT NOT NULL, allowed_at INTEGER NOT NULL, ended_at INTEGER);
+CREATE TABLE IF NOT EXISTS client_knock (name TEXT PRIMARY KEY COLLATE NOCASE, times INTEGER NOT NULL, more INTEGER NOT NULL, last_at INTEGER NOT NULL, noted_at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS client_question (one INTEGER PRIMARY KEY CHECK (one = 1), token TEXT NOT NULL, pid INTEGER NOT NULL, since INTEGER NOT NULL, place TEXT NOT NULL, session TEXT);
 CREATE TABLE IF NOT EXISTS visit (
   person TEXT PRIMARY KEY,
   seen_at INTEGER NOT NULL,
@@ -322,6 +325,9 @@ const FEED_VERSION = 55; // 55: the watched folder and what was shared
 const PAUSE_MS = 15 * 60_000; // before a model that did not answer is asked again
 
 export interface Visit { /** The account was closed, or something was decided. */ seenAt: number; /** By the place of its store, the last event of each factory at that time. */ seen: Record<string, number>; /** A page was opened. */ hereAt: number; /** They came back after some hours, and have not closed the account since. */ awaySince: number | null }
+/** r44: another agent that a person allowed. `about`: what it may ask about, as it is called, and the very place that was meant: a new factory of the same name is another one. */
+export interface AllowedClient { name: string; where: "here" | "elsewhere"; about: { key: string; place: string }[]; allowedBy: string; allowedAt: number; endedAt: number | null }
+const KNOCK_MS = 60_000, MOST_KNOCKS = 50;
 export class WorkshopStore {
   private readonly db: DatabaseSync;
   constructor(dir: string) {
@@ -693,6 +699,33 @@ export class WorkshopStore {
   // ── r44: where a person's own copy of a repository is, when KILN cannot know it. `about`: a factory or an explore space ──
   ownCopy(about: string): { folder: string; by: string; at: number } | null { return (this.db.prepare("SELECT folder, named_by AS by, at FROM own_copy WHERE about = ?").get(about) as { folder: string; by: string; at: number } | undefined) ?? null; }
   nameOwnCopy(about: string, folder: string, by: string, at: number): void { this.db.prepare("INSERT INTO own_copy (about, folder, named_by, at) VALUES (?, ?, ?, ?) ON CONFLICT (about) DO UPDATE SET folder = excluded.folder, named_by = excluded.named_by, at = excluded.at").run(about, folder, by, at); }
+
+  // ── r44: other agents that may ask, those that nobody allowed, and the one question to a model that is being answered for one of them ──
+  private toClient(r: Record<string, unknown>): AllowedClient { return { name: r.name, where: r.runs, about: JSON.parse(String(r.about)), allowedBy: r.allowed_by, allowedAt: r.allowed_at, endedAt: r.ended_at ?? null } as AllowedClient; }
+  clients(): AllowedClient[] { return this.db.prepare("SELECT * FROM client ORDER BY name").all().map((r) => this.toClient(r)); }
+  client(name: string): AllowedClient | null { const r = this.db.prepare("SELECT * FROM client WHERE name = ?").get(name); return r ? this.toClient(r) : null; }
+  setClient(c: Omit<AllowedClient, "endedAt">): void {
+    this.db.prepare("INSERT INTO client (name, runs, about, allowed_by, allowed_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET name = excluded.name, runs = excluded.runs, about = excluded.about, allowed_by = excluded.allowed_by, allowed_at = excluded.allowed_at, ended_at = NULL").run(c.name, c.where, JSON.stringify(c.about), c.allowedBy, c.allowedAt);
+    this.forgetKnock(c.name);
+  }
+  endClient(name: string, at: number): boolean { return this.db.prepare("UPDATE client SET ended_at = ? WHERE name = ? AND ended_at IS NULL").run(at, name).changes === 1; }
+  /** One that nobody allowed has asked. Whether it is to be noted, which is once a minute at most for all of them together, and how often it had asked since it last was. */
+  knock(name: string, now: number): { note: boolean; more: number } {
+    return this.alone(() => {
+      const was = this.db.prepare("SELECT more FROM client_knock WHERE name = ?").get(name) as { more: number } | undefined, last = (this.db.prepare("SELECT MAX(noted_at) AS at FROM client_knock").get() as { at: number | null }).at ?? 0, note = now - last >= KNOCK_MS || now < last;
+      this.db.prepare("INSERT INTO client_knock (name, times, more, last_at, noted_at) VALUES (?, 1, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET times = times + 1, more = excluded.more, last_at = excluded.last_at, noted_at = MAX(noted_at, excluded.noted_at)").run(name, note ? 0 : (was?.more ?? 0) + 1, now, note ? now : 0);
+      this.db.prepare("DELETE FROM client_knock WHERE name NOT IN (SELECT name FROM client_knock ORDER BY last_at DESC LIMIT ?)").run(MOST_KNOCKS); return { note, more: was?.more ?? 0 };
+    });
+  }
+  knocks(): { name: string; times: number; lastAt: number }[] { return this.db.prepare("SELECT name, times, last_at AS lastAt FROM client_knock WHERE hidden = 0 ORDER BY last_at DESC").all() as { name: string; times: number; lastAt: number }[]; }
+  private forgetKnock(name: string): void { this.db.prepare("DELETE FROM client_knock WHERE name = ?").run(name); }
+  /** A person has seen it and wants to hear no more of it. It is still counted, and still gets nothing. */
+  hideKnock(name: string): boolean { return this.db.prepare("UPDATE client_knock SET hidden = 1 WHERE name = ?").run(name).changes === 1; }
+  /** One question at a time, for all agents of this machine. False: another one is being answered. */
+  beginAgentQuestion(q: { token: string; pid: number; since: number; place: string }): boolean { return this.db.prepare("INSERT OR IGNORE INTO client_question (one, token, pid, since, place) VALUES (1, ?, ?, ?, ?)").run(q.token, q.pid, q.since, q.place).changes === 1; }
+  agentQuestion(): { token: string; pid: number; since: number; place: string; session: string | null } | null { return (this.db.prepare("SELECT token, pid, since, place, session FROM client_question").get() as { token: string; pid: number; since: number; place: string; session: string | null } | undefined) ?? null; }
+  nameAgentQuestion(token: string, session: string): void { this.db.prepare("UPDATE client_question SET session = ? WHERE token = ?").run(session, token); }
+  endAgentQuestion(token: string): void { this.db.prepare("DELETE FROM client_question WHERE token = ?").run(token); }
 
   // ── r54: the watched folder ──
   folderFiles(): FolderFile[] { return this.db.prepare("SELECT seq, name, number, size, changed, state, why, item_id AS itemId FROM feed_folder_file ORDER BY seq").all() as unknown as FolderFile[]; }

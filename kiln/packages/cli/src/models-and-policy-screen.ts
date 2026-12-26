@@ -108,10 +108,12 @@ function titleFor(file: string | undefined, role: string | undefined): string {
 
 const SORTS: Record<string, string> = { local: "only a model on this machine may sort", elsewhere: "a model elsewhere may sort", off: "turned off" };
 /** r54 (FR-050, research.md R10): the Feed's two settings are the workshop's, so they stand in its log. Which folder it is stands nowhere but in its owner's Feed. */
+/** r44 (FR-032): what other agents may ask is a right that a person gives. */
+const CLIENTS: Record<string, string> = { "client.allowed": "may ask KILN", "client.changed": "may ask KILN something else than before", "client.ended": "may not ask KILN any more" };
 function feedChanges(hostDir: string): { at: number; title: string; detail: string }[] {
   return readEvents(join(hostDir, "events.jsonl")).flatMap((e) => {
     const to = String((e.data as { to?: unknown } | null)?.to), at = Date.parse(e.time);
-    return e.type === "feed.folder-changed" ? [{ at, title: "Watched folder of the Feed", detail: `turned ${to === "on" ? "on" : "off"} · by ${e.actor}` }] : e.type === "feed.sorting-changed" ? [{ at, title: "Sorting of the Feed", detail: `${SORTS[to] ?? "changed"} · by ${e.actor}` }] : [];
+    return e.type === "feed.folder-changed" ? [{ at, title: "Watched folder of the Feed", detail: `turned ${to === "on" ? "on" : "off"} · by ${e.actor}` }] : e.type === "feed.sorting-changed" ? [{ at, title: "Sorting of the Feed", detail: `${SORTS[to] ?? "changed"} · by ${e.actor}` }] : e.type in CLIENTS ? [{ at, title: `The agent ${String((e.data as { name?: unknown }).name)}`, detail: `${CLIENTS[e.type]} · by ${e.actor}` }] : [];
   });
 }
 

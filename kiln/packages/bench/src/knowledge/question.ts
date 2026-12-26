@@ -86,7 +86,7 @@ export function knowledgeHandler(d: QuestionDeps): SessionHandler {
       const q = asked(session.id), now = d.model(), bases = basesOf(q);
       // what was read for a model here must not go to one elsewhere, and nobody said yes to another model than the one that was named
       if (now.model !== session.model || now.locality !== q.place) throw new ModelChanged(`the question was asked of ${session.model}, and the keeper now uses ${now.model}: ask again`);
-      const signs = Math.min(d.contextOf(now.model), 32_768) * CHARS_PER_TOKEN, k = { store: d.store, sessionId: session.id, elsewhere: q.place !== "local", part: Math.max(1500, Math.min(12_000, Math.floor(signs / 6))) };
+      const signs = Math.min(d.contextOf(now.model), 32_768) * CHARS_PER_TOKEN, k = { store: d.store, sessionId: session.id, elsewhere: q.place !== "local" || d.store.agentQuestion(session.id)?.elsewhere === true, part: Math.max(1500, Math.min(12_000, Math.floor(signs / 6))) };
       const front = firstPages(k, await shelfOf(bases), q.text, Math.floor(signs / 3));
       return {
         role: KEEPER, model: now.model, longestReply: LONGEST_REPLY, sources: knowledgeReader(k, () => shelfOf(bases), progress.reads >= ENOUGH + 4), shorten: (c) => shortenTo(Math.max(2000, signs * SHARE - signs / 3), c),

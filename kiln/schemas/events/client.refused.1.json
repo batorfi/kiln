@@ -1,0 +1,47 @@
+{
+ "$id": "kiln:event:client.refused/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "pattern": "^(factory|space):.+$",
+   "type": "string"
+  },
+  "more": {
+   "type": "integer"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "tool": {
+   "enum": [
+    "kiln_who_builds",
+    "kiln_search",
+    "kiln_module",
+    "kiln_calls",
+    "kiln_territory",
+    "kiln_status",
+    "kiln_ask"
+   ],
+   "type": "string"
+  },
+  "why": {
+   "enum": [
+    "not allowed",
+    "not this one",
+    "rules",
+    "busy",
+    "no model",
+    "not known"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "tool",
+  "why"
+ ],
+ "title": "client.refused (version 1)",
+ "type": "object"
+}

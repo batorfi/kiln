@@ -112,7 +112,7 @@ export function questionNamed(store: BenchStore, name: string): Mine {
 }
 
 /** Asks, and stays until there is an answer. The question itself never leaves the private store: the process that has the space open is told its identifier. */
-export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask" | "trace"; commit?: string; everyMs?: number; signal?: AbortSignal; onWait?: () => void; /** Told once the question is in the private store and is being answered. */ onAsked?: (sessionId: string) => void }): Promise<Mine> {
+export async function ask(home: Home, name: string, o: ServeOptions & { question: string; mode?: "ask" | "trace"; commit?: string; everyMs?: number; signal?: AbortSignal; /** r44: another agent asks. */ agent?: { elsewhere: boolean }; onWait?: () => void; /** Told once the question is in the private store and is being answered. */ onAsked?: (sessionId: string) => void }): Promise<Mine> {
   const question = o.question.trim();
   if (question === "") throw new ExploreError("say what you want to know");
   if (question.length > 2000) throw new ExploreError("a question can have at most 2,000 characters");
@@ -122,7 +122,7 @@ export async function ask(home: Home, name: string, o: ServeOptions & { question
   try {
     return await withSpace(home, name, o, async (x: Session) => {
       if (x.factory && x.model === undefined) throw new ExploreError(`a question needs a model, and "${x.space.name}" has none that can be used here. What needs none: kiln explore map, hotspots, and the pages in ${x.space.knowledge}`);
-      if (id === undefined) id = store.askExplore({ factoryId: factoryIdOf(x.space), space: x.space.id, mode: o.mode ?? "ask", text: question, commit: o.commit ?? (await lastScan(x.space))?.commit ?? x.space.commit }).sessionId;
+      if (id === undefined) id = store.askExplore({ factoryId: factoryIdOf(x.space), space: x.space.id, mode: o.mode ?? "ask", text: question, commit: o.commit ?? (await lastScan(x.space))?.commit ?? x.space.commit, ...(o.agent ? { agent: o.agent } : {}) }).sessionId;
       try {
         await x.run({ do: "ask", session: id });
       } catch (e) {

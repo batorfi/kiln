@@ -35,7 +35,7 @@ async function withShop(kind: "new-empty" | "local-clone", run: (s: Shop) => Pro
     writeSetupState(config, { version: 1, steps: { first_factory: { status: "done", choices: { factory, constitution: { approved: false } } } } } as never);
     const place = ["--store", factory.storePath, "--config-dir", config, "--host-dir", join(root, "host"), "--factory", factory.factoryId, "--vault-path", factory.wikiPath];
     await run({
-      dir: root, store: factory.storePath, wiki: factory.wikiPath, file, c: (...a) => kiln(["concept", ...a, ...place]), init: () => kiln(["init", "--config-dir", config, "--step", "first_roadmap"]),
+      dir: root, store: factory.storePath, wiki: factory.wikiPath, file, c: (...a) => kiln(["concept", ...a, ...place]), init: () => kiln(["init", "--config-dir", config, "--host-dir", join(root, "host"), "--step", "first_roadmap"]),
       brief: (...a) => kiln(["brief", ...a, "--store", factory.storePath, "--vault-path", factory.wikiPath, "--config-dir", config, "--by", "zsolt"]), types: async () => (await showRecord(factory.storePath)).map((e) => e.type).filter((t) => /^(brief|prd|concept\.approved)/.test(t)),
     });
   } finally { rmSync(root, { recursive: true, force: true }); }

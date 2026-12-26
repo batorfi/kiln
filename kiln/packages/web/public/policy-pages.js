@@ -12,7 +12,7 @@
   var changed = function (rows) { return rows.length ? h("div", { cls: "scroll" }, kit.sourceLines(rows)) : h("p", {}, "Nothing is different in it."); };
 
   function tabs(d, on) {
-    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
+    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], ["/policy/agents", "Other agents", false], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
     return h("nav", { "aria-label": "Models and policy" }, h("ul", { cls: "tabs" }, t.map(function (x) { return h("li", {}, h("a", { href: (on === "roles" && x[0].charAt(0) === "#" ? "/policy" : "") + x[0], "aria-current": x[2] ? "page" : null }, x[1])); })));
   }
   /** On the pages that are about one factory out of several: which one. */
@@ -102,7 +102,7 @@
     }).then(function (x) {
       if (mine !== asking) return; var d = data = x[0], on = page === "roles" ? "roles" : a.more === "models" || a.more === "changes" ? a.more : "";
       var top = page === "roles" ? header([h("a", { href: "/policy" }, "Models & policy")], "Roles and their models", "Who does what in a factory. Roles are files that you edit.", [feed()]) : header(["Workshop"], "What may leave this machine, and what it may cost", "For each factory. Enforced, not advised.", [feed()]);
-      if (!d.factories.length) return kit.place([top, card("No factory yet", [h("p", {}, "These settings belong to a factory. As soon as there is one, they stand here."), h("p", {}, h("a", { href: "/" }, "Factories"))])], keep);
+      if (!d.factories.length) return kit.place([top, card("No factory yet", [h("p", {}, "These settings belong to a factory. As soon as there is one, they stand here."), h("p", {}, h("a", { href: "/" }, "Factories"), " · ", h("a", { href: "/policy/agents" }, "Other agents"))])], keep);
       var body = d.trouble ? [kit.notice("danger", d.trouble + ".", null), d.disk ? onDisk(d) : null] : on === "roles" ? roles(d, x[1]) : on === "models" ? models(d) : on === "changes" ? changes(d) : factory(d);
       kit.place([top, tabs(d, on), d.closed && !d.trouble ? kit.standing("quiet", "It can only be read now.", d.closed + ".") : null, body], keep);
     }).catch(function (e) { if (mine !== asking) return; if (keep && data) return kit.say("Not read again: " + e.message); kit.place([header(["Workshop"], "Models & policy", null, [feed()]), card("Models & policy", [h("p", {}, first(e.message) + "."), h("p", {}, h("a", { href: "/policy" }, "Models & policy"), " · ", h("a", { href: "/" }, "Factories"))])]); });
