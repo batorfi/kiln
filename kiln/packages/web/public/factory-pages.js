@@ -73,23 +73,32 @@
 
   // ── the gate brief ──
   function gate() {
-    var id = asked(), mine = false, soonAgain = null; if (!id) return void failed("Gate brief")(new Error("no gate is named in this address"));
+    var id = asked(), mine = false, soonAgain = null, paper = null, rest = false; if (!id) return void failed("Gate brief")(new Error("no gate is named in this address"));
     var noteKey = "gate:" + id, read = function () { return kiln.get("/gate/read", { id: id }); };
     function decided(d, fresh) {
       kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.gate + (d.by ? " is decided" : " does not wait any more"), null, [a("/needs", "What waits for you", fresh ? "primary" : "secondary"), feed()]),
         card("The decision", [kit.facts([["Who", d.by], ["What", d.move], ["When", d.at ? kit.clock(d.at) : null], ["Sent to", d.target], ["Round", d.round > 1 ? String(d.round) : null], ["Note", d.note ? h("span", { cls: "as-written" }, d.note) : null]]), h("p", {}, a(to(""), "What this factory does now"), " · ", a(featureAt(d.feature), "The record of " + d.name))]),
         d.handOver ? card("The rest of this feature", handOver(d.feature, d.handOver)) : null]);
-      again = function () { return read().then(function (x) { decided(x); }); };
+      again = function () { return read().then(function (x) { decided(x); }); }; if (rest) { rest = false; var on = kit.view.querySelector("[data-key^=\"hand:\"]"); if (on) on.click(); }
     }
     function draw(d) {
       if (d.state === "decided") return decided(d);
       var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, [kit.blocks(p.blocks, to), n === 3 && d.folder ? h("p", {}, kit.spot(d.folder)) : null]) : null; }, changed = h("div", {});
+      if (d.document) { // r63 T020 (designs g02, g05, g06): the document in parts, with the moves in view beside it
+        paper = paper || window.kilnDocument(kit, id, { roadmap: to("roadmap"), history: gateAt }); var work = part(3);
+        kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.question, d.gate + " · " + (d.round > 1 ? "round " + d.round : "first round") + " · waits " + kit.long(Date.now() - d.since), [pill("wait", "●", "Waits for you"), feed()]), changed, part(1),
+          h("div", { cls: "gd-brief" }, h("div", { cls: "stack" }, part(2), paper.sum, paper.work, [4, 5, 6, 7, 8].map(part), work ? h("details", { cls: "card" }, h("summary", {}, "Who worked on it"), work.lastElementChild && Array.from(work.children).slice(1)) : null, whose(d), usual(d)), h("div", { cls: "stack gd-side" }, paper.yours(writing(noteKey, { maxlength: "10000" })), paperMoves(d), other(d)))]);
+        paper.load(); return follow(d);
+      }
       var begins = d.settings && d.settings.whole; // r63 (design g01): about the factory, with the decision beside the work
       kit.place([header(begins ? [factory()] : [factory(), a(featureAt(d.feature), d.name)], d.question, d.gate + (d.round > 1 ? " · round " + d.round : "") + " · waits " + kit.long(Date.now() - d.since) + (d.roadmap ? " · only a person decides here" : ""), [pill("wait", "●", "Waits for you"), feed()]), changed, part(1),
         begins ? h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5, 6, 7, 8].map(part), usual(d)), h("div", { cls: "stack" }, settings(d), move(d), other(d))) : null,
         begins ? null : h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d), usual(d))), begins ? null : h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
-      function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify(x.parts) === JSON.stringify(d.parts)) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
+      follow(d);
+      function follow(d) {
+      function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify(x.parts) === JSON.stringify(d.parts)) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), d.document ? " What you wrote is kept." : " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
       soonAgain = function () { clearTimeout(look.t); look.t = setTimeout(look, 600); };
+      }
     }
     /** r36 (design 1b): how it usually goes at this gate. It is asked beside the brief, so the brief never waits for it. */
     function usual() {
@@ -122,6 +131,31 @@
           function () { mine = true; kept.write(noteKey, null); return read().then(function (x) { decided(x, true); kit.say(d.gate + ": " + m.name + ". It is recorded under your name."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
       } } }, h("fieldset", {}, h("legend", {}, "Nothing is chosen for you"), radios), place, h("label", { cls: "field" }, h("span", {}, "Your note"), why, needs), h("div", { cls: "row" }, send), out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name."));
       return card("9. Your move", form);
+    }
+    /** A move for each button, beside the document. What was written goes with it. */
+    function paperMoves(d) {
+      var box = h("div", {}), out = h("div", {}), key = kit.newKey(), last = null, going = false;
+      function go(b, m, words, target, hand) {
+        var why = paper.note.value.trim(), v = paper.view(); if (going || !v) return;
+        if (m.kind === "revise" && !why && !v.digest && !paper.pending()) { kit.trouble(new Error("say what should change: beside a part, or for the whole document")); return paper.note.focus(); }
+        if (m.kind === "reject" && !target) { kit.trouble(new Error("choose where the work goes")); return; }
+        if (m.note && m.kind !== "revise" && !why) { kit.trouble(new Error("write the reason under “For the whole document” first")); return paper.note.focus(); }
+        going = true; b.disabled = true; paper.flush().then(function () {
+          var digest = paper.view().digest, sign = [m.kind, why, target, digest].join("|"); if (sign !== last) { last = sign; key = kit.newKey(); } b.disabled = false; going = false;
+          kit.twice(b, out, words, function (c) { return kiln.post("/gate/decide", Object.assign({ act: "move", gateId: id, key: key, kind: m.kind, briefRef: d.briefRef, stateVersion: d.stateVersion }, why ? { note: why } : {}, digest ? { answers: digest } : {}, target ? { target: target } : {}, c)); },
+            function () { mine = true; rest = hand === true; kept.write(noteKey, null); return read().then(function (x) { decided(x, true); kit.say(d.gate + ": " + words + ". It is recorded under your name."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
+        }, function (e) { going = false; b.disabled = false; kit.trouble(e); });
+      }
+      function draw() {
+        var v = paper.view(), open = v ? v.questions.open : 0, c = v ? v.written.comments : 0, wait = open ? " " + many(open, "question") + " must be answered first." : "";
+        if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; var at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
+        box.replaceChildren.apply(box, d.moves.flatMap(function (m) {
+          var words = m.kind === "approve" ? "Approve" : m.kind === "revise" ? "Send back" + (c ? " with " + many(c, "comment") : "") : m.name, off = !v || (m.kind === "approve" && open > 0), sel = m.targets ? h("select", { "aria-label": "Where the work goes back to" }, h("option", { value: "" }, "Choose a place"), m.targets.map(function (t) { return h("option", { value: t.value }, t.name); })) : null;
+          var one = h("div", { cls: "gd-move" }, sel ? h("div", { cls: "gd-to" }, sel) : null, button(words, "secondary", function (e) { go(e.currentTarget, m, words, sel ? sel.value : null); }, { disabled: off, "data-key": "move:" + m.kind }), h("p", {}, m.leads + (/[.!?]$/.test(m.leads) ? "" : ".") + (m.kind === "approve" ? wait : m.kind === "revise" ? " The writer answers each comment. Your own words stay." : "")));
+          return m.kind === "approve" && d.canHandOver ? [one, h("div", { cls: "gd-move" }, button("Approve and hand over the routine gates", "secondary", function (e) { go(e.currentTarget, m, "Approve", null, true); }, { disabled: off, "data-key": "move:hand" }), h("p", {}, "The same. KILN then asks once more which gates it may pass by itself as long as no judge objects."))] : [one];
+        })); if (at) { var b = box.querySelector("[data-key=\"" + at + "\"]"); if (b) b.focus({ preventScroll: true }); }
+      }
+      paper.changed = draw; draw(); return card("9. Your move", [box, out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name. KILN recommends none of them.")]);
     }
     /** Somebody else of this workshop is asked to decide. Whoever could decide before still can. */
     function colleague(d) {

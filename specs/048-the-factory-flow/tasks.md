@@ -29,7 +29,7 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T010 Tests, then the limit of cost: reservation, stop before the request, raising it, a crash in between, a model without a price: `durable/src/spend.ts`, `workers/src/conversation.ts` (R11, FR-050, FR-051).
 - [x] T011 Tests, then what is missing is said before the approval: `cli/src/feature-start.ts` (FR-002).
 - [x] T012 The Roadmap gate's page as design g01, with the limit and what approving begins; in the terminal too.
-- [ ] T013 Security review of part A, `npm run check`, the suite, notes.
+- [x] T013 Security review of part A, `npm run check`, the suite, notes.
 
 ## Phase 4: Documents and answers (part B, US2)
 
@@ -39,8 +39,8 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T017 Tests, then drafts, comments, own words, questions, sent with the move in one commit: `durable/src/gate/answers.ts` (R18, FR-012 to FR-016).
 - [x] T018 Tests, then the answers of the writer in the next round, those that are missing, own words that were changed (FR-014, FR-015).
 - [x] T019 Tests with a kill at each point, then one commit for each approval, without hooks: `workshop/src/commit.ts` (R10, FR-017).
-- [ ] T020 The document at the gate as designs g02, g05, g05b, g06: `web/public/document.js`, `gate.html`; keyboard, 390 pixels, dark.
-- [ ] T021 `kiln gate read|comment|answer|change` as design 5.
+- [x] T020 The document at the gate as designs g02, g05, g05b, g06: `web/public/document.js`, `gate.html`; keyboard, 390 pixels, dark.
+- [x] T021 `kiln gate read|comment|answer|change` as design 5.
 - [ ] T022 A walk with 12 comments over three rounds, with a restart while comments are written (SC-004). Security review, suite, notes of part B.
 
 ## Phase 5: Judges (part C, US3, US5)

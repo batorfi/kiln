@@ -1,0 +1,77 @@
+// r63 T020, T021 (FR-012 to FR-016, designs g02, g05, g05b, g06): a gate's documents as a person reads and answers them: in parts, with what changed since the last round, what they wrote, and what the writer answered.
+// The page and the terminal show the same. It only reads.
+import { compare, pieces, type Change, type Pair, type Piece } from "#contracts/documents/compare.ts";
+import { partsOf, type Part } from "#contracts/documents/parts.ts";
+import type { Factory } from "#durable/factory.ts";
+import type { GateAnswersDocData, OwnWordsDocData, SentComment } from "#durable/gate/answers.ts";
+import { ownWordsKey } from "#durable/gate/answers.ts";
+import { withReader } from "#durable/record/tools.ts";
+import type { DocName } from "#durable/store.ts";
+import { gateDocumentKey, type GateDocumentDocData, type GateFile } from "#durable/walk/document-check.ts";
+import { pageParts, type PagePart } from "#knowledge/page-parts.ts";
+import { whoIs } from "#server/in-words.ts";
+
+/** A comment of the last round, and what came of it. `reply` null: the writer did not answer. */
+export interface Said { round: number; who: string; title: string; text: string; reply: { state: "changed" | "kept"; says: string } | null }
+export interface Row {
+  key: string; n: number; kind: Part["kind"]; id: string | null; /** Empty when it is the number again. */ title: string; level: number; text: string; blocks: PagePart[];
+  /** Against the last round. Null in the first. */
+  change: Change | null; pieces?: Piece[];
+  question?: { asks: string; options: string[]; answer: string | null };
+  /** Written in this round, and not sent. */
+  comment?: string; mine?: { text: string; pieces: Piece[] }; answer?: string;
+  /** Words of the person from an earlier round, still as they wrote them. */
+  kept?: true; said?: Said[];
+}
+export interface FileView { name: string; path: string; rows: Row[]; /** What was said about parts that are no longer there, or about another document. */ loose: Said[]; counts: { items: number; tasks: number; questions: number; open: number }; since: number | null }
+export interface DocumentView {
+  gateId: string; feature: string; round: number; /** The one to read first. */ first: string; files: FileView[]; fine: string[]; tries: number;
+  digest: string | null; written: { comments: number; words: number; answers: number }; questions: { all: number; open: number };
+  /** Of the last round's comments. Null: there were none. */
+  replies: { all: number; changed: number; kept: number; silent: number } | null;
+  ownWords: { kept: number; changed: { file: string; title: string; was: string; now: string | null }[] };
+  earlier: { round: number; gateId: string; who: string; at: number; comments: number; words: number; answers: number }[];
+}
+/** The question of a gate whose work is a document, and what approving fixes (designs g02 to g06). */
+export const ABOUT_DOCUMENT: Record<string, { asks: string; fixes: string }> = {
+  "1-concept": { asks: "Is this worth building?", fixes: "Approving fixes what the feature rests on. It says nothing yet about its structure. It is the cheapest place to stop." },
+  "2-architecture": { asks: "Is this the right structure?", fixes: "Approving fixes the parts and how they talk to each other. The specification must respect it. A wrong structure is expensive to change after the build." },
+  "2a-experience": { asks: "Is this the right experience?", fixes: "Approving fixes the screens and their states. The UI review compares what is built with them." },
+  "3-spec": { asks: "What exactly counts as done?", fixes: "Approving makes these requirements the measure. Code review and Verification check against them, not against taste." },
+  "4-plan": { asks: "In what pieces and order will it be built?", fixes: "Approving fixes the order. Each task gets a test first and is one commit at the end. No code is written before the next gate." },
+};
+/** What a gate is about, before what stands beside it. */
+const FIRST = ["tasks.md", "spec.md", "concept.md", "design.md"];
+const NOT_ITS_OWN = (p: Part): boolean => p.title === p.id;
+
+export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: string; me: string }, gateId: string): Promise<DocumentView | null> {
+  const got = await withReader(o.storeDir, async (r) => {
+    const read = <T>(name: DocName, key: string): Promise<T | undefined> => r.snapshot(name as never, key) as Promise<T | undefined>;
+    const d = await read<GateDocumentDocData>("kiln.gate-document", gateId); if (!d?.files?.length || !d.feature || !d.gate) return null;
+    const rounds: { round: number; gateId: string; d?: GateDocumentDocData; a?: GateAnswersDocData }[] = [];
+    for (let n = 1; n < (d.round ?? 1); n++) { const id = gateDocumentKey(d.feature, d.gate, n); rounds.push({ round: n, gateId: id, d: await read("kiln.gate-document", id), a: await read("kiln.gate-answers", id) }); }
+    return { d, rounds, after: d.after ? await read<GateAnswersDocData>("kiln.gate-answers", d.after) : undefined, own: await read<OwnWordsDocData>("kiln.own-words", ownWordsKey(d.feature, d.gate)) };
+  });
+  if (!got) return null; const { d, rounds, after, own } = got, draft = await o.f.drafts.read(gateId, o.me), round = d.round ?? 1;
+  const mine = (list: { file: string; part: string; text: string }[] | undefined, file: string, part: string): string | undefined => list?.find((w) => w.file === file && w.part === part)?.text;
+  const sentAt = Number(d.after?.split(":")[3] ?? round - 1), said = (c: SentComment): Said => ({ round: sentAt, who: whoIs(after!.by ?? "", o.me), title: c.title, text: c.text, reply: c.reply ?? null }), left = new Set(after?.comments ?? []), sameGate = d.after?.split(":")[2] === d.gate;
+  const titleOf = (p: Part): string => p.id ?? p.title, changedOwn = (d.ownChanged ?? []).map((c) => { const p = partsOf(d.files!.find((f) => f.name === c.file)?.text ?? "").find((x) => x.key === c.key); return { file: c.file, title: p ? titleOf(p) : c.key.split("/").at(-1)!, was: c.was, now: c.now }; });
+  let kept = 0;
+  const fileView = (f: GateFile): FileView => {
+    const was = rounds.findLast((x) => x.d?.files?.some((b) => b.name === f.name)), now = partsOf(f.text), pairs: Pair[] = was ? compare(partsOf(was.d!.files!.find((b) => b.name === f.name)!.text), now) : now.map((p) => ({ change: "same", before: null, now: p }));
+    const rows = pairs.map((pair): Row => {
+      const p = (pair.now ?? pair.before)!, gone = pair.now === null, c = gone ? undefined : mine(draft?.comments, f.name, p.key), w = gone ? undefined : mine(draft?.words, f.name, p.key), a = gone ? undefined : mine(draft?.answers, f.name, p.key);
+      const about = sameGate ? [...left].filter((x) => x.file === f.name && x.part === (pair.before?.key ?? p.key)) : []; for (const x of about) left.delete(x);
+      const ours = !gone && own?.files?.[f.name]?.some((x) => x.key === p.key && x.text === p.text) === true; if (ours) kept++;
+      return { key: p.key, n: p.n, kind: p.kind, id: p.id, title: NOT_ITS_OWN(p) ? "" : p.title, level: p.level, text: p.text, blocks: pageParts(p.text), change: was ? pair.change : null, ...(was && pair.change === "changed" ? { pieces: pieces(pair.before!.text, p.text) } : {}),
+        ...(p.question ? { question: p.question } : {}), ...(c !== undefined ? { comment: c } : {}), ...(w !== undefined ? { mine: { text: w, pieces: pieces(p.text, w) } } : {}), ...(a !== undefined ? { answer: a } : {}), ...(ours ? { kept: true as const } : {}), ...(about.length > 0 ? { said: about.map(said) } : {}) };
+    });
+    const asks = rows.filter((r) => r.question && r.change !== "gone");
+    return { name: f.name, path: f.path, rows, loose: [], since: was?.round ?? null, counts: { items: now.filter((p) => p.kind === "item").length, tasks: now.filter((p) => p.kind === "task").length, questions: asks.length, open: asks.filter((r) => r.question!.answer === null && r.answer === undefined).length } };
+  };
+  const files = d.files!.map(fileView), first = files.find((f) => FIRST.includes(f.name)) ?? files.at(-1)!, all = after?.comments ?? [], state = (s: string): number => all.filter((c) => c.reply?.state === s).length;
+  for (const c of left) (files.find((f) => f.name === c.file) ?? first).loose.push(said(c));
+  return { gateId, feature: d.feature!, round, first: first.name, files, fine: d.fine ?? [], tries: d.tries ?? 0, digest: draft?.digest ?? null, written: { comments: draft?.comments?.length ?? 0, words: draft?.words?.length ?? 0, answers: draft?.answers?.length ?? 0 },
+    questions: { all: files.reduce((n, f) => n + f.counts.questions, 0), open: draft?.open ?? 0 }, replies: all.length === 0 ? null : { all: all.length, changed: state("changed"), kept: state("kept"), silent: all.filter((c) => !c.reply).length }, ownWords: { kept, changed: changedOwn },
+    earlier: rounds.filter((x) => x.a?.gateId).map((x) => ({ round: x.round, gateId: x.gateId, who: whoIs(x.a!.by ?? "", o.me), at: x.a!.at ?? 0, comments: x.a!.comments?.length ?? 0, words: x.a!.words?.length ?? 0, answers: x.a!.answers?.length ?? 0 })) };
+}

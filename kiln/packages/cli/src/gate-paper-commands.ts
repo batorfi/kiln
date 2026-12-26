@@ -1,0 +1,100 @@
+// r63 T021 (FR-012 to FR-016, design 5): a gate's document in the terminal: read it by its parts, comment, answer, change words, and decide. The same as on the page, by the same functions; what is written is kept and goes out only with the move.
+// The gate that waits is found by itself. Where more than one waits, the command says which.
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { connect, type ChannelClient } from "#durable/channel/client.ts";
+import { channelSocketPath } from "#durable/channel/path.ts";
+import type { Draft, DraftItem } from "#durable/gate/answers.ts";
+import { ABOUT_DOCUMENT, documentOf, type DocumentView, type FileView, type Row } from "./document-view.ts";
+import { featuresOf } from "#server/records.ts";
+import { gateName } from "#server/in-words.ts";
+import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
+import { named, plain } from "./team-words.ts";
+import { recordOf } from "./which-record.ts";
+
+export const PAPER_USAGE = `usage: kiln gate read [part] [--all] [--changes] [--file <document>] [--gate <id>] [--in <factory>|--store <dir>]    the document that waits for you, by its parts
+       kiln gate comment <part> "<text>"        kept until you decide. "" takes it back
+       kiln gate answer <question> <a|b|"text">
+       kiln gate change <part> --with <file>    your own words for a part, from a file. --undo takes them back
+       kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]
+A part is its number (FR-002, T007), Q1 for a question, or the number that "read" shows, as in 4. Every command takes --file, --gate, --in and --store.`;
+export const PAPER = ["read", "comment", "answer", "change", "approve", "revise", "reject"];
+const SWITCH = ["all", "changes", "yes", "undo"], VALUE = ["file", "gate", "in", "store", "host-dir", "config-dir", "note", "target", "with"];
+/** What this needs of an owner. */
+export type PaperClient = Pick<ChannelClient, "drafts" | "brief" | "submit">;
+export interface PaperOf { client: PaperClient; store: string; me: string; /** Null: nobody can be asked here. */ ask: ((q: string) => Promise<string | null>) | null }
+class Wrong extends Error { readonly code: number; constructor(why: string, code = 1) { super(why); this.code = code; } }
+const many = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`, one = (s: string): string => s.replace(/\s+/g, " ").trim(), short = (s: string, n = 90): string => { const t = one(s); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+
+export function wordsOf(args: string[]): { words: string[]; f: Record<string, string>; on: Set<string> } {
+  const words: string[] = [], f: Record<string, string> = {}, on = new Set<string>();
+  for (let i = 0; i < args.length; i++) { const a = args[i]!; if (!a.startsWith("--")) { words.push(a); continue; } const n = a.slice(2); if (SWITCH.includes(n)) on.add(n); else if (VALUE.includes(n) && args[i + 1] !== undefined) f[n] = args[++i]!; else throw new Wrong(VALUE.includes(n) ? `--${n} needs a value` : `${a} is not an option of this command`, 2); }
+  return { words, f, on };
+}
+/** The gate with a document that waits. */
+async function gateOf(o: PaperOf, asked: string | undefined): Promise<DocumentView> {
+  if (asked !== undefined) { const v = await documentOf({ f: o.client, storeDir: o.store, me: o.me }, asked); if (!v) throw new Wrong(`the gate ${named(asked, 80)} has no document`); return v; }
+  const open = (await featuresOf(o.store, o.me)).filter((l) => l.outcome === "waits" && l.gateId !== null), views = (await Promise.all(open.map((l) => documentOf({ f: o.client, storeDir: o.store, me: o.me }, l.gateId!)))).filter((v) => v !== null);
+  if (views.length === 0) throw new Wrong(open.length === 0 ? "nothing waits for you here" : `no gate with a document waits. ${open.map((l) => `kiln gate brief --store ${o.store} --gate ${l.gateId}`).join("\n")}`);
+  if (views.length > 1) throw new Wrong(`more than one gate waits. Say which:\n${views.map((v) => `  --gate ${v.gateId}`).join("\n")}`); return views[0]!;
+}
+const fileOf = (v: DocumentView, name: string | undefined): FileView => { const f = v.files.find((x) => x.name === (name ?? v.first)); if (!f) throw new Wrong(`this gate has ${v.files.map((x) => x.name).join(", ")}`); return f; };
+const now = (f: FileView): Row[] => f.rows.filter((r) => r.change !== "gone"), asks = (f: FileView): Row[] => now(f).filter((r) => r.question), number = (s: string): string => s.toUpperCase().replace(/(\d+)/g, (d) => String(Number(d))), handle = (f: FileView, r: Row): string => (r.question ? `Q${asks(f).indexOf(r) + 1}` : r.id ?? String(r.n));
+function partOf(f: FileView, said: string): Row {
+  const q = /^q(\d{1,3})$/i.exec(said), r = q ? asks(f)[Number(q[1]) - 1] : now(f).find((x) => x.id !== null && number(x.id) === number(said)) ?? (/^\d{1,4}$/.test(said) ? now(f).find((x) => x.n === Number(said)) : undefined);
+  if (!r) throw new Wrong(`${f.name} has no part ${named(said, 40)}. kiln gate read --file ${f.name} shows them`); return r;
+}
+const LETTERS = "abcdefghij", answered = (r: Row): string | null => r.answer ?? r.question!.answer;
+function questionText(f: FileView, r: Row): string { const a = answered(r); return `${handle(f, r).padEnd(4)}${r.question!.asks}\n      ${a !== null ? `answered: ${a}${r.answer !== undefined ? "  (not sent yet)" : ""}` : r.question!.options.map((x, i) => `[${LETTERS[i]}] ${x}${i === 0 ? " (suggested)" : ""}`).join("  ") || "kiln gate answer takes your own words"}`; }
+function beside(r: Row): string[] {
+  return [...(r.said ?? []).flatMap((s) => [`      ${s.who}, round ${s.round}: ${one(s.text)}`, `      writer: ${s.reply ? `${s.reply.state === "changed" ? "Changed." : "Not changed."}${s.reply.says ? ` ${s.reply.says}` : ""}` : "– no answer"}`]), ...(r.kept ? ["      your words, kept"] : []), ...(r.comment !== undefined ? [`      you, not sent yet: ${one(r.comment)}`] : []), ...(r.mine ? [`      your words, not sent yet: ${one(r.mine.text)}`] : [])];
+}
+const wholeText = (r: Row): string => r.text.split("\n").map((l) => `      ${l}`).join("\n");
+function rowText(f: FileView, r: Row, whole: boolean): string {
+  const name = r.kind === "section" ? `${String(r.n).padEnd(6)}${r.title}` : `${handle(f, r).padEnd(6)} ${whole ? r.title : r.title || short(r.text)}`.trimEnd(), flag = r.change === "added" ? "  (added)" : r.change === "changed" ? "  (changed)" : "";
+  return [name + flag, ...(whole && r.text ? [wholeText(r)] : []), ...beside(r)].join("\n");
+}
+const changedText = (r: Row): string => (r.pieces ?? []).map((p) => (p.kind === "same" ? p.text : p.kind === "gone" ? `[-${p.text.trim()}-] ` : `{+${p.text.trim()}+} `)).join("").replace(/ {2,}/g, " ").trim();
+
+export function readText(v: DocumentView, o: { file?: string; part?: string; all?: boolean; changes?: boolean }): string {
+  const f = fileOf(v, o.file), gate = v.gateId.split(":")[2]!, out: string[] = [];
+  if (o.part !== undefined) { const r = partOf(f, o.part); return r.question ? [questionText(f, r), ...beside(r)].join("\n") : [rowText(f, r, true), ...(r.pieces ? ["", `      Since the last round: ${changedText(r)}`] : [])].join("\n"); }
+  out.push(`${gateName(gate, flowOf(CURRENT_FLOW))}, round ${v.round}: ${ABOUT_DOCUMENT[gate]?.asks ?? f.name}`, `${f.name}${v.files.length > 1 ? `   also here: ${v.files.filter((x) => x !== f).map((x) => `${x.name}${x.counts.open ? ` (${many(x.counts.open, "question")} open)` : ""}`).join(", ")}` : ""}`, "");
+  for (const c of v.ownWords.changed) out.push(`! The writer changed your own words at ${c.title} (${c.file}). You wrote: ${one(c.was)}`); if (v.replies && v.replies.silent > 0) out.push(`! ${v.replies.silent} of ${many(v.replies.all, "comment")} of the last round ${v.replies.silent === 1 ? "has" : "have"} no answer.`);
+  if (o.changes) {
+    if (f.since === null) return [...out, "This is its first round. Nothing can have changed."].join("\n"); let same = 0;
+    for (const r of f.rows) { if (r.question && r.change !== "gone") { if (r.change !== "same") out.push(questionText(f, r)); continue; } if (r.change === "same" && !r.said && !r.kept) { if (r.kind !== "section") same++; continue; } if (r.change === "gone") out.push(`${(r.id ?? "–").padEnd(6)} ${r.title || short(r.text)}  (taken out)`); else out.push([rowText(f, { ...r, said: undefined, kept: undefined, comment: undefined, mine: undefined }, r.change === "added"), ...(r.pieces ? [`      ${changedText(r)}`] : []), ...beside(r)].join("\n")); }
+    for (const s of f.loose) out.push(`${s.title}:\n${beside({ said: [s] } as unknown as Row).join("\n")}`); return [...out, "", same > 0 ? `${many(same, "point")} did not change.` : "[-taken out-] {+put in+}"].join("\n");
+  }
+  for (const q of asks(f)) out.push(questionText(f, q)); if (asks(f).length > 0) out.push(""); const rows = now(f).filter((r) => !r.question);
+  for (const r of rows) out.push(rowText(f, r, o.all === true)); const w = v.written, wrote = [[w.comments, "comment"], [w.words, "changed part"], [w.answers, "answer"]].filter(([n]) => (n as number) > 0).map(([n, s]) => many(n as number, s as string));
+  out.push("", o.all ? "" : `kiln gate read <part> shows one part, --all everything${f.since !== null ? ", --changes what is new" : ""}.`, wrote.length > 0 ? `Kept, not sent yet: ${wrote.join(", ")}.` : ""); return out.filter((x, i) => x !== "" || out[i - 1] !== "").join("\n").trimEnd();
+}
+const keptText = (d: Draft): string => { const n = [[d.comments?.length ?? 0, "comment"], [d.words?.length ?? 0, "changed part"], [d.answers?.length ?? 0, "answer"]].filter(([x]) => (x as number) > 0).map(([x, s]) => many(x as number, s as string)); return `Kept. ${n.length ? `${n.join(", ")}. They are sent with your move.` : "Nothing is written now."}${d.open > 0 ? ` ${many(d.open, "question")} still open.` : ""}`; };
+
+export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ code: number; text: string }> {
+  try {
+    const { words, f, on } = wordsOf(args), v = await gateOf(o, f.gate), most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
+    if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes") }) };
+    if (sub === "comment" || sub === "answer" || sub === "change") {
+      if (words[0] === undefined) throw new Wrong("name the part", 2); const doc = fileOf(v, f.file), r = partOf(doc, words[0]); let item: Omit<DraftItem, "file" | "part">;
+      if (sub === "change") { if ((f.with === undefined) === !on.has("undo")) throw new Wrong("--with names the file with your words, --undo takes them back", 2); let text: string | null = null; if (f.with !== undefined) try { text = readFileSync(f.with, "utf8"); } catch { throw new Wrong(`the file ${named(f.with, 120)} cannot be read`, 2); } if (text?.trim() === "") throw new Wrong("the file is empty. --undo takes your words back", 2); item = { kind: "words", text }; }
+      else { if (words[1] === undefined) throw new Wrong(sub === "comment" ? "write the comment, in quotation marks" : "say which answer, or write your own", 2); if (sub === "answer" && !r.question) throw new Wrong(`${handle(doc, r)} asks nothing`); const pick = sub === "answer" && /^[a-j]$/i.test(words[1]) ? r.question!.options[LETTERS.indexOf(words[1].toLowerCase())] : words[1]; if (pick === undefined) throw new Wrong(`${handle(doc, r)} has no answer ${words[1]}`); item = { kind: sub, text: pick.trim() === "" ? null : pick }; }
+      const s = await o.client.drafts.save(v.gateId, o.me, { ...item, file: doc.name, part: r.key }); if (s.status === "refused") throw new Wrong(s.detail ?? s.reason); return { code: 0, text: keptText(s.draft) };
+    }
+    // a decision. What it is made on is said first: nobody else may have changed it since it was read
+    const gate = gateName(v.gateId.split(":")[2]!, flowOf(CURRENT_FLOW)), b = await o.client.brief(v.gateId); if (!b) throw new Wrong("this gate was decided in the meantime"); const w = v.written, wrote = [w.comments ? many(w.comments, "comment") : "", w.words ? many(w.words, "changed part") : "", w.answers ? many(w.answers, "answer") : ""].filter(Boolean).join(", ");
+    if (sub === "revise" && !v.digest && !f.note?.trim()) throw new Wrong("say what should change: kiln gate comment, or --note", 2); if (sub === "reject" && (!f.target || !f.note?.trim())) throw new Wrong("a rejection needs --target and --note", 2);
+    if (!on.has("yes")) { const a = await o.ask?.(`${sub === "approve" ? "Approve" : sub === "revise" ? "Send back" : "Reject"} ${gate}, round ${v.round}, of ${v.feature}${wrote ? `, with ${wrote}` : ""}? [y/N] `); if (a === undefined || a === null) throw new Wrong("nobody can be asked here. --yes says that you have read it", 2); if (!/^y(es)?$/i.test(a.trim())) return { code: 1, text: "Nothing was decided. What you wrote is kept." }; }
+    const out = await o.client.submit(v.gateId, `cli:${randomUUID()}`, { kind: sub as "approve", decidedBy: o.me, briefRef: b.briefRef as string, stateVersion: b.stateVersion, ...(f.note?.trim() ? { note: f.note } : {}), ...(f.target ? { target: f.target as never } : {}), ...(v.digest ? { answers: v.digest } : {}) });
+    if (out.status === "refused") throw new Wrong(`nothing was decided: ${(out.detail ?? out.reason).replace(/^(open-questions|your-words|not-sent): /, "")}`);
+    return { code: 0, text: sub === "approve" ? `${gate} is approved${wrote ? `, with ${wrote}` : ""}.` : sub === "revise" ? `Sent back to the writer${wrote ? ` with ${wrote}` : ""}.` : `${gate} is rejected. The work goes back to ${f.target}.` };
+  } catch (e) { if (e instanceof Wrong) return { code: e.code, text: e.message + (e.code === 2 ? `\n${PAPER_USAGE}` : "") }; throw e; }
+}
+export async function paperCommand(sub: string, args: string[]): Promise<number> {
+  let f: Record<string, string>; try { f = wordsOf(args).f; } catch (e) { console.error(`${(e as Error).message}\n${PAPER_USAGE}`); return 2; }
+  const of = recordOf(f); if (typeof of === "string") { console.error(of); return 2; }
+  let client; try { client = await connect(channelSocketPath(of.store)); } catch { console.error(`${named(of.name)} does not run. kiln workshop start starts it`); return 3; }
+  const { createInterface } = await import("node:readline/promises"), ask = process.stdin.isTTY ? async (q: string): Promise<string | null> => { const r = createInterface({ input: process.stdin, output: process.stdout }); try { return await r.question(plain(q)); } finally { r.close(); } } : null;
+  try { const r = await paper({ client, store: of.store, me: of.me, ask }, sub, args); (r.code === 0 ? console.log : console.error)(plain(r.text)); return r.code; } catch (e) { console.error(`KILN did not answer: ${(e as Error).message}`); return 4; } finally { client.close(); }
+}

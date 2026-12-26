@@ -37,7 +37,7 @@ test("every place is a page that is built, whose script asks for that path and d
   for (const [name, p] of real) {
     const page = pageOf(p.at); if (!page?.file) { bad.push(`${name}: ${p.at} is not built`); continue; }
     const js = code(page.file); if (!js.includes(`"${p.asks}`)) bad.push(`${name}: ${page.file} does not ask for ${p.asks}`);
-    if (!DOOR.has(p.asks) && !passes(p.act || p.asks === "/feed/capture" || p.asks === "/notify/set-prefs" ? "POST" : "GET", p.asks)) bad.push(`${name}: the front door does not pass ${p.asks} on`);
+    if (!DOOR.has(p.asks) && !passes(p.act || p.asks === "/feed/capture" || p.asks === "/notify/set-prefs" || p.asks === "/gate/draft" ? "POST" : "GET", p.asks)) bad.push(`${name}: the front door does not pass ${p.asks} on`);
     if (p.act && !new RegExp(`(?:(?:act|change|sure|turn|twice|ask)\\w*\\([^\\n]{0,60}|act: )"${p.act.replace(/[-]/g, "\\-")}`).test(js)) bad.push(`${name}: ${page.file} has no act "${p.act}"`);
     if (p.act && !routes.includes(p.act)) bad.push(`${name}: no route does "${p.act}"`);
   }
