@@ -12,6 +12,7 @@ import type { WorkshopStore } from "#workshop/store.ts";
 import { raiseSignal, resolveSignal } from "#workshop/health-telemetry.ts";
 import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
 import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
+import { ageOut, noteTool } from "../insight/tools-file.ts";
 import { raiseBrokenGuarantee } from "./broken-guarantee.ts";
 
 export interface PauseRule {
@@ -143,7 +144,7 @@ export function createHealthApi(
   };
   const over = (id: string, spent: number, limit: number | undefined): boolean => { if (limit !== undefined && spent >= limit) return true; resolveSignal(hostDir, store, id, Date.now()); return false; };
   let lastLogged: string | null = null;
-  let cumulativeCost = 0;
+  let cumulativeCost = 0, aged = 0;
   return {
     shouldHold: (feature) => {
       const all = live ? rulesWith(live.rules(), limits()) : rules, open = all.length === 0 ? [] : store.listSignals().filter((s) => all.some((r) => r.when === s.conditionKey) && holds(s, feature));
@@ -187,6 +188,10 @@ export function createHealthApi(
     // cumulative spend, raising a signal (idempotently, the same dedup REMOTE_JUDGE_BUDGET_CONDITION_KEY
     // already relies on) for WHICHEVER ceiling the request just crossed — independently, since a factory's
     // own ceiling and a row's own ceiling are two separate things (Clarifications).
+    recordToolUse: (r) => { // r36: beside the log, which is read whole at each entry; tools are many
+      if (Date.now() - aged > 86_400_000) { aged = Date.now(); ageOut(hostDir, r.factory, aged); }
+      noteTool(hostDir, r);
+    },
     recordModelRequest: (record) => {
       const budget = limits();
       appendEvent(logPath, { type: "model.request-settled", subject: `factory:${record.factory}`, actor: "system", data: record }, Date.now);

@@ -25,6 +25,7 @@ export const FACTORY_LOG_MAP: Readonly<Record<string, LogRecordType | null>> = {
   "record.unknown": null,
   "model.checked": null, // r17: a model's probed readiness is a config fact, not a factory-log line (no transition/decision/cost the first program's log vocabulary names)
   "model.request-settled": null, "model.fallback": null, // r33: a per-request recording fact and a policy-named fallback are config/spend facts, not a factory-log line — same reasoning as model.checked above
+  "trace.settings-changed": null, // r36: about this machine and a program on it, never a factory's own fact
   "config.changed": null, "agent.version-changed": null, // r17 Phase 7: a config/role-file edit is a config fact too, same reasoning as model.checked above
   "agent.try-run": null, // r26: a try-run is workshop-level activity about a role, never any one factory's own fact — same reasoning as the two above
   "director.draft-created": null, "director.draft-checked": null, "director.proposal-decided": null, // r18: a planner's draft and its checked outcome, and a person's decision on a proposal, are none of the first program's log vocabulary (no transition/decision/cost it names) — same reasoning as model.checked above

@@ -46,6 +46,8 @@ export const configEntries: CatalogEntry[] = [
   // a runtime guard at this call site. Committed for real as of Phase 7 (US5, T035) via `pause-rules.ts`'s
   // `reportModelFallback`, the same port-and-commit pattern as `model.request-settled` above.
   entry("model.fallback", obj({ role: nonEmpty, fromTier: nonEmpty, toTier: nonEmpty, fromModel: nonEmpty, toModel: nonEmpty, reason: nonEmpty })),
+  // r36 (data-model): what is kept of traces, and whether they go to a program beside KILN. Who did it is the actor.
+  entry("trace.settings-changed", obj({ factory: nonEmpty, export: oneOfStr("on", "off"), port: int, keepDays: int })),
   // T039: `before*` optional (a brand-new file has no "before"); `file` is the kiln.config/-relative path (e.g. "tiers.yaml", "agents/worker.md").
   entry(
     "config.changed",
