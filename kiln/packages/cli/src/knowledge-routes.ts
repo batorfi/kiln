@@ -18,7 +18,9 @@ import type { FactoryPlaces } from "./place-service.ts";
 import { readFile } from "node:fs/promises";
 import { knowledgeAt, mayWrite, openFindings, overview, pageView, partsOf, search, SCOPES, SCOPE_WORDS, type KnowledgeCtx, type Right } from "./knowledge-service.ts";
 import type { ModelChoice } from "#bench/promote.ts";
-import type { Scope } from "#knowledge/find.ts";
+import type { Base, Scope } from "#knowledge/find.ts";
+import { fromHome } from "./editor-service.ts";
+import { addForZed, EXTENSION, forZed, newestSpec, SETTINGS } from "./for-zed.ts";
 
 export interface KnowledgeRoutesDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 type Own = "factory" | "workshop";
@@ -101,9 +103,15 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
     revert: ({ by }, a: ActFields) => acts.revert(a.id, a.digest, by),
     maturity: ({ by }, a: ActFields) => acts.maturity({ in: a.in, name: a.name, to: a.to, ...(a.against ? { against: a.against } : {}) }, by),
     propose: ({ by }, a: ActFields) => acts.propose(a.learning, by),
+    "for-zed": async ({ ctx: c, by }, a: ActFields) => {
+      const b = baseOf(c, a.in); if (b.scope !== "team") allowed(c, b.scope, by);
+      if (!(await addForZed(b, a.digest))) throw new ActError(409, "it is not as it was shown any more, so KILN added nothing. Look at it again");
+      return { in: b.scope, file: SETTINGS };
+    },
     preview: async (_x, a: ActFields) => ({ parts: acts.preview(a.text) }),
     save: ({ by }, a: ActFields) => acts.save({ in: a.in, name: a.name, text: a.text, ...(a.digest ? { digest: a.digest } : {}), ...closed(a) }, by),
   };
+  const baseOf = (c: KnowledgeCtx, s: string): Base => { const b = c.bases.find((x) => x.scope === scopeIn(s)); if (!b) throw new ActError(404, "there is no such knowledge base here"); return b; };
   const allowed = (c: KnowledgeCtx, scope: Own, by: string): void => { const r = mayWrite(c, scope, by); if (!r.may) throw new ActError(403, sayRight(r), { who: r.who }); };
   const document = (a: ActFields): Ingest => ({ in: own(a.in), name: a.name, text: a.text, ...(a.focus ? { focus: a.focus } : {}), ...closed(a) });
   /** FR-061: first what would be sent, and to whom; then, with what was confirmed, the same again. */
@@ -129,6 +137,11 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
     look("/knowledge/questions", async ({ desk }) => ({ questions: await Promise.all(desk.store.knowledgeQuestions().map(async (k) => { const v = await viewOf(desk.store, k); return { id: v.id, question: v.question, state: v.state, askedAt: v.askedAt, filed: v.filed }; })) })),
     look("/knowledge/question", async ({ ctx: c, desk }, q) => { const k = named(desk.store, q("id")), v = await viewOf(desk.store, k, c), f = v.state === "waiting" || v.state === "planned" ? await waitsFor(k.sessionId) : undefined; return { ...v, ...(f ? { waitingFor: f } : {}) }; }),
     look("/knowledge/findings", async ({ by, ctx: c }) => ({ findings: await acts.findings(), settle: told(mayWrite(c, "factory", by)) })),
+    look("/knowledge/for-zed", async ({ ctx: c, by }, q) => {
+      const b = baseOf(c, q("in")), z = forZed(b), opens = async (repo: string, own: string | null, file: string): Promise<object | null> => (d.places && own !== null ? d.places.service.at({ about: `factory:${about.factoryId}`, repo, own, copy: "own" }, { file, from: 0, to: 0 }) : null);
+      const mine = d.places ? (await d.places.origin("own")).own ?? d.repoPath : null, spec = mine === null ? null : newestSpec(mine);
+      return { ...z, folder: fromHome(z.folder), extension: EXTENSION, words: SCOPE_WORDS[b.scope], factory: about.factoryId, ...(b.scope === "team" ? { may: false } : told(mayWrite(c, b.scope, by))), place: d.places ? d.places.service.at({ about: "", repo: b.path, own: b.path, copy: "own" }, { file: "", from: 0, to: 0 }) : null, spec: spec === null ? null : { file: spec, place: await opens(mine!, mine, spec) } };
+    }),
     look("/knowledge/work", async () => ({ work: await acts.work() })),
     look("/knowledge/revert", (_x, q) => acts.whatGoes(q("id"))),
     look("/knowledge/learnings", async () => ({ learnings: await acts.learnings() })),

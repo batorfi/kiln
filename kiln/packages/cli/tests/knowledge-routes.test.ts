@@ -80,7 +80,7 @@ test("without the Curator's role every write to the factory's knowledge is refus
 }, { roster: "name: w\nowner: human@ana\nroster:\n  - person: human@ben\n    roles: [Curator]\n  - person: human@ana\n    roles: [Observer]\n" }));
 
 test("T062 (FR-076): every command of `kiln wiki` has its place on the screen", () => {
-  const place: Record<string, string> = { search: "/knowledge/search", ingest: "ingest", query: "ask", questions: "/knowledge/questions", file: "file", stop: "stop", forget: "forget", lint: "lint", findings: "settle", revert: "revert", propose: "propose", maturity: "maturity" };
+  const place: Record<string, string> = { search: "/knowledge/search", ingest: "ingest", query: "ask", questions: "/knowledge/questions", file: "file", stop: "stop", forget: "forget", lint: "lint", findings: "settle", revert: "revert", propose: "propose", maturity: "maturity", "for-zed": "for-zed" };
   const commands = [...new Set([...WIKI_USAGE.matchAll(/kiln wiki ([a-z-]+)/g)].map((m) => m[1]))], js = readFileSync(new URL("../../web/public/s8-knowledge.js", import.meta.url), "utf8");
   for (const c of commands) { const p = place[c]; assert.ok(p, `\`kiln wiki ${c}\` has no place on the screen: add an act or a route, and name it here`); if (p.startsWith("/")) assert.ok(js.includes(`get("${p}"`), p); else { assert.ok(Object.hasOwn(mayAsk, p), p); assert.ok(js.includes(`act("${p}"`), `the screen never asks for "${p}"`); } }
   assert.deepEqual(Object.keys(place).filter((c) => !commands.includes(c)), [], "a command that is gone");

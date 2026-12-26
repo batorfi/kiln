@@ -79,6 +79,8 @@ export class AgentAnswers implements Tools {
       return { text: wash(e.message).clean, failed: true };
     }
   }
+  /** T029: the same looked up for the person at this terminal, who may see everything: nothing is noted, and no permission is needed. */
+  async forPerson(t: Thing, name: "kiln_module" | "kiln_who_builds" | "kiln_status", args: Record<string, unknown>): Promise<Given> { return this.answer(name, args, await this.open({ name: "", where: "here" } as AllowedClient, t), new AbortController().signal); }
   private async allowed(toolName: string): Promise<AllowedClient> {
     const c = atClients(this.d.hostDir, (s) => s.client(this.d.client)); if (c && c.endedAt === null) return c;
     const k = atClients(this.d.hostDir, (s) => s.knock(this.d.client, this.now())); if (k.note) await recordClient(this.d.hostDir, `script:${slug(this.d.client)}`, { type: "client.refused", data: { name: this.d.client, tool: toolName, why: "not allowed", ...(k.more > 0 ? { more: k.more } : {}) } });

@@ -36,8 +36,8 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 4: Other agents (part B, US2)
 
-- [ ] T017 Tests, then the tables and the five events; a phrase of a question or an answer is found in none (FR-036).
-- [ ] T018 Tests, then `agent-service.ts`: allow, change, end, second yes, *Changes* (FR-031, FR-032).
+- [X] T017 Tests, then the tables and the five events; a phrase of a question or an answer is found in none (FR-036).
+- [X] T018 Tests, then `agent-service.ts`: allow, change, end, second yes, *Changes* (FR-031, FR-032).
 - [x] T019 Tests, then `agent-protocol.ts`: both versions, broken input, nothing but the protocol on standard output, the end (R6).
 - [x] T020 Tests, then the lookups: who builds, search, module, calls, territory, status; the same as in the terminal (FR-030, FR-039).
 - [x] T021 Tests, then what is held back: rules, restricted pages and paths, secrets, private things, with planted phrases (R8, FR-033 to FR-035).
@@ -50,24 +50,24 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 5: Tasks (part C, US3)
 
-- [ ] T028 Tests, then finding the factory or space from a folder; several, none, a second working copy (R10, FR-012).
-- [ ] T029 Tests, then `kiln here needs, status, gate, ask, known` with the words of design 5.
-- [ ] T030 The browser opens a question with the place filled in.
-- [ ] T031 The tab *Zed* as design 4, with the texts ready to copy (FR-013).
-- [ ] T032 `docs/editor-zed.md` with all six tasks, the keys and the agent; a test runs every command in it.
+- [X] T028 Tests, then finding the factory or space from a folder; several, none, a second working copy (R10, FR-012).
+- [X] T029 Tests, then `kiln here needs, status, gate, ask, known` with the words of design 5.
+- [X] T030 The browser opens a question with the place filled in.
+- [X] T031 The tab *Zed* as design 4, with the texts ready to copy (FR-013).
+- [X] T032 `docs/editor-zed.md` with all six tasks, the keys and the agent; a test runs every command in it.
 
 ## Phase 6: Knowledge bases (part C, US4)
 
-- [ ] T033 Tests, then `for-zed`: shows, asks, adds one file, overwrites none; KILN's check passes as before (FR-020, FR-022).
-- [ ] T034 The page as design 6, and *Open in Zed* for a knowledge base and for specifications.
+- [X] T033 Tests, then `for-zed`: shows, asks, adds one file, overwrites none; KILN's check passes as before (FR-020, FR-022).
+- [X] T034 The page as design 6, and *Open in Zed* for a knowledge base and for specifications.
 
 ## Phase 7: The whole
 
-- [ ] T035 Every place in every kind of brief, compared with what was cited (SC-001 to SC-003).
-- [ ] T036 After everything: repository, gates and roadmap are the same (SC-007).
-- [ ] T037 Quickstart 1 to 8 in a live KILN with a local model; result in `notes.md`.
+- [X] T035 Every place in every kind of brief, compared with what was cited (SC-001 to SC-003).
+- [X] T036 After everything: repository, gates and roadmap are the same (SC-007).
+- [X] T037 Quickstart 1 to 8 in a live KILN with a local model; result in `notes.md`.
 - [ ] T038 **Needs a yes first**: try an extension for `[[links]]` in Zed (R11). It downloads a program into the person's Zed.
-- [ ] T039 Security review, suite, PRD, concepts, roadmap, notes; r36 is next.
+- [X] T039 Security review, suite, PRD, concepts, roadmap, notes; r36 is next.
 - [ ] T040 *Needs people*: Quickstart 9 and 10, SC-010, SC-011.
 
 ## Order

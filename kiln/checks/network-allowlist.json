@@ -165,7 +165,7 @@
     },
     {
       "path": "packages/cli/src/editor.ts",
-      "reason": "r44 (T008, contracts/editor.md): starts the Zed of this machine with a folder and a place in a file, when a person presses it. Imports node:child_process for that alone: one program, found at known places or named by KILN_ZED, without a shell, with a short list of the environment and none of KILN's keys. No network call and no network literal anywhere in the file.",
+      "reason": "r44 (T008, contracts/editor.md): starts the Zed of this machine with a folder and a place in a file, when a person presses it, and the person's own browser with a page of KILN on 127.0.0.1, when a person runs `kiln here`. Imports node:child_process for that alone: two programs, found at known places or named by KILN_ZED and KILN_BROWSER, without a shell, with a short list of the environment and none of KILN's keys. No network call in the file; its one network literal is the pattern of the only addresses that may be opened, on 127.0.0.1.",
       "loopbackOnly": true
     }
   ]

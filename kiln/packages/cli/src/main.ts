@@ -66,6 +66,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "concept") return import("./concept-commands.ts").then((m) => m.conceptCommand(rest)); // r59
   if (command === "explore") return import("./explore-commands.ts").then((m) => m.exploreCommand(rest)); // r43
   if (command === "editor") return import("./editor-commands.ts").then((m) => m.editorCommand(rest)); // r44
+  if (command === "here") return import("./here-commands.ts").then((m) => m.hereCommand(rest)); // r44
   if (command === "mcp") return import("./agent-commands.ts").then((m) => m.mcpCommand(rest)); // r44: another agent starts it
   if (command === "agent") return import("./agent-commands.ts").then((m) => m.agentCommand(rest)); // r44
   if (command === "feed") return import("./feed-commands.ts").then((m) => m.feedCommand(rest[0], rest.slice(1)));

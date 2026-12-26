@@ -25,7 +25,7 @@ async function connectOrReport(store: string): Promise<Awaited<ReturnType<typeof
 }
 
 /** r35 (FR-061): what waits at the bench of the person at this terminal. It is read from their private store here, and the factory never has it. */
-function withOwnBench(items: NeedsYouItem[], about: BenchAbout, order?: NeedsOrder): NeedsYouItem[] {
+export function withOwnBench(items: NeedsYouItem[], about: BenchAbout, order?: NeedsOrder): NeedsYouItem[] {
   let desk: ReturnType<typeof openDesk> | undefined;
   try { desk = openDesk({ hostDir: about.hostDir, configDir: about.configDir, vaults: about.vaults }); return withBench(items, desk, order); } catch { return items; } finally { desk?.store.close(); }
 }

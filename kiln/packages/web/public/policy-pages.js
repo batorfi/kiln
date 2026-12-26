@@ -12,7 +12,7 @@
   var changed = function (rows) { return rows.length ? h("div", { cls: "scroll" }, kit.sourceLines(rows)) : h("p", {}, "Nothing is different in it."); };
 
   function tabs(d, on) {
-    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], ["/policy/agents", "Other agents", false], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
+    var t = d.factories.map(function (f) { return [at(f.id), f.name, on === "" && f.id === d.factory]; }).concat([["/policy/roles" + at(d.factory), "Roles and their models", on === "roles"], [(on === "roles" ? "/policy" : "") + at(d.factory, "models"), "Models", on === "models"], ["/policy/agents", "Other agents", false], ["/policy/zed", "Zed", false], [(on === "roles" ? "/policy" : "") + at(d.factory, "changes"), "Changes", on === "changes"]]);
     return h("nav", { "aria-label": "Models and policy" }, h("ul", { cls: "tabs" }, t.map(function (x) { return h("li", {}, h("a", { href: (on === "roles" && x[0].charAt(0) === "#" ? "/policy" : "") + x[0], "aria-current": x[2] ? "page" : null }, x[1])); })));
   }
   /** On the pages that are about one factory out of several: which one. */

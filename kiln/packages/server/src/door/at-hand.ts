@@ -122,7 +122,7 @@ export class AtHand {
 }
 
 /** One thing that waits, in words, with the page where it is decided. A terminal command says nothing to a reader of a page. */
-function needOf(i: NeedsYouItem, of: { id: string; name: string }, called: Map<string, string>, me: string): Need {
+export function needOf(i: NeedsYouItem, of: { id: string; name: string }, called: Map<string, string>, me: string): Need {
   const inF = (page: string): string => `/f/${names(of.id)}/${page}`, section = i.about?.kind === "feed" ? "suggestion" : i.section === "waiting-on-you" ? "waiting" : i.section === "suggestions" ? "suggestion" : "worth-knowing";
   const text = i.headline.replace(/\s*\(kiln [^)]*\)$/, "").replace(/: kiln [a-z -]+$/, ""), feature = i.blocks !== null ? called.get(i.blocks) : undefined;
   const base = { section, text: feature && i.blocks !== null ? text.replaceAll(i.blocks, feature) : text, factory: of.id as string | null, from: of.name, since: i.waitingSince, ...(i.held ? { held: true } : {}), ...(i.through === "judged" ? { judged: true } : {}) } as Need;

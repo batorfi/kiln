@@ -1,4 +1,4 @@
-// r44 T007 (FR-004, FR-007, research R1): the one place that starts an editor. Its command is started with a list of arguments and never through a shell, so no file name can become a command.
+// r44 T007 (FR-004, FR-007, research R1): the one place that starts an editor, or the person's browser with a page of KILN. Its command is started with a list of arguments and never through a shell, so no file name can become a command.
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,6 +19,20 @@ export function findZed(env: NodeJS.ProcessEnv = process.env): string | null {
   return all.find(runs) ?? null;
 }
 
+/** T029: what opens a page in the person's own browser. `KILN_BROWSER` names another one. A test never opens a page in the browser a person is working in. */
+export function findBrowser(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.KILN_BROWSER !== undefined) return isAbsolute(env.KILN_BROWSER) && runs(env.KILN_BROWSER) ? env.KILN_BROWSER : null;
+  if (env.NODE_TEST_CONTEXT !== undefined) return null;
+  return (process.platform === "darwin" ? ["/usr/bin/open"] : (env.PATH ?? "").split(delimiter).filter(isAbsolute).map((d) => join(d, "xdg-open"))).find(runs) ?? null;
+}
+/** Only a page of KILN on this machine. Its address holds no secret: whoever sees the list of programs that run could read it there. Whether it opened. */
+export function openPage(command: string, url: string, waitMs = 4000): Promise<boolean> {
+  if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/[^\s"'<>\\]*$/.test(url) || url.includes("secret=")) return Promise.resolve(false);
+  return new Promise((done) => {
+    const child = spawn(command, [url], { stdio: "ignore", shell: false, detached: true, env: environment() }), timer = setTimeout(() => end(true), waitMs), end = (ok: boolean): void => { clearTimeout(timer); child.unref(); done(ok); };
+    child.once("error", () => end(false)); child.once("exit", (code) => end(code === 0));
+  });
+}
 /** Undefined: it opened. Zed's command ends as soon as Zed has taken the file; one that goes on for longer has started Zed itself. */
 export function startZed(command: string, folder: string, file?: { path: string; line: number }, waitMs = 8000): Promise<string | undefined> {
   return new Promise((done) => {

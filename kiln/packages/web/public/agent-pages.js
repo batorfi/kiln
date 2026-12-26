@@ -10,7 +10,7 @@
 
   function tabs(things) {
     var f = things.filter(function (t) { return t.key.indexOf("factory:") === 0; }).map(function (t) { return { id: t.key.slice(8), name: t.name }; }), at = function (more) { return "/policy#/" + encodeURIComponent(f[0].id) + "/" + more; };
-    var t = f.map(function (x) { return ["/policy#/" + encodeURIComponent(x.id), x.name]; }).concat(f.length ? [["/policy/roles#/" + encodeURIComponent(f[0].id), "Roles and their models"], [at("models"), "Models"]] : [], [["#/", "Other agents", true]], f.length ? [[at("changes"), "Changes"]] : []);
+    var t = f.map(function (x) { return ["/policy#/" + encodeURIComponent(x.id), x.name]; }).concat(f.length ? [["/policy/roles#/" + encodeURIComponent(f[0].id), "Roles and their models"], [at("models"), "Models"]] : [], [["#/", "Other agents", true], ["/policy/zed", "Zed"]], f.length ? [[at("changes"), "Changes"]] : []);
     return h("nav", { "aria-label": "Models and policy" }, h("ul", { cls: "tabs" }, t.map(function (x) { return h("li", {}, h("a", { href: x[0], "aria-current": x[2] ? "page" : null }, x[1])); })));
   }
 

@@ -103,3 +103,60 @@ The slow tests of `kiln init` named no home of KILN, so KILN took the `kiln.host
 - A real agent (Zed, or another one) has not been connected yet. The tests speak the protocol themselves.
 - No question has been answered by a real local model through this way: the tests play the model.
 - A second person's security review, and a screen reader.
+
+## Part C (T028 to T039), 2026-12-26
+
+### Decisions while building
+
+- **A factory comes before an explore space** of the same repository, because work goes on there. Between two factories KILN never guesses.
+- **A page opens without the secret in its address**, since other programs can read the arguments of a program. The browser must have opened KILN once before.
+- **The added file keeps the language servers that are there** (`"..."` in Zed's list), and adds one.
+- **It is not committed.** KILN writes it, and the person decides whether others get it. No page, no commit and no list of pages changes.
+- **A team's knowledge base gets no file**: it is the copy of what the team shares, and must stay clean to take and give changes. KILN shows the text to copy.
+- **Who may add it** is who may write in that knowledge base.
+
+### Not as decided in research R11
+
+R11 says that KILN names an extension only after it was tried. The try (T038) needs a download into the person's Zed, and there is no yes for it yet. KILN names *Markdown Oxide* now, and says on the page and in the terminal that it has not tried it in Zed. If the try fails, this part must be taken out again: the page keeps *Open in Zed*, and *EDIT-2* stays open for links.
+
+### Every brief (T035, T036)
+
+One played walk through all eleven gates after the Roadmap gate, and the Roadmap gate by itself, with a judge's findings and a teammate's claims. Each of the 22 places opened at its line in the factory's copy. After a line was added above, a line was changed, or the file was deleted, KILN said so each time and opened nothing. No wrong place had a link. After the places of each gate were opened, the repository, the factory's copy, its tasks, the roadmap row and the brief were the same.
+
+### Live, with `gemma4:12b` (T037)
+
+A scratch home, a real owner, and `kiln mcp` as a real process:
+
+| Step | Result |
+|---|---|
+| 1, 2 | Not live: findings have to be prepared. Tested with a real repository and a played judge (T035) |
+| 3 | An agent that nobody allowed got one sentence, and stands on the list |
+| 4 | It learned that "Late fees" works on the prices, and that nobody works on the orders |
+| 5 | Elsewhere: the restricted page is missing, and KILN says that something was held back. A factory that works only here was not tried live; tests cover it |
+| 6 | Ended while connected: the next question was refused |
+| 7 | From the knowledge base: right, in 18 seconds. From the code: right, with places, in 46 seconds. A second question at the same time was refused in plain words. That feature work goes first was not tried live; tests cover it |
+| 8 | All five `kiln here` commands, with a running factory. Two factories, a space only and an unknown repository are covered by tests |
+
+The factory's copy, the knowledge base and the repository were the same afterwards. Two questions show that it works, and nothing about how often it is right.
+
+### Security review (own)
+
+- `kiln here` reads and opens a page. It opens only an address of KILN on this machine, at a port where KILN answers, without a shell and without provider keys in the environment.
+- The file for Zed is written only where there is none. A link in place of the folder or the file is refused. What was shown is what is added: another state needs a new yes.
+- The route takes the name of a knowledge base, never a folder.
+- **Stays open**: settings for Zed that are in a folder already can come from somebody else, and can name programs. KILN neither checks nor changes them. Zed asks before it trusts a new folder.
+- **Stays open**: a task passes names of files and selected text through Zed's shell. Zed puts them in quotes; `docs/editor-zed.md` says to keep Zed up to date.
+
+### Not as in the designs
+
+- The page says that Zed was found, and not its version: KILN does not start Zed to ask.
+- The page for knowledge bases has a tab for each of them, and the newest specification beside it.
+
+### Tests
+
+The default suite, 2983 tests in six groups: 13 failures, all of them among the known names. After it only the name of the extension's maker changed in the code, and its tests ran again. The slow tests passed, except the two of setup with a cloud model, which were skipped because they need a key. `npm run check` has its one known failure. `kiln.host` is as it was.
+
+### Left for people
+
+- T038: an extension for links in Zed. T040: Quickstart 9 and 10, SC-010, SC-011.
+- A second person's security review, and a screen reader.

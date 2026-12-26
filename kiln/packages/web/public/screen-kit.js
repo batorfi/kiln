@@ -190,3 +190,8 @@ window.kilnScreen = function (own) {
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
   var kit = { view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
 };
+
+/** r44 T030: a question that begins with a place in a file, opened from an editor. It is only written down: the person says the rest and asks. */
+window.kilnAbout = function (place) { var t = String(place).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").slice(0, 400); return t ? "About " + t + ": " : ""; };
+/** Puts the cursor behind it. */
+window.kilnTypeOn = function () { var q = document.querySelector('main [data-key="question"]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };

@@ -262,6 +262,12 @@ Zed ─┬─ Agent Panel ── ACP (stdio) ── kiln-acp ─┐
 
 Each phase is one roadmap row (r44, r50–r52) on the roadmap admitted on 2026-10-22.
 
+**Phase 1 as built (r44, 2026-12-26).** Places in briefs, knowledge, Explore, scans and concepts open in Zed at their line,
+after KILN has compared them with what was cited. `kiln mcp` answers other agents that a person has allowed, and each answer is
+recorded. The tab *Zed* under *Models & policy* and [`docs/editor-zed.md`](../editor-zed.md) give the tasks and keys to copy.
+*Read these pages in Zed* prepares a knowledge base with one file. Not tried yet: whether links between pages lead somewhere in
+Zed, which needs an extension by other people.
+
 ## 11. Beyond Zed
 
 ACP is also supported by JetBrains IDEs, Neovim and Emacs, and MCP and language servers are editor-neutral. Built on those

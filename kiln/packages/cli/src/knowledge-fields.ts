@@ -10,5 +10,6 @@ export const mayAsk = fields({
   "from-feed": { item: "text", in: "text", name: "text?", restricted: "yes?", confirmed: "text?" },
   keep: { in: "text", name: "text", text: "text", restricted: "yes?" },
   revert: { id: "text", digest: "text" }, maturity: { in: "text", name: "text", to: "text", against: "text?" }, propose: { learning: "text" },
+  "for-zed": { in: "text", digest: "text" }, // r44
   preview: { text: "text" }, save: { in: "text", name: "text", text: "text", digest: "text?", restricted: "yes?" },
 });
