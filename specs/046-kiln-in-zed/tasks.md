@@ -38,14 +38,14 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 - [ ] T017 Tests, then the tables and the five events; a phrase of a question or an answer is found in none (FR-036).
 - [ ] T018 Tests, then `agent-service.ts`: allow, change, end, second yes, *Changes* (FR-031, FR-032).
-- [ ] T019 Tests, then `agent-protocol.ts`: both versions, broken input, nothing but the protocol on standard output, the end (R6).
-- [ ] T020 Tests, then the lookups: who builds, search, module, calls, territory, status; the same as in the terminal (FR-030, FR-039).
-- [ ] T021 Tests, then what is held back: rules, restricted pages and paths, secrets, private things, with planted phrases (R8, FR-033 to FR-035).
-- [ ] T022 Find out whether questions wait for feature work; tests, then `kiln_ask`: only here, one at a time, session deleted (R9, FR-037).
-- [ ] T023 `kiln mcp` and `kiln agent …`, with their places.
-- [ ] T024 *Other agents*, *Allow* and one agent, as designs 3, 3b, 3c; keyboard, 390 pixels, dark.
-- [ ] T025 A played agent asks everything, allowed and not, while permission and rules change (SC-004 to SC-006).
-- [ ] T026 Time in a repository of 5,000 files (SC-008).
+- [x] T019 Tests, then `agent-protocol.ts`: both versions, broken input, nothing but the protocol on standard output, the end (R6).
+- [x] T020 Tests, then the lookups: who builds, search, module, calls, territory, status; the same as in the terminal (FR-030, FR-039).
+- [x] T021 Tests, then what is held back: rules, restricted pages and paths, secrets, private things, with planted phrases (R8, FR-033 to FR-035).
+- [x] T022 Find out whether questions wait for feature work; tests, then `kiln_ask`: only here, one at a time, session deleted (R9, FR-037).
+- [x] T023 `kiln mcp` and `kiln agent …`, with their places.
+- [x] T024 *Other agents*, *Allow* and one agent, as designs 3, 3b, 3c; keyboard, 390 pixels, dark.
+- [x] T025 A played agent asks everything, allowed and not, while permission and rules change (SC-004 to SC-006).
+- [x] T026 Time in a repository of 5,000 files (SC-008).
 - [ ] T027 Security review, suite, notes of part B.
 
 ## Phase 5: Tasks (part C, US3)

@@ -30,7 +30,7 @@ export const WHY: Record<string, string> = { "not allowed": "you have not allowe
 export interface AnswerLine { at: number; asked: string; about: string | null; got: string; model: string | null; seconds: number | null; state: "answered" | "held" | "refused" }
 const some = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`, short = (all: string[]): string => (all.length > 3 ? `${all.slice(0, 3).join(", ")} and ${all.length - 3} more` : all.join(", "));
 function gotOf(tool: string, s: Served): string {
-  const files = s.files ?? [], out = [...(s.claims?.length ? [some(s.claims.length, "claim")] : []), ...(s.features?.length ? [some(s.features.length, "feature")] : []), ...(s.pages?.length ? [short(s.pages)] : [])];
+  const files = s.files ?? [], out = [...(s.claims?.length ? [some(s.claims.length, "claim")] : []), ...(s.features?.length ? [some(s.features.length, "feature")] : []), ...(s.pages?.length ? [short(s.pages.map((p) => p.replace(/^\w+:/, "")))] : [])];
   if (files.length > 0) out.push(tool === "kiln_module" ? files[0]!.file : `${some(files.length, "place")} in ${some(new Set(files.map((f) => f.file)).size, "file")}`);
   return out.join(" · ") || "that nothing is known of it";
 }
