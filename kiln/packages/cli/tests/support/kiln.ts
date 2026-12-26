@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 export const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 
-/** r44: what a test starts does not know that it is in a test. Without this it would find the real Zed, and could open files in the one a person is working in. */
-const NO_ZED = { KILN_ZED: "" };
+/** r44: what a test starts does not know that it is in a test. Without this it would find the real Zed and the real browser, and could open files and pages in those a person is working in. */
+const NO_ZED = { KILN_ZED: "", KILN_BROWSER: "" };
 export interface Ran {
   code: number | null;
   signal: NodeJS.Signals | null;
@@ -17,9 +17,9 @@ export interface Ran {
 }
 /** Setup that is told no home of KILN takes the one of this repository, which can be a person's own. A test that gives it another HOME gets one there. */
 const ownHome = (args: string[], env: Record<string, string | undefined>): string[] => (args[0] === "init" && !args.includes("--host-dir") && env.HOME ? [...args, "--host-dir", join(env.HOME, "kiln.host")] : args);
-export function kiln(args: string[], env: Record<string, string | undefined> = {}, timeoutMs = 30_000): Promise<Ran> {
+export function kiln(args: string[], env: Record<string, string | undefined> = {}, timeoutMs = 30_000, cwd?: string): Promise<Ran> {
   const t0 = performance.now();
-  const proc = spawn(process.execPath, [MAIN, ...ownHome(args, env)], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.execPath, [MAIN, ...ownHome(args, env)], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"], ...(cwd ? { cwd } : {}) });
   let stdout = "";
   let stderr = "";
   proc.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));

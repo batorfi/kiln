@@ -13,6 +13,7 @@ import { TeamService } from "./team-service.ts";
 import { ExploreService } from "./explore-service.ts";
 import { HealthService, needsALook } from "./health-service.ts";
 import { AgentService } from "./agent-service.ts";
+import { EditorService } from "./editor-service.ts";
 import { PolicyService } from "./policy-service.ts";
 import { Machine } from "./machine-look.ts";
 import type { Runs } from "./setup-owner.ts";
@@ -31,7 +32,7 @@ const ofWorkshop = (hostDir: string, configDir: string, owner?: Runs, ends: (() 
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
     const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }); ends.push(() => setup.end());
-    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
+    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
 export const workshopDoor = (hostDir: string, configDir: string, port?: number, owner?: Runs, ends?: (() => void)[]): Promise<Door> => openDoor({ dir: hostDir, hostDir, me: () => personHere(hostDir, configDir), alone: false, factories: () => factoriesOf(hostDir, configDir), files: pageFiles(), started: owner ? "kiln init" : "kiln workshop start", ...ofWorkshop(hostDir, configDir, owner, ends), ...(port === undefined ? {} : { port }) });

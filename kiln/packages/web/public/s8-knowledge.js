@@ -335,6 +335,8 @@
       if (!at[1]) return seePages();
       if (at[1] === "flagged") return seePages(at[2]);
       if (at[1] === "search") return seeSearch();
+      // r44 T030: a question about a place, opened from an editor. The address is made plain at once, so that what is typed then is not written over
+      if (at[1] === "questions" && at[2] === "about") { wanted = window.kilnAbout(rest(3)); history.replaceState(null, "", "#/questions"); return seeQuestions().then(window.kilnTypeOn); }
       if (at[1] === "questions") return seeQuestions();
       if (at[1] === "question" && at[2]) return at[3] === "file" ? seeFile(at[2]) : seeQuestion(at[2]);
       if (at[1] === "add") return seeAdd();

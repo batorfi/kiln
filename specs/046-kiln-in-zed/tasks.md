@@ -50,11 +50,11 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 5: Tasks (part C, US3)
 
-- [ ] T028 Tests, then finding the factory or space from a folder; several, none, a second working copy (R10, FR-012).
-- [ ] T029 Tests, then `kiln here needs, status, gate, ask, known` with the words of design 5.
-- [ ] T030 The browser opens a question with the place filled in.
-- [ ] T031 The tab *Zed* as design 4, with the texts ready to copy (FR-013).
-- [ ] T032 `docs/editor-zed.md` with all six tasks, the keys and the agent; a test runs every command in it.
+- [X] T028 Tests, then finding the factory or space from a folder; several, none, a second working copy (R10, FR-012).
+- [X] T029 Tests, then `kiln here needs, status, gate, ask, known` with the words of design 5.
+- [X] T030 The browser opens a question with the place filled in.
+- [X] T031 The tab *Zed* as design 4, with the texts ready to copy (FR-013).
+- [X] T032 `docs/editor-zed.md` with all six tasks, the keys and the agent; a test runs every command in it.
 
 ## Phase 6: Knowledge bases (part C, US4)
 

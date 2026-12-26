@@ -10,6 +10,7 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/policy": { name: "Models & policy", file: "policy.html", menu: true },
   "/policy/roles": { name: "Agents", file: "roles.html" },
   "/policy/agents": { name: "Other agents", file: "agents.html" },
+  "/policy/zed": { name: "Zed", file: "editor.html" },
   "/team": { name: "Team space", file: "team.html", menu: true },
   "/people": { name: "People", file: "people.html" },
   "/explore": { name: "Explore", file: "explore.html", menu: true },

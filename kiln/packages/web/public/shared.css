@@ -130,7 +130,7 @@ code, .mono { font-family: var(--font-mono); }
 .nav-rail__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-rail__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--color-text-muted-on-rail); text-decoration: none; font-size: 0.92rem; border-left: 3px solid transparent; }
 .nav-rail__item:hover { background: var(--color-surface-rail-raised); color: var(--color-text-on-rail); }
-.nav-rail__item[aria-current="page"] { background: var(--color-surface-rail-raised); color: var(--color-text-on-rail); font-weight: 600; border-left-color: var(--color-action-on-rail); }
+.nav-rail__item[aria-current="page"], .nav-rail__item[aria-current="true"] { background: var(--color-surface-rail-raised); color: var(--color-text-on-rail); font-weight: 600; border-left-color: var(--color-action-on-rail); }
 .nav-rail__badge { background: var(--color-action-on-rail-tint); color: var(--color-action-on-rail); font-size: 0.72rem; font-weight: 700; padding: 1px var(--space-2); border-radius: var(--radius-pill); min-width: 1.4em; text-align: center; }
 .nav-rail__section-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted-on-rail); margin: var(--space-2) 0 0; padding: 0 var(--space-3); }
 .nav-rail__factory { display: flex; flex-direction: column; gap: 1px; padding: var(--space-1) var(--space-3); font-size: 0.86rem; color: var(--color-text-on-rail); text-decoration: none; }

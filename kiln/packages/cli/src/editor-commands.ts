@@ -2,11 +2,20 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { git } from "#scan/git.ts";
+import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { named, thingsOf } from "./agent-things.ts";
 import { benchArgs } from "./bench-args.ts";
+import { Fault } from "./confirm.ts";
+import { DEFAULT_CONFIG_DIR, EditorService } from "./editor-service.ts";
 import { findZed, startZed } from "./editor.ts";
 import { PlaceService, type Opened } from "./place-service.ts";
+import { plain } from "./team-words.ts";
+import { personHere } from "./web-operator.ts";
 
-const USAGE = `usage: kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway]    opens it in Zed. With a commit, KILN first looks whether it still reads as it did there`;
+const USAGE = `usage: kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway]    opens it in Zed. With a commit, KILN first looks whether it still reads as it did there
+       kiln editor text                                               the tasks and keys for Zed, to copy
+       kiln editor copy [<factory or space> <folder>]                 where your copies are, or where one of them is
+       text and copy: [--host-dir <dir>] [--config-dir <dir>]`;
 /** What to say, and whether it opened. */
 export function told(r: Opened, spot: string): string {
   switch (r.state) {
@@ -21,7 +30,17 @@ export function told(r: Opened, spot: string): string {
     default: return `Zed did not open: ${r.why}`;
   }
 }
+async function textOrCopy(args: string[]): Promise<number> {
+  const a = benchArgs(args, { values: ["host-dir", "config-dir"], switches: [] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; }; if ("error" in a) return wrong(a.error); const [what, about, folder, more] = a.words; if (more !== undefined || (what === "text" ? about !== undefined : (about === undefined) !== (folder === undefined))) return wrong(what === "text" ? "text takes nothing else" : "name the factory and the folder");
+  const d = { hostDir: resolve(a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH), configDir: resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR) }, s = new EditorService({ ...d, me: () => personHere(d.hostDir, d.configDir) });
+  if (what === "text") { const t = s.texts(); process.stdout.write(`Tasks. In Zed run "zed: open tasks" and paste this:\n\n${t.tasks}\n\nKeys, if you like. Run "zed: open keymap file":\n\n${t.keys}\n`); return 0; }
+  if (!existsSync(d.hostDir)) { process.stderr.write(`There is no KILN at ${plain(d.hostDir)}.\n`); return 1; }
+  if (about === undefined) { const all = await s.copies(); process.stdout.write(all.length === 0 ? "There is no factory and no explore space yet.\n" : `${all.map((c) => `${plain(c.name)}: ${c.folder === null ? "not known" : plain(c.folder)}`).join("\n")}\n`); return 0; }
+  const t = named(await thingsOf(d.hostDir, d.configDir), about); if (!t) { process.stderr.write(`KILN knows no factory or explore space ${plain(about)}, or more than one.\n`); return 1; }
+  try { const r = (await s.name(t.key, folder!.startsWith("~/") ? folder! : resolve(folder!))) as { name: string; folder: string }; process.stdout.write(`Places of ${plain(r.name)} open in ${plain(r.folder)}.\n`); return 0; } catch (e) { if (!(e instanceof Fault)) throw e; process.stderr.write(`${plain(e.message)}.\n`); return 1; }
+}
 export async function editorCommand(args: string[], played: { zed?: () => string | null; start?: typeof startZed } = {}): Promise<number> {
+  if (args[0] === "text" || args[0] === "copy") return textOrCopy(args);
   const a = benchArgs(args, { values: ["in", "as-of"], switches: ["anyway"] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; };
   if ("error" in a) return wrong(a.error); if (a.words[0] !== "open" || a.words.length !== 2) return wrong("name one file, and a line if you want one");
   const m = /^(.+?)(?::([1-9]\d{0,6})(?:-([1-9]\d{0,6}))?)?$/s.exec(a.words[1]!), from = Number(m?.[2] ?? 0), to = Math.max(from, Number(m?.[3] ?? from)), folder = resolve(a.one("in") ?? "."), asOf = a.one("as-of"); if (!m) return wrong("name one file");
