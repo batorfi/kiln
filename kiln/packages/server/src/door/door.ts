@@ -125,8 +125,8 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
 
   const ofWorkshop: Route[] = o.workshop?.({ look: () => look(), factories }) ?? [];
   const refusal = `KILN does not know this browser. Open the address that \`${o.started}\` printed.`;
-  // the original of a fed picture is asked for by the page's own markup, which cannot send the header; its name cannot be guessed
-  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/feed\/original$/.test(path);
+  // the original of a fed picture and the drawing of a screen are asked for by the page's own markup, which cannot send the header; the name of the one and the digest of the other cannot be guessed
+  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/(?:feed\/original|gate\/drawing)$/.test(path);
   const { server, address, notes } = await atKeptPort<WebServer>(o.dir, (port, secret) => startWebServer({ port, secret, door: { other, byCookie, refusal } }), o.port);
   last = address.last;
   keep = () => { try { keepAddress(o.dir, { ...address, last }); } catch { /* it is only where the person was last */ } };

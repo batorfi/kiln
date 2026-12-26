@@ -57,7 +57,7 @@ interface OpeningBrief {
  * re-pins its applicability or triage, while a person's move is still pending on it; only an automatic `mitigate` round touches `fix.used`/`fix.verdicts` in that window).
  */
 /** r63: which versions of the documents stand at the gate, so that a decision on an older page is refused. Asked only of an owner that builds features: see the note on reads below. */
-async function versionsOf(s: Services, gateId: GateId): Promise<{ documents?: JSON; objections?: JSON }> { const d = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); const o = openAt((await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOf(gateId) ?? ""))?.list, String(gateId).split(":")[2] ?? ""); return { ...(d?.files ? { documents: d.files.map((f) => [f.name, f.digest]) } : {}), ...(o.length > 0 ? { objections: o.map((x) => x.n) } : {}) }; }
+async function versionsOf(s: Services, gateId: GateId): Promise<{ documents?: JSON; objections?: JSON }> { const d = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); const o = openAt((await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOf(gateId) ?? ""))?.list, String(gateId).split(":")[2] ?? ""); return { ...(d?.files ? { documents: [...d.files, ...(d.drawings ?? [])].map((f) => [f.name, f.digest]) } : {}), ...(o.length > 0 ? { objections: o.map((x) => x.n) } : {}) }; }
 export async function liveFactsOf(s: Services, gateId: GateId, g: GateDocData): Promise<JSON> {
   // r22 (US5, FR-040-045, contracts/gate0-binding.md, research.md R2): gate0's own `stateVersion` now
   // genuinely changes whenever the roadmap does — `gate/move.ts`'s existing staleness comparison starts

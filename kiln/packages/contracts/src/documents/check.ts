@@ -2,7 +2,7 @@
 // Pure. Only what is certain is a fault: a person must never lose a round because KILN had a taste of its own.
 import { linesOf, partsOf, type Part } from "./parts.ts";
 
-export type FaultKind = "missing" | "empty" | "too-long" | "template" | "section" | "number" | "unclear" | "question" | "task";
+export type FaultKind = "missing" | "empty" | "too-long" | "template" | "section" | "number" | "unclear" | "question" | "task" | "drawing";
 export interface Fault { kind: FaultKind; file: string; /** From 1. Null: about the whole document. */ line: number | null; /** For the writer and for a person. */ says: string }
 export interface Checked { faults: Fault[]; /** What was looked at and found right, for the brief. */ fine: string[] }
 export interface ToCheck {

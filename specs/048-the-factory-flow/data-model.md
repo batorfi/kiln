@@ -8,12 +8,14 @@
 | `kiln.gate-document` | gate and round | `files` with digest, `parts` (number, title, digest, place), `check` (faults, tries), `hooksLeftOut` |
 | `kiln.gate-draft` | gate, round, person | `comments`, `words`, `answers`, `savedAt`. Emptied with the move |
 | `kiln.gate-answers` | gate and round | what was sent: each comment with part, version, words, person; the writer's answer: `changed`, `kept` with a reason, or none |
-| `kiln.objection` | feature and number | `gate`, `by`, `part`, `text`, `answer`, `state` (settled, open, accepted), `reason`, `person` |
+| `kiln.objections` | feature | `list` of objections, each with number `n`, `gate`, `round`, `by`, `text`, `answer`, `looked`, `state` (settled, open, accepted) and `accepted` (person, reason, gate, time); `seen`: what the judge of each gate read; `looking`, `failed`: a second look that was asked for; `unseen`: what was approved without a judge's reading |
 | `kiln.build` | feature and attempt | tasks in order, each `waiting`, `running`, `held`, `committed`, `stopped`, with step, tries, commit |
 | `kiln.command-run` | number | command, commit, exit, time, end of the output, contained or allowed once |
 | `kiln.requirement-state` | feature and commit | for each requirement `proven`, `failed`, `not proven`, with the run that shows it |
 | `kiln.spend` | feature | `limitUsd`, `spentUsd`, `reserved` by request, `raised` with person and time, `stopped` while a step waits for a higher limit |
 | `kiln.pull-request` (extended) | feature | also `number`, `head`, `state`, `checks`, `reviews`, `conflicts`, `askedAt`, `mergedBy`, `mergedAt` |
+
+`kiln.gate-document` also holds `drawings`: each page of `mockups/`, with its text and digest, as it was shown.
 
 ## In the workshop's folder
 

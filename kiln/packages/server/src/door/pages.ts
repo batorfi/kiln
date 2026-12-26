@@ -46,7 +46,7 @@ export const OLD: Record<string, { page: string; ofFactory: boolean }> = {
 };
 
 /** Files of this server only, and no script or style inside a page: what a person, a model or a repository wrote cannot run (FR-011). */
-export const CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export const CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 export const PAGE_HEADERS = { "content-type": "text/html; charset=utf-8", "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "cache-control": "no-store" };
 const escape = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A page that only says something. */

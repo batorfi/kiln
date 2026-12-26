@@ -1,6 +1,7 @@
 // `kiln owner` and `kiln gate open|move|state` (FR-046, contracts/owner-channel.md): the thin command line over the owner's private local channel. A completer NEVER opens the store: every gate
 // command is one request to the owner and one JSON line out. Exit codes: 0 any ANSWERED request (a refusal is an answer), 2 usage, 3 the owner cannot be reached, 4 outcome unknown (retry the same key).
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
+import { reasonsOf } from "./gate-paper-commands.ts";
 import { ensureRoadmapGate, makeFeatureWork } from "./feature-start.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
@@ -423,6 +424,8 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
     if (f.limit !== undefined && (f.limit.trim() === "" || !Number.isFinite(Number(f.limit)))) return usage("--limit is an amount in dollars");
     admit = { ...(admit as object | undefined), ...(f.begin !== undefined ? { row: f.begin } : {}), ...(f.limit !== undefined ? { limitUsd: Number(f.limit) } : {}) };
   }
+  let accepts: { n: number; reason: string }[] | undefined;
+  if (sub === "move" && f.accept !== undefined) { if (f.kind !== "approve") return usage("--accept goes with --kind approve"); try { accepts = reasonsOf(f.accept.split(/;\s*(?=O\d+\s*:)/)); } catch (e) { return usage(`--accept: ${(e as Error).message}`); } }
   let client;
   try {
     client = await connect(channelSocketPath(f.store));
@@ -443,7 +446,7 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
       // r20: `--state-version` carries the digest `kiln gate brief`'s own last rendering showed (FR-008) — the owner judges it against the gate's CURRENT live facts, never trusted as-is.
       result = await client.submit(f.gate, f.key, {
         kind: f.kind as never, decidedBy: f.by, briefRef: f["brief-ref"], stateVersion: f["state-version"],
-        ...(f.note !== undefined ? { note: f.note } : {}), ...(f.target !== undefined ? { target: f.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}),
+        ...(f.note !== undefined ? { note: f.note } : {}), ...(f.target !== undefined ? { target: f.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}), ...(accepts ? { accepts } : {}),
       });
     } else if (sub === "brief") {
       // r20 (WEB-6, FR-027): the ten-part brief as readable text — the same facts, at the same moment, the browser's rendering of the same gate would carry (research.md R10).

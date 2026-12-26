@@ -1,5 +1,6 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import { objectionsOf } from "./objections-view.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { GateDocumentDocData } from "#durable/walk/document-check.ts";
@@ -58,6 +59,7 @@ function saidOf(call: { name: string; arguments: Record<string, unknown> }): { s
   return { shown: plain(call.name), says: Object.entries(call.arguments).map(([name, v]) => ({ name: plain(name), text: plain(typeof v === "string" ? v : JSON.stringify(v, null, 2) ?? "") })), hidden };
 }
 
+const DRAWING_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox";
 export class GateService {
   private readonly d: GateServiceDeps;
   constructor(d: GateServiceDeps) { this.d = d; }
@@ -94,6 +96,7 @@ export class GateService {
       moves: options.available.filter((m) => (m.kind !== "approve" || !stops) && !(begins && /-rows?$/.test(m.kind))).map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole, begins), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
       not: def.key === "gate0" ? (stops ? [MOVES.approve!] : []) : options.unavailable.filter((u) => ["revise", "reject", "restart", "split+revise"].includes(u.kind)).map((u) => MOVES[u.kind] ?? u.kind),
       ...(def.key === "gate0" ? { settings: { ...this.settings(c, k.flow, (b.orientation as any).triage), ...(whole ? { whole, triage: false, ...(begins ? {} : { require: [] }) } : {}), ...(begins?.next ? { begins: { id: begins.next.id, name: begins.next.name, limitUsd: begins.limitUsd } } : {}) } } : {}),
+      ...(paper || (await this.read("kiln.feature-work", feature)) ? { objections: objectionsOf(b.evidence, { flow: k.flow, gate: def.key, me }) } : {}),
       evidence: cost.available && cost.cost && c ? { ...modelSaid(c, cost.cost.model), can: true } : { can: false, why: cost.why === "the model policy is not configured" ? "no model is set for the role that gathers it" : "this gate has nothing that could be gathered again" },
       others: await this.others(gateId),
       opinion: "model" in planner && c ? { ...modelSaid(c, planner.model), can: true } : { can: false, why: "why" in planner ? planner.why : "the settings of this workshop cannot be read" },
@@ -205,12 +208,12 @@ export class GateService {
     }
   }
   private async move(a: Fields): Promise<object> {
-    only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings", "answers"]);
+    only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings", "answers", "accepts"]);
     const { gateId, g, k, def } = await this.openGate(a), key = keyOf(a), kind = String(a.kind); if (typeof a.briefRef !== "string" || typeof a.stateVersion !== "string") throw new Fault(400, "read the whole brief first, and decide from there");
     if (!def.moves.includes(kind as never)) throw new Fault(422, "this gate does not take that decision");
     if (a.answers !== undefined && typeof a.answers !== "string") throw new Fault(400, "read the whole document first, and decide from there"); const note = this.text(a, "note", 10_000, (g.noteRequired ?? []).includes(kind as never) && !(kind === "revise" && a.answers !== undefined)); if (a.target !== undefined && (kind !== "reject" || !this.targets(def, g, k.flow).some((x) => x.value === a.target))) throw new Fault(422, "this gate cannot send the work there"); if (kind === "reject" && def.key !== "gate0" && a.target === undefined) throw new Fault(400, "choose where the work goes back to");
     const { admit, changes } = a.settings !== undefined || (def.key === "gate0" && kind === "approve") ? this.admission(a.settings, def, kind, k.flow) : { admit: undefined, changes: [] };
-    const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.answers !== undefined ? { answers: a.answers as string } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
+    const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.answers !== undefined ? { answers: a.answers as string } : {}), ...(a.accepts !== undefined ? { accepts: a.accepts as never } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
     // approving here ships it, or changes what this factory may do from now on: said once more before it is done. Every other decision is bound to the brief that was read, and the work can be sent back
     if (kind === "approve" && (def.key === "9-pr" || changes.length > 0)) return twice(a, { title: def.key === "9-pr" ? `Merge ${k.name}?` : /^roadmap-gate:/.test(g.openKey ?? "") ? `Approve, and change these settings of ${k.name}?` : `Begin ${k.name} with other settings?`, says: def.key === "9-pr" ? ["The feature is merged. KILN cannot take that back.", ...(note ? [`Your note: ${note}`] : [])] : changes }, [gateId, kind, a.briefRef, a.stateVersion, note ?? null, admit ?? null, changes], go);
     return go();
@@ -254,6 +257,10 @@ export class GateService {
         const spec = k.record!.gates.findLast((g) => g.gateKey === "3-spec" && g.move === "approved")!.gateId, merge = a.merge === true;
         return twice(a, { title: `Hand over the rest of ${k.name}?`, says: [`KILN approves these gates in your name as long as no judge objects: ${(merge ? h.withMerge : h.covers).join(", ")}.`, merge ? "It is merged without asking you." : "The merge stays with you.", "It ends at the first objection, and you can end it at any time. A feature can be handed over once."] }, [feature, spec, merge, merge ? h.withMerge : h.covers], async () => { did(await this.d.f.armDelegation(feature, spec, key, this.d.me(), merge)); return { done: "hand-over" }; });
       }
+      case "look-again": {
+        only(a, ["gateId", "key"]); const { gateId } = await this.openGate(a), r = await this.d.f.lookAgain(gateId, keyOf(a), this.d.me());
+        if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "the judge cannot be asked", r.reason === "stale" ? { stale: true } : {}); return { done: "look-again", role: r.result.role.replace(/-/g, " ") };
+      }
       case "to-colleague": {
         only(a, ["gateId", "key", "to"]); const { gateId } = await this.openGate(a), key = keyOf(a), to = (await this.others(gateId)).can.find((p) => p.value === a.to); if (!to) throw new Fault(400, "choose somebody who may decide in this workshop", { field: "to" });
         did(await this.d.f.handOver(gateId, key as never, this.d.me(), to.value)); return { done: "to-colleague", to: to.name };
@@ -264,10 +271,16 @@ export class GateService {
     }
   }
 
+  /** r63 T027 (R19): a page that a model drew. It is shown in a frame of its own: no script runs in it, nothing is loaded from elsewhere, and it reaches neither this page nor its secret. */
+  private async drawing(...[req, res]: Parameters<Route["handle"]>): Promise<void> {
+    const q = new URL(req.url ?? "/", "http://127.0.0.1").searchParams, d = await this.read<GateDocumentDocData>("kiln.gate-document", q.get("id") ?? "").catch(() => undefined), x = d?.drawings?.find((f) => f.name === q.get("name") && f.digest === q.get("digest"));
+    res.writeHead(x ? 200 : 404, { "content-type": x ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "content-security-policy": DRAWING_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "cache-control": "no-store" }).end(x ? x.text : "This drawing is not here.");
+  }
+
   // ── what a person is told of ──
   async prefs(): Promise<object> { const on = (await this.read<NotifyPrefsDocData>("kiln.notify-prefs", this.d.me()))?.notifyOn ?? []; return { on, gates: flowOf(CURRENT_FLOW).gates.map((g) => ({ value: g.key, name: g.name })) }; }
 
   routes(): Route[] {
-    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), act("/gate/draft", (a) => this.draft(a)), look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
+    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), act("/gate/draft", (a) => this.draft(a)), { path: "/gate/drawing", handle: (req, res) => this.drawing(req, res) }, look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
   }
 }

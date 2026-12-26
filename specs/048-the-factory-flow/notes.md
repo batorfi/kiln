@@ -63,3 +63,36 @@ What was found while building, and what differs from the plan. Newest part last.
 - A project inside the folder, with Git settings of its own, is refused, and starts nothing.
 - A document of 1500 points in which every one is new kept KILN busy for 25 seconds. The search by words has a limit now.
 - A writer can say "changed" where nothing changed. The page and the terminal say when the part is the same as before.
+
+## Part C: a judge objects (T023 to T028)
+
+### What works now
+
+- Each objection has a number. The author answers it once (changed, or why not), the judge looks once more, and then the gate opens with what is still open.
+- The page and the terminal show both sides. An approval over an open objection needs a reason for each. Every later step reads the reason, and later gates show it.
+- A judge that gives no verdict is no approval: an entry says that there was no judgment.
+- Words that a person changed are marked as not seen by the judge. The person can ask the judge to look again (three times for each gate and round), or approve without it, and the record then says so.
+- The Architecture gate draws the Mermaid picture of `design.md` with what Concepts uses. No new package was needed.
+- The Experience gate shows the designer's drawings, for a computer and for a phone. A press on a place in one writes a comment on that place. The drawings are kept as they were shown, and committed with the approval.
+- Each move opens a panel that says what happens and asks for what it needs (`g-moves`).
+- Terminal: `kiln gate approve --accept "O2: …"`, `kiln gate look-again`, `kiln gate comment S1@40,25 "…"`.
+
+### Different from the plan and the designs
+
+- **One document for all objections of a feature**, and not one for each: a look changes several at once.
+- **"Settled"** stands where the design says "Accepted", because a person also accepts one with a reason.
+- **"Beside today's page" and "Dark"** at the Experience gate are not there. KILN has no picture of today's page before the UI review is built (part E), and a drawing has only the colours that its designer gave it.
+- **"I prefer this"** stands once under the alternatives, as "I prefer another one", and begins a comment. The designer writes the alternatives freely, so KILN cannot know which line is which.
+- **"The critic is right"** writes that into the words that go back to the designer.
+- A drawing shows its first 800 points of height. "Open it large" shows all of it in a window of its own, under the same rules.
+
+### Found by the security review of 2026-12-26
+
+- A drawing is a page that a model wrote. It stands in a frame that runs no script and loads nothing. The test puts scripts and addresses into one that the check without a model does not recognise; nothing ran, and nothing was asked for.
+- The frame cannot send KILN's secret, so its address holds the digest of the drawing, which nobody can guess. The cookie alone does not open anything else.
+- The check for scripts in a drawing needed 2.7 seconds for 60,000 spaces in a row, and far more for a file of the largest size. It counts the spaces now.
+- Drawings are kept in the record for each round, so there are limits: 40 of them, 300 KB each, 3 MB together.
+
+### Known limits
+
+- A drawing with a script, an outside address or another kind of file is sent back to the designer twice, and then the step ends as failed, like any faulty document. T033 turns that into a stop with ways on.

@@ -34,6 +34,10 @@ export const draftKey = (gateId: string, by: string): string => `${gateId}|${by}
 export const ownWordsKey = (feature: string, gate: string): string => `${feature}|${gate}`;
 const LIST = { comment: "comments", words: "words", answer: "answers" } as const, MOST: Record<DraftKind, number> = { comment: 4000, words: 20_000, answer: 1000 }, MOST_ITEMS = 200;
 const itemsOf = (d: GateDraftDocData | undefined): [DraftKind, Written][] => (["comment", "words", "answer"] as const).flatMap((k) => (d?.[LIST[k]] ?? []).map((w): [DraftKind, Written] => [k, w]));
+/** r63 T027: a comment on a drawing is about the whole of it, or about a place in it: how far from the left and from the top, in hundredths of what the page shows of it. */
+const PLACE = /^(?:screen|(?:at|phone):(?:100|\d{1,2}),(?:100|\d{1,2}))$/;
+export const placeIn = (part: string): { x: number; y: number; phone?: true } | null => { const m = /^(at|phone):(\d+),(\d+)$/.exec(part); return m ? { x: Number(m[2]), y: Number(m[3]), ...(m[1] === "phone" ? { phone: true as const } : {}) } : null; };
+const placeSaid = (part: string): string | null => { const p = placeIn(part); return p ? `the drawing, ${p.x}% from its left and ${p.y}% from its top as seen in a window of ${p.phone ? 390 : 1280} by 800` : part === "screen" ? "the drawing" : null; };
 /** Null: nothing is written. The times do not count. */
 export const draftDigest = (d: GateDraftDocData | undefined): string | null => { const all = itemsOf(d); return all.length === 0 ? null : sha256Hex(canonicalJson(all.map(([k, w]) => ({ k, file: w.file, part: w.part, text: w.text })))); };
 
@@ -58,9 +62,9 @@ export async function saveDraft(s: Services, gateId: string, by: string, item: D
   if (!isActor(by) || !/^human@/.test(by)) return refused("not-authorized", { detail: "only a person writes beside a document" });
   try {
     const draft = await s.store.commit(async (tx) => {
-      const g = await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {}), m = await tx.doc<MoveDocData>("kiln.move", gateId, { record: null }), file = g.files?.find((f) => f.name === item?.file);
+      const g = await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {}), m = await tx.doc<MoveDocData>("kiln.move", gateId, { record: null }), file = [...(g.files ?? []), ...(item?.kind === "comment" ? g.drawings ?? [] : [])].find((f) => f.name === item?.file), drawing = g.drawings?.some((f) => f.name === item?.file) === true;
       if (!g.files) no("this gate has no document", "unknown-gate"); if (m.record || m.withdrawn) no("this gate is decided", "stale"); if (!Object.hasOwn(LIST, item?.kind)) no("write a comment, words or an answer"); if (!file) no("this gate has no such document");
-      const part = partsOf(file!.text).find((p) => p.key === item.part); if (!part && item.text !== null) no("this part is not in the document");
+      const part = drawing ? undefined : partsOf(file!.text).find((p) => p.key === item.part); if ((drawing ? !PLACE.test(item.part) : !part) && item.text !== null) no("this part is not in the document");
       if (item.text !== null && (typeof item.text !== "string" || item.text.length > MOST[item.kind])) no(`this can have at most ${MOST[item.kind]} letters`);
       if (item.kind === "answer" && part && part.kind !== "question") no("this part asks nothing");
       const d = await tx.doc<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, by), {}), list = LIST[item.kind], rest = (d[list] ?? []).filter((w) => !(w.file === item.file && w.part === item.part)), text = item.text?.replace(/\r\n?/g, "\n").trim() ?? "", as = item.kind === "words" && text === part?.text ? "" : text;
@@ -76,9 +80,9 @@ export async function saveDraft(s: Services, gateId: string, by: string, item: D
 /** Somebody can change the file in the copy with an editor. What is decided is what was read: so the version is taken in here first, and the person reads it. True: it had changed. */
 async function readAgain(s: Services, gateId: string): Promise<boolean> {
   const g = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId), copy = g?.files && s.work?.read ? await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", g.feature!) : undefined; if (!g?.files || !copy?.place) return false;
-  const now = new Map((await s.work!.read!(copy as FeatureCopy, g.files.map((f) => f.path))).map((f) => [f.path, f])), files = g.files.map((f) => { const n = now.get(f.path); return n && n.digest !== f.digest ? { ...f, digest: n.digest, text: n.text } : f; });
-  if (files.every((f, i) => f === g.files![i])) return false;
-  await s.store.commit(async (tx) => { (await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {})).files = plain(files); }); return true;
+  const now = new Map((await s.work!.read!(copy as FeatureCopy, [...g.files, ...(g.drawings ?? [])].map((f) => f.path))).map((f) => [f.path, f])), fresh = (list: readonly GateFile[]): GateFile[] => list.map((f) => { const n = now.get(f.path); return n && n.digest !== f.digest ? { ...f, digest: n.digest, text: n.text } : f; }), files = fresh(g.files), drawings = g.drawings && fresh(g.drawings);
+  if (files.every((f, i) => f === g.files![i]) && (drawings ?? []).every((f, i) => f === g.drawings![i])) return false;
+  await s.store.commit(async (tx) => { (await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {})).files = plain(files); if (drawings) (await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {})).drawings = plain(drawings); }); return true;
 }
 /** What goes with a move. */
 export interface Sent { digest: string; by: string; answers: GateAnswersDocData }
@@ -90,7 +94,7 @@ export async function sentWith(s: Services, gateId: string, move: Move): Promise
   const d = await s.store.snapshot<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, move.decidedBy)), digest = draftDigest(d);
   if (digest !== (move.answers ?? null)) return move.answers === undefined ? refused("invalid-move", { detail: `not-sent: you wrote ${itemsOf(d).length} remark${itemsOf(d).length === 1 ? "" : "s"} at this gate; send ${itemsOf(d).length === 1 ? "it" : "them"} with the move, or take ${itemsOf(d).length === 1 ? "it" : "them"} back` }) : refused("stale", { detail: "what you wrote beside the document changed since; read it again" });
   let files: ReturnType<typeof applied>; try { files = applied(g.files, d); } catch (e) { return refused("invalid-move", { detail: (e as Error).message }); }
-  const parts = new Map(g.files.map((f) => [f.name, new Map(partsOf(f.text).map((p) => [p.key, p]))])), of = (w: Written): Part | undefined => parts.get(w.file)?.get(w.part), called = (w: Written): string => { const p = of(w); return p ? (p.id ?? p.title) || `part ${p.n}` : w.part; }, was = (w: Written): string => of(w)?.text ?? "";
+  const parts = new Map(g.files.map((f) => [f.name, new Map(partsOf(f.text).map((p) => [p.key, p]))])), of = (w: Written): Part | undefined => parts.get(w.file)?.get(w.part), called = (w: Written): string => { const p = of(w); return p ? (p.id ?? p.title) || `part ${p.n}` : placeSaid(w.part) ?? w.part; }, was = (w: Written): string => of(w)?.text ?? "";
   if (move.kind === "approve") {
     const open = files.reduce((n, f) => n + openQuestions(partsOf(f.text)).length, 0); if (open > 0) return refused("invalid-move", { detail: `open-questions: ${open} question${open === 1 ? " is" : "s are"} open; answer ${open === 1 ? "it" : "them"} first` });
     const spec = files.find((f) => f.name === "spec.md")?.text ?? null, faults = files.flatMap((f, i) => (f.text === g.files![i]!.text ? [] : checkDocument({ file: f.name, text: f.text, spec }).faults)); // FR-015: after a person's change KILN looks again
@@ -123,7 +127,7 @@ export const ownChanged = (own: OwnWordsDocData | undefined, files: readonly { n
 export interface ToldAnswers { comments: string; words: string; answers: string; /** Numbers of the comments that have to be answered. */ numbers: number[] }
 export function toldOf(a: GateAnswersDocData): ToldAnswers {
   const one = (s: string): string => s.replace(/\s+/g, " ").trim(), short = (s: string): string => { const t = one(s); return t.length > 240 ? `${t.slice(0, 240)}…` : t; };
-  return { numbers: (a.comments ?? []).map((c) => c.n), comments: (a.comments ?? []).map((c) => `C${c.n}. ${c.file}, ${c.title} (“${short(c.was)}”):\n${c.text}`).join("\n\n"), words: (a.words ?? []).map((w) => `- ${w.file}, ${w.title}: “${one(w.text)}”`).join("\n"), answers: (a.answers ?? []).map((q) => `- ${q.asks} → ${q.text}`).join("\n") };
+  return { numbers: (a.comments ?? []).map((c) => c.n), comments: (a.comments ?? []).map((c) => `C${c.n}. ${c.file}, ${c.title}${c.was ? ` (“${short(c.was)}”)` : ""}:\n${c.text}`).join("\n\n"), words: (a.words ?? []).map((w) => `- ${w.file}, ${w.title}: “${one(w.text)}”`).join("\n"), answers: (a.answers ?? []).map((q) => `- ${q.asks} → ${q.text}`).join("\n") };
 }
 
 export interface DraftsApi { read(gateId: string, by: string): Promise<Draft | null>; save(gateId: string, by: string, item: DraftItem): Promise<{ status: "saved"; draft: Draft } | Refusal> }

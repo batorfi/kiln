@@ -87,6 +87,8 @@ export interface FeatureWorkApi {
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
+  /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
+  list?(copy: FeatureCopy, folder: string): Promise<string[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
   /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
   commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;

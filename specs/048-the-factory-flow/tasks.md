@@ -49,8 +49,8 @@ description: "Task list for KILN builds a real feature (r63)"
 - [x] T024 Tests, then a reason for each objection that is approved over, shown at every later gate (FR-021).
 - [x] T025 Tests, then repairs at Verification follow the real verdict; no verdict is no approval (R15, FR-022, FR-023).
 - [x] T026 Tests, then what a judge has not seen, and *look again* (FR-024).
-- [ ] T027 The pages as designs g03, g04 with drawings that run no script (R19), and `g-moves`.
-- [ ] T028 Security review, suite, notes of part C.
+- [x] T027 The pages as designs g03, g04 with drawings that run no script (R19), and `g-moves`.
+- [x] T028 Security review, suite, notes of part C.
 
 ## Phase 6: Building (part D, US4, US5)
 

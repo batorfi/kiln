@@ -3,12 +3,13 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln check config --apply --store <dir> [--by <actor>] [--config-dir <dir>]  (r17: commits config.changed/agent.version-changed for every file changed since the record's last word on it)
        kiln owner --store <dir> [--config-dir <dir>] [--host-dir <dir>] [--factory-id <name>] [--vault-path <dir>]  (for a factory that kiln init made, --store is enough. For another, --vault-path says where its knowledge base is: without it, the one beside KILN itself)
        kiln gate open  --store <dir> --key <k> --gate <id> --gate-key <g> --flow v1|v2 --brief <file.json> [--by <who>] [--returns-to <target,…>]
-       kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--limit <dollars>]   (r63: at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
+       kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--limit <dollars>] [--accept "O1: <why>; O2: <why>"]   (r63: at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
        kiln gate read [part] [--all] [--changes] [--file <document>] [--gate <id>] [--in <factory>|--store <dir>]  (r63: the document that waits for you, by its parts)
        kiln gate comment <part> "<text>"  (r63: kept until you decide)
        kiln gate answer <question> <a|b|"text">
        kiln gate change <part> --with <file>|--undo
-       kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]  (r63: decides, and sends what you wrote)
+       kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]  (r63: decides, and sends what you wrote. --accept "O2: <why>" for each objection that is still open)
+       kiln gate look-again [--gate <id>] [--in <factory>|--store <dir>]  (r63: the judge reads the document again, with your own words in it)
        kiln gate state --store <dir> --gate <id>
        kiln gate brief --store <dir> --gate <id>  (r20: the full ten-part brief, as readable text)
        kiln gate evidence --store <dir> --gate <id> --key <k> --by <actor> --model <model> --workspace <dir>  (r20: request more evidence — additive, costed, policy-bound)

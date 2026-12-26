@@ -56,14 +56,15 @@ export function placedIn(v: any, who: string | null): string | null {
   const n = v.findings.filter((f: any) => f.places?.some((p: FindingPlace) => p.found)).length, all = v.findings.length;
   return `It has ${one(all, "finding")}. ${n === all ? `KILN found the place${all === 1 ? "" : "s"} in the judged code.` : n === 0 ? `KILN has no place in the code for ${all === 1 ? "it" : "any of them"}.` : `For ${n} of them KILN found the place in the judged code.`}`;
 }
-function judged(v: any, who: string | null): Block[] {
+/** `counted`: each objection stands beside this with its number and its answer. */
+function judged(v: any, who: string | null, counted = false): Block[] {
   if (!who) return [{ kind: "note", text: "No judge looks at this gate." }];
   const by = who.replace(/-/g, " ");
   if (!v) return [{ kind: "missing", text: `The ${by} has not said anything about this round.` }];
   const out: Block[] = [{ kind: "say", text: v.verdict === "objection" ? `The ${by} objects.` : `The ${by} has no objection.`, strong: true }, ...(v.note ? [{ kind: "say", text: t(v.note) } as const] : [])];
   if (v.basisNamed !== undefined && !v.findings) out.push({ kind: "note", text: "The judge did not say what its findings rest on." });
   const placed = placedIn(v, who); if (placed) out.push({ kind: "say", text: placed });
-  if (has(v.findings)) out.push({ kind: "items", items: v.findings.map((f: any): Item => ({ text: t(f.text), meta: `rests on: ${f.basis.join(", ")}`, ...(f.places ? { named: f.places } : placed ? { places: [{ missing: "The judge named no place." }] } : {}), ...(f.restsOnlyOnBackground ? { more: ["Only on a concept, which is background: the work is not measured against it"] } : {}) })) });
+  if (has(v.findings) && !counted) out.push({ kind: "items", items: v.findings.map((f: any): Item => ({ text: t(f.text), meta: `rests on: ${f.basis.join(", ")}`, ...(f.places ? { named: f.places } : placed ? { places: [{ missing: "The judge named no place." }] } : {}), ...(f.restsOnlyOnBackground ? { more: ["Only on a concept, which is background: the work is not measured against it"] } : {}) })) });
   return out;
 }
 const READY = { ready: ["ok", "Ready"], thin: ["wait", "Thin"], unknown: ["neutral", "Unknown"] } as const;
@@ -141,7 +142,7 @@ function proof(e: Record<string, any>, def: GateDefinition, me: string): { block
     teamKnowledgeOffer: (v) => { if (v.pages.length > 0) blocks.push({ kind: "note", text: "The pages of this feature can be offered to the team’s knowledge. Nothing is offered by itself." }); },
   };
   const SAID: Record<string, string> = { proposal: "a roadmap version that passed its check", coverage: "how the rows cover the journeys", teamRoadmap: "a team roadmap", productBrief: "a product brief", cleanClone: "a build from a clean copy", rebase: "bringing it up to date with the main branch", baseline: "how the tests stood before", codeOwners: "who owns the code", claims: "claims of teammates", overlap: "overlaps with teammates", requests: "requests to teammates", pullRequest: "a pull request", ciResult: "checks of the code host", queuePosition: "a merge queue", requiredReviews: "reviews the team requires", teamKnowledgeOffer: "team knowledge", concepts: "a concept set" };
-  const ELSEWHERE = new Set(["begins", "spend", "judgeVerdict", "beganWith", "bench", "conceptContext", "fromFeed", "features", "concepts", /* on this page as settings, or on Models & policy */ "profile", "policy", "budget", "host"]);
+  const ELSEWHERE = new Set(["objections", "begins", "spend", "judgeVerdict", "beganWith", "bench", "conceptContext", "fromFeed", "features", "concepts", /* on this page as settings, or on Models & policy */ "profile", "policy", "budget", "host"]);
   for (const [k, v] of Object.entries(e)) { if (has(v)) { if (ELSEWHERE.has(k)) continue; if (each[k]) each[k]!(v); else blocks.push({ kind: "note", text: `KILN has “${k}” for this gate, and this page has no words for it yet. The terminal shows it.` }); } else if (v === NONE && SAID[k]) missing.push(SAID[k]!); }
   void def; return { blocks, missing };
 }
@@ -159,7 +160,7 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
     { n: 3, title: "The work", blocks: [...(work.size === 0 ? [{ kind: "note", text: "No step has worked on this since the gate opened." } as const] : [{ kind: "items", items: [...work].map(([u, s]): Item => { const x = of(u); return { text: inWords(s.label, o.flow), pill: pill(s.status), ...(x?.model ? { meta: `model: ${x.model}` } : {}), ...(x?.reason ? { more: [t(x.reason)] } : {}) }; }) } as const]), ...(o.record && work.size < o.record.steps.length ? [{ kind: "note", text: `${one(o.record.steps.length, "step")} in this feature so far. They are on the page of the feature.` } as const] : [])] },
     ]),
     { n: 4, title: "What it is measured against", blocks: [{ kind: "facts", rows: yard }, ...(e.conceptContext ? background(e.conceptContext) : [])] },
-    { n: 5, title: o.def.judge ? "The evidence: what the judge found" : "The evidence", blocks: [...judged(e.judgeVerdict, o.def.judge ?? null),
+    { n: 5, title: o.def.judge ? "The evidence: what the judge found" : "The evidence", blocks: [...judged(e.judgeVerdict, o.def.judge ?? null, (e.objections?.here ?? []).length > 0),
       ...(begun ? [{ kind: "title", text: "It began with a spike" } as const, ...("problem" in begun ? [{ kind: "missing", text: `${begun.problem}. This stops no decision.` } as const] : [{ kind: "items", items: begun.reports.map(evidenceItem) } as const, { kind: "note", text: begun.note } as const])] : []),
       ...(linked ? ("problem" in linked ? [{ kind: "missing", text: `${linked.problem}. This stops no decision.` } as const] : linked.linked.length + linked.look.length === 0 ? [] : [{ kind: "title", text: "From the bench, for this gate" } as const, ...(linked.linked.length > 0 ? [{ kind: "items", items: linked.linked.map((p) => evidenceItem(p)) } as const] : []), ...(linked.look.length > 0 ? [{ kind: "items", items: linked.look.map((x): Item => ({ text: t(x.text), meta: x.why, ...(x.ref ? { to: knowledge(x.ref) } : {}) })) } as const, { kind: "note", text: linked.note } as const] : [])]) : []),
       ...more.blocks, ...(e.features ? planned(e.features) : []), ...(has(e.concepts) ? besideConcept(e.concepts) : []),

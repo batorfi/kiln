@@ -73,7 +73,7 @@
 
   // ── the gate brief ──
   function gate() {
-    var id = asked(), mine = false, soonAgain = null, paper = null, rest = false; if (!id) return void failed("Gate brief")(new Error("no gate is named in this address"));
+    var id = asked(), mine = false, soonAgain = null, paper = null, about = null, lookKey = kit.newKey(), rest = false; if (!id) return void failed("Gate brief")(new Error("no gate is named in this address"));
     var noteKey = "gate:" + id, read = function () { return kiln.get("/gate/read", { id: id }); };
     function decided(d, fresh) {
       kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.gate + (d.by ? " is decided" : " does not wait any more"), null, [a("/needs", "What waits for you", fresh ? "primary" : "secondary"), feed()]),
@@ -83,11 +83,11 @@
     }
     function draw(d) {
       if (d.state === "decided") return decided(d);
-      var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, [kit.blocks(p.blocks, to), n === 3 && d.folder ? h("p", {}, kit.spot(d.folder)) : null]) : null; }, changed = h("div", {});
+      var part = function (n) { var p = d.parts.find(function (x) { return x.n === n; }); return p ? card(p.n + ". " + p.title, [kit.blocks(p.blocks, to), n === 3 && d.folder ? h("p", {}, kit.spot(d.folder)) : null, n === 5 && d.objections ? objections(d) : null]) : null; }, changed = h("div", {});
       if (d.document) { // r63 T020 (designs g02, g05, g06): the document in parts, with the moves in view beside it
-        paper = paper || window.kilnDocument(kit, id, { roadmap: to("roadmap"), history: gateAt }); var work = part(3);
+        paper = paper || window.kilnDocument(kit, id, about = { roadmap: to("roadmap"), history: gateAt }); about.objections = d.objections; about.look = d.objections && d.objections.canLook && !d.objections.looking ? lookAgain : null; var work = part(3);
         kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.question, d.gate + " · " + (d.round > 1 ? "round " + d.round : "first round") + " · waits " + kit.long(Date.now() - d.since), [pill("wait", "●", "Waits for you"), feed()]), changed, part(1),
-          h("div", { cls: "gd-brief" }, h("div", { cls: "stack" }, part(2), paper.sum, paper.work, [4, 5, 6, 7, 8].map(part), work ? h("details", { cls: "card" }, h("summary", {}, "Who worked on it"), work.lastElementChild && Array.from(work.children).slice(1)) : null, whose(d), usual(d)), h("div", { cls: "stack gd-side" }, paper.yours(writing(noteKey, { maxlength: "10000" })), paperMoves(d), other(d)))]);
+          h("div", { cls: "gd-brief" }, h("div", { cls: "stack" }, part(2), paper.sum, paper.work, [4, 5, 6, 7, 8].map(part), work ? h("details", { cls: "card" }, h("summary", {}, "Who worked on it"), work.lastElementChild && Array.from(work.children).slice(1)) : null, whose(d), usual(d)), h("div", { cls: "stack gd-side" }, paper.yours(), paperMoves(d), other(d)))]);
         paper.load(); return follow(d);
       }
       var begins = d.settings && d.settings.whole; // r63 (design g01): about the factory, with the decision beside the work
@@ -96,7 +96,7 @@
         begins ? null : h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3, 4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d), usual(d))), begins ? null : h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
       follow(d);
       function follow(d) {
-      function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify(x.parts) === JSON.stringify(d.parts)) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), d.document ? " What you wrote is kept." : " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
+      function look() { if (mine) return; read().then(function (x) { if (mine) return; if (x.state === "decided") { kit.say("This gate was decided in the meantime."); return decided(x); } if (x.stateVersion === d.stateVersion && x.briefRef === d.briefRef && JSON.stringify([x.parts, x.objections]) === JSON.stringify([d.parts, d.objections])) return; changed.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "Something about this gate has changed since you read it."), d.document ? " What you wrote is kept." : " Your note is kept."), h("div", { cls: "row row--gap" }, button("Read it again", "secondary", function () { draw(x); })))); }, function () { /* the frame says when KILN is away */ }); }
       soonAgain = function () { clearTimeout(look.t); look.t = setTimeout(look, 600); };
       }
     }
@@ -110,6 +110,11 @@
       var box = card("Opening in Zed", [h("p", {}, h("strong", {}, "This is the factory’s copy.")), h("p", {}, "Read and try it there. What you change in it is not part of the feature. Say what should change with your decision."), h("div", { cls: "row" }, button("I have read it", "secondary", function () { try { localStorage.setItem("kiln_read_copy", "yes"); } catch (e) { /* it is said again */ } box.remove(); }))]); box.hidden = true;
       kiln.get("/place/editor").then(function (r) { box.hidden = r.zed !== true; }, function () {}); return box;
     }
+    function objections(d) { return window.kilnObjections.box(kit, d.objections, { right: d.document ? function (e, who) { paper.right(e, who); } : null }); }
+    /** What the person wrote is kept first: the judge reads the document with it. */
+    function lookAgain(e) {
+      kit.run(e.currentTarget, function () { return paper.flush().then(function () { return kiln.post("/gate/act", { act: "look-again", gateId: id, key: lookKey }); }); }, function (r) { lookKey = kit.newKey(); return read().then(draw).then(function () { kit.say("The " + r.role + " reads it again. This page says when that is done."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
+    }
     var chosen = null;
     /** What the Roadmap gate sets for this feature and this factory. Only what differs is sent. */
     function settings(d) {
@@ -122,40 +127,62 @@
     }
     function move(d) {
       var why = writing(noteKey, { maxlength: "10000" }), out = h("div", {}), key = kit.newKey(), pick = null, send = button("Choose a move first", "primary", null, { type: "submit", disabled: true });
-      var target = h("select", {}, h("option", { value: "" }, "Choose a place")), place = field("Send the work to", target, "Only places that this gate allows."), needs = h("small", {}); place.hidden = true; var fresh = function () { key = kit.newKey(); out.replaceChildren(); };
-      var radios = d.moves.map(function (m) { return h("label", { cls: "choice" }, h("input", { type: "radio", name: "move", value: m.kind, on: { change: function () { pick = m; fresh(); send.disabled = false; send.textContent = m.name; place.hidden = !m.targets; target.replaceChildren.apply(target, [h("option", { value: "" }, "Choose a place")].concat((m.targets || []).map(function (t) { return h("option", { value: t.value }, t.name); }))); needs.textContent = m.note ? "Needed. It becomes the instruction for the next step." : "Not needed. It stays in the record."; } } }), m.name, h("span", {}, m.leads)); });
+      var target = h("select", {}, h("option", { value: "" }, "Choose a place")), place = field("Send the work to", target, "Only places that this gate allows."), needs = h("small", {}); place.hidden = true; var over = window.kilnObjections.reasons(kit, id, d.objections); over.el.hidden = true; over.fields.forEach(function (f) { f.addEventListener("input", function () { fresh(); }); }); var fresh = function () { key = kit.newKey(); out.replaceChildren(); };
+      var radios = d.moves.map(function (m) { return h("label", { cls: "choice" }, h("input", { type: "radio", name: "move", value: m.kind, on: { change: function () { pick = m; fresh(); send.disabled = false; send.textContent = m.name; place.hidden = !m.targets; over.el.hidden = m.kind !== "approve" || !over.any; over.fields.forEach(function (f) { f.required = m.kind === "approve"; }); target.replaceChildren.apply(target, [h("option", { value: "" }, "Choose a place")].concat((m.targets || []).map(function (t) { return h("option", { value: t.value }, t.name); }))); needs.textContent = m.note ? "Needed. It becomes the instruction for the next step." : "Not needed. It stays in the record."; } } }), m.name, h("span", {}, m.leads)); });
       why.addEventListener("input", fresh); target.addEventListener("change", fresh);
       var form = h("form", { on: { submit: function (e) {
-        e.preventDefault(); if (!pick) return; if (pick.targets && !target.value) { kit.trouble(new Error("choose where the work goes")); return target.focus(); } if (pick.note && !why.value.trim()) { kit.trouble(new Error("write a note first")); return why.focus(); } var m = pick;
-        kit.twice(send, out, m.name, function (c) { return kiln.post("/gate/decide", Object.assign({ act: "move", gateId: id, key: key, kind: m.kind, briefRef: d.briefRef, stateVersion: d.stateVersion }, why.value.trim() ? { note: why.value } : {}, m.targets ? { target: target.value } : {}, chosen && m.kind === "approve" ? { settings: chosen() } : {}, c)); },
-          function () { mine = true; kept.write(noteKey, null); return read().then(function (x) { decided(x, true); kit.say(d.gate + ": " + m.name + ". It is recorded under your name."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
-      } } }, h("fieldset", {}, h("legend", {}, "Nothing is chosen for you"), radios), place, h("label", { cls: "field" }, h("span", {}, "Your note"), why, needs), h("div", { cls: "row" }, send), out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name."));
+        e.preventDefault(); if (!pick) return; if (pick.targets && !target.value) { kit.trouble(new Error("choose where the work goes")); return target.focus(); } if (pick.note && !why.value.trim()) { kit.trouble(new Error("write a note first")); return why.focus(); } if (pick.kind === "approve" && !over.full()) { kit.trouble(new Error("say why you accept what is still open")); return over.first(); } var m = pick;
+        kit.twice(send, out, m.name, function (c) { return kiln.post("/gate/decide", Object.assign({ act: "move", gateId: id, key: key, kind: m.kind, briefRef: d.briefRef, stateVersion: d.stateVersion }, why.value.trim() ? { note: why.value } : {}, m.targets ? { target: target.value } : {}, chosen && m.kind === "approve" ? { settings: chosen() } : {}, over.any && m.kind === "approve" ? { accepts: over.read() } : {}, c)); },
+          function () { mine = true; kept.write(noteKey, null); over.done(); return read().then(function (x) { decided(x, true); kit.say(d.gate + ": " + m.name + ". It is recorded under your name."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
+      } } }, h("fieldset", {}, h("legend", {}, "Nothing is chosen for you"), radios), place, over.el, h("label", { cls: "field" }, h("span", {}, "Your note"), why, needs), h("div", { cls: "row" }, send), out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name."));
       return card("9. Your move", form);
     }
-    /** A move for each button, beside the document. What was written goes with it. */
+    /** A move for each button, beside the document. Pressing one shows what it does and asks what it needs (design g-moves). What was written goes with it. */
     function paperMoves(d) {
-      var box = h("div", {}), out = h("div", {}), key = kit.newKey(), last = null, going = false;
-      function go(b, m, words, target, hand) {
-        var why = paper.note.value.trim(), v = paper.view(); if (going || !v) return;
-        if (m.kind === "revise" && !why && !v.digest && !paper.pending()) { kit.trouble(new Error("say what should change: beside a part, or for the whole document")); return paper.note.focus(); }
-        if (m.kind === "reject" && !target) { kit.trouble(new Error("choose where the work goes")); return; }
-        if (m.note && m.kind !== "revise" && !why) { kit.trouble(new Error("write the reason under “For the whole document” first")); return paper.note.focus(); }
-        going = true; b.disabled = true; paper.flush().then(function () {
-          var digest = paper.view().digest, sign = [m.kind, why, target, digest].join("|"); if (sign !== last) { last = sign; key = kit.newKey(); } b.disabled = false; going = false;
-          kit.twice(b, out, words, function (c) { return kiln.post("/gate/decide", Object.assign({ act: "move", gateId: id, key: key, kind: m.kind, briefRef: d.briefRef, stateVersion: d.stateVersion }, why ? { note: why } : {}, digest ? { answers: digest } : {}, target ? { target: target } : {}, c)); },
-            function () { mine = true; rest = hand === true; kept.write(noteKey, null); return read().then(function (x) { decided(x, true); kit.say(d.gate + ": " + words + ". It is recorded under your name."); }); }, function (x) { if (x.body && x.body.stale) soonAgain(); return false; });
+      var box = h("div", {}), panel = h("div", { role: "group", tabindex: "-1" }), key = kit.newKey(), last = null, going = false, on = null, x = d.objections, whole = writing(noteKey, { maxlength: "10000" }), why = window.kilnObjections.reasons(kit, id, x);
+      var close = function () { var k = on; on = null; panel.replaceChildren(); var b = k && box.querySelector("[data-key=\"" + k + "\"]"); if (b) b.focus(); };
+      function written(v) {
+        var out = [], n = 0, short = function (s) { s = s.replace(/\s+/g, " ").trim(); return s.length > 140 ? s.slice(0, 139) + "…" : s; }, li = function (m, text) { out.push(h("li", {}, h("span", {}, m), h("span", { cls: "as-written" }, text))); };
+        v.files.forEach(function (f) { f.rows.forEach(function (r) { if (r.comment !== undefined) li(String(++n), (r.id || r.title || "A part") + ": " + short(r.comment)); }); }); v.drawings.forEach(function (s) { s.comments.forEach(function (c) { li(String(++n), s.title + ": " + short(c.text)); }); });
+        v.files.forEach(function (f) { f.rows.forEach(function (r) { if (r.answer !== undefined) li("?", r.question.asks + " " + short(r.answer)); }); }); return out.length ? h("ul", { cls: "gd-need" }, out) : null;
+      }
+      function show(m, hand) {
+        var v = paper.view(), k = "move:" + (hand ? "hand" : m.kind), out = h("div", {}), w = v.written, asks = m.kind === "approve" && why.any; on = k;
+        var title = m.kind === "approve" ? (asks ? (x.open.length === 1 ? "One objection is still open" : x.open.length + " objections are still open") : "Approve " + d.gate + "?") : m.kind === "revise" ? (v.digest ? "Send back" + (w.comments ? " with " + many(w.comments, "comment") : "") : "What should change?") : m.name + ": " + d.gate;
+        var words = m.kind === "approve" ? (asks ? (x.open.length === 1 ? "Approve with this reason" : "Approve with these reasons") : hand ? "Approve and hand over" : "Approve") : m.kind === "revise" ? "Send back" : m.name;
+        var target = m.targets ? h("select", { "data-key": "target" }, h("option", { value: "" }, "Choose a place"), m.targets.map(function (t) { return h("option", { value: t.value }, t.name); })) : null, needs = m.kind === "revise" ? !v.digest && !paper.pending() : m.kind !== "approve" && m.note;
+        var ok = function () { return (!needs || whole.value.trim() !== "") && (!target || target.value !== "") && (!asks || why.full()); }, look = function () { send.disabled = going || !ok(); }, send = button(words, "primary", function (e) { go(e.currentTarget, m, words, target ? target.value : null, hand, out); }, { "data-key": "do" });
+        [whole].concat(target ? [target] : [], why.fields).forEach(function (f) { f.oninput = f.onchange = look; });
+        var note_ = h("label", { cls: "field" }, h("span", {}, m.kind === "approve" ? "Your note" : needs && m.kind !== "revise" ? "Why? (needed)" : v.digest ? "Something for the whole document (not needed)" : "For the whole document"), whole);
+        panel.setAttribute("aria-label", title); panel.replaceChildren.apply(panel, [h("div", { cls: "gd-panel" }, h("h3", {}, title),
+          m.kind === "approve" ? [asks ? why.el : null, h("p", {}, "It is committed to the branch of this feature. " + m.leads + (/[.!?]$/.test(m.leads) ? "" : ".")), v.unseen && v.unseen.length ? h("p", {}, "The " + (x ? x.judge : "judge") + " has not seen " + many(v.unseen.length, "part") + " as " + (v.unseen.length === 1 ? "it stands" : "they stand") + " now. The record says so.") : null, w.comments ? h("p", {}, "Your " + many(w.comments, "comment") + " " + (w.comments === 1 ? "stays" : "stay") + " in the record. Nobody answers " + (w.comments === 1 ? "it" : "them") + ".") : null, h("details", { open: whole.value.trim() !== "" }, h("summary", {}, "Add a note"), note_)]
+            : [written(v), w.words ? h("p", {}, "Your changed words in " + many(w.words, "part") + " stay as they are.") : null, m.kind === "revise" && !v.digest ? h("p", {}, "The writer needs at least one comment, one answer or a few words.") : null, target ? h("label", { cls: "field" }, h("span", {}, "Who begins again"), target) : null, note_],
+          h("div", { cls: "row row--gap" }, send, button("Not yet", "quiet", close, { "data-key": "not-yet" })), out)]);
+        look(); var first = asks && !why.full() ? null : target || (needs ? whole : null); if (first) first.focus(); else if (asks && !why.full()) why.first(); else panel.focus(); panel.scrollIntoView({ block: "nearest" });
+      }
+      function go(b, m, words, target, hand, out) {
+        var note_ = whole.value.trim(); if (going) return; going = true; b.disabled = true; paper.flush().then(function () {
+          var digest = paper.view().digest, accepts = m.kind === "approve" && why.any ? why.read() : null, sign = JSON.stringify([m.kind, note_, target, digest, accepts]); if (sign !== last) { last = sign; key = kit.newKey(); } b.disabled = false; going = false;
+          kit.twice(b, out, words, function (c) { return kiln.post("/gate/decide", Object.assign({ act: "move", gateId: id, key: key, kind: m.kind, briefRef: d.briefRef, stateVersion: d.stateVersion }, note_ ? { note: note_ } : {}, digest ? { answers: digest } : {}, accepts ? { accepts: accepts } : {}, target ? { target: target } : {}, c)); },
+            function () { mine = true; rest = hand === true; kept.write(noteKey, null); why.done(); return read().then(function (r) { decided(r, true); kit.say(d.gate + ": " + words + ". It is recorded under your name."); }); }, function (r) { if (r.body && r.body.stale) soonAgain(); return false; });
         }, function (e) { going = false; b.disabled = false; kit.trouble(e); });
       }
       function draw() {
-        var v = paper.view(), open = v ? v.questions.open : 0, c = v ? v.written.comments : 0, wait = open ? " " + many(open, "question") + " must be answered first." : "";
-        if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; var at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
+        var v = paper.view(), open = v ? v.questions.open : 0, c = v ? v.written.comments : 0, wait = open ? " " + many(open, "question") + " must be answered first." : "", reason = why.any ? " With " + (x.open.length === 1 ? "the objection" : x.open.length + " objections") + " open, it needs your reason." : "";
+        var at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
         box.replaceChildren.apply(box, d.moves.flatMap(function (m) {
-          var words = m.kind === "approve" ? "Approve" : m.kind === "revise" ? "Send back" + (c ? " with " + many(c, "comment") : "") : m.name, off = !v || (m.kind === "approve" && open > 0), sel = m.targets ? h("select", { "aria-label": "Where the work goes back to" }, h("option", { value: "" }, "Choose a place"), m.targets.map(function (t) { return h("option", { value: t.value }, t.name); })) : null;
-          var one = h("div", { cls: "gd-move" }, sel ? h("div", { cls: "gd-to" }, sel) : null, button(words, "secondary", function (e) { go(e.currentTarget, m, words, sel ? sel.value : null); }, { disabled: off, "data-key": "move:" + m.kind }), h("p", {}, m.leads + (/[.!?]$/.test(m.leads) ? "" : ".") + (m.kind === "approve" ? wait : m.kind === "revise" ? " The writer answers each comment. Your own words stay." : "")));
-          return m.kind === "approve" && d.canHandOver ? [one, h("div", { cls: "gd-move" }, button("Approve and hand over the routine gates", "secondary", function (e) { go(e.currentTarget, m, "Approve", null, true); }, { disabled: off, "data-key": "move:hand" }), h("p", {}, "The same. KILN then asks once more which gates it may pass by itself as long as no judge objects."))] : [one];
+          var words = m.kind === "approve" ? "Approve" : m.kind === "revise" ? "Send back" + (c ? " with " + many(c, "comment") : "") : m.name, off = !v || (m.kind === "approve" && open > 0);
+          var one = h("div", { cls: "gd-move" }, button(words, "secondary", function () { show(m); }, { disabled: off, "data-key": "move:" + m.kind }), h("p", {}, m.leads + (/[.!?]$/.test(m.leads) ? "" : ".") + (m.kind === "approve" ? wait + reason : m.kind === "revise" ? " The writer answers each comment. Your own words stay." : "")));
+          return m.kind === "approve" && d.canHandOver ? [one, h("div", { cls: "gd-move" }, button("Approve and hand over the routine gates", "secondary", function () { show(m, true); }, { disabled: off, "data-key": "move:hand" }), h("p", {}, "The same. KILN then asks once more which gates it may pass by itself as long as no judge objects."))] : [one];
         })); if (at) { var b = box.querySelector("[data-key=\"" + at + "\"]"); if (b) b.focus({ preventScroll: true }); }
+        if (v && on === "move:approve" && open > 0) close();
       }
-      paper.changed = draw; draw(); return card("9. Your move", [box, out, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name. KILN recommends none of them.")]);
+      /** The person says who is right about an objection: over it with a reason, or back to the writer with it. */
+      paper.right = function (e, who) {
+        if (!paper.view()) return; if (who === "writer") { var a = d.moves.find(function (m) { return m.kind === "approve"; }); if (a && paper.view().questions.open === 0) { show(a); why.first(e.n); } else kit.trouble(new Error(many(paper.view().questions.open, "question") + " must be answered before you can approve")); return; }
+        var r = d.moves.find(function (m) { return m.kind === "revise"; }), line = "Objection O" + e.n + ", “" + e.title + "”: the " + e.by + " is right. Change it."; if (!r) return; if (whole.value.indexOf("Objection O" + e.n + ",") < 0) { whole.value = (whole.value.trim() ? whole.value.trim() + "\n" : "") + line; whole.dispatchEvent(new Event("input")); } show(r); whole.focus();
+      };
+      paper.changed = draw; draw(); return card("9. Your move", [box, panel, d.not.length ? note("Not possible at this gate: " + d.not.join(", ") + ".") : null, note("It is recorded under your name. KILN recommends none of them.")]);
     }
     /** Somebody else of this workshop is asked to decide. Whoever could decide before still can. */
     function colleague(d) {

@@ -47,7 +47,7 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "judge.asked-again": return `The ${String(d.role).replace(/-/g, " ")} was asked to look again.`;
     case "judge.not-seen": return `Approved with ${d.parts === 1 ? "one part" : `${d.parts} parts`} that no judge had read.`;
     case "objections.answered": return `The writer answered ${Number(d.changed) + Number(d.disagrees)} of ${d.asked} objection${d.asked === 1 ? "" : "s"}: ${d.changed} with a change, ${d.disagrees} with a reason against it.`;
-    case "objection.accepted": return `Approved with ${(d.objections as unknown[]).length === 1 ? "one objection" : `${(d.objections as unknown[]).length} objections`} open, with a reason.`;
+    case "objection.accepted": { const n = Array.isArray(d.objections) ? d.objections.length : 1; return `Approved with ${n === 1 ? "one objection" : `${n} objections`} open, with a reason.`; }
     case "comments.replied": return `The writer answered ${Number(d.changed) + Number(d.kept)} of ${d.asked} comment${d.asked === 1 ? "" : "s"}${Number(d.wordsChanged) > 0 ? `, and changed ${d.wordsChanged === 1 ? "one of a person's own words" : `${d.wordsChanged} of a person's own words`}` : ""}.`;
     case "document.committed": return `${up(list(d.files))} as approved ${Array.isArray(d.files) && d.files.length > 1 ? "are" : "is"} in a commit on the feature's branch.`;
     case "step.told": return "A step was told what it needs.";
