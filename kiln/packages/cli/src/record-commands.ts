@@ -12,6 +12,7 @@ const usage = (why: string): number => {
 const int = (v: string | undefined): number | undefined => (v === undefined ? undefined : Number(v));
 
 export async function recordCommand(sub: string | undefined, args: string[]): Promise<number> {
+  if (sub === "at" || sub === "why") return (await import("./past-commands.ts")).pastCommand(sub, args); // r36
   const f = flags(args);
   if ("error" in f) return usage(f.error);
   const wants = sub === "show" || sub === "status" || sub === "verify" ? ["store"] : sub === "rebuild-log" ? ["store", "run"] : sub === "archive-show" ? ["store", "archive"] : null;

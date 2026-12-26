@@ -9,27 +9,16 @@ import { FULL_FROM, type Case, type Group, type Unit } from "#server/insight/for
 import { Insights, NoSuch, type Ask } from "#server/insight/insights.ts";
 import { NOT_MEASURED, type Measure, type Tab } from "#server/insight/measures.ts";
 import type { Journey, Round, Stop } from "#server/insight/journey.ts";
-import { featureRecord, hasRecord, type FeatureRecord } from "#server/records.ts";
+import { featureRecord, type FeatureRecord } from "#server/records.ts";
+import { recordOf } from "./which-record.ts";
 import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
 import { factoriesOf } from "./factory-service.ts";
-import { factoryHome } from "./factory-home.ts";
 import { named, plain } from "./team-words.ts";
 import { flags, unknown } from "./cli-flags.ts";
 import { personHere } from "./web-operator.ts";
 
 const USAGE = `usage: kiln feature journey <feature> [--in <factory>] [--store <dir>] [--host-dir <dir>] [--config-dir <dir>]    where its time went, gate by gate
        --in is needed where the workshop has more than one factory. --store names a record in place of a factory`;
-
-export interface Of { store: string; /** The name under which its requests to models stand. */ own: string; name: string; hostDir: string; me: string }
-/** Which record is meant. A text: why KILN cannot tell. */
-export function recordOf(f: Record<string, string>): Of | string {
-  const hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR), me = personHere(hostDir, configDir), all = existsSync(hostDir) ? factoriesOf(hostDir, configDir) : [];
-  if (f.store !== undefined && f.in !== undefined) return "give --in or --store, not both";
-  if (f.store !== undefined) { const store = resolve(f.store), k = all.find((x) => resolve(x.store) === store); return hasRecord(store) ? { store, own: k?.id ?? factoryHome(store)?.factoryId ?? "default", name: k?.name ?? store, hostDir, me } : `there is no record at ${store}`; }
-  const some = f.in === undefined ? all : all.filter((x) => x.id === f.in || x.name.toLowerCase() === f.in!.toLowerCase()), list = all.map((x) => named(x.name)).join(", ") || "none";
-  if (some.length !== 1) return f.in === undefined ? (all.length === 0 ? "this workshop has no factory. --store names a record" : `say which factory with --in: ${list}`) : some.length === 0 ? `this workshop has no factory "${named(f.in)}". It has: ${list}` : `more than one factory is called "${named(f.in)}". Give its id: ${some.map((x) => x.id).join(", ")}`;
-  const k = some[0]!; return hasRecord(k.store) ? { store: k.store, own: k.id, name: k.name, hostDir, me } : `${named(k.name)} has no record yet`;
-}
 
 const clock = (at: number): string => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", ""), many = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 const roundWords = (r: Round, own: string): [string, string, string] => r.state === "waits" ? ["● waits", "", `since ${clock(r.opened)}`] : [`${r.delegated ? "◆ " : ""}${r.move ?? "sent back"}${r.target && r.target !== own ? `, back to ${named(r.target, 40)}` : ""}${r.waited === null ? " (its wait is not known: the clock was set back)" : ""}`, named(r.by ?? "", 40), r.at === null ? "" : clock(r.at)];
