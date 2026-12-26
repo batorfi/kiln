@@ -63,8 +63,8 @@ description: "Task list for KILN in Zed, part 1 (r44)"
 
 ## Phase 7: The whole
 
-- [ ] T035 Every place in every kind of brief, compared with what was cited (SC-001 to SC-003).
-- [ ] T036 After everything: repository, gates and roadmap are the same (SC-007).
+- [X] T035 Every place in every kind of brief, compared with what was cited (SC-001 to SC-003).
+- [X] T036 After everything: repository, gates and roadmap are the same (SC-007).
 - [ ] T037 Quickstart 1 to 8 in a live KILN with a local model; result in `notes.md`.
 - [ ] T038 **Needs a yes first**: try an extension for `[[links]]` in Zed (R11). It downloads a program into the person's Zed.
 - [ ] T039 Security review, suite, PRD, concepts, roadmap, notes; r36 is next.
