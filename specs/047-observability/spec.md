@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft, for review
+**Status**: Approved 2026-12-26, with three answers
 
 **Input**: Roadmap row r36 — "Observability in full". PRD requirements OBS-2, OBS-4, EVT-6 and GATE-7. Proven when there is one trace per feature, insights with counts and sample sizes, and time travel to any moment. Screens S16 (Insights) and S13 (Flows, read-only). Concepts: `docs/concepts/insights.md`, `docs/concepts/the-record.md`, `docs/concepts/web-front-door.md` §6.6 to §6.8. The row it depends on (r27) is done. The release r32 depends on this row.
 
@@ -31,6 +31,14 @@ What the record can tell decides what can be measured honestly:
 | | problems found after a merge |
 
 So some measures of the concept cannot be computed, and others only from now on.
+
+## Clarifications
+
+### Session 2026-12-26
+
+- Q: May KILN record more from now on: when each request to a model and each tool began and ended, which step made it, and how many findings a judge had? → A: Yes. Only numbers and names of tools, never content.
+- Q: May targets and the comparison between workshops wait? → A: Yes, both after the release, as their own roadmap row.
+- Q: Shall the export be built now? → A: Yes, now, off by default, and only to a program on the same machine.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -191,7 +199,7 @@ An engineer already looks at other programs with a collector on their machine. T
 - **FR-031**: A page of the past MUST name its moment, offer nothing that decides or changes, and lead back to now.
 - **FR-032**: What the record does not keep MUST be marked as from today or as not known.
 - **FR-033**: The workshop MUST be shown as of a time, with each factory at its own entry.
-- **FR-034**: For an entry, KILN MUST show the chain of entries that led to it.
+- **FR-034**: For an entry, KILN MUST show the chain of entries that led to it, and MUST say where the record names no cause and it shows the decision before it instead.
 - **FR-035**: Showing the last entry as the past MUST give the same as showing now.
 
 **Traces**
@@ -253,9 +261,3 @@ The author's own calls, open to change on review.
 5. **A judge's findings are counted, not weighed.** Judges give no severity, so *major finding* in the concept becomes *objection*.
 6. **"Confirmed" findings and problems after a merge are left out**, since the record does not say which finding led to which change.
 7. **The insights of one's own decisions** are for the person that KILN knows on this machine. That is a courtesy and no wall: whoever can read the record can read who decided.
-
-## Questions for you
-
-1. **May KILN record more from now on?** It would note when each request to a model and each tool began and ended, which step made it, and how many findings a judge had. Only numbers and names of tools, never content. Without this there is no real trace. *Suggested: yes.*
-2. **May targets and the comparison between workshops wait?** Both are in the PRD (OBS-4). Targets need more cases than a new workshop has, and the comparison needs three workshops that share their numbers. *Suggested: yes, both after the release, as their own roadmap row.*
-3. **Shall the export be built now?** It is off by default and goes only to a program on the same machine. The PRD says "an allowed collector", which could also mean another machine. *Suggested: yes, now, and only to this machine.*

@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No open clarifications remain
+- [x] No open clarifications remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Three questions are open, each with a suggested answer. They are at the end of the specification.
+- The three questions were answered on 2026-12-26. The answers are under Clarifications.
 - The record, models and tools are named because the row is about them.
 - SC-009 and SC-010 need a person.
