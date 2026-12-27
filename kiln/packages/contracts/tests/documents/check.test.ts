@@ -38,3 +38,8 @@ test("the specifications of this repository, which people approved, have no faul
   assert.ok(n > 40); assert.deepEqual(found, []);
 });
 test("a hostile text is checked in little time", () => { const t0 = performance.now(); for (const s of ["- [ ] T001 " + "a- ".repeat(100_000), "- [ ] T001 " + "`".repeat(300_000), "[A".repeat(150_000), "FR-1 to ".repeat(45_000), "[Describe ".repeat(35_000), "`".repeat(300_000), "- [ ] T001 " + "a/".repeat(150_000), "- [ ] T001 " + "a-".repeat(150_000)]) { const t = performance.now(); checkDocument({ file: "tasks.md", text: s, spec: SPEC }); assert.ok(performance.now() - t < 1000, `${s.slice(0, 20)}: ${performance.now() - t} ms`); } assert.ok(performance.now() - t0 < 3000, `${performance.now() - t0} ms`); });
+test("the lines of a diagram are not counted as words; a diagram that is never closed, and other code, are", () => {
+  const of = (picture: string) => checkDocument({ file: "design.md", text: `# Design\n\n## Parts\n\none two three\n\n${picture}\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n`, mostWords: 20 }).faults.filter((f) => f.kind === "too-long").map((f) => f.says), many = "a --> b\n".repeat(30);
+  assert.deepEqual(of(`\`\`\`mermaid\n${many}\`\`\``), []); assert.match(of(`\`\`\`mermaid\n${many}`)[0]!, /design\.md has \d+ words; write at most 20/); assert.equal(of(`\`\`\`js\n${many}\`\`\``).length, 1); assert.equal(of(`\`\`\`mermaid\n${many}\`\`\`\n\n${"word ".repeat(20)}`).length, 1, "what stands after it counts");
+  const began = Date.now(); of("```mermaid\n".repeat(30_000)); assert.ok(Date.now() - began < 1000);
+});

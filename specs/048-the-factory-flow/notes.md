@@ -353,3 +353,14 @@ In the paid walk its concept was honest: it said that three of four premises wer
 - It asks only what decides whether, for whom or how far the feature is built.
 - After a comment only what it asks for is changed, and what would be wrong because of it.
 - Not tried with a real model yet.
+
+## `architecture-designer`, version 3
+
+In the paid walk its choice was right and its alternatives were real. The design had 1883 words for a change of about 20 lines, wrote the conditions of the code in words, and said the same behaviour in up to four places.
+
+- The design begins with "In short": the choice, its reason, what it changes for others, the biggest risk.
+- At most 700 words. KILN checks it, and does not when the person asks for more. **The lines of a Mermaid diagram are not counted**, in no document.
+- Parts, responsibilities and what passes between them, and no conditions of the code. Of the failures only those by which something is lost, doubled or left half-written.
+- A diagram only when at least two parts exchange something new.
+- Risks that the concept has already are named in one line.
+- Not tried with a real model yet.

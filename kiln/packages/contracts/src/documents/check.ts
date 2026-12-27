@@ -55,6 +55,12 @@ export function numbersIn(text: string, letters: string): Set<string> {
   const out = new Set<string>(); for (const m of text.matchAll(new RegExp(`\\b${letters}-(\\d{1,5})(?:\\s{0,3}(?:to|through|–|-|\\.\\.\\.?)\\s{0,3}${letters}-(\\d{1,5}))?`, "g"))) { const a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2]); for (let n = a; n <= Math.max(a, Math.min(b, a + 200)); n++) out.add(`${letters}-${n}`); } return out;
 }
 
+/** A diagram is no text to read, so its lines do not count. One that is never closed counts. */
+function withoutDiagrams(text: string): string {
+  const out: string[] = []; let held: string[] | null = null;
+  for (const l of text.split("\n")) { if (held) { held.push(l); if (/^\s*```\s*$/.test(l)) held = null; } else if (/^\s*```mermaid\s*$/.test(l)) held = [l]; else out.push(l); }
+  return [...out, ...(held ?? [])].join("\n");
+}
 export function checkDocument(d: ToCheck): Checked {
   const faults: Fault[] = [], fine: string[] = [], fault = (kind: FaultKind, line: number | null, says: string): void => { faults.push({ kind, file: d.file, line, says }); };
   if (d.text === null) { fault("missing", null, `${d.file} was not written`); return { faults, fine }; }
@@ -63,7 +69,7 @@ export function checkDocument(d: ToCheck): Checked {
   const parts = partsOf(d.text), words = [...spoken(d.text)];
   if (!parts.some((p) => p.text.trim() !== "")) { fault("empty", null, `${d.file} is empty`); return { faults, fine }; }
 
-  if (d.mostWords !== undefined) { const n = d.text.split(/\s+/).filter(Boolean).length; if (n > d.mostWords) fault("too-long", null, `${d.file} has ${n} words; write at most ${d.mostWords}, and leave out what other documents say already`); }
+  if (d.mostWords !== undefined) { const n = withoutDiagrams(d.text).split(/\s+/).filter(Boolean).length; if (n > d.mostWords) fault("too-long", null, `${d.file} has ${n} words; write at most ${d.mostWords}, and leave out what other documents say already`); }
   const left: number[] = [], unclear: number[] = [], own = new Set(d.template ? [...spoken(d.template)].map(([, l]) => l.trim()).filter((l) => /\[[^\]]{3,}\]/.test(l)) : []);
   for (const [n, l] of words) if (UNCLEAR.test(l)) unclear.push(n); else if (PLACEHOLDER.test(l) || own.has(l.trim())) left.push(n);
   for (const n of left.slice(0, MOST_NAMED)) fault("template", n, `line ${n} still has words of the template: ${linesOf(d.text)[n - 1]!.trim().slice(0, 100)}`);
