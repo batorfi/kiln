@@ -322,3 +322,12 @@ In the paid walk DeepSeek did four tasks and two repairs, each at the first try,
 - **Code review shows the reports** (design g08c), below what the judge found: to each commit its remark, and in one line how many commits have none. A worker without a remark writes "Nothing to add.", and KILN looks for these words. `kiln gate built` prints the same.
 - Different from the design: the last line says "without a remark" and not "as the task asked", because KILN cannot know that. A report of more than 150 words is folded. Where a task took several tries, each different remark stands there once.
 - The later gates show only the reports of repairs that were made since Code review.
+
+## `design-critic`, version 5, and `architecture-critic`, version 6
+
+The design critic has not run with a real model yet: the feature of the paid walk had no screen. Its rules were held against what KILN gives it, and against what the architecture critic did there: it approved, and raised two findings of 102 and 118 words that began with "Not blocking".
+
+- Both: a finding is only what has to change in the design. Better ideas and questions go into the note. Findings and note have at most 80 words, and KILN tells them so. What the person decided is not raised again.
+- The design critic knows that it cannot read the pages that the project has. A new pattern is compared with the design system, and what `experience.md` says of existing pages is unproven, not false.
+- It checks the screens against the approved architecture, and the mockups against `experience.md`, because UI review compares the built page with both.
+- Its note begins with how many screens and states it checked, and which are missing.
