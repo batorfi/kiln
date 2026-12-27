@@ -38,7 +38,7 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "3-spec": [step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify")],
   "4-plan": [{ ...step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), mostWords: 600 }, { ...step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks"), mostTaskWords: 120, asksBefore: "plan.md" }],
   "5-checkpoint": [],
-  "6-review": [{ ...step("judge", "code-reviewer", "reviews the code"), oldTests: true }],
+  "6-review": [{ ...step("judge", "code-reviewer", "reviews the code"), oldTests: true, mostNote: 80 }],
   "6a-ui-review": [step("judge", "ui-reviewer", "compares the screens with their design")],
   "7-verification": [{ ...step("judge", "verifier", "checks each requirement"), oldTests: true, mostNote: 80 }],
   "8-docs": [{ ...step("author", "techwriter", "brings the documents up to date", ["documentation.md"]), project: true, mostWords: 300 }], // r63 T048: the keeper is no step here. It gets every decided gate by itself, and writes into the knowledge base; as a step it wrote its pages into the project, and any other file too

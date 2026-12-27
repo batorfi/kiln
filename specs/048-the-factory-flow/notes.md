@@ -286,3 +286,15 @@ On the final code: the whole suite has no failure beyond the 13 that were known 
 - A criterion that no command can show is **for a person**. The verifier has to say why no command can; without that, or for a requirement, KILN counts it as not proven. The person can say at the gate that it is met, or that it is not and what is missing (in the terminal `--looked "SC-004: met"`). It holds nothing up. What they say stands in the record of their move, and the documentation, the pull request and the Merge page tell it, or that nobody has looked. After a repair the page shows what they said in the round before.
 - Code review, UI review and Verification show the note of the judge openly under the evidence, and `kiln gate built` prints it. Before, it was folded away.
 - Not tried with a real model yet.
+- The test that kills KILN in the middle of a reply of the local model failed three times and passed twice with these changes, and passed twice without them. Where the reason was kept, one reply of `gemma4:12b` took longer than the 3 minutes that KILN gives it. The going on after the kill worked each time.
+
+## `code-reviewer`, version 7
+
+In the paid walk it found one real gap. Two of its three objections asked for no change of the code: one was about an approved document, which the worker may not change, and one was a question by its own words. The person had to answer both.
+
+- **A finding is only what has to change in the code or a test.** Questions, doubts and remarks about approved documents go into the note, which the page shows openly now. They do not stand against an approval.
+- A finding has at most 80 words, in a fixed order, and so has the note. KILN tells it the limit of the note, and does not ask again because of a longer one.
+- What the person decided is not raised again.
+- It reads the code that uses the changed code and the code that this uses, and looks at the old lines of changed tests.
+- **A judge may read the files that a changed file itself uses.** Before, it could read only the files that use a changed one, and in the paid walk it could not have opened `src/bank.mjs`. What stands behind those files is not on the list. Restricted pages and what `.kilnignore` names stay out, and only their number is said. Where a language names a folder and not a file, such as Go, that folder is not on the list, in either direction.
+- Not tried with a real model yet.

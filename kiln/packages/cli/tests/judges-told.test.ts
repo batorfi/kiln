@@ -25,7 +25,7 @@ test("the reviewer and the verifier see the old lines of a test that the feature
   if (t.role === "worker") { put(t.at, { "tests/two.test.mjs": OLD.replace('"two"', '"less"'), "tests/new.test.mjs": OLD }); unlinkSync(join(t.at, "tests/three.test.mjs")); } return undefined;
 }, async (b) => {
   for (const role of ["code-reviewer", "verifier"]) { const [text] = briefs(b, role), part = text!.slice(text!.indexOf("# Tests that were there before this feature")); assert.match(part, /tests\/two\.test\.mjs was changed\.[\s\S]*\n-test\("two"[^\n]*\n\+test\("less"/, role); assert.match(part, /tests\/three\.test\.mjs was removed\./); assert.doesNotMatch(part.split("# The requirements")[0]!, /new\.test\.mjs|pay\.test\.mjs/); }
-  assert.match(briefs(b, "verifier")[0]!, /Its note has at most 80 words/); assert.doesNotMatch(briefs(b, "code-reviewer")[0]!, /at most 80 words/); for (const role of ["worker", "architecture-critic"]) assert.doesNotMatch(briefs(b, role)[0]!, /Tests that were there before/);
+  for (const role of ["code-reviewer", "verifier"]) assert.match(briefs(b, role)[0]!, /Its note has at most 80 words/); assert.doesNotMatch(briefs(b, "architecture-critic")[0]!, /at most 80 words/); for (const role of ["worker", "architecture-critic"]) assert.doesNotMatch(briefs(b, role)[0]!, /Tests that were there before/);
 }));
 test("what is longer than a judge can read beside its work is cut at the end of a line, and said", { skip, timeout: 90_000 }, () => at("6-review", () => undefined, async (b) => {
   assert.match(briefs(b, "code-reviewer")[0]!, /No file of tests was changed or removed/); const long = (n: string): string => Array.from({ length: 900 }, (_, i) => `// ${n} ${i} 😀 some words\n`).join("");
