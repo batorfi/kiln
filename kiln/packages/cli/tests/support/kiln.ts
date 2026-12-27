@@ -1,7 +1,7 @@
 // Test support: run the REAL command line (`node packages/cli/src/main.ts …`) as separate processes — what a completer is. `TMPDIR` can be pointed at a scratch directory, which moves the owner's
 // private socket directory (`<tmp>/kiln-<uid>`) so the safe-directory rule can be attacked without touching the real one.
 import { spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
@@ -47,7 +47,7 @@ export interface KilnOwner {
 }
 /** `kiln owner --store <dir>` as a child. */
 export function startKilnOwner(store: string, env: Record<string, string | undefined> = {}, timeoutMs = 20_000, configDir?: string, extraArgs: string[] = []): KilnOwner {
-  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...(extraArgs.includes("--host-dir") ? [] : ["--host-dir", `${store}.host`]), ...extraArgs]; // never the workshop of the person who runs the tests
+  const args = [MAIN, "owner", "--store", store, ...(configDir ? ["--config-dir", configDir] : []), ...(extraArgs.includes("--host-dir") ? [] : ["--host-dir", `${store}.host`]), ...(extraArgs.includes("--vault-path") || basename(dirname(dirname(store))) === "factories" ? [] : ["--vault-path", `${store}.wiki`]), ...extraArgs]; // never the workshop of the person who runs the tests, nor the knowledge base beside this code. A factory that setup made has its own
   const proc = spawn(process.execPath, args, { env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...NO_ZED, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
