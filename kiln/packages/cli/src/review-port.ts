@@ -1,4 +1,4 @@
-// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
+// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, the files that those use themselves (a person's decision of 2026-12-27), and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
 // out: a judge on a model elsewhere was refused every file, and no judge was told what there is. Worked out once, when the step is made, and never widened while it runs.
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -75,15 +75,17 @@ async function materialOf(feature: string, workspace: string, from: string | nul
   const folders = await specFolders(repo, feature, files, changed), spec: string[] = [];
   for (const f of files) if (folders.some((d) => f.startsWith(d)) && (await mayName(f)) && (await lstat(join(repo, f)).catch(() => null))?.isFile()) spec.push(f);
 
-  const touched = new Set([...changed, ...deleted].filter((f) => readerFor(f) !== undefined)), using: string[] = [];
+  const touched = new Set([...changed, ...deleted].filter((f) => readerFor(f) !== undefined)), using: string[] = [], used: string[] = [];
   if (touched.size > 0) {
     // A file that was deleted is still what others import, so it stays in the list of names.
     const known = [...new Set([...files, ...touched])].filter((f) => !ODD.test(f)), regular = new Map<string, boolean>();
     for (const f of known) regular.set(f, touched.has(f) || (await lstat(join(repo, f)).catch(() => null))?.isFile() === true);
     const { imports } = await readStructure(disk, known.filter((f) => regular.get(f)).map((relPath) => ({ relPath, isDir: false })));
     for (const f of new Set(imports.filter((i) => i.files.some((x) => touched.has(x))).map((i) => i.file))) if (!touched.has(f) && !spec.includes(f) && (await mayName(f))) using.push(f);
+    // only what a changed file names itself, not what stands behind that: this list is also what a model elsewhere may be given
+    for (const f of new Set(imports.filter((i) => touched.has(i.file)).flatMap((i) => i.files))) if (!touched.has(f) && !spec.includes(f) && !using.includes(f) && regular.get(f) && (await mayName(f))) used.push(f);
   }
-  const parts: [string, string[]][] = [["Specification and design", spec], ["Changed by this feature", changed.filter((f) => !spec.includes(f))], ["Files that use a changed file", using.sort()]];
+  const parts: [string, string[]][] = [["Specification and design", spec], ["Changed by this feature", changed.filter((f) => !spec.includes(f))], ["Files that use a changed file", using.sort()], ["Files that a changed file uses", used.sort()]];
   const own = parts.some(([, x]) => x.length > 0); // rules alone are nothing to judge
   const projectRules: string[] = [];
   for (const f of files) if (RULES.test(f) && !changed.includes(f) && (await lstat(join(repo, f)).catch(() => null))?.isFile() && (await mayName(f))) projectRules.push(f);

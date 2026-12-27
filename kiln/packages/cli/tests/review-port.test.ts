@@ -36,6 +36,12 @@ test("a judge may read the specification, the changed files and the files that u
 
 const RULES = { ".specify/memory/constitution.md": "# C\n", ".specify/memory/experience-charter.md": "# E\n", ".specify/memory/design-system/tokens/color.json": "{}\n", ".specify/memory/design-system/design-system.md": "# D\n" };
 
+test("a judge may read what a changed file uses itself, but not what stands behind that, nor what a person left out", () => withRepo({ ...BASE, "src/bank.ts": 'import { wire } from "./wire.ts";\nexport const bank = wire;\n', "src/wire.ts": "export const wire = 1;\n", "private/key.ts": "export const key = 1;\n", ".kilnignore": "private/\n" }, async (dir) => {
+  gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing"); const from = await reviewPort.start(dir);
+  put(dir, { "src/price.ts": 'import { bank } from "./bank.ts";\nimport { key } from "../private/key.ts";\nimport { till } from "./till.ts";\nexport const price = bank + key;\n' }); commitAll(dir);
+  const m = await reviewPort.materialFor("billing", dir, from); assert.match(m.text, /Files that use a changed file:\n- src\/till\.ts\n\nFiles that a changed file uses:\n- src\/bank\.ts\n\n/); assert.ok(m.files.includes("src/bank.ts")); assert.doesNotMatch(m.text, /wire|key/); assert.match(m.text, /1 file\(s\) are kept from you/);
+}));
+
 test("a judge may read the rules of the project, but not pictures or other files beside them, nor one that is left out", () => withRepo({ ...BASE, ...RULES, ".specify/memory/experience-charter/samples/s1.svg": "<svg/>\n", ".specify/memory/notes.md": "x", ".kilnignore": ".specify/memory/design-system/tokens/\n" }, async (dir) => {
   gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing");
   const from = await reviewPort.start(dir);
