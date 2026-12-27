@@ -14,7 +14,7 @@ import { openRoadmap, roadmapGate, withRows } from "../../durable/tests/walk/sup
 
 const ME = "human@anna", CONFIG = fileURLToPath(new URL("../../../fixtures/kiln.config-valid-hybrid-factory/", import.meta.url));
 const LOOK: Partial<FeatureStart> = { who: [{ role: "worker", name: "Worker", model: "gemini-4-neon", where: "remote" }, { role: "verifier", name: "Verifier", model: "gemma4:12b", where: "local" }], leaves: ["designs", "specifications"], main: { name: "main", commit: "c0ffee" } };
-const ROWS = [{ id: "refund", short: "Refund an order", deps: ["retry"] }, { id: "retry", short: "Retry a <b>payment</b>", serves: ["PAY-3"], readinessNote: "1 order in 40 is lost" }];
+const ROWS = [{ id: "refund", short: "Refund an order", deps: ["retry"] }, { id: "retry", short: "Retry a <b>payment</b>", serves: ["PAY-3"], readinessNote: "1 order in 40 is lost", why: "Money <i>is</i> lost" }];
 interface X { f: Factory; g: GateService; dir: string; k(): string }
 async function shop(run: (x: X) => Promise<void>, o: Parameters<typeof openPlayed>[1] = {}, rows: typeof ROWS = ROWS): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k63g-")), configDir = join(dir, "kiln.config"), hostDir = join(dir, "host"); mkdirSync(hostDir); cpSync(CONFIG, configDir, { recursive: true });
@@ -26,7 +26,7 @@ const decide = (x: X, v: any, more: object): Promise<any> => x.g.decide({ act: "
 test("the page asks about the next feature that is ready, says all that the approval begins, and approving begins exactly that one with its limit", () => shop(async (x) => {
   const v: any = await x.g.gate(await roadmapGate(x.f)), said = JSON.stringify(v.parts);
   assert.equal(v.question, "Shall KILN build “Retry a <b>payment</b>” next?"); assert.deepEqual(v.settings.begins, { id: "retry", name: "Retry a <b>payment</b>", limitUsd: 5 }); assert.equal(v.parts[0].blocks[0].gates.length, 12); assert.deepEqual(v.parts.map((p: any) => p.n), [1, 2, 3, 4, 5, 6, 7, 8]);
-  for (const w of ["1 order in 40", "PAY-3", "Everything it needs is there", "Refund an order", "needs Retry", "gemini-4-neon", "elsewhere", "this machine", "designs, specifications", "Your own files are not touched"]) assert.ok(said.includes(w), w); assert.doesNotMatch(said, /no words for it yet|undefined|human@/);
+  for (const w of ["1 order in 40", "Why the planner proposed it: Money", "PAY-3", "Everything it needs is there", "Refund an order", "needs Retry", "gemini-4-neon", "elsewhere", "this machine", "designs, specifications", "Your own files are not touched"]) assert.ok(said.includes(w), w); assert.doesNotMatch(said, /no words for it yet|undefined|human@/);
   assert.match(v.moves.find((m: any) => m.kind === "approve").leads, /The branch is made and the first step starts/); assert.deepEqual(v.not, []); assert.deepEqual(v.moves.map((m: any) => m.kind), ["approve", "revise", "reject"]);
   for (const [settings, say] of [[{}, /cannot begin: say which feature/], [{ row: "refund" }, /needs retry first/], [{ row: "retry", limitUsd: -1 }, /amount in dollars/], [{ row: 7 }, /which feature/]] as const) await assert.rejects(decide(x, v, { kind: "approve", settings }), (e: any) => say.test(e.message), JSON.stringify(settings));
   assert.equal((await decide(x, v, { kind: "approve", settings: { row: "retry", limitUsd: 2.5, fixRounds: 1 } })).status, "committed");

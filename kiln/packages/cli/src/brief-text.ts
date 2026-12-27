@@ -124,6 +124,7 @@ export function describeBegins(b: Begins): string {
   const p = (s: string): string => inPlain(s).text.replace(/\s+/g, " "), far = b.who.some((w) => w.where !== "local" && w.where !== null);
   return [
     b.next ? `Approving begins: ${p(b.next.name)} (${p(b.next.id)})` : "No feature can begin now.",
+    ...(b.next?.why ? [`  Why: ${p(b.next.why)}`] : []),
     ...(b.next?.note ? [`  ${p(b.next.note)}`] : []),
     ...(b.missing.length > 0 ? ["Missing before it can begin:", ...b.missing.map((m) => `  - ${p(m)}`)] : ["Nothing is missing."]),
     ...(b.then.length > 0 ? ["After it:", ...b.then.map((r) => `  - ${p(r.name)} (${p(r.id)})${r.why ? `: ${r.why}` : r.waitsFor.length > 0 ? `: needs ${r.waitsFor.map(p).join(", ")} first` : ""}`)] : []),

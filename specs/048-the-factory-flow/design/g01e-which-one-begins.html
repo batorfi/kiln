@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Which feature begins?</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="browser.css"><link rel="stylesheet" href="flow.css"><link rel="stylesheet" href="../../../kiln/packages/web/public/screen-kit.css"></head>
+<body><div class="app"><main class="content" data-nav="Needs you" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-now.html">billing</a></p><h1>Shall KILN build “Refund an order” next?</h1><p class="page-header__subtext">Roadmap · the first gate · waits since 9:05 · only a person decides here</p></div><div class="row"><span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span>Waits for you</span></div></div>
+<div class="brief"><div class="stack"><section class="card" aria-label="2. The decision"><p class="section-label">2. The decision</p><p><strong>Which feature next, in what order, and how does this factory run?</strong></p>
+<fieldset><legend>Which one begins</legend>
+<label class="choice"><input type="radio" name="f"> <strong>1. Retry a failed card payment</strong><span>the first one that is ready · needs nothing · serves PAY-3</span></label>
+<label class="choice"><input type="radio" name="f" checked> <strong>2. Refund an order</strong><span>needs nothing</span></label>
+<label class="choice"><input type="radio" name="f"> <strong>4. Monthly statement</strong><span>needs nothing · pinned</span></label></fieldset>
+<p class="side-note">You chose number 2 before number 1. The order of the roadmap stays as it is, and number 1 is offered first again next time.</p>
+<details class="more" open><summary>Not ready (1)</summary><p><strong>3. Refund a part of an order</strong> <span class="meta">needs “Refund an order” first</span></p></details>
+<p>Approving begins <strong>Refund an order</strong>. It decides nothing about how it is built, and merges nothing.</p><ul class="need"><li><span aria-hidden="true">✓</span><span>Everything it needs is there: models, Spec Kit, a main branch, and a way to shut in its commands.</span></li></ul></section>
+<section class="card" aria-label="3. The work"><p class="section-label">3. The work</p><h2 class="doc-title">Refund an order</h2><p>Why the planner proposed it: support does 40 refunds a week by hand.</p><p>Before it can begin: who may refund more than $100?</p><dl class="facts"><dt>Needs first</dt><dd>nothing</dd><dt>Serves</dt><dd>PAY-5</dd></dl><p><a href="g01d-move-and-drop.html">Change the order, add or drop features</a> <span class="meta">on the Roadmap page</span></p></section></div>
+<div class="stack"><section class="card" aria-label="How it runs, if you approve"><p class="section-label">How it runs, if you approve</p><div class="field"><label for="m">The most this feature may cost, in dollars</label><input id="m" type="text" value="5.00"><small>Before a request could go over it, KILN stops and asks you.</small></div></section>
+<section class="card" aria-label="9. Your move"><p class="section-label">9. Your move</p><div class="move"><button class="button button--secondary" type="button">Approve and begin “Refund an order”</button><p>The branch is made and the first step starts.</p></div><div class="move"><button class="button button--secondary" type="button">Revise</button><p>The planner drafts again, with your note.</p></div><div class="move"><button class="button button--secondary" type="button">Reject</button><p>Nothing begins. The roadmap stays.</p></div></section></div></div>
+</main></div><script src="frame.js"></script></body></html>

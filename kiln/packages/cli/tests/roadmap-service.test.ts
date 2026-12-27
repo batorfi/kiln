@@ -67,6 +67,15 @@ test("what the first word said is what is done: another planner, budget or wish 
   assert.equal(x.asked.length, 0); writeFileSync(join(x.configDir, "roadmap-brief.md"), "goals: 7\n"); await assert.rejects(x.act("plan"), refused(422, /cannot be read/)); const page = await x.page(); assert.match(page.brief.trouble, /cannot be read/); await assert.rejects(x.act("inputs", { seen: page.brief.seen, goals: ["x"] }), refused(422, /does not write over it/)); assert.equal(readFileSync(join(x.configDir, "roadmap-brief.md"), "utf8"), "goals: 7\n");
 }));
 
+test("a proposed feature says where it would stand and what it needs, in the page and beside the roadmap", () => room(async (x) => {
+  const a = await x.row("Card payments"); await x.row("Reminders"); const add = (title: string, more: object) => ({ op: "add", title, reason: "r", serves: [], ...more }); x.answer = rows([add("Receipts", { needs: [a], after: a, whyHere: "It is about a payment." }), add("Choose how", { needs: ["Receipts"] })]);
+  await x.sure("plan"); let p = await x.settled(); let [one, two] = p.proposals; assert.deepEqual([one.waits, one.past], [null, null]); assert.deepEqual(one.stands, { n: 2, last: false, after: "Card payments", behind: null, needs: ["Card payments"], whyHere: "It is about a payment.", from: 1, before: [{ name: "Card payments", now: 1, pinned: false }], then: [{ name: "Reminders", now: 2, pinned: false }], more: 0 });
+  assert.deepEqual([two.name, two.waits, two.stands.last], ["Choose how", "Receipts", true]); await assert.rejects(x.act("accept", { id: two.id }), refused(409, /needs “Receipts”, which is only proposed\. Accept that one first/));
+  await x.act("accept", { id: one.id }); p = await x.page(); assert.deepEqual(p.planned.map((r: any) => r.name), ["Card payments", "Receipts", "Reminders"]); assert.equal(p.proposals[0].waits, null);
+  x.answer = rows([add("Coupons", { after: "first" }), add("Vouchers", { needs: ["Coupons"], after: "Coupons" })]); await x.sure("alternative", { text: "Coupons first" }); p = await x.settled(); const unit = p.alternatives[0].unit, c = await x.s.compare({ other: String(unit) }) as any; assert.deepEqual(c.changes.added, [{ name: "Coupons", needs: [] }, { name: "Vouchers", needs: ["Coupons"] }]);
+  const all = await x.act("accept-all", { unit }); assert.deepEqual([all.count, all.left], [2, []]); assert.deepEqual((await x.page()).planned.map((r: any) => r.name), ["Coupons", "Vouchers", "Card payments", "Receipts", "Reminders"]);
+}));
+
 test("two versions are compared in words: added, moved, reworded and the rest; and an older version without wording says so", () => room(async (x) => {
   const a = await x.row("Card payments"), b = await x.row("Reminders"), p = await x.page(); await x.act("change", { id: a, seen: p.planned[0].seen, name: "Pay by card, without storing the number", needs: [b], pinned: true }); await x.row("Refunds", { needs: [a] });
   const c = await x.s.compare({ from: "2", to: "4" }) as any; assert.deepEqual([c.versions.length, c.from, c.to, c.versions[0].by], [4, 2, 4, "changed by you"]);

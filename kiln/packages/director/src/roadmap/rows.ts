@@ -44,7 +44,7 @@ export async function editRoadmapRow(commands: CommandApi, storeDir: string, row
   return runRetrying(commands, key, "roadmap.row.edit", { rowId, patch }, (tx: Tx) => rowEffect(tx, all, rowId, patch, { by, key, at: Date.now(), charterText, author: "person" }));
 }
 /** The change itself, inside a command. `all`: every row in its order, also this one as it was: a row that is changed keeps its place (r61). `author`: whose words these are — a planner's that a person accepted stay the planner's (r60). */
-export async function rowEffect(tx: Tx, all: readonly RoadmapRowDocData[], rowId: string, patch: EditRoadmapRowInput, { by, key, at, charterText, author, candidate }: { by: string; key: string; at: number; charterText: string | null; author: "person" | "planner"; candidate?: string }): Promise<EditRoadmapRowResult> {
+export async function rowEffect(tx: Tx, all: readonly RoadmapRowDocData[], rowId: string, patch: EditRoadmapRowInput, { by, key, at, charterText, author, candidate, place }: { by: string; key: string; at: number; charterText: string | null; author: "person" | "planner"; candidate?: string; /** Of a new row: how many stand before it. Otherwise it is the last one. */ place?: number }): Promise<EditRoadmapRowResult> {
   const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", rowId, { id: rowId, short: "", deps: [], origin: author, pinned: false, lastChangedBy: author });
   if (!row.origin) row.origin = author; // set once, at creation (data-model.md §1) — never overwritten on a later edit of the SAME row
   if (!row.teamSourceId && patch.teamSourceId !== undefined) row.teamSourceId = patch.teamSourceId; // r38: set once, at creation, same discipline as origin above
@@ -67,7 +67,7 @@ export async function rowEffect(tx: Tx, all: readonly RoadmapRowDocData[], rowId
 
   await appendEvent(tx, { type: "roadmap.row-edited", subject: "factory", at, actor: by, cause: key, data: { rowId, by, pinned: !!row.pinned, contentRef: `roadmap-row:${rowId}`, contentDigest } });
 
-  const allRows = all.some((r) => r.id === rowId) ? all.map((r) => (r.id === rowId ? row : r)) : [...all, row];
+  const allRows = all.some((r) => r.id === rowId) ? all.map((r) => (r.id === rowId ? row : r)) : [...all.slice(0, place ?? all.length), row, ...all.slice(place ?? all.length)];
   const version = await produceVersionEffect(tx, allRows, { kind: "direct-edit", by }, by, at, charterText);
   return { rowId, versionId: version.versionId, result: version.result };
 }

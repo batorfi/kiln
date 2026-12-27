@@ -416,3 +416,16 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - At most three suggestions from one look; KILN takes the first three that pass its checks.
 - Answers to the owner's question begin with "In short", and have at most eight findings.
 - Not tried with a real model yet.
+
+## `planner`, version 3
+
+- The file names the tasks that the planner really gets. A split was named and is never asked for; a question was missing.
+- A feature of the first draft has a reason (`why` on its row). It stands at the Roadmap gate, in the terminal and on the page *Why* of the feature. A model may leave it out.
+- "readinessNote" is explained: what must be decided or known before work can begin. It is handed to the first step of the feature.
+- When changes are asked for, the planner sees the order and what needs what.
+- A roadmap reply that cannot be used is asked for once more, with what was wrong. The page says before that this costs again. The terminal does not say it.
+- "Find the TODOs yourself, with your own tools" is gone: the planner has none.
+- A feature that the planner adds says what it needs, where it should stand and why there (design `g01c`). Accepting puts it there. One that needs another proposal waits for that one; one that needs something that is gone or was declined can only be declined. It never stands before what it needs.
+- Proposals now stand in the order in which the planner gave them. Before, those of one answer were sorted by a number that means nothing.
+- Open: a person cannot move or drop a feature, neither on the page nor in the terminal. The Roadmap gate says that they can.
+- Not tried with a real model yet.

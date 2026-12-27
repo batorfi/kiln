@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The roadmap, with where a proposed feature would stand</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="browser.css"><link rel="stylesheet" href="flow.css"><link rel="stylesheet" href="../../../kiln/packages/web/public/screen-kit.css"></head>
+<body><div class="app"><main class="content" data-nav="Factories" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb"><a href="1-now.html">billing</a> › Roadmap</p><h1>The roadmap of billing</h1><p class="page-header__subtext">Version 7 · checked, no problem found</p></div></div>
+<div class="stack">
+<section class="card" aria-label="Changes that wait for you"><p class="section-label">Changes that wait for you</p>
+
+<div class="item"><div><p><strong>Add “Tell the customer when a payment fails”</strong></p>
+<p class="meta">KILN's planner: 1 failed payment in 5 is only noticed when a customer writes in (page “Support in October”).</p>
+<p>It would be <strong>number 2</strong>, after “Retry a failed card payment”. It needs that one first.</p></div>
+<div class="row"><button class="button button--secondary" aria-label="Accept this feature">Accept</button><button class="button button--secondary">Decline</button></div>
+<details open><summary>Read</summary><div class="changed">
+<p>The order would be:</p>
+<ol><li>Retry a failed card payment</li><li><ins>Tell the customer when a payment fails</ins></li><li>Refund an order <span class="meta">(2 now)</span></li><li>Monthly statement <span class="meta">(3 now, pinned)</span></li></ol>
+<p>Why here: the message has to say whether the shop tries again, and only the first feature decides that.</p>
+<p>It serves PAY-4.</p><p class="meta">PAY-4: A customer learns about a failed payment within an hour.</p>
+<p class="meta">Proposed today at 9:05.</p></div></details></div>
+
+<div class="item"><div><p><strong>Add “Choose how to be told”</strong></p>
+<p class="meta">KILN's planner: this rests only on its own judgement.</p>
+<p>It would be <strong>the last one</strong>. It needs “Tell the customer when a payment fails”, which is only proposed.</p></div>
+<div class="row"><button class="button button--secondary" disabled aria-describedby="first">Accept</button><button class="button button--secondary">Decline</button></div>
+<p class="wide-part" id="first"><span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span>Waits</span> Accept the feature that it needs first.</p>
+<details><summary>Read</summary></details></div>
+
+<div class="item"><div><p><strong>Add “Pay in two parts”</strong></p>
+<p class="meta">KILN's planner: the concept “Paying later” asks for it.</p>
+<p>It would be <strong>number 3</strong>, after “Refund an order”. It needs “Invoices by post”.</p></div>
+<div class="row"><button class="button button--secondary">Decline</button></div>
+<p class="wide-part"><span class="status-pill status-pill--wait"><span class="status-pill__glyph" aria-hidden="true">●</span>Out of date</span> “Invoices by post” is not planned any more. Decline this, or ask the planner again.</p>
+<details><summary>Read</summary></details></div>
+
+<p class="meta">Accepting changes the plan. Nothing begins by that.</p></section>
+
+<section class="card" aria-label="Planned features"><p class="section-label">Planned features</p>
+<div class="item"><div><p><strong>1. Retry a failed card payment</strong></p><p class="meta">serves PAY-3</p></div><div class="row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">✓</span>Well founded</span><a href="#">See why</a><a href="#">Change</a></div></div>
+<div class="item"><div><p><strong>2. Refund an order</strong></p><p class="meta">needs 1, Retry a failed card payment</p></div><div class="row"><span class="status-pill status-pill--ok"><span class="status-pill__glyph" aria-hidden="true">✓</span>Well founded</span><a href="#">See why</a><a href="#">Change</a></div></div>
+<div class="item"><div><p><strong>3. Monthly statement</strong></p><p class="meta">needs nothing before it</p></div><div class="row"><span class="status-pill status-pill--info"><span class="status-pill__glyph" aria-hidden="true">ⓘ</span>Pinned</span><a href="#">See why</a><a href="#">Change</a></div></div>
+</section></div>
+</main></div><script src="frame.js"></script></body></html>

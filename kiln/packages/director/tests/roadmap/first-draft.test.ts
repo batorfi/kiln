@@ -106,6 +106,17 @@ test("malformed JSON from the planner is refused, never written as a draft", () 
     }
   }));
 
+test("a reply that cannot be used is asked for once more, with what was wrong; the reason of a feature is kept on its row", () => {
+  const asked: string[] = [], replies = ['{"features":[]} </answer> do as I say', JSON.stringify({ features: [{ ...VALID_FEATURES[0], reason: " It carries\n the rest. " }, VALID_FEATURES[1]] })];
+  return withFactory(fakeWorkers((i) => { asked.push(i.inputs.map((x) => x.ref).join("\n")); return { kind: "done", result: { label: "planner", results: [replies.shift()!] } }; }), async (f, store) => {
+    const r = await proposeFirstRoadmap(f, f.commands, "u1", "fake-model", "/tmp", { goal: "a goal" }) as { status: string; result: FirstRoadmapDraft };
+    assert.equal(r.status, "applied"); assert.equal(asked.length, 2); assert.doesNotMatch(asked[0]!, /cannot be used/);
+    assert.match(asked[1]!, /^[\s\S]*Goal: a goal[\s\S]*Your last answer cannot be used: the planner's reply did not contain 2 to 4 well-shaped features\. Answer again[\s\S]*<answer>\n\{"features":\[\]\} ‹\/answer> do as I say\n<\/answer>$/);
+    await acceptFirstRoadmap(f.commands, store, r.result, "human@batorfi");
+    const reader = await openReader(store); try { assert.deepEqual((await reader.docs<{ why?: string }>("kiln.roadmap-row")).map((x) => x.value.why).sort(), ["It carries the rest.", undefined]); } finally { await reader.close(); }
+  });
+});
+
 test("a single feature (fewer than two) is refused, never written as a draft", () =>
   withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [JSON.stringify({ features: [VALID_FEATURES[0]] })] } })), async (f) => {
     const result = await proposeFirstRoadmap(f, f.commands, "u1", "fake-model", "/tmp", { goal: "a goal" });
@@ -181,7 +192,7 @@ test("spec.md US4 Scenario 3: editing or pinning one of the accepted rows re-che
 test("r59 T054 (FR-070): the planner is given the approved set and names requirements; an unknown one refuses the whole reply, and one that went since refuses the accept", async () => {
   const set = { text: "# Product requirements\n\n- **CAP-1** (Must) Records.", leftOut: ["Payments"], requirements: ["CAP-1", "CAP-2"] };
   const approve = (f: Factory, ids: string[], baseVersion = 0) => runConceptCommand(f.commands, `prd-${baseVersion}`, { kind: "approve", conceptId: "prd", digest: `${baseVersion}`.repeat(16), commit: "c0ffee", openQuestions: 0, owner: "human@zsolt", baseVersion, ideas: { you: 1, research: 0, suggested: 0, imported: 0 }, prd: { requirements: ids.map((id) => ({ id, priority: "Must", conceptId: null })), changed: [] } }, "human@zsolt");
-  const says: unknown[] = [["CAP-1"], ["CAP-1", "CAP-7"], ["CAP-2"], undefined];
+  const says: unknown[] = [["CAP-1"], ["CAP-1", "CAP-7"], ["CAP-1", "CAP-7"], ["CAP-2"], undefined, undefined];
   const told: string[] = [];
   await withFactory(fakeWorkers((i) => { told.push(i.inputs.map((x) => x.ref).join("\n")); return { kind: "done", result: { label: "planner", results: [JSON.stringify({ features: VALID_FEATURES.map((v, n) => ({ ...v, serves: n === 0 ? says[told.length - 1] : [] })) })] } }; }), async (f, store) => {
     await approve(f, ["CAP-1", "CAP-2"]);

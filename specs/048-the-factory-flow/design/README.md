@@ -10,6 +10,9 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `1b-now-states` | the ten states, with and without motion | 6 |
 | `2-factories` | all factories, each with its small track | 6 |
 | `g01-roadmap` | what approving begins, and the most it may cost | 1 |
+| `g01c-planned-order` | where a proposed feature would stand and what it needs; approved on 2026-12-27 | - |
+| `g01d-move-and-drop` | moving, dropping and putting back a planned feature; not approved yet | - |
+| `g01e-which-one-begins` | choosing which ready feature begins; not approved yet | - |
 | `g02-concept` | premises, proven or not, and one question | 2 |
 | `g03-architecture` | the structure, alternatives, critic and designer side by side | 3 |
 | `g04-experience` | the drawn screens, with a comment on a place | 2, 3 |

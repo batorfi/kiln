@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { showRecord } from "#durable/record/tools.ts";
 import { startWebServer } from "#server/http.ts";
 import { PLAIN } from "../../durable/tests/walk/support.ts";
-import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
+import { AUDIT, CHROME, pictured, type Page } from "./support/chrome.ts";
 import { onPage, quietEvents } from "./support/door.ts";
 import { json, kiln, MAIN } from "./support/kiln.ts";
 import { drafts, ME, room, type Room } from "./support/roadmap-room.ts";
@@ -82,6 +82,20 @@ test("an answer that comes late does not draw over the page that is open by now"
     await onPage(`http://127.0.0.1:${web.port}`, SECRET, "f/shop/roadmap", async (p) => {
       const over = shown("Ask the director"), press = async (label: string, then: string): Promise<void> => { await p.until(the(label)); await p.run(`${the(label)}.click();`); await p.until(then); }; await p.until(over); await press("Add a feature", "document.querySelector('main form input')"); await p.run("document.querySelector('main form input').focus();"); await p.type("Card payments"); await press("Add it", `${over} && ${shown("1. Card payments")}`); await p.run(`const get = window.kiln.get; window.late = 0; window.kiln.get = (path, q) => (q && q.feature ? new Promise((r) => setTimeout(r, 700)).then(() => get(path, q)).finally(() => { window.late++; }) : get(path, q));`);
       const id = (await x.page()).planned[0].id; await p.run(`location.hash = ${JSON.stringify(`#/why/${encodeURIComponent(id)}`)}; setTimeout(() => { location.hash = "#/"; }, 100);`); await p.until("window.late === 1"); await new Promise((r) => setTimeout(r, 300)); assert.ok(await p.run(`return location.hash === "#/" && ${over};`));
+    });
+  } finally { await web.stop(); }
+}));
+test("a proposed feature says where it would stand and what it needs, one that waits for another cannot be accepted, and accepted it stands there", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => room(async (x) => {
+  const a = await x.row("Card payments"); await x.row("Reminders"); const add = (title: string, more: object): object => ({ op: "add", title, reason: "Customers ask for it.", serves: [], ...more }), gone = await x.row("Invoices");
+  x.answer = JSON.stringify({ rows: [add(`Receipts ${BAD}`, { needs: [a], after: a, whyHere: `It is about a payment. ${BAD}` }), add("Choose how", { needs: [`Receipts ${BAD}`] }), add("Paying in parts", { needs: [gone], after: a }), add("By post", { needs: ["Paying in parts"] })] });
+  await x.sure("plan"); const p0 = await x.settled(); await x.act("decline", { id: p0.proposals[2].id }); const web = await startWebServer({ secret: SECRET, routes: [...x.s.routes(), quietEvents] });
+  try {
+    await onPage(`http://127.0.0.1:${web.port}`, SECRET, "f/shop/roadmap", async (p) => {
+      await p.until(shown("Changes that wait for you")); const found: string[] = [], has = async (t: string): Promise<void> => assert.ok(await p.run(`return ${shown(t)};`), t);
+      await p.run("document.querySelector('main .item details').open = true;"); for (const [w, dark] of [[1280, false], [1280, true], [390, false]] as const) { await p.look(w, dark); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `${w} ${dark}: ${f}`)); await pictured(p, `roadmap-place-${w}${dark ? "-dark" : ""}`, w); } await p.look(1280, false);
+      for (const t of ["It would be number 2, after “Card payments”. It needs “Card payments” first", "The order would be:", "Reminders (2 now)", "Why here: It is about a payment.", "It would be the last one.", "Out of date", "“Paying in parts”, which was declined"]) await has(t);
+      assert.ok(await p.run(`return [...document.querySelectorAll("main button")].find((b) => b.getAttribute("aria-label") === "Accept: Choose how").disabled;`)); await p.run(`${the(`Accept: Receipts ${BAD}`)}.click();`); await p.until(shown(`2. Receipts ${BAD}`)); await p.until(the("Accept: Choose how"));
+      assert.equal(await p.run("return document.querySelectorAll('main img, main script').length;"), 0); assert.deepEqual(found, []); assert.deepEqual(p.dialogs, []); assert.deepEqual((await x.page()).planned.map((f: any) => f.name), ["Card payments", `Receipts ${BAD}`, "Reminders", "Invoices"]);
     });
   } finally { await web.stop(); }
 }));

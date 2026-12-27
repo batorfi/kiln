@@ -169,7 +169,7 @@ export interface FeatureStart {
   who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
 }
 /** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
-export interface Begins { next: { id: string; name: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
+export interface Begins { next: { id: string; name: string; why?: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
 export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
 export interface FeatureMaterial {
   documents: { path: string; digest: string }[];
@@ -476,6 +476,8 @@ export interface WorkersApi {
 /** r35: what an act on a candidate made of it. `digest`: of the candidate as it is now, for the next act. */
 export interface CandidateResult { id: string; state: CandidateState; digest: string }
 
+/** Another feature that a proposal names: a row, or one that is itself only proposed. Its name is kept, because a row can go. */
+export interface ProposalRef { row?: string; proposal?: string; name: string }
 /** `kiln.row-proposal` (r60, data-model.md §1): a change to one row that waits for a person. */
 export interface RowProposalDocData {
   id?: string;
@@ -487,6 +489,12 @@ export interface RowProposalDocData {
   reason?: string;
   /** The row's own content when this was proposed. */
   base?: string;
+  /** Its place among those that were proposed together. */
+  n?: number;
+  /** Of a new row (r63): what it cannot work without, and where it should stand. Without a place it becomes the last one. */
+  needs?: ProposalRef[];
+  after?: ProposalRef | "first";
+  whyHere?: string;
   from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string } | { kind: "candidate"; by: string };
   /** r35 (FR-052): the candidate that the new row comes from. */
   candidate?: string;
@@ -549,6 +557,8 @@ export interface RoadmapRowDocData {
    * Absent for every row not created by `acceptFirstRoadmap` (the overwhelming majority, same precedent as
    * `teamSourceId` above); never overwritten by a later ordinary edit of the SAME row. */
   readinessNote?: string;
+  /** Why the planner proposed it, in its own words. */
+  why?: string;
   answeredInputs?: string[];
   /** r31 (BROWN-3, data-model.md §1): gitignore-style glob patterns naming the paths this factory may change,
    * decided at gate0 like `short`/`deps` already are. Absent means no territory has been set — the factory's

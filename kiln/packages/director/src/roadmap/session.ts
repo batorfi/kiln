@@ -40,9 +40,18 @@ async function settledOutput(f: Factory, unitId: number): Promise<PlannerOutput 
 /** What a conversation with a real model ends in: words. */
 interface Spoken { label: string; results: string[] }
 const isSpoken = (o: PlannerOutput | PlannerQuestion | Spoken): o is Spoken => Array.isArray((o as Spoken).results) && !("kind" in o);
-/** r60 T018 (FR-006): its words as proposals that wait for a person, or as a question. */
-async function fromWords(f: Factory, storeDir: string, unitId: number, o: Spoken, set?: ApprovedSet, candidates?: PlannerCandidates): Promise<{ kind: "proposals"; proposals: RowProposal[] } | { kind: "asked"; text: string } | Refusal> {
-  const read = readReshape(o.results.at(-1) ?? "", await allRoadmapRows(storeDir), await featuresNow(storeDir), set?.requirements ?? [], candidates?.ids);
+/** What is added to the same request when a reply cannot be used. The reply is the model's own text, and material like any other. */
+export const askedAgain = (wrong: string, reply: string): string => `Your last answer cannot be used: ${(reply === "" ? wrong : wrong.split(`: ${reply.slice(0, 200)}`)[0]!).replace(/\. Nothing was taken from [^;]*; ask again$/, "")}. Answer again, in exactly the form that is asked for above. It was:\n<answer>\n${reply.slice(0, 4000).replace(/<(?=\/?answer)/gi, "‹")}\n</answer>`;
+/** r60 T018 (FR-006): its words as proposals that wait for a person, or as a question. A reply that cannot be used is asked for once more, with what was wrong. */
+async function fromWords(f: Factory, storeDir: string, unitId: number, o: Spoken, again: { key: string; model: string; workspace: string; asks: string }, set?: ApprovedSet, candidates?: PlannerCandidates): Promise<{ kind: "proposals"; proposals: RowProposal[] } | { kind: "asked"; text: string } | Refusal> {
+  const readNow = async (reply: string) => readReshape(reply, await allRoadmapRows(storeDir), await featuresNow(storeDir), set?.requirements ?? [], candidates?.ids, (await rowProposals(storeDir)).filter((p) => p.state === "open")), first = o.results.at(-1) ?? "";
+  let read = await readNow(first);
+  if ("wrong" in read) {
+    const created = await scheduleRoadmapProposalUnit(f, `${again.key}-again`, again.model, again.workspace, `${again.asks}\n\n${askedAgain(read.wrong, first)}`);
+    if (created.status === "refused") return created;
+    unitId = (created as { id: number }).id;
+    const second = await settledOutput(f, unitId); if (isSpoken(second)) read = await readNow(second.results.at(-1) ?? "");
+  }
   if ("wrong" in read) return { refused: "invalid-move", detail: read.wrong };
   if ("question" in read) return { kind: "asked", text: read.question };
   const out = await proposeRows(f.commands, storeDir, `unit-${unitId}`, read.rows, { kind: "planner", unit: unitId });
@@ -84,12 +93,12 @@ export type ShapeResult = { kind: "question"; sessionId: string } | { kind: "dra
  * `citesBriefEntries` against the CURRENT brief first — a dangling citation is refused, never silently
  * committed) or check+commit a real draft (r18's `draftFromUnitOutput`, unmodified). */
 export async function runRoadmapShapeUnit(f: Factory, storeDir: string, configDir: string, key: string, model: string, workspace: string, tier: string, sessionId: string, approved?: ApprovedSet, candidates?: PlannerCandidates): Promise<ShapeResult | Refusal> {
-  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, await asked(storeDir, approved, undefined, candidates, configDir)); // r59 (FR-070): the approved concept set, where there is one
+  const asks = await asked(storeDir, approved, undefined, candidates, configDir), created = await scheduleRoadmapProposalUnit(f, key, model, workspace, asks); // r59 (FR-070): the approved concept set, where there is one
   if (created.status === "refused") return created;
   const unitId = (created as { id: number }).id;
   const output = await settledOutput(f, unitId);
   if (isSpoken(output)) {
-    const r = await fromWords(f, storeDir, unitId, output, approved, candidates);
+    const r = await fromWords(f, storeDir, unitId, output, { key, model, workspace, asks }, approved, candidates);
     if (!("kind" in r) || r.kind === "proposals") return r;
     await commitPlannerAsked(f.commands, sessionId, r.text, []);
     return { kind: "question", sessionId };
@@ -106,7 +115,7 @@ export async function runRoadmapShapeUnit(f: Factory, storeDir: string, configDi
   return { kind: "draft", draft };
 }
 
-const PLAIN_ANSWER = "Answer it in plain words, in a few sentences, from what is below and from the files here. Say so when it cannot be known.";
+const PLAIN_ANSWER = "Answer it in plain words, in a few sentences, from what is below. Say so when it cannot be known.";
 /** r61: a question comes with the plan it is about. Before, the model was told the question alone. */
 async function questionFor(storeDir: string, question: string, configDir?: string): Promise<string> {
   const rows = await rowsInOrder(storeDir), features = await featuresNow(storeDir), name = new Map(rows.map((r) => [r.id, r.short]));
@@ -115,7 +124,7 @@ async function questionFor(storeDir: string, question: string, configDir?: strin
 /** What a step of the planner was asked in a person's own words, read back from its input. Null: it was asked for changes in general. */
 export function wordsOf(input: string): { kind: "question" | "alternative"; text: string } | null {
   if (input.startsWith("Question: ")) return { kind: "question", text: input.slice(10).split(`\n\n${PLAIN_ANSWER}`)[0]! };
-  const a = /(?:^|\n\n)A person asks for this alternative: ([\s\S]*?)\n\nPropose up to 8 changes to the rows\./.exec(input); return a ? { kind: "alternative", text: a[1]! } : null;
+  const a = /(?:^|\n\n)A person asks for this alternative: ([\s\S]*?)\n\nPropose up to 8 changes to the rows[.,]/.exec(input); return a ? { kind: "alternative", text: a[1]! } : null;
 }
 
 /** contracts/shaping-session.md "The engineer asks back": a supported template answers instantly, with no
@@ -140,12 +149,12 @@ export async function ask(f: Factory, storeDir: string, sessionId: string, quest
 export async function requestAlternative(f: Factory, storeDir: string, sessionId: string, request: string, requestedBy: string, model: string, workspace: string, tier: string, charterText: string | null = null, approved?: ApprovedSet, candidates?: PlannerCandidates, configDir?: string): Promise<{ draft: Draft; versionId: string; result: "pass" | "fail" } | { kind: "proposals"; proposals: RowProposal[] } | Refusal> {
   await commitAlternativeRequested(f.commands, sessionId, request, requestedBy, 1);
   const key = `roadmap-alternative:${sessionId}:${Date.now()}`;
-  const created = await scheduleRoadmapProposalUnit(f, key, model, workspace, await asked(storeDir, approved, request, candidates, configDir));
+  const asks = await asked(storeDir, approved, request, candidates, configDir), created = await scheduleRoadmapProposalUnit(f, key, model, workspace, asks);
   if (created.status === "refused") return created;
   const unitId = (created as { id: number }).id;
   const output = await settledOutput(f, unitId);
   if (isSpoken(output)) {
-    const r = await fromWords(f, storeDir, unitId, output, approved, candidates);
+    const r = await fromWords(f, storeDir, unitId, output, { key, model, workspace, asks }, approved, candidates);
     return "kind" in r && r.kind === "asked" ? { refused: "invalid-move", detail: `the planner asked a question instead of proposing something: ${r.text}` } : r as Exclude<typeof r, { kind: "asked" }>;
   }
   if (isQuestion(output)) return { refused: "invalid-move", detail: "an alternative request's planner step asked a question instead of producing a draft" };

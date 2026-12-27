@@ -21,7 +21,7 @@ export async function beginsNow(s: Services): Promise<Begins | null> {
   if (!s.work) return null;
   const [all, start] = await Promise.all([rowStates(s), s.work.start()]), name = (r: RowState): string => r.row.short || r.id, next = all.find(isReady), called = (id: string): string => { const r = all.find((x) => x.id === id); return r ? name(r) : id; };
   return {
-    next: next ? { id: next.id, name: name(next), ...(next.row.readinessNote ? { note: next.row.readinessNote } : {}), serves: next.row.serves ?? [], needs: (next.row.deps ?? []).map(called) } : null,
+    next: next ? { id: next.id, name: name(next), ...(next.row.why ? { why: next.row.why } : {}), ...(next.row.readinessNote ? { note: next.row.readinessNote } : {}), serves: next.row.serves ?? [], needs: (next.row.deps ?? []).map(called) } : null,
     then: all.filter((r) => r !== next && r.out !== "begun").map((r) => ({ id: r.id, name: name(r), waitsFor: r.waitsFor.map(called), ...(r.out === "name" ? { why: "its short name cannot be the name of a branch" } : {}) })),
     limitUsd: LIMIT_USD, missing: start.missing, who: start.who ?? [], leaves: start.leaves ?? [], main: start.main?.name ?? null,
   };
