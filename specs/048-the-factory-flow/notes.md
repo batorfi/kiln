@@ -374,3 +374,14 @@ It has not run with a real model yet: the feature of the paid walk had no screen
 - One table of states for each screen, with only those that can happen. Each state that matters names its mockup.
 - The limits of the mockups that KILN checks stand in the file.
 - Questions stand in the document, where a person can answer them.
+
+## `spec-writer`, version 3
+
+In the paid walk each of its 17 requirements could be tested, and all were proven. The specification had 2139 words for a change of about 20 lines. "At most three attempts" stood in the stories, the requirements, the success criteria and the assumptions, and four of seven success criteria repeated requirements.
+
+- `spec.md` has "In short" before the first section of Spec Kit's template, and "Open questions" behind the last. All other sections and their order are as the template has them.
+- At most 1000 words. KILN checks it, and does not when the person asks for more.
+- Each promise stands once, as a requirement. Success criteria say how people notice that it was worth it.
+- The file told it to put questions into its report, where nobody could answer them. They stand in the document now.
+- KILN names the rules of the project to it too. No names from the code, unless programmers use the feature.
+- Not tried with a real model yet. Open: whether 1000 words are enough for a large feature.

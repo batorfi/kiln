@@ -37,7 +37,7 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "1-concept": [{ ...step("before", "feature-researcher", "gathers what is known", ["known.md"]), mostWords: 400 }, { ...step("author", "concept-writer", "writes the concept", ["concept.md"]), mostWords: 600 }],
   "2-architecture": [{ ...step("author", "architecture-designer", "designs the structure", ["design.md"]), mostWords: 700, rules: true }, { ...step("judge", "architecture-critic", "looks for weak points in the structure"), mostNote: 80 }],
   "2a-experience": [{ ...step("author", "ux-designer", "draws the screens", ["experience.md"]), drawings: "mockups", mostWords: 800, rules: true }, { ...step("judge", "design-critic", "looks for weak points in the screens"), mostNote: 80 }],
-  "3-spec": [step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify")],
+  "3-spec": [{ ...step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify"), mostWords: 1000, rules: true }],
   "4-plan": [{ ...step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), mostWords: 600 }, { ...step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks"), mostTaskWords: 120, asksBefore: "plan.md" }],
   "5-checkpoint": [],
   "6-review": [{ ...step("judge", "code-reviewer", "reviews the code"), oldTests: true, mostNote: 80 }],
