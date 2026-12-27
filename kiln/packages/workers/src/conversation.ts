@@ -374,7 +374,7 @@ function readEarlier(v: unknown): NonNullable<UnitResult["earlier"]> {
 function readRequirements(v: unknown): NonNullable<UnitResult["requirements"]> {
   const out: NonNullable<UnitResult["requirements"]> = [], text = (x: unknown, most: number): string | undefined => (typeof x === "string" && x.trim() !== "" ? x.trim().slice(0, most) : undefined);
   for (const e of (Array.isArray(v) ? v : []).slice(0, 500) as ({ id?: unknown; state?: unknown; shows?: unknown; command?: unknown; places?: unknown } | null)[]) {
-    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven") || out.some((x) => x.id === id)) continue;
+    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-").replace(/^for-a-person$/, "for-person"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven" && state !== "for-person") || out.some((x) => x.id === id)) continue;
     const shows = text(e!.shows, 1500), command = text(e!.command, 2000)?.replace(/^`(.*)`$/, "$1"), places = readPlaces(e!.places); out.push({ id, state, ...(shows ? { shows } : {}), ...(command ? { command } : {}), ...(places.length > 0 ? { places } : {}) });
   }
   return out;

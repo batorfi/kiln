@@ -4,8 +4,13 @@ import type { BuildDocData, BuildItem } from "#durable/tasks/build-task.ts";
 import type { CommandRun, FeatureWorkDocData } from "#durable/types.ts";
 import type { BuildTask } from "#contracts/documents/tasks.ts";
 import type { CommandsView } from "#durable/walk/commands.ts";
+import type { MoveDocData } from "#durable/gate/documents.ts";
 import type { ProofDocData } from "#durable/walk/proof.ts";
 import { requirementsOf, sameId, type RequirementState, type RequirementStateDocData } from "#durable/walk/requirements.ts";
+import type { WalkDoc } from "#durable/walk/doc.ts";
+import type { GateKey } from "#contracts/moves.ts";
+import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
+import { stepsAt } from "#contracts/flow/work.ts";
 import type { StopView } from "#durable/walk/stop.ts";
 import type { WalkState } from "#durable/walk/state.ts";
 import { git } from "#scan/git.ts";
@@ -21,7 +26,8 @@ export interface CodeCommit { commit: string; title: string; task: string | null
 export interface CodeView {
   from: string; head: string; files: CodeFile[]; commits: CodeCommit[]; requirements: { id: string; asks: string; files: string[]; tests: string[] }[]; /** How many changed files are not listed. */ more: number; /** Files that no requirement stands behind. */ others: string[];
   /** Null: KILN has no output at this commit. */ runs: RunView[] | null; loose: string[];
-  /** At Verification. */ states: RequirementState[] | null;
+  /** What the judge of this gate wrote with its verdict: what it could not check, and what it only asks. Null: it said nothing here. */ says: { by: string; text: string } | null;
+  /** At Verification. `before`: what a person said to it in an earlier round. */ states: (RequirementState & { before?: { met: boolean; text: string; round: number } })[] | null;
   /** What came since the last round of this gate. */ since: { from: string; round: number; files: CodeFile[]; commits: string[] } | null;
 }
 /** Colours of a terminal are taken away and tabs become spaces; every other sign that does not print is shown as its code. */
@@ -89,7 +95,9 @@ export async function codeView(read: Reads, feature: string, gateId: string, w: 
   // the repairs that were made after the gate had opened the last time before this
   const last = Number(round) > 1 ? record?.gates.findLast((g) => g.gateKey === key && g.gateId !== gateId && g.opened !== null) : undefined, fresh = last ? items.filter((x) => x.kind === "repair" && x.commit && (x.at ?? 0) >= last.opened!) : [];
   let since: CodeView["since"] = null; if (last && fresh.length > 0 && !(await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^2`]).catch(() => "")).trim()) { const base = (await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^`]).catch(() => "")).trim(); if (base) since = { from: base, round: last.round, files: seen(await counted(place, base, head)), commits: [...new Set(fresh.map((x) => short(x.commit!)))] }; }
-  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], states: key === "7-verification" ? states?.list?.map((s) => ({ ...s, asks: plain(s.asks), shows: plain(s.shows) })) ?? null : null, since };
+  const said = w.lastVerdict?.gate === key ? w.lastVerdict.note?.trim() : undefined, verdicts = key === "7-verification" ? states?.list ?? null : null, before = new Map<string, { met: boolean; text: string; round: number }>();
+  if (verdicts?.some((x) => x.state === "for-person")) for (let r = 1; r < Number(round); r++) for (const l of (await read<MoveDocData>("kiln.move", `gate:${feature}:${key}:${r}`))?.record?.move.looked ?? []) before.set(l.id, { met: l.met, text: plain(l.text ?? ""), round: r });
+  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], says: said ? { by: (stepsAt((await read<WalkDoc>("kiln.walk", feature))?.pinnedFlow ?? flowOf(CURRENT_FLOW), key as GateKey) ?? []).find((x) => x.place === "judge")?.role.replace(/-/g, " ") ?? "judge", text: plain(said) } : null, states: verdicts?.map((s) => { const b = s.state === "for-person" ? before.get(s.id) : undefined; return { ...s, asks: plain(s.asks), shows: plain(s.shows), ...(b ? { before: b } : {}) }; }) ?? null, since };
 }
 export interface DiffLine { kind: "same" | "gone" | "new" | "skip"; was: number | null; now: number | null; text: string }
 const MOST_LINES = 1500, MOST_SIGNS = 2000;

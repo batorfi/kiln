@@ -16,6 +16,7 @@ g07-implementation 1900
 g08-code-review 1980
 g09-ui-review 2250
 g10-verification 2200
+g10b-verification-criteria 2330
 g11-documentation 1850
 g12-merge 2180
 g12b-pull-request 1220

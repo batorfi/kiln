@@ -275,3 +275,14 @@ On the final code: the whole suite has no failure beyond the 13 that were known 
 - Questions stand in `plan.md` alone. The step that writes the tasks is told so.
 - The box of a task gets its tick in the commit of its code. A test that waits gets it with the task that makes it pass. An attempt that is set aside takes its ticks with it.
 - Open: with shorter tasks the worker has to think more. Whether a small model then needs more repairs, only a walk with paid models shows.
+
+### `verifier`, version 8
+
+- In the paid walk it judged well, so its rules for "proven" stay as they are.
+- **A judge of the code sees what became of older tests.** KILN gives the code reviewer and the verifier each file of tests that was there before the feature and that the feature changed or removed, with its old and new lines, or says that there is none. It knows such files by their names. Of one file it gives at most 12,000 letters, of all 40,000, and says where something is missing.
+- **What a person has settled is not raised again.** The judges of the code get the person's notes from every earlier round of these gates, since the last approval up to Implementation. Before, only the next step got the note, and an objection with a reason was the only decision that lasted. The note of the last move is told to a judge in words for a judge: it said "deal with each point" to somebody who changes nothing.
+- The note has at most 80 words. The verifier is told so. KILN does not send a longer one back: judging again would cost more than a long note does.
+- **Each success criterion has a state too** (design g10b), in a list of its own below the requirements. One that failed or is not proven needs a reason to be approved, like a requirement.
+- A criterion that no command can show is **for a person**. The verifier has to say why no command can; without that, or for a requirement, KILN counts it as not proven. The person can say at the gate that it is met, or that it is not and what is missing (in the terminal `--looked "SC-004: met"`). It holds nothing up. What they say stands in the record of their move, and the documentation, the pull request and the Merge page tell it, or that nobody has looked. After a repair the page shows what they said in the round before.
+- Code review, UI review and Verification show the note of the judge openly under the evidence, and `kiln gate built` prints it. Before, it was folded away.
+- Not tried with a real model yet.

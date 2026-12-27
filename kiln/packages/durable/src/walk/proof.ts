@@ -9,6 +9,7 @@ import type { CommandRun, FeatureCopy } from "../types.ts";
 import { ranEvent } from "./commands.ts";
 import type { WalkState } from "./state.ts";
 import type { FeatureWorkDocData } from "./walk.ts";
+import { leftToPerson } from "./criteria.ts";
 import type { RequirementStateDocData } from "./requirements.ts";
 
 /** `kiln.proof`, by feature and commit. */
@@ -39,7 +40,8 @@ export async function checkedNow(s: Services, feature: string, copy: FeatureCopy
   const p = await s.store.snapshot<ProofDocData>("kiln.proof", proofKey(feature, d.commit!)), all = d.list ?? [], n = (x: string): number => all.filter((y) => y.state === x).length, own = (f: string): boolean => !f.startsWith(`${copy.documents}/`);
   const whole = (await s.work!.since!(copy, copy.base)).files.filter(own), later = (await s.work!.since!(copy, d.commit!, true)).files.filter(own), some = (l: string[]): string => `${l.slice(0, 60).join(", ")}${l.length > 60 ? ` and ${l.length - 60} more` : ""}`;
   const runs = p?.state === "done" ? proofTold(p).runs.map((r) => `${r.says}${r.output.trim() ? ` It ended with:\n${r.output.trim().slice(-1500)}` : ""}`) : [];
-  const text = [`At the commit ${d.commit!.slice(0, 12)}, which Verification judged, KILN itself ran, without network and keys:`, ...(runs.length > 0 ? runs : ["Nothing: no command that checks this project is allowed."]), "", `The verifier about each requirement: ${n("proven")} proven, ${n("failed")} failed, ${n("not-proven")} not proven.`, ...all.map((x) => `- ${x.id} ${x.state === "not-proven" ? "not proven" : x.state}: ${x.shows.replace(/\s+/g, " ").slice(0, 400)}`), "", `Files that the feature changed, besides its own documents: ${whole.length > 0 ? some(whole) : "none"}.`, later.length > 0 ? `Changed after that commit, and so not judged: ${some(later)}.` : "None of them was changed after that commit."].join("\n");
+  const left = new Map((await leftToPerson(s, feature)).map((x) => [x.id, x.look])), one = (t: string): string => t.replace(/\s+/g, " ").slice(0, 400), says = (x: { id: string; state: string; shows: string }): string => { const l = left.get(x.id); return x.state !== "for-person" ? `${x.state === "not-proven" ? "not proven" : x.state}: ${one(x.shows)}` : l ? `${l.met ? "met" : "not met"}, as a person says who looked${l.text ? `: ${one(l.text)}` : "."}` : `only a person can judge it, and nobody has looked: ${one(x.shows)}`; };
+  const text = [`At the commit ${d.commit!.slice(0, 12)}, which Verification judged, KILN itself ran, without network and keys:`, ...(runs.length > 0 ? runs : ["Nothing: no command that checks this project is allowed."]), "", `The verifier about each requirement and success criterion: ${n("proven")} proven, ${n("failed")} failed, ${n("not-proven")} not proven${left.size > 0 ? `, ${left.size} left to a person` : ""}.`, ...all.map((x) => `- ${x.id} ${says(x)}`), "", `Files that the feature changed, besides its own documents: ${whole.length > 0 ? some(whole) : "none"}.`, later.length > 0 ? `Changed after that commit, and so not judged: ${some(later)}.` : "None of them was changed after that commit."].join("\n");
   return { text, digest: sha256Hex(text) };
 }
 

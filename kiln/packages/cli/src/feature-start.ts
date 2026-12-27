@@ -12,7 +12,8 @@ import { means, prove, runContained, type Proof } from "#bench/spike/contained.t
 import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import type { Factory } from "#durable/factory.ts";
-import type { FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi } from "#durable/types.ts";
+import type { FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi, OldTest } from "#durable/types.ts";
+import { isTest } from "./code-view.ts";
 import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
 import * as copiesPort from "#server/copies-port.ts";
@@ -120,6 +121,19 @@ export async function papersOf(place: string): Promise<{ path: string; was?: str
   }
   return out;
 }
+/** After the paid walk: a judge has to see what became of the tests that were there before, and it can only read them as they are now. Whole lines only, and never more than a judge can read beside its other work. */
+const MOST_OLD_TEST = 12_000, MOST_OLD_TESTS = 40_000;
+export async function oldTestsOf(copy: Pick<FeatureCopy, "place" | "base" | "documents">): Promise<OldTest[]> {
+  const from = (await copiesPort.mainIn(copy)) ?? copy.base, diff = (...a: string[]): Promise<string> => copiesPort.gitIn(copy.place, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--ignore-submodules=all", ...a]);
+  const named = (await diff("--name-status", "--diff-filter=MDT", "-z", from, "HEAD")).split("\0").filter(Boolean), out: OldTest[] = []; let room = MOST_OLD_TESTS;
+  for (let i = 0; i + 1 < named.length; i += 2) {
+    const path = named[i + 1]!; if (!isTest(path) || /\.(?:md|markdown)$/i.test(path) || path.startsWith(`${copy.documents}/`)) continue; const gone = named[i] === "D" ? { gone: true as const } : {};
+    const all = await diff("--unified=3", from, "HEAD", "--", `:(literal)${path}`), at = all.search(/^@@ /m); if (at < 0) { out.push({ path, ...gone, lines: null }); continue; }
+    const most = Math.min(MOST_OLD_TEST, room), whole = all.slice(at).trimEnd(), lines = whole.length <= most ? whole : whole.slice(0, Math.max(0, whole.lastIndexOf("\n", most))); room -= lines.length;
+    out.push({ path, ...gone, lines: lines === "" ? null : lines, ...(lines.length < whole.length ? { cut: true as const } : {}) });
+  }
+  return out;
+}
 /** The end of what a command said, as a page and a worker read it. */
 const MOST_SAID = 40_000;
 /** More than a person can read at a gate, and than the check lets through. */
@@ -161,6 +175,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     commitTask: async (copy, c) => { const { files, ticks, ...rest } = c, list = `${copy.documents}/tasks.md`; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files), async () => { const [f] = await work.read(copy, [list]), now = f && Buffer.byteLength(f.text) < MOST_READ ? ticked(f.text, ticks ?? []) : undefined; if (now === undefined || now === f!.text) return []; await work.write!(copy, [{ path: list, text: now }]); return (await copiesPort.changedIn(copy.place)).some((x) => x.path === list) ? [list] : []; }); return { ...r, files: r.files.filter((p) => p !== list), putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
     since: async (copy, was, exactly) => { const from = was === null || exactly ? was : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
+    oldTests: (copy) => oldTestsOf(copy),
     loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
     keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),

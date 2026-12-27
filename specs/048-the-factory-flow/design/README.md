@@ -23,6 +23,7 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `g08b-code-review-round-2` | the repairs, and the answer to each finding | 5 |
 | `g09-ui-review` | approved beside built, and checks that did not run | 5 |
 | `g10-verification` | each requirement: proven, failed, not proven | 5 |
+| `g10b-verification-criteria` | the same for each success criterion, and what only a person can judge (approved on 2026-12-27) | 5 |
 | `g11-documentation` | the changed documents | 7 |
 | `g12-merge` | the text, all decisions, all that was accepted; approving pushes and opens the pull request | 7 |
 | `g12b-pull-request` | the open pull request, its checks and reviews, and merging as the second step | 7 |

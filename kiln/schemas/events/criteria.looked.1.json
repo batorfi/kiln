@@ -1,0 +1,32 @@
+{
+ "$id": "kiln:event:criteria.looked/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "met": {
+   "type": "integer"
+  },
+  "notMet": {
+   "type": "integer"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "met",
+  "notMet"
+ ],
+ "title": "criteria.looked (version 1)",
+ "type": "object"
+}

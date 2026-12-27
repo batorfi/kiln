@@ -107,6 +107,8 @@ export interface FeatureWorkApi {
   taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
   /** Where the branch stands, and which files the feature changed since a commit (null: none are asked for). Once the main branch was brought in, they are counted from there, so that its files are not the feature's; with `exactly` always from that commit. */
   since?(copy: FeatureCopy, from: string | null, exactly?: true): Promise<{ head: string; files: string[] }>;
+  /** Files of tests that the project had before the feature, and that the feature changed or removed, with their old and new lines. KILN knows them by their names. Of a long one, or of many, only the beginning is given, and that is said. */
+  oldTests?(copy: FeatureCopy): Promise<OldTest[]>;
   /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
   loose?(copy: FeatureCopy): Promise<string[]>;
   putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;
@@ -119,6 +121,8 @@ export interface FeatureWorkApi {
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
 }
+/** `lines`: as in a diff. Null: it is no text, or there was no room for it. */
+export interface OldTest { path: string; gone?: true; lines: string | null; cut?: true }
 /** Where something stands that must not leave this machine. Never what it is. */
 export interface PrivatePlace { id: string; kind: "key" | "path"; where: "text" | "message" | "file"; commit?: string; subject?: string; file?: string; line: number }
 export type MergeWay = "merge" | "squash" | "rebase";
@@ -190,9 +194,13 @@ export interface Move {
   answers?: string;
   /** r63 (FR-021): only on `approve`: why it is approved over each objection that is still open. */
   accepts?: { n: number; reason: string }[];
+  /** At Verification: what the person says to success criteria that no command can show. */
+  looked?: Look[];
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }
+/** `text` is needed where it is not met. */
+export interface Look { id: string; met: boolean; text?: string }
 export interface MoveRecord {
   gateId: GateId;
   key: Key;
@@ -336,7 +344,7 @@ export interface UnitResult {
   /** r63 (R14): what the judge says to its earlier objections, by their numbers. */
   earlier?: { n: number; state: "settled" | "stays"; why?: string }[];
   /** r63 T035: what the verifier says about each requirement. `command`: whose output shows it. */
-  requirements?: { id: string; state: "proven" | "failed" | "not-proven"; shows?: string; command?: string; places?: FindingPlace[] }[];
+  requirements?: { id: string; state: "proven" | "failed" | "not-proven" | "for-person"; shows?: string; command?: string; places?: FindingPlace[] }[];
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────

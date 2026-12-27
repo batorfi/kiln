@@ -128,6 +128,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "commands.ran": { feature: "photo-notes", kind: "check", command: "npm test", commit: "0f1e2d3c", ms: 41000, exit: 0 },
   "judge.asked-again": { feature: "photo-notes", gate: "2-architecture", round: 1, role: "architecture-critic" },
   "judge.not-seen": { feature: "photo-notes", gate: "2-architecture", round: 1, parts: 2 },
+  "criteria.looked": { feature: "photo-notes", gate: "7-verification", round: 1, met: 1, notMet: 0 },
   "objection.accepted": { feature: "photo-notes", gate: "2-architecture", round: 1, objections: [1] },
   "comments.replied": { feature: "photo-notes", gate: "3-spec", asked: 3, changed: 1, kept: 1, silent: 1, wordsChanged: 0 },
   "document.committed": { feature: "photo-notes", gate: "3-spec", round: 2, commit: "0f1e2d3c", files: ["spec.md"] },

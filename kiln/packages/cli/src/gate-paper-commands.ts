@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { connect, type ChannelClient } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import type { Draft, DraftItem } from "#durable/gate/answers.ts";
+import type { Look } from "#durable/types.ts";
 import { ABOUT_DOCUMENT, documentOf, type DocumentView, type FileView, type Row } from "./document-view.ts";
 import { objectionsOf, type ObjectionView, type ObjectionsView } from "./objections-view.ts";
 import type { GateKey } from "#contracts/moves.ts";
@@ -21,20 +22,25 @@ export const PAPER_USAGE = `usage: kiln gate read [part] [--all] [--changes] [--
        kiln gate change <part> --with <file>    your own words for a part, from a file. --undo takes them back
        kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]
        kiln gate approve --accept "O2: <why you accept it>"      needed for each objection that is still open
+       kiln gate approve|reject --looked "SC-004: met"           for a success criterion that only a person can judge, or "SC-004: not met, <what is missing>"
        kiln gate look-again                     the judge reads the document again, with your own words in it
 A part is its number (FR-002, T007), Q1 for a question, S1 for a drawing (S1@40,25 for a place in it, in % from its left and top), or the number that "read" shows, as in 4. Every command takes --file, --gate, --in and --store.`;
 export const PAPER = ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"];
-const SWITCH = ["all", "changes", "yes", "undo"], VALUE = ["file", "gate", "in", "store", "host-dir", "config-dir", "note", "target", "with", "accept"];
+const SWITCH = ["all", "changes", "yes", "undo"], VALUE = ["file", "gate", "in", "store", "host-dir", "config-dir", "note", "target", "with", "accept", "looked"];
 /** What this needs of an owner. */
 export type PaperClient = Pick<ChannelClient, "drafts" | "brief" | "submit" | "lookAgain"> & Partial<Pick<ChannelClient, "mergeOf">>;
 export interface PaperOf { client: PaperClient; store: string; me: string; /** Null: nobody can be asked here. */ ask: ((q: string) => Promise<string | null>) | null }
 class Wrong extends Error { readonly code: number; constructor(why: string, code = 1) { super(why); this.code = code; } }
 const many = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`, one = (s: string): string => s.replace(/\s+/g, " ").trim(), short = (s: string, n = 90): string => { const t = one(s); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
-export function wordsOf(args: string[]): { words: string[]; f: Record<string, string>; on: Set<string>; accept: string[] } {
-  const accept: string[] = [], words: string[] = [], f: Record<string, string> = {}, on = new Set<string>();
-  for (let i = 0; i < args.length; i++) { const a = args[i]!; if (!a.startsWith("--")) { words.push(a); continue; } const n = a.slice(2); if (SWITCH.includes(n)) on.add(n); else if (n === "accept" && args[i + 1] !== undefined) accept.push(args[++i]!); else if (VALUE.includes(n) && args[i + 1] !== undefined) f[n] = args[++i]!; else throw new Wrong(VALUE.includes(n) ? `--${n} needs a value` : `${a} is not an option of this command`, 2); }
-  return { words, f, on, accept };
+export function wordsOf(args: string[]): { words: string[]; f: Record<string, string>; on: Set<string>; accept: string[]; looked: string[] } {
+  const accept: string[] = [], looked: string[] = [], words: string[] = [], f: Record<string, string> = {}, on = new Set<string>();
+  for (let i = 0; i < args.length; i++) { const a = args[i]!; if (!a.startsWith("--")) { words.push(a); continue; } const n = a.slice(2); if (SWITCH.includes(n)) on.add(n); else if (n === "accept" && args[i + 1] !== undefined) accept.push(args[++i]!); else if (n === "looked" && args[i + 1] !== undefined) looked.push(args[++i]!); else if (VALUE.includes(n) && args[i + 1] !== undefined) f[n] = args[++i]!; else throw new Wrong(VALUE.includes(n) ? `--${n} needs a value` : `${a} is not an option of this command`, 2); }
+  return { words, f, on, accept, looked };
+}
+/** `SC-004: met`, with or without words behind it, or `SC-004: not met, …`. */
+export function looksOf(all: string[]): Look[] {
+  return all.map((s) => { const m = /^(SC-\d{1,5})\s*[:=]\s*(not\s+)?met\b[\s,.:;—–-]*([\s\S]*)$/i.exec(s.trim()); if (!m) throw new Wrong(`"${named(s, 60)}" does not say whether it is met. It is written as "SC-004: met" or "SC-004: not met, what is missing"`, 2); const text = m[3]!.trim(); if (m[2] && !text) throw new Wrong(`say what is missing at ${m[1]!.toUpperCase()}`, 2); return { id: m[1]!.toUpperCase(), met: !m[2], ...(text ? { text } : {}) }; });
 }
 /** `O2: because …`, as often as there are open objections. */
 export function reasonsOf(all: string[]): { n: number; reason: string }[] {
@@ -104,11 +110,12 @@ const keptText = (d: Draft): string => { const n = [[d.comments?.length ?? 0, "c
 
 export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ code: number; text: string }> {
   try {
-    const { words, f, on, accept } = wordsOf(args), v = await gateOf(o, f.gate, ["read", "approve", "revise", "reject"].includes(sub)), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
+    const { words, f, on, accept, looked } = wordsOf(args), v = await gateOf(o, f.gate, ["read", "approve", "revise", "reject"].includes(sub)), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
     if (v.files.length === 0 && !brief) throw new Wrong(`the gate ${named(v.gateId, 80)} does not wait for you`);
     if (sub === "read" && v.files.length === 0) { if (words[0] !== undefined || f.file) throw new Wrong("this gate has no document, and no parts"); return { code: 0, text: bareText(o.store, v, x, brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : []) }; }
     if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] }) };
     if (accept.length > 0 && sub !== "approve") throw new Wrong("--accept goes with approve", 2);
+    if (looked.length > 0 && !["approve", "revise", "reject"].includes(sub)) throw new Wrong("--looked goes with a decision", 2); const looks = looksOf(looked), missing = sub === "approve" ? [] : looks.filter((l) => !l.met);
     if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${r.result.role.replace(/-/g, " ")} reads it again. kiln gate read shows what comes of it.` }; }
     if (sub === "comment" || sub === "answer" || sub === "change") {
       if (words[0] === undefined) throw new Wrong("name the part", 2);
@@ -128,7 +135,7 @@ export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ 
     // r63 T038: at Merge the approval sends the branch, so it is said before
     const way = sub === "approve" && v.gateId.split(":")[2] === "9-pr" ? await o.client.mergeOf?.(v.feature) : null, sends = way ? sendView(way, null, undefined, String) : null; if (sends?.stops) throw new Wrong([sends.stops, ...sends.conflicts, ...sends.failed, ...sends.found.map((x) => `${x.what}: ${x.where}`)].join("\n  "));
     if (!on.has("yes")) { const a = await o.ask?.(`${sends ? `${sends.does}${sends.host ? ` It goes to ${sends.host.name}.` : ""}\n` : ""}${sub === "approve" ? "Approve" : sub === "revise" ? "Send back" : "Reject"} ${gate}, round ${v.round}, of ${v.feature}${wrote ? `, with ${wrote}` : ""}? [y/N] `); if (a === undefined || a === null) throw new Wrong("nobody can be asked here. --yes says that you have read it", 2); if (!/^y(es)?$/i.test(a.trim())) return { code: 1, text: "Nothing was decided. What you wrote is kept." }; }
-    const out = await o.client.submit(v.gateId, `cli:${randomUUID()}`, { kind: sub as "approve", decidedBy: o.me, briefRef: b.briefRef as string, stateVersion: b.stateVersion, ...(f.note?.trim() ? { note: f.note } : {}), ...(f.target ? { target: f.target as never } : {}), ...(v.digest ? { answers: v.digest } : {}), ...(accepts.length > 0 ? { accepts } : {}) });
+    const out = await o.client.submit(v.gateId, `cli:${randomUUID()}`, { kind: sub as "approve", decidedBy: o.me, briefRef: b.briefRef as string, stateVersion: b.stateVersion, ...(f.note?.trim() || missing.length > 0 ? { note: [...missing.map((l) => `${l.id} is not met: ${l.text}`), ...(f.note?.trim() ? [f.note] : [])].join("\n") } : {}), ...(looks.length > 0 ? { looked: looks } : {}), ...(f.target ? { target: f.target as never } : {}), ...(v.digest ? { answers: v.digest } : {}), ...(accepts.length > 0 ? { accepts } : {}) });
     if (out.status === "refused") throw new Wrong(`nothing was decided: ${(out.detail ?? out.reason).replace(/^(open-questions|your-words|not-sent|objections-open): /, "")}`);
     return { code: 0, text: sub === "approve" ? `${gate} is approved${wrote ? `, with ${wrote}` : ""}.${w.comments ? " Every later step is told of what you wrote." : ""}` : sub === "revise" ? `${v.files.length ? "Sent back to the writer" : `${gate} is sent back`}${wrote ? ` with ${wrote}` : ""}.` : `${gate} is rejected. The work goes back to ${f.target}.` };
   } catch (e) { if (e instanceof Wrong) return { code: e.code, text: e.message + (e.code === 2 ? `\n${PAPER_USAGE}` : "") }; throw e; }

@@ -22,7 +22,7 @@ export function mergeWords(args: string[]): { f: Record<string, string>; yes: bo
   return { f, yes };
 }
 function told(v: MergeView): string[] {
-  const s = standView(v), g = sendView(v, null, undefined, String); if (g) return [`It waits at the Merge gate. ${g.stops ?? g.does}`, ...g.found.map((x) => `  ${x.what}: ${x.where}`), `  kiln gate approve`]; if (!s) return [v.says];
+  const s = standView(v), g = sendView(v, null, undefined, String); if (g) return [`It waits at the Merge gate. ${g.stops ?? g.does}`, ...g.found.map((x) => `  ${x.what}: ${x.where}`), ...g.left.map((x) => `  ${x.met === null ? "– Nobody has looked at" : x.met ? "✓ A person says it is met:" : "! A person says it is not met:"} ${x.id} ${x.asks}${x.text ? ` (${x.text})` : ""}`), `  kiln gate approve`]; if (!s) return [v.says];
   return [s.says, ...(s.url ? [`  ${s.url}`] : s.host ? [`  ${s.host.name}, branch ${s.branch}`] : []), ...s.checks.map((c) => `  ${MARK[c.state] ?? "–"} ${c.name}`), ...s.reviews.map((r) => `  ${r.state === "approved" ? "✓" : r.state === "asks-for-changes" ? "✗" : "–"} ${r.by}: ${r.state.replace(/-/g, " ")}`), ...s.missing.map((m) => `  – still missing: ${m}`), ...s.theirs.map((t) => `  ! ${t.id} ${t.subject}, by ${t.by}`), ...(s.remarks.some((r) => !r.how) ? [`  ${many(s.remarks.filter((r) => !r.how).length, "remark")} of colleagues to read, on the page of the factory`] : []), ...(s.asked?.failed ? [`  ! GitHub could not be asked: ${s.asked.failed}`] : []), ...(s.last ? [`  ! ${s.last}`] : [])];
 }
 export async function merging(o: MergeAt, sub: "publish" | "merge", args: string[]): Promise<{ code: number; text: string }> {

@@ -14,6 +14,7 @@ import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
 import { inTime } from "./known.ts";
 import { sentWith } from "./answers.ts";
+import { looksAgainst, looksFault } from "../walk/criteria.ts";
 import { acceptsFault, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
 import { rowStates, whyNotReady } from "../roadmap/ready.ts";
 import { stateVersion } from "../walk/full-brief.ts";
@@ -50,6 +51,7 @@ function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: stri
     if (!allowed.includes(move.target)) return `"${move.target}" is not a place this gate can send work (allowed: ${allowed.join(", ")})`;
   }
   if (move.accepts !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "accepts does not belong to this move"; const f = acceptsFault(move.accepts); if (f) return f; }
+  if (move.looked !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "looked does not belong to this move"; const f = looksFault(move.looked); if (f) return f; }
   if (move.admit !== undefined) {
     if (g.gateKey !== "gate0" || move.kind !== "approve") return "admit belongs to the Roadmap gate's approve";
     if (!isObj(move.admit)) return "admit is an object";
@@ -147,11 +149,12 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     const unfit = g.gateKey === MERGE && move.kind === "approve" && !ended?.record ? await mergeFault(s, gateId, move.decidedBy) : null; if (unfit) return refused("invalid-move", { detail: unfit });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
-    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}) };
+    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}), ...(move.looked?.length ? { looked: plain(move.looked) } : {}) };
     // r63 (FR-013, FR-016): what the person wrote goes out with their move. Not asked again for a gate that was settled: then the draft is empty
     const with_ = ended?.record ? { sent: null } : await sentWith(s, gateId, move); if ("status" in with_) return with_;
     // r63 (FR-021): a judge does not decide, and nobody approves over what it said without a word
     const against = ended?.record || (move.kind !== "approve" && !move.accepts?.length) ? null : notAccepted(s.work ? (await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOfGateId(gateId) ?? ""))?.list : undefined, g.gateKey as string, move.accepts, move.kind !== "approve"); if (against) return refused("invalid-move", { detail: against });
+    const unasked = ended?.record || !move.looked ? null : await looksAgainst(s, gateId, move.looked); if (unasked) return refused("invalid-move", { detail: unasked });
     // r35 (R11): read before the slot is taken, so that it goes into the same commit as the decision. It never holds one up: not by failing, and not by taking long
     const known = g.gateKey === "gate0" && !ended?.record && s.evidence ? await inTime(s.evidence.forRoadmap(featureOfGateId(gateId))) : undefined;
     let how: "arrived" | "raced" = "arrived";

@@ -6,12 +6,18 @@
    "minLength": 1,
    "type": "string"
   },
+  "criteria": {
+   "type": "integer"
+  },
   "failed": {
    "type": "integer"
   },
   "feature": {
    "minLength": 1,
    "type": "string"
+  },
+  "forPerson": {
+   "type": "integer"
   },
   "gate": {
    "minLength": 1,

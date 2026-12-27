@@ -23,6 +23,10 @@ export interface GateStep {
   mostTaskWords?: number;
   /** Its questions stand in the document of the step before, so that nobody is asked twice. */
   asksBefore?: string;
+  /** Of a judge of the code: it is shown what the feature changed in tests that were there before. */
+  oldTests?: true;
+  /** Of a judge: the most words of the note with its verdict. It is told so; a verdict is not asked for again because of a long note. */
+  mostNote?: number;
   command?: SpecCommand;
 }
 const step = (place: GateStep["place"], role: string, does: string, documents: string[] = [], command?: SpecCommand): GateStep => ({ place, role, does, documents, ...(command ? { command } : {}) });
@@ -34,9 +38,9 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "3-spec": [step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify")],
   "4-plan": [{ ...step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), mostWords: 600 }, { ...step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks"), mostTaskWords: 120, asksBefore: "plan.md" }],
   "5-checkpoint": [],
-  "6-review": [step("judge", "code-reviewer", "reviews the code")],
+  "6-review": [{ ...step("judge", "code-reviewer", "reviews the code"), oldTests: true }],
   "6a-ui-review": [step("judge", "ui-reviewer", "compares the screens with their design")],
-  "7-verification": [step("judge", "verifier", "checks each requirement")],
+  "7-verification": [{ ...step("judge", "verifier", "checks each requirement"), oldTests: true, mostNote: 80 }],
   "8-docs": [{ ...step("author", "techwriter", "brings the documents up to date", ["documentation.md"]), project: true, mostWords: 300 }], // r63 T048: the keeper is no step here. It gets every decided gate by itself, and writes into the knowledge base; as a step it wrote its pages into the project, and any other file too
   "9-pr": [{ ...step("author", "pr-writer", "writes the text of the pull request", ["pr.md"]), mostWords: 250 }],
 };
