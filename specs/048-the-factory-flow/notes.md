@@ -407,3 +407,12 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - A quotation for each finding that the answer depends on. Read around a passage before relying on it. A search hit is no source.
 - Code for what the software does, approved documents for why, the maker's own page for the outside world. Sources that disagree are a finding of their own. A conclusion begins with "This suggests".
 - Not tried with a real model yet.
+
+## `notebook-keeper`, version 2
+
+- The file names all four tasks; the report of a spike was missing.
+- Takeaways: at most 40 words each, with the reason and how sure the notes are. KILN does not count the words: the person edits the draft. An answer in another shape is asked for once more, as in the other three tasks; twice, it is kept as one takeaway, as before.
+- "Ready to share" is defined. In the trial of r34 an example page was called ready.
+- At most three suggestions from one look; KILN takes the first three that pass its checks.
+- Answers to the owner's question begin with "In short", and have at most eight findings.
+- Not tried with a real model yet.

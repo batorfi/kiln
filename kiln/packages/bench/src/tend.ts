@@ -3,7 +3,7 @@
 // It suggests; it never changes a note. With suggestions off it does not look at all. Everything it says is in the private store, and nothing here is an event with content.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { checkAnswer, citesNothing, renderDraft } from "./citations.ts";
+import { checkAnswer, citesNothing, MOST_FINDINGS, renderDraft } from "./citations.ts";
 import { bodyOf } from "./notebook.ts";
 import { keeperModel, type ModelChoice } from "./promote.ts";
 import { answerOf, CHARS_PER_TOKEN, LATE, SHARE, shortenTo } from "./research.ts";
@@ -48,11 +48,13 @@ function given(d: KeeperDeps, session: Session): { id: string; body: string }[] 
   const here = new Map(d.notebook.list().filter((n) => readable(n) && !(away && n.restricted)).map((n) => [n.id, n]));
   return ids.filter((id) => here.has(id)).map((id) => ({ id, body: bodyOf(d.notebook.read(id).text) }));
 }
+/** Of one look at the notebook. */
+const MOST_SUGGESTIONS = 3;
 const TEND = `For each note, look with search-sources for knowledge pages and other notes about the same subject, and read what you find before you judge it. Then name only what is worth this person's time:
 - "link": a note is about a subject that has a knowledge page. Name the page.
 - "contradiction": a note says something a page or another note denies. Name both, and say what differs.
 - "ready": a note, or a few together, is clear and settled enough to share.
-If there is nothing, say nothing. Never repeat a link a note already has.
+At most three, the most useful first. If there is nothing, say nothing. Never repeat a link a note already has.
 Answer with one JSON object and nothing else:
 {"suggestions": [{"type": "link", "notes": ["n-..."], "page": "factory:name", "text": "one sentence: what, and why"}]}`;
 
@@ -82,7 +84,9 @@ export function tendHandler(d: KeeperDeps): SessionHandler {
       const read = d.store.sources(session.id).map((s) => s.ref.replace(/, lines \d+-\d+$/, ""));
       const seen = (ref: string): boolean => read.includes(ref) || digests.has(ref.replace(/^note:/, ""));
       const mine = new Set(d.notebook.list().filter(readable).map((n) => n.id));
+      let kept = 0; // counted before what is known already is left out, so that doing it again after a kill gives the same
       for (const s of found ?? []) {
+        if (kept === MOST_SUGGESTIONS) break;
         const ids = [...new Set(s.notes)].filter((id) => mine.has(id)).sort();
         if (!ids.some((id) => digests.has(id)) || s.text === "") continue; // about no note it was asked about
         const page = s.page && /^(factory|workshop):/.test(s.page) ? s.page : null;
@@ -90,7 +94,7 @@ export function tendHandler(d: KeeperDeps): SessionHandler {
         if (s.type === "link" && (!page || ids.every((id) => d.notebook.read(id).text.includes(`[[${nameOf(page)}`)))) continue;
         if (s.type === "contradiction" && !page && (ids.length < 2 || !ids.every((id) => seen(`note:${id}`)))) continue;
         const key = sha256(JSON.stringify([s.type, page, ids.map((id) => [id, digests.get(id) ?? bodyDigest(d, id)])]));
-        d.store.addSuggestion({ type: s.type, noteIds: ids, target: page, text: s.text, key });
+        kept++; d.store.addSuggestion({ type: s.type, noteIds: ids, target: page, text: s.text, key });
       }
       if (found) for (const [id, digest] of digests) d.store.setTended(id, digest);
     },
@@ -126,7 +130,7 @@ export function whatToDo(s: Suggestion): string {
 
 const ASK = `Answer the question from what you read here and nothing else. Read a source before you cite it.
 Answer with one JSON object and nothing else:
-{"findings": [{"text": "one statement", "sources": ["S1"], "quote": "words copied exactly from that source, or leave this out"}], "confidence": "high, medium or low", "why": "one sentence", "notFound": ["what the sources do not say"]}`;
+{"answer": "the answer itself, in at most three sentences", "findings": [{"text": "one statement", "sources": ["S1"], "quote": "words copied exactly from that source, or leave this out"}], "confidence": "high, medium or low", "why": "one sentence", "notFound": ["what the sources do not say"]}`;
 
 /** FR-053: the owner's own question, answered from their notes and the knowledge here. It works with suggestions off: the owner asked. */
 export function askHandler(d: KeeperDeps): SessionHandler {
@@ -140,7 +144,7 @@ export function askHandler(d: KeeperDeps): SessionHandler {
       };
     },
     finish(session, text, progress) {
-      const answer = checkAnswer(text, d.store.numberedSources(session.id));
+      const answer = checkAnswer(text, d.store.numberedSources(session.id), MOST_FINDINGS);
       if ((!answer || citesNothing(answer)) && progress.answers === 0) return "again";
     },
   };
