@@ -66,6 +66,8 @@ export function conversationFor(messages: ConceptMessage[], room: number): strin
   return out.join("\n\n");
 }
 
+/** The concept-maker's file has rules for each of its four tasks: the first line of a message says which it is. */
+export const taskLine = (task: "conversation" | "write-up" | "second opinion"): string => `Task: ${task}`;
 /** FR-040, FR-041 */
 const REQUIREMENTS = `Under "Requirements" each proposal is exactly one requirement in this form: **AREA** (Must) What the product does, in one sentence somebody can check. → [[concept-it-comes-from]]
 AREA is a short name in capitals, such as CAP or SYNC; the same area keeps its name. Never write a number: the product gives it. The priority is Must, Should, Could or Won't. Draw requirements only from the approved concepts below and from what the person says, and link the concept. Under "Goals" every goal links [[vision]] or [[product-brief]].`;
@@ -84,7 +86,7 @@ const FORM = `Answer with one JSON object and nothing else. Leave out what you d
   {"op": "change", "idea": "i4", "text": "the new wording", "reason": "…"}, {"op": "remove", "idea": "i9", "reason": "…"},
   {"op": "picture", "kind": "system", "section": "How it works", "source": "flowchart TB\\n  a[\"Capture\"] --> b[\"Sync\"]", "sentence": "the same in one sentence", "reason": "…"}],
  "open": ["what is still undecided"], "tooDeep": "what belongs in a note for later instead"}
-The draft changes only when the person accepts a proposal. An open question that should stand on the page is an "add" with the section "Open questions".`;
+First an "add" for each thing the person has said that the draft does not say yet, in their own words, with the names and numbers; then an idea of your own only where the page has a gap: often none, three at most, and never a feature that it could also have. Requirements have no such limit. The draft changes only when the person accepts a proposal. An open question that should stand on the page is an "add" with the section "Open questions".`;
 /** r60 (FR-040, FR-046): only when the person speaks of one, or the draft has one: it takes room that a small model needs. */
 const PICTURES = `Pictures. Give one only when the person asks for it. It is text that KILN draws; you make no image. Name the building blocks as the pages and the vocabulary name them. To change a picture, give its id as "idea" and the whole new source. The kinds and their sources:
 "system", how parts relate: flowchart TB, then lines such as  a["Capture"] --> b[("Kept on the phone")]  and  b -->|when online| c["Sync"]. Shapes: ["box"], ("round"), {"decision"}, [("store")].
@@ -120,6 +122,7 @@ export function conceptHandler(d: ConceptDeps): SessionHandler {
       const messages = d.store.conceptMessages(o.draft.id);
       const now = messages.findLast((m) => m.from === "person")?.text ?? "";
       const head = [
+        taskLine(turn.task === "write-up" ? "write-up" : "conversation"),
         `You are working with one person on ${o.draft.part === "doc" ? `the concept "${o.draft.name}"` : `the ${outline.title} of their product`}. This page answers: ${outline.answers}. Its sections: ${outline.sections.join(", ")}, Open questions.`,
         ...(o.draft.part === "prd" ? [REQUIREMENTS, ...approvedText(concepts, Math.floor(room / 3))] : []),
         ...(o.draft.part === "vision" && concepts.length === 0 ? [SIZE] : []),

@@ -94,6 +94,7 @@ test("the work is cut to fit a small model, and a part that is done is not asked
   const first = await inferParts({ store, m, parts, runner: r });
   assert.equal(r.briefs.length, parts.length + 1, "asked once more after an answer of no use");
   assert.match(r.briefs[1], /could not be used/);
+  assert.ok(r.briefs.every((b) => b.startsWith("Task: description of existing code\n")), "the concept-maker's file has its own rules for this task");
   assert.deepEqual(first.flatMap((f) => f.areas.map((x) => x.title)), ["Prices"]);
   const again = await inferParts({ store, m, parts, runner: { ...r, run: () => { throw new Error("nothing should run"); } } });
   assert.deepEqual(again, first);

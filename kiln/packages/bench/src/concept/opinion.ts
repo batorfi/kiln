@@ -8,7 +8,7 @@ import type { SessionHandler } from "../session-task.ts";
 import type { BenchStore, ConceptOpinion, Remark, RemarkKind, Session } from "../store.ts";
 import { basisOf, DraftError, readDraft, stillFits, type Author, type OpenDraft } from "./draft.ts";
 import { asBlock, line } from "./reply.ts";
-import { draftFor, guard, mayGo } from "./session.ts";
+import { draftFor, guard, mayGo, taskLine } from "./session.ts";
 
 export const REMARK_WORDS: Record<RemarkKind, string> = { contradiction: "a contradiction", premise: "a weak premise", missing: "something missing" };
 const MOST = 10;
@@ -62,7 +62,7 @@ const FORM = `Answer with one JSON object and nothing else. "instead" is optiona
 or, when there is nothing: {"remarks": []}`;
 export function opinionBrief(o: OpenDraft, m: Material, again: boolean): string {
   return [
-    RULES, ...m.pages.map((p) => `<page name="${p.name}">\n${guard(`# ${p.title}\n\n${p.body}`, "page")}\n</page>`), `<draft name="${o.draft.name}">\n${guard(m.draft, "draft")}\n</draft>`, FORM,
+    taskLine("second opinion"), RULES, ...m.pages.map((p) => `<page name="${p.name}">\n${guard(`# ${p.title}\n\n${p.body}`, "page")}\n</page>`), `<draft name="${o.draft.name}">\n${guard(m.draft, "draft")}\n</draft>`, FORM,
     ...(again ? ["Your last answer was not in the agreed form. Answer again: only the JSON object, with nothing before or after it."] : []),
   ].join("\n\n");
 }

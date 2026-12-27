@@ -452,3 +452,18 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - **Tried with gemma4:12b on this machine**, four packages of KILN: 4 of 4 described in 8.5 minutes. The page of the small module was good. Those of the three large ones stood on the first lines of 30 files, about 600 characters each. Since version 5 the model sees at most ten files: where the module begins, then those that most of its files use.
 - A source that names only empty lines is marked too: one page had such a source.
 - **Tried again as version 5**, the same four packages: 9 of 57 sources point only to line 1, where it was 31 of 57. One try of each version. Still wrong or missing: files that are only named do not appear on the page of a large module, and one statement had lines that exist but do not say it.
+
+## `concept-maker`, version 2
+
+- The file has rules for each of its four tasks: conversation, write-up, second opinion, description of existing code. KILN names the task on the first line of each message. Before, a second opinion was asked for with "you help one person" as its rules.
+- The headings of a page come from the message. The file named those of a normal concept, which a vision, a brief or a PRD does not have.
+- What the person said comes first: each statement that the draft does not say yet becomes a suggestion of its own, in their words. The end of KILN's message says it too, because a small model follows that part best.
+- An idea of its own is for a gap only: often none, three at most. Requirements have no such limit. KILN still takes up to 20 suggestions and does not count the model's own.
+- About 120 words for an answer. A vague answer is met with a request for one real case. When nothing important is open, it says so and suggests the write-up.
+- A statement is never stronger than what it rests on. No check of KILN can find a breach.
+- **Tried with gemma4:12b on this machine**: one invented product (neighbours who lend each other tools), five messages of a person, everything suggested was accepted. Two conversations with the old file, five with the new one in three wordings.
+  - Old file: 2 to 6 statements on the page at the end, reworded, with numbers and people lost ("by the evening", Mara's Saturday, who may join).
+  - First wording of the new file: better questions, and it lost even more. Second: the person's statements all kept, and with them 15 and 10 ideas of its own, mostly features that nobody asked for. Third, which stands: all kept, under the right headings, with three ideas of its own in one conversation and none in the other.
+  - Still wrong: it says "I have added", though only the person can. One suggested change dropped "by the evening" from a statement.
+  - Write-up and second opinion, twice each with the first wording: no clear difference from the old file.
+- Not tried: describing existing code with the new file, a page other than a normal concept, a cloud model.

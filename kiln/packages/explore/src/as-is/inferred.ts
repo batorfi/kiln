@@ -96,6 +96,8 @@ Answer with one JSON object and nothing else:
 {"answer": "", "claims": [{"term": "Lease", "text": "what it means here", "source": 2, "quote": "exact words"}]}`,
 };
 
+/** Which of the concept-maker's four tasks this is. It asks nothing new, so an answer from before it stays good: it is not part of `ASKED`. */
+const TASK = "Task: description of existing code";
 /** An answer belongs to the question it was given to: with other words in the question, it is asked again. */
 const ASKED = createHash("sha256").update(JSON.stringify([RULES, FORMS])).digest("hex").slice(0, 8);
 export const taskKey = (t: Task): string => `as-is:${ASKED}:${t.place}:${t.commit}:${t.model}:${JSON.stringify(t.part)}`;
@@ -111,7 +113,7 @@ export function asIsHandler(d: AsIsDeps): SessionHandler {
       const given = (await passagesOf(m, t.part, d.contextOf(model))).map((p) => give({ store: d.store, sessionId: session.id }, { type: "code", name: `code:${p.file}`, text: p.text, first: p.first, commit: m.commit }));
       const what = t.part.of === "groups" ? `The modules of the product, and what each is for:\n<material>\n${t.part.says.join("\n")}\n</material>` : t.part.of === "areas" ? `The modules:\n${t.part.modules.map((id) => { const x = m.structure!.modules.find((y) => moduleId(y) === id)!; return `- ${id}${moduleRoot(x) === "" || moduleRoot(x) === id ? "" : ` (${moduleRoot(x)})`}`; }).join("\n")}\n\nThe whole product has these modules: ${m.structure!.modules.map(moduleId).sort().slice(0, 80).join(", ")}.` : t.part.of === "terms" ? "The texts are from the whole product." : `The area: ${t.part.title}. Its modules: ${t.part.modules.join(", ")}.${t.part.of === "purpose" ? `\nIts files: ${m.structure!.modules.filter((x) => t.part.modules.includes(moduleId(x))).flatMap((x) => filesOf(m, x)).slice(0, 80).join(", ")}` : ""}`;
       const again = progress.answers > 0 ? ["Your last answer could not be used: it was not the JSON object that was asked for, or none of its quotations stand in the texts. Copy each quotation exactly from the text whose number you give."] : [];
-      return { role: d.role, model, brief: [...(t.part.of === "groups" ? [] : [RULES]), what, ...given, FORMS[t.part.of], ...again].join("\n\n"), waitedFor: true, unthinking: true };
+      return { role: d.role, model, brief: [TASK, ...(t.part.of === "groups" ? [] : [RULES]), what, ...given, FORMS[t.part.of], ...again].join("\n\n"), waitedFor: true, unthinking: true };
     },
     async finish(session, answer, progress) {
       const t = taskOf(session.question), m = await d.material(t.commit, t.exclude ?? []), reply = parseReply(answer), read = d.store.sources(session.id);
