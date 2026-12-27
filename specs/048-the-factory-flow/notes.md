@@ -331,3 +331,13 @@ The design critic has not run with a real model yet: the feature of the paid wal
 - The design critic knows that it cannot read the pages that the project has. A new pattern is compared with the design system, and what `experience.md` says of existing pages is unproven, not false.
 - It checks the screens against the approved architecture, and the mockups against `experience.md`, because UI review compares the built page with both.
 - Its note begins with how many screens and states it checked, and which are missing.
+
+## `feature-researcher`, version 2
+
+In the paid walk its `known.md` was right, and found the question that mattered: can a customer be charged twice? It had 1022 words about two small files, said one fact in three parts, and named sources in the middle of nearly every sentence. The most important fact stood only in the closing report.
+
+- The file begins with "In short": the most important fact, the biggest risk, the biggest gap.
+- At most 400 words. KILN checks it, as it does for the plan, and does not when the person asks for more.
+- Each thing is said once, with one source at the end of the point. At most three gaps, each with what could go wrong.
+- After a comment only what it asks for is changed.
+- Not tried with a real model yet.

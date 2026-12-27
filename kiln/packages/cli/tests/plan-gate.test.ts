@@ -39,3 +39,9 @@ test("a plan and a task that are too long go back before a person sees them, and
   const mine = turns().filter((t) => t.role === "plan-writer").map((t) => t.brief); assert.equal(mine.length, 4); assert.match(mine[1]!, /plan\.md has 7\d\d words; write at most 600/); assert.match(mine[3]!, /T001 has 2\d\d words without its files and numbers; write at most 120/);
   assert.match(mine[0]!, /Ask at most three questions/); assert.doesNotMatch(mine[2]!, /Ask at most three questions/); assert.match(mine[2]!, /Ask no question in it: they stand in plan\.md[\s\S]*may change only the files and folders in the line `Files:`[\s\S]*its first line at most 80 letters/); assert.equal((await f.walks.next("retry")).openGate!.gateId, GATE);
 }));
+test("what is known goes back when it is too long, before the concept is written from it", { skip, timeout: 60_000 }, () => at((t) => {
+  if (t.role === "feature-researcher") put(t.docs, { "known.md": `# Known\n\n## In short\n\n${t.n === 1 ? "word ".repeat(450) : "Most failures are short."}\n` }); works(t);
+}, async ({ turns }) => {
+  const all = turns().map((t) => t.role), mine = turns().filter((t) => t.role === "feature-researcher").map((t) => t.brief); assert.deepEqual(all.slice(0, 3), ["feature-researcher", "feature-researcher", "concept-writer"]);
+  assert.match(mine[0]!, /known\.md: at most 400 words, unless the person asks for more/); assert.match(mine[1]!, /known\.md has 4\d\d words; write at most 400/);
+}));
