@@ -31,7 +31,7 @@ test("a scan stops after the module that is being described, and the next one go
 
 test("without a model KILN reads by itself, and a model that fails costs its module only", () => scanRoom(async (x) => {
   const first = await x.act("start", { without: true }); assert.equal(first.seen.model, undefined); assert.match(first.seen.says.join(" "), /No model is asked/); await x.sure("start", { without: true }); let p = await x.settled(); assert.equal(x.asked.length, 0); assert.deepEqual([p.last.described, p.last.not.length], [0, 3]); assert.match(p.last.not[0].why, /without a model, as asked/);
-  let n = 0; x.answer = (_i, m) => (n++ === 0 ? "I cannot." : described(m)); await x.sure("start"); p = await x.settled(); assert.equal(p.last.described, 2); assert.match(p.last.not[0].why, /no page in the model/);
+  let n = 0; x.answer = (_i, m) => (n++ < 2 ? "I cannot." : described(m)); await x.sure("start"); p = await x.settled(); assert.equal(p.last.described, 2); assert.match(p.last.not[0].why, /no page in the model/);
   await assert.rejects(x.act("start", { model: "nobody" }), refused(422, /no such model/)); await assert.rejects(x.act("start", { path: "/etc" }), refused(400, /does not know path/)); const away = await x.act("start", { model: "judge-remote-strongest" }); assert.equal(away.seen.model.left, true); assert.match(away.seen.says.join(" "), /receives the text of each module.*does not recognise every secret/);
 }));
 

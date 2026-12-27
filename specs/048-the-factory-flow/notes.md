@@ -438,3 +438,14 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - A feature that is dropped between the approval and its beginning does not begin, and the gate opens again.
 - On the Roadmap page the mark "Ready" is now "Well founded", because "ready" says that a feature can begin.
 - Not tried with a real model yet.
+
+## `codebase-understanding` (version 4)
+
+- Its page begins with one or two sentences about what the module is for. The page *Start here* always showed that paragraph in its table, and the role was never told. The table leaves the sources out.
+- KILN looks up each source that the page names, and marks one that does not stand: no such file, no such lines, or lines that the model was not shown. Under the page it says how many it looked up. It does not check whether they support the text.
+- The page lists its terms, at most eight, and the glossary is made of these lists. It used to hold only links.
+- At most three questions of a module go on the page of open questions. The module's own page keeps all that the model wrote.
+- The role gives a reason only where the code states it, because it sees no history.
+- It gets the opening sentences about the modules that this one uses, when they are described already. The code of those is not shown.
+- A reply without a page is asked for once more, with the reason. After a person pressed *Stop after this module* it is not.
+- What a person is told about the text that leaves the machine now names the descriptions too.

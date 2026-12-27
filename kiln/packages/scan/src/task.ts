@@ -53,7 +53,16 @@ import type { UnderstandingFact } from "./synthesis.ts";
 import { withSource, type SourceOptions } from "./source.ts";
 import { readFile, realpath, rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { lastWritten, pageIn, questionsIn, shownTo, stageModuleWorkspace } from "./workspace.ts";
+import { checkSources, sourcesSaid, termsIn } from "./described.ts";
+import { lastWritten, pageIn, questionsIn, shownTo, stageModuleWorkspace, type Shown } from "./workspace.ts";
+
+/** What the model is given about one module. The last line is only there when its first reply held no page. */
+const askedOf = (module: ModuleStructure, shown: Shown, again = false): string[] => [
+  `module: ${moduleId(module)}`, `its code:\n\n${shown.text}`, ...(shown.uses.length > 0 ? [`modules that it uses, as described before:\n\n${shown.uses.join("\n")}`] : []),
+  ...(again ? ["Your last reply held no page that KILN could read. Reply with the page itself: begin with `# ` and the name of the module, and write nothing before that."] : []),
+];
+/** The questions of one module that go on the page of open questions. */
+const QUESTIONS = 3;
 
 export const SCAN_PASS_NAMES = ["inventory", "structure", "repository", "build-ci", "reconciliation", "synthesis"] as const;
 export type ScanPassName = (typeof SCAN_PASS_NAMES)[number];
@@ -238,8 +247,8 @@ export function scanKind(s: Services, stopped: () => boolean = () => false): Tas
         }
         const module = structure.modules[moduleIndex]!;
         const workspace = await withSource(repoPath, sourceOf(task.input, commit), (source) => stageModuleWorkspace(source, vaultPath, module, structure))
-        const { text } = await shownTo(workspace, module);
-        if (text === null) {
+        const shown = await shownTo(workspace, module);
+        if (shown.text === null) {
           const { next } = await lastUnderstanding(vaultPath, commit, moduleId(module));
           await writeRawScanFact(vaultPath, commit, next, JSON.stringify({ module: moduleId(module), status: "failed", reason: "none of its files can be read as text" } satisfies UnderstandingFact));
           await rm(workspace, { recursive: true, force: true }).catch(() => {});
@@ -247,7 +256,7 @@ export function scanKind(s: Services, stopped: () => boolean = () => false): Tas
           return;
         }
         await run.commit(async (tx) => {
-          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: [`module: ${moduleId(module)}`, `its code:\n\n${text}`] } as unknown as JSON, { kind: "task", taskId: task.id });
+          const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model, workspace, role: "codebase-understanding", inputs: askedOf(module, shown) } as unknown as JSON, { kind: "task", taskId: task.id });
           await appendUnitEvent(tx, s, "unit.queued", { unit: id, label: "codebase-understanding", owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `scan:${task.id}` });
           return { status: "waiting", checkpoint: { commit, phase: "understanding-collect", moduleIndex, unitIds: [id], workspace }, on: [id] };
         });
@@ -271,11 +280,20 @@ export function scanKind(s: Services, stopped: () => boolean = () => false): Tas
             const said = (outcome!.result as { results?: unknown } | undefined)?.results, results = Array.isArray(said) ? said : [];
             const parsed = finalAnswer<UnderstandingOutput>(results), // The reply is the page. A factory's older role text has the model write a file instead: the one it names, or else the last one that it was seen to write.
               body = pageIn(results.at(-1)) ?? (parsed && (await ownFile(workspace, parsed.pageWritten))) ?? (await lastPage(workspace, module, results));
+            if (body === null && unitIds.length < 2 && !stopped()) { // once more, with the reason: small models sometimes answer with a remark, or with JSON
+              const shown = await shownTo(workspace, module);
+              if (shown.text !== null) return void (await run.commit(async (tx) => {
+                const id = await tx.createTask("kiln.unit", { label: "codebase-understanding", steps: 1, needsLane: true, model: task.input.model, workspace, role: "codebase-understanding", inputs: askedOf(module, shown, true) } as unknown as JSON, { kind: "task", taskId: task.id });
+                await appendUnitEvent(tx, s, "unit.queued", { unit: id, label: "codebase-understanding", owner: task.id, actor: `task:${task.id}`, cause: `task:${task.id}`, correlation: `scan:${task.id}` });
+                return { status: "waiting", checkpoint: { commit, phase: "understanding-collect", moduleIndex, unitIds: [...unitIds, id], workspace }, on: [id] };
+              }));
+            }
             if (body === null) {
-              fact = { module: moduleId(module), status: "failed", reason: "there was no page in the model's reply" };
+              fact = { module: moduleId(module), status: "failed", reason: `there was no page in the model's reply${unitIds.length > 1 ? ", also when it was asked again" : ""}` };
             } else {
-              await writeScanPage(vaultPath, buildModulePage(commit, module, `${body.trimEnd()}\n\n${(await shownTo(workspace, module)).note}\n`));
-              fact = { module: moduleId(module), status: "completed", label: "inferred", openQuestions: Array.isArray(parsed?.openQuestions) ? parsed.openQuestions.filter((q) => typeof q === "string") : questionsIn(body) };
+              const shown = await shownTo(workspace, module), checked = checkSources(body.trimEnd(), shown.lines), terms = termsIn(checked.page);
+              await writeScanPage(vaultPath, buildModulePage(commit, module, `${checked.page}\n\n${shown.note} ${sourcesSaid(checked)}*\n`));
+              fact = { module: moduleId(module), status: "completed", label: "inferred", openQuestions: (Array.isArray(parsed?.openQuestions) ? parsed.openQuestions.filter((q) => typeof q === "string") : questionsIn(checked.page)).slice(0, QUESTIONS), ...(terms.length > 0 ? { terms } : {}) };
             }
           } else {
             fact = { module: moduleId(module), status: "failed", reason: outcome!.status === "failed" ? outcome!.message : (outcome!.reason ?? "aborted") };
