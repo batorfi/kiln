@@ -232,7 +232,7 @@ Still open from it:
 - `kiln now` does not say that KILN waits for OpenRouter.
 - Documentation (2,300 words) and the text of the pull request (1,600) are far too long for 20 lines of code. What a person writes when they reject at Merge reaches the gate it goes back to, and not the writer of the pull request.
 - At Documentation, the text of an earlier pull request is committed along.
-- A judge on a model elsewhere may read the documents, the diff and the rules, and no other file, while `architecture-critic.md` tells it to look into the code.
+- Settled after the walk: a judge on a model elsewhere may read the documents, the diff and the rules, and no other file, while `architecture-critic.md` told it to look into the code. The limit stays, and version 5 of the critic judges from what it may read. It has not run with a real model yet.
 
 ### The long tests of part F
 
