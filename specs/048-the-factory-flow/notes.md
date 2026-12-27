@@ -341,3 +341,15 @@ In the paid walk its `known.md` was right, and found the question that mattered:
 - Each thing is said once, with one source at the end of the point. At most three gaps, each with what could go wrong.
 - After a comment only what it asks for is changed.
 - Not tried with a real model yet.
+
+## `concept-writer`, version 3
+
+In the paid walk its concept was honest: it said that three of four premises were not proven. It had 1164 words for a change of about 20 lines, named files 28 times, and wrote "assumption" ten times. That the premises were not proven came only in the middle, and the reasons not to build were mostly the premises again.
+
+- The concept begins with "In short": what it is, for whom, how many premises are proven, and the strongest reason not to build it.
+- At most 600 words. KILN checks it, and does not when the person asks for more.
+- No code in the text. A file is named only as the source of a premise.
+- The premises are a list, the weakest first, and only there it is marked what is not proven.
+- It asks only what decides whether, for whom or how far the feature is built.
+- After a comment only what it asks for is changed, and what would be wrong because of it.
+- Not tried with a real model yet.

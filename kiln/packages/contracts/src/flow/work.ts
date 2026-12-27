@@ -32,7 +32,7 @@ export interface GateStep {
 const step = (place: GateStep["place"], role: string, does: string, documents: string[] = [], command?: SpecCommand): GateStep => ({ place, role, does, documents, ...(command ? { command } : {}) });
 
 const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
-  "1-concept": [{ ...step("before", "feature-researcher", "gathers what is known", ["known.md"]), mostWords: 400 }, step("author", "concept-writer", "writes the concept", ["concept.md"])],
+  "1-concept": [{ ...step("before", "feature-researcher", "gathers what is known", ["known.md"]), mostWords: 400 }, { ...step("author", "concept-writer", "writes the concept", ["concept.md"]), mostWords: 600 }],
   "2-architecture": [step("author", "architecture-designer", "designs the structure", ["design.md"]), { ...step("judge", "architecture-critic", "looks for weak points in the structure"), mostNote: 80 }],
   "2a-experience": [{ ...step("author", "ux-designer", "draws the screens", ["experience.md"]), drawings: "mockups" }, { ...step("judge", "design-critic", "looks for weak points in the screens"), mostNote: 80 }],
   "3-spec": [step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify")],
