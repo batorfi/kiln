@@ -1,0 +1,41 @@
+// After the paid walk of r63: a plan that is short to read, answers that reach whoever builds, tasks that open only the files in their own list, and boxes that show what is built. Git and the commands are real, and only the models are played.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { means } from "#bench/spike/contained.ts";
+import { moveHere } from "../../durable/tests/walk/support.ts";
+import { documentOf } from "../src/document-view.ts";
+import { git, put, type Shop, type Turn } from "./support/real-build.ts";
+import { toMerge, type Built } from "./support/merge-shop.ts";
+
+const skip = means() === null ? "commands cannot be shut in on this machine" : false, ME = "human@anna", DOCS = "specs/001-retry-a-payment", GATE = "gate:retry:4-plan:1";
+const PLAN = "# Plan\n\nOne file.\n\n## Open questions\n\n- Q: How long does it wait? → suggested: 200 ms | 1 second\n";
+const TASKS = "# Tasks: Retry\n\n- [ ] T001 Try a failed payment again\n  Files: `src/retry.mjs` (new; leave `src/pay.mjs` alone)\n  Serves: FR-001\n  Done when: the tests pass. Do not touch `src/pay.mjs`.\n- [ ] T002 Say it in the notes\n  Files: `notes.txt`\n  Serves: FR-001\n  Done when: the file names the 3 tries.\n";
+async function at(turn: (t: Turn) => void, run: (b: Built & Shop) => Promise<void>): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k49p-"))), path = process.env.PATH; let b: (Built & Shop) | undefined;
+  try { b = await toMerge(dir, { to: "4-plan", turn: (t) => { turn(t); return undefined; } }); await run(b); } finally { await b?.f.close(); process.env.PATH = path; rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
+}
+const works = (t: Turn): void => {
+  if (t.role === "plan-writer") put(t.docs, { "plan.md": PLAN, "tasks.md": TASKS });
+  if (t.role === "worker") put(t.at, { "src/pay.mjs": "export const pay = () => ({ ok: true, mine: true });\n", ...(t.brief.includes("the task T002") ? { "src/retry.mjs": readFileSync(join(t.at, "src/retry.mjs"), "utf8"), "notes.txt": "3 tries\n" } : {}) });
+};
+
+test("an answer that comes with the approval reaches each worker; a file that a task leaves alone stays as it was; each task ticks its box in its own commit", { skip, timeout: 90_000 }, () => at(works, async ({ f, copy, turns, walkOn }) => {
+  const was = readFileSync(join(copy, "src/pay.mjs"), "utf8"), q = (await documentOf({ f, storeDir: join(copy, "../../s"), me: ME }, GATE))!.files.find((x) => x.name === "plan.md")!.rows.find((r) => r.kind === "question")!;
+  const d = await f.drafts.save(GATE, ME, { kind: "answer", file: "plan.md", part: q.key, text: "1 second" }); assert.equal(d.status, "saved");
+  const r = await moveHere(f, "retry", await f.walks.next("retry"), { kind: "approve", decidedBy: ME, answers: (d as { draft: { digest: string } }).draft.digest } as never, "a1"); assert.equal(r.outcome.status, "committed", JSON.stringify(r.outcome));
+  await f.walks.next("retry", GATE); await walkOn();
+  const mine = turns().filter((t) => t.role === "worker"); assert.equal(mine.length, 2); for (const t of mine) assert.match(t.brief, /Remarks with an approval[\s\S]*plan\.md, the question “How long does it wait\?” is answered: 1 second/); assert.match(mine[0]!.brief, /Write only these files: src\/retry\.mjs\./);
+  assert.equal(readFileSync(join(copy, "src/pay.mjs"), "utf8"), was);
+  const built = git(copy, "log", "--reverse", "--format=%H", "--grep=^KILN-Step: task:").split("\n"), of = (c: string): string[] => git(copy, "show", "--format=", "--name-only", c).split("\n").sort(), boxes = (c: string): string[] => git(copy, "show", `${c}:${DOCS}/tasks.md`).split("\n").filter((l) => l.startsWith("- [")).map((l) => l.slice(0, 10));
+  assert.deepEqual(built.map(of), [[`${DOCS}/tasks.md`, "src/retry.mjs"].sort(), ["notes.txt", `${DOCS}/tasks.md`].sort()]); assert.deepEqual(built.map(boxes), [["- [x] T001", "- [ ] T002"], ["- [x] T001", "- [x] T002"]]);
+  assert.deepEqual((await f.inspect()).outbox.filter((e) => e.type === "task.committed").map((e) => (e.data as { files: number }).files), [1, 1], "the list itself is not counted as built");
+}));
+test("a plan and a task that are too long go back before a person sees them, and the writer of the tasks is told to ask nothing", { skip, timeout: 60_000 }, () => at((t) => {
+  if (t.role === "plan-writer") put(t.docs, { "plan.md": t.n === 1 ? `${PLAN}\n${"word ".repeat(700)}\n` : PLAN, "tasks.md": t.n === 3 ? TASKS.replace("the tests pass.", "word ".repeat(200)) : TASKS });
+}, async ({ turns, f }) => {
+  const mine = turns().filter((t) => t.role === "plan-writer").map((t) => t.brief); assert.equal(mine.length, 4); assert.match(mine[1]!, /plan\.md has 7\d\d words; write at most 600/); assert.match(mine[3]!, /T001 has 2\d\d words without its files and numbers; write at most 120/);
+  assert.match(mine[0]!, /Ask at most three questions/); assert.doesNotMatch(mine[2]!, /Ask at most three questions/); assert.match(mine[2]!, /Ask no question in it: they stand in plan\.md[\s\S]*may change only the files and folders in the line `Files:`[\s\S]*its first line at most 80 letters/); assert.equal((await f.walks.next("retry")).openGate!.gateId, GATE);
+}));

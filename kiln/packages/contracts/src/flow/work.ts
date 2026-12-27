@@ -19,6 +19,10 @@ export interface GateStep {
   project?: true;
   /** The most words of its document, until the person asks for more. */
   mostWords?: number;
+  /** The most words of one task in its list, until the person asks for more. */
+  mostTaskWords?: number;
+  /** Its questions stand in the document of the step before, so that nobody is asked twice. */
+  asksBefore?: string;
   command?: SpecCommand;
 }
 const step = (place: GateStep["place"], role: string, does: string, documents: string[] = [], command?: SpecCommand): GateStep => ({ place, role, does, documents, ...(command ? { command } : {}) });
@@ -28,7 +32,7 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "2-architecture": [step("author", "architecture-designer", "designs the structure", ["design.md"]), step("judge", "architecture-critic", "looks for weak points in the structure")],
   "2a-experience": [{ ...step("author", "ux-designer", "draws the screens", ["experience.md"]), drawings: "mockups" }, step("judge", "design-critic", "looks for weak points in the screens")],
   "3-spec": [step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify")],
-  "4-plan": [step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks")],
+  "4-plan": [{ ...step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), mostWords: 600 }, { ...step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks"), mostTaskWords: 120, asksBefore: "plan.md" }],
   "5-checkpoint": [],
   "6-review": [step("judge", "code-reviewer", "reviews the code")],
   "6a-ui-review": [step("judge", "ui-reviewer", "compares the screens with their design")],

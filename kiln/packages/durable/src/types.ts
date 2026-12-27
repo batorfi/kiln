@@ -102,7 +102,7 @@ export interface FeatureWorkApi {
   run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
   /** r63 T032: one commit with what this step changed, once for each step. Of the changed files only those that `files` names go in (null: all but the feature's documents); every other is put back and named. */
-  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
+  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null; /** Tasks that are finished with it. Their boxes in `tasks.md` get a tick in the same commit; that file is not named in the answer. */ ticks?: string[] }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
   /** Which of these steps the branch has a commit of. */
   taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
   /** Where the branch stands, and which files the feature changed since a commit (null: none are asked for). Once the main branch was brought in, they are counted from there, so that its files are not the feature's; with `exactly` always from that commit. */

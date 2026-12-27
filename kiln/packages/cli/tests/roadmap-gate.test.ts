@@ -19,7 +19,7 @@ interface X { f: Factory; g: GateService; dir: string; k(): string }
 async function shop(run: (x: X) => Promise<void>, o: Parameters<typeof openPlayed>[1] = {}, rows: typeof ROWS = ROWS): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k63g-")), configDir = join(dir, "kiln.config"), hostDir = join(dir, "host"); mkdirSync(hostDir); cpSync(CONFIG, configDir, { recursive: true });
   const f = await openPlayed(dir, { look: LOOK, ...o }); let n = 0;
-  try { await f.ready; await withRows(f, rows as never); await openRoadmap(f); await run({ f, dir, k: () => `key-number-${++n}`, g: new GateService({ f, storeDir: join(dir, "s"), hostDir, configDir, repoPath: dir, me: () => ME }) }); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+  try { await f.ready; await withRows(f, rows as never); await openRoadmap(f); await run({ f, dir, k: () => `key-number-${++n}`, g: new GateService({ f, storeDir: join(dir, "s"), hostDir, configDir, repoPath: dir, me: () => ME }) }); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }
 const decide = (x: X, v: any, more: object): Promise<any> => x.g.decide({ act: "move", gateId: v.gateId, key: x.k(), briefRef: v.briefRef, stateVersion: v.stateVersion, ...more });
 

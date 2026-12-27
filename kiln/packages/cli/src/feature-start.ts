@@ -1,6 +1,7 @@
 // r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
 // a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
 import { listsOf, readAllowed, suggest, writeAllowed } from "./allowed-commands.ts";
+import { ticked } from "#contracts/documents/tasks.ts";
 import type { AllowedCommands } from "#durable/types.ts";
 import { matches, parsePattern } from "#contracts/glob.ts";
 import { isUtf8 } from "node:buffer";
@@ -128,7 +129,7 @@ const KIT_NOTE = ".specify/feature.json";
 /** Is this file one of these, and none of the documents that were approved? Null: every file but those. */
 function isOf(copy: FeatureCopy, files: readonly string[] | null): (path: string) => boolean { const may = files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; return (p) => p !== KIT_NOTE && !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p))); }
 export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
-  return {
+  const work: ReturnType<typeof makeFeatureWork> = {
     look: () => lookAtStart(o),
     start: () => lookAtStart(o),
     read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
@@ -157,7 +158,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
       const own = ownKeys(o), commit = (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), r = await runContained(text, { copy: copy.place, own: copiesPort.ownFolderOf(copy.place), ms: a.minutes * 60_000, variables: a.variables.filter((v) => !own.has(v)), ...(a.local !== undefined && kind !== "packages" ? { local: a.local } : {}), ...(kind === "packages" ? { network: true } : {}), ...(signal ? { signal } : {}) });
       const said = r.output.length > MOST_SAID ? r.output.slice(-MOST_SAID) : r.output; return { kind, text, commit, exit: r.exit, ms: r.ms, ...(r.ended ? { ended: r.ended } : {}), output: said, cut: r.cut || said !== r.output, ...(r.refused ? { refused: true as const } : {}) };
     },
-    commitTask: async (copy, c) => { const { files, ...rest } = c; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files)); return { ...r, putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
+    commitTask: async (copy, c) => { const { files, ticks, ...rest } = c, list = `${copy.documents}/tasks.md`; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files), async () => { const [f] = await work.read(copy, [list]), now = f && Buffer.byteLength(f.text) < MOST_READ ? ticked(f.text, ticks ?? []) : undefined; if (now === undefined || now === f!.text) return []; await work.write!(copy, [{ path: list, text: now }]); return (await copiesPort.changedIn(copy.place)).some((x) => x.path === list) ? [list] : []; }); return { ...r, files: r.files.filter((p) => p !== list), putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
     taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
     since: async (copy, was, exactly) => { const from = was === null || exactly ? was : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
     loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
@@ -189,6 +190,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
       };
     },
   };
+  return work;
 }
 /** How many gates a feature passes, for the page. */
 export const gatesAhead = (): { key: string; name: string; steps: string[] }[] => v2.gates.map((g) => ({ key: g.key, name: g.name, steps: (stepsAt(v2, g.key) ?? []).map((s) => s.does) }));

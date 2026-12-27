@@ -46,7 +46,7 @@ async function asCommitted(place: string, some: readonly { path: string; isNew: 
 /** The same for files by name: only what is changed now, and nothing else in the copy. */
 export async function putBack(place: string, paths: readonly string[]): Promise<void> { const want = new Set(paths); await gitIn(place, ["reset", "--quiet"]); await asCommitted(place, (await changedIn(place)).filter((x) => want.has(x.path))); }
 /** r63 T032 (R10): the commit of a task. Of what is changed only what `mine` says goes in; the rest is put back, whoever made it, and named. */
-export async function commitTask(copy: Pick<Copy, "place" | "base" | "branch">, c: Omit<ToCommit, "paths">, mine: (path: string) => boolean): Promise<Committed & { putBack: string[] }> {
+export async function commitTask(copy: Pick<Copy, "place" | "base" | "branch">, c: Omit<ToCommit, "paths">, mine: (path: string) => boolean, /** Writes what KILN itself adds to this commit, and names it. */ besides?: () => Promise<string[]>): Promise<Committed & { putBack: string[] }> {
   const there = await commitOf(copy, c.step); if (there) return { ...(await commitStep(copy, { ...c, paths: ["."] })), putBack: [] };
   await gitIn(copy.place, ["reset", "--quiet"]);
   const all = await changedIn(copy.place), own = all.filter((x) => mine(x.path)), other = all.filter((x) => !mine(x.path)); if (own.length > MOST_FILES) throw new CopyError(`this step changed ${own.length} files; more than ${MOST_FILES} are no single step`);
@@ -57,7 +57,7 @@ export async function commitTask(copy: Pick<Copy, "place" | "base" | "branch">, 
     const main = await mainIn(copy); return { ...(await commitStep(copy, { ...c, paths: own.length > 0 ? own.map((x) => x.path) : open, also: [...(c.also ?? []), ...(main ? [`main:${main}`] : [])], amend: true })), putBack: other.map((x) => x.path) };
   }
   if (own.length === 0) return { commit: (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), made: false, files: [], putBack: other.map((x) => x.path) };
-  return { ...(await commitStep(copy, { ...c, paths: own.map((x) => x.path) })), putBack: other.map((x) => x.path) };
+  return { ...(await commitStep(copy, { ...c, paths: [...own.map((x) => x.path), ...((await besides?.()) ?? [])] })), putBack: other.map((x) => x.path) };
 }
 /** The branch goes back to a commit. What was there stays under `refs/kiln/<name>`, with what was not committed as a last commit of its own. Done again after a crash it changes nothing.
  * `published`: the commits are on the code host already, and nothing is pushed there by force. Then a new commit takes the work back instead, and what main brought stays. */

@@ -8,7 +8,7 @@
 | Architecture | `architecture-designer`, `architecture-critic`, answer, second look | `design.md` | |
 | Experience design | `ux-designer`, `design-critic`, answer, second look | `experience.md`, drawings | |
 | Specification | `spec-writer` | `spec.md` | `specify` |
-| Work plan | `plan-writer` | `plan.md`, `tasks.md` | `plan`, `tasks` |
+| Work plan | `plan-writer` | `plan.md` (at most 600 words), `tasks.md` (at most 120 words a task) | `plan`, `tasks` |
 | Implementation | none: KILN itself | the safe point | |
 | Code review | `worker` for each task, `code-reviewer` | the changes | |
 | UI review | `ui-reviewer` | the report | |

@@ -1,7 +1,7 @@
 // r63 T015 (FR-011, research R6): what is wrong with a document can often be said without a model. The writer gets this list and tries again, before a person reads anything.
 // Pure. Only what is certain is a fault: a person must never lose a round because KILN had a taste of its own.
 import { linesOf, partsOf, type Part } from "./parts.ts";
-import { buildTasks, orderFaults } from "./tasks.ts";
+import { buildTasks, orderFaults, wordsOf } from "./tasks.ts";
 
 export type FaultKind = "missing" | "empty" | "too-long" | "template" | "section" | "number" | "unclear" | "question" | "task" | "drawing";
 export interface Fault { kind: FaultKind; file: string; /** From 1. Null: about the whole document. */ line: number | null; /** For the writer and for a person. */ says: string }
@@ -20,7 +20,10 @@ export interface ToCheck {
   /** A document of the project, older than the feature: it keeps its own form, and only an empty one is a fault. */
   ofProject?: boolean;
   mostWords?: number;
+  /** For `tasks.md`: the most words of one task, without its files and the numbers it serves. Its first line then has a most, too. */
+  mostTaskWords?: number;
 }
+export const MOST_TITLE = 80;
 export const MOST_QUESTIONS = 3;
 const MOST_LETTERS = 400_000, MOST_NAMED = 12;
 /** Without Spec Kit's template these are the headings that the agent files ask for. A word of each has to be in a heading. */
@@ -83,6 +86,7 @@ export function checkDocument(d: ToCheck): Checked {
   if (d.file === "tasks.md") {
     const tasks = parts.filter((p) => p.kind === "task"); if (tasks.length === 0) fault("task", null, "there is no task in the form “- [ ] T001 …”");
     const built = buildTasks(d.text), without = tasks.filter((_, i) => built[i]!.files.length === 0); for (const t of without.slice(0, MOST_NAMED)) fault("task", t.from + 1, `${t.id} names no file`);
+    if (d.mostTaskWords !== undefined) { const long = built.flatMap((b, i): [number, string][] => { const n = wordsOf(b); return [...(n > d.mostTaskWords! ? [[i, `${b.id} has ${n} words without its files and numbers; write at most ${d.mostTaskWords}: what must be true afterwards, and not the code`] as [number, string]] : []), ...(b.title.length > MOST_TITLE ? [[i, `the first line of ${b.id} is longer than ${MOST_TITLE} letters; say in it only what changes`] as [number, string]] : [])]; }); for (const [i, says] of long.slice(0, MOST_NAMED)) fault("too-long", tasks[i]!.from + 1, says); }
     for (const f of orderFaults(built).slice(0, MOST_NAMED)) fault("task", tasks.find((t) => t.id === f.id)!.from + 1, f.says);
     if (d.spec) { const wants = [...new Set(requirements(partsOf(d.spec)).map((p) => one(p.id!)))], has = numbersIn(tasks.map((t) => t.text).join("\n"), "FR"), none = wants.filter((w) => !has.has(w)), strange = [...has].filter((h) => !wants.includes(h));
       if (none.length > 0) fault("task", null, `no task names ${none.length === 1 ? "the requirement" : "the requirements"} ${some(none)}`); if (strange.length > 0) fault("task", null, `the specification has no ${some(strange)}`); if (none.length === 0 && wants.length > 0) fine.push(`each of the ${wants.length} requirements has a task`); }

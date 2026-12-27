@@ -42,3 +42,8 @@ test("an attempt that is set aside stays readable, also what was not committed; 
   await setAside(c, { to: safe, name: "retry-1" }); await setAside(c, { to: safe, name: "retry-1" }); assert.equal(g(c.place, "rev-parse", "HEAD"), safe); assert.equal(g(c.place, "status", "--porcelain"), ""); assert.equal(existsSync(join(c.place, "src/half.ts")), false); assert.ok(existsSync(join(c.place, "node_modules/p/i.js"))); assert.equal(g(c.place, "symbolic-ref", "--short", "HEAD"), c.branch);
   assert.equal(g(repo, "show", "refs/kiln/retry-1:src/half.ts"), "half"); assert.equal(g(repo, "rev-parse", "refs/kiln/retry-1~1"), done.commit); await assert.rejects(setAside(c, { to: done.commit, name: "x" }), /not on the branch/);
 }));
+test("what KILN adds to a task's commit goes in only when the task changed something, and is found again after a crash", () => place(async (c) => {
+  const w = (p: string, t: string): void => { mkdirSync(join(c.place, p, ".."), { recursive: true }); writeFileSync(join(c.place, p), t); }, T = { feature: "retry", subject: "Try again", step: "t1" }, mine = (p: string): boolean => p.startsWith("src/"), tick = async (): Promise<string[]> => { w("docs/tasks.md", "[x]\n"); return ["docs/tasks.md"]; };
+  w("docs/tasks.md", "[ ]\n"); await commitStep(c, { ...STEP, step: "s0", paths: ["docs"] }); assert.equal((await commitTask(c, T, mine, tick)).made, false); assert.equal(g(c.place, "status", "--porcelain"), "");
+  w("docs/tasks.md", "half\n"); w("src/a.ts", "a\n"); const r = await commitTask(c, T, mine, tick); assert.deepEqual([r.made, r.files.sort(), r.putBack], [true, ["docs/tasks.md", "src/a.ts"], ["docs/tasks.md"]]); assert.equal(g(c.place, "show", "HEAD:docs/tasks.md"), "[x]"); assert.equal(g(c.place, "status", "--porcelain"), "");
+}));

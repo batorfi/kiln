@@ -266,3 +266,12 @@ On the final code: the whole suite has no failure beyond the 13 that were known 
 - When a person rejects at a gate and the work goes back to an earlier one, their note and comments come along when it is that gate's turn again. Before, only the writers of the earlier gate got them. This holds for every gate with a writer.
 - What a later gate wrote stays out of the commit of an earlier one: an old `pr.md` is no longer committed with the documentation, and the page no longer names it there.
 - Not tried with a real model yet.
+
+### `plan-writer`, version 4
+
+- The paid walk gave about 11,000 words at one gate for 20 lines of code, and the tasks held the code already. Now `plan.md` has at most 600 words and a task at most 120, not counting its files and the numbers it serves; its first line has at most 80 letters. KILN checks all three. As elsewhere they no longer hold once the person asks for something.
+- A task has the lines `Files:`, `Serves:` and `Done when:`. **Only what stands in the list `Files:` may be changed.** Before, each file that a task named was open to the worker, also in "do not touch `src/bank.mjs`". In the list only a path that begins an entry counts. A plan without that line works as before.
+- An answer that a person gives together with an approval reaches every later step, beside the remarks. Before, it stood in that one document only.
+- Questions stand in `plan.md` alone. The step that writes the tasks is told so.
+- The box of a task gets its tick in the commit of its code. A test that waits gets it with the task that makes it pass. An attempt that is set aside takes its ticks with it.
+- Open: with shorter tasks the worker has to think more. Whether a small model then needs more repairs, only a walk with paid models shows.
