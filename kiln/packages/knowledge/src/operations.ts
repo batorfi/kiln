@@ -34,6 +34,7 @@ import {
 } from "./store.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
+import { nameInIndex } from "./index-lines.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
 import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
@@ -119,6 +120,8 @@ export interface IngestExtras {
   fallbackPage?: string;
   /** r35: no keeper is asked. `fallbackPage` is written from the source as it is, and named in the index. */
   asWritten?: boolean;
+  /** Pages that KILN writes itself: the keeper is told so, and what it wrote there all the same is put back. */
+  notHis?: string[];
   /** With `asWritten`: what the page cites, as `path@commit`. */
   code?: string[];
   /** r56 (FR-062, FR-065): a person gave it, by name. Other words under the same name are refused, and not left out without a word. */
@@ -178,27 +181,24 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
   if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
     pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
+    for (const p of pagesWritten.filter((x) => stamp.notHis?.includes(x))) { const was = await committedVaultFile(vaultPath, p); if (was !== null) await writeVaultFile(vaultPath, p, was); }
+    pagesWritten = pagesWritten.filter((p) => !stamp.notHis?.includes(p));
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
       await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
       pagesWritten = [stamp.fallbackPage];
-      if (stamp.asWritten) await nameInIndex(vaultPath, stamp.fallbackPage, sourceContent);
     }
     await stampPages(vaultPath, pagesWritten, stamp);
   } else if (stamp) {
     pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
   }
-  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, ...(stamp?.asWritten ? ["index.md"] : [])])];
+  if (!(await findCommitForUnit(vaultPath, unitId))) for (const p of await pagePaths(vaultPath, pagesWritten)) if (p.startsWith("pages/")) await nameInIndex(vaultPath, p);
+  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, "index.md"])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by, { kind: "contradiction", scope }); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
-}
-
-async function nameInIndex(vaultPath: string, page: string, text: string): Promise<void> {
-  const name = page.replace(/^pages\//, "").replace(/\.md$/, ""), index = (await readVaultFile(vaultPath, "index.md")) ?? "# Index\n";
-  if (!index.includes(`[[${name}]]`)) await writeVaultFile(vaultPath, "index.md", `${index.replace(/\n*$/, "\n")}${/\n[-*] [^\n]*\n*$/.test(index) ? "" : "\n"}- [[${name}]]: ${/^# (.*)$/m.exec(text)?.[1] ?? name}\n`);
 }
 
 /** r56 (R1): how many pages a keeper elsewhere was not given. Absent when there is none, or it runs here. */

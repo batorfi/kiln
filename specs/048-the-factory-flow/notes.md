@@ -385,3 +385,15 @@ In the paid walk each of its 17 requirements could be tested, and all were prove
 - The file told it to put questions into its report, where nobody could answer them. They stand in the document now.
 - KILN names the rules of the project to it too. No names from the code, unless programmers use the feature.
 - Not tried with a real model yet. Open: whether 1000 words are enough for a large feature.
+
+## `keeper`, version 8, and who writes what into the knowledge base
+
+In the paid walk the keeper cost $0.70 of $2.40. Its story page was replaced at each gate and held one gate at the end, because `index.md` never named the page. It got three to six lines for each gate. When it ran out of credit, its consumer halted until KILN was started again, so nothing of the later gates arrived.
+
+- **KILN writes the story of a feature itself**, without a model (`knowledge/src/story.ts`): one entry for each decision, with what the person said. It only adds. Gates that were missed are added with the next one, and an entry that a person took out does not come back. Features that ended before this keep the page they have.
+- **KILN keeps `index.md`**: each new page gets a line, whoever wrote it.
+- **The keeper runs after Architecture, Code review, Verification and Documentation**, and only when they are approved. It gets the approved document, the changes from the commits that the record names, and the names of the pages that exist. What `.kilnignore` names, or what seems to hold a key, is left out.
+- **A keeper that fails holds up nothing.** The gate is tried once more when the next one is ready, and after two tries it is left.
+- **No learning is made** from missing credit, a limit, a slow model, or a failure of the keeper itself.
+- Held against the record of the paid walk: its 14 decisions give a story of about 300 words.
+- Not tried with a real model yet. Open: a gate that is left after two tries is only seen in the record.

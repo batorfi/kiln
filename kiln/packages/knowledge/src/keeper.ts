@@ -37,6 +37,9 @@ export async function scheduleKeeperUnit(f: Factory, key: string, operation: Kee
   return f.tasks.create(key, "kiln.unit", { label: `wiki-${operation}`, steps: 1, needsLane: true, model, workspace, role, inputs }, { kind: "factory" });
 }
 
+/** The keeper's own run did not lead to an answer: out of credit, too slow, or no JSON. Whoever asked can go on without it; every other error is KILN's. */
+export class KeeperFailed extends Error { override name = "KeeperFailed"; }
+
 /** `unit.outcome.result` for a real-role unit is ALWAYS `{label, results: string[]}` — confirmed directly in
  * `workers/src/conversation.ts`'s own `runTurn` (every `"done"` branch wraps the model's final plain-text
  * turn as the LAST entry of `results`, after any echoed tool-call results). Found running T040: casting
@@ -49,9 +52,9 @@ export async function scheduleKeeperUnit(f: Factory, key: string, operation: Kee
 function finalAnswer<T>(result: unknown): T {
   const results = (result as { results?: unknown[] } | undefined)?.results;
   const last = Array.isArray(results) ? results[results.length - 1] : undefined;
-  if (typeof last !== "string") throw new Error(`the keeper's own final message was missing or not a string: ${JSON.stringify(result)}`);
+  if (typeof last !== "string") throw new KeeperFailed(`the keeper's own final message was missing or not a string: ${JSON.stringify(result)}`);
   const answer = objectIn(last);
-  if (!answer) throw new Error(`the keeper's own final message was not valid JSON: ${last}`);
+  if (!answer) throw new KeeperFailed(`the keeper's own final message was not valid JSON: ${last}`);
   return answer as T;
 }
 
@@ -82,7 +85,7 @@ export async function awaitKeeperOutput<T>(f: Factory, created: TaskCreateOutcom
     unit = (await f.tasks.list()).find((t) => t.id === unitId);
     return unit?.status === "terminal";
   }, `keeper unit ${unitId} to settle`, 24000);
-  if (!unit?.outcome || unit.outcome.status !== "completed") throw new Error(`keeper unit ${unitId} did not complete: ${JSON.stringify(unit?.outcome)}`);
+  if (!unit?.outcome || unit.outcome.status !== "completed") throw new KeeperFailed(`keeper unit ${unitId} did not complete: ${JSON.stringify(unit?.outcome)}`);
   return finalAnswer<T>(unit.outcome.result);
 }
 

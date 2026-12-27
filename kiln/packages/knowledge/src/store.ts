@@ -142,6 +142,15 @@ export async function commitDigestAdded(commands: CommandApi, gateId: string, fe
   });
 }
 
+/** KILN told of a gate on the page with the story of its feature. The same fact as a digest that was added, under a key of its own: a gate can have both. */
+export async function commitStoryTold(commands: CommandApi, gateId: string, featureId: string, unit: string, page: string, commit: string | null): Promise<CommandOutcome<null>> {
+  const key = `wiki-story-told:${gateId}`;
+  return commands.run(key, "wiki.story-told", { gateId, page }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.digest-added", subject: `wiki-gate:${gateId}`, at: Date.now(), actor: "factory", cause: key, data: { gateId, featureId, unit, pagesWritten: [page], commit } });
+    return null;
+  });
+}
+
 export async function commitPageDrifted(commands: CommandApi, page: string, citedCommit: string, currentCommit: string, findingId: string): Promise<CommandOutcome<null>> {
   const key = `wiki-page-drifted:${findingId}`;
   return commands.run(key, "wiki.page-drifted", { page, citedCommit, currentCommit, findingId }, async (tx: Tx) => {

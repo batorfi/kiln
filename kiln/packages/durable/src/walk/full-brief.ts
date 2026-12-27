@@ -209,7 +209,8 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   // T052: the feature story is the ONE page extended at every later gate (data-model.md §3) — mechanically,
   // the only page that ever recurs across more than one gate's own digest; a feature with only one gate
   // settled so far has no way yet to tell a story page apart from a one-off, so there is none to single out.
-  const storyPage = [...pageSeenCount.entries()].filter(([, n]) => n > 1).sort((a, b) => (pageSeenAt.get(a[0])! - pageSeenAt.get(b[0])!))[0]?.[0] ?? null;
+  const kept = digests.find((e) => String((e.data as { unit?: unknown }).unit ?? "").startsWith("story:"))?.data as { pagesWritten?: string[] } | undefined; // KILN writes the story itself now, and says so
+  const storyPage = kept?.pagesWritten?.[0] ?? [...pageSeenCount.entries()].filter(([, n]) => n > 1).sort((a, b) => (pageSeenAt.get(a[0])! - pageSeenAt.get(b[0])!))[0]?.[0] ?? null;
 
   const findings = await s.store.docs<WikiFindingDocData>("kiln.wiki-finding");
   const openFindingTextByPage = new Map<string, string[]>();

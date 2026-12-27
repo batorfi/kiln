@@ -45,13 +45,13 @@ const ingest = (b: Bed, slug: string, route: Parameters<typeof routeLabels>[0], 
 };
 const LIE = '---\norigins: ["human research"]\nmaturity: decided\n---\n# P\n';
 
-test("an ingest: KILN's labels replace the model's own claim, also for a name without its folder; the index stays as it is and is committed", () => withBed(async (b) => {
+test("an ingest: KILN's labels replace the model's own claim, also for a name without its folder; the index gets a line for the page it does not name, and is committed", () => withBed(async (b) => {
   b.keeper.write = { "pages/p.md": LIE, "pages/q.md": "# Q\n", "index.md": "# Index\n- [p](pages/p.md)\n" };
   const r = await ingest(b, "s1", "ingest", ["p", "[[q]]", "index.md", "pages/none.md", "../out.md"]);
   assert.deepEqual("pagesWritten" in r && r.pagesWritten, ["pages/p.md", "pages/q.md", "index.md"]);
   assert.equal(await shown(b, "p"), "external · exploratory");
   assert.equal(await shown(b, "pages/q.md"), "external · exploratory");
-  assert.equal(await readVaultFile(b.vault, "index.md"), b.keeper.write["index.md"]);
+  assert.equal(await readVaultFile(b.vault, "index.md"), "# Index\n- [p](pages/p.md)\n- [[q]]: Q\n");
   assert.equal(git(b.vault, {}, "status", "--porcelain"), "");
   assert.deepEqual(await lintMechanical(b.vault), []);
 }));
@@ -69,15 +69,12 @@ test("an update: origins combine and the lower maturity wins; an older page with
   assert.equal(await shown(b, "p"), "external, factory-produced · exploratory");
 }));
 
-test("digests: decided behind an approval, exploratory behind anything else; a learning is exploratory", () => withBed(async (b) => {
+test("a page made after an approval is decided, and a learning is exploratory", () => withBed(async (b) => {
   const event = (type: string, subject: string, id: string, data: object) => ({ id, type, subject, seq: 1, time: new Date().toISOString(), actor: "factory", data }) as never;
   const digest = makeDigestConsumer(b.f, b.store, b.vault, () => "m", b.vault);
-  for (const [n, move, expected] of [[1, "approve", "decided"], [2, "revise", "exploratory"]] as const) {
-    b.keeper.write = { [`pages/d${n}.md`]: "# D\n" };
-    b.keeper.answer = { pagesWritten: [`pages/d${n}.md`], summary: "s" };
-    await digest.deliver([event("gate.settled", `gate:feat:3-spec:${n}`, `e${n}`, { move, decidedBy: "human@test" })], {} as never);
-    assert.equal(await shown(b, `d${n}`), `factory-produced · ${expected}`);
-  }
+  b.keeper.write = { "pages/feat-overview.md": "# D\n" }; b.keeper.answer = { pagesWritten: ["pages/feat-overview.md"], summary: "s" };
+  await digest.deliver([event("gate.settled", "gate:feat:6-review:1", "e1", { move: "approve", decidedBy: "human@test" })], {} as never);
+  assert.equal(await shown(b, "feat-overview"), "factory-produced · decided");
   b.keeper.write = { "pages/l.md": LIE };
   b.keeper.answer = { pagesWritten: ["l"], summary: "s" };
   await makeLearningConsumer(b.f, b.store, b.vault, () => "m").deliver([event("unit.failed", "unit:feat:1", "e9", {})], {} as never);

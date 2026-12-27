@@ -10,6 +10,7 @@ import { collect, fromReader, readRun } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { contentAt, currentCommit, DEFAULT_CODE_ROOT, touchedFilesBetween } from "./code.ts";
 import { featureOf, gateKeyOf } from "./digest-consumer.ts";
+import { nameInIndex } from "./index-lines.ts";
 import { labelled } from "./labels.ts";
 import { commitUnitWork, findCommitForUnit, writeVaultFile } from "./vault.ts";
 
@@ -110,7 +111,8 @@ export function makeReferenceConsumer(storeDir: string, vaultPath: string, codeR
         const text = await generateReference(codeRoot, featureId, mergeCommit, touchedFiles, now);
         const page = `pages/${featureId}-reference.md`;
         await writeVaultFile(vaultPath, page, labelled(text, "approved"));
-        await commitUnitWork(vaultPath, unitId, [page], `reference: ${featureId} at ${mergeCommit}`);
+        await nameInIndex(vaultPath, page);
+        await commitUnitWork(vaultPath, unitId, [page, "index.md"], `reference: ${featureId} at ${mergeCommit}`);
       }
     },
   };

@@ -18,6 +18,8 @@ import { inside, linesOf, markOf, MOST_BYTES } from "./place-service.ts";
 export const MOST_FILES = 300;
 /** What the critics judge by: the constitution, the experience charter and the design system, as text. Pictures are not on the list. */
 const RULES = /^\.specify\/memory\/(constitution\.md|experience-charter\.md|design-system\/.+\.(md|json))$/;
+/** Whether the project keeps this file from KILN, by its `.kilnignore`. */
+export const leftOutIn = (place: string) => async (path: string): Promise<boolean> => excludes(path, parseIgnoreFile((await onDisk(place).text(".kilnignore")) ?? "")) !== null;
 /** Where whoever designs finds the same rules. A folder is named once, and what `.kilnignore` names is left out. */
 export async function rulesIn(place: string): Promise<string[]> {
   const ignored = parseIgnoreFile((await onDisk(place).text(".kilnignore")) ?? ""), out = new Set<string>();
