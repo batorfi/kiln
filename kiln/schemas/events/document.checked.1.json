@@ -1,0 +1,48 @@
+{
+ "$id": "kiln:event:document.checked/1",
+ "additionalProperties": false,
+ "properties": {
+  "again": {
+   "type": "boolean"
+  },
+  "faults": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "files": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kinds": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "files",
+  "faults",
+  "kinds",
+  "again"
+ ],
+ "title": "document.checked (version 1)",
+ "type": "object"
+}

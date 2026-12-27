@@ -15,7 +15,7 @@ test("readConfig parses the valid fixture into the right shape", () => {
   const worker = parsed.roles.get("worker")!;
   assert.equal(worker.role, "worker");
   assert.equal(worker.kind, "work");
-  assert.deepEqual(worker.tools, ["read-file", "write-file"]);
+  assert.deepEqual(worker.tools, ["read-file", "list-files", "find-in-files", "edit-file", "write-file"]);
   assert.equal(worker.judgesGate, null);
   assert.equal(worker.version, 1);
   assert.match(worker.systemPrompt, /KILN worker/);

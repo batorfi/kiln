@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { BENCH_KILL_POINTS } from "#bench/session-task.ts";
 import { readConcept } from "#durable/concept/documents.ts";
 import { showRecord, withReader } from "#durable/record/tools.ts";
-import { EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import { gitIn } from "../../scan/tests/support/repo.ts";
 import { merged, withFactory, type C } from "./support/concept.ts";
 import { json, type Ran } from "./support/kiln.ts";
@@ -18,7 +18,7 @@ const child = (c: C, what: string, point: string, nth: number, log: string): Chi
 const ended = (p: ChildProcess): Promise<string | number | null> => new Promise((r) => (p.exitCode !== null || p.signalCode !== null ? r(p.signalCode ?? p.exitCode) : p.once("exit", (code, signal) => r(signal ?? code))));
 const count = async (c: C, type: string): Promise<number> => (await showRecord(c.w.storeDir)).filter((e) => e.type === type).length;
 /** Merged, and nothing compared yet: there is no explorer until the child has one. */
-const due = (run: (c: C) => Promise<void>) => withFactory(async (c) => { await merged(c); await c.live.close(); writeFileSync(join(c.w.config, "agents", "explorer.md"), EXPLORER_ROLE_TEMPLATE); await run(c); }, { explorer: false });
+const due = (run: (c: C) => Promise<void>) => withFactory(async (c) => { await merged(c); await c.live.close(); writeFileSync(join(c.w.config, "agents", "explorer.md"), shippedRole("explorer")); await run(c); }, { explorer: false });
 
 for (const [point, nth] of [...BENCH_KILL_POINTS.map((p) => [p, 1] as const), ["record.append-after-write", 1] as const, ["record.append-after-write", 5] as const]) test(`a comparison killed at ${point}, time ${nth}: one difference, one page, one event`, { concurrency: true, timeout: 90_000 }, () => due(async (c) => {
   const log = join(c.w.root, "replies");

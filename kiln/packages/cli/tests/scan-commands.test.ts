@@ -4,12 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { readVaultFile } from "#knowledge/vault.ts";
-import { CODEBASE_UNDERSTANDING_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { kiln, json } from "./support/kiln.ts";
 
 const UNDERSTANDING_SUBPROCESS = fileURLToPath(new URL("../../scan/tests/support/understanding-subprocess.ts", import.meta.url));
@@ -146,9 +145,6 @@ test("kiln scan status --json reports waitingOnLane and moduleIndex correctly wh
   }
 }));
 
-test("the default role for module pages is this repository's own (r43 T006)", () => {
-  assert.equal(CODEBASE_UNDERSTANDING_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/codebase-understanding.md", import.meta.url), "utf8"));
-});
 
 test("a repository with no commits is said to have none, by both commands (r43 T002)", async () => {
   const root = mkdtempSync(join(tmpdir(), "r43-scan-empty-"));

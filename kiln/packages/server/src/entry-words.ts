@@ -4,7 +4,9 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { gateName, inWords, MOVED, whoIs } from "./in-words.ts";
 
 /** Kinds of entries that tell how the work went on. What belongs to the inside of KILN, as the lane, is not among them. */
-export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.archived|roadmap\.(?:row-edited|version-produced))/;
+export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun|merged|closed)|branch\.pushed|request\.opened|main\.brought|merge\.asked|private\.cleared|remark\.decided|step\.not-made|document\.(?:checked|committed)|comments\.replied|commands\.(?:allowed|ran)|task\.(?:committed|stopped|resumed)|requirements\.judged|judge\.(?:answered|asked-again|not-seen)|objections?\.(?:answered|accepted)|gate\.answered|spend\.|roadmap\.(?:row-edited|version-produced))/;
+const list = (x: unknown): string => (Array.isArray(x) ? x.map(String) : []).join(" and ") || "a document";
+const usd = (n: unknown): string => `$${Number(n).toFixed(2)}`;
 const up = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const entrySays: typeof says = (e, o) => up(says(e, o));
 function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step had begun before. */ again?: boolean; /** When KILN gave its last sign before this start. */ before?: number; /** A time, as the reader sees it. */ clock?: (at: number) => string } = {}): string {
@@ -37,6 +39,35 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "lane.acquired": return "A step got the lane.";
     case "lane.released": return "A step gave the lane back.";
     case "server.started": return `KILN started.${o.before !== undefined && o.clock ? ` Its last sign before was at ${o.clock(o.before)}.` : ""}`;
+    case "feature.begun": return "KILN made the branch and the copy of the project for this feature.";
+    case "feature.not-begun": return "The feature could not begin.";
+    case "document.checked": return d.faults === 0 ? `KILN checked ${list(d.files)} and found no fault.` : `KILN checked ${list(d.files)} and found ${d.faults} fault${d.faults === 1 ? "" : "s"}. ${d.again ? "The writer tries again." : "The feature stopped."}`;
+    case "gate.answered": return `${up(whoIs(String(e.actor), o.me))} sent ${list([[d.comments, "comment"], [d.words, "change of the words"], [d.questions, "answer"]].filter(([n]) => Number(n) > 0).map(([n, w]) => `${n} ${n === 1 ? w : w === "change of the words" ? "changes of the words" : `${w}s`}`))} with the decision.`;
+    case "requirements.judged": { const all = Number(d.proven) + Number(d.failed) + Number(d.notProven); return Number.isFinite(all) ? `The verifier looked at ${all} requirement${all === 1 ? "" : "s"}: ${d.proven} proven, ${d.failed} failed, ${d.notProven} not proven.` : "The verifier looked at the requirements."; }
+    case "judge.answered": { const who = `The ${String(d.role).replace(/-/g, " ")}`, open = Number(d.raised) + Number(d.stays), n = (x: unknown): string => `${x} objection${Number(x) === 1 ? "" : "s"}`; return d.verdict === "none" ? `${who} gave no judgment.` : open === 0 ? `${who} has no objection${Number(d.settled) > 0 ? " any more" : ""}.` : `${who} raised ${n(d.raised)}${Number(d.settled) > 0 ? `, and settled ${d.settled}` : ""}${Number(d.stays) > 0 ? `; ${n(d.stays)} from before ${Number(d.stays) === 1 ? "stays" : "stay"}` : ""}.`; }
+    case "task.committed": return `${/^R/.test(String(d.task)) ? "A repair" : `Task ${String(d.task ?? "")}${d.of ? ` of ${d.of}` : ""}`} is finished${d.commit ? " and committed" : ". It needed no change"}${d.repairs ? `, after ${d.repairs === 1 ? "one repair" : `${d.repairs} repairs`}` : ""}.`;
+    case "task.stopped": return `KILN stopped at “${String(d.what ?? "")}”: ${({ tests: "it does not pass its tests", nothing: "the worker changed nothing", packages: "the packages need a yes or could not be fetched", document: "the document still has faults", private: "something in it must not leave this machine", push: "the branch could not be pushed", request: "the pull request could not be opened" } as Record<string, string>)[String(d.kind)] ?? "a step could not be made or ended"}.`;
+    case "task.resumed": return d.how === "end" ? "The feature was ended where it stood. Its branch stays." : `It goes on: ${d.how === "model" ? `with the model ${String(d.model)}` : d.how === "self" ? "a person has repaired it" : `it is tried again${d.hint ? " with a hint" : ""}`}.`;
+    case "branch.pushed": return `KILN pushed ${d.commits === 1 ? "one commit" : `${d.commits} commits`} to the feature's branch on the code host.`;
+    case "request.opened": return `${d.made === false ? "The new commits are in" : "KILN opened"} pull request ${d.number}. Nothing is merged by that.`;
+    case "main.brought": return `The newest main was brought into the branch${Number(d.conflicts) > 0 ? `, with ${d.conflicts === 1 ? "one conflict" : `${d.conflicts} conflicts`} for the worker` : ""}.`;
+    case "merge.asked": return `${up(whoIs(String(e.actor), o.me))} asked KILN to ${({ merge: "merge it", close: "close the pull request", rerun: "run the failed checks again", take: "take what is new on the branch", main: "bring in main" } as Record<string, string>)[String(d.what)] ?? "go on"}.`;
+    case "private.cleared": return `${up(whoIs(String(e.actor), o.me))} looked at ${Array.isArray(d.places) && d.places.length !== 1 ? `${d.places.length} places` : "one place"} that looked private, and said that nothing secret stands there.`;
+    case "remark.decided": return `A colleague's remark ${({ worker: "goes to the worker", roadmap: "goes on the roadmap", left: "was left" } as Record<string, string>)[String(d.how)] ?? "was read"}.`;
+    case "feature.merged": return `${up(whoIs(String(d.by), o.me))} merged it ${d.where === "host" ? "on the code host" : "into main on this machine"}.`;
+    case "feature.closed": return "It was closed without merging. Its branch stays.";
+    case "commands.allowed": { const n = (Array.isArray(d.commands) ? d.commands.length : 0) + (d.packages ? 1 : 0); return n === 0 ? "KILN may run no command for this factory." : `KILN may run ${n === 1 ? "one command" : `${n} commands`} for this factory.`; }
+    case "commands.ran": return `KILN ran ${d.kind === "packages" ? "the command for packages" : `“${String(d.command)}”`}: ${d.exit === 0 ? "it passed" : d.ended === "time" ? "it took too long" : d.ended ? "it did not end by itself" : "it failed"}.`;
+    case "judge.asked-again": return `The ${String(d.role).replace(/-/g, " ")} was asked to look again.`;
+    case "judge.not-seen": return `Approved with ${d.parts === 1 ? "one part" : `${d.parts} parts`} that no judge had read.`;
+    case "objections.answered": return `The writer answered ${Number(d.changed) + Number(d.disagrees)} of ${d.asked} objection${d.asked === 1 ? "" : "s"}: ${d.changed} with a change, ${d.disagrees} with a reason against it.`;
+    case "objection.accepted": { const n = Array.isArray(d.objections) ? d.objections.length : 1; return `Approved with ${n === 1 ? "one objection" : `${n} objections`} open, with a reason.`; }
+    case "comments.replied": return `The writer answered ${Number(d.changed) + Number(d.kept)} of ${d.asked} comment${d.asked === 1 ? "" : "s"}${Number(d.wordsChanged) > 0 ? `, and changed ${d.wordsChanged === 1 ? "one of a person's own words" : `${d.wordsChanged} of a person's own words`}` : ""}.`;
+    case "document.committed": return `${up(list(d.files))} as approved ${Array.isArray(d.files) && d.files.length > 1 ? "are" : "is"} in a commit on the feature's branch.`;
+    case "step.told": return "A step was told what it needs.";
+    case "step.not-made": return "A step could not begin.";
+    case "spend.stopped": return `The feature reached its limit: it has cost ${usd(d.spentUsd)} of at most ${usd(d.limitUsd)}, and the next request can cost up to ${usd(d.needsUsd)}.`;
+    case "spend.raised": return `${who(d.by ?? e.actor)} raised the limit from ${usd(d.fromUsd)} to ${usd(d.toUsd)}.`;
     case "feature.archived": return "The feature was put into the archive.";
     default: return `${up(e.type.replace(/[.-]/g, " "))}.`;
   }

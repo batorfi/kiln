@@ -268,7 +268,7 @@ test("kiln init --step models checks and binds a judge on the strongest tier, fr
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
     assert.equal(r.stdout.trim(), "done: models");
     const tiers = readFileSync(join(w.dir, "tiers.yaml"), "utf8");
-    assert.match(tiers, /judge: strongest/);
+    assert.match(tiers, /code-reviewer: strongest/);
   } finally {
     w.cleanup();
   }

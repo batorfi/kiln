@@ -1,7 +1,9 @@
 // The walk's state and its pure reducers (data-model §3.2, research R3/R9). The WHOLE state of a walk lives in the row's checkpoint, so kill-and-resume is the library's, not a new mechanism.
 // Everything here is a function of (flow data, state, inputs): no I/O, no clock — the same inputs give the same next state, which is what lets a restarted row recompute exactly what a killed one was about to do.
+import type { Faulty } from "./document-check.ts";
 import { atUiSlot, consequence, featureReject, order, unitRoles, upstreamOf, type Pins } from "#contracts/flow/index.ts";
 import type { Applicability, BuiltFacts, FlowDefinition, Target } from "#contracts/flow/types.ts";
+import { stepsAt, type GateStep } from "#contracts/flow/work.ts";
 import type { GateKey, MoveKind } from "#contracts/moves.ts";
 import type { RefLocator } from "#contracts/events/grammar.ts";
 import { canonicalJson, sha256Hex } from "../canonical.ts";
@@ -46,9 +48,17 @@ export interface WalkState {
   revs: Record<string, string>;
   /** The previous move's note: the next step's instruction (GATE-5). */
   instruction?: { from: string; note: string };
+  /** r63 T033: how a person said that this step goes on: with a hint, or with another model. */
+  force?: { step: string; model?: string; hint?: string };
+  /** r63: what KILN found wrong in the document of the step that is made next. */
+  faulty?: Faulty;
   recross: Recross | null;
   /** Verification's automatic rounds: used so far, the verdict index, the verdicts consumed, and whether a person has rejected (no more automatic rounds after that). */
   fix: { used: number; ix: number; verdicts: ("pass" | "fail")[]; personRejected: boolean };
+  /** r63 T032: the build that belongs to the approved plan: which attempt, for which round of the Implementation gate, and whether it is finished or was set aside. */
+  build?: { n: number; round: number; done?: true; aside?: true; repairs?: number };
+  /** r63: a feature that KILN builds: its steps are those of `flow/work.ts`. */
+  own?: true;
   /** Units to run before the cursor's own (the build step after a reject or restart). */
   prelude: string[];
   /** r21 (GATE-4, research.md R1): the most recently completed judge unit's own structured verdict for the
@@ -58,7 +68,7 @@ export interface WalkState {
    * around (notes.md): a re-crossed gate with no judge step in between could see a stale value from an
    * earlier round — out of scope for this row's own MVP path, where a judged gate's judge always runs
    * immediately before its own `open()`. */
-  lastVerdict?: { verdict: "approve" | "objection"; note?: string; findings?: JudgeFinding[] | null };
+  lastVerdict?: { verdict: "approve" | "objection"; note?: string; findings?: JudgeFinding[] | null; /** r63: the gate it was given at. */ gate?: GateKey };
 }
 
 export const pinsOf = (p: PinnedState): Pins => ({
@@ -80,7 +90,17 @@ export function startState(_flow: FlowDefinition, pinned: PinnedState, first: Ga
 }
 
 /** The scripted units of the cursor gate's next round, in order (the build step, if any, then author · check · judge). */
-export const queueFor = (flow: FlowDefinition, w: WalkState): string[] => [...w.prelude, ...unitRoles(flow, w.cursor)];
+export const queueFor = (flow: FlowDefinition, w: WalkState): string[] => [...w.prelude, ...(w.own ? ownQueue(flow, w) : unitRoles(flow, w.cursor))];
+/** r63: the steps of the flow's own table, named by their place and number. The first gate behind the restore point is where the code is built. */
+function ownQueue(flow: FlowDefinition, w: WalkState): string[] {
+  const steps = stepsAt(flow, w.cursor); if (steps === null) throw new Error(`KILN does not know the work of the gate ${w.cursor}`);
+  const at = flow.gates.findIndex((g) => g.key === w.cursor), safe = flow.gates.findIndex((g) => g.restorePoint), behind = safe >= 0 && at > safe && w.prelude.length === 0;
+  // built is what belongs to the plan as it was approved last. A walk without that note goes by the gates that were open
+  const first = behind && (w.build ? !(w.build.done && w.build.round === w.rounds[flow.gates[safe]!.key]) : !flow.gates.slice(safe + 1).some((g) => w.rounds[g.key] !== undefined));
+  return [...(first ? ["workers"] : []), ...steps.map((s, i) => `${s.place === "judge" ? "judge" : "author"}.${i}`)];
+}
+/** The step that a name in the queue stands for. Null: the build. */
+export const ownStep = (flow: FlowDefinition, gate: GateKey, name: string): GateStep | null => { const n = /\.(\d+)$/.exec(name)?.[1]; return n !== undefined ? stepsAt(flow, gate)?.[Number(n)] ?? null : name === "judge" ? stepsAt(flow, gate)?.find((s) => s.place === "judge") ?? null : null; };
 
 /** Records the artifact revision of the round about to open. `sameContent` makes a fresh author yield identical content (research R9). */
 export function withRev(flow: FlowDefinition, w: WalkState, gate: GateKey, round: number, sameContent: boolean): WalkState {

@@ -1,38 +1,20 @@
-// r28 (US4, T043-T045, SETUP-7, FR-070/071/074): `ensurePlannerRole`/`downloadDemoFactory` are pure,
-// no-factory file operations — every assertion here runs against a real, hand-built scratch directory, no
+// r28 (US4, T043-T045, SETUP-7, FR-070/071/074): `downloadDemoFactory` is a pure,
+// no-factory file operation — every assertion here runs against a real, hand-built scratch directory, no
 // mocks, same discipline as every other `server/setup/*.ts` test. The real planner-unit / gate0 / revision
 // mechanisms this step wires together live in `director/tests/roadmap/first-draft.test.ts` (fake workers)
 // and `cli/tests/init-commands.test.ts` (a real, live-gated `kiln init --no-browser` walk).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { downloadDemoFactory, ensurePlannerRole } from "#server/setup/roadmap.ts";
+import { downloadDemoFactory } from "#server/setup/roadmap.ts";
 import { openReader } from "#durable/library/open.ts";
 
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "k28roadmap-"));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
-
-test("ensurePlannerRole writes agents/planner.md with kind: planner, idempotently", () => {
-  const w = world();
-  try {
-    ensurePlannerRole(w.dir);
-    const path = join(w.dir, "agents", "planner.md");
-    assert.ok(existsSync(path));
-    const text = readFileSync(path, "utf8");
-    assert.match(text, /kind: planner/);
-    assert.match(text, /role: planner/);
-
-    const before = readFileSync(path, "utf8");
-    ensurePlannerRole(w.dir);
-    assert.equal(readFileSync(path, "utf8"), before, "a second call must never rewrite an existing role file");
-  } finally {
-    w.cleanup();
-  }
-});
 
 test("downloadDemoFactory copies a real, checked, read-only walk to factory.sqlite (FR-074)", async () => {
   const w = world();

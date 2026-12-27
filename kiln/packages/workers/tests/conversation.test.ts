@@ -7,7 +7,7 @@
 // `bindConversationRole`/`toolsFor` guards and the real tool-execution loop run unmocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, heldBackFor, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -174,6 +174,24 @@ test("r31 (BROWN-3): an out-of-territory write-file call pauses even though writ
     const turn = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, decisionFor: async (callId) => { decided.push(callId); return undefined; } }, workspace));
     assert.equal(turn.kind, "awaiting-approval", "a write-file call outside territory pauses, despite write-file's own declared risky: false");
     assert.deepEqual(decided, ["call-1"]);
+  }));
+
+test("r63 T048: the call that waits for a person is kept: a yes runs it, a no goes back to the model, also when it was not the first of its reply", () =>
+  withWorkspace(async (workspace) => {
+    for (const several of [false, true]) for (const decision of ["allow", "refuse"] as const) {
+      const file = `outside-${several}-${decision}.ts`, reply = multiToolCallReply([...(several ? [{ name: "write-file", args: { path: "own.ts", content: "x" }, id: "call-0" }] : []), { name: "write-file", args: { path: file, content: "x" }, id: "call-1" }]);
+      const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => reply }), base = { isOutsideTerritory: (_t: string, a: Record<string, unknown>) => a.path === file };
+      let turn = await workers.runTurn(baseInput(base, workspace)); if (several) { assert.ok(turn.kind === "continue"); turn = await workers.runTurn(baseInput({ ...base, checkpoint: turn.checkpoint }, workspace)); }
+      assert.ok(turn.kind === "awaiting-approval"); assert.equal(turn.checkpoint.awaitingDecision?.id, "call-1"); assert.equal(existsSync(join(workspace, file)), false);
+      const then = await workers.runTurn(baseInput({ ...base, checkpoint: turn.checkpoint, decisionFor: async () => decision }, workspace)); assert.ok(then.kind === "continue"); assert.equal(then.checkpoint.awaitingDecision, undefined); assert.equal(existsSync(join(workspace, file)), decision === "allow"); if (decision === "refuse") assert.match(then.checkpoint.toolCalls!.at(-1)!.result, /refused by a person/);
+    }
+  }));
+
+test("r63 T048: a step that writes a document is refused another file at once, with the names of its own, and nobody is asked", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => toolCallReply("write-file", { path: "tasks.md", content: "x" }) });
+    const turn = await workers.runTurn(baseInput({ isOutsideTerritory: () => true, writesOnly: ["plan.md"], decisionFor: async () => assert.fail("nobody is asked") }, workspace));
+    assert.ok(turn.kind === "continue"); assert.match(turn.checkpoint.toolCalls!.at(-1)!.result, /may write only plan\.md/); assert.equal(existsSync(join(workspace, "tasks.md")), false);
   }));
 
 test("r31 (BROWN-3): an in-territory write-file call never pauses for isOutsideTerritory", () =>
@@ -357,16 +375,36 @@ test("a resumed conversation's next model call is told, by name and argument, wh
     assert.equal(first.kind, "continue");
     if (first.kind !== "continue") return;
 
-    // simulate a brand-new process picking up the SAME checkpoint — nothing in `workers` carries state across calls
-    const fresh = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => (++asked, textReply("done")) });
-    void fresh; // the real resume uses the SAME workers instance in this test; a fresh instance would behave identically since runTurn is stateless
-    await workers.runTurn({ ...baseInput({}, workspace), checkpoint: first.checkpoint });
+    // a process that did not make this call picks up the checkpoint: that is a real interruption (r63 T002)
+    const fresh = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, context) => { secondCallMessages = context.messages; return textReply("done"); } });
+    await fresh.runTurn({ ...baseInput({}, workspace), checkpoint: first.checkpoint });
 
     assert.ok(secondCallMessages, "the second ask must have happened");
     const rendered = secondCallMessages!.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
     assert.match(rendered, /write-file/);
     assert.match(rendered, /out\.txt/);
     assert.match(rendered, /ALREADY EXECUTED/);
+  }));
+
+test("a step that simply goes on after a tool is not told that it was interrupted, and after a real stop only what was done before it is named (r63 FR-006)", () =>
+  withWorkspace(async (workspace) => {
+    const seen: string[] = [], say = (c: Context): void => { seen.push(c.messages.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n")); };
+    let n = 0;
+    const make = () => createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { say(c); n += 1; return n < 4 ? toolCallReply("write-file", { path: `f${n}.txt`, content: "x" }) : textReply("done"); } });
+    const first = make(); let checkpoint = baseInput({}, workspace).checkpoint;
+    for (let i = 0; i < 2; i++) { const r = await first.runTurn({ ...baseInput({}, workspace), checkpoint }); assert.equal(r.kind, "continue"); if (r.kind === "continue") checkpoint = r.checkpoint; }
+    assert.doesNotMatch(seen.join("\n"), /interrupted/i);
+    const after = make();
+    for (let i = 0; i < 2; i++) { const r = await after.runTurn({ ...baseInput({}, workspace), checkpoint }); if (r.kind === "continue") checkpoint = r.checkpoint; }
+    for (const text of seen.slice(2)) { const notice = /You were interrupted[^]*?Continue from here/.exec(text)?.[0] ?? ""; assert.match(notice, /f1\.txt/); assert.match(notice, /f2\.txt/); assert.doesNotMatch(notice, /f3\.txt/); }
+    assert.equal(seen.length, 4);
+  }));
+
+test("a step that used up its rounds says so in a way that no reader takes for a result (r63 T003)", () =>
+  withWorkspace(async (workspace) => {
+    const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => textReply("never asked") });
+    const r = await workers.runTurn({ ...baseInput({}, workspace), mostRounds: 1, checkpoint: { phase: "work", done: 0, results: [], round: 0 } });
+    assert.equal(r.kind, "done"); if (r.kind === "done") assert.equal(r.result.outOfRounds, 1);
   }));
 
 test("a resume with no prior tool calls asks the model with no interruption notice at all", () =>
@@ -539,12 +577,12 @@ test("a judge role bound to a remote-pinned tier dispatches to the real pi-ai mo
     assert.equal(seenModel?.api, "anthropic-messages");
   }));
 
-test("the longest reply is said to a model beyond this machine, and only where a step names one (r56 T045)", () =>
+test("the longest reply is always said to a model beyond this machine: what the step names, or else KILN's own limit, because the router holds back its price (r56 T045, r63)", () =>
   withWorkspace(async (workspace) => {
     const seen: unknown[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, _c, o) => { seen.push((o as { maxTokens?: number }).maxTokens); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } });
     const remote = { role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" };
     await workers.runTurn(baseInput({ ...remote, longestReply: 8000 }, workspace)); await workers.runTurn(baseInput(remote, workspace)); await workers.runTurn(baseInput({ role: "worker", model: "gemma4:4b", longestReply: 8000 }, workspace));
-    assert.deepEqual(seen, [8000, undefined, undefined]);
+    assert.deepEqual(seen, [8000, 32_000, undefined]);
   }));
 
 test("a worker role (local, standard tier) is unaffected by the loaded remote-judge roster", () =>
@@ -572,6 +610,25 @@ test("no readiness probe is consulted at all for a remote judge — the static j
 
 // ── r45 US3 (research.md R10, FR-022): a remote judge's own unreachable provider fails THIS step, named why ──
 
+test("after a real stop a model elsewhere is told that it was interrupted, and gets each answer of a tool once (r63 T048)", () =>
+  withWorkspace(async (workspace) => {
+    writeFileSync(join(workspace, "a.md"), "plain"); writeFileSync(join(workspace, "b.md"), "plain too");
+    for (const files of [["a.md"], ["a.md", "b.md"]]) {
+      const seen: { role: string; toolCallId?: string; content: unknown }[][] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { seen.push(c.messages as never); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } });
+      const toolCalls = files.map((path, i) => ({ id: `call-${i}`, name: "read-file", arguments: { path }, replaySafe: true, executed: true as const, result: readFileSync(join(workspace, path), "utf8"), isError: false, round: i }));
+      await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", checkpoint: { phase: "work", done: 0, results: [], round: files.length - 1, toolCalls } }, workspace));
+      const sent = seen[0]!; assert.deepEqual(sent.filter((m) => m.role === "toolResult").map((m) => m.toolCallId), files.map((_, i) => `call-${i}`)); assert.equal(sent.filter((m) => /You were interrupted/.test(JSON.stringify(m.content))).length, 1);
+    }
+  }));
+
+test("the lines that a judge elsewhere reads get their numbers after the check for secrets: a path alone on its line goes out, a password does not (r63 T048)", () =>
+  withWorkspace(async (workspace) => {
+    const go = async (text: string): Promise<string[]> => { const sent: string[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { sent.push(JSON.stringify(c.messages)); return textReply("approved", { model: "claude-opus-5-5", provider: "anthropic" }); } }); const judge = { role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" };
+      try { await workers.runTurn(baseInput({ ...judge, checkpoint: { phase: "work", done: 0, results: [], round: 0, toolCalls: [{ id: "c0", name: "read-file", arguments: { path: "plan.md" }, replaySafe: true, executed: true, result: text, isError: false, round: 0 }] } }, workspace)); } catch (e) { assert.match((e as Error).message, /egress\.blocked.*secret-shaped/); } return sent; };
+    const ok = await go("# Plan\nspecs/001-try-a-card-payment-again-when-the-bank-was-only/\n"); assert.equal(ok.length, 1); assert.match(ok[0]!, /1: # Plan\\n2: specs\/001-try/);
+    assert.deepEqual(await go("# Plan\npassword: hunter2-FAKE\n"), []);
+  }));
+
 test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachableError, never a fallback or retry", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({
@@ -589,7 +646,15 @@ test("a remote judge whose provider call throws surfaces as RemoteJudgeUnreachab
 test("a remote judge's request that comes back as a failed reply fails the step with its reason, and is never an empty review", () =>
   withWorkspace(async (workspace) => {
     const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async () => ({ ...textReply(""), content: [], stopReason: "error", errorMessage: "402: no credit" }) as never });
-    await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /402: no credit/.test(e.message));
+    await assert.rejects(() => workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)), (e: unknown) => e instanceof RemoteJudgeUnreachableError && /^the credit at \S+ does not cover .* Add credit there, or go on with another model\. \(402: no credit\)$/.test(e.message));
+  }));
+
+test("a router that holds back money for requests in flight is waited for as long as it says, three times at most; a real lack of credit is not (r63)", () =>
+  withWorkspace(async (workspace) => {
+    const held = '402: {"message":"This request would exceed your available credits given your current in-flight requests.","code":402,"metadata":{"reason":"in_flight_budget_exhausted","headers":{"Retry-After":"120"}}}', failed = { ...textReply(""), content: [], stopReason: "error", errorMessage: held };
+    const go = async (bad: number): Promise<{ waits: number[]; asked: number; error: Error | null }> => { let asked = 0, error: Error | null = null; const waits: number[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, pause: async (ms) => { waits.push(ms); }, complete: async () => (++asked <= bad ? failed : { ...textReply("fine"), content: [{ type: "text", text: "fine" }] }) as never }); await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)).catch((e) => { error = e; }); return { waits, asked, error }; };
+    const once = await go(1); assert.deepEqual(once.waits, [120_000]); assert.ok(once.asked >= 2); assert.doesNotMatch(String(once.error), /402/); const never = await go(99); assert.deepEqual(never.waits, [120_000, 120_000, 120_000]); assert.equal(never.asked, 4); assert.ok(never.error instanceof RemoteJudgeUnreachableError); assert.match(never.error.message, /in-flight/);
+    assert.deepEqual([heldBackFor("402: no credit"), heldBackFor('429: {"reason":"in_flight_budget_exhausted"}'), heldBackFor('402: {"reason":"in_flight_budget_exhausted"}')], [null, null, 30_000]);
   }));
 
 test("a path outside the workspace is refused to the model, which goes on with its step", () =>
@@ -866,6 +931,7 @@ test("redact: true sends the request with every secret removed — from inputs, 
       for (const secret of SECRETS) assert.ok(!wire.includes(secret), `a secret was sent: ${secret}`);
       for (const kept of ["keep this line", "and this one", "first", "last", "b.txt"]) assert.ok(wire.includes(kept), `lost "${kept}"`);
       assert.equal(checkpoint.toolCalls[0].result.includes(SECRETS[0]), true, "the local checkpoint is not rewritten");
+      assert.deepEqual(sent!.messages.flatMap((m) => (m.role === "toolResult" ? [m.toolCallId] : [])), ["c0", "c1"], "each answer of a tool is sent once"); assert.equal(wire.split("You were interrupted").length, 2, "and it is told of the stop");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

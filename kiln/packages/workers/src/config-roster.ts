@@ -39,6 +39,8 @@ export class ConfigInvalidError extends Error {
 
 /** `agents/*.md` names no per-role timeout field this row (data-model.md §8) — r16's existing tier-keyed shape
  * is kept rather than inventing a new one. A role resolves to exactly one of these four by its tiers.yaml tier. */
+/** r63 T048: one reply of a writer can be a whole document. A model elsewhere was cut off at two minutes while it still wrote, and what it had written was paid for. */
+export const REMOTE_WRITER_MS = 300_000;
 export const TIER_TIMEOUTS: Record<Tier, number> = {
   strongest: 180_000,
   standard: 120_000,
@@ -140,7 +142,7 @@ export function toolsFor(role: string): ToolDecl[] {
 /** The role that describes a module for a scan. */
 const SCAN_ROLE = "codebase-understanding";
 
-export function bindConversationRole(role: string, roster: RoleRoster, onThisMachine = false): { tier: Tier; timeoutMs: number; systemPrompt: string } {
+export function bindConversationRole(role: string, roster: RoleRoster, onThisMachine?: boolean): { tier: Tier; timeoutMs: number; systemPrompt: string } {
   const { roleFile, tier } = entryFor(role);
   const bound = bindRole(role, tier, roster);
   // r33 (found building T026): a factory's own `tier_overrides` (schema.ts's `checkFactory`) accepts ANY
@@ -150,7 +152,7 @@ export function bindConversationRole(role: string, roster: RoleRoster, onThisMac
   // tier is, like "standard", never a judge's `"strongest"` and never a `"cheap"` scripted stand-in — "standard"
   // is the nearest honest default until a real per-tier timeout concept exists for custom tiers specifically.
   // r43 T043: a researcher reads and weighs before it answers, whatever model it has been given. With `standard` a small model was cut off while it was still thinking.
-  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0, (roleFile.kind === "planner" || role === "concept-maker") && onThisMachine ? LOCAL_PLANNER_MS : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
+  const timeoutMs = Math.max(TIER_TIMEOUTS[bound] ?? TIER_TIMEOUTS.standard, roleFile.kind === "researcher" || role === SCAN_ROLE ? TIER_TIMEOUTS.strongest : 0, (roleFile.kind === "planner" || role === "concept-maker") && onThisMachine ? LOCAL_PLANNER_MS : 0, roleFile.kind === "work" && onThisMachine === false ? REMOTE_WRITER_MS : 0); // r43 T055: the scan's role too, which reads a whole module before it writes its page
   return { tier: bound, timeoutMs, systemPrompt: roleFile.systemPrompt };
 }
 

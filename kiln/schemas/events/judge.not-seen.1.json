@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:judge.not-seen/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "parts": {
+   "type": "integer"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "parts"
+ ],
+ "title": "judge.not-seen (version 1)",
+ "type": "object"
+}

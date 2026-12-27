@@ -1,0 +1,50 @@
+{
+ "$id": "kiln:event:task.committed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "files": {
+   "type": "integer"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "of": {
+   "type": "integer"
+  },
+  "putBack": {
+   "type": "integer"
+  },
+  "repairs": {
+   "type": "integer"
+  },
+  "task": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "with": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "task",
+  "files",
+  "repairs"
+ ],
+ "title": "task.committed (version 1)",
+ "type": "object"
+}

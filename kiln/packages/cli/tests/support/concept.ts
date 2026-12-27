@@ -10,7 +10,7 @@ import { withReader } from "#durable/record/tools.ts";
 import type { TurnInput, TurnResult, WorktreeHead } from "#durable/types.ts";
 import { BenchStore } from "#bench/store.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
-import { EXPLORER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
+import { shippedRole } from "#server/setup/roles.ts";
 import { approveConcept, reviewDraft, type Draft } from "#knowledge/concepts/approve.ts";
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
@@ -40,7 +40,7 @@ export async function openLive(w: World, turn: (i: TurnInput) => Promise<TurnRes
 }
 export async function withFactory(run: (c: C) => Promise<void>, o: { explorer?: false } = {}): Promise<void> {
   const w = makeWorld(), vault = join(w.root, "wiki"), asked: TurnInput[] = [], now: C["reply"] = { now: FOUND };
-  if (o.explorer !== false) writeFileSync(join(w.config, "agents", "explorer.md"), EXPLORER_ROLE_TEMPLATE);
+  if (o.explorer !== false) writeFileSync(join(w.config, "agents", "explorer.md"), shippedRole("explorer"));
   writeFileSync(join(w.config, "workshop.yaml"), "name: w\nowner: zsolt\nroles: [operator, decider, curator]\nroster:\n  - person: zsolt\n    roles: [Decider]\n  - person: script:r14\n    roles: [Decider]\n");
   const open = (): Promise<Live> => openLive(w, async (i) => { asked.push(i); if (now.now instanceof Error) throw now.now; return reply(i, [now.now]); });
   const snapshot = (n: never, k: string) => withReader(w.storeDir, (r) => r.snapshot(n, k)) as never;

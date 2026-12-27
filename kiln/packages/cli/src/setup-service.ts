@@ -17,11 +17,11 @@ import { printable, withholdSecrets } from "#scan/secrets.ts";
 import { tell, type Behind } from "#server/door/pass-on.ts";
 import type { Route } from "#server/http.ts";
 import { hasInterface, readExistingConstitution } from "#server/setup/artifacts.ts";
-import { ensureBenchRoles, ensureKeeperRole, proposeSources, type KnowledgeSource } from "#server/setup/knowledge.ts";
+import { proposeSources, type KnowledgeSource } from "#server/setup/knowledge.ts";
+import { ensureRoles, newsInWords, roleNews, SAME_MODEL } from "#server/setup/roles.ts";
 import type { MachineReport } from "#server/setup/machine.ts";
 import { downloadModel, installedWithSize, KNOWN_SIZE, recommendModels, type Binding, type CheckedModel, type Installed } from "#server/setup/models.ts";
 import type { FirstFactory, KilnHome } from "#server/setup/registry.ts";
-import { ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { inspectSpecKit } from "#server/setup/speckit.ts";
 import { defaultPrivateKeyPath } from "#team/keys.ts";
 import { Fault, twice } from "./confirm.ts";
@@ -145,7 +145,7 @@ export class SetupService {
     if (a.keep === true) return this.keepModels(s, had);
     const here = (await this.t.installed()).map((m) => m.id), one = (n: "judge" | "worker"): string => { const id = text(a, n, 120, true, n === "judge" ? "choose the model that judges" : "choose the model that works")!; if (!here.includes(id)) throw new Fault(422, `${id.slice(0, 60)} is not on this machine`, { field: n }); return id; };
     const worker = one("worker"), away = a.elsewhere === undefined ? null : this.elsewhere(a.elsewhere), judge = away ? undefined : one("judge"), report = this.report(s)!;
-    const go = (): Promise<object> => Promise.resolve(this.begin("models", away ? `KILN tries ${away.model} and ${worker}.` : judge === worker ? `KILN tries ${judge}.` : `KILN tries ${judge} and ${worker}.`, async () => { await this.step("models", s, away?.flags ?? {}, { report, worker, ...(judge ? { judge } : {}) }); return "They answer and can use tools."; }));
+    const go = (): Promise<object> => Promise.resolve(this.begin("models", away ? `KILN tries ${away.model} and ${worker}.` : judge === worker ? `KILN tries ${judge}.` : `KILN tries ${judge} and ${worker}.`, async () => { await this.step("models", s, away?.flags ?? {}, { report, worker, ...(judge ? { judge } : {}) }); return `They answer and can use tools.${judge === worker ? ` ${SAME_MODEL}` : ""}`; }));
     if (!away && !had) return go();
     return twice(a, { title: away ? `Let ${away.model} judge, at ${away.name}?` : "Replace the models that are set up here?", says: [...(away ? [`KILN sends it one short test now. ${away.name} takes a little money for that.`, "A judge reads what the factory has made: specifications, designs and changes of the code. That then leaves this machine. The factory asks you once more before it is made.", away.zdr ? "Only hosts that keep nothing are asked." : `What ${away.name} keeps is told by its own terms.`] : []), ...(had ? [`${count(had.models, "model")} ${had.models === 1 ? "is" : "are"} set up in models.yaml and tiers.yaml. Setup writes both files new.`] : [])] }, [away?.flags, judge, worker, had], go);
   }
@@ -195,9 +195,8 @@ export class SetupService {
     const beyond = this.beyond(s); if (beyond.length > 0) flags.profile = "remote-capable"; says.push(beyond.length > 0 ? `This factory may send its code, specifications and designs to ${beyond.join(", ")}. Text that looks like a secret is stopped.` : "Its work stays on this machine.");
     if (beyond.length === 0 && this.searches()) says.push("It may read and search the public web, for concepts and research only. That is the default of this workshop, and it is changed on Models & policy.");
     return twice(a, { title: `Make the factory ${name}?`, says }, [flags, commit, folder], async () => this.begin("factory", `KILN makes the factory ${name}.`, async () => {
-      ensureKeeperRole(this.d.configDir); ensureBenchRoles(this.d.configDir); ensurePlannerRole(this.d.configDir); // before the settings are recorded, or a page would call them changed
       const heard: string[] = []; try { await this.step("first_factory", s, flags, { unattended: true }, (l) => heard.push(l)); } catch (e) { throw new Error(`${why(e)}. Press again with the same name: it goes on where it stopped`); }
-      const f = this.made(s)!; this.d.changed(); this.d.owner?.start(f.storePath); return `The factory ${name} is made.${this.d.owner ? " KILN starts it now." : ""}`;
+      const f = this.made(s)!; this.d.changed(); this.d.owner?.start(f.storePath); const news = roleNews(this.d.configDir).filter((n) => n.newer); return `The factory ${name} is made.${news.length > 0 ? ` ${news.map(newsInWords).join(" ")}` : ""}${this.d.owner ? " KILN starts it now." : ""}`;
     }));
   }
   private searches(): boolean { try { return researchPolicy(readConfig(this.d.configDir)).searchByDefault; } catch { return false; } }

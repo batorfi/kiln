@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-26 — motion for work, and three parts for reading and answering
+- **What.** Motion may say that KILN works: a moving line, and a turning ring for a judge. New components: *track*, *comment*, *question*.
+- **Why.** r63 makes a feature really go through its gates. Steps take minutes, so a person has to see whose turn it is; and documents are read and answered piece by piece.
+- **Decided by.** human@batorfi, 2026-12-26, with the designs of r63 (`specs/048-the-factory-flow/design/`).
+- **Breaking.** None. *gate-rail* stays for the record.
+
 ## 0.3.0 — 2026-12-26 — two colours for charts
 - **What.** `color.chart.1` (teal, KILN's work), `color.chart.2` (amber, waiting for a person) and `color.chart.rest` (a neutral for what is left over), light and dark, with their contrast pairs. The same colour means the same thing in every chart.
 - **Why.** r36 shows where the time of a feature went, and no token was meant for an area in a chart. The pairs were tried for light, dark and colour blindness.

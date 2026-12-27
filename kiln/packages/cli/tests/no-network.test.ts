@@ -113,6 +113,13 @@ test("no source file anywhere listens or connects with a port or host — except
   for (const f of files) {
     const relPath = relative(kilnDir, f);
     const text = readFileSync(f, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    // r63: the one file that tries to get out of KILN's own containment, from inside it. It may name this machine and the address that is reserved for documentation (RFC 5737), and nothing else.
+    if (relPath === "packages/bench/src/spike/contained.ts") {
+      const raw = readFileSync(f, "utf8"); // the line above leaves out what follows "http://"
+      assert.deepEqual([...new Set(raw.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g))].sort(), ["127.0.0.1", "192.0.2.1"], relPath); assert.doesNotMatch(raw, /https:|node:(http|https|http2|dgram|tls|dns)\b/, relPath);
+      assert.deepEqual([...raw.matchAll(/\bhost: ([^,}\s]+)/g)].map((m) => m[1]).sort(), ['"127.0.0.1"', '"192.0.2.1"'], relPath);
+      assert.deepEqual([...raw.matchAll(/http:\/\/[^"/]*/g)].map((m) => m[0]), ["http://127.0.0.1:"], relPath); continue;
+    }
     const isAllowedListener = allowedFetch.has(relPath);
     for (const m of text.matchAll(/\.(listen|connect|createConnection)\s*\(([^)]*)\)/g)) {
       const args = m[2].split(",").map((s) => s.trim());

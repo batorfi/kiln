@@ -95,10 +95,10 @@ test("only a model on this machine is asked of Ollama: a cloud model gets its tu
   assert.deepEqual(asked, ["reconcile local", "load local", "unload local", "reconcile undefined"]);
 });
 
-test("this repository's keeper runs on the workers' model, a role without a tier on the judges', and a worker is no judge's stand-in", () => {
+test("this repository's keeper, planner and checker of the wiki run on the workers' model, a role without a tier on the judges', and a worker is no judge's stand-in", () => {
   const real = createRealWorkers(new URL("../../../../kiln.config/", import.meta.url).pathname);
   try {
-    assert.deepEqual(["keeper", "wiki-lint", "planner", "code-reviewer", "worker"].map((r) => real.policy.resolveModelFor(r)), ["gemini-4-neon", "claude-opus-5.6", "claude-opus-5.6", "claude-opus-5.6", null]);
+    assert.deepEqual(["keeper", "wiki-lint", "planner", "researcher", "code-reviewer", "worker"].map((r) => real.policy.resolveModelFor(r)), ["gemini-4-neon", "gemini-4-neon", "gemini-4-neon", "claude-opus-5.6", "claude-opus-5.6", null]);
   } finally { real.close(); }
 });
 

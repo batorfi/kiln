@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:private.cleared/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "places": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "feature",
+  "places"
+ ],
+ "title": "private.cleared (version 1)",
+ "type": "object"
+}

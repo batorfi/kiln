@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:main.brought/1",
+ "additionalProperties": false,
+ "properties": {
+  "conflicts": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "main": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "main",
+  "conflicts"
+ ],
+ "title": "main.brought (version 1)",
+ "type": "object"
+}

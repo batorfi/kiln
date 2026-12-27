@@ -1,0 +1,48 @@
+{
+ "$id": "kiln:event:commands.ran/1",
+ "additionalProperties": false,
+ "properties": {
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "ended": {
+   "enum": [
+    "time",
+    "stopped",
+    "not-started"
+   ],
+   "type": "string"
+  },
+  "exit": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "packages",
+    "check"
+   ],
+   "type": "string"
+  },
+  "ms": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "kind",
+  "command",
+  "commit",
+  "ms"
+ ],
+ "title": "commands.ran (version 1)",
+ "type": "object"
+}

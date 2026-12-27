@@ -1,0 +1,42 @@
+/* r63 design study: the track of a feature, the document one answers, and the judge's exchange. Every value is a design-system token. */
+.track { display: flex; list-style: none; margin: 0; padding: var(--space-2) 0 0; }
+.track li { flex: 1 1 0; min-width: 0; position: relative; text-align: center; font-size: .74rem; line-height: 1.3; color: var(--color-text-muted); }
+.track li::before { content: ""; position: absolute; top: 11px; right: 50%; width: 100%; height: 3px; background: var(--color-border-default); }
+.track li:first-child::before { display: none; }
+.track b { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto var(--space-2); border-radius: 50%; border: 2px solid var(--color-border-strong); background: var(--color-surface-raised); font-size: .72rem; }
+.track .done b { background: var(--color-action-primary); border-color: var(--color-action-primary); color: var(--color-text-on-accent); }
+.track .done::before, .track .at::before { background: var(--color-action-primary); }
+.track .skip b { border-style: dashed; }
+.track .at { color: var(--color-text-primary); font-weight: 700; }
+.track .work b, .track .judge b { border-color: var(--color-status-info-fg); color: var(--color-status-info-fg); }
+.track .wait b { background: var(--color-status-wait-fg); border-color: var(--color-status-wait-fg); color: var(--color-surface-raised); box-shadow: 0 0 0 5px var(--color-status-wait-bg); }
+.track .halt b { background: var(--color-status-danger-fg); border-color: var(--color-status-danger-fg); color: var(--color-surface-raised); }
+.track .work::before, .track .judge::before { background: linear-gradient(90deg, var(--color-status-info-bg) 0 35%, var(--color-status-info-fg) 50%, var(--color-status-info-bg) 65%); background-size: 250% 100%; animation: along 1.8s linear infinite; }
+.track .judge b::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--color-status-info-fg); border-right-color: transparent; border-bottom-color: transparent; animation: turn 2.4s linear infinite; }
+.track .back::before { animation-direction: reverse; }
+@keyframes along { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+.still .track li::before, .still .track b::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .track li::before, .track b::after { animation: none !important; } }
+.track--small li { font-size: 0; } .track--small b { width: 14px; height: 14px; font-size: 0; margin-bottom: 0; } .track--small li::before { top: 6px; height: 2px; } .track--small .judge b::after { inset: -5px; } .track--small .wait b { box-shadow: 0 0 0 3px var(--color-status-wait-bg); }
+.beat { list-style: none; margin: 0; padding: 0; } .beat li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border-default); } .beat li:last-child { border-bottom: 0; } .beat .on { font-weight: 600; } .beat .next { color: var(--color-text-muted); } .beat time { font-variant-numeric: tabular-nums; color: var(--color-text-muted); font-weight: 400; }
+.brief { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--space-5); align-items: start; margin-top: var(--space-4); }
+@media (min-width: 1101px) { .brief > .stack:last-child { position: sticky; top: var(--space-4); } } /* the moves stay in view beside a long document */
+.part { padding: var(--space-4) 0; border-top: 1px solid var(--color-border-default); } .part:first-of-type { border-top: 0; } .part > p { max-width: 68ch; line-height: 1.6; } .part h3 { font-size: .98rem; margin: 0 0 var(--space-1); } .part .id { color: var(--color-text-muted); font-size: .8rem; margin-right: var(--space-2); font-weight: 400; }
+.part__foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); align-items: center; font-size: .84rem; color: var(--color-text-muted); margin-top: var(--space-2); }
+.say { border: 1px solid var(--color-border-strong); border-left: 3px solid var(--color-action-primary); border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: var(--space-3) var(--space-4); margin: var(--space-3) 0 0; background: var(--color-surface-sunken); } .say p { margin: 0; } .say .who { font-size: .8rem; color: var(--color-text-muted); margin-bottom: var(--space-1); } .say + .say { margin-top: var(--space-2); } .say--answer { border-left-color: var(--color-status-info-fg); margin-left: var(--space-6); background: var(--color-surface-raised); } .say textarea { width: 100%; font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-2); }
+.ask { background: var(--color-status-wait-bg); border-radius: var(--radius-md); padding: var(--space-4); margin: 0 0 var(--space-3); } .ask > p { margin: 0 0 var(--space-2); } .button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--color-action-primary); }
+.mine { border-bottom: 2px solid var(--color-action-primary); }
+.move { padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); } .move:first-of-type { border-top: 0; padding-top: 0; } .move .button { width: 100%; white-space: normal; text-align: left; } .move p { margin: var(--space-2) 0 0; font-size: .85rem; color: var(--color-text-secondary); }
+.need { list-style: none; margin: var(--space-2) 0 0; padding: 0; } .need li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-1) 0; }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); } .shot { margin: 0; } .shot figcaption { font-size: .84rem; margin-top: var(--space-2); color: var(--color-text-secondary); }
+.mock { position: relative; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-sunken); padding: var(--space-4); min-height: 150px; } .mock p { margin: 0 0 var(--space-2); } .mock .bar { height: 6px; border-radius: 3px; background: var(--color-border-default); margin-bottom: var(--space-3); } .mock .btn { display: inline-block; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 2px var(--space-3); font-size: .84rem; background: var(--color-surface-raised); } .pin { position: absolute; top: -10px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-accent); font-size: .78rem; font-weight: 700; }
+.diagram { width: 100%; height: auto; } .diagram rect { fill: var(--color-surface-sunken); stroke: var(--color-border-strong); } .diagram .new { stroke: var(--color-action-primary); stroke-width: 2; } .diagram text { fill: var(--color-text-primary); font: 13px var(--font-sans); } .diagram .small { fill: var(--color-text-muted); font-size: 11.5px; } .diagram path { stroke: var(--color-border-strong); fill: none; stroke-width: 1.5; }
+.count { height: 8px; display: flex; gap: 3px; margin: var(--space-2) 0; } .count i { flex: 1; border-radius: 2px; background: var(--color-border-default); } .count .y { background: var(--color-action-primary); } .count .n { background: var(--color-status-info-fg); } .count .x { background: var(--color-status-danger-fg); }
+.quiet-parts .facts { font-size: .9rem; } .brief .card + .card { margin-top: 0; } pre.code { overflow-x: auto; }
+.track-word { display: none; }
+@media (max-width: 1100px) { .brief { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 719px) { .track li { font-size: 0; } .track b { width: 16px; height: 16px; font-size: 0; margin-bottom: 0; } .track li::before { top: 7px; } .track-word { display: block; font-weight: 600; margin: var(--space-3) 0 0 !important; } .shots { grid-template-columns: minmax(0, 1fr); } .page-header { flex-wrap: wrap; } }
+.say + .row, .row + .say, .side-note + .say { margin-top: var(--space-3); }
+.track .host b { border-style: dashed; border-color: var(--color-text-muted); } .track .end b { background: var(--color-action-primary); border-color: var(--color-action-primary); color: var(--color-text-on-accent); }
+.states .card h2, .halves .card h2 { margin-bottom: var(--space-2); }

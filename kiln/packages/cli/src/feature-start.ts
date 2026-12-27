@@ -1,0 +1,189 @@
+// r63 T011 (FR-001, FR-002, research R2, R4, R11): how a feature that KILN builds itself begins, and what is missing before it can. What is missing is said at the Roadmap gate, before the approval, and refuses it:
+// a feature that stops at its first step because a key is not set would cost the person a decision for nothing.
+import { listsOf, readAllowed, suggest, writeAllowed } from "./allowed-commands.ts";
+import type { AllowedCommands } from "#durable/types.ts";
+import { matches, parsePattern } from "#contracts/glob.ts";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
+import { means, prove, runContained, type Proof } from "#bench/spike/contained.ts";
+import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
+import { v2 } from "#contracts/flow/v2.ts";
+import type { Factory } from "#durable/factory.ts";
+import type { FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi } from "#durable/types.ts";
+import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
+import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
+import * as copiesPort from "#server/copies-port.ts";
+import { KINDS, list, named, rulesOf } from "./policy-words.ts";
+import { privateIn } from "./private-search.ts";
+import { installedIn, prepare } from "./spec-kit.ts";
+import { listInstalledModels } from "#server/setup/models.ts";
+
+export interface FeatureStartOptions {
+  /** The product's code, and the folder in which the copies are. */
+  repo: string; copies: string;
+  factory: string;
+  /** The settings as they are now, each time anew. */
+  config(): ParsedConfig;
+  env?: Record<string, string | undefined>;
+  /** The models that Ollama has. For tests. */
+  installed?(): string[];
+  /** Whether commands can be shut in here. For tests. */
+  proof?(): Promise<Proof>;
+  /** The folder of this machine with what people allowed. */
+  allowed?: string;
+}
+export interface RoleLook { role: string; name: string; model: string | null; where: ProviderLocality | null }
+export interface StartLook extends FeatureStart { who: RoleLook[]; /** Kinds of text that may go to models elsewhere, in words. */ leaves: string[]; main: { name: string; commit: string } | null; specKit: string | null }
+
+/** The tier of a role as `tiers.yaml` and the factory's own settings say it. The three kinds of the workers' own rule stand on the strongest when nobody named one. */
+function modelOf(c: ParsedConfig, factory: string, role: string): ModelEntry | null {
+  const kind = String(c.roles.get(role)?.kind ?? ""), own = c.factories.get(factory)?.tierOverrides, mine = typeof own === "object" && own !== null ? (own as Record<string, unknown>)[role] : undefined;
+  const tier = (kind === "judge" ? undefined : mine) ?? c.tiers[role] ?? (["planner", "keeper", "researcher"].includes(kind) ? "strongest" : undefined);
+  return tier === undefined ? null : [...c.models.values()].find((m) => m.tier === tier) ?? null;
+}
+const KEYS: Record<string, string> = { openrouter: "OPENROUTER_API_KEY", anthropic: "ANTHROPIC_API_KEY" };
+/** The name of the variable that has the key, and never the key. */
+const keyOf = (credentials: unknown, type: unknown): string | null => { const m = /^(?:env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Z_][A-Z0-9_]*))$/.exec(String(credentials ?? "")); return m?.[1] ?? m?.[2] ?? m?.[3] ?? KEYS[String(type)] ?? null; };
+/** The kinds of text that this role may not send there. A step can hold any of them, so each has to be allowed. */
+function shut(c: ParsedConfig, factory: string, role: string, where: "private" | "remote"): string[] {
+  const f = c.factories.get(factory); if ((f?.profile ?? "local-only") === "local-only") return Object.keys(KINDS);
+  const speaksOf = (r: Record<string, unknown>): boolean => r.roles === undefined || (Array.isArray(r.roles) ? r.roles.includes(role) : r.allow !== true);
+  return Object.keys(KINDS).filter((k) => rulesOf(f).find((r) => speaksOf(r) && r.category === k && (r.locality === where || r.locality === "any"))?.allow !== true);
+}
+
+let shutIn: Promise<Proof> | undefined;
+/** Tried once in a process. What failed is tried again. */
+function proven(): Promise<Proof> { const p = (shutIn ??= prove()); void p.then((x) => { if (!x.contained && shutIn === p) shutIn = undefined; }); return p; }
+
+export async function lookAtStart(o: FeatureStartOptions): Promise<StartLook> {
+  const missing: string[] = [], roles: Record<string, FeatureBinding> = {}, who: RoleLook[] = [], leaves = new Set<string>(); let main: StartLook["main"] = null, specKit: string | null = null;
+  try { main = await copiesPort.mainOf(o.repo, { ask: false }); } catch (e) { missing.push(e instanceof copiesPort.CopyError ? e.message : "this project cannot be read"); }
+  const kit = await installedIn(o.repo).catch(() => null); specKit = kit?.version ?? null;
+  if (!kit) missing.push("Spec Kit's files in this project cannot be read"); else if (kit.missing.length > 0) missing.push(...kit.missing);
+  else if (main) {
+    // the copy is made from the main branch: what is only in the person's own folder is not in it
+    const need = [".specify/scripts/bash/setup-plan.sh", ".specify/scripts/bash/setup-tasks.sh", ".specify/templates/spec-template.md", ...Object.values(kit.commands)];
+    const there = new Set((await copiesPort.gitIn(o.repo, ["ls-tree", "-r", "--name-only", "-z", main.commit, "--", ...need]).catch(() => "")).split("\0"));
+    if (need.some((p) => !there.has(p))) missing.push(`Spec Kit is set up in this project, and not yet committed on ${main.name}`);
+  }
+  let c: ParsedConfig | null = null; try { c = o.config(); } catch { missing.push("the settings of this factory cannot be read"); }
+  if (c) {
+    const env = o.env ?? process.env, without: string[] = [], unpriced = new Set<string>(), keys = new Map<string, string>(), closed = new Map<string, string[]>(), here = new Set<string>();
+    for (const role of rolesNeeded(v2)) {
+      const file = c.roles.get(role), m = file ? modelOf(c, o.factory, role) : null, where = m ? modelLocalityOf(c, m) ?? null : null;
+      who.push({ role, name: named(role), model: m ? String(m.id) : null, where });
+      if (!file || !m || !where) { without.push(named(role)); continue; }
+      roles[role] = { model: String(m.id), ...(typeof file.version === "number" ? { roleVersion: file.version } : {}) };
+      if (where === "local") { here.add(String(m.id)); continue; }
+      const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type);
+      if (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) unpriced.add(String(m.id));
+      if (key && !env[key]) keys.set(key, String(first));
+      const no = shut(c, o.factory, role, where); if (no.length > 0) { const k = `${list(no.map((x) => KINDS[x]!))}|${where}`; closed.set(k, [...(closed.get(k) ?? []), named(role)]); }
+      for (const k of Object.keys(KINDS)) if (!no.includes(k)) leaves.add(KINDS[k]!);
+    }
+    if (without.length > 0) missing.push(`no model is set for: ${list(without)}`);
+    for (const id of unpriced) missing.push(`the model ${id} has no price in models.yaml, so its cost cannot be kept under the limit`);
+    for (const [k, provider] of keys) missing.push(`the key for ${provider} is not set (${k})`);
+    for (const [k, names] of closed) { const [what, where] = k.split("|"); missing.push(`the settings do not let ${what} go to a model ${where === "private" ? "on your own network" : "elsewhere"}, which is where these work: ${list(names)}`); }
+    if (here.size > 0) { const have = new Set((o.installed ?? listInstalledModels)()); for (const id of here) if (!have.has(id) && !have.has(`${id}:latest`)) missing.push(`the model ${id} is not installed on this machine`); }
+  }
+  const proof = await (o.proof ?? proven)().catch((e: Error): Proof => ({ contained: false, got: [e.message] }));
+  if (!proof.contained) missing.push(`KILN cannot shut in the commands of a feature on this machine: ${proof.got.join("; ").slice(0, 200)}`);
+  return { roles, missing, who, leaves: [...leaves], main: main && { name: main.name, commit: main.commit }, specKit };
+}
+
+/** A file of the copy, never through a link and never from outside. Null: it is not there. */
+async function insideOf(place: string, path: string): Promise<string | null> {
+  const at = join(place, path), there = await lstat(at).catch(() => null); if (!there?.isFile()) return null;
+  const real = await realpath(at); if (!real.startsWith((await realpath(place)) + sep)) return null;
+  return real;
+}
+const digestIn = async (place: string, path: string): Promise<string | null> => { const real = await insideOf(place, path); return real === null ? null : createHash("sha256").update(await readFile(real)).digest("hex"); };
+/** All files of the copy as Git names them, also new ones, and how to read one. */
+async function project(place: string): Promise<{ paths: string[]; read(path: string): Promise<Buffer | null> }> {
+  const paths = (await copiesPort.gitIn(place, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])).split("\0").filter(Boolean); return { paths, read: async (path) => { const at = await insideOf(place, path); return at === null ? null : readFile(at); } };
+}
+/** The names of the variables that have KILN's own keys. */
+function ownKeys(o: FeatureStartOptions): Set<string> { const out = new Set<string>([...Object.values(KEYS), "PARALLEL_API_KEY"]); try { for (const p of o.config().providers.values()) { const k = keyOf(p.credentials, p.type); if (k) out.add(k); } } catch { /* the known ones */ } return out; }
+/** The end of what a command said, as a page and a worker read it. */
+const MOST_SAID = 40_000;
+/** More than a person can read at a gate, and than the check lets through. */
+const MOST_READ = 2_000_000;
+/** Where Spec Kit notes which feature it works on. KILN writes it for each command itself: it belongs to no task, and nobody is told of it. */
+const KIT_NOTE = ".specify/feature.json";
+/** Is this file one of these, and none of the documents that were approved? Null: every file but those. */
+function isOf(copy: FeatureCopy, files: readonly string[] | null): (path: string) => boolean { const may = files?.map((f) => parsePattern(f.includes("/") ? f : `/${f}`)), docs = `${copy.documents}/`; return (p) => p !== KIT_NOTE && !p.startsWith(docs) && (may === undefined || may.some((x) => matches(x, p))); }
+export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look(): Promise<StartLook> } {
+  return {
+    look: () => lookAtStart(o),
+    start: () => lookAtStart(o),
+    read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
+    list: async (copy, folder) => { const at = join(copy.place, folder), there = await lstat(at).catch(() => null); if (!there?.isDirectory() || !(await realpath(at)).startsWith((await realpath(copy.place)) + sep)) return []; return (await readdir(at)).sort().slice(0, 1000); },
+    begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
+    commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents], subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made, files: r.files.slice(0, 200) }; },
+    write: async (copy, files) => {
+      for (const f of files) {
+        const at = join(copy.place, f.path), up = dirname(at); if (!(await lstat(up).catch(() => null)) && (await realpath(dirname(up)).catch(() => "")).startsWith((await realpath(copy.place)) + sep)) await mkdir(up); // somebody took the folder away
+        const folder = await realpath(up); if (!folder.startsWith((await realpath(copy.place)) + sep)) throw new Error("a document of this feature leads out of its copy");
+        const to = join(folder, basename(at)), there = await lstat(to).catch(() => null); if (there?.isFile() && (await readFile(to, "utf8")) === f.text) continue;
+        const part = `${to}.kiln-new`; await rm(part, { force: true }); await writeFile(part, f.text, { flag: "wx" }); await rename(part, to); // never half a document, and in place of a link, not through it
+      }
+    },
+    commands: async (copy) => { const allowed = await readAllowed(o.allowed!, o.factory), f = await project(copy.place), { lists, ...a } = allowed ?? { lists: null }; return { allowed: allowed && (a as AllowedCommands), suggested: await suggest(f.paths, f.read), packagesChanged: allowed !== null && allowed.packages !== null && lists !== (await listsOf(f.paths, f.read)) }; },
+    allow: async (copy, set, by) => {
+      const own = ownKeys(o), bad = (set.variables ?? []).find((v) => own.has(v)); if (bad) throw new Error(`${bad} is a key of KILN's. No command gets it`);
+      if (set.local !== undefined && means() === "bwrap") throw new Error("on this system KILN cannot open programs of this machine to a contained command");
+      const f = await project(copy.place); await writeAllowed(o.allowed!, o.factory, set, { by, at: Date.now(), lists: set.packages ? await listsOf(f.paths, f.read) : null });
+    },
+    run: async (copy, { kind, text, signal }) => {
+      const a = await readAllowed(o.allowed!, o.factory); if (!a || (kind === "packages" ? a.packages !== text : !a.commands.includes(text))) throw new Error("this command is not allowed");
+      if (kind === "packages") { const f = await project(copy.place); if (a.lists !== (await listsOf(f.paths, f.read))) throw new Error("the list of packages has changed, so the command that fetches them needs a new yes"); }
+      const proof = await (o.proof ?? proven)(); if (!proof.contained) throw new Error(`KILN cannot shut in commands on this machine: ${proof.got.join("; ").slice(0, 200)}`);
+      const own = ownKeys(o), commit = (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), r = await runContained(text, { copy: copy.place, own: copiesPort.ownFolderOf(copy.place), ms: a.minutes * 60_000, variables: a.variables.filter((v) => !own.has(v)), ...(a.local !== undefined && kind !== "packages" ? { local: a.local } : {}), ...(kind === "packages" ? { network: true } : {}), ...(signal ? { signal } : {}) });
+      const said = r.output.length > MOST_SAID ? r.output.slice(-MOST_SAID) : r.output; return { kind, text, commit, exit: r.exit, ms: r.ms, ...(r.ended ? { ended: r.ended } : {}), output: said, cut: r.cut || said !== r.output, ...(r.refused ? { refused: true as const } : {}) };
+    },
+    commitTask: async (copy, c) => { const { files, ...rest } = c; const r = await copiesPort.commitTask(copy, rest, isOf(copy, files)); return { ...r, putBack: r.putBack.filter((p) => p !== KIT_NOTE) }; },
+    taskCommits: (copy, steps) => copiesPort.commitsOf(copy, steps),
+    since: async (copy, was, exactly) => { const from = was === null || exactly ? was : ((await copiesPort.mainIn(copy)) ?? was); return { head: (await copiesPort.gitIn(copy.place, ["rev-parse", "HEAD"])).trim(), files: from === null ? [] : (await copiesPort.gitIn(copy.place, ["diff", "--name-only", "--no-renames", "--ignore-submodules=all", "-z", from, "HEAD"])).split("\0").filter(Boolean) }; },
+    loose: async (copy) => (await copiesPort.changedIn(copy.place)).map((x) => x.path),
+    keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
+    putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
+    setAside: (copy, x) => copiesPort.setAside(copy, { ...x, feature: basename(copy.place) }),
+    host: {
+      place: (copy) => copiesPort.hostOf(copy.place), sends: (copy) => copiesPort.toSend(copy), search: (copy, x) => privateIn(copy.place, x), push: (copy, commit) => copiesPort.pushBranch(copy, commit), open: (copy, x) => copiesPort.openRequest(copy, x), state: (copy, n) => copiesPort.stateOf(copy, n), theirs: (copy) => copiesPort.theirsOf(copy),
+      take: (copy, feature) => copiesPort.takeTheirs(copy, feature), merge: (copy, x) => copiesPort.mergeThere(copy, x), mergeHere: (copy, x) => copiesPort.mergeHere(copy, x), close: (copy, n) => copiesPort.closeThere(copy, n), again: (copy, url) => copiesPort.checkAgain(copy, url), output: (copy, url) => copiesPort.outputOf(copy, url),
+      main: (copy, x) => copiesPort.mainNow(copy, x), inMain: (copy, commit) => copiesPort.inMain(copy, commit), conflicts: (copy) => copiesPort.openConflicts(copy.place),
+      // Spec Kit's own note may lie changed in the copy, and main may bring another one
+      bring: async (copy, x) => { await copiesPort.putBack(copy.place, [KIT_NOTE]); return copiesPort.bringMain(copy, x); },
+    },
+    modelsFor: async (role) => {
+      const c = o.config(), env = o.env ?? process.env; let have: Set<string> | null = null; const now = modelOf(c, o.factory, role)?.id;
+      return [...c.models.values()].flatMap((m) => {
+        const where = modelLocalityOf(c, m) ?? null; if (!where || m.id === now || typeof m.tier !== "string") return [];
+        const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type), is = { id: String(m.id), tier: m.tier, where };
+        if (where === "local") { have ??= new Set((o.installed ?? listInstalledModels)()); return have.has(is.id) || have.has(`${is.id}:latest`) ? [is] : []; }
+        return (key && !env[key]) || (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) || shut(c, o.factory, role, where).length > 0 ? [] : [is];
+      });
+    },
+    prepare: async (copy, { documents, command, words }) => {
+      const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;
+      const found = await Promise.all(documents.map(async (path) => ({ path, digest: await digestIn(copy.place, path) })));
+      return {
+        documents: found.filter((d): d is { path: string; digest: string } => d.digest !== null),
+        ...(made ? { command: { text: made.text, source: made.source, digest: made.digest, writes: made.writes.map((w) => (w.endsWith("/") ? `${w}**` : w)), hooks: made.hooks && made.hooks.map((h) => `${h.when}: ${h.command}`) } } : {}),
+      };
+    },
+  };
+}
+/** How many gates a feature passes, for the page. */
+export const gatesAhead = (): { key: string; name: string; steps: string[] }[] => v2.gates.map((g) => ({ key: g.key, name: g.name, steps: (stepsAt(v2, g.key) ?? []).map((s) => s.does) }));
+
+/** While no feature of KILN's own is under way, a Roadmap gate waits. This is for a factory whose last one was decided before KILN built features, and ended with nothing after it. True: it was opened. */
+export async function ensureRoadmapGate(f: Pick<Factory, "tasks" | "walks">, factory: string): Promise<boolean> {
+  const all = await f.tasks.list(), gates = all.filter((t) => t.kind === "kiln.roadmap");
+  if (gates.length === 0 || gates.some((t) => t.status !== "terminal")) return false; // without a first roadmap there is nothing to decide: `kiln roadmap draft` opens the first gate
+  if (all.some((t) => t.kind === "kiln.row" && t.status !== "terminal")) return false; // the feature that runs opens it when it ends
+  const r = await f.tasks.create(`roadmap-gate-again:${factory}:${Math.max(...gates.map((t) => Number(t.id)))}`, "kiln.roadmap", { factory }, { kind: "factory" });
+  return r.status === "created";
+}

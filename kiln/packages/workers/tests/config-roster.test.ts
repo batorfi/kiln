@@ -61,9 +61,9 @@ test("every one of the seven configured roles resolves: tier from tiers.yaml (or
 });
 
 test("toolsFor resolves each role's declared tools against contracts/src/tools.ts's declared set", () => {
-  assert.deepEqual(toolsFor("worker").map((t) => t.name).sort(), ["read-file", "write-file"]);
+  assert.deepEqual(toolsFor("worker").map((t) => t.name).sort(), ["edit-file", "find-in-files", "list-files", "read-file", "write-file"]);
   for (const judge of roster.judges) {
-    assert.deepEqual(toolsFor(judge).map((t) => t.name), ["read-file"]);
+    assert.deepEqual(toolsFor(judge).map((t) => t.name), judge === "code-reviewer" ? ["read-file", "list-files", "find-in-files", "submit-verdict"] : ["read-file"]);
   }
 });
 
@@ -127,11 +127,11 @@ test("r18 FR-031/research R6: a planner's resolved tier is whatever tiers.yaml s
   }
 });
 
-test("a planner on this machine gets six minutes; a planner elsewhere, and any other role, keeps the time of its tier", () => {
+test("a planner on this machine gets six minutes; a planner elsewhere, and a judge, keeps the time of its tier", () => {
   const time = (role: string, here: boolean): number => bindConversationRole(role, roster, here).timeoutMs;
   assert.equal(time("planner", true), 360_000);
   assert.ok(time("planner", false) <= 180_000);
-  assert.equal(time("worker", true), time("worker", false));
+  assert.equal(time("code-reviewer", true), time("code-reviewer", false));
 });
 
 test("r43 T043, T055: a researcher's reply, and a module's description, gets the time of the strongest tier, whatever tier the role is given", () => {
@@ -153,4 +153,8 @@ test("r43 T043, T055: a researcher's reply, and a module's description, gets the
     loadConfigRoster(fixture("kiln.config-valid"), roster);
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("r63 T048: a writer on a model elsewhere gets five minutes for a reply, which can be a whole document; on this machine it keeps the time of its tier", () => {
+  assert.equal(bindConversationRole("worker", roster, false).timeoutMs, 300_000); assert.equal(bindConversationRole("worker", roster, true).timeoutMs, 120_000); assert.equal(bindConversationRole("code-reviewer", roster, false).timeoutMs, 180_000);
 });

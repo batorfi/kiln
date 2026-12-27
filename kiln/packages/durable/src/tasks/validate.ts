@@ -25,12 +25,16 @@ export interface UnitSpec {
    * ONCE from `kiln.roadmap-row` at that moment), the SAME "cross the durable/workers boundary as data, never
    * a direct call" discipline `roleVersion` below already follows. Absent means unrestricted (FR-015). */
   territory?: string[];
+  /** r63 T048: it writes a document, and what lies outside its territory is refused without asking a person. */
+  writesOnly?: boolean;
   /** r60 (research.md R2): the part of the concept set this step gets — which versions, never their words. */
   background?: Background;
   /** r54: questions that people sent this step from their Feed, taken when it was made. */
   asked?: Asked[];
   /** The feature this step belongs to: its cost is counted there. */
   feature?: string;
+  /** r63 (FR-003): what KILN tells this step, word for word. The record has the list of it, with digests. */
+  told?: string;
   /** r45 (FR-010): what a judge may read, as it was when the step was made. */
   review?: ReviewMaterial;
   /** r17 T051 (research R13/R20): the resolved `agents/<role>.md` version this unit's role binding was

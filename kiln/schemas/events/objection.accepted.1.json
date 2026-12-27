@@ -1,0 +1,31 @@
+{
+ "$id": "kiln:event:objection.accepted/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "objections": {
+   "items": {
+    "type": "integer"
+   },
+   "type": "array"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "objections"
+ ],
+ "title": "objection.accepted (version 1)",
+ "type": "object"
+}

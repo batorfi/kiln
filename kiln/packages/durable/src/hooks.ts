@@ -46,6 +46,12 @@ export const KILL_POINTS = [
   "walk.withdraw-committed",
   "walk.fix-round-begin",
   "walk.fix-round-committed",
+  // a feature that KILN builds (r63): the Roadmap gate's move is read and nothing is made yet; written and not committed; the copy is made and not in the record; it is
+  "feature.row-begin",
+  "feature.row-after-write",
+  "feature.copy-made",
+  "feature.begun",
+  "feature.spend-reserved", "feature.document-read", "feature.answers-written", "feature.document-committed", "feature.judge-read", "feature.command-ran", "feature.task-commit-made", "feature.task-recorded", "feature.set-aside", "feature.main-brought", "feature.pushed", "feature.request-opened", "feature.merged", // the most that a request can cost is reserved, and the request is not sent
   // the record (r15): mid-commit, after the event is written into its chunk and before the commit returns — a kill here loses the state AND its event together
   "record.append-after-write",
   // the backbone (r15): a batch read; inside the commit that applies it (transactional); after the commit; after a delivery and before its cursor moves (effect)
@@ -65,7 +71,7 @@ export const KILL_POINTS = [
   "lane.release-committed",
 ] as const;
 /** The points of the gate's own life (the gate proofs drive these); the unit points are driven by the unit proof, the lane points by the lane proof, the walk points by the walk proof (r14). */
-export const GATE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => !/^(unit|lane|walk|record|backbone|archive)\./.test(p));
+export const GATE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => !/^(unit|lane|walk|feature|record|backbone|archive)\./.test(p));
 /** r15: the record's own points (the event append). */
 export const RECORD_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("record."));
 /** r15: the backbone's points (a batch read, applied, committed, delivered). */
@@ -75,6 +81,8 @@ export const ARCHIVE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => 
 export const UNIT_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("unit."));
 /** r14: the walk's points. Each is declared in `KILL_POINTS` by the task that first fires it (the declared set must EQUAL the set the source uses), so this list grows with the walk. */
 export const WALK_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("walk."));
+/** r63: how a feature begins. Driven by `tests/walk/feature-begins.test.ts`. */
+export const FEATURE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("feature."));
 export type KillPoint = (typeof KILL_POINTS)[number] | (string & {});
 
 export const FAULT_POINTS = ["store-write"] as const;

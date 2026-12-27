@@ -72,7 +72,103 @@ export interface Admit {
    * (move.ts's own `applyFactorySettings`), never after. Each field's own shape is `record`'s to validate
    * (`durable` only carries it through); `unknown` here, same discipline `require`'s own `GateKey[]` aside. */
   factorySettings?: { profile?: unknown; egress?: unknown; budget?: unknown; tierOverrides?: unknown };
+  /** r63 (FR-001): only at the factory's own Roadmap gate, and needed there: the row that begins now, as the person read it. */
+  row?: string;
+  /** r63 (FR-050): the most that this feature may spend on models elsewhere, in dollars. */
+  limitUsd?: number;
 }
+/** r63 (FR-001 to FR-005): what beginning a feature and working on it needs from outside this layer. Absent: approving the factory's own Roadmap gate ends that gate and nothing else, as before. */
+export interface FeatureWorkApi {
+  /** Which model each role has now, and what is missing before a feature could begin, in words. It changes nothing. */
+  start(): Promise<FeatureStart>;
+  /** The copy of the project with its branch. Asked again after a crash, it gives the same one. */
+  begin(feature: string, title: string): Promise<FeatureCopy>;
+  /** Which of these documents are in the copy, and the command of Spec Kit with its scripts already run. */
+  prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
+  /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
+  read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
+  /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
+  list?(copy: FeatureCopy, folder: string): Promise<string[]>;
+  /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
+  /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
+  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
+  /** r63 T030: what may be run for this project. */
+  commands?(copy: FeatureCopy): Promise<CommandsNow>;
+  /** Keeps what a person allowed, on this machine. It throws in words when it may not be. */
+  allow?(copy: FeatureCopy, set: CommandSet, by: string): Promise<void>;
+  /** Runs one command, contained. Only a text that is allowed at this moment; any other throws. */
+  run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
+  write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
+  /** r63 T032: one commit with what this step changed, once for each step. Of the changed files only those that `files` names go in (null: all but the feature's documents); every other is put back and named. */
+  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
+  /** Which of these steps the branch has a commit of. */
+  taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
+  /** Where the branch stands, and which files the feature changed since a commit (null: none are asked for). Once the main branch was brought in, they are counted from there, so that its files are not the feature's; with `exactly` always from that commit. */
+  since?(copy: FeatureCopy, from: string | null, exactly?: true): Promise<{ head: string; files: string[] }>;
+  /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
+  loose?(copy: FeatureCopy): Promise<string[]>;
+  putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;
+  /** Puts back what is changed and is not among these files, before the commands say whether the task is right. They would else judge what is not committed. */
+  keepOnly?(copy: FeatureCopy, files: string[]): Promise<string[]>;
+  /** The branch goes back to this commit. All that was there, also what was not committed, stays readable under a name of its own. */
+  setAside?(copy: FeatureCopy, o: { to: string; name: string; /** It is on the code host: a new commit takes the work back, and nothing is pushed by force. */ published?: boolean }): Promise<void>;
+  /** r63 T038 to T041: the way of the finished branch to the code host and into main. Absent (tests of the walk alone): approving at Merge ends the feature, as before. */
+  host?: FeatureHostApi;
+  /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
+  modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
+}
+/** Where something stands that must not leave this machine. Never what it is. */
+export interface PrivatePlace { id: string; kind: "key" | "path"; where: "text" | "message" | "file"; commit?: string; subject?: string; file?: string; line: number }
+export type MergeWay = "merge" | "squash" | "rebase";
+export interface HostCheck { name: string; state: "passed" | "failed" | "running" | "skipped"; url: string | null; ms: number | null }
+export interface HostRemark { id: string; by: string; text: string; at: number | null; file?: string; line?: number }
+/** What the code host says of the pull request. */
+export interface HostState { number: number; url: string; state: "open" | "merged" | "closed"; draft: boolean; head: string; checks: HostCheck[]; reviews: { by: string; state: "approved" | "asks-for-changes" | "commented"; at: number | null }[]; remarks: HostRemark[]; conflicts: boolean | null; /** What keeps it from being merged, in words. What cannot be read counts too. */ missing: string[]; ways: MergeWay[]; merged?: { by: string; at: number | null; commit: string | null } }
+export interface MainNow { commit: string; name: string; /** Commits that the branch does not have. */ ahead: number; conflicts: string[]; asked: boolean | null }
+/** With `git` and `gh`, in the person's own name (workshop/src/publish.ts). An error has a `kind`, so that a page can say what helps. */
+export interface FeatureHostApi {
+  /** Null: the project is kept nowhere else. */
+  place(copy: FeatureCopy): Promise<{ name: string; repo: string | null } | null>;
+  sends(copy: FeatureCopy): Promise<{ commit: string; subject: string; ofFeature: boolean }[]>;
+  search(copy: FeatureCopy, o: { title: string; text: string }): Promise<{ found: PrivatePlace[]; more: boolean; commits: number }>;
+  push(copy: FeatureCopy, commit: string): Promise<void>;
+  open(copy: FeatureCopy, o: { title: string; text: string; number?: number }): Promise<{ number: number; url: string; made: boolean }>;
+  state(copy: FeatureCopy, number: number): Promise<HostState>;
+  theirs(copy: FeatureCopy): Promise<{ commit: string; by: string; subject: string }[]>;
+  take(copy: FeatureCopy, feature: string): Promise<{ took: { commit: string; by: string; subject: string }[]; conflicts: string[] }>;
+  merge(copy: FeatureCopy, o: { number: number; commit: string; way: MergeWay }): Promise<void>;
+  mergeHere(copy: FeatureCopy, o: { commit: string; feature: string; title: string }): Promise<{ state: "merged"; commit: string; made: boolean } | { state: "moved" }>;
+  close(copy: FeatureCopy, number: number): Promise<void>;
+  again(copy: FeatureCopy, url: string | null): Promise<void>;
+  output(copy: FeatureCopy, url: string | null): Promise<string | null>;
+  main(copy: FeatureCopy, o: { ask: boolean }): Promise<MainNow>;
+  /** Whether main, as this machine knows it, has this commit. */
+  inMain(copy: FeatureCopy, commit: string): Promise<boolean>;
+  /** Files of which the branch still holds both sides. */
+  conflicts(copy: FeatureCopy): Promise<string[]>;
+  /** Brings the newest main in, by a commit with both as parents. With conflicts only when `mark` is set. */
+  bring(copy: FeatureCopy, o: { feature: string; ask: boolean; mark?: boolean }): Promise<MainNow & { brought: boolean }>;
+}
+/** r63 T030: what a person allows KILN to run for a factory. */
+export interface CommandSet { /** After each task, in this order. */ commands: string[]; /** The one that may use the network. */ packages?: string | null; /** Ports of this machine that they may reach, or all. Absent: none. */ local?: number[] | "all"; /** Names of variables that they get. */ variables?: string[]; minutes?: number }
+export interface AllowedCommands extends Required<Omit<CommandSet, "local">> { local?: number[] | "all"; by: string; at: number; digest: string }
+export interface CommandsNow { allowed: AllowedCommands | null; /** What this project most likely needs. */ suggested: { commands: string[]; packages: string | null }; /** Against the list of packages as it was when the person allowed the command for them. */ packagesChanged: boolean }
+export interface CommandRun { kind: "packages" | "check"; text: string; /** Where the copy stood. */ commit: string; /** Null: it was ended. */ exit: number | null; ms: number; ended?: "time" | "stopped" | "not-started"; /** The end of what it said. */ output: string; cut: boolean; /** It tried something that KILN does not allow. */ refused?: true }
+export interface FeatureBinding { model: string; roleVersion?: number }
+export interface FeatureStart {
+  roles: Record<string, FeatureBinding>; missing: string[];
+  /** For the person who approves: who works with which model, and which kinds of text may leave this machine. */
+  who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
+}
+/** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
+export interface Begins { next: { id: string; name: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
+export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
+export interface FeatureMaterial {
+  documents: { path: string; digest: string }[];
+  command?: { text: string; source: string; digest: string; /** What the command may write, as patterns. */ writes: string[]; /** Hooks of the project that were not run. Null: their file cannot be read. */ hooks: string[] | null };
+}
+/** `kiln.feature-work`, by feature (r63): what a feature that KILN builds stands on. */
+export interface FeatureWorkDocData extends Partial<FeatureCopy> { feature?: string; name?: string; roles?: Record<string, FeatureBinding>; limitUsd?: number; begunAt?: number; begunBy?: string; /** The commit of each approved round, by gate id. */ commits?: Record<string, string> }
 export interface Move {
   kind: MoveKind;
   /** Never empty or blank: a move with no decider is refused (constitution V). */
@@ -88,6 +184,10 @@ export interface Move {
   target?: Target;
   /** r14: only on `approve` at gate0. */
   admit?: Admit;
+  /** r63 (FR-013): the digest of what this person wrote beside the document. It goes out with the move. */
+  answers?: string;
+  /** r63 (FR-021): only on `approve`: why it is approved over each objection that is still open. */
+  accepts?: { n: number; reason: string }[];
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }
@@ -227,13 +327,19 @@ export interface UnitResult {
    * for every other unit, exactly as today. */
   verdict?: "approve" | "objection";
   note?: string;
+  /** r63 (R16): it used up this many replies without an end. That is no result, so the unit fails. */
+  outOfRounds?: number;
   /** r60 (FR-012): what a judge found, each with what it rests on. Null: it gave a list that could not be read. */
   findings?: JudgeFinding[] | null;
+  /** r63 (R14): what the judge says to its earlier objections, by their numbers. */
+  earlier?: { n: number; state: "settled" | "stays"; why?: string }[];
+  /** r63 T035: what the verifier says about each requirement. `command`: whose output shows it. */
+  requirements?: { id: string; state: "proven" | "failed" | "not-proven"; shows?: string; command?: string; places?: FindingPlace[] }[];
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
 /** r60 T008: `basis` is what the judge itself says a finding rests on — a help for the person who decides, and no control. */
-export interface JudgeFinding { text: string; basis: FindingBasis[]; places?: FindingPlace[] }
+export interface JudgeFinding { text: string; basis: FindingBasis[]; places?: FindingPlace[]; /** r63: the requirement that is not proven. KILN sets it. */ requirement?: string; unproven?: "failed" | "not-proven" }
 /** r44 (FR-006): what a judge named, and what KILN found there when the verdict came. `from` 0: it named no line. `found` left out: nobody could look. `mark`: how the lines read, as a digest, because what is judged need not be committed. */
 export interface FindingPlace { file: string; from: number; to: number; found?: boolean; why?: "no file" | "no line"; /** Of the file, where the line is not in it. */ lines?: number; commit?: string; mark?: string }
 /** A real, explicit, recorded reference a conversation is told about — never the referenced content itself (FR-002). */
@@ -264,6 +370,8 @@ export interface TurnInput {
    * its own declared set (an unnecessary read is never made).
    */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
+  /** r63 T048: a step that writes a document may write only these files; a call to another one is refused at once. */
+  writesOnly?: readonly string[];
   /** r33 (T032, data-model.md §3/§7): mirrors `workers`'s own `TurnInput.factoryId`, structurally — which
    * `factories/<name>.yaml` this unit runs under, needed for `checkEgress`'s own factory lookup and
    * `model.request-settled`'s own per-factory spend scoping. `unit.ts` forwards `services.factoryId`
@@ -291,6 +399,8 @@ export interface TurnInput {
   unthinking?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
+  /** r63 (FR-050): asked before every request that costs money. Absent: no limit of the feature's own. */
+  purse?: Purse;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
 }
@@ -299,6 +409,9 @@ export interface SourceReader {
   call(tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ content: string; isError: boolean }>;
 }
 /** r43 (research.md R7): an explore space's own commands, implemented in packages/explore, injected here. A store opened with this port is a space: it has no gates, features or roadmap, and refuses everything that needs them. */
+/** r63 (FR-050): what a step on a model elsewhere pays from. `reserve` gives null when the limit does not allow it: then nothing is sent. */
+export interface Purse { reserve(mostUsd: number): Promise<string | null>; settle(id: string, costUsd: number): Promise<void> }
+export interface SpendState { limitUsd: number; /** With what is reserved. */ spentUsd: number; stopped?: { at: number; needsUsd: number } }
 export interface SpacePort { run(command: JSON, by: string): Promise<JSON> }
 export const NO_GATES_HERE = "this is an explore space: it has no roadmap and no gates. To adopt the factory: kiln init --from-space";
 /** r34 (research.md R2): the bench port, implemented in packages/bench, injected here (durable cannot import bench). A session is named by its identifier and nothing else: its content never crosses this port. */
@@ -393,6 +506,8 @@ export interface RiskyDecisionDocData {
   decidedBy?: string;
   decision?: "allow" | "refuse";
   decidedAt?: number;
+  /** r63: by unit. The files outside its task that a step asked to write. */
+  outside?: { callId: string; path: string }[];
 }
 /** `kiln.notify-prefs`, keyed by person (data-model.md §5). */
 export interface NotifyPrefsDocData {
@@ -741,7 +856,7 @@ export interface NeedsYouItem {
   /** r35 (FR-066): the person who asks has focus on, and this came since. It is in the list all the same. A factory never sets it. */
   held?: true;
   /** r61 (FR-020): what it is about, so that a page can lead there. */
-  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
+  about?: { kind: "risky"; unit: number; tool: string } | { kind: "stopped" } | /** r63: it stands still, and a person says how it goes on. */ { kind: "halted"; what: string } | /** r63: its pull request is open, or it can go into main. */ { kind: "merge"; what: string } | { kind: "limit" } | { kind: "feed"; itemId: string } | { kind: "policy" } | { kind: "correction" } | { kind: "differences" };
   /** r25 (HOST-1/DIR-6's cross-factory half): which factory this item came from — absent for a single-factory
    * assembly (`assembleNeeds`'s own caller never sets it); the supervisor's own cross-factory aggregation
    * (`workshop/src/cross-needs.ts`) is what first gives this a real value, making `"by-factory"` (left inert

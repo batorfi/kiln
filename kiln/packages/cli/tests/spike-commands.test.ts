@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { showRecord } from "#durable/record/tools.ts";
-import { SPIKE_ENGINEER_ROLE_TEMPLATE } from "#server/setup/knowledge.ts";
 import { until } from "../../bench/tests/support/factory.ts";
 import { filesContaining } from "../../bench/tests/support/leak.ts";
 import { runGit } from "../../bench/tests/support/spike.ts";
@@ -187,6 +186,3 @@ test("what is private stays private: no event, record, configuration or log hold
   }, { steps: [run(P.command, P.purpose), "Done."], report: () => JSON.stringify({ summary: P.draft, measured: [], tried: [], failed: [], open: [] }) });
 });
 
-test("the role given to new factories is the one in this repository", () => {
-  assert.equal(SPIKE_ENGINEER_ROLE_TEMPLATE, readFileSync(new URL("../../../../kiln.config/agents/spike-engineer.md", import.meta.url), "utf8"));
-});

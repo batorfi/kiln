@@ -1,8 +1,10 @@
 // `kiln owner` and `kiln gate open|move|state` (FR-046, contracts/owner-channel.md): the thin command line over the owner's private local channel. A completer NEVER opens the store: every gate
 // command is one request to the owner and one JSON line out. Exit codes: 0 any ANSWERED request (a refusal is an answer), 2 usage, 3 the owner cannot be reached, 4 outcome unknown (retry the same key).
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
+import { reasonsOf } from "./gate-paper-commands.ts";
+import { ensureRoadmapGate, makeFeatureWork } from "./feature-start.ts";
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -58,6 +60,7 @@ import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { ensureVault } from "#knowledge/vault.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { startConfigWatch } from "./config-watch.ts";
+import { currentConfig } from "#workers/config-roster.ts";
 import { renderBrief } from "./brief-text.ts";
 import { feedRoutes } from "./feed-routes.ts";
 import { FoundationService } from "./foundation-service.ts";
@@ -274,12 +277,14 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r29 (research.md R4/R9): THIS factory's own charter/design system (never KILN's) and the clean-clone runner.
     const charter = makeRealCharterPort(repo);
     const cleanClone = makeCleanClonePort(treesIn, treeOf);
+    // r63: a feature that begins at this factory's Roadmap gate gets a copy of the project of its own, beside the factory's
+    const work = makeFeatureWork({ repo, copies: home ? join(home.configDir, "factories", home.factoryId, "features") : resolve(hostDir, "features", factoryId), factory: factoryId, allowed: resolve(hostDir, "allowed-commands"), config: currentConfig });
     // r34: the private sessions of whoever owns this workshop's bench.
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
     const benchAt = { vaults: { factory: vault, workshop: workshopVault }, hostDir, configDir: real.configDir, repoPath: repo }, knowledgeOf = (store: string) => knowledgeAt(benchAt, store); // r35
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s), scanKind(s, () => stops.now)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo),  team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s), scanKind(s, () => stops.now)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo),  team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, work, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -358,6 +363,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     real?.close();
     return 1;
   }
+  void ensureRoadmapGate(owner.factory, owner.factory.factoryId).then((opened) => { if (opened) console.log("the Roadmap gate waits: choose the next feature"); }).catch((e: Error) => console.error(`note: the Roadmap gate could not be opened: ${e.message}`)); // r63
   void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
   bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
@@ -411,6 +417,15 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
   if (sub === "move" && f.admit !== undefined) {
     try { admit = JSON.parse(readFileSync(f.admit, "utf8")); } catch (e) { return usage(`--admit: ${(e as Error).message}`); }
   }
+  // r63 (FR-001, FR-050): the two that the Roadmap gate of a factory asks for, without a file
+  if (sub === "move" && (f.begin !== undefined || f.limit !== undefined)) {
+    if (f.kind !== "approve") return usage("--begin and --limit go with --kind approve");
+    if (admit !== undefined && (typeof admit !== "object" || admit === null || Array.isArray(admit))) return usage("--admit: the file has no settings in it");
+    if (f.limit !== undefined && (f.limit.trim() === "" || !Number.isFinite(Number(f.limit)))) return usage("--limit is an amount in dollars");
+    admit = { ...(admit as object | undefined), ...(f.begin !== undefined ? { row: f.begin } : {}), ...(f.limit !== undefined ? { limitUsd: Number(f.limit) } : {}) };
+  }
+  let accepts: { n: number; reason: string }[] | undefined;
+  if (sub === "move" && f.accept !== undefined) { if (f.kind !== "approve") return usage("--accept goes with --kind approve"); try { accepts = reasonsOf(f.accept.split(/;\s*(?=O\d+\s*:)/)); } catch (e) { return usage(`--accept: ${(e as Error).message}`); } }
   let client;
   try {
     client = await connect(channelSocketPath(f.store));
@@ -431,7 +446,7 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
       // r20: `--state-version` carries the digest `kiln gate brief`'s own last rendering showed (FR-008) — the owner judges it against the gate's CURRENT live facts, never trusted as-is.
       result = await client.submit(f.gate, f.key, {
         kind: f.kind as never, decidedBy: f.by, briefRef: f["brief-ref"], stateVersion: f["state-version"],
-        ...(f.note !== undefined ? { note: f.note } : {}), ...(f.target !== undefined ? { target: f.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}),
+        ...(f.note !== undefined ? { note: f.note } : {}), ...(f.target !== undefined ? { target: f.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}), ...(accepts ? { accepts } : {}),
       });
     } else if (sub === "brief") {
       // r20 (WEB-6, FR-027): the ten-part brief as readable text — the same facts, at the same moment, the browser's rendering of the same gate would carry (research.md R10).

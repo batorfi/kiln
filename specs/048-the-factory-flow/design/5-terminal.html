@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The same in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="browser.css"><link rel="stylesheet" href="flow.css"></head>
+<body><div class="app"><main class="content" data-nav="Factories" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">States</p><h1>The same in the terminal</h1><p class="page-header__subtext">For the reader of the drawing.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Now</p><pre class="term"><b>$ kiln now --in billing</b>
+Retry a failed card payment
+✓ Roadmap ✓ Concept ✓ Architecture ✓ Experience <b>● Specification</b> ○ 7 more
+KILN works: writes the requirements, for 2 min 10. Nothing needs you.</pre></div><div><p class="state-name">A gate</p><pre class="term"><b>$ kiln gate read --in billing</b>
+Specification: what exactly counts as done?   waits since 14:20
+
+Q1  How often does the shop try again?     [a] 3 times (suggested)  [b] 5 times
+Q2  What if the bank never says whether it took the money?
+                                           [a] Ask the bank first (suggested)  [b] Offer another card
+
+FR-1  It tries again up to 3 times
+FR-2  It waits longer each time
+FR-3  Nobody pays twice
+<i>… 5 more. kiln gate read FR-2 shows one part, --all everything.</i></pre></div><div><p class="state-name">Answer and comment, then decide</p><pre class="term"><b>$ kiln gate answer Q1 a</b>
+<b>$ kiln gate answer Q2 a</b>
+<b>$ kiln gate comment FR-2 "40 is long. Does within a minute still hold?"</b>
+Kept. 1 comment, 2 answers. They are sent with your move.
+<b>$ kiln gate revise</b>
+Sent back to the writer with 1 comment and 2 answers.</pre></div><div><p class="state-name">The next round</p><pre class="term"><b>$ kiln gate read --changes</b>
+FR-2  It waits 5, 15 and 30 seconds   (was: 10, 20 and 40)
+      you:    40 is long. Does within a minute still hold?
+      writer: Changed. The three waits are now 50 seconds together.</pre></div><div><p class="state-name">Merge</p><pre class="term"><b>$ kiln gate approve --in billing</b>
+Pushed 20 commits to retry-failed-card-payment.
+Opened pull request 214: https://github.com/example/shop/pull/214
+Nothing is merged. GitHub runs 2 checks.
+<b>$ kiln feature merge --in billing</b>
+Both checks passed. Merge pull request 214 into main? [y/N]</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

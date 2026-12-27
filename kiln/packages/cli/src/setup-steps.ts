@@ -42,9 +42,9 @@ import {
   settleDesignSystem,
   type ArtifactOrigin,
 } from "#server/setup/artifacts.ts";
-import { ensureBenchRoles, ensureKeeperRole, proposeSources } from "#server/setup/knowledge.ts";
+import { proposeSources } from "#server/setup/knowledge.ts";
+import { ensureRoles, newsInWords, roleNews, SAME_MODEL } from "#server/setup/roles.ts";
 import { discoverSignals, findScannedStructure, formatSignal } from "#scan/discovery.ts";
-import { ensurePlannerRole } from "#server/setup/roadmap.ts";
 import { defaultPrivateKeyPath, generateKeyPair, publicOf, readPrivateKey, writePrivateKey } from "#team/keys.ts";
 import type { FirstRoadmapInput } from "#director/roadmap/first-draft.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -174,6 +174,7 @@ async function runModelsStep(ctx: StepContext): Promise<Record<string, unknown>>
 
   requireJudgeOnStrongest(checked, bindings);
   writeModelBindings(ctx.configDir, checked, bindings);
+  if (bindings.length > 1 && new Set(bindings.map((b) => b.modelId)).size === 1) tell(ctx, `note: ${SAME_MODEL}`);
   // `checked` (each model's own measured capabilities) is held here too, not just `bindings` — US2's
   // registry.ts commits one `model.checked` per entry once the first factory's store exists (research.md
   // R10: "from the capabilities already measured and held in SetupState — never re-probed").
@@ -271,6 +272,8 @@ async function offerSpaces(factory: FirstFactory, ctx: StepContext): Promise<voi
 async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unknown>> {
   const home = (ctx.state.steps.workshop_storage as { choices?: { kilnHome?: KilnHome } } | undefined)?.choices?.kilnHome;
   if (!home) throw new Error("the workshop-and-storage step must complete before the first factory can be created");
+  ensureRoles(ctx.configDir); // before the settings are recorded, or a page would call them changed
+  for (const n of roleNews(ctx.configDir)) if (n.newer) tell(ctx, `note: ${newsInWords(n)}`);
   const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
 
   const space = ctx.flags["from-space"] === undefined ? undefined : await findSpace(spacesHome(ctx.flags), ctx.flags["from-space"]);
@@ -378,8 +381,7 @@ async function runKnowledgeStep(ctx: StepContext): Promise<Record<string, unknow
   const checked = ((ctx.state.steps.models as { choices?: { checked?: CheckedModel[] } } | undefined)?.choices?.checked) ?? [];
   const owner = ctx.flags["owner"] ?? "owner";
 
-  ensureKeeperRole(ctx.configDir);
-  ensureBenchRoles(ctx.configDir); // r34
+  ensureRoles(ctx.configDir); // a setup that an older KILN began
   const proposed = proposeSources(factory.worktreePath);
   const tickedPaths = ctx.flags["knowledge-sources"] !== undefined
     ? new Set(ctx.flags["knowledge-sources"].split(",").map((s) => s.trim()).filter((s) => s.length > 0))
@@ -425,7 +427,7 @@ async function runFirstRoadmapStep(ctx: StepContext): Promise<Record<string, unk
   const owner = ctx.flags["owner"] ?? "owner";
   const factory = firstFactory.factory;
 
-  ensurePlannerRole(ctx.configDir);
+  ensureRoles(ctx.configDir);
   const split = (s: string | undefined): string[] | undefined => s?.split(",").map((x) => x.trim()).filter((x) => x.length > 0);
   const input: FirstRoadmapInput = ctx.flags["goal"] !== undefined
     ? { goal: ctx.flags["goal"], mustHaves: split(ctx.flags["must-haves"]), constraints: split(ctx.flags["constraints"]), orderPreferences: split(ctx.flags["order-preferences"]) }

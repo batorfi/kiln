@@ -1,5 +1,6 @@
 // The ten-part brief, as readable plain text (WEB-6, FR-027) — the ONE renderer `kiln gate brief` uses, mirroring main.ts's own `render()` for `kiln check` (never a second, divergent text format
 // invented per command, research.md R10). The CLI and the browser read the exact same JSON (durable's `assembleBrief`, via the owner channel's `gate.brief` op) — this file only formats it.
+import type { Begins, SpendState } from "#durable/types.ts";
 import { printable } from "#scan/secrets.ts";
 import { notThere } from "./gate-words.ts";
 import type { ConceptContext, GateMarks } from "#durable/concept/brief.ts";
@@ -118,10 +119,23 @@ export function describeFed(facts: { itemId: string; attachedBy: string; attache
     ...(f.text === undefined ? ["    Its text was not kept."] : inPlain(f.text).text.split("\n").map((l) => `    | ${l}`)),
   ].join("\n")).join("\n");
 }
+/** r63 (FR-002): what approving the Roadmap gate begins, and what is missing. */
+export function describeBegins(b: Begins): string {
+  const p = (s: string): string => inPlain(s).text.replace(/\s+/g, " "), far = b.who.some((w) => w.where !== "local" && w.where !== null);
+  return [
+    b.next ? `Approving begins: ${p(b.next.name)} (${p(b.next.id)})` : "No feature can begin now.",
+    ...(b.next?.note ? [`  ${p(b.next.note)}`] : []),
+    ...(b.missing.length > 0 ? ["Missing before it can begin:", ...b.missing.map((m) => `  - ${p(m)}`)] : ["Nothing is missing."]),
+    ...(b.then.length > 0 ? ["After it:", ...b.then.map((r) => `  - ${p(r.name)} (${p(r.id)})${r.why ? `: ${r.why}` : r.waitsFor.length > 0 ? `: needs ${r.waitsFor.map(p).join(", ")} first` : ""}`)] : []),
+    ...(b.who.length > 0 ? ["Which model does what:", ...b.who.map((w) => `  ${w.name}: ${w.model ? p(w.model) : "none"}${w.where === "local" ? ", on this machine" : w.where === "private" ? ", on your own network" : w.where ? ", elsewhere" : ""}`)] : []),
+    ...(far ? [`What a step reads leaves this machine: ${b.leaves.join(", ") || "nothing is allowed yet"}.`] : []),
+    ...(b.next && b.missing.length === 0 ? [`To begin it: kiln gate move … --kind approve --begin ${p(b.next.id)} --limit ${b.limitUsd}   (--limit: the most it may cost, in dollars)`] : []),
+  ].join("\n");
+}
 export function renderBrief(b: GateBriefResult): string {
   const c = (b.evidence as { concepts?: unknown } | null)?.concepts;
   const concepts = c !== null && typeof c === "object" ? (c as ConceptEvidence & Partial<GateMarks>) : undefined;
-  const { fromFeed, ...evidence } = (b.evidence ?? {}) as { fromFeed?: Parameters<typeof describeFed>[0] };
+  const { fromFeed, begins, spend, ...evidence } = (b.evidence ?? {}) as { fromFeed?: Parameters<typeof describeFed>[0]; begins?: Begins; spend?: SpendState };
   const { beganWith, bench, features, conceptContext, judgeVerdict } = (b.evidence ?? {}) as { beganWith?: Beginning; bench?: ForGate | { problem: string }; features?: RoadmapEvidence; conceptContext?: ConceptContext; judgeVerdict?: Parameters<typeof describeFindings>[0] };
   const findings = describeFindings(judgeVerdict);
   const marks = concepts ? describeMarks(concepts, concepts.rows) : [];
@@ -132,6 +146,8 @@ export function renderBrief(b: GateBriefResult): string {
     "",
     ...(beganWith ? [`It began with a spike\n${describeBeginning(beganWith)}\n`] : []),
     ...(bench ? [`From the bench, for this gate\n${describeForGate(bench)}\n`] : []),
+    ...(begins ? [`${describeBegins(begins)}\n`] : []),
+    ...(spend ? [`Cost so far: $${spend.spentUsd.toFixed(2)} of at most $${spend.limitUsd.toFixed(2)}\n`] : []),
     section("1. Orientation", b.orientation),
     section("2. The decision", b.decision),
     section("3. The work", b.work),

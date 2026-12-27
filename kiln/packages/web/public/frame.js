@@ -16,23 +16,25 @@ window.kiln = (function () {
   function post(path, body) { return raw(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
   /** A stream that goes on after a break. The browser's own kind cannot send the secret in a header. */
   function follow(path, on, whole) {
-    var wait = 500, over = function () { if (on.broken) on.broken(); setTimeout(begin, wait); wait = Math.min(wait * 2, 5000); };
+    var wait = 500, last = 0, still = false, over = function () { if (on.broken) on.broken(); setTimeout(begin, wait); wait = Math.min(wait * 2, 5000); };
     function begin() {
       fetch((whole ? "/api" : base) + path, { headers: secret ? { "X-Kiln-Secret": secret } : {}, cache: "no-store" }).then(function (r) {
         if (r.status === 403 && on.refused) return on.refused();
         if (!r.ok) { r.body.cancel(); return over(); }
         var reader = r.body.pipeThrough(new TextDecoderStream()).getReader(), text = "";
-        return (function next() { return reader.read().then(function (x) { if (x.done) return over(); text += x.value; for (var i; (i = text.indexOf("\n\n")) >= 0; text = text.slice(i + 2)) told_(text.slice(0, i)); return next(); }); })();
+        return (function next() { return reader.read().then(function (x) { if (x.done) { last = 0; return over(); } last = Date.now(); if (still) { still = false; if (on.back) on.back(); } text += x.value; for (var i; (i = text.indexOf("\n\n")) >= 0; text = text.slice(i + 2)) told_(text.slice(0, i)); return next(); }); })();
       }).catch(over);
     }
     function told_(block) { var name = "message", data = []; block.split("\n").forEach(function (l) { if (l.indexOf("event: ") === 0) name = l.slice(7); else if (l.indexOf("data: ") === 0) data.push(l.slice(6)); }); if (data.length && on[name]) { wait = 500; try { on[name](JSON.parse(data.join("\n"))); } catch (e) { console.error(e); } } }
+    // nobody is heard for ten seconds, though the connection looks open: the other side stands still, or this machine has slept
+    if (on.back) setInterval(function () { if (last && !still && Date.now() - last > 10000) { still = true; on.broken(); } }, 1000);
     begin();
   }
 
   // ── the frame ──
   function h(tag, props) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { if (props[k] !== null && props[k] !== false) e.setAttribute(k, props[k]); }); Array.prototype.slice.call(arguments, 2).flat().forEach(function (c) { if (c !== null && c !== undefined && c !== false) e.append(c); }); return e; }
   var nav = document.querySelector(".nav-rail"), main = document.querySelector("main"), now = null, watchers = [], again = [], wasAway = false, missing = false;
-  var STATE = { working: ["working", "ok"], waiting: ["a gate waits", "wait"], idle: ["nothing to do", "info"], "not running": ["not running", "off"], "cannot be read": ["cannot be read", "bad"] };
+  var STATE = { working: ["working", "ok"], waiting: ["a gate waits", "wait"], stopped: ["stopped", "bad"], asks: ["waits for you", "wait"], idle: ["nothing to do", "info"], "not running": ["not running", "off"], "cannot be read": ["cannot be read", "bad"] };
   /** The address of a page of a factory: of this one, or of the one that was used last. */
   function to(page, id) { var f = id || factory || (now && now.usual); return f ? "/f/" + encodeURIComponent(f) + "/" + page : "/" + (page || "now"); }
   function rail(f) {
@@ -54,9 +56,9 @@ window.kiln = (function () {
     if (had) nav.querySelectorAll("a").forEach(function (a) { if (a.getAttribute("href") === had) a.focus({ preventScroll: true }); });
   }
   /** What the person typed stays where it is. Nothing can be pressed until KILN is back. */
-  function trouble(title, more) {
+  function trouble(title, more, off) {
     var old = document.getElementById("kiln-away"); if (old && title && old.dataset.title === title) return; if (old) old.remove();
-    if (title) document.body.dataset.away = title; else delete document.body.dataset.away;
+    if (title) { if (!document.body.dataset.away) document.querySelectorAll("[data-heard]").forEach(function (e) { e.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }); document.body.dataset.away = title; document.body.dataset.why = off ? "off" : "gone"; } else { delete document.body.dataset.away; delete document.body.dataset.why; }
     if (title && main) main.prepend(h("div", { id: "kiln-away", "data-title": title, "class": "standing standing--danger", role: "alert" }, h("p", {}, h("strong", {}, title)), h("p", {}, more)));
   }
   document.addEventListener("click", function (e) { var b = document.body.dataset.away && e.target.closest && e.target.closest("main button"); if (b) { e.preventDefault(); e.stopImmediatePropagation(); var t = document.getElementById("kiln-away"); if (t) t.scrollIntoView({ block: "nearest" }); } }, true);
@@ -70,12 +72,12 @@ window.kiln = (function () {
   function heard(f) {
     now = f; rail(f);
     var me = f.factories.find(function (x) { return x.id === factory; }), off = me && !(main && main.hasAttribute("data-record")) && (me.state === "not running" || me.state === "cannot be read"); // the front door reads a record itself, also when its factory does not run
-    if (off) { trouble(me.state === "not running" ? me.name + " is not running." : me.name + " cannot be read.", me.state === "not running" ? "Start it in a terminal with kiln owner, and this page goes on by itself. What you typed is kept in this window." : "Its folder is not there, or another KILN made it. KILN changed nothing there."); wasAway = true; }
+    if (off) { trouble(me.state === "not running" ? me.name + " is not running." : me.name + " cannot be read.", me.state === "not running" ? "Start it in a terminal with kiln owner, and this page goes on by itself. What you typed is kept in this window." : "Its folder is not there, or another KILN made it. KILN changed nothing there.", true); wasAway = true; }
     else { trouble(null); if (wasAway) { wasAway = false; if (!typed()) again.forEach(function (go) { go(); }); } }
     watchers.forEach(function (w) { w(f); });
   }
   if (nav) follow("/frame/events", {
-    message: heard,
+    message: heard, back: function () { if (now) heard(now); },
     broken: function () { wasAway = true; trouble("KILN does not answer.", "What you typed is kept in this window. The page goes on by itself when KILN runs again. It is started in a terminal, with kiln workshop start."); },
     refused: function () { trouble("KILN does not know this browser.", "Open the address that kiln workshop start or kiln owner printed in the terminal."); },
   }, true);

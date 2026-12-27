@@ -3,8 +3,18 @@ design-critic: strongest
 code-reviewer: strongest
 ui-reviewer: strongest
 verifier: strongest
+architecture-designer: standard # its judge has the strongest, and must be of another family
+feature-researcher: standard # it reads the project and sums up; a person and the concept writer read it next
+concept-writer: standard
+ux-designer: standard # its judge has the strongest, and must be of another family
+spec-writer: strongest # every later gate measures against the specification (human@batorfi, 2026-12-26)
+planner: standard
+plan-writer: standard
 worker: standard
+techwriter: standard
+pr-writer: standard
 spike-engineer: standard # like the worker: it writes code (r35)
 keeper: standard # it works often, and judges nothing (human@batorfi, 2026-12-24)
+wiki-lint: standard
 notebook-keeper: local # it reads private notes, so they stay on this machine (human@batorfi, 2026-12-25)
 feed-sorter: local # it reads what a person fed, so that stays on this machine (human@batorfi, 2026-12-25)

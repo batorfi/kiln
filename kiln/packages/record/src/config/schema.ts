@@ -79,6 +79,9 @@ function checkRole(stem: string, r: RoleFile, faults: Fault[]): void {
   if (typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1) {
     faults.push({ code: "role-version-missing", file: r.file, detail: `${r.file}: "version" must be an integer >= 1, got ${JSON.stringify(r.version)}` });
   }
+  if (r.rounds !== undefined && !(Number.isInteger(r.rounds) && (r.rounds as number) >= 1 && (r.rounds as number) <= 200)) {
+    faults.push({ code: "role-rounds-invalid", file: r.file, detail: `${r.file}: "rounds" must be an integer from 1 to 200, got ${JSON.stringify(r.rounds)}` });
+  }
 }
 
 function checkDuplicateRoleNames(roles: ParsedConfig["roles"], faults: Fault[]): void {

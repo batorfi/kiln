@@ -528,3 +528,11 @@ test("r33 US6 T043: POST /factory/profile refuses local-only while egress/tierOv
   const body = JSON.parse(stillHybrid.body) as { whereThingsRun: { detail: string }[] };
   assert.match(body.whereThingsRun[0].detail, /^hybrid/, "the refused POST never mutated the on-disk file");
 });
+
+test("kiln now asks the factory that runs, and says how one that does not run is started (r63 T046)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "k63now-")), store = join(dir, "s"), at = ["now", "--store", store, "--host-dir", join(dir, "host")]; t.after(() => rmDirRetrying(dir));
+  const owner = startKilnOwner(store); t.after(async () => { owner.kill("SIGKILL"); await owner.exited; }); await owner.ready;
+  const runs = await kiln(at); assert.equal(runs.code, 0, runs.stderr); assert.match(runs.stdout, /Nothing is worked on\.\n$/); assert.deepEqual(JSON.parse((await kiln([...at, "--json"])).stdout).factories.map((x: { runs: boolean; features: unknown[] }) => [x.runs, x.features]), [[true, []]]);
+  owner.kill("SIGTERM"); await owner.exited; const off = await kiln(at); assert.equal(off.code, 3); assert.match(off.stdout, /It is not running\. It goes on where it was when you start it:\nkiln owner --store /);
+  const odd = await kiln(["now", "--in", "nobody", "--host-dir", join(dir, "host")]); assert.equal(odd.code, 2); assert.match(odd.stderr, /no factory "nobody"/);
+});

@@ -172,6 +172,21 @@
       "path": "packages/cli/src/editor.ts",
       "reason": "r44 (T008, contracts/editor.md): starts the Zed of this machine with a folder and a place in a file, when a person presses it, and the person's own browser with a page of KILN on 127.0.0.1, when a person runs `kiln here`. Imports node:child_process for that alone: two programs, found at known places or named by KILN_ZED and KILN_BROWSER, without a shell, with a short list of the environment and none of KILN's keys. No network call in the file; its one network literal is the pattern of the only addresses that may be opened, on 127.0.0.1.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/workshop/src/publish.ts",
+      "reason": "r63 (FR-036 to FR-038): pushes the branch of an approved feature with the system's own git, and opens, reads and merges its pull request with the person's own gh. Only after a person approved at the Merge gate. No URL in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/workshop/src/copies.ts",
+      "reason": "r63 (FR-001): the same precedent as worktree.ts: the system's own `git` binary (worktree add/remove, status, and one fetch of the main branch from the remote that the person configured). No URL in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/bench/src/spike/contained.ts",
+      "reason": "r63 (FR-034): shuts the network for commands that run code of a model. `node:net` and `node:child_process` are there to try to get out itself: servers of its own on this machine, and one address that is reserved for documentation, tried from inside the containment.",
+      "loopbackOnly": true
     }
   ]
 }

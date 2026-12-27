@@ -148,7 +148,7 @@ The twelve gates fall into three phases:
 | 6a | **UI review gate** *(interface work)* | *Does the built interface match the approved experience, and is it accessible and consistent?* | UI review report, screenshots, check results | worker(s) | UI reviewer · holds the lane | approve · approve with note · revise · restart |
 | 7 | **Verification gate** | *Does it actually work as specified?* | verification report | worker(s) | verifier · holds the lane | approve · reject (≤ 2 automatic fix rounds first) |
 | 8 | **Documentation gate** | *Do the docs describe what was actually built?* | documentation changes | techwriter / docs synthesizer | — | approve · revise · reject |
-| 9 | **Merge gate** | *Do we ship this feature?* | the pull request | PR writer | — | approve (= merge) · reject |
+| 9 | **Merge gate** | *Do we ship this feature?* | the pull request | PR writer | — | approve (= push everything and open the pull request; merging is a second step of the person) · reject |
 
 **Definitions.**
 

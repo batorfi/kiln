@@ -55,3 +55,49 @@ test("neither tool can open a conversation (WORK-3): no reference to pi-ai or co
     assert.ok(!("stream" in tool) && !("complete" in tool) && !("runTurn" in tool));
   }
 });
+
+// ── r63 T004 (research R17) ──
+const files = async (workspace: string, all: Record<string, string>): Promise<void> => { const fs = await import("node:fs"); for (const [p, c] of Object.entries(all)) { fs.mkdirSync(join(workspace, p, ".."), { recursive: true }); fs.writeFileSync(join(workspace, p), c); } };
+
+test("write-file makes the folder that is missing", () => withWorkspace(async (workspace) => {
+  assert.equal((await TOOLS["write-file"].run({ path: "specs/001-x/spec.md", content: "a" }, { workspace })).isError, false);
+  assert.equal(readFileSync(join(workspace, "specs/001-x/spec.md"), "utf8"), "a");
+}));
+
+test("no tool follows a link out of the copy, nor touches the data of Git", () => withWorkspace(async (workspace) => {
+  const fs = await import("node:fs"), out = mkdtempSync(join(tmpdir(), "kiln-outside-"));
+  try {
+    fs.writeFileSync(join(out, "s.txt"), "outside-word"); fs.symlinkSync(out, join(workspace, "link")); fs.symlinkSync(join(out, "s.txt"), join(workspace, "one.txt")); fs.symlinkSync(join(out, "new.txt"), join(workspace, "gone.txt")); fs.writeFileSync(join(workspace, ".git"), "gitdir: elsewhere-word");
+    for (const path of ["link/s.txt", "one.txt"]) {
+      await assert.rejects(async () => TOOLS["read-file"].run({ path }, { workspace }), WorkspaceEscapeError);
+      await assert.rejects(async () => TOOLS["write-file"].run({ path, content: "x" }, { workspace }), WorkspaceEscapeError);
+      await assert.rejects(async () => TOOLS["edit-file"].run({ path, old: "outside", new: "x" }, { workspace }), WorkspaceEscapeError);
+    }
+    await assert.rejects(async () => TOOLS["write-file"].run({ path: "gone.txt", content: "x" }, { workspace }), WorkspaceEscapeError);
+    for (const path of [".git", ".GIT", ".git/hooks/pre-commit", "sub/../.git"]) { const r = await TOOLS["write-file"].run({ path, content: "x" }, { workspace }); assert.equal(r.isError, true, path); assert.equal((await TOOLS["read-file"].run({ path }, { workspace })).isError, true, path); }
+    const found = await TOOLS["find-in-files"].run({ text: "-word" }, { workspace }); assert.doesNotMatch(found.content, /outside|elsewhere/);
+    assert.doesNotMatch((await TOOLS["list-files"].run({}, { workspace })).content, /\.git|s\.txt/);
+    assert.equal(fs.readFileSync(join(out, "s.txt"), "utf8"), "outside-word"); assert.equal(fs.existsSync(join(out, "new.txt")), false);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+}));
+
+test("list-files and find-in-files show a copy without its packages, and say what they left out", () => withWorkspace(async (workspace) => {
+  await files(workspace, { "src/a.ts": "one\nretry(3)\n", "src/deep/b.ts": "retry(5)\n", "node_modules/x/i.js": "retry(9)", "big.bin": "\0retry(" });
+  assert.equal((await TOOLS["list-files"].run({}, { workspace })).content, "big.bin\nsrc/a.ts\nsrc/deep/b.ts");
+  assert.equal((await TOOLS["list-files"].run({ path: "src/deep" }, { workspace })).content, "src/deep/b.ts");
+  assert.equal((await TOOLS["find-in-files"].run({ text: "retry(" }, { workspace })).content, "src/a.ts:2: retry(3)\nsrc/deep/b.ts:1: retry(5)");
+  assert.match((await TOOLS["find-in-files"].run({ text: "nowhere" }, { workspace })).content, /not found/);
+  await files(workspace, Object.fromEntries(Array.from({ length: 520 }, (_, i) => [`many/${String(i).padStart(3, "0")}.txt`, "word"])));
+  assert.match((await TOOLS["list-files"].run({ path: "many" }, { workspace })).content, /20 more/);
+  assert.match((await TOOLS["find-in-files"].run({ text: "word" }, { workspace })).content, /320 more/);
+  assert.equal((await TOOLS["list-files"].run({ path: "none" }, { workspace })).isError, true);
+}));
+
+test("edit-file changes a text that stands there exactly once, and nothing otherwise", () => withWorkspace(async (workspace) => {
+  await files(workspace, { "a.ts": "let a = 1;\nlet b = 1;\n" });
+  const edit = (old: string, to: string) => TOOLS["edit-file"].run({ path: "a.ts", old, new: to }, { workspace });
+  assert.equal((await edit("let a = 1;", "let a = '$&$1';")).isError, false);
+  assert.equal(readFileSync(join(workspace, "a.ts"), "utf8"), "let a = '$&$1';\nlet b = 1;\n");
+  for (const [old, why] of [["let ", /2 times/], ["let c", /not in/], ["", /empty/]] as const) { const r = await edit(old, "x"); assert.equal(r.isError, true); assert.match(r.content, why); }
+  assert.equal(readFileSync(join(workspace, "a.ts"), "utf8"), "let a = '$&$1';\nlet b = 1;\n");
+}));

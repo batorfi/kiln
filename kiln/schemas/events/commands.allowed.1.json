@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:commands.allowed/1",
+ "additionalProperties": false,
+ "properties": {
+  "commands": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "local": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "packages": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "variables": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  }
+ },
+ "required": [
+  "feature",
+  "commands"
+ ],
+ "title": "commands.allowed (version 1)",
+ "type": "object"
+}

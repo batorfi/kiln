@@ -3,6 +3,7 @@
 // `walk.ts`'s `open()` phase, between the gate opening and the walk's own "decide" checkpoint — so a delegated
 // approve is submitted through the EXACT SAME `submitMove` a person's own move already uses (research.md R2),
 // never a second settlement path.
+import { openAt, type ObjectionsDocData } from "../walk/objections.ts";
 import type { Delegable, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
@@ -102,8 +103,9 @@ export async function tryAutoApprove(s: Services, feature: string, gateId: GateI
   const def = flow.gates.find((g) => g.key === gateKey);
   if (!def || !coversGate(def.delegable, doc.mergeIncluded === true)) return; // not in this delegation's scope — leave the delegation itself untouched
   if (def.judge) {
-    if (!lastVerdict) return; // the judge has not (yet) produced a verdict this round — never assumed clean
-    if (lastVerdict.verdict === "objection") {
+    const open = s.work ? openAt((await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.list, gateKey).length > 0 : false; // r63: also without a verdict, and when only one of several objections stays
+    if (!lastVerdict && !open) return; // the judge has not (yet) produced a verdict this round — never assumed clean
+    if (open || lastVerdict?.verdict === "objection") {
       await s.store.commit(async (tx) => {
         const d = await tx.doc<DelegationDocData>("kiln.delegation", feature, {});
         if (d.endedAt !== undefined) return; // already ended by something else — first commit wins

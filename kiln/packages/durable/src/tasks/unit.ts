@@ -40,10 +40,13 @@ import { readConcepts } from "../concept/documents.ts";
 import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
+import { purseFor, spendOf, untilRaised } from "../spend.ts";
+import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
-import type { ArtifactRef, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
+import { plain } from "../canonical.ts";
+import type { ArtifactRef, RiskyDecisionDocData, TurnResult, UnitCheckpoint, UnitResult } from "../types.ts";
 import type { UnitSpec } from "./validate.ts";
 
 export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitResult> {
@@ -53,7 +56,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, background, asked, feature, review } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, writesOnly, background, asked, feature, review, told } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
@@ -92,24 +95,29 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             // `runTurn`'s own branch 0 resolves without ever re-proposing a fresh call.
             let checkpoint = task.checkpoint;
             let turn: TurnResult;
+            // r63 (FR-050): only a feature with a limit of its own has a purse
+            const purse = feature !== undefined && (await spendOf(s, feature)) ? purseFor(s, feature, task.id) : undefined;
+            let word: string | undefined; // what a person told the step, kept until a turn has used it
             for (;;) {
-              turn = await s.workers!.runTurn({
+              try { turn = await s.workers!.runTurn({
                 unit: task.id, role, model: model!, workspace: workspace!,
                 inputs: (inputs ?? []).map((ref): ArtifactRef => ({ ref })),
                 checkpoint, signal: run.signal,
-                steerNext: () => popSteer(s, task.id),
+                steerNext: async () => (word ??= await popSteer(s, task.id)),
+                ...(purse ? { purse } : {}),
                 decisionFor: (callId) => decisionForCall(s, task.id, callId),
                 // r31 (BROWN-3, research.md R1): the SAME per-call closure-injection shape as `decisionFor`
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
                 // live here.
-                isOutsideTerritory: (toolName, args) => toolName === "write-file" && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
+                isOutsideTerritory: (toolName, args) => WRITING_TOOLS.includes(toolName) && isPathOutsideTerritory(territory, String((args as { path?: unknown }).path ?? "")),
+                ...(writesOnly && territory ? { writesOnly: territory } : {}),
                 // r39 (TEAM-4, research.md R2): a THIRD per-call trigger, this one reaching the live `s.team`
                 // port (never a plain pre-threaded value like `territory` above, since a claim can be made or
                 // released by another workshop at any time) — absent `s.team` (no team space joined) means
                 // never blocked, the SAME "absent degrades to never acting" discipline every other optional
                 // port here documents.
                 isBlockedByClaim: async (toolName, args) => {
-                  if (toolName !== "write-file" || !s.team) return false;
+                  if (!WRITING_TOOLS.includes(toolName) || !s.team) return false;
                   const path = String((args as { path?: unknown }).path ?? "");
                   const overlap = await s.team.overlapFor([path]);
                   return overlap.some((o) => o.blocking);
@@ -123,10 +131,19 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 factoryId: s.factoryId,
                 row: feature ?? role,
                 ...(asked ? { asked } : {}),
-                ...(review ? { brief: review.text, judgeContextAllowlist: new Set(review.files.map((f) => resolve(workspace!, f))) } : {}),
+                ...(told !== undefined && !review ? { brief: told } : {}),
+                ...(review ? { brief: told === undefined ? review.text : `${told}\n\n${review.text}`, judgeContextAllowlist: new Set(review.files.map((f) => resolve(workspace!, f))) } : {}),
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
                 ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
-              });
+              }); word = undefined; } catch (e) {
+                if (!purse?.refusedNow()) throw e;
+                // the limit: nothing was sent and nothing is lost. The step gives the lane back, waits for a person, and asks again with the same checkpoint
+                if (held) { await s.lane!.release(task.id); held = false; }
+                await untilRaised(s, feature!, run.signal);
+                if (run.signal.aborted) return;
+                if (needsLane) { await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}/limit-raised` }); held = true; }
+                continue;
+              }
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
               if (turn.kind !== "awaiting-approval") break;
               const freshPause = checkpoint.awaitingDecision === undefined; // false only on a restart resuming the SAME still-waiting call
@@ -135,6 +152,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 await run.commit(async (tx) => {
                   const correlation = await correlationOfTask(tx, (await tx.task(task.id))?.owner ?? null);
                   await appendEvent(tx, { type: "tool-approval.requested", subject: `unit:${task.id}`, at: s.now(), actor: `task:${task.id}`, cause: `task:${task.id}`, correlation, data: { unit: task.id, tool: turn.call.name, callId: turn.call.id } });
+                  const path = turn.call.arguments.path; if (feature !== undefined && typeof path === "string" && isPathOutsideTerritory(territory, path)) { const d = await tx.doc<RiskyDecisionDocData>("kiln.risky-decision", String(task.id), {}); d.outside = [...plain(d.outside ?? []), { callId: turn.call.id, path }]; } // r63: with a person's yes the file belongs to the commit of the task
                   return { status: "running", checkpoint };
                 });
               }
@@ -152,6 +170,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
               }
             }
             await s.hooks.at("unit.step-after-work"); // the work is done and NOT yet recorded: a kill here redoes it
+            if (turn.kind === "done" && turn.result.outOfRounds !== undefined) throw new Error(`it had not finished after ${turn.result.outOfRounds} replies`); // r63 (R16): it used to count as done
             if (turn.kind === "done") await s.hooks.at("unit.pre-result-commit"); // r16 T026: the generation is finished, its result not yet committed
             await run.commit(async (tx) => {
               if (turn.kind === "continue") return { status: "running", checkpoint: turn.checkpoint };

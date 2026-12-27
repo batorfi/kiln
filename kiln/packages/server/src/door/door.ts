@@ -54,7 +54,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
   async function own(req: IncomingMessage, res: ServerResponse, path: string, id?: string): Promise<boolean> {
     const q = new URL(req.url ?? "/", "http://127.0.0.1").searchParams, num = (n: string): number | undefined => { const x = q.get(n); if (x === null) return undefined; if (!/^[0-9]{1,15}$/.test(x)) throw new RangeError(`${n} is a number`); return Number(x); }, text = (n: string): string | undefined => { const x = q.get(n); if (x === null || x === "") return undefined; if (x.length > 200) throw new RangeError(`${n} is too long`); return x; };
     const read: Record<string, () => Promise<object>> = id === undefined
-      ? { "/today": () => atHand.today(), "/needs": () => atHand.needs(), "/coming-back": () => atHand.comingBack(), "/records": () => atHand.records({ factory: text("factory"), outcome: text("outcome"), text: text("text"), from: num("from") }),
+      ? { "/today": () => atHand.today(), "/flows": () => atHand.flows(), "/needs": () => atHand.needs(), "/coming-back": () => atHand.comingBack(), "/records": () => atHand.records({ factory: text("factory"), outcome: text("outcome"), text: text("text"), from: num("from") }),
           "/past": () => atHand.allAt(num("time") ?? NaN), "/insights": () => insights.all({ factory: text("factory"), days: num("days") }), "/insights/cases": () => insights.cases({ factory: text("factory"), days: num("days"), measure: text("measure") ?? "", group: text("group") ?? "", which: text("which"), from: num("from") }), "/insights/gate": () => insights.gate(text("key") ?? "") }
       : { "/record/feature": () => atHand.feature(id, text("name") ?? "", num("entry")), "/record/trace": () => atHand.trace(id, text("name") ?? "", num("entry")), "/record/at": () => atHand.at(id, { entry: num("entry"), time: num("time") }), "/record/why": () => atHand.why(id, num("entry") ?? NaN), "/record/entries": () => atHand.entries(id, { feature: text("feature"), before: num("before") }), "/record/whole": () => atHand.whole(id, text("feature")) };
     const go = req.method === "GET" && Object.hasOwn(read, path) ? read[path]! : req.method === "POST" && id === undefined && path === "/coming-back/close" ? async () => { await atHand.seen(readSeen(await readJson(req))); return { closed: true }; } : null;
@@ -125,8 +125,8 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
 
   const ofWorkshop: Route[] = o.workshop?.({ look: () => look(), factories }) ?? [];
   const refusal = `KILN does not know this browser. Open the address that \`${o.started}\` printed.`;
-  // the original of a fed picture is asked for by the page's own markup, which cannot send the header; its name cannot be guessed
-  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/feed\/original$/.test(path);
+  // the original of a fed picture and the drawing of a screen are asked for by the page's own markup, which cannot send the header; the name of the one and the digest of the other cannot be guessed
+  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/(?:feed\/original|gate\/drawing)$/.test(path);
   const { server, address, notes } = await atKeptPort<WebServer>(o.dir, (port, secret) => startWebServer({ port, secret, door: { other, byCookie, refusal } }), o.port);
   last = address.last;
   keep = () => { try { keepAddress(o.dir, { ...address, last }); } catch { /* it is only where the person was last */ } };

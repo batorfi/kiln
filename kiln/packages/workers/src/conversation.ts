@@ -9,6 +9,7 @@
 // `unit.ts` as `{kind:"continue", checkpoint}` after a tool call, so `unit.ts` commits that ONE call's result in its own atomic commit before `runTurn` is ever asked to do anything else — a kill between
 // two tool calls can only ever lose work that was never committed, exactly CORE-4's existing guarantee, extended to a real generation. `{kind:"done"}` is returned only once the model's reply carries no
 // tool calls. The full conversation history (every round's assistant tool-call message and its results) is rebuilt from `checkpoint.toolCalls` on every call — nothing but the checkpoint is trusted.
+import { setTimeout as sleep } from "node:timers/promises";
 import { createModels } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
 import type { Api } from "@earendil-works/pi-ai";
@@ -58,6 +59,8 @@ export interface UnitResult {
   note?: string;
   /** r60 (FR-012) — mirrors #durable/types.ts's own field, structurally. */
   findings?: { text: string; basis: FindingBasis[]; places?: { file: string; from: number; to: number }[] }[] | null;
+  /** r63 (R16) — mirrors #durable/types.ts's own field, structurally. */
+  outOfRounds?: number;
 }
 export interface TurnInput {
   unit: TaskId;
@@ -75,6 +78,8 @@ export interface TurnInput {
    * structurally: a SECOND, per-call risky trigger alongside the static per-tool `risky` flag below, never
    * replacing it. */
   isOutsideTerritory?: (toolName: string, args: Record<string, unknown>) => boolean;
+  /** r63 T048: a step that writes a document may write only these files. A call to another one is refused at once and says so: no person has to be asked. */
+  writesOnly?: readonly string[];
   /** r39 (TEAM-4, research.md R2): a THIRD, orthogonal per-call risky trigger, alongside `risky` and
    * `isOutsideTerritory` above — true when the call's own target path is held by another workshop's own
    * unexpired EXCLUSIVE claim. Async (unlike `isOutsideTerritory`, which is plain pre-threaded data): this
@@ -119,6 +124,8 @@ export interface TurnInput {
   unthinking?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
+  /** r63 (FR-050) — mirrors #durable/types.ts's own field, structurally. */
+  purse?: { reserve(mostUsd: number): Promise<string | null>; settle(id: string, costUsd: number): Promise<void> };
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
   /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
@@ -203,6 +210,17 @@ export class RemoteJudgeUnreachableError extends Error {
   override name = "RemoteJudgeUnreachableError";
 }
 
+/** r63 (found by the first paid walk): the router holds back the price of the longest reply of each request, and lets go of it only a while after the reply. Requests that follow each other quickly add up, until it refuses one with 402, "in flight", and says how long to wait.
+ * That is no lack of credit and nothing was charged, so the same request is sent again after that time, to the same model. Null: any other refusal. */
+export function heldBackFor(message: string): number | null { if (!/^402\b/.test(message) || !/in_flight_budget_exhausted/.test(message)) return null; const s = Number(/"retry-after"\s*:\s*"?(\d{1,5})/i.exec(message)?.[1] ?? 30); return Math.min(Math.max(s, 5), 180) * 1000; }
+/** r63: a person reads this where the feature stands still. A writer is no judge, and a lack of credit is no broken connection. */
+export function whyNotAsked(o: { model: string; provider: string; vendor: string }, message: string): string {
+  if (/^402\b/.test(message)) return `the credit at ${o.provider} does not cover the most that this request to "${o.model}" can cost, so it was not sent on and cost nothing. Add credit there, or go on with another model. (${message})`;
+  return `the model "${o.model}" (${o.provider}/${o.vendor}) is unreachable: ${message}`;
+}
+const HELD_BACK_TRIES = 3;
+class HeldBackError extends Error { readonly ms: number; constructor(ms: number) { super("held back"); this.ms = ms; } }
+
 /** r45 (data-model.md §6, research.md R8, FR-031): a remote judge's response named a `responseModel`
  * different from the one pinned. The broken guarantee is already reported by the time this is thrown
  * (`callModel`'s own call site) — this throw is what makes sure that response's verdict is NEVER used to
@@ -227,6 +245,8 @@ export function requireCapability(model: Model<"openai-completions">, need: "too
 const MAX_TOOL_ROUNDS = 20;
 /** r34: the last result of a conversation that used up its rounds without an answer. */
 export const ROUND_LIMIT_RESULT = "[tool-round budget exhausted]";
+/** r63 (R16): a role that builds needs more replies than one that writes a page. Its file says how many. */
+const roundsOf = (role: string): number => { try { const n = currentConfig().roles.get(role)?.rounds; return typeof n === "number" ? n : MAX_TOOL_ROUNDS; } catch { return MAX_TOOL_ROUNDS; } };
 /** r21 (GATE-4, research.md R1): never run through the ordinary tool-result path — its call becomes the unit's own terminal result. */
 const VERDICT_TOOL = "submit-verdict";
 const DEFAULT_CONTEXT_WINDOW = 131_072; // used only when no `probe` is configured (most unit tests); T033 wires the real probed value in whenever one is
@@ -249,6 +269,16 @@ interface RemoteBinding {
  * to resolve here, so an existing caller that never touches config stays completely unaffected. Only the
  * PRIMARY (first) provider entry is used — a second, fallback-of-the-same-model entry (FR-005) is read and
  * validated by `checkModel` but not yet dispatched to automatically; a flagged limitation, not a silent gap. */
+/** r63: in tokens, thinking included. A step that writes needs room for a file; the library's own 64,000 would hold back more than a dollar for one request to the strongest model. */
+const LONGEST_PAID_REPLY = 32_000;
+/** Nothing was sent. The step waits for a person and asks again. */
+export class SpendStoppedError extends Error { override name = "SpendStoppedError"; }
+export class PriceUnknownError extends Error { override name = "PriceUnknownError"; }
+/** A price of 0 is a price when somebody wrote it down. */
+export const priceKnown = (id: string, model: Pick<Model<Api>, "provider" | "cost">): boolean => (model.provider === "openrouter" ? typeof currentConfig().models.get(id)?.cost === "object" && currentConfig().models.get(id)?.cost !== null : model.cost.input > 0 && model.cost.output > 0);
+/** Two bytes for a token: real text has three to four, so this is more than it will be. What is sent includes the tools. Prices are for a million tokens. */
+export const mostUsd = (model: Pick<Model<Api>, "cost">, context: Context, longest: number): number => (Math.ceil(Buffer.byteLength(JSON.stringify(context)) / 2) * Math.max(model.cost.input, model.cost.cacheWrite) + longest * model.cost.output) / 1_000_000;
+
 function resolveRemoteBinding(modelId: string): RemoteBinding | undefined {
   let config: ReturnType<typeof currentConfig>;
   try {
@@ -331,8 +361,23 @@ export function buildInterruptionNotice(toolCalls: readonly ToolCallLogEntry[] |
 function verdictResult(role: string, priorResults: string[], args: Record<string, unknown>): TurnResult {
   const verdict = args.verdict as "approve" | "objection";
   const note = args.note as string | undefined;
-  const findings = readFindings(args.findings);
-  return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note, ...(findings === undefined ? {} : { findings }) } };
+  const findings = readFindings(args.findings), earlier = readEarlier(args.earlier), requirements = readRequirements(args.requirements);
+  return { kind: "done", result: { label: role, results: [...priorResults, note ?? verdict], verdict, note, ...(findings === undefined ? {} : { findings }), ...(earlier.length > 0 ? { earlier } : {}), ...(requirements.length > 0 ? { requirements } : {}) } };
+}
+/** r63 (R14): what it says to its earlier objections. An entry that cannot be read is left out: that objection then stays. */
+function readEarlier(v: unknown): NonNullable<UnitResult["earlier"]> {
+  const out: NonNullable<UnitResult["earlier"]> = [];
+  for (const e of (Array.isArray(v) ? v : []).slice(0, 200) as ({ n?: unknown; state?: unknown; why?: unknown } | null)[]) { const n = Number(/^O?(\d{1,4})$/i.exec(String(e?.n))?.[1]); if (n > 0 && (e!.state === "settled" || e!.state === "stays") && !out.some((x) => x.n === n)) out.push({ n, state: e!.state, ...(typeof e!.why === "string" && e!.why.trim() !== "" ? { why: e!.why.slice(0, 1500) } : {}) }); }
+  return out;
+}
+/** r63 T035: an entry that cannot be read is left out, and that requirement is then not proven. The first for each number counts. */
+function readRequirements(v: unknown): NonNullable<UnitResult["requirements"]> {
+  const out: NonNullable<UnitResult["requirements"]> = [], text = (x: unknown, most: number): string | undefined => (typeof x === "string" && x.trim() !== "" ? x.trim().slice(0, most) : undefined);
+  for (const e of (Array.isArray(v) ? v : []).slice(0, 500) as ({ id?: unknown; state?: unknown; shows?: unknown; command?: unknown; places?: unknown } | null)[]) {
+    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven") || out.some((x) => x.id === id)) continue;
+    const shows = text(e!.shows, 1500), command = text(e!.command, 2000)?.replace(/^`(.*)`$/, "$1"), places = readPlaces(e!.places); out.push({ id, state, ...(shows ? { shows } : {}), ...(command ? { command } : {}), ...(places.length > 0 ? { places } : {}) });
+  }
+  return out;
 }
 /** r60 T008 (research.md R3): a list that cannot be read is null, and the verdict counts all the same. An empty list names nothing, so it is no list. */
 function readFindings(v: unknown): UnitResult["findings"] {
@@ -434,6 +479,15 @@ async function readFileForRemoteJudge(
     return { content: `judge-context egress refused: "${abs}" appears to contain secret material (${match.pattern}) — withheld, never partially returned (FR-012)`, isError: true };
   }
   return result;
+}
+
+const COPY_TOOLS = new Set(["list-files", "find-in-files", "edit-file"]);
+/** r63 (R17): the tools that go through many files keep the rules of `read-file`: a judge elsewhere sees only what it may read and nothing that looks like a key, and no model elsewhere sees a restricted page. */
+function showsFor(input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist">): { shows?(abs: string, text: string): Promise<boolean> } {
+  const judge = isRemoteJudge(input), elsewhere = leavesFrom(input);
+  if (!judge && !elsewhere) return {};
+  const gate = gatekeeper();
+  return { shows: async (abs, text) => (!judge || (input.judgeContextAllowlist?.has(abs) === true && !findSecretLike(text))) && (await gate.seen(abs, text)) === text };
 }
 
 export class EgressBlockedError extends Error {
@@ -560,10 +614,11 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "isBlockedByClaim" | "sources" | "signal">,
+  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "writesOnly" | "isBlockedByClaim" | "sources" | "signal">,
   round: number,
   used: (tool: string, at: number, failed: boolean) => void,
 ): Promise<ToolCallLogEntry | "pause"> {
+  if (input.writesOnly && input.isOutsideTerritory?.(call.name, call.arguments)) return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: `${call.name} refused: in this step you may write only ${[...new Set(input.writesOnly)].join(", ")}. Another step writes the other files. Go on without it.`, isError: true, round };
   let allowed = true;
   // r31 (BROWN-3, research.md R1) / r39 (TEAM-4, research.md R2): a SECOND and THIRD, orthogonal trigger
   // alongside the static per-tool `risky` flag — neither ever replaces it. An out-of-territory or
@@ -583,7 +638,7 @@ async function executeOrPause(
       const kept = call.name === "write-file" && leavesFrom(input) ? await gatekeeper().written(resolveInWorkspace(input.workspace, call.arguments.path as string), String(call.arguments.content ?? "")) : undefined;
       if (kept === null) res = { content: `write-file refused: ${WITHHELD}`, isError: true };
       else if (kept !== undefined) res = await decl.run({ ...call.arguments, content: kept }, { workspace: input.workspace, sources: input.sources, signal: input.signal });
-      else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal });
+      else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal, ...(COPY_TOOLS.has(call.name) ? showsFor(input) : {}) });
       failed = res.isError;
     } catch (e) {
       if (!(e instanceof WorkspaceEscapeError)) throw e;
@@ -613,12 +668,13 @@ export const NO_CREDIT = "the provider says there is not enough credit";
 /** r44 (FR-006): a judge names lines, so it sees their numbers. Nobody who writes files does: the numbers would end up in one. The step's own record keeps the file as it was read. */
 const namesLines = (role: string): boolean => { try { const r = currentConfig().roles.get(role); return r?.kind === "judge" && !r.tools.some((t) => t === "write-file"); } catch { return false; } };
 const withNumbers = (text: string): string => { const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop(); return lines.map((l, i) => `${i + 1}: ${l}`).join("\n"); };
-function buildMessages(input: TurnInput): Message[] {
-  const numbered = namesLines(input.role);
+/** r63 T048: only here, after the check of what may leave the machine: with "12: " before it a password was not found any more, and a path that stood alone on its line passed for a key. */
+const numbered = (role: string, messages: Message[]): Message[] => (namesLines(role) ? messages.map((m) => (m.role === "toolResult" && m.toolName === "read-file" && !m.isError ? mapMessageText(m, withNumbers) : m)) : messages);
+function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
   const inputLines = input.inputs.length > 0 ? `\nInputs:\n${input.inputs.map((i) => `- ${i.ref}`).join("\n")}` : "";
   const messages: Message[] = [{ role: "user", content: `${input.brief ?? "Complete this step."}${inputLines}${askedText(input.asked)}`, timestamp: Date.now() }];
   const log = input.checkpoint.toolCalls ?? [];
-  const notice = buildInterruptionNotice(log);
+  const notice = buildInterruptionNotice(log.slice(0, stoppedAfter)); // r63 (R16): what was done before a real stop, and nothing when there was none
   if (notice && !input.acts) messages.push( // in a spike a command may well be run again: a person decides each time, and none is ever repeated by itself
     renderInterruptionNotice(notice));
   const byRound = new Map<number, ToolCallLogEntry[]>();
@@ -638,7 +694,7 @@ function buildMessages(input: TurnInput): Message[] {
       timestamp: Date.now(),
     });
     for (const e of entries) {
-      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.name === "read-file" && !e.isError && numbered ? withNumbers(e.result) : e.result }], isError: e.isError, timestamp: Date.now() });
+      messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.result }], isError: e.isError, timestamp: Date.now() });
     }
   }
   return messages;
@@ -666,6 +722,8 @@ export interface WorkersConfig {
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
   complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown>; onPayload?: (payload: unknown) => unknown }) => Promise<AssistantMessage>;
+  /** TEST-ONLY injection (r63): how it waits when the router asks for it. */
+  pause?: (ms: number, signal: AbortSignal) => Promise<unknown>;
   /** TEST-ONLY injection (T025): replaces the role's roster `timeoutMs` so a timeout proof does not have to wait for a real 120s/180s tier timeout. Absent in production. */
   timeoutMsOverride?: number;
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
@@ -673,6 +731,8 @@ export interface WorkersConfig {
 }
 
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
+  // r63 (R16): the units this process works on, with the number of calls that another process had made before. More than none is a real interruption; a step that simply goes on after a tool is not one.
+  const stopped = new Map<TaskId, number>();
   const models = createModels();
   models.setProvider(createOllamaProvider({ port: config.port }));
   // r45 (research.md R1): registered whenever the loaded config roster declares a provider of that type —
@@ -696,6 +756,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
+  /** The history anew, from what may leave this machine, and after it what was added to it for this request. Both are counted with the notice of a stop: without it the last answer of a tool was sent twice (r63 T048). */
+  const rebuilt = (from: TurnInput, to: TurnInput, messages: Message[]): Message[] => [...buildMessages(to, stopped.get(to.unit)), ...messages.slice(buildMessages(from, stopped.get(from.unit)).length)];
   async function callModel(
     input: TurnInput,
     timeoutMs: number,
@@ -705,13 +767,14 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     tools: Tool[],
     tier: string,
     isFallbackAttempt = false,
+    waited = 0,
   ): Promise<AssistantMessage> {
     const remote = resolveRemoteBinding(input.model);
     const privateBinding = remote ? undefined : resolvePrivateBinding(input.model);
     // r56 (research R1): for every request anew, from the files as they are now. So it holds for what an earlier round read with another model, and for a fallback.
     if (runsElsewhere(input.model)) {
       const open = await withoutRestricted(input);
-      [messages, input] = [[...buildMessages(open), ...messages.slice(buildMessages(input).length)], open];
+      [messages, input] = [rebuilt(input, open, messages), open];
     }
     let model: Model<Api>;
     if (remote) {
@@ -775,7 +838,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           // Rebuilt from a cleaned history, not only cleaned afterwards: the interruption notice repeats a call's
           // arguments as one line of JSON, where a line-based scan cannot see the secret any more.
           const clean = { ...input, checkpoint: { ...input.checkpoint, toolCalls: input.checkpoint.toolCalls?.map((e) => ({ ...e, result: redactAll(e.result), arguments: mapStrings(e.arguments, redactAll) as Record<string, unknown> })) } };
-          messages = withBackground([...buildMessages(clean), ...messages.slice(buildMessages(input).length)], background).map((m) => mapMessageText(m, redactAll));
+          messages = withBackground(rebuilt(input, clean, messages), background).map((m) => mapMessageText(m, redactAll));
           const left = findSecretLike(flattenRequestContent(systemPrompt, messages));
           if (left) throw new EgressBlockedError(`egress.blocked: role "${input.role}"'s request still contains secret-shaped content after redaction (${left.pattern}) — withheld`);
         }
@@ -784,7 +847,16 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         throw e;
       }
     }
-    const context: Context = { systemPrompt, messages, tools };
+    const context: Context = { systemPrompt, messages: numbered(input.role, messages), tools };
+    // r63 (FR-050, research R11): the most that this request can cost, reserved before it is sent. A judge pays from the same purse, and a fallback asks for itself.
+    const longest = input.longestReply ?? (remote ? Math.min(model.maxTokens, LONGEST_PAID_REPLY) : undefined);
+    let reserved: string | null | undefined;
+    if (input.purse && remote) {
+      if (!priceKnown(input.model, model)) throw new PriceUnknownError(`no price is set for "${input.model}", so its cost cannot be kept under the limit of this feature`);
+      reserved = await input.purse.reserve(mostUsd(model, context, longest!));
+      if (reserved === null) throw new SpendStoppedError("the next request could go over what this feature may spend");
+    }
+    const settle = async (usd: number): Promise<void> => { if (typeof reserved === "string") await input.purse!.settle(reserved, usd); };
     let reply: AssistantMessage;
     let generationStarted = Date.now();
     try {
@@ -800,20 +872,28 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              const got = await complete(model, context, { signal, metadata: { requestId }, ...(input.longestReply && remote ? { maxTokens: input.longestReply } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              const got = await complete(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
+              // r63: refused by its number before a model saw it, so it cost nothing. After any other fault the reservation stays: nobody can say what was charged
+              if (got.stopReason === "error" && /^4\d\d\b/.test(got.errorMessage ?? "")) await settle(0);
+              const held = remote && got.stopReason === "error" && waited < HELD_BACK_TRIES ? heldBackFor(got.errorMessage ?? "") : null; if (held !== null) throw new HeldBackError(held);
               if ((remote || privateBinding) && !input.noFallback && got.stopReason === "error") throw new Error(got.errorMessage ?? "the request failed");
               return got;
             } catch (e) {
+              if (e instanceof HeldBackError) throw e;
               // r45 (research.md R10, FR-022): a remote judge's own unreachable provider/network fails THIS
               // step, named why, through the existing uncaught-error path — never a fallback, never a retry
               // loop of this function's own making. A LOCAL call's own failure is unchanged (rethrown as-is).
-              if (remote) throw new RemoteJudgeUnreachableError(`judge bound to remote model "${input.model}" (${remote.piProviderId}/${remote.vendorModelId}) is unreachable: ${e instanceof Error ? e.message : String(e)}`);
+              if (remote) throw new RemoteJudgeUnreachableError(whyNotAsked({ model: input.model, provider: remote.piProviderId, vendor: remote.vendorModelId }, e instanceof Error ? e.message : String(e)));
               throw e;
             }
           })),
       });
     } catch (e) {
+      if (e instanceof HeldBackError) { // the lane is free while it waits, and what it can cost is reserved anew
+        await (config.pause ?? ((ms, signal) => sleep(ms, undefined, { signal })))(e.ms, input.signal);
+        return callModel(input, timeoutMs, systemPrompt, requestId, messages, tools, tier, isFallbackAttempt, waited + 1);
+      }
       if (input.noFallback) {
         if (input.signal.aborted || e instanceof GenerationTimeoutError) throw e;
         throw new ModelUnavailableError(`"${input.model}" could not be used (${e instanceof Error ? e.name : "error"})`);
@@ -843,6 +923,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       throw e;
     }
     const ms = Date.now() - generationStarted;
+    if (reply.stopReason !== "error" && reply.stopReason !== "aborted") await settle(reply.usage.cost.total);
     input.onUsage?.({
       requestedModel: input.model,
       servedModel: reply.responseModel ?? reply.model,
@@ -920,6 +1001,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
   return {
     async runTurn(input: TurnInput): Promise<TurnResult> {
+      if (!stopped.has(input.unit)) stopped.set(input.unit, input.checkpoint.toolCalls?.length ?? 0);
       let bound: ReturnType<typeof bindConversationRole>;
       try {
         bound = bindConversationRole(input.role, flows.v2.roster, !resolveRemoteBinding(input.model) && !resolvePrivateBinding(input.model)); // throws BEFORE any pi-ai call (constitution II, T015)
@@ -962,16 +1044,17 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         if (next.name === VERDICT_TOOL) return verdictResult(input.role, priorResults, next.arguments);
         const round = input.checkpoint.round ?? 0;
         const resolved = await resolveCall(toolDecls, next, input, round);
-        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: rest.length > 0 ? rest : undefined }, call: next };
+        if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, awaitingDecision: next, pending: rest.length > 0 ? rest : undefined }, call: next };
         return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: rest.length > 0 ? rest : undefined } };
       }
 
       // 2) nothing pending: ask the model for a fresh round, bounded so a model that never stops calling tools cannot loop forever.
       const round = (input.checkpoint.round ?? -1) + 1;
-      if (round >= (input.mostRounds ?? MAX_TOOL_ROUNDS)) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT] } };
+      const most = input.mostRounds ?? roundsOf(input.role);
+      if (round >= most) return { kind: "done", result: { label: input.role, results: [...priorResults, ROUND_LIMIT_RESULT], outOfRounds: most } };
 
       const piTools = toolDecls.map(toPiTool);
-      const messages = buildMessages(input);
+      const messages = buildMessages(input, stopped.get(input.unit));
       // r21 (HITL-1, research.md R4): a queued steering message is popped and prepended as a real user-turn
       // message, exactly once, before the model's next round — never mid-tool-call (branches 0/1 above never reach here).
       const steer = await input.steerNext?.();
@@ -989,7 +1072,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const newPending = rest.length > 0 ? rest.map((c): { id: string; name: string; arguments: Record<string, unknown> } => ({ id: c.id, name: c.name, arguments: c.arguments })) : undefined;
       const call = { id: first.id, name: first.name, arguments: first.arguments };
       const resolved = await resolveCall(toolDecls, call, input, round);
-      if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, pending: newPending, round }, call };
+      if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: { ...input.checkpoint, awaitingDecision: call, pending: newPending, round }, call }; // r63 T048: the call is kept. Without it the answer of a person had nothing to run, and no page could show what waits
       return { kind: "continue", checkpoint: { ...input.checkpoint, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved], pending: newPending, round } };
     },
   };

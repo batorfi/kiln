@@ -1,0 +1,34 @@
+{
+ "$id": "kiln:event:spend.stopped/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "limitUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "needsUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "spentUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "unit",
+  "spentUsd",
+  "limitUsd",
+  "needsUsd"
+ ],
+ "title": "spend.stopped (version 1)",
+ "type": "object"
+}

@@ -9,9 +9,10 @@ import { fold, newReadModel, type OpenGate, type ReadModel } from "../read-model
 import { ask, follow, type Behind } from "./pass-on.ts";
 
 export interface Known { id: string; name: string; store: string }
-export type State = "working" | "waiting" | "idle" | "not running" | "cannot be read";
+/** `stopped` and `asks` (r63): no gate waits, and a feature stands still, or something else of it needs a person: a merge, or a higher limit. */
+export type State = "working" | "waiting" | "stopped" | "asks" | "idle" | "not running" | "cannot be read";
 export interface FactoryNow { id: string; name: string; state: State; /** One line, in words. */ doing: string | null; gates: (OpenGate & { name: string })[]; /** What waits on the person here, gates among it. Null: not known. */ waits: number | null }
-interface Entry extends Known { /** It said so itself. */ sure?: boolean; /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; end: (() => void) | null; going: Promise<boolean> | null }
+interface Entry extends Known { /** It said so itself. */ sure?: boolean; /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; stands: "stopped" | "asks" | null; end: (() => void) | null; going: Promise<boolean> | null }
 
 const same = (a: string, b: string): boolean => { const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } }; return real(a) === real(b); };
 export class Factories {
@@ -31,7 +32,7 @@ export class Factories {
   private at(store: string): Entry | undefined { return [...this.entries.values()].find((e) => same(e.store, store)); }
   private add(k: Known): Entry {
     let id = k.id; for (let n = 2; this.entries.has(id); n++) id = `${k.id}-${n}`; // two factories can have one name: each still has an address
-    const e: Entry = { ...k, id, own: k.id, behind: null, model: newReadModel(), waits: null, end: null, going: null }; this.entries.set(id, e); return e;
+    const e: Entry = { ...k, id, own: k.id, behind: null, model: newReadModel(), waits: null, stands: null, end: null, going: null }; this.entries.set(id, e); return e;
   }
   /** An owner says that it serves. */
   async up(k: Known): Promise<boolean> { this.refresh(); const e = this.at(k.store) ?? this.add(k), ok = await this.reach(e); if (!ok) this.refresh(); this.changed(); return ok; }
@@ -48,13 +49,13 @@ export class Factories {
     e.end?.();
     if (typeof door.factoryId === "string" && door.factoryId !== "") { e.own = door.factoryId; e.sure = true; } // the name under which its requests are noted and its settings stand
     const behind = { port: door.port, secret: door.secret }; let asking: NodeJS.Timeout | null = null, over = false;
-    const count = (): void => { asking ??= setTimeout(() => { asking = null; void ask<{ section: string; held?: boolean }[]>(behind, "/needs").then((items) => { if (over || !Array.isArray(items)) return; e.waits = items.filter((i) => i.section === "waiting-on-you" && !i.held).length; this.changed(); }); }, 100).unref(); };
+    const count = (): void => { asking ??= setTimeout(() => { asking = null; void ask<{ section: string; held?: boolean; about?: { kind?: string } }[]>(behind, "/needs").then((items) => { if (over || !Array.isArray(items)) return; const mine = items.filter((i) => i.section === "waiting-on-you" && !i.held), kinds = new Set(mine.map((i) => i.about?.kind)); e.waits = mine.length; e.stands = kinds.has("halted") || kinds.has("stopped") ? "stopped" : kinds.has("merge") || kinds.has("limit") ? "asks" : null; this.changed(); }); }, 100).unref(); };
     const stream = follow(behind, {
       snapshot: (s) => { const from = s as { factory: ReadModel["factory"]; lastSeq?: number }; if (!Array.isArray(from.factory.openGates) || !Array.isArray(from.factory.running)) throw new Error("not a snapshot that is known here"); e.model = newReadModel(); e.model.factory = from.factory; e.model.lastSeq = from.lastSeq ?? 0; count(); this.changed(); },
       event: (x) => { fold(e.model, x); count(); this.changed(); },
       ended: () => stop(),
     });
-    const stop = (): void => { if (over) return; over = true; if (asking) clearTimeout(asking); stream.stop(); client.close(); if (e.behind === behind) { e.behind = null; e.end = null; e.waits = null; e.model = newReadModel(); if (!this.closed) { this.refresh(); this.changed(); this.turned(); } } };
+    const stop = (): void => { if (over) return; over = true; if (asking) clearTimeout(asking); stream.stop(); client.close(); if (e.behind === behind) { e.behind = null; e.end = null; e.waits = null; e.stands = null; e.model = newReadModel(); if (!this.closed) { this.refresh(); this.changed(); this.turned(); } } };
     e.behind = behind; e.end = stop;
     void client.ended.then(stop);
     this.turned();
@@ -71,7 +72,7 @@ export class Factories {
     return [...this.entries.values()].map((e): FactoryNow => {
       const { openGates, running } = e.model.factory, gates = openGates.map((g) => ({ ...g, name: gateName(g.gateKey) })), step = running.at(-1);
       if (!e.behind) return { id: e.id, name: e.name, state: existsSync(join(e.store, STORE_FILE)) ? "not running" : "cannot be read", doing: null, gates: [], waits: null };
-      return { id: e.id, name: e.name, state: gates.length > 0 || running.some((r) => r.awaitingApproval) ? "waiting" : step ? "working" : "idle", doing: step ? (step.awaitingApproval ? "waits for your yes to a command" : `${inWords(step.label)}${step.feature ? `, for ${step.feature}` : ""}`) : null, gates, waits: e.waits };
+      return { id: e.id, name: e.name, state: gates.length > 0 || running.some((r) => r.awaitingApproval) ? "waiting" : e.stands === "stopped" ? "stopped" : step ? "working" : e.stands ?? "idle", doing: step ? (step.awaitingApproval ? "waits for your yes to a command" : `${inWords(step.label)}${step.feature ? `, for ${step.feature}` : ""}`) : null, gates, waits: e.waits };
     });
   }
   close(): void { this.closed = true; for (const e of this.entries.values()) e.end?.(); }

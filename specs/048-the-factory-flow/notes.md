@@ -1,0 +1,250 @@
+# Notes: the factory flow (r63)
+
+What was found while building, and what differs from the plan. Newest part last.
+
+## Part A: a feature begins (T001 to T013, and T029)
+
+### What works now
+
+- Approving the factory's Roadmap gate begins the feature that is named there, once, also when KILN stops at any point in between. Before the approval the gate says what is missing, which models are used, which kinds of text leave the machine and what the feature may cost.
+- Each feature works in a copy of the project on a branch of its own.
+- A feature cannot spend more than its limit. The most that a request can cost is reserved before it is sent. When there is no room the step waits, and a person raises the limit on the page or with `kiln feature limit`.
+
+### Different from the plan
+
+- **Containment (R8).** The planned rules named what is forbidden, and let programs out on some ports. Now only what is allowed is named. A project whose tests start servers of their own needs a further yes at the Implementation gate.
+- **Making the copy** is a phase of the feature's own task (`begin`), and not a task beside it.
+- **Hooks of Spec Kit** are named to the person and not run.
+- **In the terminal** the approval needs `--begin <feature>`, and takes `--limit <dollars>`.
+- **Change, add and drop a row** are not offered as moves at this gate: the page leads to the Roadmap page, where they can be done.
+
+### Faults that were found and corrected
+
+- The task behind the Roadmap gate failed when KILN stopped while that gate was opening.
+- A tool of a step could follow a link out of the copy, or write its `.git` file.
+- The security review of 2026-12-26 found three ways out of the containment on macOS, before any command of a real model had run in it:
+  1. a command could move the whole copy away and put another in its place, with a `.git` of its own, which decides what Git runs outside;
+  2. it could replace its second folder with a link, and the rules of the next command would have opened the place it led to;
+  3. it could read the variables of the person's other programs, and so the keys of KILN.
+
+  All three are closed. KILN's own attempt to get out (`prove`) tries each of them, and finds them with the old rules.
+
+### Known limits
+
+- A cost that nobody can know (KILN stopped during a request) counts as the most it could have been.
+- *Ask for a revision* at the Roadmap gate records the note and opens the gate again. No model drafts the roadmap again.
+- A step that fails for good ends its feature until the ways on after a stop are built (T032, T033).
+- A contained command reads files outside the home folder, such as `/Library` or another disk. It cannot send them anywhere, but its output goes to the model of the step.
+- Git does not work inside a contained command: its data lies in the person's own project.
+
+## Part B: a document is read and answered (T014 to T022)
+
+### What works now
+
+- KILN checks a document without a model before a person reads it. The writer tries again twice at most.
+- At the gate the document stands in its parts, on the page and in the terminal. A person comments on a part, writes their own words and answers the writer's questions. All of it is kept half a second after the last key, also when KILN stops, and goes out in the same commit as the move.
+- The next round shows what changed, the writer's answer to each comment, and each comment without one. Words of the person that the writer changed are named.
+- An approval waits for the answers to all questions. It puts the person's words into the document, and makes one commit on the feature's branch, once, also after a crash.
+- `kiln gate read|comment|answer|change|approve|revise|reject` find the gate that waits by themselves.
+- SC-004: twelve comments over three rounds, with a restart while they were written: none was lost (`cli/tests/gate-paper.test.ts`).
+
+### Different from the plan and the designs
+
+- **Move and Split** at the Work plan write the beginning of a comment, which the plan's writer carries out. KILN does not change the order by itself, because numbers and dependencies hang on it.
+- **Approve and hand over the routine gates** approves first and then asks once more which gates KILN may pass.
+- **Long specifications** are shown whole in the first round, and not folded after a few requirements.
+- The terminal asks once before it decides. `--yes` leaves the question out.
+- **The front door** has a list of what it lets through. `gate/document` and `gate/draft` are on it.
+
+### Found by the security review of 2026-12-26
+
+- An approval committed the whole folder of the feature, also files that the gate did not show. They are now named before the approval, and stand in the record after it.
+- A document changed after the approval and before the commit would have been committed as changed. What was read is now written first.
+- A project inside the folder, with Git settings of its own, is refused, and starts nothing.
+- A document of 1500 points in which every one is new kept KILN busy for 25 seconds. The search by words has a limit now.
+- A writer can say "changed" where nothing changed. The page and the terminal say when the part is the same as before.
+
+## Part C: a judge objects (T023 to T028)
+
+### What works now
+
+- Each objection has a number. The author answers it once (changed, or why not), the judge looks once more, and then the gate opens with what is still open.
+- The page and the terminal show both sides. An approval over an open objection needs a reason for each. Every later step reads the reason, and later gates show it.
+- A judge that gives no verdict is no approval: an entry says that there was no judgment.
+- Words that a person changed are marked as not seen by the judge. The person can ask the judge to look again (three times for each gate and round), or approve without it, and the record then says so.
+- The Architecture gate draws the Mermaid picture of `design.md` with what Concepts uses. No new package was needed.
+- The Experience gate shows the designer's drawings, for a computer and for a phone. A press on a place in one writes a comment on that place. The drawings are kept as they were shown, and committed with the approval.
+- Each move opens a panel that says what happens and asks for what it needs (`g-moves`).
+- Terminal: `kiln gate approve --accept "O2: …"`, `kiln gate look-again`, `kiln gate comment S1@40,25 "…"`.
+
+### Different from the plan and the designs
+
+- **One document for all objections of a feature**, and not one for each: a look changes several at once.
+- **"Settled"** stands where the design says "Accepted", because a person also accepts one with a reason.
+- **"Beside today's page" and "Dark"** at the Experience gate are not there. KILN has no picture of today's page before the UI review is built (part E), and a drawing has only the colours that its designer gave it.
+- **"I prefer this"** stands once under the alternatives, as "I prefer another one", and begins a comment. The designer writes the alternatives freely, so KILN cannot know which line is which.
+- **"The critic is right"** writes that into the words that go back to the designer.
+- A drawing shows its first 800 points of height. "Open it large" shows all of it in a window of its own, under the same rules.
+
+### Found by the security review of 2026-12-26
+
+- A drawing is a page that a model wrote. It stands in a frame that runs no script and loads nothing. The test puts scripts and addresses into one that the check without a model does not recognise; nothing ran, and nothing was asked for.
+- The frame cannot send KILN's secret, so its address holds the digest of the drawing, which nobody can guess. The cookie alone does not open anything else.
+- The check for scripts in a drawing needed 2.7 seconds for 60,000 spaces in a row, and far more for a file of the largest size. It counts the spaces now.
+- Drawings are kept in the record for each round, so there are limits: 40 of them, 300 KB each, 3 MB together.
+
+### Known limits
+
+- A drawing with a script, an outside address or another kind of file is sent back to the designer twice, and then the step ends as failed, like any faulty document. T033 turns that into a stop with ways on.
+
+## Part D: KILN builds, and shows what it built (T030 to T037)
+
+### What works now
+
+- At the Implementation gate a person allows the commands by their exact text. KILN tries them at the safe point, shut in, and shows what each said. Before that nobody can approve.
+- After the approval each task is one step and one commit, in the approved order. A failing test waits for the task that makes it pass. The worker may repair twice, and then the feature stands still.
+- Whatever stands still says why and what can be done: try again with a hint, another model, repair it oneself, send it back, end it. KILN chooses none.
+- Code review, UI review and Verification show the code by requirement, file and commit, with the lines that changed, and what KILN itself ran at this commit. A person says to each finding whether they agree. What they agree with goes to the worker, the rest is decided with a reason.
+- At Verification each requirement is proven, failed or not proven. KILN takes the verifier's word only where a command that KILN ran is behind it.
+- Terminal: `kiln gate commands`, `kiln gate built`, `kiln feature go-on`.
+- The first whole walk: `cli/tests/whole-walk-browser.test.ts` goes from the Roadmap gate over Verification to Documentation. Git, Spec Kit, the containment and the browser are real, the models are played. No real model has built anything yet: that is T048.
+
+### Different from the plan and the designs
+
+- **A machine that cannot shut commands in** cannot begin a feature at all. FR-034 would let it ask before each run. This is stricter.
+- **What the reviewer gets**: the names of the changed files, which it can read, and the output of the commands. It does not get the changed lines themselves.
+- **UI review (g09)**: KILN takes no pictures of the built page and has no checker of accessibility. The page shows the approved screens and a way to the copy, and says by name what was not checked.
+- **Split (g07)**: KILN proposes no split. The person chooses the tasks that go into a feature of their own; they stand in the note that goes back.
+- **Hooks of Git** are not run when KILN commits. The page says so.
+- **Steps that gather more evidence** do not get the output of the commands.
+- **Agent files changed**: `plan-writer` (version 3) names the files of each task; `verifier` (version 7) answers for each requirement.
+
+### Found by the first whole walk and the security review of 2026-12-26
+
+- The commands ran before files that were not the task's business were put back. A task could pass only because of a file that was then not in its commit. They are put back first now.
+- Spec Kit's own note, `.specify/feature.json`, was shown as if the worker had changed it. It is left out.
+- A folder with Git data of its own was named as put back though it stays. The commit refuses it by name, as before.
+- More than 1000 changed files were cut without a word. The page says how many are not listed. A very long file is shown in part.
+- Tried and held: `.git` in other letters, a second name for it, and a project inside the copy with Git settings that start a program.
+
+### Known limits
+
+- `durable/tests/walk/real-worker-walk.test.ts` and `workers/tests/conversation.test.ts` share the local model. Run at the same time, one runs out of time; each passes alone.
+
+## Part E: merging, and the list of tasks (T038 to T043, T051), 2026-12-26
+
+- Approving at Merge pushes all commits of the feature's branch and opens one pull request with the approved text. It merges nothing. The page says before what goes out and where to.
+- While the pull request is open, the page shows its checks, reviews, conflicts and what colleagues wrote, and says when GitHub was asked last. Merging is a second step of a person, in KILN or on GitHub.
+- A failed check or a remark goes to the worker only when a person sends it. The new commits go into the same pull request.
+- Without a code host the branch goes into the local main branch.
+- Terminal: `kiln feature publish`, `kiln feature merge`.
+- T051: the Implementation gate lists every task of `tasks.md` as not started, in work, completed or stopped, with its files, requirements, commit and repairs. The list renews itself while KILN builds.
+- All tests use a folder that stands for GitHub and a played `gh`. The real GitHub was not reached by any of them.
+
+### Different from the plan and the designs
+
+- **Main that moved** is brought in with a merge commit and not by rebase (R13).
+- **Handed-over work** waits at the Merge gate for a person when the project has a code host, also when Merge was included. `the-flow.md` §8.2 lets a person include Merge; FR-035 asks for a person before a push. The stricter one is built.
+- **A found place** can be cleared by a person with a reason, which is recorded.
+- **One request**, `gate/act`, instead of one for each act.
+
+### Found by the crash tests and the security review
+
+- The four points at which KILN can be stopped between approval and main were not declared, so no proof would have missed them. They are, and a stop after the push, after opening and after the merge ends with one pull request and one merge.
+- A delegation with Merge included would have pushed without a person at the gate. It is refused.
+- Names of checks, people and files that come from GitHub could have put lines of their own into what the worker reads. They are kept to one line, and texts of others stand quoted.
+- A feature from before r63 was offered "Push, and open the pull request?" though nothing is pushed for it. It has its old words again.
+
+
+### Known limits of part E
+
+- `durable/tests/proof/real-worker-walk-kill.proof.test.ts` fails with gemma4:12b, on the commit before part E in the same way. Its sample config lets a worker only read and write files, and the model calls `list-files`, or a command line. With the agent files that KILN ships, the kill and the restart work, and then the model needs more than the 2 to 3 minutes that one reply may take.
+- `real-worker-walk.test.ts` and `conversation.test.ts` use a paid cloud model as soon as `OPENROUTER_API_KEY` is set. Take it out of the environment for a local run.
+
+## Part F: seeing, and new projects (T044 to T047), 2026-12-26
+
+- **The track** shows the way of a feature through its gates in ten states, each with a word and a sign. It moves only while a step of KILN runs. Without a connection, or with *reduce motion*, it stands still and the words stay. It is on Now, on Factories and at the gates.
+- **The tab Agents** says who writes and who judges at each gate, and with which model. A person reads what an agent is told, changes it, sees the difference first, and says yes. KILN raises the version. What an agent may use stands in the head of its file and is not changed there.
+- KILN names the agent files that are older than its own, compares them, and takes its newer one only on a yes. A project that began with an older KILN gets the agents it lacks in the same way.
+- **Setup** gives a new project every agent that KILN has, each with a model that is there. Files that are there stay.
+- Terminal: `kiln now` says the same as the page Now, in words.
+- **The whole walk** is `cli/tests/browser-alone.test.ts`: from the Roadmap gate to main by clicks and typed words alone, with the events that a real factory sends. The merged code passes its tests.
+
+### Different from the plan and the designs
+
+- The agent files stay in `kiln.config/agents` (R21) and not in a second folder of the server.
+- A project with fewer kinds of models than KILN gives an agent the next stronger one. An agent that reads private notes never gets a model elsewhere by that.
+- **Missing agents** can be added from the tab. No design shows this. Without it, a project from before r63 could not begin a feature.
+- `kiln now` also gives the command that reads the gate which waits.
+
+### Found by the whole walk
+
+- After the pull request was opened, the page looked again only after a minute, though GitHub's answer was there after a second. The button to merge came that late. It looks again at once now, until there is a first answer.
+- The stop right after main was brought in had no test. It has one: main is brought once, and no commit is lost.
+
+### Found by the first walk with paid models (T048)
+
+A small project of its own, a played GitHub, and real models through OpenRouter. The played models of the tests could not show any of this:
+
+- **The researcher had no tools for a feature.** It is the role that reads private notes, so it may only read, and `known.md` was never written. Every feature with real models stood still at its first step. There is a role of its own now, `feature-researcher`, and a test that whoever writes a document may write.
+- **Closing KILN as usual lost a feature that stood still.** The same could happen while a pull request stood open. The task ended without a result, counted as failed, and after the start the Roadmap gate opened as if nothing was under way. A kill had been tested, a normal close had not.
+- **OpenRouter holds back the price of the longest reply** of each request for a while. Requests in quick succession were refused with 402. KILN waits as long as it is told, three times at most, and always names 32,000 tokens as the longest reply instead of 64,000.
+- **A person had to answer the same questions twice**, in the concept and in the research behind it. The research asks nothing now.
+- **A comment on the concept paid for the research again.** It is done again only when the person writes about it, or with a note.
+- **What a person wrote beside a document that they approved was told to nobody**, though KILN said that it was sent. Every later step hears it now.
+- **A call that waited for a person was not kept.** A step that wanted to change a file outside its own stood still, Now said that nothing needed anybody, and even a yes would not have run it. The call is kept now. A step that writes a document is refused another file at once instead, and nobody is asked. (The tests had played models that kept the call themselves.)
+- **One reply of a writer was cut off after two minutes**, while it still wrote its document. On a model elsewhere it has five.
+- **A step on a model elsewhere failed when KILN was restarted in the middle of it.** The history is made anew before it leaves the machine, and that did not count the notice "You were interrupted": the notice was lost, the last answer of a tool went twice, and the provider refused the request.
+- **Keys of today passed the check for secrets as ordinary text** in what is sent to a model: `sk-ant-…`, `sk-or-…`, `sk-proj-…`, `github_pat_…`. It is older than r63, and was found by the test of the point above.
+- **Four gates could not be decided with `kiln gate approve`**: Implementation, Code review, UI review and Verification have no document of their own, and the command refused them, right after KILN had said "can be approved". `read`, `approve`, `revise` and `reject` work there now. The Roadmap gate keeps its own command, because beginning a feature takes settings.
+- **The line numbers that a judge gets confused the check for secrets.** They were put in before it: a path alone on its line passed for a key and stopped Code review, and `12: password: …` was not found. The numbers are put in after the check now. (Files that a judge elsewhere reads were checked once before that already, without numbers.)
+- **Titles of commits broke off in the middle of a sentence**, because a model wraps its lines and only the first line of a task was read; and "FR-001–FR-007" counted as two requirements in what was built, so FR-005 had "no file". Both are read whole now.
+- **The keeper was also a step of the Documentation gate, and wrote its pages into the project**, where they would have gone into the pull request. It had no list of files either, so it could have changed the code after Verification. The step is gone: the keeper gets every decided gate by itself and writes into the knowledge base.
+- **Whoever writes after Verification was not told what had been run and proven.** The text of the pull request said that no run of the tests was recorded, although KILN had run them and all 17 requirements were proven. The writers of the documentation and of the pull request now get the commands with their results, the state of each requirement, and the files that the feature changed.
+- `kiln gate read` did not show what a judge found that approved, and at Documentation not the question of the gate. A stop for a lack of credit showed the raw answer of the router. `kiln gate answer 1` was refused, because it wanted `Q1`.
+
+### What the walk with paid models gave
+
+"Try a card payment again when the bank was only out of reach", in a shop of two files, from the Roadmap gate to the merge into a stand-in for GitHub:
+
+| Gate | What happened |
+|---|---|
+| Concept | Sent back once with a remark, then approved |
+| Architecture | Read by a judge, approved with a remark |
+| Specification | 17 requirements |
+| Work plan | Sent back once, because it had 14 tasks for a change of 20 lines; then four. KILN tells every planner since then to make few, and whether that is enough without a person's word has not been tried |
+| Implementation | `npm test` allowed; four tasks in three commits |
+| Code review | Three good objections: the second pause was not proven. Sent back, repaired, all settled |
+| Verification | 15 of 17 proven. KILN had the other two repaired by itself, then 17 of 17 |
+| Documentation | Three questions, answered. Once more after Merge was rejected |
+| Merge | Rejected once, because the text said that no test run was recorded (see above). Then approved, one pull request, merged |
+
+The code that arrived on main is 20 lines in one file, one sentence in the README and 23 tests. All 25 tests pass on main, and the two old ones were not changed.
+
+It cost $2.40, and $0.10 in a first attempt, of the $5 that were allowed. The keeper took $0.70 of it, the concept writer 0.32, the verifier 0.28, the plan writer 0.25, the code reviewer 0.25, the designer 0.23, the researcher 0.22, the critic 0.07, and all others together 0.06. The roles did not run on one model: Gemini and Sonnet did the early gates and the judging, and the cheap DeepSeek built and wrote the rest, because the credit left at OpenRouter did not cover what Gemini or Opus reserve for a request. So Opus has not been tried.
+
+Still open from it:
+
+- An answer at the Work plan gate reaches `plan.md` and not `tasks.md`, so the same question can stand there again.
+- The boxes in `tasks.md` stay empty although every task is built. KILN shows the right state on its page.
+- The keeper is the dearest role, and it is paid after a step that failed too.
+- When the keeper cannot run for lack of credit, nobody is told, and what was decided then is missing in the knowledge base.
+- `kiln now` does not say that KILN waits for OpenRouter.
+- Documentation (2,300 words) and the text of the pull request (1,600) are far too long for 20 lines of code. What a person writes when they reject at Merge reaches the gate it goes back to, and not the writer of the pull request.
+- At Documentation, the text of an earlier pull request is committed along.
+- Settled after the walk: a judge on a model elsewhere may read the documents, the diff and the rules, and no other file, while `architecture-critic.md` told it to look into the code. The limit stays, and version 5 of the critic judges from what it may read. It has not run with a real model yet.
+
+### The long tests of part F
+
+On the final code: the whole suite has no failure beyond the 13 that were known before r63, and `quickstart.md` was followed step by step. Of the 142 proof tests 141 passed, and the last one, the first point below, after its sample settings were put right. Of the slow ones and those that use the model on this machine:
+
+- The walk that is killed in the middle of a reply failed in every run, also on the code of the evening before. KILN goes on after the kill as it should. The sample settings of the tests still gave the worker and the code reviewer the tools of r16, and the model asked for `list-files`, which it did not have. The sample has the delivered tools now, and the walk arrives.
+- `real-worker-walk.test.ts` fails when one reply of gemma4:12b takes more than the three minutes that it has. It is the same on the code of the evening before.
+- `knowledge-ingest.test.ts` ran out of time once beside other work, and passes alone.
+- `at-hand.test.ts` failed once in the suite because its folder was still being written to while it was deleted. It passes alone, three times of three.
+
+### Known limits of part F
+
+- With real models it was gone the whole way once (T048), with one small feature, and with a played GitHub. No pull request of KILN's has been opened on the real one yet.
+- SC-008, whether somebody new sees after ten seconds whose turn it is, needs people.
+- A changed agent file is used by each factory with the same settings folder. The page names those factories, and there it waits until somebody says that it is used.

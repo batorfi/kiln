@@ -1,0 +1,15 @@
+{
+ "$id": "kiln:event:feature.closed/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature"
+ ],
+ "title": "feature.closed (version 1)",
+ "type": "object"
+}

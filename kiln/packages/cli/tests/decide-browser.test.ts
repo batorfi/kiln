@@ -64,7 +64,7 @@ test("a feature is decided at every gate in the browser, with a restart in the m
       if (["gate0", "2-architecture", "6-review", "9-pr"].includes(partsOf(g).key)) await look(g);
       await onPage(p, g); decided++; after = g; if (n === 1) await look("decided");
       if (n === 5) { await o.next("one", after); await o.end(); o = await own("web"); }
-      if (n === 6) { await goTo(p, o, at, "document.querySelector('.rail')"); await look("now"); await goTo(p, o, "/", "document.querySelector('.thirds, .rail')"); }
+      if (n === 6) { await goTo(p, o, at, "document.querySelector('.track')"); await look("now"); await goTo(p, o, "/", "document.querySelector('.thirds, .track')"); }
     }
     assert.equal(decided, 14); assert.equal(seen.size, 12);
     await goTo(p, o, `${at}feature#/one`, "document.querySelector('.gates')"); await look("feature"); assert.ok((await p.run<string>("return document.querySelector('main').innerText;")).includes(BAD)); await goTo(p, o, `${at}feature#/one/entries`, `${button("Check it now")}`); await p.run(`${button("Check it now")}.click();`); await p.until("/None is missing/.test(document.querySelector('main').textContent)"); await p.run(`${button("Read entry by entry")}.click();`); await p.until("document.querySelectorAll('main details').length > 20");

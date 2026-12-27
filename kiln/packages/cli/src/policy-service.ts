@@ -1,8 +1,10 @@
 // r61 T039, T041, T042 (FR-032, FR-033, FR-034, research R8): what may run where, leave the machine and cost, for the page Models & policy and for the terminal. The files of the settings stay the source: a person can edit them, and nothing
 // here goes round the checks that the terminal makes. A change is shown first, before and after, and only exactly that is done. The front door answers these itself, so they work also for a factory that does not run.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, sep } from "node:path";
 import { v2 } from "#contracts/flow/v2.ts";
+import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { STORE_FILE } from "#durable/library/open.ts";
@@ -17,6 +19,7 @@ import { researchPolicy, webChosen, webPolicyFor } from "#record/config/research
 import { EGRESS_BLOCKED_CONDITION_KEY, spendForHost } from "#server/health/pause-rules.ts";
 import type { Route } from "#server/http.ts";
 import { gateName } from "#server/in-words.ts";
+import { ensureRoles, newsInWords, roleNews, shippedRole, shippedRoles, versionIn } from "#server/setup/roles.ts";
 import { benchModelFor } from "./bench-port.ts";
 import { planSetup, settleSetup, trySetup, type SetupWishes } from "./concept-setup.ts";
 import { Fault, twice } from "./confirm.ts";
@@ -87,13 +90,37 @@ export class PolicyService {
       keys: [...c.providers].flatMap(([name, p]) => { const k = this.key(p.credentials) ?? (p.type === "openrouter" ? this.key("OPENROUTER_API_KEY") : p.type === "anthropic" ? this.key("ANTHROPIC_API_KEY") : null); return k ? [{ provider: name, ...k }] : []; }),
       roles: this.roles(c, at.own), tiers: tiers.map((t) => { const m = [...c.models.values()].find((x) => x.tier === t)!; return { tier: t, model: String(m.id), place: SOURCE[modelLocalityOf(c, m) ?? "remote"] }; }),
       models: [...c.models.keys()].map((m) => { const e = checked.get(m), can = (e?.data as { capabilities?: Record<string, unknown> } | undefined)?.capabilities; return { ...modelSaid(c, m), tier: String(c.models.get(m)!.tier ?? ""), used: this.roles(c, at.own).filter((r) => r.model === m).map((r) => r.name), checked: e && can ? { at: Date.parse(e.time), says: canDo(can) } : null }; }),
-      concepts: this.concepts(c, at.own), traces: tracesOf(this.d.hostDir, at.own, this.d.me()),
+      agents: this.agents(c, at), concepts: this.concepts(c, at.own), traces: tracesOf(this.d.hostDir, at.own, this.d.me()),
       blocked: atHealth(this.d.hostDir, (s) => s.listSignals().filter((x) => x.conditionKey === EGRESS_BLOCKED_CONDITION_KEY).map((x) => { const e = x.evidence as { role?: unknown; reason?: unknown } | null; return { role: named(String(e?.role ?? "a role")), why: blockedWhy(String(e?.reason ?? "")), times: x.recurrenceCount + 1, last: x.updatedAt }; })),
       changes: await changesOf(at.store, this.d.hostDir), seqs: (await configChangeLog(at.store)).slice(0, 50).map((e) => { const x = e.data as { file?: string; role?: string; fromVersion?: number | null; toVersion?: number }, file = x.file ?? `agents/${x.role}.md`; return { seq: e.seq, file, words: fileInWords(file), at: Date.parse(e.time), by: e.actor.replace(/^human@/, ""), version: x.toVersion ?? null }; }),
     };
   }
   private roles(c: ParsedConfig, own: string): { role: string; name: string; judge: boolean; model: string | null; place: string; tier: string; own: boolean; version: string }[] {
     return [...c.roles].map(([role, r]) => { const m = roleModel(c, own, role), e = m.model === null ? undefined : c.models.get(m.model); return { role, name: named(role), judge: r.kind === "judge", ...m, place: e ? SOURCE[modelLocalityOf(c, e) ?? "remote"] : "", version: String(r.version ?? "") }; }).sort((x, y) => Number(y.judge) - Number(x.judge) || x.name.localeCompare(y.name));
+  }
+  /** r63 T046 (design 4): who writes and who judges at each gate, which files KILN has newer, and where a judge would read the work of its own kind of model. */
+  private agents(c: ParsedConfig, at: At): object {
+    const one = (role: string, more: string | null = null): { role: string; more: string | null; there: boolean } => ({ role, more, there: c.roles.has(role) }), used = new Set<string>(), family = (role: string): string => { const m = roleModel(c, at.own, role).model; return m === null ? "" : String(c.models.get(m)?.family ?? ""); }, alike: { gate: string; judge: string; writer: string }[] = [];
+    const gates = v2.gates.map((g) => {
+      const steps = stepsAt(v2, g.key) ?? [], by = (judge: boolean): string[] => [...new Set(steps.filter((s) => (s.place === "judge") === judge).map((s) => s.role))], kit = (role: string): string | null => { const all = steps.filter((s) => s.role === role && s.command).map((s) => s.command!); return all.length > 0 ? `Spec Kit: ${all.join(", ")}` : null; };
+      const judges = by(true), writes = by(false), build = judges.length > 0 && writes.length === 0; // these judge the code, and the one who builds repairs it
+      const w = g.key === v2.gates[0]!.key ? [one("planner")] : build ? [one(BUILDER, g.key === "7-verification" ? "for repairs" : null)] : writes.map((r) => one(r, kit(r))), j = judges.map((r) => one(r)); for (const x of [...w, ...j]) used.add(x.role);
+      for (const x of j) for (const y of w) if (x.there && y.there && family(x.role) !== "" && family(x.role) === family(y.role)) alike.push({ gate: g.name, judge: named(x.role), writer: named(y.role) });
+      return { name: g.name, writes: w, judges: j };
+    });
+    let news: object[] = []; try { news = roleNews(at.dir).filter((n) => n.newer).map((n) => ({ role: n.role, own: n.own, says: newsInWords(n) })); } catch { /* a file that cannot be read is named above */ }
+    return { gates, others: [...c.roles.keys()].filter((r) => !used.has(r)).sort(), news, alike, all: shippedRoles().length, missing: shippedRoles().filter((r) => !c.roles.has(r)) };
+  }
+  /** The agents that a project lacks, as setup writes them: for one that began with an older KILN. Tried on a copy first, so that what is shown is what is done. */
+  private async addRoles(a: Fields): Promise<object> {
+    only(a, ["factory"]); const at = this.open(a), check = checkConfig(at.dir, v2.roster); if (!check.ok) throw new Fault(422, `Not possible yet. ${whyNotAll(check.failures)}`); const more = await this.also(at, check.parsed!, "agents");
+    const copy = mkdtempSync(join(tmpdir(), "kiln-agents-")); let plan: { added: string[]; bound: string[] }, models: string[], after;
+    try { cpSync(at.dir, copy, { recursive: true, filter: (x) => { const rel = relative(at.dir, x).split(sep)[0]!; return rel === "" || ["agents", "providers", "policies", "factories", "models.yaml", "tiers.yaml", "health.yaml", "team.yaml", "workshop.yaml"].includes(rel) && !/[\\/]store(?:[\\/]|$)/.test(x); } }); plan = ensureRoles(copy); after = checkConfig(copy, v2.roster); const c = readConfig(copy); models = plan.added.map((r) => { const m = roleModel(c, at.own, r); return `${named(r)}: ${m.model ?? "no model yet. Choose one below"}`; }); } finally { rmSync(copy, { recursive: true, force: true }); }
+    if (plan.added.length === 0 && plan.bound.length === 0) throw new Fault(422, "no agent is missing", { stale: true }); if (!after.ok) throw new Fault(422, `Not possible. ${whyNotAll(after.failures)}`);
+    return twice(a, { title: `Add ${plan.added.length === 1 ? "one agent" : `${plan.added.length} agents`} to ${at.name}?`, says: [...more.says, `${models.join(". ")}.`, "No file that is there is changed. A line for each new agent is added to tiers.yaml, where one is needed. It holds from the next step on."] }, [at.own, at.dir, plan, models, more.of], async () => {
+      const tiers = join(at.dir, "tiers.yaml"), was = existsSync(tiers) ? readFileSync(tiers) : null, did_ = ensureRoles(at.dir), undo = (): void => { for (const r of did_.added) rmSync(join(at.dir, "agents", `${r}.md`), { force: true }); if (was) writeFileSync(tiers, was); else rmSync(tiers, { force: true }); };
+      let out; try { out = await applyHere(at.store, at.dir, this.d.me()); } catch (e) { undo(); throw e; } if ("refused" in out && !out.applied?.length) undo(); const files = did(out); this.d.changed?.(); return { done: "role-add", files, added: did_.added.length };
+    });
   }
   private concepts(c: ParsedConfig, own: string): object {
     const f = c.factories.get(own), web = webPolicyFor(c, own, MAKER), source = researchPolicy(c).search, research = !webChosen(f) ? null : !web.allow ? "off" : web.search && source ? "search" : "named";
@@ -119,10 +146,29 @@ export class PolicyService {
     const at = this.at(id), c = this.config(at), r = c.roles.get(role); if (!r) throw new Fault(404, "there is no such role");
     const past = existsSync(join(at.store, STORE_FILE)) ? await fileHistory(at.store, r.file) : [], body = (s: string): string => s.replace(/^---\n[^]*?\n---\n?/, "").trim(), here = body(readFileSync(join(at.dir, r.file), "utf8")), m = roleModel(c, at.own, role), tools = Array.isArray(r.tools) ? r.tools.map(String) : [];
     const recorded = past.at(-1), inUse = recorded === undefined || body(recorded.content) === here, before = inUse ? past.at(-2) : recorded, checked = m.model === null ? undefined : (await latestModelCheckedEvents(at.store)).get(m.model), can = (checked?.data as { capabilities?: Record<string, unknown> } | undefined)?.capabilities;
-    return { role, name: named(role), judge: r.kind === "judge", gate: typeof r.judgesGate === "string" ? gateName(r.judgesGate) : null, tools: tools.map((t) => TOOLS[t] ?? t.replaceAll("-", " ")), model: m.model === null ? null : modelSaid(c, m.model), tier: m.tier, own: m.own, file: r.file, folder: at.dir, version: String(r.version ?? ""), text: here, inUse, before: before ? { version: String((before.event.data as { toVersion?: unknown }).toVersion ?? ""), at: Date.parse(before.event.time), lines: lines(body(before.content), here) } : null, checked: checked && can ? { at: Date.parse(checked.time), says: canDo(can) } : null, closed: at.closed };
+    return { role, name: named(role), judge: r.kind === "judge", gate: typeof r.judgesGate === "string" ? gateName(r.judgesGate) : null, tools: tools.map((t) => TOOLS[t] ?? t.replaceAll("-", " ")), model: m.model === null ? null : modelSaid(c, m.model), tier: m.tier, own: m.own, file: r.file, folder: at.dir, version: String(r.version ?? ""), text: here, words: here.split(/\s+/).filter(Boolean).length, past: past.map((v) => ({ seq: v.event.seq, version: String((v.event.data as { toVersion?: unknown }).toVersion ?? ""), at: Date.parse(v.event.time), by: v.event.actor.replace(/^human@/, "") })).reverse().slice(0, 30), kilns: this.kilns(at, role), inUse, before: before ? { version: String((before.event.data as { toVersion?: unknown }).toVersion ?? ""), at: Date.parse(before.event.time), lines: lines(body(before.content), here) } : null, checked: checked && can ? { at: Date.parse(checked.time), says: canDo(can) } : null, closed: at.closed };
+  }
+
+  /** How it differs from the file that KILN delivers now. Null: it does not, or KILN has none. */
+  private kilns(at: At, role: string): { version: number; newer: boolean; says: string; lines: ReturnType<typeof lines> } | null {
+    const n = shippedRoles().includes(role) ? roleNews(at.dir).find((x) => x.role === role) : undefined; if (!n) return null;
+    return { version: n.kilns, newer: n.newer, says: n.newer ? newsInWords(n) : "You have changed this file.", lines: lines(readFileSync(join(at.dir, "agents", `${role}.md`), "utf8"), shippedRole(role)) };
   }
 
   // ── what a person changes ──
+  /** r63 T046: the instructions of a role in a person's own words, or the file as KILN has it now. What a role may do stands in the head of the file, and only the second changes that. */
+  private async words(a: Fields, act: "role-text" | "role-take"): Promise<object> {
+    only(a, act === "role-text" ? ["factory", "role", "text"] : ["factory", "role"]); const at = this.open(a), c = this.config(at), role = text(a, "role", 100, true, "choose a role")!, r = c.roles.get(role); if (!r) throw new Fault(404, "there is no such role", { stale: true });
+    const path = join(at.dir, r.file), was = readFileSync(path, "utf8"), head = /^---\n[^]*?\n---\n?/.exec(was)?.[0]; if (head === undefined) throw new Fault(422, `${r.file} cannot be read`);
+    const last = Number(((await fileHistory(at.store, r.file)).at(-1)?.event.data as { toVersion?: unknown } | undefined)?.toVersion ?? 0), next = Math.max(versionIn(was), last) + 1, raise = (t: string, n: number): string => t.replace(/^version:.*$/m, `version: ${n}`); let now: string;
+    if (act === "role-take") { if (!this.kilns(at, role)) throw new Fault(422, "this is the file that KILN has: nothing would change", { stale: true }); const k = shippedRole(role); now = versionIn(k) >= next ? k : raise(k, next); }
+    else { const said = text(a, "text", 60_000, true, "write what it should do")!.replace(/\r\n/g, "\n").trim(); if (said === was.slice(head.length).trim()) throw new Fault(422, "nothing was changed"); now = raise(head, next) + `${said}\n`; }
+    const check = checkConfig(at.dir, v2.roster); if (!check.ok) throw new Fault(422, `Not possible yet. ${whyNotAll(check.failures)}`); const more = await this.also(at, check.parsed!, r.file), beside = this.d.factories().filter((f) => f.id !== at.id && this.at(f.id).dir === at.dir).map((f) => f.name);
+    return twice(a, { title: act === "role-take" ? `Take KILN's ${role}.md for ${at.name}?` : `Change what the ${named(role).toLowerCase()} is told, in ${at.name}?`, lines: lines(was, now), says: [...more.says, `It becomes version ${versionIn(now)}, and holds from the next step on. The version before it stays in the record.`, ...(beside.length > 0 ? [`${list(beside)} ${beside.length === 1 ? "uses" : "use"} the same file. There it waits until you say that it is used.`] : [])] }, [at.own, at.dir, was, now, more.of], async () => {
+      writeFileSync(path, now); let out; try { out = await applyHere(at.store, at.dir, this.d.me()); } catch (e) { writeFileSync(path, was); throw e; }
+      if ("refused" in out && !out.applied?.length) writeFileSync(path, was); const files = did(out); this.d.changed?.(); return { done: act, files, version: versionIn(now) };
+    });
+  }
   private async change_(a: Fields): Promise<object> {
     only(a, ["factory", "profile", "budgetUsd", "features", "send", "models", "clear"]); const at = this.open(a), c = this.config(at), was = c.factories.get(at.own), patch: FactorySettingsPatch = {};
     const map = (name: string): [string, unknown][] => { const v = a[name]; if (v === undefined) return []; if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Fault(400, `${name} is not readable`, { field: name }); return Object.entries(v); };
@@ -180,13 +226,13 @@ export class PolicyService {
     const r = act === "traces" ? await send(o, { ...(address === undefined ? {} : { address }), ...(a.off === true ? { off: true } : {}), confirmed: a.confirmed }) : act === "tools-kept" ? await keep(o, { days: a.days, confirmed: a.confirmed }) : await again(o, this.d.exporter); if ("done" in r) this.d.changed?.(); return r;
   }
   async act(a: Fields): Promise<object> {
-    switch (a.act) { case "traces": case "traces-again": case "tools-kept": return this.traces(a, a.act); case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
+    switch (a.act) { case "traces": case "traces-again": case "tools-kept": return this.traces(a, a.act); case "role-add": return this.addRoles(a); case "role-text": case "role-take": return this.words(a, a.act); case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
   }
   routes(): Route[] {
     return [look("/policy", (q) => this.page(query(q, "factory"))), look("/policy/disk", (q) => this.waiting(query(q, "factory"))), look("/policy/change", (q) => this.change(query(q, "factory"), Number(query(q, "seq")))), look("/policy/flows", (q) => { const at = this.at(query(q, "factory")); return flowsOf(at.dir, inFolder(at.dir, this.d.configDir, this.d.factories())); }), look("/policy/role", (q) => this.role(query(q, "factory"), query(q, "role"))), act("/policy/act", (a) => this.act(a))];
   }
 }
-const TOOLS: Record<string, string> = { "read-file": "read files", "write-file": "write files", "run-command": "run commands in its own folder", "change-file": "change files", "list-sources": "see which sources there are", "read-source": "read a source: a page, a note or a file of the code", "search-sources": "search in the sources", "read-web": "read pages of the web, when research allows it", "submit-verdict": "say what it thinks of the work" };
+const TOOLS: Record<string, string> = { "read-file": "read files", "write-file": "write files", "edit-file": "change a place in a file", "list-files": "see which files there are", "find-in-files": "search in the files", "run-command": "run commands in its own folder", "change-file": "change files", "list-sources": "see which sources there are", "read-source": "read a source: a page, a note or a file of the code", "search-sources": "search in the sources", "read-web": "read pages of the web, when research allows it", "submit-verdict": "say what it thinks of the work" };
 const TRIED: Record<string, (id: string) => string> = {
   "model-unreachable": (id) => `${id} did not answer. Is its server running, and is its key set where KILN was started?`,
   "model-not-catalogued": (id) => `${id} is not known to the version of KILN's model library that is installed`,

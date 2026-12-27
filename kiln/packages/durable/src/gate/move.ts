@@ -2,6 +2,8 @@
 //   same key + equal move → repeat · same key + other move → key-conflict · another key → stale (the record existed when we arrived) or lost-race (it appeared while we waited for the slot).
 // A move is validated against the gate's STORED vocabulary, must name a decider and the brief the gate was opened with (invalid-move otherwise). `committed` is returned only after the
 // commit resolved: it means durable.
+import { SAFE_POINT, safePointFault } from "../walk/commands.ts";
+import { MERGE, mergeFault } from "../walk/merge.ts";
 import { KEY_MAX, refused, type FeatureMove, type GateId, type Key, type Move, type MoveRecord, type Outcome } from "../types.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { isActor } from "#contracts/events/grammar.ts";
@@ -11,6 +13,9 @@ import { featureOfGateId, flowOfGate } from "./flow.ts";
 import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
 import { inTime } from "./known.ts";
+import { sentWith } from "./answers.ts";
+import { acceptsFault, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
+import { rowStates, whyNotReady } from "../roadmap/ready.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -26,21 +31,25 @@ const identity = (m: Move): unknown => {
 const sameMove = (a: Move, b: Move): boolean => canonicalJson(identity(a)) === canonicalJson(identity(b));
 
 const FIX_ROUNDS = [0, 1, 2, 3];
-const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds", "factorySettings"];
+const ADMIT_KEYS = ["require", "overrideTriage", "fixRounds", "factorySettings", "row", "limitUsd"];
+/** r63: the factory's own Roadmap gate, and not the one in front of a feature that a command began. */
+const isRoadmapGate = (g: GateDocData): boolean => (g.gateKey as string) === "gate0" && /^roadmap-gate:/.test(g.openKey ?? "");
 const FACTORY_SETTINGS_KEYS = ["profile", "egress", "budget", "tierOverrides"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The r14 fields of a move, judged against the gate's STORED document (never against the walk's memory). Returns the refusal detail, or `null` when they are fine. */
-function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined, factoryId: string): string | null {
+function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: string | undefined, factoryId: string): string | null {
   if (move.note !== undefined && typeof move.note !== "string") return "the note is a string";
   if (move.target !== undefined && typeof move.target !== "string") return "the target is a gate key, @build or roadmap";
   const needsNote = g.noteRequired ?? [];
-  if (needsNote.includes(move.kind) && (typeof move.note !== "string" || move.note.trim() === "")) return `a corrective move needs a note ("${move.kind}" at this gate carries the next step's instruction)`;
+  if (move.answers !== undefined && (typeof move.answers !== "string" || !/^[0-9a-f]{64}$/.test(move.answers))) return "answers is the digest of what was written beside the document";
+  if (needsNote.includes(move.kind) && !wrote && (typeof move.note !== "string" || move.note.trim() === "")) return `a corrective move needs a note ("${move.kind}" at this gate carries the next step's instruction)`;
   if (move.target !== undefined) {
     if (move.kind !== "reject") return "a target belongs to a reject";
     const allowed = [g.gateKey as string, ...(g.returnsTo ?? [])];
     if (!allowed.includes(move.target)) return `"${move.target}" is not a place this gate can send work (allowed: ${allowed.join(", ")})`;
   }
+  if (move.accepts !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "accepts does not belong to this move"; const f = acceptsFault(move.accepts); if (f) return f; }
   if (move.admit !== undefined) {
     if (g.gateKey !== "gate0" || move.kind !== "approve") return "admit belongs to the Roadmap gate's approve";
     if (!isObj(move.admit)) return "admit is an object";
@@ -56,6 +65,8 @@ function judgeExtras(g: GateDocData, move: Move, configDir: string | undefined, 
       const bad = (a.require as string[]).find((k) => !conditional.includes(k));
       if (bad !== undefined) return `"${bad}" is not a gate a person can require (only the conditional gates: ${conditional.join(", ")})`;
     }
+    if (a.row !== undefined && (typeof a.row !== "string" || a.row === "" || !isRoadmapGate(g))) return "row names the feature that begins, at the factory's own Roadmap gate";
+    if (a.limitUsd !== undefined && (typeof a.limitUsd !== "number" || !Number.isFinite(a.limitUsd) || a.limitUsd < 0 || a.limitUsd > 10_000 || !isRoadmapGate(g))) return "limitUsd is an amount in dollars from 0 to 10000, at the factory's own Roadmap gate";
     if (a.factorySettings !== undefined) {
       if (!isObj(a.factorySettings)) return "factorySettings is an object";
       const extraFs = Object.keys(a.factorySettings).filter((k) => !FACTORY_SETTINGS_KEYS.includes(k));
@@ -113,19 +124,34 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // through moveOptions()'s own enumeration, which only ever lists the closed MOVE_KINDS set) so an arbitrary string that is not even a move kind at all is refused exactly as it always was.
     if (!g.vocabulary.includes(move.kind)) return refused("invalid-move", { detail: `"${move.kind}" is not a move of this gate (allowed: ${g.vocabulary.join(", ")})` });
     if (move.briefRef !== g.briefRef) return refused("invalid-move", { detail: "the move names a different brief than the one this gate was opened with" });
-    const extras = judgeExtras(g, move, s.configDir, s.factoryId);
+    const extras = judgeExtras(g, move, move.answers !== undefined, s.configDir, s.factoryId);
     if (extras) return refused("invalid-move", { detail: extras });
     // r29 (GREEN-5, research.md R9): a flow that asks for it is not approved at Verification until a clean clone passes.
     const cleanClone = await cleanCloneRefusal(s, g, gateId, move.kind);
     if (cleanClone) return refused("invalid-move", { detail: cleanClone });
+    // r63 (FR-001, FR-002): the person says which feature begins, so that it is the one they read; and nothing begins that could not go on
+    if (s.work && move.kind === "approve" && !ended?.record && isRoadmapGate(g)) {
+      const row = move.admit?.row, not = row === undefined ? "say which feature begins (admit.row)" : whyNotReady(await rowStates(s), row) ?? ((await s.work.start()).missing.join("; ") || null);
+      if (not) return refused("invalid-move", { detail: `cannot-begin: ${not}` });
+    }
     const concepts = await conceptRefusal(s, g, move.kind);
     if (concepts) return refused("invalid-move", { detail: concepts });
     // r35 (FR-020): a branch with code from a spike is not merged. Not asked again for a gate that was settled: a repeat gets the answer it had.
     const spike = g.gateKey === "9-pr" && move.kind === "approve" && !ended?.record ? await s.pullRequest?.spikeCode?.(featureOfGateId(gateId) ?? "") : null;
     if (spike) return refused("invalid-move", { detail: spike });
 
+    // r63 T030 (FR-033): nothing is built before a person allowed the commands, and they were tried where the build begins
+    const unready = g.gateKey === SAFE_POINT && move.kind === "approve" && !ended?.record ? await safePointFault(s, gateId) : null;
+    if (unready) return refused("invalid-move", { detail: unready });
+    // r63 T038 (FR-036): nothing is sent that conflicts, fails, or holds a key. Said while the gate is still open, so that every way back is there
+    const unfit = g.gateKey === MERGE && move.kind === "approve" && !ended?.record ? await mergeFault(s, gateId, move.decidedBy) : null; if (unfit) return refused("invalid-move", { detail: unfit });
+
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
-    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}) };
+    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}) };
+    // r63 (FR-013, FR-016): what the person wrote goes out with their move. Not asked again for a gate that was settled: then the draft is empty
+    const with_ = ended?.record ? { sent: null } : await sentWith(s, gateId, move); if ("status" in with_) return with_;
+    // r63 (FR-021): a judge does not decide, and nobody approves over what it said without a word
+    const against = ended?.record || (move.kind !== "approve" && !move.accepts?.length) ? null : notAccepted(s.work ? (await s.store.snapshot<ObjectionsDocData>("kiln.objections", featureOfGateId(gateId) ?? ""))?.list : undefined, g.gateKey as string, move.accepts, move.kind !== "approve"); if (against) return refused("invalid-move", { detail: against });
     // r35 (R11): read before the slot is taken, so that it goes into the same commit as the decision. It never holds one up: not by failing, and not by taking long
     const known = g.gateKey === "gate0" && !ended?.record && s.evidence ? await inTime(s.evidence.forRoadmap(featureOfGateId(gateId))) : undefined;
     let how: "arrived" | "raced" = "arrived";
@@ -156,7 +182,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
       slot.taken = true;
       let finish!: () => void;
       slot.inflight = new Promise<void>((r) => (finish = r));
-      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, ...(known !== undefined ? { known } : {}), done: resolve }));
+      const result = await new Promise<"committed" | "lost" | { error: string }>((resolve) => slot.deliver?.({ key, move, ...(known !== undefined ? { known } : {}), ...(with_.sent ? { sent: with_.sent } : {}), done: resolve }));
       finish();
       if (typeof result === "object") return refused("store-error", { detail: result.error });
       if (result === "committed") {

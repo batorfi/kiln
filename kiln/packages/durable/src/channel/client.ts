@@ -1,5 +1,10 @@
 // The owner's private local channel — the client side (FR-045, FR-046). It connects by socket PATH only and never opens the store. A request whose connection is lost, or that gets no answer within the
 // timeout (5 s by default), resolves to an explicit OUTCOME UNKNOWN — `refused(store-error)` with `detail: "connection-lost" | "timeout"` — never a hang: the caller retries the same key.
+import type { CommandsView } from "../walk/commands.ts";
+import type { StopView, Way } from "../walk/stop.ts";
+import type { MergeAct, MergeView } from "../walk/merge.ts";
+import type { CommandSet } from "../types.ts";
+import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ModelChecked } from "../record/model-check.ts";
@@ -8,7 +13,7 @@ import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, FiledAnswer, PromotionInfo } from "../types.ts";
 import net from "node:net";
-import { ChannelError, refused, type CandidateResult, type CommandOutcome, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
+import { ChannelError, refused, type CandidateResult, type CommandOutcome, type SpendState, type FeatureMove, type FeatureOutcome, type GateSpec, type GateState, type JSON, type Key, type Move, type NeedsOrder, type NeedsYouItem, type OpenOutcome, type Outcome, type Refusal, type RoadmapRowDocData, type RoadmapVersionDocData, type TaskCreateOutcome } from "../types.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkView } from "../walk/view.ts";
 import type { ProposalDecisionResult } from "../record/proposal.ts";
@@ -58,6 +63,18 @@ export interface ChannelClient {
   disarmDelegation(feature: string, key: Key, by: string): Promise<DisarmOutcome>;
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1: a short message to a running work step. */
+  /** r63 (FR-013). `read` throws where the owner is not there; `save` can be sent again. */
+  drafts: DraftsApi;
+  lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
+  commandsOf(feature: string): Promise<CommandsView | null>;
+  /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
+  goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
+  stopOf(feature: string): Promise<StopView | null>;
+  mergeOf(feature: string): Promise<MergeView | null>;
+  mergeAct(feature: string, key: Key, by: string, act: MergeAct): Promise<CommandOutcome<{ kind: string }>>;
+  allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
+  raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
@@ -231,6 +248,18 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     armDelegation: async (feature, specGateId, key, by, mergeIncluded) => answered(await request({ op: "delegation.arm", feature, specGateId, key, by, mergeIncluded }), (why) => refused("store-error", { detail: why })) as ArmOutcome,
     disarmDelegation: async (feature, key, by) => answered(await request({ op: "delegation.disarm", feature, key, by }), (why) => refused("store-error", { detail: why })) as DisarmOutcome,
     handOver: async (gateId, key, from, to) => answered(await request({ op: "gate.hand-over", gateId, key, from, to }), (why) => refused("store-error", { detail: why })) as HandOverOutcome,
+    drafts: {
+      read: async (gateId, by) => { const r = await request({ op: "gate.draft", gateId, by }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as Draft | null; },
+      save: async (gateId, by, item) => answered(await request({ op: "gate.draft", gateId, by, item }), (why) => refused("store-error", { detail: why })) as { status: "saved"; draft: Draft } | Refusal,
+    },
+    goOn: async (feature, key, by, n, way) => answered(await request({ op: "feature.go-on", feature, key, by, n, way }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ kind: string }>,
+    stopOf: async (feature) => { const r = await request({ op: "stop.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as StopView | null; },
+    mergeOf: async (feature) => { const r = await request({ op: "merge.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as MergeView | null; },
+    mergeAct: async (feature, key, by, act) => answered(await request({ op: "merge.act", feature, key, by, act }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ kind: string }>,
+    commandsOf: async (feature) => { const r = await request({ op: "commands.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as CommandsView | null; },
+    allowCommands: async (feature, key, by, set) => answered(await request({ op: "commands.allow", feature, key, by, set }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ digest: string; tried: boolean }>,
+    lookAgain: async (gateId, key, by) => answered(await request({ op: "gate.look-again", gateId, key, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ role: string }>,
+    raiseLimit: async (key, feature, toUsd, by) => answered(await request({ op: "feature.limit", key, feature, toUsd, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<SpendState>,
     steer: async (unit, text, by) => answered(await request({ op: "unit.steer", unit, text, by }), (why) => refused("store-error", { detail: why })) as SteerOutcome,
     decideRisky: async (unit, callId, tool, decision, decidedBy) => answered(await request({ op: "unit.decide-risky", unit, callId, tool, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as DecideRiskyOutcome,
     setNotifyPrefs: async (person, notifyOn) => {

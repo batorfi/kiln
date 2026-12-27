@@ -136,6 +136,14 @@ test("role-version-missing: a role file with no version field fails by name, nev
   assert.ok(faults.some((f) => f.code === "role-version-missing"));
 });
 
+test("role-rounds-invalid: how many replies a step may have is a number from 1 to 200, or left out (r63)", () => {
+  const parsed = readConfig(fixture("kiln.config-valid"));
+  const worker = parsed.roles.get("worker")!;
+  const mutated = { ...worker, rounds: 0 };
+  const faults = validateShape({ ...parsed, roles: new Map([["worker", mutated]]) });
+  assert.ok(faults.some((f) => f.code === "role-rounds-invalid"));
+});
+
 test("feed-sorter-has-no-tools (r54): what it reads can come from anybody, so not even a reading tool is allowed", () => {
   const parsed = readConfig(fixture("kiln.config-valid")), worker = [...parsed.roles.values()][0]!;
   const faults = (tools: string[]) => validateShape({ ...parsed, roles: new Map([...parsed.roles, ["feed-sorter", { ...worker, role: "feed-sorter", kind: "researcher", judgesGate: null, tools }]]) }).filter((f) => f.code === "feed-sorter-has-no-tools");

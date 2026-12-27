@@ -1,5 +1,9 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
+import { buildKind } from "./tasks/build-task.ts";
+import { goOn, stopOf, type StopView, type Way } from "./walk/stop.ts";
+import { mergeAct, mergeOf, type MergeAct, type MergeView } from "./walk/merge.ts";
+import { readDraft, saveDraft, type DraftsApi } from "./gate/answers.ts";
 import { runConceptCommand } from "./concept/commands.ts";
 import { answers } from "./channel/client.ts";
 import { channelSocketPath } from "./channel/path.ts";
@@ -33,6 +37,10 @@ import { baselineRefreshKind } from "./tasks/baseline-task.ts";
 import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
 import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
+import { askAgain, lookAgainKind } from "./walk/look-again.ts";
+import { proofKind } from "./walk/proof.ts";
+import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
+import type { CommandSet } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -45,12 +53,13 @@ import { askOpinion, type PlannerOpinion } from "./gate/opinion.ts";
 import { armDelegation, disarmDelegation, type ArmOutcome, type DisarmOutcome } from "./gate/delegation.ts";
 import { handOver, type HandOverOutcome } from "./gate/hand-over.ts";
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
+import { raiseLimit, spendOf } from "./spend.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
-import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -164,6 +173,8 @@ export interface FactoryOptions {
   concepts?: ConceptsApi;
   /** r35: see `Services.evidence`. */
   evidence?: EvidenceApi;
+  /** r63: see `Services.work`. */
+  work?: FeatureWorkApi;
   /** r29: the clean-clone runner, threaded onto `services.cleanClone` the same way. */
   cleanClone?: CleanCloneApi;
   /** r22 US1: `kiln.config/`'s own directory — defaults to the repo-relative resolution below when omitted (tests pass a tmp dir). */
@@ -244,6 +255,24 @@ export interface Factory {
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1 (contracts/steering.md): a short message to a running work step. */
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r63 (FR-050): what a feature has cost, and a person's higher limit for it. */
+  spend(feature: string): Promise<SpendState | null>;
+  raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
+  /** r63 (FR-013): what a person writes beside a document, until their move. `read` gives null where a gate has no document. */
+  drafts: DraftsApi;
+  /** r63 (FR-024): the judge of an open gate looks again, also at what this person has written there and not sent yet. */
+  lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
+  commandsOf(feature: string): Promise<CommandsView | null>;
+  /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
+  goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
+  /** Why a feature stands still, and what can be done. */
+  stopOf(feature: string): Promise<StopView | null>;
+  /** r63 T040: how the way into main stands, and what a person does there. */
+  mergeOf(feature: string): Promise<MergeView | null>;
+  mergeAct(feature: string, key: Key, by: string, act: MergeAct): Promise<CommandOutcome<{ kind: string }>>;
+  /** r63 T030: what KILN may run for this factory, by a person. */
+  allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   /** r21 HITL-2 (contracts/risky-action-approval.md): a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5 (contracts/notifications.md): a person's own per-gate-kind notification preference. */
@@ -301,7 +330,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, review: opts.review, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, evidence: opts.evidence, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, review: opts.review, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, evidence: opts.evidence, work: opts.work, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -384,6 +413,14 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
     disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
     handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
+    spend: (feature) => spendOf(services, feature),
+    raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
+    drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
+    lookAgain: (g, key, by) => askAgain(services, g, key, by),
+    commandsOf: (feature) => commandsView(services, feature),
+    stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
+    goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
+    allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
     steer: (unit, text, by) => steer(services, unit, text, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -468,6 +505,13 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         armDelegation: (feature, specGateId, key, by, mergeIncluded) => armDelegation(services, feature, specGateId, key, by, mergeIncluded),
         disarmDelegation: (feature, key, by) => disarmDelegation(services, feature, key, by),
         handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
+        raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
+        drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
+        lookAgain: (g, key, by) => askAgain(services, g, key, by),
+        commandsOf: (feature) => commandsView(services, feature),
+        goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
+        stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
+        allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
@@ -522,7 +566,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), safePointKind(services), buildKind(services), proofKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**

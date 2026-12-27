@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:step.not-made/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "reason": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "reason"
+ ],
+ "title": "step.not-made (version 1)",
+ "type": "object"
+}

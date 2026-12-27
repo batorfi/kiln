@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:judge.asked-again/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "role": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "role"
+ ],
+ "title": "judge.asked-again (version 1)",
+ "type": "object"
+}

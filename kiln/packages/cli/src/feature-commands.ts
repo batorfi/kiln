@@ -17,10 +17,11 @@ export async function featureCommand(sub: string | undefined, args: string[]): P
   if (sub === "trace") return (await import("./trace-commands.ts")).featureTrace(args); // r36
   const f = flags(args);
   if ("error" in f) return usage(f.error);
-  const wants = sub === "admit" ? ["store", "key", "feature", "walk"] : sub === "next" ? ["store", "feature"] : sub === "state" ? ["store", "feature"] : sub === "move" ? ["store", "feature", "key", "by", "target", "note"] : null;
+  const wants = sub === "admit" ? ["store", "key", "feature", "walk"] : sub === "next" ? ["store", "feature"] : sub === "state" ? ["store", "feature"] : sub === "limit" ? ["store", "feature", "key", "by", "to"] : sub === "move" ? ["store", "feature", "key", "by", "target", "note"] : null;
   if (!wants) return usage(`unknown feature command "${String(sub)}"`);
   const bad = need(f, wants);
   if (bad) return usage(bad);
+  if (sub === "limit" && (f.to.trim() === "" || !Number.isFinite(Number(f.to)))) return usage("--to is an amount in dollars");
   let walk: unknown;
   if (sub === "admit") {
     try { walk = JSON.parse(readFileSync(f.walk, "utf8")); } catch (e) { return usage(`--walk: ${(e as Error).message}`); }
@@ -36,6 +37,7 @@ export async function featureCommand(sub: string | undefined, args: string[]): P
     const result =
       sub === "admit" ? await client.admit(f.key, f.feature, walk as never)
       : sub === "next" ? await client.featureNext(f.feature, f.after)
+      : sub === "limit" ? await client.raiseLimit(f.key, f.feature, Number(f.to), f.by)
       : sub === "move" ? await client.featureMove(f.feature, f.key, { kind: "reject", decidedBy: f.by, target: f.target as never, note: f.note })
       : await client.featureState(f.feature);
     console.log(JSON.stringify(result));

@@ -33,10 +33,14 @@ function run(argv: readonly string[]): number | Promise<number> {
   const [command, ...rest] = argv;
   // loaded on demand: `kiln check` must not pull in the durable package (and the library behind it)
   if (command === "owner") return import("./gate-commands.ts").then((m) => m.ownerCommand(rest));
+  if (command === "gate" && ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"].includes(rest[0] ?? "")) return import("./gate-paper-commands.ts").then((m) => m.paperCommand(rest[0]!, rest.slice(1))); // r63 T021
+  if (command === "feature" && (rest[0] === "publish" || rest[0] === "merge")) return import("./merge-commands.ts").then((m) => m.mergeCommand(rest[0] as "publish" | "merge", rest.slice(1))); // r63 T041
+  if ((command === "gate" && (rest[0] === "commands" || rest[0] === "built")) || (command === "feature" && rest[0] === "go-on")) return import("./build-commands.ts").then((m) => m.buildCommand(rest[0] as "commands" | "built" | "go-on", rest.slice(1))); // r63 T036
   if (command === "gate") return import("./gate-commands.ts").then((m) => m.gateCommand(rest[0], rest.slice(1)));
   if (command === "record") return import("./record-commands.ts").then((m) => m.recordCommand(rest[0], rest.slice(1)));
   if (command === "feature") return import("./feature-commands.ts").then((m) => m.featureCommand(rest[0], rest.slice(1)));
   // r20 (DIR-6/WEB-6): `kiln needs` and `kiln status` — the same channel-only discipline as owner/gate/feature above.
+  if (command === "now") return import("./now-commands.ts").then((m) => m.nowCommand(rest)); // r63
   if (command === "needs") return import("./needs-commands.ts").then((m) => m.needsCommand(rest));
   if (command === "insights") return import("./insight-commands.ts").then((m) => m.insightsCommand(rest)); // r36
   if (command === "flow") return import("./flow-commands.ts").then((m) => m.flowCommand(rest[0], rest.slice(1))); // r36
