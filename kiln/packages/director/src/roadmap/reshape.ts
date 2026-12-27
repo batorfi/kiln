@@ -35,7 +35,7 @@ export function standsAt(p: Pick<RowProposalDocData, "needs" | "after">, ids: re
 }
 
 /** Why a proposal to change a row can be accepted no more. Null: it can. A person may see it before they press (r61); the command looks again. */
-export const pastBy = (p: Pick<RowProposalDocData, "op" | "base">, now: Row | undefined, begun: boolean): "gone" | "begun" | "pinned" | "changed" | null => p.op !== "edit" ? null : !now?.id ? "gone" : begun ? "begun" : now.pinned ? "pinned" : own(now) !== p.base ? "changed" : null;
+export const pastBy = (p: Pick<RowProposalDocData, "op" | "base">, now: Row | undefined, begun: boolean): "gone" | "begun" | "pinned" | "changed" | null => p.op !== "edit" ? null : !now?.id || now.dropped ? "gone" : begun ? "begun" : now.pinned ? "pinned" : own(now) !== p.base ? "changed" : null;
 const own = (r: Row): string => sha256Hex(canonicalJson({ short: r.short ?? "", serves: r.serves ?? [], pinned: !!r.pinned }));
 /** What a planner may propose to change: a row that nobody pinned and that is not a feature yet. */
 const open = (rows: Row[], features: ReadonlySet<string>): Row[] => rows.filter((r) => r.id && !r.pinned && !features.has(r.id));

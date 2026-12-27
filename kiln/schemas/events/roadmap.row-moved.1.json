@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:roadmap.row-moved/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "from": {
+   "type": "integer"
+  },
+  "rowId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "rowId",
+  "by",
+  "from",
+  "to"
+ ],
+ "title": "roadmap.row-moved (version 1)",
+ "type": "object"
+}

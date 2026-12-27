@@ -68,6 +68,14 @@ test("a copy that cannot be made is said, and the Roadmap gate opens again", () 
   assert.match(String(((await events(f, "feature.not-begun"))[0]!.data as any).reason), /neither a main/); assert.equal((await f.walks.state("retry")).status, "failed");
 }, { fails: "this project has neither a main nor a master branch to begin from" }));
 
+test("a feature that was dropped between the approval and its beginning does not begin, and the Roadmap gate opens again", async () => {
+  let look: (() => Promise<void>) | null = null;
+  await shop(async (f, dir) => {
+    const first = await roadmapGate(f); look = async () => { if ((await f.gates.state(first)).state === "waiting") return; look = null; await f.commands.run("drop", "roadmap.row.edit", {} as never, async (tx: any) => { (await tx.doc("kiln.roadmap-row", "retry", {})).dropped = { at: 0, when: 1, by: "human@anna", neededBy: ["refund"] }; return {} as never; }); };
+    assert.equal((await approveRoadmap(f, "retry")).status, "committed"); assert.notEqual(await roadmapGate(f), first); assert.equal((await events(f, "feature.not-begun"))[0]!.data && ((await events(f, "feature.not-begun"))[0]!.data as any).reason, "it was dropped from the roadmap"); assert.deepEqual(lines(join(dir, "copies.txt")), []); assert.equal((await events(f, "walk.admitted")).length, 0);
+  }, { before: async () => { await look?.(); } });
+});
+
 test("while no feature is under way the Roadmap gate waits: after a revision, after a refusal, and after a merge, when the next row is ready", () => shop(async (f, dir) => {
   const a = await roadmapGate(f); await decideRoadmap(f, { kind: "revise", note: "refunds later" }); const b = await roadmapGate(f); await decideRoadmap(f, { kind: "reject", note: "not now" }); const c = await roadmapGate(f); assert.equal(new Set([a, b, c]).size, 3);
   await approveRoadmap(f, "retry"); await assert.rejects(roadmapGate(f)); const d = await drive(f, "retry"); assert.equal(d.last.status, "done");

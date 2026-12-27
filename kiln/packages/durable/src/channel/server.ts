@@ -9,6 +9,7 @@ import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import { isModelChecked, type ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { RowActCommand, RowActResult } from "../types.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchPort, FiledAnswer, PromotionInfo, SpacePort } from "../types.ts";
@@ -75,6 +76,7 @@ export interface ChannelHandlers {
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US2-US6): direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept
    * follow-up — each the SAME `Factory` method `kiln roadmap *`/the browser's own routes call in-process. */
+  rowAct(command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult> | Refusal>;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
@@ -168,6 +170,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });
           case "notify.set-prefs": return send({ id: req.id, ok: true, result: await handlers.setNotifyPrefs(req.person, req.notifyOn) });
           case "roadmap.row.edit": return send({ id: req.id, ok: true, result: await handlers.editRoadmapRow(req.rowId, req.patch, req.by) });
+          case "roadmap.row-act": return send({ id: req.id, ok: true, result: await handlers.rowAct(req.command, req.by) });
           case "roadmap.rows.list": return send({ id: req.id, ok: true, result: await handlers.roadmapRows() });
           case "roadmap.versions.list": return send({ id: req.id, ok: true, result: await handlers.roadmapVersions() });
           case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });

@@ -39,7 +39,7 @@ const whence = (r: RoadmapRowDocData, c?: Candidate): string => {
   return c ? `From the candidate ${c.name === r.short ? "of the same name" : `"${c.name}"`}, proposed by ${bare(c.by)}.${r.origin === "planner" ? ` ${put}` : ""}` : put;
 };
 
-const rowsOf = (store: string, feature?: string): Promise<{ rows: RoadmapRowDocData[]; corrections: Correction[]; /** It has a walk, with or without a row. */ walks: boolean }> => withReader(store, async (r) => ({ walks: feature !== undefined && (await r.snapshot("kiln.walk", feature)) !== undefined, rows: (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((x) => x.id), corrections: (await r.docs<Correction>("kiln.roadmap-correction")).map((d) => d.value) }));
+const rowsOf = (store: string, feature?: string): Promise<{ rows: RoadmapRowDocData[]; corrections: Correction[]; /** It has a walk, with or without a row. */ walks: boolean }> => withReader(store, async (r) => ({ walks: feature !== undefined && (await r.snapshot("kiln.walk", feature)) !== undefined, rows: (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((x) => x.id && !x.dropped), corrections: (await r.docs<Correction>("kiln.roadmap-correction")).map((d) => d.value) }));
 
 /** `feature`: the one whose gate it is stands first, also when it has no row. */
 export async function roadmapEvidence(k: KnowledgeCtx, store: string, feature?: string): Promise<RoadmapEvidence> {

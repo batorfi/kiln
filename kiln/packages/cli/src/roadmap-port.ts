@@ -11,11 +11,11 @@
 import type { RoadmapApi } from "#durable/factory.ts";
 import type { ApprovedSet } from "#director/roadmap/first-draft.ts";
 import { runCandidateCommand } from "#director/roadmap/candidates.ts";
-import { decideRowProposal } from "#director/roadmap/reshape.ts";
+import { decideRowProposal, featuresNow } from "#director/roadmap/reshape.ts";
 import { setForRoadmap } from "./framing-common.ts";
 import type { KnowledgeCtx } from "./knowledge-service.ts";
 import { candidatesForPlanner } from "./roadmap-evidence.ts";
-import { editRoadmapRow } from "#director/roadmap/rows.ts";
+import { editRoadmapRow, rowAct } from "#director/roadmap/rows.ts";
 import { allRoadmapRows, allRoadmapVersions, charterTextAt, diffVersions, produceVersion } from "#director/roadmap/versions.ts";
 import { ask, requestAlternative, runRoadmapShapeUnit } from "#director/roadmap/session.ts";
 
@@ -27,6 +27,7 @@ export function makeRealRoadmapPort(repoPath?: string, concepts?: { vault: strin
   const charterText = () => charterTextAt(repoPath);
   return {
     editRow: (commands, storeDir, rowId, patch, by) => editRoadmapRow(commands, storeDir, rowId, patch, by, charterText()),
+    rowAct: async (commands, storeDir, command, by) => rowAct(commands, storeDir, command, await featuresNow(storeDir), by, charterText()),
     decideRowProposal: (commands, storeDir, id, decision, by) => decideRowProposal(commands, storeDir, id, decision, by, charterText()),
     candidate: (commands, _storeDir, configDir, command, by) => runCandidateCommand(commands, configDir, command, by),
     rows: (storeDir) => allRoadmapRows(storeDir),

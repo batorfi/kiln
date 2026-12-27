@@ -59,6 +59,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { RowActCommand, RowActResult } from "./types.ts";
 import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
@@ -81,6 +82,8 @@ const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", i
  * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
 export interface RoadmapApi {
   editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  /** Moving, dropping and putting back. Optional, as a port written before it has none. */
+  rowAct?(commands: CommandApi, storeDir: string, command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult>>;
   /** r60: optional, as a port written before it has none; the command is then refused. */
   decideRowProposal?(commands: CommandApi, storeDir: string, proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   /** r35: `configDir`: its roster says who may change a candidate that is not theirs. */
@@ -287,6 +290,8 @@ export interface Factory {
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
+  /** A person moves a planned feature by one place, drops it, or puts it back. */
+  rowAct(command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult> | Refusal>;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
@@ -429,6 +434,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     roadmapRows: () => (roadmapPort ? roadmapPort.rows(opts.store) : Promise.resolve([])),
     roadmapVersions: () => (roadmapPort ? roadmapPort.versions(opts.store) : Promise.resolve([])),
     roadmapDiff: (a, b) => (roadmapPort ? roadmapPort.diff(a, b) : ([] as unknown as JSON)),
+    rowAct: (command, by) => (roadmapPort?.rowAct ? roadmapPort.rowAct(commands, opts.store, command, by) : Promise.resolve(noRoadmapPort)),
     editRoadmapRow: (rowId, patch, by) => (roadmapPort ? roadmapPort.editRow(commands, opts.store, rowId, patch, by) : Promise.resolve(noRoadmapPort)),
     produceRoadmapVersionAfterProposal: (proposalId) => (roadmapPort ? roadmapPort.produceVersionAfterProposal(commands, opts.store, proposalId) : Promise.resolve(noRoadmapPort)),
     decideRowProposal: (id, decision, by) => (roadmapPort?.decideRowProposal ? roadmapPort.decideRowProposal(commands, opts.store, id, decision, by) : Promise.resolve(noRoadmapPort)),
@@ -515,7 +521,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
-        editRoadmapRow: factory.editRoadmapRow,
+        rowAct: factory.rowAct, editRoadmapRow: factory.editRoadmapRow,
         roadmapRows: factory.roadmapRows,
         roadmapVersions: factory.roadmapVersions,
         roadmapDiff: factory.roadmapDiff,

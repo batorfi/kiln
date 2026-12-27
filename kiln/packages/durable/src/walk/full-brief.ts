@@ -350,7 +350,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.openChoices = (await choicesState(s)) as unknown as JSON;
     // r59 (FR-065, FR-071–FR-073): what this version of the roadmap leaves out of the PRD. Display only: nothing here can refuse a move.
     const inVersion = version ? new Set(version.rowIds ?? []) : null;
-    const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !inVersion || inVersion.has(r.id ?? ""));
+    const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !r.dropped && (!inVersion || inVersion.has(r.id ?? "")));
     const beside = await conceptEvidence((name, key) => s.store.snapshot(name, key), rows);
     // r60 (FR-004): which waiting rows a change of the concept reaches since a Roadmap gate was last approved. It marks them, and stops nothing.
     if (s.evidence) evidence.features = await inTime(s.evidence.forRoadmap(feature)); // r35 (FR-050, FR-051): no part of the state version, so no move goes stale because of it

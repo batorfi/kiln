@@ -50,7 +50,7 @@ export async function allRoadmapRows(storeDir: string): Promise<RoadmapRowDocDat
   const reader = await openReader(storeDir);
   try {
     const docs = await reader.docs<RoadmapRowDocData>("kiln.roadmap-row");
-    return docs.map((d) => d.value);
+    return docs.map((d) => d.value).filter((r) => !r.dropped); // one that a person dropped is on no roadmap: `droppedRows` gives those
   } finally {
     await reader.close();
   }

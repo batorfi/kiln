@@ -106,6 +106,20 @@ async function rowPin(rowId: string | undefined, pinned: boolean, args: string[]
   return 0;
 }
 
+/** Moving by one place, dropping and putting back: the same acts as on the Roadmap page. */
+async function rowMove(kind: "move" | "drop" | "put-back", rowId: string | undefined, args: string[]): Promise<number> {
+  if (rowId === undefined || rowId.startsWith("--")) return usage(`a row id is required`);
+  const way = kind === "move" ? args[0] : undefined; if (kind === "move" && way !== "up" && way !== "down") return usage(`say where it goes: up or down`);
+  const f = flags(kind === "move" ? args.slice(1) : args);
+  if ("error" in f) return usage(f.error);
+  const bad = need(f, ["store", "by"]);
+  if (bad) return usage(bad);
+  const r = await withClient(f.store, (c) => c.rowAct(kind === "move" ? { kind, row: rowId, way: way as "up" | "down" } : kind === "drop" ? { kind, row: rowId, ...(f.because ? { why: f.because } : {}) } : { kind, row: rowId }, f.by));
+  if (typeof r === "number") return r;
+  console.log(JSON.stringify(r));
+  return "refused" in r || r.status === "refused" ? 1 : 0;
+}
+
 async function shape(args: string[]): Promise<number> {
   const f = flags(args);
   if ("error" in f) return usage(f.error);
@@ -254,6 +268,7 @@ export async function roadmapCommand(sub: string | undefined, args: string[]): P
     if (action === "add" || action === "edit") return rowEdit(id, rest);
     if (action === "pin") return rowPin(id, true, rest);
     if (action === "unpin") return rowPin(id, false, rest);
+    if (action === "move" || action === "drop" || action === "put-back") return rowMove(action, id, rest);
     return usage(`unknown "roadmap row" action "${String(action)}"`);
   }
   if (sub === "shape") return shape(args);

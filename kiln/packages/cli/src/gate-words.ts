@@ -175,6 +175,14 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
 }
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
+/** The features that could begin now, when there is more than one: each with the question and the parts of the page that are about it. */
+export const choicesOf = (b: Begins, flow: FlowDefinition): { id: string; name: string; n: number; says: string; question: string; parts: Part[] }[] => b.ready.length < 2 || b.missing.length > 0 ? [] : b.ready.map((r, i) => ({
+  id: r.id, name: r.name, n: r.n, question: beginsAsk(r.name), says: [...(i === 0 ? ["the first one that is ready"] : []), r.needs.length > 0 ? `needs ${r.needs.map(t).join(", ")}: done` : "needs nothing", ...(r.serves.length > 0 ? [`serves ${r.serves.map(t).join(", ")}`] : []), ...(r.pinned ? ["pinned"] : [])].join(" · "),
+  parts: beginning(of(b, r), flow).filter((p) => p.n === 2 || p.n === 3),
+}));
+export const beginsAsk = (name: string): string => `Shall KILN build “${name}” next?`;
+/** The same roadmap, with another feature as the one that begins. */
+const of = (b: Begins, r: Begins["ready"][number]): Begins => ({ ...b, next: r, then: [...b.then.filter((x) => x.id !== r.id), ...(b.next && b.next.id !== r.id ? [{ id: b.next.id, name: b.next.name, n: b.next.n, waitsFor: [] }] : [])].sort((x, y) => x.n - y.n) });
 /** r63 T012 (design g01): the first three parts of the factory's own Roadmap gate, where approving begins a feature. */
 function beginning(b: Begins, flow: FlowDefinition): Part[] {
   const n = b.next, far = b.who.filter((w) => w.where === "remote" || w.where === "private"), names = (l: string[]): string => l.map(t).join(", ");
@@ -186,7 +194,7 @@ function beginning(b: Begins, flow: FlowDefinition): Part[] {
     { n: 3, title: "The work", blocks: [
       ...(n ? [{ kind: "title", text: t(n.name) } as const, ...(n.why ? [{ kind: "say", text: `Why the planner proposed it: ${t(n.why)}` } as const] : []), ...(n.note ? [{ kind: "say", text: t(n.note) } as const] : []), { kind: "facts", rows: [["Needs first", n.needs.length > 0 ? `${names(n.needs)}: done` : "nothing"], ["Serves", names(n.serves) || "no requirement is named"]] } as const,
         { kind: "title", text: "What approving begins" } as const, { kind: "items", items: [{ text: `KILN makes a branch and a copy of the project for this feature, from ${b.main ?? "the main branch"}. Your own files are not touched.` }, { text: "A researcher gathers what is known, then the concept is written. You read it at the next gate." }, { text: `${flow.gates.length - 1} gates follow. Those about an interface are left out when no page changes.` }] } as const] : []),
-      ...(b.then.length > 0 ? [{ kind: "title", text: n ? "After it" : "On the roadmap" } as const, { kind: "items", items: b.then.map((r): Item => ({ text: t(r.name), meta: r.why ?? (r.waitsFor.length > 0 ? `needs ${names(r.waitsFor)} first` : "can begin") })) } as const] : []),
+      ...(b.then.length > 0 ? [{ kind: "title", text: n ? "Also on the roadmap" : "On the roadmap" } as const, { kind: "items", items: b.then.map((r): Item => ({ text: `${r.n}. ${t(r.name)}`, meta: r.why ?? (r.waitsFor.length > 0 ? `needs ${names(r.waitsFor)} first` : "can begin") })) } as const] : []),
       { kind: "items", items: [{ text: "Add, change, move or drop features", to: "roadmap", meta: "on the Roadmap page" }] },
       ...(b.who.length > 0 ? [{ kind: "title", text: "Which model does what" } as const, { kind: "table", head: ["Who", "Model", "Where"], rows: b.who.map((w) => [w.name, w.model ?? "none", w.where === "local" ? "this machine" : w.where === "private" ? "your own network" : w.where === "remote" ? "elsewhere" : ""]) } as const] : []),
       ...(far.length > 0 ? [{ kind: "note", text: `Models elsewhere are used. What a step reads leaves this machine: ${names(b.leaves) || "nothing is allowed yet"}.` } as const] : []),

@@ -99,3 +99,18 @@ test("a proposed feature says where it would stand and what it needs, one that w
     });
   } finally { await web.stop(); }
 }));
+test("a planned feature is moved, dropped after one question that names what needs it, and put back, with the keyboard kept in its place", { skip: CHROME ? false : "there is no Chrome on this machine" }, () => room(async (x) => {
+  const a = await x.row("Card payments"), b = await x.row(`Refunds ${BAD}`); await x.row("Part refunds", { needs: [b] }); const web = await startWebServer({ secret: SECRET, routes: [...x.s.routes(), quietEvents] }), names = async (): Promise<string[]> => (await x.page()).planned.map((f: any) => f.name);
+  try {
+    await onPage(`http://127.0.0.1:${web.port}`, SECRET, "f/shop/roadmap", async (p) => {
+      const at = (k: string): string => `document.querySelector('[data-key="${k}"]')`, press = (k: string): Promise<unknown> => p.run(`const b = ${at(k)}; b.focus(); b.click();`), text = (): Promise<string> => p.run<string>("return document.querySelector('main').innerText;"), focus = (): Promise<string | null> => p.run("return document.activeElement.getAttribute('data-key');"); await p.until(shown("Planned features"));
+      assert.match(await text(), /It cannot go above “Refunds/); assert.equal(await p.run(`return ${at(`up:${a}`)}.disabled;`), true); await press(`up:${b}`); await p.until(shown(`1. Refunds ${BAD}`)); assert.deepEqual(await names(), [`Refunds ${BAD}`, "Card payments", "Part refunds"]); assert.equal(await focus(), `down:${b}`, "it cannot go further up, so the other button has the focus");
+      await press(`drop:${b}`); await p.until(shown("If you drop it, that feature no longer needs it")); assert.equal(await focus(), `drop-why:${b}`); const found: string[] = []; await p.run(`const t = ${at(`drop-why:${b}`)}; t.value = "By hand for now"; t.dispatchEvent(new Event("input", { bubbles: true }));`);
+      for (const [w, dark] of [[1280, false], [1280, true], [390, false]] as const) { await p.look(w, dark); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `${w} ${dark}: ${f}`)); await pictured(p, `roadmap-drop-${w}${dark ? "-dark" : ""}`, w); } await p.look(1280, false);
+      await press(`keep:${b}`); await p.until(`!${at(`drop-why:${b}`)}`); assert.equal((await names()).length, 3); await press(`drop:${b}`); await p.until(at(`drop-why:${b}`)); assert.equal(await p.run(`return ${at(`drop-why:${b}`)}.value;`), "By hand for now", "what was typed is kept");
+      await press(`up:${(await x.page()).planned[1].id}`); await p.until(shown("1. Card payments")); assert.equal(await p.run(`return !!${at(`drop-why:${b}`)};`), true, "a move beside it leaves the question open");
+      await press(`drop-it:${b}`); await p.until(shown("Dropped (1)")); assert.deepEqual(await names(), ["Card payments", "Part refunds"]); await p.run(`${at("dropped")}.open = true;`); assert.match(await text(), /dropped by you.*By hand for now/s); found.push(...(await p.run<string[]>(AUDIT)).map((f) => `dropped: ${f}`));
+      await press(`put-back:${b}`); await p.until(shown(`2. Refunds ${BAD}`)); assert.deepEqual(await names(), ["Card payments", `Refunds ${BAD}`, "Part refunds"]); assert.equal(await focus(), `drop:${b}`); assert.equal(await p.run("return document.getElementById('trouble') === null;"), true); assert.equal(await p.run("return document.querySelectorAll('main img, main script').length;"), 0); assert.deepEqual(found, []); assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !/404 \(Not Found\)/.test(e)), []);
+    });
+  } finally { await web.stop(); }
+}));

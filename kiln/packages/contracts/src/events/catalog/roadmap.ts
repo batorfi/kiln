@@ -17,6 +17,10 @@ export const roadmapEntries: CatalogEntry[] = [
   // row edit, and every version a commit produces. `contentDigest` reuses the SAME `kiln.draft-target` ref a
   // proposal against the row already digest-checks (`targetRef: "roadmap-row:<id>"`), never a second ref.
   entry("roadmap.row-edited", obj({ rowId: nonEmpty, by: nonEmpty, pinned: { type: "boolean" }, contentRef: nonEmpty, contentDigest: hexDigest }, ["rowId", "by", "contentRef", "contentDigest"])),
+  // A person moves a planned feature, takes it off the roadmap or puts it back. Why it was dropped is in the row.
+  entry("roadmap.row-moved", obj({ rowId: nonEmpty, by: nonEmpty, from: int, to: int })),
+  entry("roadmap.row-dropped", obj({ rowId: nonEmpty, by: nonEmpty, neededBy: { type: "array", items: str } })),
+  entry("roadmap.row-put-back", obj({ rowId: nonEmpty, by: nonEmpty, neededBy: { type: "array", items: str } })),
   entry("roadmap.version-produced", obj({ versionId: nonEmpty, result: oneOfStr("pass", "fail"), producedByKind: oneOfStr("direct-edit", "draft", "proposal-decision"), rowsDigest: hexDigest }, ["versionId", "result", "producedByKind", "rowsDigest"])),
   // r28 (US4, FR-070/071, data-model.md §11): the first roadmap a workshop ever drafts — a goal or "propose
   // from open issues/TODOs" becomes a real planner unit, its settled reply parsed defensively (never

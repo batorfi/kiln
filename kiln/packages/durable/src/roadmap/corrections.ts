@@ -31,7 +31,7 @@ export async function correctionEffect(tx: Tx, c: CorrectionCommand, by: string,
   if (c.kind === "flag") {
     if (typeof c.row !== "string" || typeof c.ref !== "string" || !/^(?:factory|workshop|team)\/[^\n\r]{1,300}$/.test(c.ref)) return no("name the row, and the page with the finding: factory/<page>");
     const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", c.row, {});
-    if (!row.id) no(`there is no row "${c.row}" on the roadmap`);
+    if (!row.id || row.dropped) no(`there is no row "${c.row}" on the roadmap`);
     if (building) no(`"${row.short}" is not planned any more: it is being built, or done. A finding about it belongs to its own gates`);
     const id = correctionId(c.row, c.ref), x = await tx.doc<Correction>("kiln.roadmap-correction", id, {} as Correction), base = says(row);
     if (x.id && !x.settled && x.base === base) no(`${x.by.replace(/^human@/, "")} marked that already: ${x.why}`);

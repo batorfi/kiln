@@ -1,0 +1,27 @@
+{
+ "$id": "kiln:event:roadmap.row-put-back/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "neededBy": {
+   "items": {
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "rowId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "rowId",
+  "by",
+  "neededBy"
+ ],
+ "title": "roadmap.row-put-back (version 1)",
+ "type": "object"
+}

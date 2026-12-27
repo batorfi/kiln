@@ -49,3 +49,15 @@ test("at its limit the page of the factory says what it cost and what is needed,
   const raise = (toUsd: unknown): Promise<any> => x.g.decide({ act: "raise-limit", feature: "retry", key: x.k(), toUsd }); await assert.rejects(raise(1), /higher one/); await assert.rejects(raise("9"), /amount in dollars/); assert.equal(sentIn(x.dir), 1);
   assert.deepEqual(await raise(4), { done: "raise-limit", limitUsd: 4 }); assert.equal((await x.f.walks.next("retry")).openGate?.gateKey, "1-concept");
 }, { pays: { most: 1, real: 0.6 } }));
+
+const THREE = [{ id: "retry", short: "Retry" }, { id: "refund", short: "Refund an order", serves: ["PAY-5"], why: "Support does 40 a week" }, { id: "part", short: "Refund a part", deps: ["refund"] }, { id: "pdf", short: "Invoices", pinned: true }] as never;
+test("with several features ready the person chooses which one begins: each choice has its own question and words, and the chosen one begins", () => shop(async (x) => {
+  const v: any = await x.g.gate(await roadmapGate(x.f)), c = v.choices; assert.deepEqual(c.map((o: any) => [o.id, o.n, o.says, o.question]), [["retry", 1, "the first one that is ready · needs nothing", "Shall KILN build “Retry” next?"], ["refund", 2, "needs nothing · serves PAY-5", "Shall KILN build “Refund an order” next?"], ["pdf", 4, "needs nothing · pinned", "Shall KILN build “Invoices” next?"]]);
+  assert.deepEqual(v.notReady, [{ n: 3, name: "Refund a part", why: "needs “Refund an order” first" }]); const two = JSON.stringify(c[1].parts); assert.deepEqual(c[1].parts.map((p: any) => p.n), [2, 3]); assert.match(two, /Approving begins “Refund an order”/); assert.match(two, /Support does 40 a week/); assert.match(two, /1\. Retry.*3\. Refund a part.*4\. Invoices/); assert.doesNotMatch(two, /2\. Refund an order/); assert.deepEqual(c[0].parts, v.parts.filter((p: any) => p.n === 2 || p.n === 3));
+  await assert.rejects(decide(x, v, { kind: "approve", settings: { row: "part" } }), /needs refund first/); assert.equal((await decide(x, v, { kind: "approve", settings: { row: "refund" } })).status, "committed"); assert.equal((await x.f.walks.next("refund")).openGate?.gateKey, "1-concept");
+}, {}, THREE));
+test("the terminal names the others that are ready, with the words that begin them", () => shop(async (x) => { const t = renderBrief((await x.f.brief(await roadmapGate(x.f))) as never); assert.match(t, /Ready too[^\n]*\n\s+- Refund an order: --begin refund\n\s+- Invoices: --begin pdf/); }, {}, THREE));
+test("one that was dropped since the page was read does not begin", () => shop(async (x) => {
+  const v: any = await x.g.gate(await roadmapGate(x.f)); assert.equal((await x.f.commands.run("drop", "roadmap.row.edit", {} as never, async (tx: any) => { (await tx.doc("kiln.roadmap-row", "refund", {})).dropped = { at: 1, when: 1, by: ME, neededBy: [] }; return {} as never; })).status, "applied");
+  await assert.rejects(decide(x, v, { kind: "approve", settings: { row: "refund" } }), /changed|not on the roadmap/); const now: any = await x.g.gate(await roadmapGate(x.f)); assert.ok(!now.choices.some((c: any) => c.id === "refund"));
+}, {}, THREE));

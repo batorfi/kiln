@@ -169,7 +169,9 @@ export interface FeatureStart {
   who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
 }
 /** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
-export interface Begins { next: { id: string; name: string; why?: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
+/** A feature that could begin now. `n`: its place among those that have not begun. */
+export interface CanBegin { id: string; name: string; n: number; why?: string; note?: string; serves: string[]; needs: string[]; pinned?: boolean }
+export interface Begins { /** The first one that is ready. */ next: CanBegin | null; /** Every one that is ready, in the order of the roadmap. A person may begin any of them. */ ready: CanBegin[]; then: { id: string; name: string; n: number; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
 export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
 export interface FeatureMaterial {
   documents: { path: string; digest: string }[];
@@ -567,7 +569,14 @@ export interface RoadmapRowDocData {
   territory?: string[];
   /** r59 (FR-070): the requirements of the approved PRD this row serves. */
   serves?: string[];
+  /** A person took it off the roadmap. It stands in no version from then on, and can be put back. `at`: how many stood before it. `neededBy`: the rows that needed it, and no longer do. */
+  dropped?: { at: number; when: number; by: string; why?: string; neededBy: string[] };
+  /** Earlier times that it was dropped, and put back since. */
+  droppedBefore?: NonNullable<RoadmapRowDocData["dropped"]>[];
 }
+/** One act of a person on the place of a planned feature. `over`: the neighbour that the person saw, so that a second press moves nothing further. */
+export type RowActCommand = { kind: "move"; row: string; way: "up" | "down"; over?: string } | { kind: "drop"; row: string; why?: string } | { kind: "put-back"; row: string };
+export interface RowActResult { rowId: string; versionId: string; result: "pass" | "fail"; /** The rows whose needs changed with it. */ others: string[] }
 /** One test's own classification inside a `kiln.baseline` document (r31, data-model.md §2). `status` is
  * derived, never stored redundantly: `"failing"` iff `runsFailed === runsTotal`, `"flaky"` iff `0 < runsFailed
  * < runsTotal`, `"passing"` iff `runsFailed === 0`. */

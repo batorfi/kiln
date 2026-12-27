@@ -427,5 +427,14 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - "Find the TODOs yourself, with your own tools" is gone: the planner has none.
 - A feature that the planner adds says what it needs, where it should stand and why there (design `g01c`). Accepting puts it there. One that needs another proposal waits for that one; one that needs something that is gone or was declined can only be declined. It never stands before what it needs.
 - Proposals now stand in the order in which the planner gave them. Before, those of one answer were sorted by a number that means nothing.
-- Open: a person cannot move or drop a feature, neither on the page nor in the terminal. The Roadmap gate says that they can.
+
+## Moving, dropping, and choosing what begins (designs `g01d`, `g01e`)
+
+- The Roadmap gate said "Add, change, move or drop features", and nobody could move or drop one. Now a person can, on the Roadmap page and in the terminal (`kiln roadmap row move|drop|put-back`).
+- A feature moves by one place among those that have not begun. It never passes one that it needs, or one that needs it. The page sends whom it would pass, so a second press moves nothing further.
+- A dropped feature keeps its row with a mark: who, when, why, where it stood, and what needed it. It stands in no version. What needed it no longer does. Putting it back restores its place and those needs, except for a feature that stands before it by then.
+- Three new events: `roadmap.row-moved`, `roadmap.row-dropped`, `roadmap.row-put-back`. The reason is in the row, not in the event.
+- With more than one feature ready, the Roadmap gate lets the person choose. The question, the parts about the feature and the button follow the choice. Choosing a later one does not change the order.
+- A feature that is dropped between the approval and its beginning does not begin, and the gate opens again.
+- On the Roadmap page the mark "Ready" is now "Well founded", because "ready" says that a feature can begin.
 - Not tried with a real model yet.

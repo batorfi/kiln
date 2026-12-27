@@ -138,6 +138,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "concept.compared": { feature: "photo-notes", commit: "0f1e2d3c", concepts: 2, found: 1, dropped: 0 },
   "concept.drift-found": { differenceId: "diff-3f2a", feature: "photo-notes", commit: "0f1e2d3c", concepts: [{ id: "offline-capture", version: 2 }] },
   "concept.drift-resolved": { differenceId: "diff-3f2a", how: "accept", by: "human@ana" },
+  "roadmap.row-moved": { rowId: "r2", by: "human@anna", from: 2, to: 1 }, "roadmap.row-dropped": { rowId: "r2", by: "human@anna", neededBy: ["r3"] }, "roadmap.row-put-back": { rowId: "r2", by: "human@anna", neededBy: ["r3"] },
   "roadmap.row-proposed": { proposalId: "row-3f2a", op: "add", from: "planner" },
   "roadmap.row-proposal-decided": { proposalId: "row-3f2a", decision: "accept", by: "human@ana" },
   "explore.opened": { space: "shop", commit: "0f1e2d3c", by: "human@ana" },
