@@ -61,9 +61,9 @@ test("every one of the seven configured roles resolves: tier from tiers.yaml (or
 });
 
 test("toolsFor resolves each role's declared tools against contracts/src/tools.ts's declared set", () => {
-  assert.deepEqual(toolsFor("worker").map((t) => t.name).sort(), ["read-file", "write-file"]);
+  assert.deepEqual(toolsFor("worker").map((t) => t.name).sort(), ["edit-file", "find-in-files", "list-files", "read-file", "write-file"]);
   for (const judge of roster.judges) {
-    assert.deepEqual(toolsFor(judge).map((t) => t.name), ["read-file"]);
+    assert.deepEqual(toolsFor(judge).map((t) => t.name), judge === "code-reviewer" ? ["read-file", "list-files", "find-in-files", "submit-verdict"] : ["read-file"]);
   }
 });
 

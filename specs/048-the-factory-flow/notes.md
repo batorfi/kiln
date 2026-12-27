@@ -212,7 +212,7 @@ A small project of its own, a played GitHub, and real models through OpenRouter.
 | Concept | Sent back once with a remark, then approved |
 | Architecture | Read by a judge, approved with a remark |
 | Specification | 17 requirements |
-| Work plan | Sent back once, because it had 14 tasks for a change of 20 lines; then four |
+| Work plan | Sent back once, because it had 14 tasks for a change of 20 lines; then four. KILN tells every planner since then to make few, and whether that is enough without a person's word has not been tried |
 | Implementation | `npm test` allowed; four tasks in three commits |
 | Code review | Three good objections: the second pause was not proven. Sent back, repaired, all settled |
 | Verification | 15 of 17 proven. KILN had the other two repaired by itself, then 17 of 17 |
@@ -226,7 +226,6 @@ It cost $2.40, and $0.10 in a first attempt, of the $5 that were allowed. The ke
 Still open from it:
 
 - An answer at the Work plan gate reaches `plan.md` and not `tasks.md`, so the same question can stand there again.
-- The plan writer makes too many tasks for a small feature, unless a person says so. Its agent file has no rule for it yet.
 - The boxes in `tasks.md` stay empty although every task is built. KILN shows the right state on its page.
 - The keeper is the dearest role, and it is paid after a step that failed too.
 - When the keeper cannot run for lack of credit, nobody is told, and what was decided then is missing in the knowledge base.
@@ -234,6 +233,15 @@ Still open from it:
 - Documentation (2,300 words) and the text of the pull request (1,600) are far too long for 20 lines of code. What a person writes when they reject at Merge reaches the gate it goes back to, and not the writer of the pull request.
 - At Documentation, the text of an earlier pull request is committed along.
 - A judge on a model elsewhere may read the documents, the diff and the rules, and no other file, while `architecture-critic.md` tells it to look into the code.
+
+### The long tests of part F
+
+On the final code: the whole suite has no failure beyond the 13 that were known before r63, and `quickstart.md` was followed step by step. Of the 142 proof tests 141 passed, and the last one, the first point below, after its sample settings were put right. Of the slow ones and those that use the model on this machine:
+
+- The walk that is killed in the middle of a reply failed in every run, also on the code of the evening before. KILN goes on after the kill as it should. The sample settings of the tests still gave the worker and the code reviewer the tools of r16, and the model asked for `list-files`, which it did not have. The sample has the delivered tools now, and the walk arrives.
+- `real-worker-walk.test.ts` fails when one reply of gemma4:12b takes more than the three minutes that it has. It is the same on the code of the evening before.
+- `knowledge-ingest.test.ts` ran out of time once beside other work, and passes alone.
+- `at-hand.test.ts` failed once in the suite because its folder was still being written to while it was deleted. It passes alone, three times of three.
 
 ### Known limits of part F
 

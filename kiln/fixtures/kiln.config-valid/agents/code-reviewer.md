@@ -1,7 +1,7 @@
 ---
 role: code-reviewer
 kind: judge
-tools: [read-file]
+tools: [read-file, list-files, find-in-files, submit-verdict]
 judges_gate: 6-review
 version: 1
 ---

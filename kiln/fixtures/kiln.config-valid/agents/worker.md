@@ -1,7 +1,7 @@
 ---
 role: worker
 kind: work
-tools: [read-file, write-file]
+tools: [read-file, list-files, find-in-files, edit-file, write-file]
 judges_gate: null
 version: 1
 ---
