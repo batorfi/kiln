@@ -96,7 +96,7 @@ Answer with one JSON object and nothing else:
 {"answer": "", "claims": [{"term": "Lease", "text": "what it means here", "source": 2, "quote": "exact words"}]}`,
 };
 
-/** Which of the concept-maker's four tasks this is. It asks nothing new, so an answer from before it stays good: it is not part of `ASKED`. */
+/** Which of its tasks this is, for the concept-maker and for the explorer. It asks nothing new, so an answer from before it stays good: it is not part of `ASKED`. */
 const TASK = "Task: description of existing code";
 /** An answer belongs to the question it was given to: with other words in the question, it is asked again. */
 const ASKED = createHash("sha256").update(JSON.stringify([RULES, FORMS])).digest("hex").slice(0, 8);

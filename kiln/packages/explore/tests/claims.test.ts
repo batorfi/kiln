@@ -75,6 +75,7 @@ test("a reply in the wrong form is asked for once more, and then said to have fa
   const good = await asking(w, (i) => { briefs.push(i.brief); return briefs.length === 1 ? "It is in price.py, I think." : { answer: "In price.py.", claims: [{ text: "There.", source: sourceWith(i, "def apply_discount"), quote: "def apply_discount(total):" }] }; });
   assert.equal(good.answer, "In price.py.");
   assert.match(briefs[1], /Your last answer could not be used/);
+  assert.ok(briefs.every((b) => b.startsWith("Task: question\n") && b.includes('"unknown": ["what the question asks')), "the task, and the form of the answer, stand in every message");
   assert.match((await asking(w, () => "no")).failed!, /not in the agreed form, twice/);
 }));
 

@@ -467,3 +467,24 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
   - Still wrong: it says "I have added", though only the person can. One suggested change dropped "by the evening" from a statement.
   - Write-up and second opinion, twice each with the first wording: no clear difference from the old file.
 - Not tried: describing existing code with the new file, a page other than a normal concept, a cloud model.
+
+## `explorer`, version 2
+
+- The file has rules for each of its four tasks: question, trace, comparison with concepts, description of existing code. KILN names the task on the first line of each message. The form of an answer to a question stands in the message now, as it does for the other three. Before, a comparison and a description were told to search, and have no search.
+- New rules for all: name the condition, the exception and what happens on a failure; code counts for more than a comment or a page.
+- **Tried through KILN itself, old version against new.** The figures of the current wording are below; the merges are those of r60 T049 (`specs/041-concept-engineering-part-2/notes.md`), 20 of them, 10 with a planted contradiction. The wording was changed after the first runs with DeepSeek, so they are no independent measure any more.
+
+| Model | Version | Found of 10, in three runs | Merges with a false alarm, of 20 |
+|---|---|---|---|
+| deepseek-v4.1-flash | 1 | 10, 9, 9 | 2, 2, 3 |
+| deepseek-v4.1-flash | 2 | 9, 9, 9 | 2, 3, 2 |
+| gemma4:12b, on this machine | 1 | 5, 5, 6 | 1, 1, 1 |
+| gemma4:12b, on this machine | 2 | 4, 5, 6 | 2, 1, 0 |
+| claude-opus-5.6 | 1 | 6 of the 6 it reached | none |
+| claude-opus-5.6 | 2, first wording | 8 of the 8 it reached | none |
+
+- **The new file is no better at this than the old one.** It is kept because it says what is true about each task.
+- A first wording told the model to hold who, when, how much and under which condition against the code. With DeepSeek it found 8 and 9 of 10, and 4 and 5 merges had a false alarm. It is gone.
+- Twelve questions about KILN's code at `1611179`, each version once with DeepSeek: equally good, read by the one who wrote the file. One of the new version had no answer, because the model could not be reached. Both gave 64 MB as the size above which a file is not read as code; it is 2 MB (`scan/src/structure.ts`). A rule to look for a second limit of the same kind led to a wrong second limit, three times out of three, and is gone. Three more answers of the old version: one right.
+- Cost: about $0.27. **Several paid requests at once make each other wait**: the router holds back the price of the longest reply for each, and KILN waits two minutes and sends it again. Opus was refused in the end for lack of credit.
+- Not tried: a trace and a description of existing code with the new file, and Opus with the current wording.
