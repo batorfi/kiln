@@ -439,7 +439,7 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - On the Roadmap page the mark "Ready" is now "Well founded", because "ready" says that a feature can begin.
 - Not tried with a real model yet.
 
-## `codebase-understanding` (version 4)
+## `codebase-understanding` (versions 4 and 5)
 
 - Its page begins with one or two sentences about what the module is for. The page *Start here* always showed that paragraph in its table, and the role was never told. The table leaves the sources out.
 - KILN looks up each source that the page names, and marks one that does not stand: no such file, no such lines, or lines that the model was not shown. Under the page it says how many it looked up. It does not check whether they support the text.
@@ -449,3 +449,6 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - It gets the opening sentences about the modules that this one uses, when they are described already. The code of those is not shown.
 - A reply without a page is asked for once more, with the reason. After a person pressed *Stop after this module* it is not.
 - What a person is told about the text that leaves the machine now names the descriptions too.
+- **Tried with gemma4:12b on this machine**, four packages of KILN: 4 of 4 described in 8.5 minutes. The page of the small module was good. Those of the three large ones stood on the first lines of 30 files, about 600 characters each. Since version 5 the model sees at most ten files: where the module begins, then those that most of its files use.
+- A source that names only empty lines is marked too: one page had such a source.
+- **Tried again as version 5**, the same four packages: 9 of 57 sources point only to line 1, where it was 31 of 57. One try of each version. Still wrong or missing: files that are only named do not appear on the page of a large module, and one statement had lines that exist but do not say it.

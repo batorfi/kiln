@@ -1,6 +1,7 @@
 // What KILN does with a module page that a model wrote: it looks up the sources that the page names, and takes the terms out for the glossary. No model.
-/** How many lines a file has, and up to which line the model saw it: 0 when it was only named. */
-export type Lines = Map<string, { shown: number; total: number }>;
+/** How many lines a file has, and up to which line the model saw it: 0 when it was only named. `empty`: the lines on which nothing stands. */
+export interface FileLines { shown: number; total: number; empty?: ReadonlySet<number> }
+export type Lines = Map<string, FileLines>;
 
 // `src/price.ts:12-18`, and more places in the same file after commas. What stands before the colon is judged below.
 const SOURCE = /([^\s`,;:"'|*<>]+):(\d+)(?:\s*[-–—]\s*L?(\d+))?((?:\s*,\s*\d+(?:\s*[-–—]\s*\d+)?(?![\w.:/]))*)/g;
@@ -14,6 +15,8 @@ function fileOf(said: string, lines: Lines): { file: string } | string | undefin
   }
 }
 
+const onlyEmpty = (p: { from: number; to: number }, f: FileLines): boolean => { for (let n = p.from; n <= p.to; n++) if (!f.empty?.has(n)) return false; return true; };
+
 /** The page with a mark after each source that does not stand, and how many there were. It says that the lines are there and were shown, never that they support the text. */
 export function checkSources(page: string, lines: Lines): { page: string; sources: number; marked: number } {
   let sources = 0, marked = 0, fenced = false;
@@ -25,7 +28,7 @@ export function checkSources(page: string, lines: Lines): { page: string; source
       const found = fileOf(m[1]!, lines); if (found === undefined) continue;
       sources++;
       const places = [[m[2]!, m[3] ?? m[2]!], ...[...m[4]!.matchAll(/(\d+)(?:\s*[-–—]\s*(\d+))?/g)].map((p) => [p[1]!, p[2] ?? p[1]!])].map(([from, to]) => ({ from: Number(from), to: Number(to) })), of = typeof found === "string" ? null : lines.get(found.file)!;
-      const why = of === null ? found as string : places.some((p) => p.from < 1 || p.to < p.from || p.to > of.total) ? "no such lines" : places.some((p) => p.to > of.shown) ? "the model was not shown these lines" : null;
+      const why = of === null ? found as string : places.some((p) => p.from < 1 || p.to < p.from || p.to > of.total) ? "no such lines" : places.some((p) => p.to > of.shown) ? "the model was not shown these lines" : places.some((p) => onlyEmpty(p, of)) ? "nothing stands there" : null;
       if (why === null) continue;
       marked++; let end = m.index + m[0].length; if (line[end] === "`") end++;
       done += `${line.slice(at, end)} [${why}]`; at = end;

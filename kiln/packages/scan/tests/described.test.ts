@@ -9,6 +9,7 @@ import type { LaneApi, TurnInput } from "#durable/types.ts";
 import { ensureVault, readVaultFile } from "#knowledge/vault.ts";
 import { checkSources, sourcesSaid, termsIn, withoutSources, type Lines } from "#scan/described.ts";
 import { scanKind } from "#scan/task.ts";
+import { shownTo, usedWithin } from "#scan/workspace.ts";
 import { commitAll, gitIn, put } from "./support/repo.ts";
 
 const LINES: Lines = new Map([["src/price.ts", { shown: 40, total: 90 }], ["src/app/(shop)/page.tsx", { shown: 9, total: 9 }], ["src/a/index.ts", { shown: 5, total: 5 }], ["src/b/index.ts", { shown: 5, total: 5 }], ["Makefile", { shown: 3, total: 3 }], ["tests/price.test.ts", { shown: 0, total: 12 }]]);
@@ -23,6 +24,10 @@ test("a source that does not stand is marked with the reason, right after it", (
   assert.deepEqual(marks("(src/tax.ts:3)"), ["no such file in this module"]); assert.deepEqual(marks("(tax.ts:3)"), ["no such file in this module"]); assert.deepEqual(marks("(index.ts:3)"), ["more than one file has this name"]);
   assert.equal(checkSources("A (`src/tax.ts:3`), B (src/price.ts:1).", LINES).page, "A (`src/tax.ts:3` [no such file in this module]), B (src/price.ts:1).");
 });
+test("a source that names only empty lines is marked, one that also names others is not", () => {
+  const lines: Lines = new Map([["a.ts", { shown: 9, total: 9, empty: new Set([1, 4, 5]) }]]), of = (s: string): number => checkSources(s, lines).marked;
+  assert.deepEqual([of("(a.ts:1)"), of("(a.ts:4-5)"), of("(a.ts:2, 5)"), of("(a.ts:4-6)"), of("(a.ts:2)")], [1, 1, 1, 0, 0]); assert.match(checkSources("(a.ts:1)", lines).page, /nothing stands there/);
+});
 test("a time, an address and what stands in code are no sources", () => {
   const page = "At 12:30 it calls http://localhost:8080/a and https://example.com:443/x, 127.0.0.1:99.\n```\nsrc/tax.ts:3\n```"; assert.deepEqual(checkSources(page, LINES), { page, sources: 0, marked: 0 });
   assert.match(sourcesSaid({ sources: 0, marked: 0 }), /names no source/); assert.match(sourcesSaid({ sources: 4, marked: 1 }), /the 4 sources that it names: 1 does not stand, and is marked/);
@@ -31,6 +36,15 @@ test("terms are read however the list is written, and at most eight", () => {
   assert.deepEqual(termsIn("# a\n\n## Terms\n\n- **Loan**: a book (src/a.ts:3)\n- **Fine:** money owed\n- `Due day` – when it is due\n- just words\n\n## Open questions\n\n- **Why**: not a term\n"), [{ term: "Loan", means: "a book (src/a.ts:3)" }, { term: "Fine", means: "money owed" }, { term: "Due day", means: "when it is due" }]);
   assert.equal(termsIn(`## Terms\n${Array.from({ length: 12 }, (_, i) => `- **T${i}**: x`).join("\n")}`).length, 8); assert.deepEqual(termsIn("# a\n\nNothing.\n"), []);
   assert.equal(withoutSources("It lends books (src/app/(shop)/page.tsx:1-9). It is small (really)."), "It lends books. It is small (really).");
+});
+
+test("of a large module at most ten files are shown: where it begins, then those that most of its files use, tests left out", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kd-")), names = Array.from({ length: 20 }, (_, i) => `m/f${String(i).padStart(2, "0")}.ts`), files = [...names, "m/tests/x.test.ts"];
+  try {
+    put(dir, Object.fromEntries(files.map((f) => [f, `${"// words of this file\n".repeat(200)}`]))); const module = { name: "m", files, entryPoints: ["m/f19.ts"], dependsOn: [] };
+    const from = (file: string, ...to: string[]) => ({ file, line: 1, name: "x", files: to, folders: [] }), used = usedWithin(module, [from("m/f00.ts", "m/f18.ts"), from("m/f01.ts", "m/f18.ts", "m/f17.ts"), from("m/f01.ts", "m/f17.ts"), from("m/tests/x.test.ts", "m/f16.ts"), from("other/a.ts", "m/f15.ts")]); assert.deepEqual([...used], [["m/f18.ts", 2], ["m/f17.ts", 1]]);
+    const s = await shownTo(dir, module, used), heads = [...s.text!.matchAll(/^=== (m\S+)/gm)].map((m) => m[1]); assert.deepEqual(heads, ["m/f19.ts", "m/f18.ts", "m/f17.ts", ...names.slice(0, 7)]); assert.match(s.note, /It saw 10 of the module's 21 files, 10 of them only in part/); assert.ok(s.lines.get("m/f19.ts")!.shown > 60); assert.equal(s.lines.get("m/f15.ts")!.shown, 0); assert.ok(s.text!.length < 20_000);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 async function scan(answer: (module: string, n: number, i: TurnInput) => string, run: (read: (page: string) => Promise<string>, asked: TurnInput[]) => Promise<void>): Promise<void> {
