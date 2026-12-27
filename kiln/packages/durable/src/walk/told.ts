@@ -40,6 +40,8 @@ export interface ToldBy {
   checked?: { text: string; digest: string };
   /** r63 T035: the requirements that the verifier judges, one by one. */
   prove?: { ids: string[]; commands: string[] };
+  /** Where the rules of the project stand. */
+  rules?: string[];
   /** For a judge of the code: what the feature changed in tests that were there before. */
   oldTests?: OldTest[];
   /** For a judge of the code: what the person said when they sent the work back in earlier rounds, at any gate that judges it. */
@@ -75,6 +77,7 @@ export function tell(t: ToldBy): Told {
   const there = t.approved.flatMap((a) => { const d = t.material.documents.find((m) => m.path === a.path); return d ? [{ ...a, digest: d.digest }] : []; });
   for (const d of there) given.push({ kind: "document", name: fileOf(d.path), version: d.round, digest: d.digest });
   if (there.length > 0) out.push("# Approved documents", "A person has approved these. Read them first, and keep to them. If something in them is wrong, say so and do not change them.", there.map((d) => `- ${d.path} (${d.gate}, approved in round ${d.round})`).join("\n"));
+  if (t.rules?.length) { const list = t.rules.map((p) => `- ${p}`).join("\n"); out.push("# The rules of the project", "Read what your part needs of these, and keep to it. If one of them stands in the way, say so and do not change it.", list); given.push({ kind: "note", name: "rules", digest: sha256Hex(list) }); }
   const own = t.material.documents.filter((m) => !there.some((d) => d.path === m.path));
   for (const d of own) given.push({ kind: "document", name: fileOf(d.path), digest: d.digest });
   if (own.length > 0) out.push("# Written so far at this gate", "Not approved yet:", own.map((d) => `- ${d.path}`).join("\n"));

@@ -19,6 +19,7 @@ import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
 import * as copiesPort from "#server/copies-port.ts";
 import { KINDS, list, named, rulesOf } from "./policy-words.ts";
 import { privateIn } from "./private-search.ts";
+import { rulesIn } from "./review-port.ts";
 import { installedIn, prepare } from "./spec-kit.ts";
 import { listInstalledModels } from "#server/setup/models.ts";
 
@@ -148,6 +149,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     start: () => lookAtStart(o),
     read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
     papers: (copy) => papersOf(copy.place),
+    rules: (copy) => rulesIn(copy.place),
     list: async (copy, folder) => { const at = join(copy.place, folder), there = await lstat(at).catch(() => null); if (!there?.isDirectory() || !(await realpath(at)).startsWith((await realpath(copy.place)) + sep)) return []; return (await readdir(at)).sort().slice(0, 1000); },
     begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
     commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents, ...(c.besides ?? [])], without: (c.without ?? []).map((x) => `${copy.documents}/${x}`), subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made, files: r.files.slice(0, 200) }; },

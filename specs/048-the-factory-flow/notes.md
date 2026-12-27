@@ -364,3 +364,13 @@ In the paid walk its choice was right and its alternatives were real. The design
 - A diagram only when at least two parts exchange something new.
 - Risks that the concept has already are named in one line.
 - Not tried with a real model yet.
+
+## `ux-designer`, version 3
+
+It has not run with a real model yet: the feature of the paid walk had no screen. Its file was held against what KILN does with it.
+
+- **KILN names the rules of the project to both designers**: constitution, experience charter and design system, each only where the project has it. Both files had promised that, and nothing named them. In the paid walk the architecture designer had to look for the constitution itself.
+- `experience.md` begins with "In short" and has at most 800 words. The words on the screens stand in the mockups and are not listed again.
+- One table of states for each screen, with only those that can happen. Each state that matters names its mockup.
+- The limits of the mockups that KILN checks stand in the file.
+- Questions stand in the document, where a person can answer them.

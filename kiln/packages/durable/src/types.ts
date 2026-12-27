@@ -89,6 +89,8 @@ export interface FeatureWorkApi {
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
   /** The Markdown documents that the project has already and that a writer may bring up to date. `was`: only of one that is changed and in no commit yet, what the last commit has. */
   papers?(copy: FeatureCopy): Promise<{ path: string; was?: string }[]>;
+  /** Where the rules of the project stand: files, and folders with a slash at the end. Only those that are there. */
+  rules?(copy: FeatureCopy): Promise<string[]>;
   /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
   list?(copy: FeatureCopy, folder: string): Promise<string[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */

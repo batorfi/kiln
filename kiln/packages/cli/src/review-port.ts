@@ -18,6 +18,12 @@ import { inside, linesOf, markOf, MOST_BYTES } from "./place-service.ts";
 export const MOST_FILES = 300;
 /** What the critics judge by: the constitution, the experience charter and the design system, as text. Pictures are not on the list. */
 const RULES = /^\.specify\/memory\/(constitution\.md|experience-charter\.md|design-system\/.+\.(md|json))$/;
+/** Where whoever designs finds the same rules. A folder is named once, and what `.kilnignore` names is left out. */
+export async function rulesIn(place: string): Promise<string[]> {
+  const ignored = parseIgnoreFile((await onDisk(place).text(".kilnignore")) ?? ""), out = new Set<string>();
+  for (const f of names(await git(place, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".specify/memory"]))) { const m = /^\.specify\/memory\/(?:(constitution\.md|experience-charter\.md)$|(design-system|experience-charter)\/.)/.exec(f); if (m && !ODD.test(f) && excludes(f, ignored) === null && (await lstat(join(place, f)).catch(() => null))?.isFile()) out.add(m[1] ? f : `.specify/memory/${m[2]}/`); }
+  return [...out].sort();
+}
 const names = (out: string): string[] => out.split("\0").filter((n) => n !== "");
 /** A name that could be read as another line of the list. */
 const ODD = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/;
