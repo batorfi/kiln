@@ -10,7 +10,8 @@ import { requirementsOf, sameId, type RequirementState, type RequirementStateDoc
 import type { WalkDoc } from "#durable/walk/doc.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
-import { stepsAt } from "#contracts/flow/work.ts";
+import { roleSaid, stepsAt } from "#contracts/flow/work.ts";
+import { remarkIn } from "#durable/walk/objections.ts";
 import type { StopView } from "#durable/walk/stop.ts";
 import type { WalkState } from "#durable/walk/state.ts";
 import { git } from "#scan/git.ts";
@@ -23,10 +24,13 @@ export interface TaskView { id: string; title: string; state: BuildItem["state"]
 export interface BuildView { done: number; all: number; state: "building" | "done"; tasks: TaskView[]; files: number; commits: number; /** Of the one that is worked on. */ now: { id: string; n: number; title: string; went: { ok: boolean; text: string }[]; does: string } | null }
 export interface CodeFile { path: string; added: number | null; removed: number | null; test: boolean; commits: string[]; requirements: string[] }
 export interface CodeCommit { commit: string; title: string; task: string | null; repair: boolean; files: string[]; putBack: string[]; at: number | null }
+/** What the worker said with a commit. Several, where it took several tries. Its own words, which nobody has checked. */
+export interface WorkerSays { commit: string; title: string; task: string | null; repair: boolean; files: number; says: { by: string; text: string; words: number }[] }
 export interface CodeView {
   from: string; head: string; files: CodeFile[]; commits: CodeCommit[]; requirements: { id: string; asks: string; files: string[]; tests: string[] }[]; /** How many changed files are not listed. */ more: number; /** Files that no requirement stands behind. */ others: string[];
   /** Null: KILN has no output at this commit. */ runs: RunView[] | null; loose: string[];
   /** What the judge of this gate wrote with its verdict: what it could not check, and what it only asks. Null: it said nothing here. */ says: { by: string; text: string } | null;
+  /** What the worker said, to each commit that this gate looks at first. Without a remark: `says` is empty. Null: there is no such commit. */ worker: WorkerSays[] | null;
   /** At Verification. `before`: what a person said to it in an earlier round. */ states: (RequirementState & { before?: { met: boolean; text: string; round: number } })[] | null;
   /** What came since the last round of this gate. */ since: { from: string; round: number; files: CodeFile[]; commits: string[] } | null;
 }
@@ -62,7 +66,7 @@ export async function progressView(read: Reads, feature: string, w: WalkState | 
 export interface StopShown { n: number; kind: string; what: string; why: string; at: number | null; run: RunView | null; ways: { kind: string }[]; models: StopView["models"]; tried: { text: string; output: string | null }[]; role: string | null }
 export async function stopShown(read: Reads, stop: StopView, w: WalkState | undefined): Promise<StopShown> {
   const d = w?.build ? await read<BuildDocData>("kiln.build", `${stop.feature}:${w.build.n}`) : undefined, it = d?.items?.find((x) => x.state === "stopped");
-  return { n: stop.n ?? 0, kind: stop.kind ?? "step", what: plain(stop.what ?? ""), why: plain(stop.why ?? ""), at: stop.at ?? null, run: stop.run ? runView(stop.run, d?.red) : null, ways: (stop.ways ?? []).map((kind) => ({ kind })), models: stop.models, role: stop.role?.replace(/-/g, " ") ?? null,
+  return { n: stop.n ?? 0, kind: stop.kind ?? "step", what: plain(stop.what ?? ""), why: plain(stop.why ?? ""), at: stop.at ?? null, run: stop.run ? runView(stop.run, d?.red) : null, ways: (stop.ways ?? []).map((kind) => ({ kind })), models: stop.models, role: stop.role ? roleSaid(stop.role) : null,
     tried: (it?.went ?? []).map((g, k) => ({ text: `${k === 0 ? "First try" : `Repair ${k}`}: ${g.failed ? `“${plain(g.failed.command)}” failed` : "it was written"}`, output: g.said ? plain(g.said) : null })) };
 }
 
@@ -90,6 +94,10 @@ export async function codeView(read: Reads, feature: string, gateId: string, w: 
   const seen = (all: Awaited<ReturnType<typeof counted>>): CodeFile[] => all.filter(own).slice(0, MOST_FILES).map((f) => ({ ...f, test: isTest(f.path), commits: [...new Set(by(f.path).flatMap((x) => (x.commit ? [short(x.commit)] : [])))], requirements: wants(f.path) }));
   const every = await counted(place, from, head), files = seen(every);
   const commits: CodeCommit[] = []; for (const x of items) if (x.commit && x.state === "committed" && !commits.some((c) => c.commit === short(x.commit!))) { const mine = items.filter((y) => y.commit === x.commit), main = mine.at(-1)!; commits.push({ commit: short(x.commit), title: plain(main.title), task: main.kind === "task" ? mine.map((y) => y.id).join(", ") : null, repair: main.kind === "repair", files: [...new Set(mine.flatMap((y) => y.changed ?? []))], putBack: [...new Set(mine.flatMap((y) => y.putBack ?? []))], at: main.endedAt ?? null }); }
+  // Code review reads every commit. A later gate reads only the repairs that were made since Code review had opened.
+  const reviewed = record?.gates.findLast((g) => g.gateKey === "6-review" && g.opened !== null)?.opened, here = gateId.split(":")[2] === "6-review" ? commits : commits.filter((c) => c.repair && reviewed !== null && reviewed !== undefined && items.some((x) => x.commit && short(x.commit) === c.commit && (x.at ?? 0) >= reviewed));
+  // what it repeats after another try stands there once
+  const worker = here.map((c): WorkerSays => { const mine = items.filter((x) => x.commit && short(x.commit) === c.commit), says = mine.flatMap((x) => { const all = x.went ?? [], told = all.map((t, i) => ({ i, text: plain(remarkIn(t.said)) })).filter((t, i, l) => t.text !== "" && !l.slice(i + 1).some((o) => o.text === t.text)); return told.map((t) => ({ by: `Worker${mine.length > 1 ? `, ${x.id}` : ""}${told.length > 1 ? `, try ${t.i + 1} of ${all.length}` : ""}`, text: t.text })); }); return { commit: c.commit, title: c.title, task: c.task, repair: c.repair, files: c.files.length, says: says.map((t) => ({ ...t, words: t.text.split(/\s+/).length })) }; });
   const requirements = asked.map((r) => { const mine = files.filter((f) => f.requirements.includes(r.id)); return { id: r.id, asks: plain(r.asks), files: mine.filter((f) => !f.test).map((f) => f.path), tests: mine.filter((f) => f.test).map((f) => f.path) }; });
   const proof = await read<ProofDocData>("kiln.proof", `${feature}:${head}`), states = await read<RequirementStateDocData>("kiln.requirement-state", `${feature}:${head}`), [, , key, round] = gateId.split(":");
   // the repairs that were made after the gate had opened the last time before this
@@ -97,7 +105,7 @@ export async function codeView(read: Reads, feature: string, gateId: string, w: 
   let since: CodeView["since"] = null; if (last && fresh.length > 0 && !(await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^2`]).catch(() => "")).trim()) { const base = (await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^`]).catch(() => "")).trim(); if (base) since = { from: base, round: last.round, files: seen(await counted(place, base, head)), commits: [...new Set(fresh.map((x) => short(x.commit!)))] }; }
   const said = w.lastVerdict?.gate === key ? w.lastVerdict.note?.trim() : undefined, verdicts = key === "7-verification" ? states?.list ?? null : null, before = new Map<string, { met: boolean; text: string; round: number }>();
   if (verdicts?.some((x) => x.state === "for-person")) for (let r = 1; r < Number(round); r++) for (const l of (await read<MoveDocData>("kiln.move", `gate:${feature}:${key}:${r}`))?.record?.move.looked ?? []) before.set(l.id, { met: l.met, text: plain(l.text ?? ""), round: r });
-  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], says: said ? { by: (stepsAt((await read<WalkDoc>("kiln.walk", feature))?.pinnedFlow ?? flowOf(CURRENT_FLOW), key as GateKey) ?? []).find((x) => x.place === "judge")?.role.replace(/-/g, " ") ?? "judge", text: plain(said) } : null, states: verdicts?.map((s) => { const b = s.state === "for-person" ? before.get(s.id) : undefined; return { ...s, asks: plain(s.asks), shows: plain(s.shows), ...(b ? { before: b } : {}) }; }) ?? null, since };
+  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], says: said ? { by: (stepsAt((await read<WalkDoc>("kiln.walk", feature))?.pinnedFlow ?? flowOf(CURRENT_FLOW), key as GateKey) ?? []).filter((x) => x.place === "judge").map((x) => roleSaid(x.role))[0] ?? "judge", text: plain(said) } : null, worker: worker.length > 0 ? worker : null, states: verdicts?.map((s) => { const b = s.state === "for-person" ? before.get(s.id) : undefined; return { ...s, asks: plain(s.asks), shows: plain(s.shows), ...(b ? { before: b } : {}) }; }) ?? null, since };
 }
 export interface DiffLine { kind: "same" | "gone" | "new" | "skip"; was: number | null; now: number | null; text: string }
 const MOST_LINES = 1500, MOST_SIGNS = 2000;

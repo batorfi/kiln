@@ -1,5 +1,6 @@
 // r63 T021 (FR-012 to FR-016, design 5): a gate's document in the terminal: read it by its parts, comment, answer, change words, and decide. The same as on the page, by the same functions; what is written is kept and goes out only with the move.
 // The gate that waits is found by itself. Where more than one waits, the command says which.
+import { roleSaid } from "#contracts/flow/work.ts";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect, type ChannelClient } from "#durable/channel/client.ts";
@@ -116,7 +117,7 @@ export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ 
     if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] }) };
     if (accept.length > 0 && sub !== "approve") throw new Wrong("--accept goes with approve", 2);
     if (looked.length > 0 && !["approve", "revise", "reject"].includes(sub)) throw new Wrong("--looked goes with a decision", 2); const looks = looksOf(looked), missing = sub === "approve" ? [] : looks.filter((l) => !l.met);
-    if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${r.result.role.replace(/-/g, " ")} reads it again. kiln gate read shows what comes of it.` }; }
+    if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${roleSaid(r.result.role)} reads it again. kiln gate read shows what comes of it.` }; }
     if (sub === "comment" || sub === "answer" || sub === "change") {
       if (words[0] === undefined) throw new Wrong("name the part", 2);
       const place = sub === "comment" ? /^s(\d{1,3})(?:@(\d{1,3}),(\d{1,3}))?$/i.exec(words[0]) : null, drawn = place && v.drawings.length > 0 ? v.drawings[Number(place[1]) - 1] : null;

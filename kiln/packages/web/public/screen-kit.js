@@ -190,7 +190,9 @@ window.kilnScreen = function (own) {
     });
   }
   function quiet() { if (Date.now() - saidAt > 3000) status.textContent = ""; }
-  var kit = { view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, lasting: lasting, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
+  /** The name of a role in a sentence, as `roleSaid` in `contracts/src/flow/work.ts` writes it. */
+  function role(r) { return r.replace(/-/g, " ").replace(/^ui\b/, "UI"); }
+  var kit = { role: role, view: view, spot: spotOf, secret: secret, quiet: quiet, get: get, post: post, h: h, add: add, card: card, button: button, linkTo: linkTo, note: note, pill: pill, field: field, notice: notice, when: when, many: many, el: el, draw: draw, frame: frame, sourceLines: sourceLines, plainSource: plainSource, figure: figure, inline: inline, say: say, place: place, renew: renew, refresh: refresh, run: run, trouble: trouble, MOCK: MOCK, facts: facts, table: table, long: long, lasting: lasting, usd: usd, clock: clock, newKey: newKey, twice: twice, live: live, rail: rail, blocks: blocks, text: text, standing: standing, header: header, sure: sure, kept: kept }; return kit;
 };
 
 /** r44 T030: a question that begins with a place in a file, opened from an editor. It is only written down: the person says the rest and asks. */

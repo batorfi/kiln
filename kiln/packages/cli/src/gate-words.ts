@@ -1,5 +1,6 @@
 // r61 T018 (FR-021, FR-022): the ten parts of a gate brief as blocks that a page shows as they are. What KILN knows by a key, a path or a code is said in words here; what a person, a model or the code wrote is passed on as text and never as markup.
 // It says what is there and what is missing, and recommends nothing.
+import { roleSaid } from "#contracts/flow/work.ts";
 import type { Begins, SpendState } from "#durable/types.ts";
 import type { FindingPlace } from "#durable/types.ts";
 import type { Shown } from "./place-service.ts";
@@ -59,7 +60,7 @@ export function placedIn(v: any, who: string | null): string | null {
 /** `counted`: each objection stands beside this with its number and its answer. */
 function judged(v: any, who: string | null, counted = false): Block[] {
   if (!who) return [{ kind: "note", text: "No judge looks at this gate." }];
-  const by = who.replace(/-/g, " ");
+  const by = roleSaid(who);
   if (!v) return [{ kind: "missing", text: `The ${by} has not said anything about this round.` }];
   const out: Block[] = [{ kind: "say", text: v.verdict === "objection" ? `The ${by} objects.` : `The ${by} has no objection.`, strong: true }, ...(v.note ? [{ kind: "say", text: t(v.note) } as const] : [])];
   if (v.basisNamed !== undefined && !v.findings) out.push({ kind: "note", text: "The judge did not say what its findings rest on." });
@@ -111,7 +112,7 @@ function proof(e: Record<string, any>, def: GateDefinition, me: string): { block
   const each: Record<string, (v: any) => void> = {
     verdicts: (v) => blocks.push({ kind: "say", text: `KILN verified ${one(v.length, "time")}: ${v.map((x: string) => (x === "pass" ? "it passed" : "it failed")).join(", then ")}.` }),
     granted: (v) => { title("Evidence you asked for"); items(v.map((g: any): Item => ({ text: `Asked for by ${whoIs(g.requestedBy, me)} on ${day(g.requestedAt)}`, meta: g.cost?.model ? `model: ${g.cost.model}` : undefined, pill: g.result ? pill(g.result.status === "completed" ? "settled" : g.result.status) : pill("running"), ...(g.result?.outcome ? { more: [...(g.result.outcome.verdict ? [g.result.outcome.verdict === "approve" ? "No objection" : "An objection"] : []), ...(g.result.outcome.note ? [t(g.result.outcome.note)] : []), ...(g.result.outcome.results ?? []).map(t)] } : {}) }))); },
-    comparison: (v) => blocks.push({ kind: "facts", rows: [["The approved design is judged by", (v.approvedBy ?? "nobody").replace(/-/g, " ")], ["What was built is checked by", (v.builtCheckedBy ?? "nobody").replace(/-/g, " ")]] }),
+    comparison: (v) => blocks.push({ kind: "facts", rows: [["The approved design is judged by", roleSaid(v.approvedBy ?? "nobody")], ["What was built is checked by", (v.builtCheckedBy ?? "nobody").replace(/-/g, " ")]] }),
     proposal: (v) => blocks.push({ kind: "say", text: `The latest version of the roadmap that passed its check has ${one(v.rowIds.length, "row")}.` }),
     coverage: (v) => { const open = v.filter((j: any) => j.coveredBy.length === 0).length; blocks.push({ kind: "say", text: `${one(v.length, "journey")} in the journey map, ${open === 0 ? "each with a row" : `${open} with no row`}.` }); },
     teamRoadmap: (v) => { title("The team’s roadmap"); items(v.map((r: any): Item => ({ text: t(r.short), ...(r.owner ? { meta: `taken by ${t(r.owner)}` } : {}) }))); },
@@ -151,7 +152,7 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
   const e = b.evidence as Record<string, any>, w = (k: string): string => gateName(k, o.flow), begun = e.beganWith as Beginning | { problem: string } | undefined, linked = e.bench as ForGate | { problem: string } | undefined, more = proof(e, o.def, o.me), or = b.orientation;
   const work = new Map<string, { label: string; status: string }>(); for (const s of b.work.steps) work.set(s.unit, s);
   const of = (unit: string) => o.record?.steps.find((s) => String(s.unit) === unit), re = b.risks.recross as { target: string; isTarget: boolean; changedSince: { gate: string }[]; unchanged: boolean } | null, sentBack = o.record?.gates.filter((g) => g.gateId !== b.headline.gateId && g.state !== "waits" && g.note) ?? [];
-  const yard: [string, string][] = [["Judge", b.yardstick.judge ? b.yardstick.judge.replace(/-/g, " ") : "none"], ...(b.yardstick.check ? [["Checked by", b.yardstick.check.replace(/-/g, " ")] as [string, string]] : []), ...(b.yardstick.charter ? [["Experience charter", b.yardstick.charter === NONE ? "there is none yet" : `version ${b.yardstick.charter.version}`] as [string, string]] : []), ...(b.yardstick.designSystem ? [["Design system", b.yardstick.designSystem === NONE ? "there is none yet" : `version ${b.yardstick.designSystem.version}`] as [string, string]] : [])];
+  const yard: [string, string][] = [["Judge", b.yardstick.judge ? roleSaid(b.yardstick.judge) : "none"], ...(b.yardstick.check ? [["Checked by", roleSaid(b.yardstick.check)] as [string, string]] : []), ...(b.yardstick.charter ? [["Experience charter", b.yardstick.charter === NONE ? "there is none yet" : `version ${b.yardstick.charter.version}`] as [string, string]] : []), ...(b.yardstick.designSystem ? [["Design system", b.yardstick.designSystem === NONE ? "there is none yet" : `version ${b.yardstick.designSystem.version}`] as [string, string]] : [])];
   const begins = o.whole ? (e.begins as Begins | undefined) : undefined, spend = e.spend as SpendState | undefined;
   return [
     ...(begins ? beginning(begins, o.flow) : [

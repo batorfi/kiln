@@ -137,6 +137,13 @@ window.kilnBuilt = function (kit) {
   var STATE = { proven: ["ok", "✓", "Proven"], failed: ["danger", "!", "Failed"], "not-proven": ["neutral", "–", "Not proven"], "for-person": ["wait", "●", "For a person"] }, ORDER = { failed: 0, "not-proven": 1, "for-person": 2, proven: 3 }, criterion = function (r) { return /^SC-/i.test(r.id); };
   api.lines = function (f) { return f.added === null ? "not a text" : "+" + f.added + (f.removed ? " −" + f.removed : ""); };
   /** `find`: what the person says to a finding, for the rows of requirements that are not proven. */
+  /** What the worker said, to each commit. A long report is folded: the first thing to read is what the judge found. */
+  api.worker = function (all) {
+    var told = all.filter(function (x) { return x.says.length; }), quiet = all.filter(function (x) { return !x.says.length; }), meta = function (x) { return [x.repair ? "a repair" : x.task, many(x.files, "file")].filter(Boolean).join(" · "); };
+    return h("div", { cls: "cb-worker" }, h("h2", { cls: "part-title" }, "What the worker says"), note("Its own words, to each commit. Nobody has checked them. " + (told.length ? told.length + " of " + many(all.length, "commit") + (told.length === 1 ? " has" : " have") + " a remark." : "It has no remark.")),
+      told.map(function (x) { return h("div", { cls: "cb-row" }, h("div", { cls: "row row--between" }, h("h3", { cls: "gd-title" }, x.title), h("code", {}, x.commit)), h("p", { cls: "meta" }, meta(x)), x.says.map(function (s, i) { var words = h("p", { cls: "as-written" }, s.text); return h("div", { cls: "gd-say" }, h("span", { cls: "gd-who" }, s.by), s.words > 150 ? h("details", { "data-key": "worker:" + x.commit + ":" + i }, h("summary", {}, "A long report, " + s.words + " words"), words) : words); })); }),
+      quiet.length ? h("details", { "data-key": "worker:quiet" }, h("summary", {}, many(quiet.length, "commit") + " without a remark"), h("ul", { cls: "plain-list" }, quiet.map(function (x) { return h("li", {}, h("code", {}, x.commit), " " + x.title, h("span", { cls: "meta" }, " " + meta(x))); }))) : null);
+  };
   api.work = function (id, d, find, looks) {
     var c = d.code, box = h("div", {}), way = "requirement", since = !!c.since, shown = {}, out = {};
     var file = function (path) { return link(path, function () { show(path); }, { cls: "gd-link cb-code", "aria-expanded": String(!!shown[path]), "data-key": "diff:" + path }); };

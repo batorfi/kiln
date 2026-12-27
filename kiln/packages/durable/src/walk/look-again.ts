@@ -2,7 +2,7 @@
 // The second look is a task of its own: the gate stays open while it runs, a crash loses nothing, and a judgment that comes after the person decided changes nothing.
 import { partsOf } from "#contracts/documents/parts.ts";
 import { isActor } from "#contracts/events/grammar.ts";
-import { stepsAt } from "#contracts/flow/work.ts";
+import { roleSaid, stepsAt } from "#contracts/flow/work.ts";
 import { plain } from "../canonical.ts";
 import { Refuse, runCommand } from "../commands.ts";
 import { applied, draftKey, type GateDraftDocData } from "../gate/answers.ts";
@@ -45,8 +45,8 @@ export async function askAgain(s: Services, gateId: GateId, key: Key, by: string
   return runCommand(s, key, "judge.look-again", { gateId, by }, async (tx) => {
     const m = await tx.doc<MoveDocData>("kiln.move", gateId, { record: null }); if (m.record || m.withdrawn || !input) throw new Refuse(refused("stale", { detail: "this gate is decided" }));
     const o = await tx.doc<ObjectionsDocData>("kiln.objections", feature, { feature, list: [] }), asked = o.asked?.[gateId] ?? 0;
-    if (o.looking?.gateId === gateId) throw new Refuse(refused("invalid-move", { detail: `the ${role.replace(/-/g, " ")} is looking just now` }));
-    if (asked >= LOOKS_AGAIN) throw new Refuse(refused("invalid-move", { detail: `the ${role.replace(/-/g, " ")} looked again ${LOOKS_AGAIN} times at this gate; decide, or send the work back` }));
+    if (o.looking?.gateId === gateId) throw new Refuse(refused("invalid-move", { detail: `the ${roleSaid(role)} is looking just now` }));
+    if (asked >= LOOKS_AGAIN) throw new Refuse(refused("invalid-move", { detail: `the ${roleSaid(role)} looked again ${LOOKS_AGAIN} times at this gate; decide, or send the work back` }));
     o.asked = { ...plain(o.asked ?? {}), [gateId]: asked + 1 }; o.looking = { gateId, by, at: s.now() }; if (o.failed?.gateId === gateId) delete o.failed;
     await tx.createTask("kiln.look-again", input as unknown as JSON, { kind: "factory" });
     await appendEvent(tx, { type: "judge.asked-again", subject: gateId, at: s.now(), actor: by, cause: key, data: { feature, gate, round: input.round, role } });

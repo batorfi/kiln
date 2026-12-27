@@ -14,10 +14,10 @@ import { toMerge, type Built } from "./support/merge-shop.ts";
 const skip = means() === null ? "commands cannot be shut in on this machine" : false, ME = "human@anna", SPEC = "# Specification: Retry\n\n## User Scenarios & Testing\n\nA buyer pays, and the bank does not answer.\n\n## Requirements\n\n- **FR-001**: It tries 3 times.\n\n## Success Criteria\n\n- **SC-001**: No order is lost.\n- **SC-002**: A buyer understands at once that KILN tries again.\n";
 const said = (t: Turn): object | undefined => { if (t.role === "spec-writer") put(t.docs, { "spec.md": SPEC }); const ran = { state: "proven", shows: "Its test passed.", command: "node --test tests/" }; return t.role === "verifier" ? { verdict: "approve", requirements: [{ id: "FR-001", ...ran }, { id: "SC-001", ...ran }, { id: "SC-002", state: "for-person", shows: "It is about what somebody understands. Look at the page." }] } : undefined; };
 type At = Built & Shop & { dir: string; move(m: object): Promise<string> };
-async function at(run: (b: At) => Promise<void>): Promise<void> {
+async function at(run: (b: At) => Promise<void>, turn: (t: Turn) => object | undefined = said): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k49c-"))), path = process.env.PATH; let b: (Built & Shop) | undefined, k = 0;
   try {
-    b = await toMerge(dir, { to: "7-verification", turn: said }); const { f } = b;
+    b = await toMerge(dir, { to: "7-verification", turn }); const { f } = b;
     await run({ ...b, dir, move: async (m) => { const v = await f.walks.next("retry"), was = v.openGate!.gateId, r = await moveHere(f, "retry", v, { decidedBy: ME, ...m } as never, `x${++k}`); if (r.outcome.status !== "committed") return JSON.stringify(r.outcome); return (await f.walks.next("retry", was)).openGate?.gateId ?? "none"; } });
   } finally { await b?.f.close(); process.env.PATH = path; rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }
@@ -38,6 +38,10 @@ test("what the person says goes with the move: not met sends words to the worker
   assert.match(brief(b, "techwriter"), /- SC-002 met, as a person says who looked: Two colleagues found it\./); assert.match(await b.move({ kind: "approve" }), /9-pr/); assert.deepEqual((await b.f.mergeOf("retry"))!.gate!.left.map((x) => x.look), [{ id: "SC-002", met: true, text: "Two colleagues found it.", by: ME }]);
   assert.deepEqual((await b.f.inspect()).outbox.filter((e) => e.type === "criteria.looked").map((e) => e.data), [{ feature: "retry", gate: "7-verification", round: 1, met: 0, notMet: 1 }, { feature: "retry", gate: "7-verification", round: 2, met: 1, notMet: 0 }]);
 }));
+test("a repair that KILN has made after Code review: Verification shows what the worker said about it, and nothing of the tasks before", { skip, timeout: 90_000 }, () => { let looks = 0; return at(async (b) => {
+  const show = async (): Promise<string> => (await building({ client: b.f as never, store: join(b.dir, "s"), me: ME, ask: null, factory: "shop", hostDir: b.dir } as never, "built", [])).text, text = await show();
+  assert.equal(looks, 2, "it was repaired before a person was asked"); assert.match(text, /What the worker says[^\n]*\n {2}[0-9a-f]{8} {2}Repair what Verification found\n {6}Look first at the new test\.\n/); assert.doesNotMatch(text, /Said about the task|O1: changed/);
+}, (t) => { if (t.role === "worker") { const task = /Your part: the task/.test(t.brief); if (!task) put(t.at, { "src/repaired.mjs": "export const n = 1;\n" }); return { results: [task ? "Said about the task." : "Look first at the new test.\n\nO1: changed — there is a test"] }; } if (t.role === "verifier" && ++looks === 1) return { verdict: "objection", note: "One is not proven.", requirements: [{ id: "FR-001", state: "not-proven", shows: "No test tries it." }, { id: "SC-001", state: "not-proven", shows: "No test." }, { id: "SC-002", state: "for-person", shows: "Look." }], findings: [{ text: "No test tries it 3 times.", basis: ["specification"], places: [] }] }; return said(t); }); });
 test("the words of the terminal", () => {
   assert.deepEqual(looksOf(["sc-4: met", "SC-005 = met, I tried it", "SC-006: not met — it is slow"]), [{ id: "SC-4", met: true }, { id: "SC-005", met: true, text: "I tried it" }, { id: "SC-006", met: false, text: "it is slow" }]); for (const bad of ["SC-4", "FR-001: met", "SC-4: not met", "SC-4: metal"]) assert.throws(() => looksOf([bad]));
 });

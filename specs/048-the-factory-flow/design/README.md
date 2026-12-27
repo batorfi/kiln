@@ -21,6 +21,7 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `3-task-stopped` | a task that did not pass, and four ways on | 4 |
 | `g08-code-review` | changes by requirement, findings at their line | 5 |
 | `g08b-code-review-round-2` | the repairs, and the answer to each finding | 5 |
+| `g08c-what-the-worker-says` | the report of the worker, to each commit (approved on 2026-12-27) | 5 |
 | `g09-ui-review` | approved beside built, and checks that did not run | 5 |
 | `g10-verification` | each requirement: proven, failed, not proven | 5 |
 | `g10b-verification-criteria` | the same for each success criterion, and what only a person can judge (approved on 2026-12-27) | 5 |

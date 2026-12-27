@@ -5,6 +5,8 @@ import { mkdtempSync, realpathSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { means } from "#bench/spike/contained.ts";
+import { stepsAt } from "#contracts/flow/work.ts";
+import { v2 } from "#contracts/flow/v2.ts";
 import { moveHere } from "../../durable/tests/walk/support.ts";
 import { oldTestsOf } from "../src/feature-start.ts";
 import { git, put, type Shop, type Turn } from "./support/real-build.ts";
@@ -25,7 +27,7 @@ test("the reviewer and the verifier see the old lines of a test that the feature
   if (t.role === "worker") { put(t.at, { "tests/two.test.mjs": OLD.replace('"two"', '"less"'), "tests/new.test.mjs": OLD }); unlinkSync(join(t.at, "tests/three.test.mjs")); } return undefined;
 }, async (b) => {
   for (const role of ["code-reviewer", "verifier"]) { const [text] = briefs(b, role), part = text!.slice(text!.indexOf("# Tests that were there before this feature")); assert.match(part, /tests\/two\.test\.mjs was changed\.[\s\S]*\n-test\("two"[^\n]*\n\+test\("less"/, role); assert.match(part, /tests\/three\.test\.mjs was removed\./); assert.doesNotMatch(part.split("# The requirements")[0]!, /new\.test\.mjs|pay\.test\.mjs/); }
-  for (const role of ["code-reviewer", "verifier"]) assert.match(briefs(b, role)[0]!, /Its note has at most 80 words/); assert.doesNotMatch(briefs(b, "architecture-critic")[0]!, /at most 80 words/); for (const role of ["worker", "architecture-critic"]) assert.doesNotMatch(briefs(b, role)[0]!, /Tests that were there before/);
+  for (const g of ["6-review", "6a-ui-review", "7-verification"] as const) assert.equal(stepsAt(v2, g)!.find((x) => x.place === "judge")!.mostNote, 80, g); for (const role of ["code-reviewer", "verifier"]) assert.match(briefs(b, role)[0]!, /Its note has at most 80 words/); for (const role of ["worker", "architecture-critic"]) assert.doesNotMatch(briefs(b, role)[0]!, /Tests that were there before/);
 }));
 test("what is longer than a judge can read beside its work is cut at the end of a line, and said", { skip, timeout: 90_000 }, () => at("6-review", () => undefined, async (b) => {
   assert.match(briefs(b, "code-reviewer")[0]!, /No file of tests was changed or removed/); const long = (n: string): string => Array.from({ length: 900 }, (_, i) => `// ${n} ${i} 😀 some words\n`).join("");

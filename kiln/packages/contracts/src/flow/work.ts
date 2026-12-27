@@ -39,7 +39,7 @@ const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
   "4-plan": [{ ...step("author", "plan-writer", "plans the work", ["plan.md"], "plan"), mostWords: 600 }, { ...step("author", "plan-writer", "divides the work into tasks", ["tasks.md"], "tasks"), mostTaskWords: 120, asksBefore: "plan.md" }],
   "5-checkpoint": [],
   "6-review": [{ ...step("judge", "code-reviewer", "reviews the code"), oldTests: true, mostNote: 80 }],
-  "6a-ui-review": [step("judge", "ui-reviewer", "compares the screens with their design")],
+  "6a-ui-review": [{ ...step("judge", "ui-reviewer", "compares the screens with their design"), mostNote: 80 }],
   "7-verification": [{ ...step("judge", "verifier", "checks each requirement"), oldTests: true, mostNote: 80 }],
   "8-docs": [{ ...step("author", "techwriter", "brings the documents up to date", ["documentation.md"]), project: true, mostWords: 300 }], // r63 T048: the keeper is no step here. It gets every decided gate by itself, and writes into the knowledge base; as a step it wrote its pages into the project, and any other file too
   "9-pr": [{ ...step("author", "pr-writer", "writes the text of the pull request", ["pr.md"]), mostWords: 250 }],
@@ -55,6 +55,8 @@ export function stepsAt(flow: FlowDefinition, gate: GateKey): readonly GateStep[
 /** What the gates after this one write, as files and folders of the feature. After a rejection they still lie there, and belong to none of the gates before. */
 export const laterThan = (flow: FlowDefinition, gate: GateKey): string[] => { const own = new Set((stepsAt(flow, gate) ?? []).flatMap((s) => s.documents)); return [...new Set(flow.gates.slice(flow.gates.findIndex((g) => g.key === gate) + 1).flatMap((g) => (stepsAt(flow, g.key) ?? []).flatMap((s) => [...s.documents, ...(s.drawings ? [s.drawings] : [])])))].filter((d) => !own.has(d)); };
 export const BUILDER = "worker";
+/** The name of a role in a sentence: "code reviewer", "UI reviewer". */
+export const roleSaid = (role: string): string => role.replace(/-/g, " ").replace(/^ui\b/, "UI");
 /** Every role that a feature needs, once each, in the order in which it is first needed. */
 export function rolesNeeded(flow: FlowDefinition, dropped: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];

@@ -287,6 +287,7 @@ On the final code: the whole suite has no failure beyond the 13 that were known 
 - Code review, UI review and Verification show the note of the judge openly under the evidence, and `kiln gate built` prints it. Before, it was folded away.
 - Not tried with a real model yet.
 - The test that kills KILN in the middle of a reply of the local model failed three times and passed twice with these changes, and passed twice without them. Where the reason was kept, one reply of `gemma4:12b` took longer than the 3 minutes that KILN gives it. The going on after the kill worked each time.
+- The same test ends after less than a second, with "the kill point never fired", while Ollama has another model loaded, for instance from the test before. KILN then begins no work with a local model, as it should. Run it when `ollama ps` shows nothing or only `gemma4:12b`.
 
 ## `code-reviewer`, version 7
 
@@ -298,3 +299,26 @@ In the paid walk it found one real gap. Two of its three objections asked for no
 - It reads the code that uses the changed code and the code that this uses, and looks at the old lines of changed tests.
 - **A judge may read the files that a changed file itself uses.** Before, it could read only the files that use a changed one, and in the paid walk it could not have opened `src/bank.mjs`. What stands behind those files is not on the list. Restricted pages and what `.kilnignore` names stay out, and only their number is said. Where a language names a folder and not a file, such as Go, that folder is not on the list, in either direction.
 - Not tried with a real model yet.
+
+## `ui-reviewer`, version 6
+
+It has not run with a real model yet: the feature of the paid walk had no screen. Its file was held against what KILN sends it.
+
+- The file promised measurements that KILN does not make. It says now what the reviewer gets, and that it reads code only.
+- A finding is only what has to change in the code. A difference that is better than the design, or a question, goes into the note.
+- The note begins with how many approved screens and states it found in the code, and which are missing.
+- Findings and note have at most 80 words, and what the person decided is not raised again, as for the other two judges of the code.
+- KILN writes "UI reviewer" everywhere, no longer "ui reviewer".
+- Left for later: pictures of the built page beside the approved ones. That needs a design of its own.
+
+## `worker`, version 4
+
+In the paid walk DeepSeek did four tasks and two repairs, each at the first try, and the code is short. Both repairs were needed because a test was too weak: it would have passed with wrong code too. The reports had 224 to 509 words, and nobody saw them.
+
+- **It tests its own tests**: for each one it names a wrong version of the code that the test catches. Four kinds of cases are named: limits, repetitions, two things at once, and what must have no effect.
+- The report has at most 100 words: what is different from the task, what was not done, where to look first. Answers to objections come after it.
+- What the person has decided is answered in one sentence.
+- Not tried with a real model yet.
+- **Code review shows the reports** (design g08c), below what the judge found: to each commit its remark, and in one line how many commits have none. A worker without a remark writes "Nothing to add.", and KILN looks for these words. `kiln gate built` prints the same.
+- Different from the design: the last line says "without a remark" and not "as the task asked", because KILN cannot know that. A report of more than 150 words is folded. Where a task took several tries, each different remark stands there once.
+- The later gates show only the reports of repairs that were made since Code review.

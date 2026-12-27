@@ -1,5 +1,6 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import { roleSaid } from "#contracts/flow/work.ts";
 import type { Way } from "#durable/walk/stop.ts";
 import { commandsFault } from "#durable/walk/commands.ts";
 import type { CommandSet } from "#durable/types.ts";
@@ -211,7 +212,7 @@ export class GateService {
         track: trackOf({ flow: k.flow, rail, at, gates: rec.gates, now: l.now, gate, step: running ? { what: running.what, since: running.began, judge } : null, command: Boolean(waiting && running), limit, build, stop: stop ? { kind: stop.kind, what: stop.what, at: stop.at ?? null } : null, stopped: l.outcome === "stopped" && !stop ? { what: failed?.what ?? null } : null, merge }), beat: build?.state === "building" ? [] : beatOf(k.flow, at, rec.gates, rec.steps),
         times: { worked: rec.steps.reduce((n, s) => n + (s.began === null ? 0 : (s.ended ?? (s.state === "runs" ? Date.now() : s.began)) - s.began), 0), waited: spans.reduce((n, x) => n + x, 0) }, decided: rec.gates.filter((g) => g.state === "decided" && g.move === "approved" && g.by).map((g) => ({ name: g.name, by: g.by! })),
         feature: l.feature, name: k.name, state: l.outcome, now: l.now, rail, gate: gate ? { gateId: gate.gateId, name: gate.name, since: gate.opened, round: gate.round } : null, next: rail.slice(rail.findIndex((x) => x.state === "now") + 1).filter((x) => x.state !== "out").slice(0, 3).map((x) => x.name),
-        step: running ? { unit: running.unit, what: running.what, role: input?.role?.replace(/-/g, " ") ?? null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
+        step: running ? { unit: running.unit, what: running.what, role: input?.role ? roleSaid(input.role) : null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
         command: waiting && running ? { unit: running.unit, callId: waiting.id, tool: waiting.name, ...saidOf(waiting), digest: digestOf(waiting) } : null,
         ...(merge && !stop ? { merge: { ...merge, ...(merge.bring === "conflict" ? await this.placeOf(l.feature) : {}) } } : {}), ...(way?.found?.length && stop ? { found: way.found.map(foundView) } : {}),
         build: build && { ...build, gateId: rec.gates.findLast((g) => g.gateKey === "5-checkpoint")?.gateId ?? null }, stop: stop ? { ...(await stopShown(this.reads, stop, w)), models: stop.models.map((m) => ({ id: m.id, tier: m.tier, ...(c ? modelSaid(c, m.id) : {}) })), ...(await this.placeOf(l.feature)) } : null,
@@ -302,7 +303,7 @@ export class GateService {
       }
       case "look-again": {
         only(a, ["gateId", "key"]); const { gateId } = await this.openGate(a), r = await this.d.f.lookAgain(gateId, keyOf(a), this.d.me());
-        if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "the judge cannot be asked", r.reason === "stale" ? { stale: true } : {}); return { done: "look-again", role: r.result.role.replace(/-/g, " ") };
+        if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "the judge cannot be asked", r.reason === "stale" ? { stale: true } : {}); return { done: "look-again", role: roleSaid(r.result.role) };
       }
       case "allow-commands": {
         only(a, ["feature", "key", "commands", "packages", "local", "variables", "minutes"]); const feature = this.text(a, "feature", 200, true)!, set = { commands: a.commands, packages: a.packages ?? null, ...(a.local !== undefined && a.local !== null ? { local: a.local } : {}), ...(a.variables !== undefined ? { variables: a.variables } : {}), ...(a.minutes !== undefined ? { minutes: a.minutes } : {}) };

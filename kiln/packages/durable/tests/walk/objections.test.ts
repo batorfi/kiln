@@ -1,6 +1,7 @@
 // r63 T023 to T025 (FR-020 to FR-023, US3): a judge's objections have numbers, the author answers them once, the judge looks again, and a person who approves over one says why.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ import type { Factory } from "#durable/factory.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { DocName } from "#durable/store.ts";
 import type { Move } from "#durable/types.ts";
-import { acceptsFault, answersIn, look, notAccepted, type Objection, type ObjectionsDocData } from "#durable/walk/objections.ts";
+import { acceptsFault, answersIn, look, notAccepted, type Objection, type ObjectionsDocData, NOTHING_TO_ADD, remarkIn } from "#durable/walk/objections.ts";
 import { GOOD, openPlayed, turnsIn, type Writes } from "./support-child/feature-owner.ts";
 import { approveRoadmap, openRoadmap, withRows } from "./support-child/roadmap.ts";
 
@@ -114,3 +115,9 @@ test("looking again has its limits: a person, an open gate with a judged documen
   await no(A1, /only a person/, "script:x"); await no("gate:retry:9-pr:1", /unknown-gate/); await no(C, /no judge reads/);
   for (let n = 0; n < 3; n++) { assert.equal((await x.f.lookAgain(A1, `l${n}`, ME)).status, "applied"); await looked(x); } await no(A1, /3 times/); await x.move(A1, {}); await until(async () => { const r = await x.f.lookAgain(A1, `z${Math.random()}`, ME) as any; return r.status === "refused" && /decided/.test(r.detail); });
 }, () => ({})));
+test("a report is read without its answers to objections, and one that has nothing to add is no remark", () => {
+  for (const nothing of ["", "Nothing to add.", "**Nothing to add**", "nothing to add\n\n## Objections\n\nO1: changed — it waits", "O2: I disagree, because the person decided it"]) assert.equal(remarkIn(nothing), "", nothing);
+  assert.equal(remarkIn("Not done: the wait.\n\n**Objections**\n\nO1: changed — it waits\nO2: I disagree, because it is decided"), "Not done: the wait."); assert.equal(remarkIn("O1: changed — it waits\n\nNot done: the wait."), "Not done: the wait.", "what stands after the answers is kept");
+  assert.equal(remarkIn("Nothing to add. But look at the loop."), "Nothing to add. But look at the loop.");
+  assert.ok(readFileSync(new URL("../../../../../kiln.config/agents/worker.md", import.meta.url), "utf8").includes(`"${NOTHING_TO_ADD}"`), "the worker is told these words");
+});
