@@ -42,6 +42,15 @@ test("a mixed set is sorted one at a time, the oldest first, or says why not; no
   const v = json(await r.run("item", "--id", picture)); assert.equal(v.standing, "unsorted"); assert.match(v.note, /no text that KILN can read/);
 }, (i) => (i.brief!.includes("approve PHRASE") ? draft("approved", { destination: "deploy", wording: "PHRASE" }) : draft("PHRASE said"))));
 
+test("a candidate without its sentence is asked for once more, and one that stays without it is kept as it is", async () => {
+  const half = { destination: "candidate", wording: "w", name: "N" }, whole = { ...half, sentence: "S" };
+  for (const second of [whole, half]) await rig(async (r) => {
+    const id = r.add("a fault"); await r.settle();
+    assert.equal(r.seen.length, 2); assert.match(r.seen[1].brief!, /A candidate has both a name and a sentence/);
+    const [d] = r.feed.getProposal(id)!.destinations; assert.deepEqual([d.name, d.sentence], ["N", second === whole ? "S" : null]);
+  }, (i) => draft("G", /could not be used/.test(i.brief!) ? second : half));
+});
+
 test("a model elsewhere sorts nothing until the person allows it, and then never what may hold a secret", () => rig(async (r) => {
   const plain = r.add("plain"), secret = r.add(KEY, "text", true);
   await r.o.bench.feedDue(); assert.equal(r.seen.length, 0);

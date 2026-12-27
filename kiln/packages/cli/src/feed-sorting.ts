@@ -42,6 +42,7 @@ export function makeFeedSorting(d: FeedSortingDeps): FeedSorting {
   const mine = (t: SortTask): FeedItem | null => { const i = feed().getItem(t.item); return i && i.sortingBy === t.claim ? i : null; };
   const soon = (): void => { setTimeout(() => void look().catch(() => { /* the next minute looks again */ }), 50).unref(); };
 
+  const draftOf = (t: SortTask, answer: string, given: string): ReturnType<typeof checkDraft> => checkDraft(answer, given, { gates: new Map(t.gates.map((g) => [g.code, g.id])) });
   const handler = feedSortHandler({
     store: d.store, model: d.model, contextOf: d.contextOf, steps: d.steps,
     item(t, locality) {
@@ -51,12 +52,13 @@ export function makeFeedSorting(d: FeedSortingDeps): FeedSorting {
       return text === null ? null : { kind: i.kind, text };
     },
     sorted(t, answer, given, by) {
-      const draft = checkDraft(answer, given, { gates: new Map(t.gates.map((g) => [g.code, g.id])) });
+      const draft = draftOf(t, answer, given);
       if ("why" in draft) return draft.why;
       recordSorted(hostDir, feed(), t.item, draft.gist, { findings: draft.findings }, draft.destinations, by.model, by.locality, now());
       soon();
       return null;
     },
+    half(t, answer, given) { const draft = draftOf(t, answer, given); return !("why" in draft) && draft.destinations.some((x) => x.destination === "candidate" && (!x.name || !x.sentence)); },
     failed(t, why) {
       if (!mine(t)) return;
       if (why === "stopped") feed().releaseSorting(t.item, t.claim, null, now());

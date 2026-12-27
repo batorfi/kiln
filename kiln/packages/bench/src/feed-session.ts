@@ -17,6 +17,8 @@ export interface FeedSortDeps {
   item(t: SortTask, locality: string): { kind: string; text: string } | null;
   /** The rules for a draft (`workshop/src/feed-sort.ts`): why it is not taken, or null after it was saved. */
   sorted(t: SortTask, answer: string, given: string, by: ModelChoice): string | null;
+  /** The draft can be used, and a candidate in it has no name or no sentence: worth one more reply. */
+  half?(t: SortTask, answer: string, given: string): boolean;
   failed(t: SortTask, why: string): void;
 }
 /** As much of an item as was tried with the local model: its beginning says what it is. */
@@ -43,16 +45,21 @@ export function feedSortHandler(d: FeedSortDeps): SessionHandler {
         brief: [
           `Open gates:\n${t.gates.map((g) => `${g.code}: ${g.title}`).join("\n") || "none"}`, `Steps that a question can wait for: ${d.steps.join(", ")}`, `Kind: ${it.kind}`,
           `<item>\n${it.text.replace(/<(?=\s*\/?\s*item\b)/gi, "<\\")}\n</item>`, "Answer with the JSON object only.",
-          ...(progress.answers > 0 ? ["Your last answer could not be used. Answer again: only the JSON object, with places and targets from the lists above, each place once."] : []),
+          ...(progress.answers > 0 ? ["Your last answer could not be used. Answer again: only the JSON object, with places and targets from the lists above, each place once. A candidate has both a name and a sentence."] : []),
         ].join("\n\n"),
       };
     },
     finish(session, answer, progress) {
       const t = sortTaskOf(session), by = whoAnswered(session), it = d.item(t, by.locality);
       if (!it) return d.failed(t, "stopped"); // dealt with, or turned off, while the model wrote: nobody needs the draft
-      const why = d.sorted(t, answer, given(t, by).text, by);
+      const { text } = given(t, by);
+      if (progress.answers === 0 && d.half?.(t, answer, text)) return "again";
+      const why = d.sorted(t, answer, text, by);
       if (why === null) return;
       if (progress.answers === 0) return "again";
+      // the first reply may only have lacked a word, and is better than none
+      const first = d.store.round(session.id, 0)?.turn;
+      if (first?.kind === "done" && d.sorted(t, first.result.results.at(-1) ?? "", text, by) === null) return;
       d.failed(t, why);
     },
     stopped(session, code) {

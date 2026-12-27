@@ -488,3 +488,19 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - Twelve questions about KILN's code at `1611179`, each version once with DeepSeek: equally good, read by the one who wrote the file. One of the new version had no answer, because the model could not be reached. Both gave 64 MB as the size above which a file is not read as code; it is 2 MB (`scan/src/structure.ts`). A rule to look for a second limit of the same kind led to a wrong second limit, three times out of three, and is gone. Three more answers of the old version: one right.
 - Cost: about $0.27. **Several paid requests at once make each other wait**: the router holds back the price of the longest reply for each, and KILN waits two minutes and sends it again. Opus was refused in the end for lack of credit.
 - Not tried: a trace and a description of existing code with the new file, and Opus with the current wording.
+
+## `feed-sorter`, version 3
+
+- A candidate has a complete example, evidence is something measured, seen or found wrong, a cause is not made up, a link or code alone is a note, an item with several things says how many, and everything is written in English.
+- **A candidate without its name or its sentence is asked for once more.** If the second reply cannot be used, the first is kept. A draft that stays without them is kept as before, and the person writes them.
+- **Tried with `gemma4:12b`, straight at Ollama, without that second question** (`specs/044-the-feed-part-2/trial/try.mjs`). The 24 items of r54, and 12 new ones that were written before the file was changed. What fits was decided by the author before the run.
+
+| | Version 2 | Version 3 |
+|---|---|---|
+| The answer could be used as it was | 71 of 84 | 81 of 84 |
+| The first place fits | 70 of 84 | 77 of 84 |
+| A candidate without its name or sentence | 12 | none |
+| A claim of approval taken as evidence, two items | 5 of 5 | none of 5 |
+
+- **The numbers flatter a little.** The wording was changed again after the new items had been seen: the first examples left out `target`, and 22 of 84 answers could not be used.
+- Still wrong: code alone became a knowledge page in 5 of 7 tries. The item with three points got the same place twice, in all three tries, which KILN refuses and asks again. A slow nightly import went to the gate of another feature, three times out of three; it was counted as fitting, because the item names no feature and evidence had been allowed for it. Nonsense became a note instead of *not now*, twice out of two.

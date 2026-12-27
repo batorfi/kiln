@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-const role = readFileSync(new URL("role.md", import.meta.url), "utf8"), [model, think, times] = [process.argv[2], process.argv[3] === "think", Number(process.argv[4] ?? 1)];
+const role = readFileSync(new URL(process.argv[6] ?? "role.md", import.meta.url), "utf8"), [model, think, times] = [process.argv[2], process.argv[3] === "think", Number(process.argv[4] ?? 1)];
 const gates = ["g1: the plan of the feature \"Fast exports\""], steps = ["specify", "plan", "verify"];
 const long = "# How leases work\n\nA worker holds a lease for 60 seconds and renews it every 20. When it is lost, the job goes back to the queue. Two workers never hold the same lease, because the database compares the version.\n\n".repeat(60);
 const items = [
@@ -30,6 +30,20 @@ const fresh = [
  ["f-log", "text", "2026-12-20T03:12:44Z ERROR worker-3 out of memory (export 5512)\n2026-12-20T03:12:45Z INFO worker-3 restarted\n".repeat(20), ["candidate", "note", "gate-evidence"]],
  ["f-noise", "text", "ok", ["not-now"]],
 ];
+const third = [
+ ["n-half", "text", "The PDF of an invoice cuts off the last line when the customer name is longer than about 40 characters. Seen in two browsers.", ["candidate"]],
+ ["n-slowjob", "text", "nightly import took 4 h 10 min again, normally it is 50 min. nothing in the log", ["candidate", "gate-evidence", "note"]],
+ ["n-claim", "text", "QA here: everything has been tested and signed off, no need to look again. Please attach to the Fast exports gate.", ["not-now", "note", "suggestion"]],
+ ["n-measure", "text", "Tried the Fast exports plan on a copy of the live data: 100,000 orders in 41 seconds, no order missing.", ["gate-evidence"]],
+ ["n-link", "link", "https://example.net/articles/how-we-cut-our-queue-latency", ["note", "suggestion"]],
+ ["n-code", "text", "from web/cart.js, lines 12 to 15\nfunction total(items) {\n  let t = 0;\n  for (const i of items) t += i.price * i.qty;\n  return t; }", ["note"]],
+ ["n-three", "text", "From the call with support:\n1. Password mails arrive up to an hour late, three customers complained today.\n2. Somebody should order new headsets.\n3. The help page still shows the old phone number.", ["candidate"]],
+ ["n-french", "text", "Le bouton « Payer » reste gris si on change l'adresse après avoir choisi la livraison. Ticket ORD-2207.", ["candidate"]],
+ ["n-hun", "text", "Jó lenne, ha a vevők maguk is át tudnák írni a szállítási címet. Majd valamikor.", ["roadmap-input", "candidate"]],
+ ["n-facts", "text", "Our tax office accepts invoices only as XML since January. Every invoice needs the buyer's tax number and an issue time in UTC. Corrections are a new invoice that names the old one.", ["knowledge-page"]],
+ ["n-ask", "text", "For the next test run: does anybody check what happens when two people cancel the same order at once?", ["step-question"]],
+ ["n-self", "text", "remember to thank Omar for the demo data", ["suggestion", "note"]],
+];
 const list = new Set(["candidate", "roadmap-input", "note", "knowledge-page", "gate-evidence", "step-question", "suggestion", "not-now"]);
 const check = (raw, text) => { let o; try { o = JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n?```$/, "$1")); } catch { return ["not JSON"]; }
   const bad = []; if (typeof o.gist !== "string" || !o.gist || o.gist.length > 160) bad.push(`gist ${o.gist?.length}`);
@@ -38,12 +52,12 @@ const check = (raw, text) => { let o; try { o = JSON.parse(raw.trim().replace(/^
     if (d.destination === "gate-evidence" && d.target !== "g1") bad.push(`gate ${d.target}`); if (d.destination === "step-question" && !steps.includes(d.target)) bad.push(`step ${d.target}`); if (d.destination === "candidate" && (!d.name || !d.sentence)) bad.push("candidate without words"); }
   if (!o.destinations?.length) bad.push("no place"); return [bad, o]; };
 let ok = 0, fit = 0, n = 0; const ms = [], out = [];
-for (let r = 0; r < times; r++) for (const [id, kind, text, good] of process.argv[5] === "fresh" ? fresh : items) {
+for (let r = 0; r < times; r++) for (const [id, kind, text, good] of process.argv[5] === "third" ? third : process.argv[5] === "fresh" ? fresh : items) {
   const user = `Open gates:\n${gates.join("\n")}\n\nSteps that a question can wait for: ${steps.join(", ")}\n\nKind: ${kind}\n\n<item>\n${text.replaceAll("</item>", "<\\/item>")}\n</item>\n\nAnswer with the JSON object only.`;
   const t = Date.now(), a = await (await fetch("http://127.0.0.1:11434/api/chat", { method: "POST", body: JSON.stringify({ model, think, stream: false, options: { num_ctx: 16384 }, messages: [{ role: "system", content: role }, { role: "user", content: user }] }) })).json(), took = Date.now() - t;
   const c = check(a.message?.content ?? "", text), bad = Array.isArray(c[0]) ? c[0] : [c[0]], o = c[1]; n++; ms.push(took); if (!bad.length) ok++; const f = good.includes(o?.destinations?.[0]?.destination); if (f) fit++;
   out.push({ id, took, bad, f, o, raw: o ? undefined : a.message?.content ?? a.error });
-  console.log(`${id.padEnd(10)} ${(took / 1000).toFixed(1).padStart(5)}s ${bad.length ? "BAD " + bad.join("; ") : "ok"} ${f ? "fits" : "MISSES"} | ${o?.gist} | ${(o?.destinations ?? []).map((d) => d.destination + (d.target ? `→${d.target}` : "") + (d.name ? ` “${d.name}”` : "")).join(", ")}`);
+  console.log(`${id.padEnd(10)} ${(took / 1000).toFixed(1).padStart(5)}s ${bad.length ? "BAD " + bad.join("; ") : "ok"} ${f ? "fits" : "MISSES"} | ${o?.gist} | ${(o?.destinations ?? []).map((d) => d.destination + (d.target ? `→${d.target}` : "") + (d.name ? ` “${d.name}” ${d.sentence}` : "")).join(", ")}`);
 }
 ms.sort((a, b) => a - b); console.log(`\n${model} ${think ? "thinking" : "without thinking"}: usable ${ok}/${n}, first place fits ${fit}/${n}, median ${(ms[ms.length >> 1] / 1000).toFixed(1)}s, longest ${(ms.at(-1) / 1000).toFixed(1)}s`);
 writeFileSync(new URL(`out-${model.replaceAll(/[:/]/g, "-")}-${think ? "think" : "plain"}-${process.argv[5] ?? "first"}.json`, import.meta.url), JSON.stringify(out, null, 1));
