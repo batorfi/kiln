@@ -29,7 +29,7 @@ import { walkDoc, type WalkDoc } from "./doc.ts";
 import type { WalkInput } from "./input.ts";
 import { LIMIT_USD, openSpend } from "../spend.ts";
 import { reopen } from "../tasks/roadmap.ts";
-import { BUILDER, stepsAt } from "#contracts/flow/work.ts";
+import { BUILDER, stepsAt, laterThan } from "#contracts/flow/work.ts";
 import { ownChanged, ownWordsKey, repliesIn, toldOf, type GateAnswersDocData, type OwnWordsDocData } from "../gate/answers.ts";
 import { checkedNow, judgesCode, proofNow, proofTold } from "./proof.ts";
 import { judgedBy, requirementsOf, statesOf, UNSAID, type RequirementState, type RequirementStateDocData } from "./requirements.ts";
@@ -285,6 +285,12 @@ async function sentTo(s: Services, w: WalkState, flow: FlowDefinition, name: str
   const steps = (stepsAt(flow, w.cursor) ?? []).filter((x) => x.place !== "judge" && x.documents.length > 0), step = ownStep(flow, w.cursor, name), here = new Set(steps.flatMap((x) => x.documents)), author = steps.find((x) => x.place === "author") ?? steps[0], is = (x: { file: string }): boolean => (here.has(x.file) ? !!step?.documents.includes(x.file) : step !== null && step === author);
   return { ...a, comments: a.comments?.filter(is), words: a.words?.filter(is), answers: a.answers?.filter(is) };
 }
+/** What the person said when they rejected the last round of the gate where the walk is now, and sent the work to an earlier one. The writers there got it as their note; whoever writes here again needs it too. Null: that round ended in another way. */
+async function rejectedHere(s: Services, feature: string, w: WalkState): Promise<{ round: number; text: string } | null> {
+  const round = w.rounds[w.cursor] ?? 0, id = gateDocumentKey(feature, w.cursor, round); if (round === 0 || w.instruction?.from === id) return null;
+  const move = (await s.store.snapshot<MoveDocData>("kiln.move", id))?.record?.move; if (move?.kind !== "reject") return null;
+  const about = ((await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", id))?.comments ?? []).map((c) => `- ${c.file}, ${c.title}: ${c.text}`); return { round, text: [move.note?.trim() ?? "", ...about].filter(Boolean).join("\n") };
+}
 /** What the next step of such a feature runs with, and what it is told. Everything is read before the commit that makes the step. */
 export async function ownStepFor(s: Services, feature: string, walk: WalkInput, w: WalkState, flow: FlowDefinition, name: string, changed?: string, build?: ToldTask & { model?: string }, force?: { model?: string; hint?: string }): Promise<{ role: string; model: string; roleVersion?: number; workspace: string; told: Told; writes: string[]; hooks: string[] | null }> {
   const doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature), copy = doc as FeatureCopy, step = ownStep(flow, w.cursor, name), role = step?.role ?? BUILDER, bound = doc?.roles?.[role];
@@ -303,9 +309,10 @@ export async function ownStepFor(s: Services, feature: string, walk: WalkInput, 
   const remarks = said.length > 0 ? { text: said.join("\n\n"), digest: sha256Hex(said.join("\n\n")) } : undefined;
   const prove = proof && w.cursor === "7-verification" ? requirementsOf((await s.work!.read?.(copy, [`${folder}/spec.md`]))?.[0]?.text ?? "") : [];
   const checked = step?.place === "author" && w.approved["7-verification"] && judgesCode(flow, w) && s.work!.since ? await checkedNow(s, feature, copy) : null;
+  const back = step && step.place !== "judge" && !answering ? await rejectedHere(s, feature, w) : null;
   const material = await s.work!.prepare({ place: copy.place, branch: copy.branch, base: copy.base, baseName: copy.baseName, documents: folder }, { documents: [...new Set([...approved.map((a) => a.path), ...here])], ...(step?.command ? { command: step.command } : {}), words });
-  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(build ? { task: build } : {}), ...(force?.hint ? { hint: force.hint } : {}), ...(changed ? { changed } : {}), ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(remarks ? { remarks } : {}), ...(proof ? { proof: proofTold(proof) } : {}), ...(checked ? { checked } : {}), ...(prove.length > 0 ? { prove: { ids: prove.map((x) => x.id), commands: (proof!.runs ?? []).map((x) => x.text) } } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(step === null && build?.of !== null && open.length > 0 && (!build || w.instruction?.from.startsWith("gate:")) ? { judged: { verdict: "objection", findings: open.map((o) => ({ text: o.text, basis: o.basis ?? [] })) } } : {}), ...(step !== null && w.lastVerdict && !objections && !answering && step?.place !== "judge" && w.lastVerdict.gate === w.cursor ? { judged: w.lastVerdict } : {}) });
-  return { role, ...bound, ...(build?.model ?? force?.model ? { model: (build?.model ?? force?.model)! } : {}), workspace: copy.place, told, writes: [...(build?.files ?? []).map((f) => (f.includes("/") ? f : `/${f}`)), ...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(step?.drawings ? [`${folder}/${step.drawings}/**`] : []), ...(material.command?.writes ?? [])], hooks: material.command ? material.command.hooks : [] };
+  const told = tell({ title: walk.work!.title, row, gate: { key: g.key, name: g.name, question: g.question, round: (w.rounds[w.cursor] ?? 0) + 1 }, step, folder, branch: copy.branch, approved, material, ...(build ? { task: build } : {}), ...(force?.hint ? { hint: force.hint } : {}), ...(changed ? { changed } : {}), ...(objections ? { objections } : {}), ...(answering ? { answering } : {}), ...(over ? { over } : {}), ...(remarks ? { remarks } : {}), ...(proof ? { proof: proofTold(proof) } : {}), ...(checked ? { checked } : {}), ...(back?.text ? { back } : {}), ...(prove.length > 0 ? { prove: { ids: prove.map((x) => x.id), commands: (proof!.runs ?? []).map((x) => x.text) } } : {}), ...(w.instruction && !answering ? { note: { from: w.instruction.from, text: w.instruction.note } } : {}), ...(w.faulty?.step === name ? { faulty: w.faulty.said } : {}), ...(sent ? { sent } : {}), ...(step === null && build?.of !== null && open.length > 0 && (!build || w.instruction?.from.startsWith("gate:")) ? { judged: { verdict: "objection", findings: open.map((o) => ({ text: o.text, basis: o.basis ?? [] })) } } : {}), ...(step !== null && w.lastVerdict && !objections && !answering && step?.place !== "judge" && w.lastVerdict.gate === w.cursor ? { judged: w.lastVerdict } : {}) });
+  return { role, ...bound, ...(build?.model ?? force?.model ? { model: (build?.model ?? force?.model)! } : {}), workspace: copy.place, told, writes: [...(build?.files ?? []).map((f) => (f.includes("/") ? f : `/${f}`)), ...(step?.documents ?? []).map((d) => `${folder}/${d}`), ...(step?.drawings ? [`${folder}/${step.drawings}/**`] : []), ...(material.command?.writes ?? []), ...(step?.project && s.work!.papers ? (await s.work!.papers(copy)).map((p) => (p.path.includes("/") ? p.path : `/${p.path}`)) : [])], hooks: material.command ? material.command.hooks : [] };
 }
 
 /** What a step reads beside its task: what the product is meant to be, and for a judge what the feature changed. */
@@ -473,12 +480,12 @@ async function build(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "w
 async function checked(s: Services, task: Task<Extract<WalkCheckpoint, { phase: "work" }>>, w: WalkState, flow: FlowDefinition, name: string, report: string, run: Run): Promise<boolean> {
   const feature = task.input.feature, step = ownStep(flow, w.cursor, name)!, round = (w.rounds[w.cursor] ?? 0) + 1, doc = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
   if (!doc?.place) return false; // the next step says it
-  const { faults, fine, files, drawings } = await lookAt({ read: (c, p) => s.work!.read!(c, p), ...(s.work!.list ? { list: (c: FeatureCopy, f: string) => s.work!.list!(c, f) } : {}) }, doc as FeatureCopy, step, name), tries = w.faulty?.step === name ? w.faulty.tries : 0, again = faults.length > 0 && tries < MORE_TRIES, { faulty: _, ...clean } = w;
+  const { faults, fine, files, drawings } = await lookAt({ read: (c, p) => s.work!.read!(c, p), ...(s.work!.list ? { list: (c: FeatureCopy, f: string) => s.work!.list!(c, f) } : {}), ...(s.work!.papers ? { papers: (c: FeatureCopy) => s.work!.papers!(c) } : {}) }, doc as FeatureCopy, step, name, w.instruction?.from.split(":")[2] === w.cursor || (await rejectedHere(s, feature, w)) !== null), tries = w.faulty?.step === name ? w.faulty.tries : 0, again = faults.length > 0 && tries < MORE_TRIES, { faulty: _, ...clean } = w;
   const own = await s.store.snapshot<OwnWordsDocData>("kiln.own-words", ownWordsKey(feature, w.cursor)), before = await latestFiles(s, feature, w.cursor, round), sent = w.instruction && !name.startsWith("answer.") ? await sentTo(s, w, flow, name) : null, mine = new Set(sent?.comments?.map((c) => c.n));
   await s.hooks.at("feature.document-read");
   if (run.signal.aborted) return true;
   await run.commit(async (tx) => {
-    await appendEvent(tx, { type: "document.checked", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId ?? task.id}`, data: { feature, gate: w.cursor, round, files: step.documents, faults: faults.length, kinds: [...new Set(faults.map((f) => f.kind))], again } });
+    await appendEvent(tx, { type: "document.checked", subject: feature, at: s.now(), actor: factoryActor, cause: `task:${task.checkpoint.unitId ?? task.id}`, data: { feature, gate: w.cursor, round, files: [...step.documents, ...files.filter((f) => f.was !== undefined).map((f) => f.name)], faults: faults.length, kinds: [...new Set(faults.map((f) => f.kind))], again } });
     if (sent && mine.size > 0) {
       const a = await tx.doc<GateAnswersDocData>("kiln.gate-answers", w.instruction!.from, {}), now = repliesIn(report, plain(a.comments ?? []).filter((c) => mine.has(c.n))); a.comments = plain(a.comments ?? []).map((c) => { const r = now.find((x) => x.n === c.n)?.reply; return r ? { ...c, reply: r } : c; });
       if (faults.length === 0) a.answeredAt = s.now();
@@ -617,13 +624,19 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     const a = await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", gateId), copy = await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature);
     const shown = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId), read = rec.move.kind === "approve" ? (a?.files ?? shown?.files) && [...(a?.files ?? shown!.files!), ...(shown?.drawings ?? [])] : a?.words?.length || a?.answers?.length ? a.files : undefined; // approved is what was read, also when the file was changed since
     if (read && copy?.place) await s.work.write(copy as FeatureCopy, read.map((f) => ({ path: f.path, text: f.text })));
+    const besides = (shown?.files ?? []).filter((f) => f.was !== undefined).map((f) => f.path);
     await s.hooks.at("feature.answers-written");
     if (run.signal.aborted) return;
     // FR-017: what was approved is one commit on the feature's branch, before the next step reads it
     names = rec.move.kind === "approve" ? ((await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId))?.files ?? []).map((f) => f.name) : [];
-    if (names.length > 0 && copy?.place && s.work.commit && !task.checkpoint.uncommitted) try { kept = await s.work.commit(copy as FeatureCopy, { feature, title: walk.work.title, gate: flow.gates.find((g) => g.key === gate)!.name, step: gateId }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, gate, `the approved document could not be committed: ${(e as Error).message}`, run, { w, todo: [], gateId }); }
+    if (names.length > 0 && copy?.place && s.work.commit && !task.checkpoint.uncommitted) try { kept = await s.work.commit(copy as FeatureCopy, { feature, title: walk.work.title, gate: flow.gates.find((g) => g.key === gate)!.name, step: gateId, ...(besides.length > 0 ? { besides } : {}), without: laterThan(flow, gate) }); } catch (e) { if (run.signal.aborted) return; return notMade(s, task, gate, `the approved document could not be committed: ${(e as Error).message}`, run, { w, todo: [], gateId }); }
     if (kept) await s.hooks.at("feature.document-committed");
     if (run.signal.aborted) return;
+  }
+  // What a writer changed in the project's own documents was shown here and not approved. At an earlier gate nobody shows it, so it goes back. The record keeps it, and what somebody changed since then stays
+  if (walk.work && s.work?.putBack && s.work.read && (rec ? rec.move.kind === "reject" && rec.move.target !== undefined && ![gate, "same-gate"].includes(rec.move.target) : true)) {
+    const shown = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId), theirs = (shown?.files ?? []).filter((f) => f.was !== undefined), copy = theirs.length > 0 ? await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature) : undefined;
+    if (copy?.place) { const known = new Set([...theirs, ...((await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", gateId))?.files ?? [])].map((f) => f.digest)), back = (await s.work.read(copy as FeatureCopy, theirs.map((f) => f.path))).filter((f) => known.has(f.digest)).map((f) => f.path); if (back.length > 0) await s.work.putBack(copy as FeatureCopy, back); if (run.signal.aborted) return; }
   }
   const copyNow = gate === MERGE && s.work?.host && s.work.since && !kept ? ((await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature)) as FeatureCopy) : null, at = copyNow?.place ? (await s.work!.since!(copyNow, null)).head : undefined;
   await run.commit(async (tx) => {

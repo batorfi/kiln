@@ -13,8 +13,8 @@
 | Code review | `worker` for each task, `code-reviewer` | the changes | |
 | UI review | `ui-reviewer` | the report | |
 | Verification | `verifier`; repairs by `worker` | the report | |
-| Documentation | `techwriter`, `keeper` | the changed documents | |
-| Merge | `pr-writer` | `pr.md` | |
+| Documentation | `techwriter` | `documentation.md` (at most 300 words) and the project's own Markdown documents that it changed | |
+| Merge | `pr-writer` | `pr.md` (at most 250 words) | |
 
 All documents of a feature lie in `specs/<number>-<name>/` on its branch.
 

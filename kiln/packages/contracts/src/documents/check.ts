@@ -17,6 +17,9 @@ export interface ToCheck {
   spec?: string | null;
   /** It is written for the next writer, who asks the person. A question here would have to be answered twice. */
   asksNobody?: boolean;
+  /** A document of the project, older than the feature: it keeps its own form, and only an empty one is a fault. */
+  ofProject?: boolean;
+  mostWords?: number;
 }
 export const MOST_QUESTIONS = 3;
 const MOST_LETTERS = 400_000, MOST_NAMED = 12;
@@ -52,10 +55,12 @@ export function numbersIn(text: string, letters: string): Set<string> {
 export function checkDocument(d: ToCheck): Checked {
   const faults: Fault[] = [], fine: string[] = [], fault = (kind: FaultKind, line: number | null, says: string): void => { faults.push({ kind, file: d.file, line, says }); };
   if (d.text === null) { fault("missing", null, `${d.file} was not written`); return { faults, fine }; }
-  if (d.text.length > MOST_LETTERS) { fault("too-long", null, `${d.file} has ${d.text.length} letters; more than ${MOST_LETTERS} cannot be read at a gate`); return { faults, fine }; }
+  if (!d.ofProject && d.text.length > MOST_LETTERS) { fault("too-long", null, `${d.file} has ${d.text.length} letters; more than ${MOST_LETTERS} cannot be read at a gate`); return { faults, fine }; }
+  if (d.ofProject) { if (d.text.trim() === "") fault("empty", null, `${d.file} is empty`); return { faults, fine }; }
   const parts = partsOf(d.text), words = [...spoken(d.text)];
   if (!parts.some((p) => p.text.trim() !== "")) { fault("empty", null, `${d.file} is empty`); return { faults, fine }; }
 
+  if (d.mostWords !== undefined) { const n = d.text.split(/\s+/).filter(Boolean).length; if (n > d.mostWords) fault("too-long", null, `${d.file} has ${n} words; write at most ${d.mostWords}, and leave out what other documents say already`); }
   const left: number[] = [], unclear: number[] = [], own = new Set(d.template ? [...spoken(d.template)].map(([, l]) => l.trim()).filter((l) => /\[[^\]]{3,}\]/.test(l)) : []);
   for (const [n, l] of words) if (UNCLEAR.test(l)) unclear.push(n); else if (PLACEHOLDER.test(l) || own.has(l.trim())) left.push(n);
   for (const n of left.slice(0, MOST_NAMED)) fault("template", n, `line ${n} still has words of the template: ${linesOf(d.text)[n - 1]!.trim().slice(0, 100)}`);

@@ -11,7 +11,7 @@ import { git, put, type Shop } from "./support/real-build.ts";
 import { toMerge, type Built } from "./support/merge-shop.ts";
 
 const skip = means() === null ? "commands cannot be shut in on this machine" : false;
-async function at(o: { host?: boolean; hook?: (p: string) => void }, run: (b: Built & Shop) => Promise<void>): Promise<void> { const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined; try { b = await toMerge(dir, o); await run(b); } finally { await b?.f.close(); process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); } }
+async function at(o: { host?: boolean; hook?: (p: string) => void }, run: (b: Built & Shop) => Promise<void>): Promise<void> { const dir = realpathSync(mkdtempSync(join(tmpdir(), "k63m-"))), path = process.env.PATH; let b: (Built & Shop) | undefined; try { b = await toMerge(dir, o); await run(b); } finally { await b?.f.close(); process.env.PATH = path; rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); } }
 const until = async (f: Factory, what: string, is: (v: MergeView) => boolean): Promise<MergeView> => { let v: MergeView | null = null; for (let i = 0; i < 600; i++) { v = await f.mergeOf("retry"); if (v && is(v)) return v; await new Promise((r) => setTimeout(r, 50)); } throw new Error(`${what} did not come: ${JSON.stringify([v, await f.stopOf("retry")], null, 1).slice(0, 3000)}`); };
 let n = 0; const act = async (f: Factory, a: MergeAct): Promise<string> => { const r = await f.mergeAct("retry", `k${++n}`, "human@anna", a); return r.status === "refused" ? r.detail ?? r.reason : r.status; };
 

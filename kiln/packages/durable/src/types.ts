@@ -87,11 +87,13 @@ export interface FeatureWorkApi {
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
+  /** The Markdown documents that the project has already and that a writer may bring up to date. `was`: only of one that is changed and in no commit yet, what the last commit has. */
+  papers?(copy: FeatureCopy): Promise<{ path: string; was?: string }[]>;
   /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
   list?(copy: FeatureCopy, folder: string): Promise<string[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
   /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
-  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
+  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string; /** Documents of the project that go in too, by path. */ besides?: string[]; /** Files and folders in the feature's folder that belong to a later gate, and stay out of it. */ without?: string[] }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
   /** r63 T030: what may be run for this project. */
   commands?(copy: FeatureCopy): Promise<CommandsNow>;
   /** Keeps what a person allowed, on this machine. It throws in words when it may not be. */

@@ -3,6 +3,7 @@
 import { listsOf, readAllowed, suggest, writeAllowed } from "./allowed-commands.ts";
 import type { AllowedCommands } from "#durable/types.ts";
 import { matches, parsePattern } from "#contracts/glob.ts";
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
@@ -106,6 +107,18 @@ async function project(place: string): Promise<{ paths: string[]; read(path: str
 }
 /** The names of the variables that have KILN's own keys. */
 function ownKeys(o: FeatureStartOptions): Set<string> { const out = new Set<string>([...Object.values(KEYS), "PARALLEL_API_KEY"]); try { for (const p of o.config().providers.values()) { const k = keyOf(p.credentials, p.type); if (k) out.add(k); } } catch { /* the known ones */ } return out; }
+/** r63, after the paid walk: the documents that a writer may bring up to date. Not the feature's own (`specs/`), no knowledge base, nothing of KILN's, and nothing that tells an agent what to do: a model must not write its own instructions. */
+const NOT_A_PAPER = /(?:^|\/)(?:\.[^/]*|node_modules|kiln\.(?:config|host)|agents|skills|prompts)\/|(?:^|\/)(?:\.[^/]*|claude(?:\.local)?\.md|agents(?:\.override)?\.md|gemini\.md|skill\.md)$|^(?:specs|knowledge)\/|[*?\\\0]/i, LARGEST_PAPER = 400_000;
+export async function papersOf(place: string): Promise<{ path: string; was?: string }[]> {
+  const all = (await copiesPort.gitIn(place, ["ls-files", "-s", "-z"])).split("\0").filter(Boolean).flatMap((l) => { const [head, path] = [l.slice(0, l.indexOf("\t")), l.slice(l.indexOf("\t") + 1)]; return [{ path, plain: /^100/.test(head) && / 0$/.test(head) }]; }), names = new Set(all.map((x) => x.path));
+  const vaults = [...names].filter((p) => /(?:^|\/)index\.md$/.test(p)).map((p) => p.slice(0, -"index.md".length)).filter((d) => d !== "" && all.some((x) => x.path.startsWith(`${d}raw/`)));
+  const changed = new Set((await copiesPort.changedIn(place)).filter((x) => !x.isNew).map((x) => x.path)), out: { path: string; was?: string }[] = [];
+  for (const { path } of all.filter((x) => x.plain && /\.(?:md|markdown)$/i.test(x.path) && !NOT_A_PAPER.test(x.path) && !vaults.some((d) => x.path.startsWith(d)))) {
+    const at = await insideOf(place, path); if (at === null) continue; const b = await readFile(at); if (b.length > LARGEST_PAPER || !isUtf8(b)) continue; // it is written again from what the gate shows, so that has to be all of it
+    out.push({ path, ...(changed.has(path) ? { was: await copiesPort.gitIn(place, ["show", `HEAD:${path}`]) } : {}) });
+  }
+  return out;
+}
 /** The end of what a command said, as a page and a worker read it. */
 const MOST_SAID = 40_000;
 /** More than a person can read at a gate, and than the check lets through. */
@@ -119,13 +132,14 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     look: () => lookAtStart(o),
     start: () => lookAtStart(o),
     read: async (copy, paths) => (await Promise.all([...new Set(paths)].map(async (path) => { const at = await insideOf(copy.place, path); if (at === null) return null; const f = await open(at, "r"); try { const b = Buffer.alloc(MOST_READ), { bytesRead } = await f.read(b, 0, MOST_READ, 0), text = b.subarray(0, bytesRead).toString("utf8"); return { path, digest: createHash("sha256").update(b.subarray(0, bytesRead)).digest("hex"), text }; } finally { await f.close(); } }))).filter((x) => x !== null),
+    papers: (copy) => papersOf(copy.place),
     list: async (copy, folder) => { const at = join(copy.place, folder), there = await lstat(at).catch(() => null); if (!there?.isDirectory() || !(await realpath(at)).startsWith((await realpath(copy.place)) + sep)) return []; return (await readdir(at)).sort().slice(0, 1000); },
     begin: async (feature, title): Promise<FeatureCopy> => copiesPort.makeCopy(o.repo, join(o.copies, feature), { feature, title }),
-    commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents], subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made, files: r.files.slice(0, 200) }; },
+    commit: async (copy, c) => { const r = await copiesPort.commitStep(copy, { paths: [copy.documents, ...(c.besides ?? [])], without: (c.without ?? []).map((x) => `${copy.documents}/${x}`), subject: `${c.gate} approved: ${c.title}`, feature: c.feature, step: c.step }); return { commit: r.commit, made: r.made, files: r.files.slice(0, 200) }; },
     write: async (copy, files) => {
       for (const f of files) {
         const at = join(copy.place, f.path), up = dirname(at); if (!(await lstat(up).catch(() => null)) && (await realpath(dirname(up)).catch(() => "")).startsWith((await realpath(copy.place)) + sep)) await mkdir(up); // somebody took the folder away
-        const folder = await realpath(up); if (!folder.startsWith((await realpath(copy.place)) + sep)) throw new Error("a document of this feature leads out of its copy");
+        const folder = await realpath(up); if (!(folder + sep).startsWith((await realpath(copy.place)) + sep)) throw new Error("a document of this feature leads out of its copy");
         const to = join(folder, basename(at)), there = await lstat(to).catch(() => null); if (there?.isFile() && (await readFile(to, "utf8")) === f.text) continue;
         const part = `${to}.kiln-new`; await rm(part, { force: true }); await writeFile(part, f.text, { flag: "wx" }); await rename(part, to); // never half a document, and in place of a link, not through it
       }

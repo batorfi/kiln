@@ -8,6 +8,8 @@ import { mainIn, openConflicts, stillMarked, together } from "./publish.ts";
 export interface ToCommit {
   /** Files and folders, from the top of the project. Nothing else goes into the commit. */
   paths: string[];
+  /** Of these files and folders, what stays out of it. */
+  without?: string[];
   subject: string; body?: string;
   feature: string;
   /** Once on a branch: the gate and its round, or the task. */
@@ -88,7 +90,7 @@ export async function commitStep(copy: Pick<Copy, "place" | "base" | "branch">, 
   if (c.paths.length === 0 || c.paths.some((p) => p === "" || p.startsWith("/") || p.split("/").includes(".."))) throw new CopyError("a commit names the files that belong to it");
   for (const p of c.paths) { const f = await foreignGit(join(copy.place, p)); if (f) throw new CopyError("a folder of this step has Git data of its own, so KILN does not commit it"); }
   await gitIn(copy.place, ["reset", "--quiet"]); // what an attempt before a crash had put on the list. The files stay as they are
-  const spec = c.paths.map((p) => `:(literal)${p}`), changed = (await gitIn(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", ...spec])).split("\0").filter(Boolean);
+  const spec = [...c.paths.map((p) => `:(literal)${p}`), ...(c.without ?? []).map((p) => `:(exclude,literal)${p}`)], changed = (await gitIn(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", ...spec])).split("\0").filter(Boolean);
   const head = async (): Promise<string> => (await gitIn(copy.place, ["rev-parse", "HEAD"])).trim(); if (changed.length === 0 && !c.amend) return { commit: await head(), made: false, files: [] };
   await gitIn(copy.place, ["add", "--all", "--", ...spec]);
   const tail = [`KILN-Feature: ${clean(c.feature)}`, ...[c.step, ...(c.also ?? [])].map((x) => `KILN-Step: ${clean(x)}`)].join("\n");

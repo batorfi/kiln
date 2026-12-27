@@ -248,3 +248,21 @@ On the final code: the whole suite has no failure beyond the 13 that were known 
 - With real models it was gone the whole way once (T048), with one small feature, and with a played GitHub. No pull request of KILN's has been opened on the real one yet.
 - SC-008, whether somebody new sees after ten seconds whose turn it is, needs people.
 - A changed agent file is used by each factory with the same settings folder. The page names those factories, and there it waits until somebody says that it is used.
+
+## After the merge: the agent files, one by one
+
+### `techwriter`, version 3
+
+- **A gap in r63, found when its file was read again.** The specification (US7, first scenario) and the design g11 show the changed documents of the project at the Documentation gate. What was built let the writer change nothing but `documentation.md`, while its file told it to correct the documents that exist. Neither the notes nor the pull request of r63 said so.
+- It may now change the Markdown documents that the project has already. Closed to it are: `specs/`, `knowledge/` and any other knowledge base, folders whose name begins with a dot, `agents/`, `skills/` and `prompts/`, KILN's own folders, files such as `CLAUDE.md` and `AGENTS.md`, links, files over 400 KB and files that are no UTF-8. It cannot add a document: it says in its note what is missing.
+- The gate shows each changed document with its changes against the last commit, in later rounds against the last round. Comments and own words work on it. What looks like a question in it asks nobody.
+- Approving commits these documents together with the note. After a rejection to an earlier gate they are as they were. The record keeps what was shown.
+- `documentation.md` has at most 300 words. KILN sends a longer one back to the writer, as with any other fault. Once the person has sent the work back, there is no limit, since they may have asked for more.
+- Not tried with a real model yet.
+
+### `pr-writer`, version 3
+
+- `pr.md` has at most 250 words, under four headings. What the feature rests on and nobody could check comes first under *What to watch*. Requirements, tests and faults of the planning documents are not listed in it. The limit is checked as the one of `documentation.md`.
+- When a person rejects at a gate and the work goes back to an earlier one, their note and comments come along when it is that gate's turn again. Before, only the writers of the earlier gate got them. This holds for every gate with a writer.
+- What a later gate wrote stays out of the commit of an earlier one: an old `pr.md` is no longer committed with the documentation, and the page no longer names it there.
+- Not tried with a real model yet.

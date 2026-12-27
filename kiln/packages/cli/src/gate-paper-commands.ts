@@ -83,7 +83,7 @@ const changedText = (r: Row): string => (r.pieces ?? []).map((p) => (p.kind === 
 
 export function readText(v: DocumentView, o: { file?: string; part?: string; all?: boolean; changes?: boolean; objections?: ObjectionsView | null; judged?: string[] }): string {
   const f = fileOf(v, o.file), gate = v.gateId.split(":")[2]!, out: string[] = [];
-  if (o.part !== undefined) { const r = partOf(f, o.part); return r.question ? [questionText(f, r), ...beside(r)].join("\n") : [rowText(f, r, true), ...(r.pieces ? ["", `      Since the last round: ${changedText(r)}`] : [])].join("\n"); }
+  if (o.part !== undefined) { const r = partOf(f, o.part); return r.question ? [questionText(f, r), ...beside(r)].join("\n") : [rowText(f, r, true), ...(r.pieces ? ["", `      ${f.since === 0 ? "Changed" : "Since the last round"}: ${changedText(r)}`] : [])].join("\n"); }
   out.push(`${gateName(gate, flowOf(CURRENT_FLOW))}, round ${v.round}: ${ABOUT_DOCUMENT[gate]?.asks ?? flowOf(CURRENT_FLOW).gates.find((g) => g.key === gate)?.question ?? f.name}`, `${f.name}${v.files.length > 1 ? `   also here: ${v.files.filter((x) => x !== f).map((x) => `${x.name}${x.counts.open ? ` (${many(x.counts.open, "question")} open)` : ""}`).join(", ")}` : ""}`, "");
   if (v.besides.length > 0) out.push(`Approving also commits ${many(v.besides.length, "file")} that this gate does not show: ${v.besides.slice(0, 8).join(", ")}${v.besides.length > 8 ? " …" : ""}`);
   for (const c of v.ownWords.changed) out.push(`! The writer changed your own words at ${c.title} (${c.file}). You wrote: ${one(c.was)}`); if (v.replies && v.replies.silent > 0) out.push(`! ${v.replies.silent} of ${many(v.replies.all, "comment")} of the last round ${v.replies.silent === 1 ? "has" : "have"} no answer.`);
