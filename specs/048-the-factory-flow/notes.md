@@ -397,3 +397,13 @@ In the paid walk the keeper cost $0.70 of $2.40. Its story page was replaced at 
 - **No learning is made** from missing credit, a limit, a slow model, or a failure of the keeper itself.
 - Held against the record of the paid walk: its 14 decisions give a story of about 300 words.
 - Not tried with a real model yet. Open: a gate that is left after two tries is only seen in the record.
+
+## `researcher`, version 2
+
+In the trial of r34 with `gemma4:12b` KILN removed two false references or quotations, and one more finding had a real source that the model had misread. No check can find that, so the draft has to make it quick for a person to look.
+
+- The draft begins with "In short": a new field `answer`, at most three sentences. It cites nothing itself. When no finding has a source, it says so. A model that gives none gets the draft as it was.
+- At most eight findings, the most important first. The draft says how many were left out.
+- A quotation for each finding that the answer depends on. Read around a passage before relying on it. A search hit is no source.
+- Code for what the software does, approved documents for why, the maker's own page for the outside world. Sources that disagree are a finding of their own. A conclusion begins with "This suggests".
+- Not tried with a real model yet.

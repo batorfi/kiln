@@ -1,7 +1,7 @@
 // r34 T028 (FR-038, FR-039, SC-002): a reference to something that was not read, and a quotation that is not in the source, never reach the draft.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer, renderDraft } from "#bench/citations.ts";
+import { checkAnswer, MOST_FINDINGS, renderDraft } from "#bench/citations.ts";
 import type { SourceRow } from "#bench/store.ts";
 
 const src = (ref: string, text: string): SourceRow => ({ id: ref, sessionId: "s", type: "code", ref, commit: "c".repeat(40), url: null, readAt: 0, digest: "", text, restricted: false });
@@ -46,4 +46,11 @@ test("the draft marks what has no source, and lists confidence, gaps, refusals a
   const none = renderDraft({ question: "q", answer: null, unread: "free text [S1]", read: [], refused: [], incomplete: "you cancelled it" });
   assert.match(none, /\*\*Incomplete\*\*: you cancelled it\./);
   assert.match(none, /nothing in it could be checked/);
+});
+test("the draft begins with the answer, which cites nothing itself; without one it is as it was, and what comes after the eighth finding is counted", () => {
+  const draft = (a: object): string => renderDraft({ question: "q", answer: checkAnswer(JSON.stringify(a), READ, MOST_FINDINGS), read: READ, refused: [] }), found = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `finding ${i + 1}`, sources: ["S1"] }));
+  assert.match(draft({ answer: "It is 30 seconds [S1].\n## Not a heading ![x](http://a.example)", findings: found(1) }), /^# q\n\n## In short\n\nIt is 30 seconds\. ## Not a heading \\!\[x\]\(http:\/\/a\.example\)\n\n## Findings\n\n- finding 1 \[S1\]\n/);
+  assert.match(draft({ answer: "It never ends.", findings: [{ text: "a guess", sources: [] }] }), /It never ends\. \*no source\*/);
+  assert.match(draft({ answer: 'It says "leases never expire at all".', findings: found(1) }), /a quotation that no source contains was removed/);
+  const nine = draft({ findings: found(9) }); assert.doesNotMatch(nine, /In short|finding 9/); assert.match(nine, /- finding 8 \[S1\]\n\n1 more finding was left out: a draft has at most 8\.\n/); assert.doesNotMatch(draft({ findings: found(8) }), /left out/);
 });
