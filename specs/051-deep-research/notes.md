@@ -77,6 +77,8 @@ Read by hand, the page had faults of KILN's own, which are put right:
 - Both chapters were sent back for no good reason: "PUT, PATCH, DELETE" counted as unexplained, and a 7 was not found in "seven days".
 - A source was named by a leftover of its web page, and another by its maker twice.
 
+human@batorfi read the two pages of the Gemini research on 2026-12-28 and found them really good. That is one short research, not the five of T038.
+
 These four were tested without a model, not with another paid research. Neither research found an academic source, though both were asked to.
 
 ## Not tried yet
