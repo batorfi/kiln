@@ -10,7 +10,7 @@ export const ask: DeepStep = {
     if (left <= 0 || c.records.note(c.id, c.step, "asked")) return null;
     return {
       name: "ask",
-      brief: [briefText(c), await pagesText(c, pagesRead(c.brief).map((p) => p.id)), `Ask at most ${left} question${left === 1 ? "" : "s"} whose answer would change what is searched for or what the page says. Do not ask what the brief, the settled answers or the pages already say. If the brief is clear, the list is empty.`,
+      brief: [briefText(c), await pagesText(c, pagesRead(c.brief).map((p) => p.id), { open: true }), `Ask at most ${left} question${left === 1 ? "" : "s"} whose answer would change what is searched for or what the page says. Do not ask what the brief, the settled answers or the pages already say. If the brief is clear, the list is empty.`,
         'Answer: {"questions": [{"question": "one question", "why": "what depends on it, in one sentence", "suggestion": "the answer that you would give"}]}'].filter(Boolean).join("\n\n"),
       take(a, last) {
         if (!Array.isArray(a.questions)) return 'there is no list "questions"';

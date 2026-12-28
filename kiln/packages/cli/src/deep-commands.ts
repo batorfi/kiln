@@ -260,7 +260,7 @@ async function complete(x: At, id: string): Promise<number> {
     x.say([
       `The page "${c.name}" for the knowledge base of this workshop. Everybody in the workshop can read it.`, "", c.text, ...(c.meaning ? ["", "── Kept with the factory, for its people alone ──", c.meaning] : []), "",
       ...(c.names.length > 0 ? ["People without this factory would read:", ...c.names.map((n) => `  "${n.word}", in ${n.part}`)] : []), ...(open > 0 ? [`${many(open, "comment")} ${open === 1 ? "is" : "are"} open: nothing was done about ${open === 1 ? "it" : "them"} yet.`] : []), ...(c.restricted ? ["It is marked as restricted."] : []),
-      ...(c.may.workshop !== true ? [c.may.workshop] : []), ...(c.meaning && c.may.factory !== true ? [`The part about the factory is left out: ${c.may.factory}`] : []), ...(c.taken ? [`The workshop has a page "${c.name}" already: choose another name with --name`] : []),
+      ...(c.may.workshop !== true ? [c.may.workshop] : []), ...(c.meaning && c.may.factory !== true ? [`The part about the factory is left out: ${c.may.factory}`] : []), ...(c.taken ? [`There is a page "${c.name}" already: choose another name with --name`] : []),
       ...(ask ? [] : [`Complete it: kiln research complete ${id} --digest ${c.digest.slice(0, 12)}${name ? ` --name ${name}` : ""}${mine(x)}`]),
     ].join("\n"), c);
     if (!ask || c.taken || c.may.workshop !== true) return 1;

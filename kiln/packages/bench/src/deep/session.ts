@@ -63,9 +63,9 @@ export function briefText(c: Pick<StepContext, "brief" | "records" | "id">): str
   const b = c.brief, settled = c.records.questions(c.id).filter((q) => q.answer !== null);
   return material("the brief", [`About: ${b.scope}`, "Questions:", ...b.questions.map((q, i) => `${i + 1}. ${q}`), `For: ${b.audience}`, `Sources: ${b.sources.map((s) => KIND[s]).join("; ")}`, `Length: ${b.length}`, ...(settled.length > 0 ? ["Settled with the person who asked:", ...settled.map((q) => `- ${q.question} ${q.answer}`)] : [])].join("\n"));
 }
-/** The factory's pages that the person left in, for the few steps that may read them. */
-export async function pagesText(c: StepContext, ids: string[], most = 12_000): Promise<string> {
-  const pages = (await c.d.pages(ids)).filter((p) => !p.restricted || !c.elsewhere);
+/** The factory's pages that the person left in, for the few steps that may read them. `open`: what this step says can come into search words, so nothing restricted is read, by no model (FR-029). */
+export async function pagesText(c: StepContext, ids: string[], o: { most?: number; open?: true } = {}): Promise<string> {
+  const pages = (await c.d.pages(ids)).filter((p) => !p.restricted || !(c.elsewhere || o.open)), most = o.most ?? 12_000;
   if (pages.some((p) => p.restricted)) c.records.set(c.id, { restricted: true });
   return pages.map((p) => material(`${p.title}, version ${p.version}, a page of ${c.brief.factory ?? "the factory"}`, p.text.slice(0, most))).join("\n\n");
 }

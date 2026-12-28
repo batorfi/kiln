@@ -43,3 +43,9 @@ test("two versions are compared part by part", () => {
   const next = [...parts.filter((x) => x.id !== "chapter-1/2" && x.id !== "answers/1"), p("answers/1", "Five [F1]."), p("chapter-1/3", "New.")];
   assert.deepEqual(changes(parts, next).map((c) => [c.id, c.before?.text ?? null, c.after?.text ?? null]), [["answers/1", "Four [F1].", "Five [F1]."], ["chapter-1/2", "The clock is wrong [F2].", null], ["chapter-1/3", null, "New."]]);
 });
+
+test("code cannot end its own frame, and the title of a section that was not researched is text", () => {
+  const text = renderPage([p("summary", "s"), p("chapter-1/title", "T"), p("chapter-1/1", "a\n  ```\n![x](https://evil.example/)", { kind: "code" }), p("chapter-1/2", "[a]( https://evil.example/)")], { ...facts, method: { ...facts.method, open: ["![x](https://evil.example/)"] } });
+  assert.match(text, /^````text\na\n {2}```\n!\[x\]\(https:\/\/evil\.example\/\)\n````$/m);
+  assert.match(text, /limit was reached: \\!\[x\]\\\(https/); assert.match(text, /\[a\]\\\( https/);
+});

@@ -12,7 +12,7 @@ export const plan: DeepStep = {
     const earlier = c.records.plan(c.id), wish = c.records.note<string>(c.id, c.step, "wish");
     return {
       name: "plan",
-      brief: [briefText(c), await pagesText(c, pagesRead(c.brief).map((p) => p.id)),
+      brief: [briefText(c), await pagesText(c, pagesRead(c.brief).map((p) => p.id), { open: true }),
         ...(earlier && wish ? [material("the plan so far", readPlan(earlier).sections.map((s, i) => `${i + 1}. ${s.title}: ${s.looksInto}`).join("\n")), material("what the person wants to be different", wish)] : []),
         `Propose at most ${most} sections. Together they answer every question of the brief, and each can be researched by itself.${c.brief.factory ? " KILN adds what the research means for the factory itself: no section is about that, and none names the factory." : ""}`,
         `Answer: {"title": "a title for the page, at most eight words", "sections": [{"title": "…", "looksInto": "what exactly, in one or two sentences", "questions": [1], "sources": [${c.brief.sources.map((s) => `"${s}"`).join(", ")}]}]}`].filter(Boolean).join("\n\n"),

@@ -1,7 +1,7 @@
 // r67 T025, T026: from a brief to a page of the workshop, through a real factory with a played model.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DeepChanged } from "../src/deep-service.ts";
 import { GIVEN, withDeep, type D } from "./support/deep.ts";
@@ -91,3 +91,16 @@ test("after completing, KILN links the page to another one of the workshop by me
   const page = join(x.shop, "pages/research/second-one.md"); await until(async () => /^## Related$/m.test(readFileSync(page, "utf8")));
   assert.match(readFileSync(page, "utf8"), /Rests on \[\[how-apps-work-without-a-connection/); assert.doesNotMatch(files(x.shop), /for-this-factory/);
 }, { linker: (told) => (told.startsWith("Step 1") ? '{"pages": ["research/how-apps-work-without-a-connection"]}' : JSON.stringify({ related: [{ page: "research/how-apps-work-without-a-connection", kind: "rests on", reason: "It goes into more depth.", here: "The designs differ in what they keep", there: "The designs differ in what they keep" }] })) }));
+
+test("what may give the factory away is said: a question and a section that was not researched; and a page of the factory is never written over", { timeout: 60_000 }, () => withDeep(async (x) => {
+  const id = await x.reviewed({ ...GIVEN, questions: ["Which ways does alpha have?", "What goes wrong?"] }), { s } = x;
+  assert.deepEqual((await s.completing(id)).names, [{ word: "alpha", part: "a question" }]);
+  const own = join(x.vault, "pages/research/mine-for-this-factory.md"); mkdirSync(join(own, ".."), { recursive: true }); writeFileSync(own, "# Mine\n");
+  const c = await s.completing(id, "mine"); assert.equal(c.taken, true); await assert.rejects(s.complete(id, c.digest, "mine"), /choose another name/); assert.equal(readFileSync(own, "utf8"), "# Mine\n");
+}));
+
+test("a plan does not take what looks like a key", { timeout: 60_000 }, () => withDeep(async (x) => {
+  const { s } = x, { id } = await s.start(GIVEN); await s.brief(id, {}, true); await x.ends(id); await assert.rejects(s.answer(id, 1, { say: `AKIA${"Q".repeat(16)}` }), /password or a key/);
+  await s.answer(id, 1, "enough"); assert.equal(await x.ends(id), "plan"); const plan = s.planOf(id)!;
+  assert.throws(() => s.changePlan(id, [{ title: "T", looksInto: `AKIA${"Q".repeat(16)}`, questions: [1], sources: [] }]), /password or a key/); assert.equal(s.planOf(id)!.digest, plan.digest);
+}));

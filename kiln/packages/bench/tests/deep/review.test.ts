@@ -95,3 +95,9 @@ test("a revision can be stopped: the page is as it was, and the comment is still
   review.comment(deep, id, { part: "summary", text: "x" }); review.revise(deep, id);
   assert.equal(review.stop(deep, id).state, "review"); assert.equal(deep.comments(id, "open").length, 1);
 }));
+
+test("FR-029: a research that read something restricted is revised without another search", () => reviewed({ sections: 1, answers: { revise: (b, n, i) => ({ ...(ANSWERS.revise!(b, n, i) as object), searches: ["news of section 4"] }) } }, async ({ bed, r, f, id, deep }) => {
+  const words = (): number => deep.sessions(id).flatMap((s) => bed.bench.searched(s)).length, before = words(); assert.ok(new Set(deep.sessions(id).flatMap((s) => bed.bench.sources(s)).map((s) => s.ref)).size < 8, "the plan has sources left"); deep.set(id, { restricted: true });
+  review.comment(deep, id, { part: "chapter-1/1", text: "Newer?" }); review.revise(deep, id); await r.run(f, id);
+  assert.deepEqual([deep.must(id).state, words(), deep.comments(id)[0]!.state], ["review", before, "answered"]);
+}));

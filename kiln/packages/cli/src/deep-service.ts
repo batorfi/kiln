@@ -19,6 +19,7 @@ import { sourceInfo } from "#bench/search.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import { readConfig } from "#record/config/read.ts";
+import { findSecretLike } from "#record/config/secrets.ts";
 import { researchPolicy, SEARCHES_PER_MONTH, webPolicyFor } from "#record/config/research-policy.ts";
 import { deepModel } from "./bench-port.ts";
 import { factoryPages, proposed } from "./deep-pages.ts";
@@ -117,6 +118,7 @@ export class DeepService {
     if (r.state !== "plan" || !p) throw new DeepError("there is no plan that could be changed now");
     const brief = this.deep.brief(id), was = readPlan(p), next = sectionsOf(sections, brief, "person");
     if (!next) throw new DeepError("a plan has at least one section, and each has a title");
+    if ([title ?? "", ...next.flatMap((s) => [s.title, s.looksInto])].some((t) => findSecretLike(t))) throw new DeepError("it holds what looks like a password or a key: take it out before anything is sent");
     const said = (s: DeepPlan["sections"][number]): string => JSON.stringify([s.title, s.looksInto, s.questions, s.sources]), had = new Map(was.sections.map((s) => [said(s), s.by]));
     addPlan(this.planDeps(), id, title ?? was.title, next.map((s) => ({ ...s, by: had.get(said(s)) ?? "person" })));
     return this.deep.must(id);
@@ -129,7 +131,7 @@ export class DeepService {
     if (!row.approvedAt) {
       const was = readPlan(row), again = `${JSON.stringify({ ...was, likely: null })}`; let fresh = row;
       const d = this.planDeps(), { web, without } = webOf(d, this.deep.brief(id));
-      if (JSON.stringify([was.web, was.without, was.model, was.locality]) !== JSON.stringify([web, without, d.model.model, d.model.locality])) fresh = addPlan(d, id, was.title, was.sections, row.asked ?? undefined); // a key, a rule or the model is another one than when it was made
+      if (JSON.stringify([was.web, was.without, was.model, was.locality, was.at]) !== JSON.stringify([web, without, d.model.model, d.model.locality, d.model.locality === "local" ? "this machine" : (d.model.at ?? d.model.model)])) fresh = addPlan(d, id, was.title, was.sections, row.asked ?? undefined); // a key, a rule or the model is another one than when it was made
       if (fresh !== row && `${JSON.stringify({ ...readPlan(fresh), likely: null })}` !== again) throw new DeepChanged("the plan is another one now, because a setting changed. Nothing was started: read it again", { plan: this.#plan(id) });
     }
     const said = this.deep.approve(id, digest);
@@ -182,14 +184,15 @@ export class DeepService {
     const text = `---\nresearch: ${JSON.stringify(id)}\nreaders: ${JSON.stringify(brief.audience.replace(/\s+/g, " "))}\n---\n${page}`;
     const meaning = points && `---\nresearch-for: ${JSON.stringify(`research/${name}`)}\n---\n${points}`;
     const may = (scope: "workshop" | "factory"): true | string => { const x = mayWriteKnowledge(about.configDir, scope, actorFor(desk.owner)); return x.may ? true : sayRight(x); };
-    const there = await readVaultFile(about.vaults.workshop, `pages/research/${name}.md`), names = await this.#names(v, `${f.title}\n${brief.audience}`), rights = { workshop: may("workshop"), factory: may("factory") };
+    const rights = { workshop: may("workshop"), factory: may("factory") }, names = await this.#names(v, `${f.title}\n${brief.audience}`, brief.questions, f.method.open);
+    const there = (await readVaultFile(about.vaults.workshop, `pages/research/${name}.md`)) ?? (meaning && rights.factory === true ? await readVaultFile(about.vaults.factory, `pages/research/${name}-for-this-factory.md`) : undefined);
     return { digest: sha256(JSON.stringify([v.digest, name, r.restricted, text, meaning, rights])), name, text, meaning, names, taken: there !== undefined && now?.name !== name, restricted: r.restricted, may: rights };
   }
   /** R7, FR-016d: names that only people of this factory know. */
-  async #names(v: Version, head: string): Promise<Completing["names"]> {
+  async #names(v: Version, head: string, questions: string[], open: string[]): Promise<Completing["names"]> {
     const { about } = this.h, titles = (await factoryPages(about.vaults.factory, this.#read)).map((p) => p.title).filter((t) => /\s/.test(t.trim()));
     const words = [...new Set([about.factoryId, basename(about.repoPath), ...titles])].filter((w) => w.length > 2 && !COMMON.has(w.toLowerCase()));
-    const texts = [{ part: "the title or the readers", text: head }, ...v.parts.filter((p) => kindOfPart(p.id) !== "meaning").map((p) => ({ part: PART_WORDS[kindOfPart(p.id)] ?? p.id, text: `${p.text}\n${p.why ?? ""}` }))];
+    const texts = [{ part: "the title or the readers", text: head }, { part: "a question", text: questions.join("\n") }, { part: "how it was researched", text: open.join("\n") }, ...v.parts.filter((p) => kindOfPart(p.id) !== "meaning").map((p) => ({ part: PART_WORDS[kindOfPart(p.id)] ?? p.id, text: `${p.text}\n${p.why ?? ""}` }))];
     return words.flatMap((word) => { const at = new RegExp(`(?<![\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "iu"), hit = texts.find((t) => at.test(t.text)); return hit ? [{ word, part: hit.part }] : []; });
   }
   /** One name for each addition, so that asking again after a kill finds what is there. */
@@ -203,7 +206,7 @@ export class DeepService {
     const c = await this.completing(id, wanted), v = deep.version(id)!;
     if (digest.length < 8 || !c.digest.startsWith(digest)) throw new DeepChanged("the page would be another one now: read it again", { completing: c });
     if (c.may.workshop !== true) throw new DeepError(c.may.workshop);
-    if (c.taken) throw new DeepError(`the workshop has a page "${c.name}" already: choose another name`);
+    if (c.taken) throw new DeepError(`there is a page "${c.name}" already: choose another name`);
     let now = deep.note<Now>(id, "complete", "now"), times = deep.note<number>(id, "complete", "times") ?? 0;
     if (now && now.digest !== c.digest) { await this.#undo(r, times); deep.put(id, "complete", "times", ++times); now = undefined; } // a kill came between, and the page was changed since
     if (!now) deep.put(id, "complete", "now", { name: c.name, digest: c.digest } satisfies Now);

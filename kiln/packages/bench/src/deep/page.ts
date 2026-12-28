@@ -51,7 +51,7 @@ export function numbering(parts: readonly Part[], findings: readonly Finding[]):
 export const cited = (text: string, of: ReadonlyMap<number, number>): string => text.replace(/(\s*)((?:\[F\d+\])+)/g, (_m, gap: string, refs: string) => { const ns = [...new Set((refs.match(/\d+/g) ?? []).flatMap((n) => of.get(Number(n)) ?? []))]; return ns.length > 0 ? gap + ns.map((n) => `[${n}]`).join("") : ""; });
 const anchor = (id: string): string => id.replaceAll("/", "-");
 /** Text that somebody or a model wrote, for a file that others open: no heading, link to a page or image can come out of it. */
-const safe = (s: string): string => inert(s).replace(/\[\[/g, "\\[\\[").replace(/\]\((?=\S)/g, "]\\(").replace(/^(\s*)([#>]|---)/gm, "$1\\$2").replace(/==/g, "\\=\\=").replace(/ \^(?=[\w-]+$)/gm, " \\^");
+const safe = (s: string): string => inert(s).replace(/\[\[/g, "\\[\\[").replace(/\]\(/g, "]\\(").replace(/^(\s*)([#>]|---)/gm, "$1\\$2").replace(/==/g, "\\=\\=").replace(/ \^(?=[\w-]+$)/gm, " \\^");
 export interface Run { text: string; /** The insight or point that rests on it. */ for?: string; /** Others that rest on words among them. */ also?: string[] }
 /** A paragraph with its marked words apart. Two marks that overlap are one. */
 export function runsOf(p: Part, of: ReadonlyMap<number, number>, meaning: boolean, as: (s: string) => string = (s) => s): Run[] {
@@ -62,7 +62,7 @@ export function runsOf(p: Part, of: ReadonlyMap<number, number>, meaning: boolea
 }
 const highlighted = (p: Part, of: ReadonlyMap<number, number>, meaning: boolean): string => runsOf(p, of, meaning, safe).map((r) => (r.for ? `==${r.text}==` : r.text)).join("");
 const body = (p: Part, of: ReadonlyMap<number, number>): string => {
-  if (p.kind === "code") return `\`\`\`text\n${p.text.replace(/^```.*$/gm, "").trim()}\n\`\`\``;
+  if (p.kind === "code") { const text = p.text.replace(/^```.*$/gm, "").trim(), fence = "`".repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((m) => m.length + 1))); return `${fence}text\n${text}\n${fence}`; } // longer than any in it, so that it cannot end early
   if (p.kind === "list" || p.kind === "table") return cited(safe(p.text), of);
   return `${highlighted(p, of, false)}${(p.passages ?? []).some((m) => !m.for.startsWith("meaning")) ? ` ^${anchor(p.id)}` : ""}`;
 };
@@ -92,7 +92,7 @@ export function renderPage(parts: readonly Part[], f: PageFacts): string {
   for (const p of kind("chapter")) { const [, n, k] = place(p.id); if (k === 0) { chapter = n; out.push(`## ${safe(p.text)}`); } else { if (n !== chapter) { chapter = n; out.push(`## Part ${n}`); } out.push(text(p)); } }
   add("Where sources disagree", kind("disagree").map(text));
   add("What was not found", kind("not-found").length === 0 ? [] : [kind("not-found").map((p) => `- ${text(p)}`).join("\n")]);
-  add("How it was researched", [methodText(f, of.sources)]);
+  add("How it was researched", [safe(methodText(f, of.sources))]);
   add("Sources", [of.sources.map((s, i) => { const m = f.metas.get(s)!; return `${i + 1}. ${m.address ? `[${safe(m.title).replace(/[[\]]/g, "\\$&")}](<${m.address.replace(/[<>\s]/g, encodeURIComponent)}>)` : safe(m.title)}. ${[m.by, m.date].filter(Boolean).map(safe).join(", ")}${m.by || m.date ? "; " : ""}${m.kind}${m.abstractOnly ? ", abstract only" : ""}, read ${day(m.readAt)}`; }).join("\n") || "None."]);
   return `${out.join("\n\n")}\n`;
 }

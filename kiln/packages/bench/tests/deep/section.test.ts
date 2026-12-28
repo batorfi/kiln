@@ -101,3 +101,11 @@ test("answers that are no JSON cost one source each, not the research", () => go
   assert.equal(r.state(id).state, "writing", r.state(id).says ?? "");
   assert.deepEqual(bed.bench.deep.note(id, "section/1", "source/1"), { findings: 0 });
 }));
+
+test("FR-029: words that follow from a restricted note are not searched for, also with a model on this machine", () => go({ locality: () => "local", answers: { source: (b, n, i) => (b.includes("RESTRICTED-WORDS") ? { findings: [{ text: "The store keeps RESTRICTED-WORDS.", quote: "The store keeps RESTRICTED-WORDS for every device", questions: [1] }] } : ANSWERS.source!(b, n, i)), enough: () => ({ missing: "", searches: ["more about RESTRICTED-WORDS"], disagree: [] }) } }, async ({ bed, r, f, web }) => {
+  const shut = r.d.notebook.add({ text: `The store keeps RESTRICTED-WORDS for every device. ${"It is so. ".repeat(30)}`, source: "typed", restricted: true, sourceVault: "factory" } as Parameters<typeof r.d.notebook.add>[0]).id;
+  const id = approved(bed, r, { sections: 1, brief: briefOf({ ...BRIEF, notes: [shut] }), usd: 5 }); await r.run(f, id, writing);
+  assert.equal(r.state(id).restricted, true); assert.ok(bed.bench.deep.findings(id).some((x) => !x.dropped && x.text.includes("RESTRICTED-WORDS")));
+  assert.match(r.asked.find((a) => a.step === "enough")!.brief, /No more searches are possible/);
+  assert.ok(web.asked.some((a) => a.host === "eu.parallel.ai")); assert.ok(!JSON.stringify(bed.bench.deep.sessions(id).flatMap((s) => bed.bench.searched(s))).includes("RESTRICTED-WORDS"));
+}));

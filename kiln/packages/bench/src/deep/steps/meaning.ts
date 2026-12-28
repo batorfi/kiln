@@ -13,7 +13,7 @@ export const meaning: DeepStep = {
     const ids = pagesRead(c.brief).map((p) => p.id), pages = (await c.d.pages(ids)).filter((p) => !p.restricted || !c.elsewhere), chapters = chaptersNow(c.records, c.id), prose = chapters.filter(isProse);
     const save = (parts: Part[], marks: Mark[]): void => { c.records.keep(c.id, c.step, "marks", marks); c.records.keep(c.id, c.step, "read", pages.map((p) => ({ id: p.id, title: p.title, version: p.version }))); c.records.keep(c.id, c.step, "parts", parts); };
     if (pages.length === 0 || prose.length === 0) { save([], []); return null; }
-    const grounds = groundsOf(c), text = await pagesText(c, ids, 40_000);
+    const grounds = groundsOf(c), text = await pagesText(c, ids, { most: 40_000 });
     return {
       name: "meaning", longest: 8_000,
       brief: `${material("the chapters of the research", chapterText(chapters))}\n\n${text}\n\nSay what the research means for ${c.brief.factory}: at most ${MOST_POINTS} points, the most important first. A point joins one passage of the research with one place of a page above. First name what speaks against something that is decided there. Do not repeat the research, and do not name a point that would be true for every product. If nothing bears on it, the list is empty.\nPages: ${pages.map((p) => `"${p.id}" is ${p.title}`).join("; ")}.\nAnswer: {"points": [{"title": "at most ten words", "text": "what follows, in two or three sentences, with the findings as [F4]", "part": "chapter-2/1", "passage": "words of that paragraph, copied exactly", "page": "${pages[0]!.id}", "words": "words of that page, copied exactly", "against": false}]}`,

@@ -72,3 +72,9 @@ test("a model that is not there stops the research, which goes on from the same 
   deep.move(id, r.state(id).was!); await r.run(f, id);
   assert.equal(r.state(id).state, "plan");
 }));
+
+test("FR-029: a page that became restricted is in no plan, also with a model on this machine: search words follow from a plan", () => with_({ locality: () => "local", pages: [{ id: "secret", title: "Secret", version: 1, text: "PAGE-SECRET", restricted: true }] }, async (bed, r, f) => {
+  const id = r.begin(briefOf({ ...BRIEF, concept: { id: "secret", title: "Secret", version: 1, read: true } })); bed.bench.deep.move(id, "asking"); await r.run(f, id);
+  bed.bench.deep.skipRest(id); await r.run(f, id); assert.equal(r.state(id).state, "plan");
+  assert.deepEqual(new Set(r.asked.map((a) => a.step)), new Set(["ask", "plan"])); assert.ok(!JSON.stringify(r.asked).includes("PAGE-SECRET")); assert.equal(r.state(id).restricted, false);
+}));

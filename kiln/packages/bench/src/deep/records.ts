@@ -1,4 +1,5 @@
 // r67 (data-model.md): a deep research in the private store: its brief, plan, steps, findings, the versions of its page, and what it may still spend. The factory hears a number and counts, never a word of it.
+import { findSecretLike } from "#record/config/secrets.ts";
 import type { SourceRow, Session } from "../store.ts";
 import { sha256 } from "../store.ts";
 import type { Db } from "../spike/records.ts";
@@ -125,6 +126,8 @@ export class DeepRecords {
     if (!q) throw new DeepError(`there is no question ${n}`);
     const answer = decided === "suggested" ? q.suggestion : decided === "person" ? (text ?? "").trim() : null;
     if (answer === "") throw new DeepError("say something, take the suggestion or leave the question out");
+    if (answer !== null && answer.length > 2_000) throw new DeepError("an answer has at most 2,000 characters");
+    if (answer !== null && findSecretLike(answer)) throw new DeepError("it holds what looks like a password or a key: take it out before anything is sent");
     return this.#db.run("UPDATE deep_question SET answer = ?, decided = ? WHERE researchId = ? AND n = ? AND decided IS NULL", answer, decided, id, n) === 1 ? this.questions(id).find((x) => x.n === n)! : null;
   }
   skipRest(id: string): void { this.#db.run("UPDATE deep_question SET decided = 'skipped' WHERE researchId = ? AND decided IS NULL", id); }

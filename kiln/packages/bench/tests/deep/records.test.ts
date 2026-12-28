@@ -119,3 +119,9 @@ test("the purse: finding out leaves a share for writing, and nothing goes over t
   assert.throws(() => s.deep.raise(id, 0.4), /name a higher one/);
   s.deep.raise(id, 1); assert.ok(await write.reserve(0.3));
 }));
+
+test("an answer that holds a key, or is too long, is not kept", () => withStore((s) => {
+  const { id } = s.deep.add({ factoryId: "alpha", brief: briefOf({ scope: "x" }), limitUsd: 1 }); s.deep.ask(id, [{ question: "q", why: "w", suggestion: "s" }]);
+  assert.throws(() => s.deep.answer(id, 1, "person", `use AKIA${"Q".repeat(16)}`), /password or a key/); assert.throws(() => s.deep.answer(id, 1, "person", "x".repeat(2_001)), /2,000/);
+  assert.equal(s.deep.questions(id)[0]!.decided, null);
+}));

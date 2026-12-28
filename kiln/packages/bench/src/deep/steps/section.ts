@@ -168,7 +168,7 @@ export const section: DeepStep = {
         return sourceStage(c, n, { heading: heading(c, s), about, section: c.n });
       }
       if (round === 1 && !note("enough")) {
-        const found = c.records.findings(c.id).filter((f) => f.section === c.n && !f.dropped), left = Math.min(MORE_WORDS, plan.limits.searches - used(c).searches), more = plan.web.search && left > 0 && plan.limits.sources > used(c).sources;
+        const found = c.records.findings(c.id).filter((f) => f.section === c.n && !f.dropped), left = Math.min(MORE_WORDS, plan.limits.searches - used(c).searches), shut = found.some((f) => sourceOf(c, f.source).restricted), more = plan.web.search && !shut && left > 0 && plan.limits.sources > used(c).sources; // FR-029: words that follow from something restricted are not searched for
         if (found.length === 0 && !more) { keep("enough", { missing: "", searches: [], disagree: [] }); return null; }
         return {
           name: "enough", longest: 4_000,
