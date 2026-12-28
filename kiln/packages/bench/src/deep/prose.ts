@@ -8,8 +8,10 @@ export interface Paragraph { text: string; kind: "prose" | "list" | "table" | "c
 const REF = /\[\s*F\d+(?:\s*[,;]\s*F?\d+)*\s*\]/g;
 export const refsOf = (text: string): number[] => [...new Set((text.match(REF) ?? []).flatMap((m) => (m.match(/\d+/g) ?? []).map(Number)))];
 export const withoutRefs = (text: string): string => text.replace(new RegExp(`\\s*${REF.source}`, "g"), "");
+/** KILN's own name of a paragraph, `[chapter-2/1]`: a request shows it, and a reader has no use for it. */
+const PART = /\s*\[\s*chapter-\d+\/\d+(?:\s*[,;]\s*chapter-\d+\/\d+)*\s*\]/g;
 /** One form for a reference: `[F4][F9]`. */
-export const oneForm = (text: string): string => text.replace(REF, (m) => (m.match(/\d+/g) ?? []).map((n) => `[F${Number(n)}]`).join(""));
+export const oneForm = (text: string): string => text.replace(PART, "").replace(REF, (m) => (m.match(/\d+/g) ?? []).map((n) => `[F${Number(n)}]`).join(""));
 export const plain = (s: string): string => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 export const isConclusion = (text: string): boolean => /^(?:this suggests|this means|it follows|taken together|we conclude|the likely)/i.test(text.trim());
 export const sentences = (text: string): string[] => text.split(/(?<=[.!?](?:["”)]|\[F\d+\])*)\s+(?=[\p{Lu}"“\[])/u).map((s) => s.trim()).filter(Boolean);

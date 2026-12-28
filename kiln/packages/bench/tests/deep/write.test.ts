@@ -1,6 +1,7 @@
 // r67 T020, T021: from findings to a page that a person can review.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { oneForm } from "#bench/deep/prose.ts";
 import { inOrder } from "#bench/deep/page.ts";
 import type { Part } from "#bench/deep/records.ts";
 import { ANSWERS, approved, findingsIn, go } from "../support/deep.ts";
@@ -68,3 +69,8 @@ test("nothing was found: the page says so, and invents nothing", () => go({ answ
   assert.equal(r.state(id).state, "review"); assert.match(parts.get("summary")!.text, /Nothing was found/);
   assert.ok(!r.asked.some((a) => ["write", "around", "read-again"].includes(a.step)));
 }));
+
+test("KILN's own name of a paragraph is no part of a text", () => {
+  assert.equal(oneForm("Keep both. [chapter-2/1] They go together [chapter-1/2, chapter-3/4][F4, 9]."), "Keep both. They go together[F4][F9].");
+  assert.equal(oneForm("A list [1/2] and `[chapter]` stay."), "A list [1/2] and `[chapter]` stay.");
+});
