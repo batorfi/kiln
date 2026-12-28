@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: draft, for review by human@batorfi, with the designs in [`design/`](./design/README.md)
+**Status**: approved by human@batorfi on 2026-12-28, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r67, "Deep research", asked for by human@batorfi on 2026-12-28: engineers spend much time on deep technical research behind concepts. KILN does it with them in three stages, a brief, a plan and the research, and keeps the result in the workshop's knowledge base, linked to other research and to what was made with Concepts. It depends on r34, r56, r59, r60 and r64, which are done. The release r32 waits for it.
 
