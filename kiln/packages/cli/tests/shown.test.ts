@@ -82,3 +82,8 @@ test("the second net finds a sentence however it is laid out, leaves what is ope
   const j = new Curtain([]); j.close("The margin on every order is nine percent, and nobody outside may know."); assert.deepEqual(JSON.parse(j.over(JSON.stringify({ a: 1, b: ["The margin on every order is nine percent, and nobody outside may know."], c: "open" }))), { a: 1, b: ["(left out)"], c: "open" });
   const long = new Curtain([]); long.over("a line\n".repeat(400_000)); assert.equal(long.cut, true);
 });
+
+test("the guard of the plugin asks which files stay closed: a marked page, one drawn from it, one that a rule names, and a marked note", () => room(async (r) => {
+  const at = (p: string): string => join(r.wiki, p), ask = (...f: string[]): Promise<Ran> => r.claude("agent", "may-open", ...f), [margin, drawn, customers, late, none] = await Promise.all([ask(at("pages/margin.md")), ask(at("pages/from-margin.md")), ask(at("pages/customers/list.md")), ask(at("pages/late-fees.md")), ask(join(r.w.dir, "nothing.md"))]);
+  assert.deepEqual([margin!.code, drawn!.code, customers!.code, late!.code, none!.code], [3, 3, 3, 0, 0], all(margin!) + all(drawn!) + all(customers!) + all(late!));
+}));

@@ -1,0 +1,43 @@
+#!/bin/sh
+# KILN for Claude Code (r68, FR-021): finds the KILN of this person and passes everything on. It adds only its own mark, so that KILN knows who asks.
+# The order: the folder that the person named in KILN_FOLDER; this plugin's own source folder; the folder one is in, and those above it; a kiln that is installed.
+# `kiln --where` says which one it is, and runs nothing.
+fits=1
+main=packages/cli/src/main.ts
+own=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+
+say() { printf '%s\n' "$*" >&2; }
+# A folder of somebody else is not taken: what stands there would run.
+kiln_in() { for d in "$1" "$1/kiln"; do if [ -f "$d/$main" ] && [ -O "$d/$main" ]; then found=$d; return 0; fi; done; return 1; }
+
+found= program=
+if [ -n "${KILN_FOLDER:-}" ]; then
+  kiln_in "$KILN_FOLDER" || { say "There is no KILN of yours in $KILN_FOLDER, which KILN_FOLDER names."; exit 127; }
+elif ! kiln_in "$own/../.."; then
+  at=$(pwd -P)
+  while :; do kiln_in "$at" && break; [ "$at" = / ] && break; at=$(dirname -- "$at"); done
+fi
+if [ -z "$found" ]; then
+  old=$IFS; IFS=:
+  for d in $PATH; do case $d in /*) ;; *) continue ;; esac; [ "$(CDPATH= cd -- "$d" 2>/dev/null && pwd -P)" = "$own" ] && continue; [ -f "$d/kiln" ] && [ -x "$d/kiln" ] && { program=$d/kiln; break; }; done
+  IFS=$old
+fi
+if [ -z "$found$program" ]; then
+  say "KILN was not found. Name its folder in KILN_FOLDER, for example: export KILN_FOLDER=\"\$HOME/kiln\""; exit 127
+fi
+if [ "${1:-}" = --where ]; then printf '%s\n' "${found:-$program}"; exit 0; fi
+
+# A KILN that does not know Claude Code would take what Claude runs for the person's own word. So it is asked for its number first.
+KILN_ASKED_BY="Claude Code"; export KILN_ASKED_BY
+if [ -n "$program" ]; then
+  "$program" agent fits "$fits" >/dev/null 2>&1 || { say "The program $program does not fit this plugin, or is not KILN. Bring both up to date."; exit 127; }
+  exec "$program" "$@"
+fi
+theirs=$(sed -n 's/^export const PLUGIN_FITS = \([0-9][0-9]*\);.*/\1/p' "$found/packages/cli/src/acting.ts" 2>/dev/null)
+if [ "$theirs" != "$fits" ]; then
+  if [ -n "$theirs" ] && [ "$theirs" -gt "$fits" ]; then say "This plugin is older than the KILN in $found. Bring it up to date: /plugin marketplace update kiln"; else say "The KILN in $found is older than this plugin, and would not hold back what is for the person. Bring KILN up to date."; fi
+  exit 127
+fi
+command -v node >/dev/null 2>&1 || { say "KILN needs Node.js, and there is no program called node here."; exit 127; }
+[ -d "$found/node_modules" ] || { say "KILN in $found is not installed yet. Run this once: cd \"$found\" && npm ci"; exit 127; }
+exec node "$found/$main" "$@"

@@ -8,6 +8,7 @@ kiln confirm --list [--all]        the same, for Claude Code too. --all: those t
 kiln confirm <number>              shows it, asks, and carries it out. Not for Claude Code
 kiln confirm <number> --drop       throws it away
 kiln agent fits <number>           whether the plugin and KILN fit each other
+kiln agent may-open <file>…        for the guard: 0 yes, 3 KILN holds one of them back
 ```
 
 ## What a command answers to Claude Code

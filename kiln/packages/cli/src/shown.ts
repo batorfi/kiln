@@ -1,8 +1,8 @@
 // r68 T015, T017 (FR-017, FR-018, research R5, R6): what Claude Code may see. Its model does not run on this machine, so a factory's rules for models elsewhere count, and a person allows it for each factory, as for other agents since r44.
 // Two nets. The first stands where KILN lists pages, factories and spaces (`viewer.ts`, `hidePages`). This is the second: the whole output waits until the command ends, and what stands in something restricted is taken out, however it got there. Neither is enough alone: a title is no sentence, and a sentence can come from a place that nobody thought of.
-import { existsSync, readFileSync, writeSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { withReader } from "#durable/record/tools.ts";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import type { GateDocumentDocData } from "#durable/walk/document-check.ts";
@@ -16,7 +16,7 @@ import type { FeedItem } from "#server/feed-store.ts";
 import { textOf } from "./feed-document.ts";
 import { termsFor, type Terms } from "./agent-rules.ts";
 import { atClients, recordClient, stillThere } from "./agent-service.ts";
-import { thingWords, whereIs, type Thing } from "./agent-things.ts";
+import { thingsOf, thingWords, whereIs, type Thing } from "./agent-things.ts";
 import { excluder } from "./bench-port.ts";
 import type { Meant } from "./command-list.ts";
 import { NotShown, showTo, type Viewer } from "./viewer.ts";
@@ -24,10 +24,15 @@ import { NotShown, showTo, type Viewer } from "./viewer.ts";
 /** It is not allowed, with the sentence for Claude. */
 export class NotAllowed extends Error {}
 /** These tell of KILN, of this machine or of the permissions themselves. They need none. */
-const FREE = new Set(["confirm", "doctor", "check", "check config", "check model", "flow list", "mcp", "agent list", "agent show", "agent fits", "agent allow", "agent change", "agent end", "agent leave", "editor text", "init", "workshop list", "workshop start", "owner"]);
+const FREE = new Set(["confirm", "doctor", "check", "check config", "check model", "flow list", "mcp", "agent list", "agent show", "agent fits", "agent may-open", "agent allow", "agent change", "agent end", "agent leave", "editor text", "init", "workshop list", "workshop start", "owner"]);
 export const isFree = (m: Meant): boolean => FREE.has(m.name ?? "");
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, "-"), WHERE = "The person can allow it in KILN under Models & policy, Other agents";
 
+/** Which rules hold for a thing, for an agent whose model runs elsewhere. */
+async function termsOf(x: Thing, d: { hostDir: string; configDir: string }): Promise<{ terms: Terms; bases: { path: string }[] }> {
+  const at = await whereIs(x, d.hostDir, d.configDir), left = [x.space?.exclude ?? [], at.repo ? await excluder(at.repo).catch(() => null) : null] as const;
+  return { bases: at.bases, terms: termsFor({ where: "elsewhere", name: x.name, kind: x.kind, configDir: at.configDir, own: at.own, excluded: (p) => left[0].some((e) => p === e || p.startsWith(`${e.replace(/\/$/, "")}/`)) || left[1]?.(p) === true }) };
+}
 export interface Allowed { may: Thing[]; client: AllowedClient; terms: Map<string, Terms> }
 /** What it may ask about. `t`: what this command is about; null: the workshop as a whole, for which one permission is enough. */
 export async function allowedFor(client: string, m: Meant, t: Thing | null, all: Thing[], d: { hostDir: string; configDir: string }): Promise<Allowed> {
@@ -37,10 +42,7 @@ export async function allowedFor(client: string, m: Meant, t: Thing | null, all:
     throw new NotAllowed(`${client} may not ask about ${t ? thingWords(t) : "this workshop"}. ${WHERE}`);
   }
   const terms = new Map<string, Terms>();
-  for (const x of may) {
-    const at = await whereIs(x, d.hostDir, d.configDir), left = [x.space?.exclude ?? [], at.repo ? await excluder(at.repo).catch(() => null) : null] as const;
-    terms.set(x.key, termsFor({ where: "elsewhere", name: x.name, kind: x.kind, configDir: at.configDir, own: at.own, excluded: (p) => left[0].some((e) => p === e || p.startsWith(`${e.replace(/\/$/, "")}/`)) || left[1]?.(p) === true }));
-  }
+  for (const x of may) terms.set(x.key, (await termsOf(x, d)).terms);
   const own = t ? terms.get(t.key)! : null; if (own && (own.nothing !== null || !own.texts)) throw new NotAllowed(`${t!.name} works only on this machine, or its rules let no text leave it. The model of ${client} does not run here, so KILN tells it nothing about ${t!.name}`);
   return { may: may.filter((x) => { const y = terms.get(x.key)!; return y.nothing === null && y.texts; }), client: c, terms };
 }
@@ -143,4 +145,18 @@ export async function behind(client: string, a: Allowed, all: readonly Thing[], 
   showTo(v); hidePages(async (b) => { const r = await restrictedIn(b.path), rules = c.shut.get(b.path) ?? []; return (e) => { const no = r.paths.has(e.path) || isMarkedRestricted(e.text) || rules.some((x) => x(e)); if (no) v.left.add(`page ${b.path} ${e.path}`); return no; }; });
   process.stdout.write = keep("out"); process.stderr.write = keep("err"); process.once("exit", give);
   let code: number; try { try { code = await go(); } catch (e) { if (!(e instanceof NotShown)) throw e; said.err += `${e.message}\n`; code = 3; held = true; } give(); return { code, held, left, pages: named }; } finally { give(); process.removeListener("exit", give); showTo(null); hidePages(null); }
+}
+
+/** r68 T028 (FR-019): which of these files the guard of the plugin keeps closed: a page that is restricted, by itself or by its source; one whose place a rule of its factory names; and a note of the person that is marked. It says nothing about any other file. */
+export async function keptClosed(files: readonly string[], d: { hostDir: string; configDir: string }): Promise<string[]> {
+  const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } }, asked = files.map((f) => ({ f, at: real(f) })), out = new Set<string>();
+  const look = async (base: string, more: (page: string) => boolean): Promise<void> => { const root = `${real(base)}${sep}`, mine = asked.filter((x) => x.at.startsWith(root)); if (mine.length === 0) return; const { paths } = await restrictedIn(base); for (const x of mine) { const page = x.at.slice(root.length).split(sep).join("/"); if (paths.has(page) || more(page)) out.add(x.f); } };
+  for (const x of asked) { try { if (isMarkedRestricted(readFileSync(x.at, "utf8"))) out.add(x.f); } catch { /* it is not a text, or not there */ } }
+  for (const t of await thingsOf(d.hostDir, d.configDir)) { const { terms, bases } = await termsOf(t, d); for (const b of bases) await look(b.path, (page) => terms.patterns.length > 0 && !terms.name(page)); }
+  for (const p of [DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH]) await look(p, () => false);
+  const bench = join(d.hostDir, "bench", "bench.db"); if (existsSync(bench)) { const db = openGuardedSqlite(bench); try {
+    const own = db.prepare("SELECT value FROM setting WHERE key = 'notebookPath'").all().map((r) => String(r.value)), roots = [...own, join(d.configDir, "notebook"), join(d.hostDir, "notebook")];
+    for (const n of db.prepare("SELECT path, attachment FROM note WHERE restricted = 1 OR (secretFlag IS NOT NULL AND clearedAt IS NULL)").all()) for (const p of [n.path, n.attachment]) if (typeof p === "string") for (const r of roots) for (const x of asked) if (x.at === real(resolve(r, p))) out.add(x.f);
+  } catch { /* an older store without these tables */ } finally { db.close(); } }
+  return [...out];
 }

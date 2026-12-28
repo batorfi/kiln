@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { PLUGIN_FITS } from "./acting.ts";
 import { AgentAnswers } from "./agent-answers.ts";
 import { clearUp } from "./agent-ask.ts";
 import { serveTools } from "./agent-protocol.ts";
@@ -9,6 +10,7 @@ import { AgentService, goodName, type AnswerLine, type ClientLine } from "./agen
 import { named, thingsOf, thingWords } from "./agent-things.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { Fault } from "./confirm.ts";
+import { keptClosed } from "./shown.ts";
 import { plain } from "./team-words.ts";
 import { personHere } from "./web-operator.ts";
 
@@ -20,6 +22,8 @@ const USAGE = `usage: kiln agent list
        kiln agent change <name> --about <factory or space>… --runs here|elsewhere [--yes]
        kiln agent end <name>                                              it may not ask any more
        kiln agent leave <name>                                            one that nobody allowed is not shown any more
+       kiln agent fits <number>                                           whether the plugin of Claude Code and KILN fit each other. 0 yes, 1 no
+       kiln agent may-open <file>…                                        for the guard of that plugin. 0 yes, 3 KILN holds one of them back
        all: [--host-dir <dir>] [--config-dir <dir>] [--json]`;
 const dirs = (a: BenchArgs): { hostDir: string; configDir: string } => ({ hostDir: resolve(a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH), configDir: resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR) });
 
@@ -40,7 +44,13 @@ const STATE: Record<AnswerLine["state"], string> = { answered: "answered", held:
 
 export async function agentCommand(args: string[]): Promise<number> {
   const a = benchArgs(args, { values: ["about", "runs", "host-dir", "config-dir"], switches: ["yes", "json"] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; };
-  if ("error" in a) return wrong(a.error); const [does = "list", name, ...more] = a.words; if (more.length > 0) return wrong("name one agent. A name with spaces goes in quotes"); if (does === "list" ? name !== undefined : name === undefined) return wrong(does === "list" ? "list takes no name" : "name the agent");
+  if ("error" in a) return wrong(a.error); const [does = "list", name, ...more] = a.words;
+  if (does === "fits") { // r68 T024: the plugin asks before anything else
+    if (more.length > 0 || !/^\d{1,6}$/.test(name ?? "")) return wrong("give the number of the plugin"); const n = Number(name), fits = n === PLUGIN_FITS;
+    process.stdout.write(`${a.has("json") ? JSON.stringify({ fits, plugin: n, kiln: PLUGIN_FITS }) : fits ? "The plugin and KILN fit each other." : n < PLUGIN_FITS ? "The plugin is older than KILN. In Claude Code: /plugin marketplace update kiln" : "KILN is older than the plugin. Bring KILN up to date."}\n`); return fits ? 0 : 1;
+  }
+  if (does === "may-open") { if (name === undefined) return wrong("name the files"); const no = await keptClosed([name, ...more], dirs(a)); process.stdout.write(`${a.has("json") ? JSON.stringify({ closed: no }) : no.length === 0 ? "KILN holds none of them back." : `KILN holds back: ${no.map(plain).join(", ")}`}\n`); return no.length === 0 ? 0 : 3; }
+  if (more.length > 0) return wrong("name one agent. A name with spaces goes in quotes"); if (does === "list" ? name !== undefined : name === undefined) return wrong(does === "list" ? "list takes no name" : "name the agent");
   const d = dirs(a), s = new AgentService({ ...d, me: () => personHere(d.hostDir, d.configDir) }), say = (text: string, data: unknown): number => { process.stdout.write(`${a.has("json") ? JSON.stringify(data, null, 2) : text}\n`); return 0; };
   try {
     if (does === "list") {

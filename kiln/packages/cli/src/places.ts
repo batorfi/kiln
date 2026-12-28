@@ -20,7 +20,7 @@ export const PLACES: Record<string, Place> = {
   "roadmap rows": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap proposals": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap evidence": { at: "/f/x/roadmap", asks: "/roadmap" }, "roadmap version": { at: "/f/x/roadmap", asks: "/roadmap/compare" },
   "director ask": { at: "/f/x/roadmap", asks: "/roadmap/why" }, "director ask-draft": { at: "/f/x/roadmap", asks: "/roadmap" }, "director accept": { at: "/f/x/roadmap", asks: "/roadmap/act", act: "draft" }, "director reject": { at: "/f/x/roadmap", asks: "/roadmap/act", act: "draft" },
   "workshop register": { at: "/", asks: "/factories/act", act: "add" }, "workshop retire": { at: "/", asks: "/factories/act", act: "take-off" }, "workshop list": { at: "/", asks: "/factories" },
-  confirm: { at: "/prepared", asks: "/prepared/act", act: "confirm" }, "agent fits": { none: "for scripts" }, // r68
+  confirm: { at: "/prepared", asks: "/prepared/act", act: "confirm" }, "agent fits": { none: "for scripts" }, "agent may-open": { none: "for scripts" }, // r68
   factories: { at: "/", asks: "/factories/meetings" }, "gate wait": { at: "/f/x/gate", asks: "/gate/act", act: "wait" }, "gate try-together": { at: "/f/x/gate", asks: "/gate/act", act: "pair-again" }, // r66
   "flow list": { at: "/policy", asks: "/policy/flows" }, "trace export": { at: "/policy", asks: "/policy/act", act: "traces" }, "trace keep": { at: "/policy", asks: "/policy/act", act: "tools-kept" },
   health: { at: "/health", asks: "/health" }, "health ack": { at: "/health", asks: "/health/act", act: "know" }, "health snooze": { at: "/health", asks: "/health/act", act: "later" }, "health bundle": { at: "/health", asks: "/health/bundle" },
