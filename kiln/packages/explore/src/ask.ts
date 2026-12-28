@@ -19,6 +19,14 @@ import { checkTrace, firstSteps, outlineOf, startOf, titleOf, walkFrom, type Sta
 export const EXPLORER = "explorer";
 /** After so many calls a small model goes in circles, and a person has waited long enough. */
 const MOST_READS = 10;
+/** What a reply to a question looks like. A trace has a form of its own. */
+const FORM = `Answer with one JSON object and nothing else:
+
+{"answer": "two or three plain sentences",
+ "claims": [
+   {"text": "one statement", "source": 3, "quote": "exact words from that text"},
+   {"fact": {"kind": "calls", "from": "checkout", "to": "apply_discount"}}],
+ "unknown": ["what the question asks that you could not find"]}`;
 export interface Answer {
   /** The model's few sentences. Empty when nothing in it could be confirmed. */
   answer: string;
@@ -79,7 +87,7 @@ export function exploreHandler(d: AskDeps): SessionHandler {
   return {
     async prepare(session, progress) {
       const q = asked(session.id), m = await material(q.commit), keeping = { store: d.store, sessionId: session.id };
-      const parts = q.mode === "trace" ? [await (async () => { const { start, walk } = await followed(m, q); return firstSteps(m, keeping, start, walk, chars * 0.25); })()] : await (async () => { const places = await firstPlaces(m, keeping, q.text, chars * 0.35); return [`Question: ${withholdSecrets(q.text).text}`, places.length > 0 ? `What KILN found by the question's words:\n\n${places.join("\n\n")}` : "KILN found nothing by the question's words. Try search-sources with other words."]; })();
+      const parts = [`Task: ${q.mode === "trace" ? "trace" : "question"}`, ...(q.mode === "trace" ? [await (async () => { const { start, walk } = await followed(m, q); return firstSteps(m, keeping, start, walk, chars * 0.25); })()] : await (async () => { const places = await firstPlaces(m, keeping, q.text, chars * 0.35); return [`Question: ${withholdSecrets(q.text).text}`, places.length > 0 ? `What KILN found by the question's words:\n\n${places.join("\n\n")}` : "KILN found nothing by the question's words. Try search-sources with other words.", FORM]; })())];
       if (progress.reads >= 6) parts.push("You have read enough. Answer now with what you have, and say under `unknown` what is missing.");
       if (progress.answers > 0) parts.push("Your last answer could not be used: it was not the JSON object that was asked for, or none of its quotations stand in the texts. Copy each quotation exactly from the text whose number you give. If no text shows the answer, give no claims and say so. Answer with the JSON object only.");
       return { role: EXPLORER, model: d.model, brief: parts.join("\n\n"), sources: readerOf(m, keeping, { asked: calls.get(session.id) ?? calls.set(session.id, new Map()).get(session.id)!, over: progress.reads >= MOST_READS }), waitedFor: true, shorten: (c) => shortenTo(Math.max(2000, chars * 0.3), c) };

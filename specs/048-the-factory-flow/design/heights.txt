@@ -16,10 +16,16 @@ g07-implementation 1900
 g08-code-review 1980
 g09-ui-review 2250
 g10-verification 2200
+g10b-verification-criteria 2330
 g11-documentation 1850
 g12-merge 2180
 g12b-pull-request 1220
 g12c-merge-states 2150
 g08b-code-review-round-2 1950
+g08c-what-the-worker-says 2620
 g-moves 1650
 6-narrow 1760 1690
+g01c-planned-order 1240
+g01d-move-and-drop 1160
+g01e-which-one-begins 1200
+g13-links 1780

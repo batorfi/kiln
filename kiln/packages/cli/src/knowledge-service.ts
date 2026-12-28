@@ -2,6 +2,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
+import { isConceptPath } from "#record/config/concept-paths.ts";
+import { lookAt, planLink } from "#knowledge/link-fix.ts";
 import type { BenchAbout, FindingKind, WikiFindingDocData } from "#durable/types.ts";
 import { describePageLabels, readFront, readPageLabels, type PageLabels } from "#record/config/page-labels.ts";
 import { mayWriteKnowledge, type Right } from "#record/config/knowledge-rights.ts";
@@ -46,8 +48,10 @@ export const knowledgeAt = (about: Pick<BenchAbout, "vaults" | "hostDir" | "conf
 export type { Right } from "#record/config/knowledge-rights.ts";
 export const mayWrite = (c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right => mayWriteKnowledge(c.configDir, scope, person);
 
-export interface FindingLine { id: string; kind: FindingKind; words: string; text: string; since: number | null; scope: "factory" | "workshop"; page: { path: string; name: string; title: string } | null; /** It names a page that is not there now. */ gone?: string }
-export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", other: "seen by the model that checks" };
+export interface FindingLine { id: string; kind: FindingKind; words: string; text: string; since: number | null; scope: "factory" | "workshop"; page: { path: string; name: string; title: string } | null; /** It names a page that is not there now. */ gone?: string; /** What one press would change. */ link?: LinkLine }
+/** `ready`: it can be done as shown. `choose`: a person says where it leads. `no`: not here, and why. */
+export interface LinkLine { can: "ready" | "choose" | "no"; what: "add" | "update" | "index"; /** The finding in words for a reader, by titles and not by file names. */ says?: string; why?: string; concept?: true; before?: string; words?: string; after?: string; shown?: string; to?: { name: string; title: string }; digest?: string; /** The link can go, and its words stay. */ remove?: true }
+export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", link: "a link or the index", outdated: "out of date", unsourced: "says something without a source", unlinked: "names what another page describes", duplicate: "two pages about the same thing", other: "seen by the model that checks" };
 /** Findings from before r56 say their kind only in KILN's own words. */
 const kindOf = (f: WikiFindingDocData): FindingKind => f.kind ?? (/contradict/i.test(f.text ?? "") ? "contradiction" : / cites `.*` at [0-9a-f]{7,}/.test(f.text ?? "") ? "drift" : f.id?.startsWith("review-") ? "due" : "other");
 /** FR-033: the open ones, the oldest first. Null when they cannot be read, which is not the same as none. */
@@ -55,10 +59,29 @@ export async function openFindings(c: KnowledgeCtx): Promise<FindingLine[] | nul
   const found = await c.findings();
   if (!found) return found === undefined ? [] : null;
   const pages = await listPages(c.bases);
-  return found.filter((f) => f.status === "open" && f.id).map((f): FindingLine => {
-    const scope = f.scope ?? "factory", kind = kindOf(f), e = f.page ? pages.find((x) => x.scope === scope && (x.path === f.page || x.name === f.page)) : undefined;
-    return { id: f.id!, kind, words: FINDING_WORDS[kind], text: f.text ?? "", since: f.openedAt ?? null, scope, page: e ? { path: e.path, name: e.name, title: e.title } : null, ...(f.page && !e ? { gone: f.page } : {}) };
-  }).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id.localeCompare(b.id));
+  const looks = new Map<string, ReturnType<typeof lookAt>>(), lookOf = (s: "factory" | "workshop"): ReturnType<typeof lookAt> | null => { const b = c.bases.find((x) => x.scope === s); if (!b) return null; let l = looks.get(s); if (!l) looks.set(s, (l = lookAt(b.path, s))); return l; };
+  /** Worked out from the page as it is now, so what is shown is what is done. */
+  const saysOf = (f: WikiFindingDocData, pages: Entry[]): string | undefined => {
+    if (f.link?.kind === "index") return "The index does not name this page";
+    if (f.link?.kind !== "dead") return undefined;
+    const to = f.link.to, e = to ? pages.find((p) => p.path === to) : undefined, tail = /and there is no such page: (.+)$/s.exec(f.text ?? "")?.[1];
+    return `The link “${f.link.link}” leads nowhere${e && to && tail ? `: ${tail.replace(to, `“${e.title}”`)}` : ", and KILN found no page that it could mean"}`;
+  };
+  const linkOf = async (f: WikiFindingDocData): Promise<LinkLine | undefined> => {
+    const look = f.link && (await lookOf(f.scope ?? "factory"));
+    if (!f.link || !look) return undefined;
+    const says = saysOf(f, look.pages), said = says ? { says } : {};
+    const p = await planLink(look, f), what = f.link.kind === "dead" ? "update" : f.link.kind, remove = f.link.kind === "dead" && (!("state" in p) || p.state === "choose" || p.state === "refused") ? { remove: true as const } : {};
+    if ("state" in p) {
+      const shown = p.state === "choose" ? await planLink(look, f, { remove: true }) : p; // where it stands, to choose by
+      return { can: p.state === "choose" ? "choose" : "no", what, ...said, why: p.why, ...remove, ...(p.state === "elsewhere" && f.page && isConceptPath(f.page) ? { concept: true as const } : {}), ...("state" in shown ? {} : { before: shown.before, words: shown.words, after: shown.after, digest: shown.digest }) };
+    }
+    return { can: "ready", what, ...said, ...remove, before: p.before, words: p.words, after: p.after, shown: p.shown, digest: p.digest, ...(p.to ? { to: { name: p.to.name, title: p.to.title } } : {}) };
+  };
+  return (await Promise.all(found.filter((f) => f.status === "open" && f.id).map(async (f): Promise<FindingLine> => {
+    const link = await linkOf(f), scope = f.scope ?? "factory", kind = kindOf(f), e = f.page ? pages.find((x) => x.scope === scope && (x.path === f.page || x.name === f.page)) : undefined;
+    return { id: f.id!, kind, words: FINDING_WORDS[kind], text: f.text ?? "", since: f.openedAt ?? null, scope, page: e ? { path: e.path, name: e.name, title: e.title } : null, ...(f.page && !e ? { gone: f.page } : {}), ...(link ? { link } : {}) };
+  }))).sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id.localeCompare(b.id));
 }
 
 /** The pages of a finding are named by path, so it must say whose they are: the factory's, unless it says the workshop's. */

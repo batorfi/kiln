@@ -189,3 +189,14 @@ test("kiln roadmap shape gives proposals where a planner answers in words; a per
       assert.deepEqual(last().map((r: { short: string }) => r.short), ["Photos"]);
     } finally { log.restore(); }
   }));
+
+test("the terminal moves a feature by one place, drops it with a reason and puts it back, and says when that cannot be", () =>
+  withFactory(fakeWorkers(() => ({ kind: "done", result: { label: "planner", results: [] } })), async (_f, store) => {
+    const log = captureLog(), run = async (...a: string[]): Promise<[number, any]> => { const code = await roadmapCommand("row", [...a, "--store", store, "--by", "human@anna"]); return [code, JSON.parse(log.lines.at(-1)!)]; }, order = async (): Promise<string[]> => { await roadmapCommand("version", ["list", "--store", store]); const all = JSON.parse(log.lines.at(-1)!); return all.sort((a: any, b: any) => b.at - a.at)[0].ordering; };
+    try {
+      await run("add", "r1", "--short", "Refunds"); await run("add", "r2", "--short", "Part refunds", "--deps", "r1"); await run("add", "r3", "--short", "Statement"); assert.equal((await run("move", "r3", "up"))[0], 0); assert.deepEqual(await order(), ["r1", "r3", "r2"]);
+      const [no, said] = await run("move", "r1", "up"); assert.equal(no, 1); assert.match(said.detail, /first one already/); assert.equal(await roadmapCommand("row", ["move", "r1", "--store", store, "--by", "human@anna"]), 2);
+      const [ok, dropped] = await run("drop", "r1", "--because", "By hand for now"); assert.equal(ok, 0); assert.deepEqual(dropped.result.others, ["r2"]); assert.deepEqual(await order(), ["r3", "r2"]); await roadmapCommand("rows", ["--store", store]); assert.equal(JSON.parse(log.lines.at(-1)!).length, 2);
+      assert.equal((await run("put-back", "r1"))[0], 0); assert.deepEqual(await order(), ["r1", "r3", "r2"]); assert.equal((await run("put-back", "r1"))[0], 1);
+    } finally { log.restore(); }
+  }));

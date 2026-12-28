@@ -3,19 +3,24 @@
 // file with ONE exception, `checkCodeGroundedClaims` — the task's own text names `lint.ts` as where it lives,
 // despite needing a model call, so it stays alongside every other lint check rather than splitting the vault
 // contract's checks across two files.
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
+import type { FindingLink, WikiFindingDocData } from "#durable/types.ts";
 import { contentAt, currentCommit, DEFAULT_CODE_ROOT, hasCommit } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
 import { readPageLabels } from "#record/config/page-labels.ts";
-import { restrictedIn } from "#record/config/restricted.ts";
+import { restrictedIn, speaksOf } from "#record/config/restricted.ts";
 import { runsElsewhere } from "#workers/conversation.ts";
-import { committedVaultFile, commitsTouching, lastPageCommits, listUncuratedCommits, listVaultFiles } from "./vault.ts";
+import { linksIn, pageParts } from "./page-parts.ts";
+import { listPages } from "./find.ts";
+import { renamedPages, whereTo } from "./link-fix.ts";
+import { committedVaultFile, commitsTouching, lastPageCommits, listUncuratedCommits, listVaultFiles, readVaultFile } from "./vault.ts";
 
 export interface MechanicalFinding {
   page?: string;
   text: string;
+  link?: FindingLink;
 }
 
 const BOM = "﻿";
@@ -207,7 +212,9 @@ export async function checkCodeGroundedClaims(f: Factory, vaultPath: string, mod
     if (closed?.has(`pages/${name}`)) continue;
     if (!/-(explainer-[^/]+|howto)\.md$/.test(name)) continue;
     const page = `pages/${name}`;
-    const created = await scheduleKeeperUnit(f, `wiki-claims:${name}:${Date.now()}`, "lint", model, vaultPath, "wiki-lint", [`read ONLY ${page} — verify every claim in its prose against the code excerpt(s) it already cites inline; report a finding only for a claim its own cited excerpt does not support`]);
+    const text = (await readVaultFile(vaultPath, page)) ?? "";
+    if (parseCodeCitations(text).length === 0 && !pageParts(text).some((p) => p.kind === "code")) continue; // it neither cites nor quotes code, so there is nothing to hold it against
+    const created = await scheduleKeeperUnit(f, `wiki-claims:${name}:${Date.now()}`, "lint", model, vaultPath, "wiki-lint", ["Job: one page against its code", `The page: ${page}`]);
     if (created.status === "refused") continue;
     const output = await awaitKeeperOutput<LintOutput>(f, created).catch(() => null);
     if (!output) continue;
@@ -215,6 +222,41 @@ export async function checkCodeGroundedClaims(f: Factory, vaultPath: string, mod
   }
   return findings;
 }
+
+const leaf = (link: string): string => link.split("/").at(-1)!.replace(/\.md$/i, "").toLowerCase();
+/** Links that lead nowhere, and pages that the index does not name: a comparison of names, so no model is asked. What a scan wrote is in no index: it has a list of its own. */
+export async function lintLinks(vaultPath: string): Promise<MechanicalFinding[]> {
+  const { raw, pages } = await listVaultFiles(vaultPath), findings: MechanicalFinding[] = [];
+  const copied = await readdir(join(vaultPath, "workshop"), { recursive: true }).catch(() => [] as string[]);
+  const there = new Set([...raw, ...pages, ...copied, "index.md", "log.md", "AGENTS.md"].flatMap((p) => [leaf(p), p.split("/").at(-1)!.toLowerCase()]));
+  const entries = await listPages([{ scope: "factory", path: vaultPath }]);
+  let renamed: Awaited<ReturnType<typeof renamedPages>> | undefined;
+  const read = (p: string): Promise<string> => readFile(join(vaultPath, p), "utf8").catch(() => "");
+  for (const page of ["index.md", ...pages.filter((p) => /\.md$/i.test(p)).map((p) => `pages/${p}`)]) {
+    for (const link of linksIn(pageParts(await read(page)))) if (!there.has(leaf(link))) {
+      const to = whereTo(link, entries, (renamed ??= await renamedPages(vaultPath)));
+      findings.push({ page, text: `${page} links to [[${link}]], and there is no such page${to ? `: ${to.why}` : ""}`, link: { kind: "dead", link, ...(to ? { to: to.path } : {}) } });
+    }
+  }
+  const index = await read("index.md"), named = new Set([...linksIn(pageParts(index)), ...[...index.matchAll(/\]\(([^)\s]+\.md)\)/g)].map((m) => m[1])].map(leaf));
+  for (const p of pages) if (/\.md$/i.test(p) && !p.startsWith("codebase/") && !named.has(leaf(p))) findings.push({ page: `pages/${p}`, text: `pages/${p} is not named in index.md, so nobody finds it from there`, link: { kind: "index" } });
+  return findings;
+}
+
+const MOST_PATHS = 300, MOST_OPEN = 40;
+/** What the model that checks the whole knowledge base is told: its job, where every file lies, and what stands open already. To a model elsewhere, nothing restricted is named. */
+export async function lintInputs(vaultPath: string, model: string, open: readonly WikiFindingDocData[]): Promise<string[]> {
+  const { raw, pages } = await listVaultFiles(vaultPath), closed = runsElsewhere(model) ? await restrictedIn(vaultPath) : undefined, secret = closed ? speaksOf(closed) : () => false;
+  const list = (dir: string, names: string[]): string => {
+    const all = names.filter((n) => /\.md$/i.test(n)).map((n) => `${dir}/${n}`).filter((p) => !closed?.paths.has(p)).sort();
+    return all.length === 0 ? "none" : `${all.slice(0, MOST_PATHS).join(", ")}${all.length > MOST_PATHS ? `, and ${all.length - MOST_PATHS} more that are not listed here` : ""}`;
+  };
+  const known = open.filter((f) => f.text && (f.kind === "claim" || MODEL_KINDS.has(f.kind ?? "other")) && !(f.page && closed?.paths.has(f.page)) && !secret(`${f.page ?? ""} ${f.text}`)).slice(-MOST_OPEN);
+  return ["Job: the whole knowledge base", `The pages: ${list("pages", pages)}`, `The sources: ${list("raw", raw)}`,
+    `Findings that stand open already: ${known.length === 0 ? "none" : known.map((f) => `${f.page ? `${f.page}: ` : ""}${f.text!.replace(/\s+/g, " ").slice(0, 300)}`).join(" | ")}`];
+}
+/** What a model may find in the whole knowledge base; all other kinds are KILN's own. */
+export const MODEL_KINDS = new Set<string>(["contradiction", "outdated", "unsourced", "duplicate", "unlinked", "other"]);
 
 /** Runs every mechanical check with no model call (contracts/vault-and-package.md). */
 export async function lintMechanical(vaultPath: string): Promise<MechanicalFinding[]> {

@@ -16,7 +16,7 @@ import { describeContext, shortId } from "./brief-text.ts";
 import type { Ctx } from "./concept-service.ts";
 
 const rowsNow = async (store: string): Promise<RoadmapRowDocData[]> => {
-  const [all, version] = [await withReader(store, async (r) => (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value)), await latestPassingVersion(store)];
+  const [all, version] = [await withReader(store, async (r) => (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((x) => !x.dropped)), await latestPassingVersion(store)];
   return version ? all.filter((r) => version.rowIds?.includes(r.id ?? "")) : all;
 };
 /** `changed`: for a PRD, the requirements its new version changes or retires. */

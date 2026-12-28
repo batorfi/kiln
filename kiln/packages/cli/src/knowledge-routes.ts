@@ -95,6 +95,9 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
       desk.store.setKnowledgeFiled(q.sessionId, { scope: into, page: a.name });
       return { in: into, name: a.name, commit: r.commit };
     },
+    link: async ({ by }, a: ActFields) => acts.link({ finding: a.finding, digest: a.digest, ...(a.to ? { to: a.to } : {}), ...((a as Record<string, unknown>).remove === true ? { remove: true } : {}) }, by),
+    links: async ({ by }, a: ActFields) => acts.links(((a as Record<string, unknown>).findings as string[] | undefined) ?? [], by),
+    unlink: async ({ by }, a: ActFields) => acts.unlink(a.finding, by),
     settle: async ({ by }, a: ActFields) => { await acts.settle(a.finding, by); return { finding: a.finding }; },
     ingest: ({ by }, a) => take(document(a), a, by),
     "from-feed": ({ by }, a: ActFields) => take({ ...acts.fromFeed({ item: a.item, in: own(a.in), ...(a.name ? { name: a.name } : {}) }), ...closed(a) }, a, by),

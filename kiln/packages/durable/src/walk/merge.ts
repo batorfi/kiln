@@ -16,6 +16,7 @@ import type { WalkInput } from "./input.ts";
 import { submitFeatureMove } from "./moves.ts";
 import { proofNow } from "./proof.ts";
 import type { WalkState } from "./state.ts";
+import { leftToPerson, type LeftToPerson } from "./criteria.ts";
 import { stopEnded, stopHere, wayOn, type StopKind } from "./stop.ts";
 import { toldToEnd } from "./watch.ts";
 import { consumePending, endedHere, finished, type WalkCheckpoint, type WalkResult } from "./walk.ts";
@@ -78,11 +79,12 @@ export async function mergeFault(s: Services, gateId: GateId, by: string): Promi
   if (v.running) return "commands: KILN has not run the commands at this commit yet"; if (v.failed.length > 0) return `commands: ${v.failed.map((x) => `\`${x}\``).join(", ")} fail${v.failed.length === 1 ? "s" : ""} at this commit`;
   if (v.found.length > 0 || v.more) return `private: ${placed(v.found.length)}. Nothing is sent before each is settled`; return null;
 }
-export interface GateLook { host: { name: string; github: boolean } | null; commit: string; branch: string; sends: { commit: string; subject: string; ofFeature: boolean }[]; main: MainNow | null; conflicts: string[]; found: PrivatePlace[]; more: boolean; running: boolean; failed: string[]; title: string; unread?: string }
+export interface GateLook { host: { name: string; github: boolean } | null; commit: string; branch: string; sends: { commit: string; subject: string; ofFeature: boolean }[]; main: MainNow | null; conflicts: string[]; found: PrivatePlace[]; more: boolean; running: boolean; failed: string[]; title: string; /** What no command could show. */ left: LeftToPerson[]; unread?: string }
 const looked = new WeakMap<Services, Map<string, { is: string; found: PrivatePlace[]; more: boolean }>>();
 async function gateLook(s: Services, feature: string, gateId: string, copy: FeatureCopy, host: FeatureHostApi): Promise<GateLook> {
-  const out: GateLook = { host: null, commit: "", branch: copy.branch, sends: [], main: null, conflicts: [], found: [], more: false, running: false, failed: [], title: "" };
+  const out: GateLook = { host: null, commit: "", branch: copy.branch, sends: [], main: null, conflicts: [], found: [], more: false, running: false, failed: [], title: "", left: [] };
   try {
+    out.left = await leftToPerson(s, feature);
     const req = await requestOf(s, gateId, feature), d = await read(s, feature); out.title = req.title; const h = await host.place(copy); out.host = h && { name: h.name, github: h.repo !== null };
     const p = s.work!.since && s.work!.commands ? await proofNow(s, feature, copy) : null; if (p) { out.commit = p.commit; out.running = p.proof === null; out.failed = (p.proof?.runs ?? []).filter((r) => r.exit !== 0 && !p.proof!.red?.includes(r.text)).map((r) => r.text); }
     out.main = await host.main(copy, { ask: false }); out.conflicts = [...new Set([...(await host.conflicts(copy)), ...out.main.conflicts])]; out.sends = h ? await host.sends(copy) : [];

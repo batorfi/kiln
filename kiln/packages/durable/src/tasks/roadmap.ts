@@ -41,7 +41,7 @@ export function roadmapKind(s: Services): TaskKind<RoadmapInput, RoadmapCheckpoi
         await run.commit(async (tx) => {
           if (id !== undefined && now) {
             const row = await tx.doc<RoadmapRowDocData>("kiln.roadmap-row", id, {}), wd = await walkDoc(tx, id);
-            if (wd.admittedBy === undefined) {
+            if (wd.admittedBy === undefined && !row.dropped) {
               wd.admittedBy = `roadmap:${gateId}`;
               const work: OwnWork = { factory: task.input.factory, title: row.short || id, roles: now.roles, admission: { gateId, key: move.key, decidedBy: move.move.decidedBy, admit: move.move.admit ?? {} }, ...(move.move.admit?.limitUsd !== undefined ? { limitUsd: move.move.admit.limitUsd } : {}) };
               await tx.createTask("kiln.row", { feature: id, walk: { flow: "v2", facts: { paths: row.territory ?? [], labels: [], journeys: [] }, work } } as unknown as JSON, { kind: "factory" });
@@ -49,7 +49,7 @@ export function roadmapKind(s: Services): TaskKind<RoadmapInput, RoadmapCheckpoi
               await s.hooks.at("feature.row-after-write");
               return { status: "terminal", outcome: { status: "completed", result: { ...base, began: id } } };
             }
-            await appendEvent(tx, { type: "feature.not-begun", subject: id, at: s.now(), actor: "factory", cause: move.key, data: { feature: id, reason: "it had begun already" } }); // by a command, between the decision and now
+            await appendEvent(tx, { type: "feature.not-begun", subject: id, at: s.now(), actor: "factory", cause: move.key, data: { feature: id, reason: row.dropped ? "it was dropped from the roadmap" : "it had begun already" } }); // by a person or a command, between the decision and now
           }
           await reopen(tx, task.input.factory);
           return { status: "terminal", outcome: { status: "completed", result: base } };

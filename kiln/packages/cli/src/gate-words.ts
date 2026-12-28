@@ -1,5 +1,6 @@
 // r61 T018 (FR-021, FR-022): the ten parts of a gate brief as blocks that a page shows as they are. What KILN knows by a key, a path or a code is said in words here; what a person, a model or the code wrote is passed on as text and never as markup.
 // It says what is there and what is missing, and recommends nothing.
+import { roleSaid } from "#contracts/flow/work.ts";
 import type { Begins, SpendState } from "#durable/types.ts";
 import type { FindingPlace } from "#durable/types.ts";
 import type { Shown } from "./place-service.ts";
@@ -59,7 +60,7 @@ export function placedIn(v: any, who: string | null): string | null {
 /** `counted`: each objection stands beside this with its number and its answer. */
 function judged(v: any, who: string | null, counted = false): Block[] {
   if (!who) return [{ kind: "note", text: "No judge looks at this gate." }];
-  const by = who.replace(/-/g, " ");
+  const by = roleSaid(who);
   if (!v) return [{ kind: "missing", text: `The ${by} has not said anything about this round.` }];
   const out: Block[] = [{ kind: "say", text: v.verdict === "objection" ? `The ${by} objects.` : `The ${by} has no objection.`, strong: true }, ...(v.note ? [{ kind: "say", text: t(v.note) } as const] : [])];
   if (v.basisNamed !== undefined && !v.findings) out.push({ kind: "note", text: "The judge did not say what its findings rest on." });
@@ -111,7 +112,7 @@ function proof(e: Record<string, any>, def: GateDefinition, me: string): { block
   const each: Record<string, (v: any) => void> = {
     verdicts: (v) => blocks.push({ kind: "say", text: `KILN verified ${one(v.length, "time")}: ${v.map((x: string) => (x === "pass" ? "it passed" : "it failed")).join(", then ")}.` }),
     granted: (v) => { title("Evidence you asked for"); items(v.map((g: any): Item => ({ text: `Asked for by ${whoIs(g.requestedBy, me)} on ${day(g.requestedAt)}`, meta: g.cost?.model ? `model: ${g.cost.model}` : undefined, pill: g.result ? pill(g.result.status === "completed" ? "settled" : g.result.status) : pill("running"), ...(g.result?.outcome ? { more: [...(g.result.outcome.verdict ? [g.result.outcome.verdict === "approve" ? "No objection" : "An objection"] : []), ...(g.result.outcome.note ? [t(g.result.outcome.note)] : []), ...(g.result.outcome.results ?? []).map(t)] } : {}) }))); },
-    comparison: (v) => blocks.push({ kind: "facts", rows: [["The approved design is judged by", (v.approvedBy ?? "nobody").replace(/-/g, " ")], ["What was built is checked by", (v.builtCheckedBy ?? "nobody").replace(/-/g, " ")]] }),
+    comparison: (v) => blocks.push({ kind: "facts", rows: [["The approved design is judged by", roleSaid(v.approvedBy ?? "nobody")], ["What was built is checked by", (v.builtCheckedBy ?? "nobody").replace(/-/g, " ")]] }),
     proposal: (v) => blocks.push({ kind: "say", text: `The latest version of the roadmap that passed its check has ${one(v.rowIds.length, "row")}.` }),
     coverage: (v) => { const open = v.filter((j: any) => j.coveredBy.length === 0).length; blocks.push({ kind: "say", text: `${one(v.length, "journey")} in the journey map, ${open === 0 ? "each with a row" : `${open} with no row`}.` }); },
     teamRoadmap: (v) => { title("The team’s roadmap"); items(v.map((r: any): Item => ({ text: t(r.short), ...(r.owner ? { meta: `taken by ${t(r.owner)}` } : {}) }))); },
@@ -151,7 +152,7 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
   const e = b.evidence as Record<string, any>, w = (k: string): string => gateName(k, o.flow), begun = e.beganWith as Beginning | { problem: string } | undefined, linked = e.bench as ForGate | { problem: string } | undefined, more = proof(e, o.def, o.me), or = b.orientation;
   const work = new Map<string, { label: string; status: string }>(); for (const s of b.work.steps) work.set(s.unit, s);
   const of = (unit: string) => o.record?.steps.find((s) => String(s.unit) === unit), re = b.risks.recross as { target: string; isTarget: boolean; changedSince: { gate: string }[]; unchanged: boolean } | null, sentBack = o.record?.gates.filter((g) => g.gateId !== b.headline.gateId && g.state !== "waits" && g.note) ?? [];
-  const yard: [string, string][] = [["Judge", b.yardstick.judge ? b.yardstick.judge.replace(/-/g, " ") : "none"], ...(b.yardstick.check ? [["Checked by", b.yardstick.check.replace(/-/g, " ")] as [string, string]] : []), ...(b.yardstick.charter ? [["Experience charter", b.yardstick.charter === NONE ? "there is none yet" : `version ${b.yardstick.charter.version}`] as [string, string]] : []), ...(b.yardstick.designSystem ? [["Design system", b.yardstick.designSystem === NONE ? "there is none yet" : `version ${b.yardstick.designSystem.version}`] as [string, string]] : [])];
+  const yard: [string, string][] = [["Judge", b.yardstick.judge ? roleSaid(b.yardstick.judge) : "none"], ...(b.yardstick.check ? [["Checked by", roleSaid(b.yardstick.check)] as [string, string]] : []), ...(b.yardstick.charter ? [["Experience charter", b.yardstick.charter === NONE ? "there is none yet" : `version ${b.yardstick.charter.version}`] as [string, string]] : []), ...(b.yardstick.designSystem ? [["Design system", b.yardstick.designSystem === NONE ? "there is none yet" : `version ${b.yardstick.designSystem.version}`] as [string, string]] : [])];
   const begins = o.whole ? (e.begins as Begins | undefined) : undefined, spend = e.spend as SpendState | undefined;
   return [
     ...(begins ? beginning(begins, o.flow) : [
@@ -174,6 +175,14 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
 }
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
+/** The features that could begin now, when there is more than one: each with the question and the parts of the page that are about it. */
+export const choicesOf = (b: Begins, flow: FlowDefinition): { id: string; name: string; n: number; says: string; question: string; parts: Part[] }[] => b.ready.length < 2 || b.missing.length > 0 ? [] : b.ready.map((r, i) => ({
+  id: r.id, name: r.name, n: r.n, question: beginsAsk(r.name), says: [...(i === 0 ? ["the first one that is ready"] : []), r.needs.length > 0 ? `needs ${r.needs.map(t).join(", ")}: done` : "needs nothing", ...(r.serves.length > 0 ? [`serves ${r.serves.map(t).join(", ")}`] : []), ...(r.pinned ? ["pinned"] : [])].join(" · "),
+  parts: beginning(of(b, r), flow).filter((p) => p.n === 2 || p.n === 3),
+}));
+export const beginsAsk = (name: string): string => `Shall KILN build “${name}” next?`;
+/** The same roadmap, with another feature as the one that begins. */
+const of = (b: Begins, r: Begins["ready"][number]): Begins => ({ ...b, next: r, then: [...b.then.filter((x) => x.id !== r.id), ...(b.next && b.next.id !== r.id ? [{ id: b.next.id, name: b.next.name, n: b.next.n, waitsFor: [] }] : [])].sort((x, y) => x.n - y.n) });
 /** r63 T012 (design g01): the first three parts of the factory's own Roadmap gate, where approving begins a feature. */
 function beginning(b: Begins, flow: FlowDefinition): Part[] {
   const n = b.next, far = b.who.filter((w) => w.where === "remote" || w.where === "private"), names = (l: string[]): string => l.map(t).join(", ");
@@ -183,9 +192,9 @@ function beginning(b: Begins, flow: FlowDefinition): Part[] {
       n ? { kind: "say", text: `Approving begins “${t(n.name)}”. It decides nothing about how it is built, and merges nothing.` } : { kind: "missing", text: b.then.length > 0 ? "No feature can begin now: each one waits for another, or cannot be begun." : "Every feature of the roadmap has begun. Add one on the Roadmap page." },
       ...(b.missing.length > 0 ? [{ kind: "title", text: "Missing before it can begin" } as const, { kind: "items", items: b.missing.map((m): Item => ({ text: t(m), pill: { kind: "danger", word: "Missing" } })) } as const] : [{ kind: "items", items: [{ text: "Everything it needs is there: models, Spec Kit, a main branch, and a way to shut in its commands.", pill: { kind: "ok", word: "Ready" } }] } as const])] },
     { n: 3, title: "The work", blocks: [
-      ...(n ? [{ kind: "title", text: t(n.name) } as const, ...(n.note ? [{ kind: "say", text: t(n.note) } as const] : []), { kind: "facts", rows: [["Needs first", n.needs.length > 0 ? `${names(n.needs)}: done` : "nothing"], ["Serves", names(n.serves) || "no requirement is named"]] } as const,
+      ...(n ? [{ kind: "title", text: t(n.name) } as const, ...(n.why ? [{ kind: "say", text: `Why the planner proposed it: ${t(n.why)}` } as const] : []), ...(n.note ? [{ kind: "say", text: t(n.note) } as const] : []), { kind: "facts", rows: [["Needs first", n.needs.length > 0 ? `${names(n.needs)}: done` : "nothing"], ["Serves", names(n.serves) || "no requirement is named"]] } as const,
         { kind: "title", text: "What approving begins" } as const, { kind: "items", items: [{ text: `KILN makes a branch and a copy of the project for this feature, from ${b.main ?? "the main branch"}. Your own files are not touched.` }, { text: "A researcher gathers what is known, then the concept is written. You read it at the next gate." }, { text: `${flow.gates.length - 1} gates follow. Those about an interface are left out when no page changes.` }] } as const] : []),
-      ...(b.then.length > 0 ? [{ kind: "title", text: n ? "After it" : "On the roadmap" } as const, { kind: "items", items: b.then.map((r): Item => ({ text: t(r.name), meta: r.why ?? (r.waitsFor.length > 0 ? `needs ${names(r.waitsFor)} first` : "can begin") })) } as const] : []),
+      ...(b.then.length > 0 ? [{ kind: "title", text: n ? "Also on the roadmap" : "On the roadmap" } as const, { kind: "items", items: b.then.map((r): Item => ({ text: `${r.n}. ${t(r.name)}`, meta: r.why ?? (r.waitsFor.length > 0 ? `needs ${names(r.waitsFor)} first` : "can begin") })) } as const] : []),
       { kind: "items", items: [{ text: "Add, change, move or drop features", to: "roadmap", meta: "on the Roadmap page" }] },
       ...(b.who.length > 0 ? [{ kind: "title", text: "Which model does what" } as const, { kind: "table", head: ["Who", "Model", "Where"], rows: b.who.map((w) => [w.name, w.model ?? "none", w.where === "local" ? "this machine" : w.where === "private" ? "your own network" : w.where === "remote" ? "elsewhere" : ""]) } as const] : []),
       ...(far.length > 0 ? [{ kind: "note", text: `Models elsewhere are used. What a step reads leaves this machine: ${names(b.leaves) || "nothing is allowed yet"}.` } as const] : []),

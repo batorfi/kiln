@@ -8,13 +8,13 @@
 | Architecture | `architecture-designer`, `architecture-critic`, answer, second look | `design.md` | |
 | Experience design | `ux-designer`, `design-critic`, answer, second look | `experience.md`, drawings | |
 | Specification | `spec-writer` | `spec.md` | `specify` |
-| Work plan | `plan-writer` | `plan.md`, `tasks.md` | `plan`, `tasks` |
+| Work plan | `plan-writer` | `plan.md` (at most 600 words), `tasks.md` (at most 120 words a task) | `plan`, `tasks` |
 | Implementation | none: KILN itself | the safe point | |
 | Code review | `worker` for each task, `code-reviewer` | the changes | |
 | UI review | `ui-reviewer` | the report | |
-| Verification | `verifier`; repairs by `worker` | the report | |
-| Documentation | `techwriter`, `keeper` | the changed documents | |
-| Merge | `pr-writer` | `pr.md` | |
+| Verification | `verifier`; repairs by `worker` | a state for each requirement and success criterion | |
+| Documentation | `techwriter` | `documentation.md` (at most 300 words) and the project's own Markdown documents that it changed | |
+| Merge | `pr-writer` | `pr.md` (at most 250 words) | |
 
 All documents of a feature lie in `specs/<number>-<name>/` on its branch.
 

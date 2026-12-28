@@ -3,12 +3,13 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet } from "../types.ts";
+import type { CommandSet, LinkHow } from "../types.ts";
 import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { RowActCommand, RowActResult } from "../types.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchAbout, CompareReply, BenchPort, BenchRefusal, BenchReply, FiledAnswer, PromotionInfo } from "../types.ts";
@@ -81,6 +82,7 @@ export interface ChannelClient {
   /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US3): a direct row edit/pin, taking effect immediately. An unknown outcome (connection lost) is `refused(store-error)`: retry the SAME key. */
+  rowAct(command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult> | Refusal>;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   /** r22 (US3/US4): every current row/version. A read: throws `ChannelError` when the owner cannot be heard. */
   roadmapRows(): Promise<RoadmapRowDocData[]>;
@@ -103,6 +105,7 @@ export interface ChannelClient {
   wikiLint(by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -268,6 +271,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as { status: "applied" };
     },
+    rowAct: async (command, by) => answered(await request({ op: "roadmap.row-act", command, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<RowActResult> | Refusal,
     editRoadmapRow: async (rowId, patch, by) => answered(await request({ op: "roadmap.row.edit", rowId, patch, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal,
     roadmapRows: async () => {
       const r = await request({ op: "roadmap.rows.list" });
@@ -335,6 +339,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     wikiResolveFinding: async (findingId, resolvedBy) => {
       const r = await request({ op: "wiki.finding.resolve", findingId, resolvedBy });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiLink: async (findingId, how, by, vault) => {
+      const r = await request({ op: "wiki.link", findingId, how, by, vault });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;

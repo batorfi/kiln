@@ -87,11 +87,15 @@ export interface FeatureWorkApi {
   prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
+  /** The Markdown documents that the project has already and that a writer may bring up to date. `was`: only of one that is changed and in no commit yet, what the last commit has. */
+  papers?(copy: FeatureCopy): Promise<{ path: string; was?: string }[]>;
+  /** Where the rules of the project stand: files, and folders with a slash at the end. Only those that are there. */
+  rules?(copy: FeatureCopy): Promise<string[]>;
   /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
   list?(copy: FeatureCopy, folder: string): Promise<string[]>;
   /** Puts these documents into the copy as they are given here, never through a link. Done again it changes nothing. */
   /** One commit on the feature's branch with what was approved: the folder of its documents. Asked again with the same step, it gives the same commit. */
-  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
+  commit?(copy: FeatureCopy, o: { feature: string; title: string; gate: string; step: string; /** Documents of the project that go in too, by path. */ besides?: string[]; /** Files and folders in the feature's folder that belong to a later gate, and stay out of it. */ without?: string[] }): Promise<{ commit: string; made: boolean; /** All that it holds, also what no gate showed. */ files?: string[] }>;
   /** r63 T030: what may be run for this project. */
   commands?(copy: FeatureCopy): Promise<CommandsNow>;
   /** Keeps what a person allowed, on this machine. It throws in words when it may not be. */
@@ -100,11 +104,13 @@ export interface FeatureWorkApi {
   run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
   /** r63 T032: one commit with what this step changed, once for each step. Of the changed files only those that `files` names go in (null: all but the feature's documents); every other is put back and named. */
-  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
+  commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null; /** Tasks that are finished with it. Their boxes in `tasks.md` get a tick in the same commit; that file is not named in the answer. */ ticks?: string[] }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
   /** Which of these steps the branch has a commit of. */
   taskCommits?(copy: FeatureCopy, steps: string[]): Promise<Record<string, string>>;
   /** Where the branch stands, and which files the feature changed since a commit (null: none are asked for). Once the main branch was brought in, they are counted from there, so that its files are not the feature's; with `exactly` always from that commit. */
   since?(copy: FeatureCopy, from: string | null, exactly?: true): Promise<{ head: string; files: string[] }>;
+  /** Files of tests that the project had before the feature, and that the feature changed or removed, with their old and new lines. KILN knows them by their names. Of a long one, or of many, only the beginning is given, and that is said. */
+  oldTests?(copy: FeatureCopy): Promise<OldTest[]>;
   /** The files of the copy that are changed and in no commit. And these as they are in the commit: a new one is taken away. */
   loose?(copy: FeatureCopy): Promise<string[]>;
   putBack?(copy: FeatureCopy, paths: string[]): Promise<void>;
@@ -117,6 +123,8 @@ export interface FeatureWorkApi {
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
 }
+/** `lines`: as in a diff. Null: it is no text, or there was no room for it. */
+export interface OldTest { path: string; gone?: true; lines: string | null; cut?: true }
 /** Where something stands that must not leave this machine. Never what it is. */
 export interface PrivatePlace { id: string; kind: "key" | "path"; where: "text" | "message" | "file"; commit?: string; subject?: string; file?: string; line: number }
 export type MergeWay = "merge" | "squash" | "rebase";
@@ -161,7 +169,9 @@ export interface FeatureStart {
   who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
 }
 /** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
-export interface Begins { next: { id: string; name: string; note?: string; serves: string[]; needs: string[] } | null; then: { id: string; name: string; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
+/** A feature that could begin now. `n`: its place among those that have not begun. */
+export interface CanBegin { id: string; name: string; n: number; why?: string; note?: string; serves: string[]; needs: string[]; pinned?: boolean }
+export interface Begins { /** The first one that is ready. */ next: CanBegin | null; /** Every one that is ready, in the order of the roadmap. A person may begin any of them. */ ready: CanBegin[]; then: { id: string; name: string; n: number; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
 export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
 export interface FeatureMaterial {
   documents: { path: string; digest: string }[];
@@ -188,9 +198,13 @@ export interface Move {
   answers?: string;
   /** r63 (FR-021): only on `approve`: why it is approved over each objection that is still open. */
   accepts?: { n: number; reason: string }[];
+  /** At Verification: what the person says to success criteria that no command can show. */
+  looked?: Look[];
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }
+/** `text` is needed where it is not met. */
+export interface Look { id: string; met: boolean; text?: string }
 export interface MoveRecord {
   gateId: GateId;
   key: Key;
@@ -334,7 +348,7 @@ export interface UnitResult {
   /** r63 (R14): what the judge says to its earlier objections, by their numbers. */
   earlier?: { n: number; state: "settled" | "stays"; why?: string }[];
   /** r63 T035: what the verifier says about each requirement. `command`: whose output shows it. */
-  requirements?: { id: string; state: "proven" | "failed" | "not-proven"; shows?: string; command?: string; places?: FindingPlace[] }[];
+  requirements?: { id: string; state: "proven" | "failed" | "not-proven" | "for-person"; shows?: string; command?: string; places?: FindingPlace[] }[];
 }
 
 // ── the workers port (implemented in packages/workers, injected here: durable cannot import workers — r16 T019, research R2/R3) ────────────────────────────────────────────────────────
@@ -464,6 +478,8 @@ export interface WorkersApi {
 /** r35: what an act on a candidate made of it. `digest`: of the candidate as it is now, for the next act. */
 export interface CandidateResult { id: string; state: CandidateState; digest: string }
 
+/** Another feature that a proposal names: a row, or one that is itself only proposed. Its name is kept, because a row can go. */
+export interface ProposalRef { row?: string; proposal?: string; name: string }
 /** `kiln.row-proposal` (r60, data-model.md §1): a change to one row that waits for a person. */
 export interface RowProposalDocData {
   id?: string;
@@ -475,6 +491,12 @@ export interface RowProposalDocData {
   reason?: string;
   /** The row's own content when this was proposed. */
   base?: string;
+  /** Its place among those that were proposed together. */
+  n?: number;
+  /** Of a new row (r63): what it cannot work without, and where it should stand. Without a place it becomes the last one. */
+  needs?: ProposalRef[];
+  after?: ProposalRef | "first";
+  whyHere?: string;
   from?: { kind: "planner"; unit: number } | { kind: "difference"; id: string; by: string } | { kind: "candidate"; by: string };
   /** r35 (FR-052): the candidate that the new row comes from. */
   candidate?: string;
@@ -537,6 +559,8 @@ export interface RoadmapRowDocData {
    * Absent for every row not created by `acceptFirstRoadmap` (the overwhelming majority, same precedent as
    * `teamSourceId` above); never overwritten by a later ordinary edit of the SAME row. */
   readinessNote?: string;
+  /** Why the planner proposed it, in its own words. */
+  why?: string;
   answeredInputs?: string[];
   /** r31 (BROWN-3, data-model.md §1): gitignore-style glob patterns naming the paths this factory may change,
    * decided at gate0 like `short`/`deps` already are. Absent means no territory has been set — the factory's
@@ -545,7 +569,14 @@ export interface RoadmapRowDocData {
   territory?: string[];
   /** r59 (FR-070): the requirements of the approved PRD this row serves. */
   serves?: string[];
+  /** A person took it off the roadmap. It stands in no version from then on, and can be put back. `at`: how many stood before it. `neededBy`: the rows that needed it, and no longer do. */
+  dropped?: { at: number; when: number; by: string; why?: string; neededBy: string[] };
+  /** Earlier times that it was dropped, and put back since. */
+  droppedBefore?: NonNullable<RoadmapRowDocData["dropped"]>[];
 }
+/** One act of a person on the place of a planned feature. `over`: the neighbour that the person saw, so that a second press moves nothing further. */
+export type RowActCommand = { kind: "move"; row: string; way: "up" | "down"; over?: string } | { kind: "drop"; row: string; why?: string } | { kind: "put-back"; row: string };
+export interface RowActResult { rowId: string; versionId: string; result: "pass" | "fail"; /** The rows whose needs changed with it. */ others: string[] }
 /** One test's own classification inside a `kiln.baseline` document (r31, data-model.md §2). `status` is
  * derived, never stored redundantly: `"failing"` iff `runsFailed === runsTotal`, `"flaky"` iff `0 < runsFailed
  * < runsTotal`, `"passing"` iff `runsFailed === 0`. */
@@ -704,9 +735,15 @@ export interface WikiFindingDocData {
   resolvedBy?: string;
   /** r56 (FR-033): what kind of finding it is, and whose knowledge the page is in. Findings from before have neither: they were the factory's, and their words tell the kind. */
   kind?: FindingKind;
+  link?: FindingLink;
   scope?: "factory" | "workshop";
 }
-export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "other";
+/** The kinds after "form" are named by the model that checks; `link` is found by KILN: a link that leads nowhere, or a page that the index does not name. */
+export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "link" | "outdated" | "unsourced" | "duplicate" | "unlinked" | "other";
+/** Of a finding about a link, what sets it right. `add`: these words of the page should lead to that page. `dead`: this link leads nowhere, and to `to` if KILN can tell. `index`: the index does not name the page. */
+/** What a person chose for it. `digest`: of the page they saw. `undo`: take back what was done for this finding. */
+export interface LinkHow { to?: string; remove?: boolean; undo?: boolean; digest?: string }
+export type FindingLink = { kind: "add"; words: string; to: string } | { kind: "dead"; link: string; to?: string } | { kind: "index" };
 /** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
 export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly

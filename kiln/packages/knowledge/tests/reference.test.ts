@@ -101,6 +101,14 @@ test("the reference consumer writes and commits a reference page at the Merge ga
     assert.equal(f.reports.length, 0, "no kiln.unit task was ever scheduled for a reference page");
   })));
 
+test("a feature whose code exports nothing that can be named gets no reference page, no line in the index and no commit", () =>
+  withGitFixture((fx) => withLiveFactoryAndVault(async (f, vaultPath, store) => {
+    await run("git", ["rm", "-q", fx.path], { cwd: fx.root }); await run("git", ["-c", "user.name=Anna", "-c", "user.email=anna@example.invalid", "commit", "-qm", "gone"], { cwd: fx.root });
+    const gateId = "gate:feat1:9-pr:1", log = async (): Promise<string> => (await run("git", ["log", "--oneline", "--all"], { cwd: vaultPath }).catch(() => ({ stdout: "" }))).stdout, before = await log(); await settleAGate(f, gateId, "9-pr");
+    await makeReferenceConsumer(store, vaultPath, fx.root).deliver!([{ type: "gate.settled", subject: gateId, data: {} } as never], new AbortController().signal);
+    assert.ok(!(await readVaultFile(vaultPath, "pages/feat1-reference.md"))); assert.doesNotMatch((await readVaultFile(vaultPath, "index.md")) ?? "", /feat1-reference/); assert.equal(await log(), before);
+  })));
+
 test("redelivering the same Merge gate's own gate.settled regenerates nothing a second time (effect-mode idempotency)", () =>
   withGitFixture((fx) => withLiveFactoryAndVault(async (f, vaultPath, store) => {
     const gateId = "gate:feat1:9-pr:1";

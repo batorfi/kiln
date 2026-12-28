@@ -127,7 +127,7 @@ test("when the tier says no, the draft is kept and can be changed; a cancelled o
 
 test("notes go to a model on another machine only if their owner allowed it", () => withBed(async (bed) => {
   let asked = 0;
-  const { d, draft } = await rig(bed, { model: () => ({ model: "far", locality: "remote" }), takeaways: () => { asked++; return "{}"; } });
+  const { d, draft } = await rig(bed, { model: () => ({ model: "far", locality: "remote" }), takeaways: () => { asked++; return '{"title":"L","takeaways":[{"text":"a","notes":[]}]}'; } });
   const note = captureText(d.notebook, "x");
   const first = bed.bench.promotion(await draft([note.id]))!;
   assert.equal(bed.bench.session(first.sessionId!)!.stopCode, "egress-blocked");
@@ -137,12 +137,13 @@ test("notes go to a model on another machine only if their owner allowed it", ()
   assert.equal(asked, 1);
 }));
 
-test("an answer in another shape is still a draft, and a note that was not given is never a source", () => withBed(async (bed) => {
-  const answers = ["Leases are short.", '```json\n{"title":"L","takeaways":[{"text":"a","notes":["n-ffffffffff"]}]}\n```'];
-  const { d, draft } = await rig(bed, { takeaways: () => answers.shift()! });
+test("an answer in another shape is asked for once more; twice it is still a draft, and a note that was not given is never a source", () => withBed(async (bed) => {
+  const briefs: string[] = [], answers = ["Leases are short.", "Leases are short.", "No JSON here.", '```json\n{"title":"L","takeaways":[{"text":"a","notes":["n-ffffffffff"]}]}\n```'];
+  const { d, draft } = await rig(bed, { takeaways: (i) => { briefs.push(i.brief!); return answers.shift()!; } });
   const note = captureText(d.notebook, "x");
   assert.match(promotionText(bed.bench, bed.bench.promotion(await draft([note.id]))!), /- Leases are short\./);
   assert.match(promotionText(bed.bench, bed.bench.promotion(await draft([note.id]))!), /^# L\n\n- a \(no source\)\n$/);
+  assert.deepEqual(briefs.map((b) => /not in the agreed form/.test(b)), [false, true, false, true], "each draft was asked for once more, and not a third time");
 }));
 
 test("ended at any step while writing, confirming again leaves one page and one commit", () => withBed(async (bed) => {

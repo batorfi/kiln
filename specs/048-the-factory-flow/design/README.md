@@ -10,6 +10,9 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `1b-now-states` | the ten states, with and without motion | 6 |
 | `2-factories` | all factories, each with its small track | 6 |
 | `g01-roadmap` | what approving begins, and the most it may cost | 1 |
+| `g01c-planned-order` | where a proposed feature would stand and what it needs; approved on 2026-12-27 | - |
+| `g01d-move-and-drop` | moving, dropping and putting back a planned feature; approved on 2026-12-27 | - |
+| `g01e-which-one-begins` | choosing which ready feature begins; approved on 2026-12-27 | - |
 | `g02-concept` | premises, proven or not, and one question | 2 |
 | `g03-architecture` | the structure, alternatives, critic and designer side by side | 3 |
 | `g04-experience` | the drawn screens, with a comment on a place | 2, 3 |
@@ -21,12 +24,15 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `3-task-stopped` | a task that did not pass, and four ways on | 4 |
 | `g08-code-review` | changes by requirement, findings at their line | 5 |
 | `g08b-code-review-round-2` | the repairs, and the answer to each finding | 5 |
+| `g08c-what-the-worker-says` | the report of the worker, to each commit (approved on 2026-12-27) | 5 |
 | `g09-ui-review` | approved beside built, and checks that did not run | 5 |
 | `g10-verification` | each requirement: proven, failed, not proven | 5 |
+| `g10b-verification-criteria` | the same for each success criterion, and what only a person can judge (approved on 2026-12-27) | 5 |
 | `g11-documentation` | the changed documents | 7 |
 | `g12-merge` | the text, all decisions, all that was accepted; approving pushes and opens the pull request | 7 |
 | `g12b-pull-request` | the open pull request, its checks and reviews, and merging as the second step | 7 |
 | `g12c-merge-states` | pushing, waiting for GitHub, five things that go wrong, no code host, merged | 7 |
+| `g13-links` | links between knowledge pages: what is missing or broken, now and then, set by one press; approved on 2026-12-28 | - |
 | `g-moves` | what appears when a move is pressed, for all gates | 2, 3, 5 |
 | `4-agents` | who works at which gate, and one file | 8 |
 | `5-terminal` | reading, answering and deciding in the terminal | 2 |

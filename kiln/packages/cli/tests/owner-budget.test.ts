@@ -17,7 +17,6 @@ const fx = (name: string) => fileURLToPath(new URL(`../../../fixtures/${name}`, 
 
 test("a used-up budget for judges stops a feature at once, is shown in Needs you, and raising it lets the feature go on without a restart", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k45-owner-")), [store, hostDir, config] = ["s", "host", "config"].map((x) => join(dir, x)) as [string, string, string];
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(fx("kiln.config-valid"), config, { recursive: true }); mkdirSync(hostDir);
   writeFileSync(join(config, "health.yaml"), "remote_judge_budget_usd: 1\n");
   const w = new WorkshopStore(hostDir), before = createHealthApi(hostDir, w, [], () => {}, 1);
@@ -25,7 +24,7 @@ test("a used-up budget for judges stops a feature at once, is shown in Needs you
   before.reportRemoteJudgeRequest!({ role: "code-reviewer", requestedModel: "m", servedModel: "m", provider: "p", cost: 2, mismatch: false });
   w.close();
   const owner = startKilnOwner(store, {}, 30_000, config, ["--host-dir", hostDir]);
-  t.after(() => owner.kill());
+  t.after(async () => { owner.kill(); await owner.exited; rmSync(dir, { recursive: true, force: true }); });
   await owner.ready;
   assert.equal(json(await kiln(["feature", "admit", "--store", store, "--key", "k1", "--feature", "demo", "--walk", fx("walk-plain.json")])).status, "created");
   const gate = async () => (await kiln(["feature", "state", "--store", store, "--feature", "demo"])).stdout;
@@ -42,7 +41,6 @@ test("a used-up budget for judges stops a feature at once, is shown in Needs you
 
 test("the owner gives a judge its files and records what its request cost under the feature: with a stand-in for Ollama", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k45-judge-")), [store, hostDir, config, ws] = ["s", "host", "config", "ws"].map((x) => join(dir, x)) as [string, string, string, string];
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const MODEL = "gemma4:12b", asked: string[] = [];
   const server = createServer((req, res) => {
     let text = ""; req.on("data", (d) => (text += d)); req.on("end", () => {
@@ -64,7 +62,7 @@ test("the owner gives a judge its files and records what its request cost under 
   const walk = join(dir, "walk.json"), fixture = JSON.parse(readFileSync(fx("walk-real-worker.json"), "utf8"));
   fixture.script.real = { workspace: ws, roles: { judge: fixture.script.real.roles.judge } }; writeFileSync(walk, JSON.stringify(fixture));
   const owner = startKilnOwner(store, {}, 30_000, config, ["--host-dir", hostDir]);
-  t.after(() => owner.kill());
+  t.after(async () => { owner.kill(); await owner.exited; rmSync(dir, { recursive: true, force: true }); });
   await owner.ready;
   assert.equal(json(await kiln(["feature", "admit", "--store", store, "--key", "k1", "--feature", "demo", "--walk", walk])).status, "created");
   const driving = drive({ store, feature: "demo", script: { "*": { kind: "approve" }, gate0: { kind: "approve", admit: {} }, "4-ux-design": { kind: "approve", stop: true } }, patienceMs: 25_000 }).catch(() => {});

@@ -374,7 +374,7 @@ function readEarlier(v: unknown): NonNullable<UnitResult["earlier"]> {
 function readRequirements(v: unknown): NonNullable<UnitResult["requirements"]> {
   const out: NonNullable<UnitResult["requirements"]> = [], text = (x: unknown, most: number): string | undefined => (typeof x === "string" && x.trim() !== "" ? x.trim().slice(0, most) : undefined);
   for (const e of (Array.isArray(v) ? v : []).slice(0, 500) as ({ id?: unknown; state?: unknown; shows?: unknown; command?: unknown; places?: unknown } | null)[]) {
-    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven") || out.some((x) => x.id === id)) continue;
+    const id = /^\W{0,3}((?:FR|SC)-\d{1,5})\W{0,3}$/i.exec(String(e?.id))?.[1]?.toUpperCase(), state = String(e?.state).trim().toLowerCase().replace(/[\s_]+/g, "-").replace(/^for-a-person$/, "for-person"); if (!id || (state !== "proven" && state !== "failed" && state !== "not-proven" && state !== "for-person") || out.some((x) => x.id === id)) continue;
     const shows = text(e!.shows, 1500), command = text(e!.command, 2000)?.replace(/^`(.*)`$/, "$1"), places = readPlaces(e!.places); out.push({ id, state, ...(shows ? { shows } : {}), ...(command ? { command } : {}), ...(places.length > 0 ? { places } : {}) });
   }
   return out;
@@ -611,6 +611,8 @@ export function checkEgress(opts: { role: string; content: string; locality: "pr
  * `decisionFor` is `unit.ts`'s own durable read (`workers` cannot read `kiln.risky-decision` itself). A
  * refused call never executes — the model is told plainly, never told it ran.
  */
+/** A step that may change the documents of the project has a long list. */
+const onlyThese = (all: readonly string[]): string => { const l = [...new Set(all)]; return `${l.slice(0, 30).join(", ")}${l.length > 30 ? ` and ${l.length - 30} other documents of the project` : ""}`; };
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
@@ -618,7 +620,7 @@ async function executeOrPause(
   round: number,
   used: (tool: string, at: number, failed: boolean) => void,
 ): Promise<ToolCallLogEntry | "pause"> {
-  if (input.writesOnly && input.isOutsideTerritory?.(call.name, call.arguments)) return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: `${call.name} refused: in this step you may write only ${[...new Set(input.writesOnly)].join(", ")}. Another step writes the other files. Go on without it.`, isError: true, round };
+  if (input.writesOnly && input.isOutsideTerritory?.(call.name, call.arguments)) return { id: call.id, name: call.name, arguments: call.arguments, replaySafe: decl.replaySafe, executed: true, result: `${call.name} refused: in this step you may write only ${onlyThese(input.writesOnly)}. Another step writes the other files. Go on without it.`, isError: true, round };
   let allowed = true;
   // r31 (BROWN-3, research.md R1) / r39 (TEAM-4, research.md R2): a SECOND and THIRD, orthogonal trigger
   // alongside the static per-tool `risky` flag — neither ever replaces it. An out-of-territory or

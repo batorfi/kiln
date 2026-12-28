@@ -72,7 +72,7 @@ export function flagsIn(vault: string, src: FlagSources): { of(page: string): Pr
       if (r.paths.has(page)) { const by = r.because.get(page); out.push({ flag: "restricted", state: "yes", reason: isMarkedRestricted(text) || by === undefined ? "it is marked so" : `it rests on ${nameOf(by)}, which is` }); }
       const d = await drift(page, text);
       if (d) out.push(d);
-      const against = (src.findings ?? []).filter((f) => f.status === "open" && /contradict/i.test(f.text ?? "") && (f.page === page || (f.text ?? "").includes(page) || linked(f.text ?? "").includes(nameOf(page))));
+      const against = (src.findings ?? []).filter((f) => f.status === "open" && (f.kind ? f.kind === "contradiction" : /contradict/i.test(f.text ?? "")) && (f.page === page || (f.text ?? "").includes(page) || linked(f.text ?? "").includes(nameOf(page))));
       if (src.findings === null) out.push({ flag: "contradicted", state: "unknown", reason: "the open findings cannot be read" });
       if (against.length > 0) out.push({ flag: "contradicted", state: "yes", reason: against.map((f) => f.text).join("; ") });
       const old = await late(page);

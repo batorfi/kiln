@@ -31,7 +31,9 @@ export const featureEntries: CatalogEntry[] = [
   entry("feature.closed", obj({ feature: nonEmpty })),
   entry("commands.allowed", obj({ feature: nonEmpty, commands: arrayOf(nonEmpty), packages: nonEmpty, local: nonEmpty, variables: arrayOf(nonEmpty) }, ["feature", "commands"])),
   entry("commands.ran", obj({ feature: nonEmpty, kind: oneOfStr("packages", "check"), command: nonEmpty, commit: nonEmpty, ms: int, exit: int, ended: oneOfStr("time", "stopped", "not-started") }, ["feature", "kind", "command", "commit", "ms"])),
-  entry("requirements.judged", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, proven: int, failed: int, notProven: int })),
+  entry("requirements.judged", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, proven: int, failed: int, notProven: int, criteria: int, forPerson: int }, ["feature", "gate", "round", "commit", "proven", "failed", "notProven"])),
+  // how many success criteria a person looked at, and never what they said
+  entry("criteria.looked", obj({ feature: nonEmpty, gate: nonEmpty, round: int, met: int, notMet: int })),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
   entry("transcript.aged-out", obj({ archive: nonEmpty }), false),

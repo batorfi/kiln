@@ -6,14 +6,14 @@ import { isConceptPath } from "#record/config/concept-paths.ts";
 import { restoreConcepts } from "./concepts/set.ts";
 import { randomUUID } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
-import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
+import type { FindingKind, TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { createHash } from "node:crypto";
 import { readPageLabels, writePageLabels, type Maturity } from "#record/config/page-labels.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput } from "./keeper.ts";
-import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
+import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintInputs, lintLinks, lintMechanical, MODEL_KINDS, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
 import {
   commitConformanceFailed,
@@ -34,6 +34,8 @@ import {
 } from "./store.ts";
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
+import { nameInIndex } from "./index-lines.ts";
+import { lookAt, missingLink } from "./link-fix.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
 import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
@@ -119,6 +121,8 @@ export interface IngestExtras {
   fallbackPage?: string;
   /** r35: no keeper is asked. `fallbackPage` is written from the source as it is, and named in the index. */
   asWritten?: boolean;
+  /** Pages that KILN writes itself: the keeper is told so, and what it wrote there all the same is put back. */
+  notHis?: string[];
   /** With `asWritten`: what the page cites, as `path@commit`. */
   code?: string[];
   /** r56 (FR-062, FR-065): a person gave it, by name. Other words under the same name are refused, and not left out without a word. */
@@ -178,27 +182,24 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
   if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
     pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
+    for (const p of pagesWritten.filter((x) => stamp.notHis?.includes(x))) { const was = await committedVaultFile(vaultPath, p); if (was !== null) await writeVaultFile(vaultPath, p, was); }
+    pagesWritten = pagesWritten.filter((p) => !stamp.notHis?.includes(p));
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
       await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
       pagesWritten = [stamp.fallbackPage];
-      if (stamp.asWritten) await nameInIndex(vaultPath, stamp.fallbackPage, sourceContent);
     }
     await stampPages(vaultPath, pagesWritten, stamp);
   } else if (stamp) {
     pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
   }
-  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, ...(stamp?.asWritten ? ["index.md"] : [])])];
+  if (!(await findCommitForUnit(vaultPath, unitId))) for (const p of await pagePaths(vaultPath, pagesWritten)) if (p.startsWith("pages/")) await nameInIndex(vaultPath, p);
+  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, "index.md"])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by, { kind: "contradiction", scope }); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
-}
-
-async function nameInIndex(vaultPath: string, page: string, text: string): Promise<void> {
-  const name = page.replace(/^pages\//, "").replace(/\.md$/, ""), index = (await readVaultFile(vaultPath, "index.md")) ?? "# Index\n";
-  if (!index.includes(`[[${name}]]`)) await writeVaultFile(vaultPath, "index.md", `${index.replace(/\n*$/, "\n")}${/\n[-*] [^\n]*\n*$/.test(index) ? "" : "\n"}- [[${name}]]: ${/^# (.*)$/m.exec(text)?.[1] ?? name}\n`);
 }
 
 /** r56 (R1): how many pages a keeper elsewhere was not given. Absent when there is none, or it runs here. */
@@ -211,12 +212,19 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  let count = 0;
   // r56: what stands open already is counted, and not written a second time: or every check doubles the list
-  const open = new Set((storeDir ? await listFindings(storeDir) : []).filter((x) => x.status === "open" && (x.scope ?? "factory") === scope).map((x) => `${x.page ?? ""}\n${x.text}`));
+  const everything = (storeDir ? await listFindings(storeDir) : []).filter((x) => (x.scope ?? "factory") === scope);
+  const suggested = new Set(everything.flatMap((x) => (x.link?.kind === "add" ? [`${x.page}\n${x.link.to}`] : []))); // also settled ones: what a person did not want is not suggested to them again
+  const standing = everything.filter((x) => x.status === "open");
+  let count = standing.filter((x) => x.kind && MODEL_KINDS.has(x.kind)).length; // the model is told of these and reports only new ones, so they are counted here
+  const open = new Set(standing.map((x) => `${x.page ?? ""}\n${x.text}`));
   const known = (page: string | null | undefined, text: string): boolean => { const key = `${page ?? ""}\n${text}`, there = open.has(key); open.add(key); return there; };
   for (const finding of await lintMechanical(vaultPath)) {
     if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "form", scope });
+    count++;
+  }
+  for (const finding of await lintLinks(vaultPath)) {
+    if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "link", scope, link: finding.link });
     count++;
   }
   // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
@@ -242,7 +250,8 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   }
   // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
   // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
-  for (const claim of await checkCodeGroundedClaims(f, vaultPath, model)) {
+  const claims = await checkCodeGroundedClaims(f, vaultPath, model);
+  for (const claim of claims) {
     count++;
     if (known(claim.page, claim.text)) continue;
     const findingId = randomUUID();
@@ -252,11 +261,22 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   const head = (await headCommitAuthor(vaultPath))?.commit ?? null;
   /** What a unit found, written once for each: again after a kill gives the same ids. */
   const written = async (unit: string, output: LintOutput | undefined): Promise<number> => {
-    let n = 0;
+    let n = 0, links = 0;
+    const look = await lookAt(vaultPath, scope);
     for (const [i, finding] of (Array.isArray(output?.findings) ? output.findings : []).entries()) {
       if (!finding || typeof finding.text !== "string") continue;
+      const page = typeof finding.page === "string" ? ((await pagePaths(vaultPath, [finding.page]))[0] ?? finding.page) : null; // a model leaves out the folder or the extension
+      const kind = MODEL_KINDS.has(finding.kind ?? "") && finding.kind !== "other" ? (finding.kind as FindingKind) : /contradict/i.test(finding.text) ? "contradiction" : "other";
+      if (kind === "unlinked") { // KILN looks whether it is so; at most ten in one check, or nobody reads them
+        const link = page === null || links >= 10 ? null : await missingLink(look, page, finding.words, finding.to), pair = link?.kind === "add" ? `${page}\n${link.to}` : "";
+        if (!link || suggested.has(pair)) continue;
+        suggested.add(pair); n++; links++;
+        await commitLintFinding(f.commands, `lint-${unit}-${i}`, page, finding.text, by, { kind, scope, link });
+        continue;
+      }
+      if (known(page, finding.text)) continue;
       n++;
-      if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, `lint-${unit}-${i}`, finding.page ?? null, finding.text, by, { kind: /contradict/i.test(finding.text) ? "contradiction" : "other", scope });
+      await commitLintFinding(f.commands, `lint-${unit}-${i}`, page, finding.text, by, { kind, scope });
     }
     await commitLintCompleted(f.commands, unit, count + n, by);
     return n;
@@ -268,7 +288,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     const n = await written(left.unit, output);
     if (left.commit === head) return { findings: count + n, unit: left.unit, ...(await heldBack(vaultPath, model)) };
   }
-  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
+  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", await lintInputs(vaultPath, model, [...standing, ...claims.filter((c) => !standing.some((x) => x.text === c.text)).map((c) => ({ ...c, kind: "claim" as const }))]));
   if (created.status === "refused") return refuse(`could not schedule the wiki-lint unit: ${JSON.stringify(created)}`);
   const unit = String((created as { id: number }).id);
   await commitLintStarted(f.commands, unit, by, { scope, model, where: whereRuns(model), commit: head });

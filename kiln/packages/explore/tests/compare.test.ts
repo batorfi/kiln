@@ -73,6 +73,9 @@ test("a planted contradiction is found, with its sentence, its version and its l
   assert.equal(briefs.length, 1);
   assert.match(briefs[0], /capture#i1: A deleted note can be brought back for 30 days\./);
   assert.match(briefs[0], /KEEP_DAYS = 10/);
+  assert.match(briefs[0], /^Task: comparison with concepts\n/);
+  const file = readFileSync(new URL("../../../../kiln.config/agents/explorer.md", import.meta.url), "utf8");
+  assert.deepEqual([...file.matchAll(/^# (Task: .+)$/gm)].map((m) => m[1]), ["Task: question", "Task: trace", "Task: comparison with concepts", "Task: description of existing code"], "the file has rules for each task that KILN names");
   assert.doesNotMatch(briefs[0], /Zebrafinch|zebra|export const add|never waits/, "not another concept, a test, unchanged code or the vision");
   assert.deepEqual([result!.concepts, result!.found.length, result!.dropped], [1, 1, 0]);
   const [d] = await w.all();

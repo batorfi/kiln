@@ -7,6 +7,7 @@ import type { WikiApi } from "#durable/factory.ts";
 import { readConfig } from "#record/config/read.ts";
 import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
+import { setLink, takeLinkBack } from "#knowledge/link-fix.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
@@ -48,6 +49,11 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   lint: (f, vaultPath, model, by, vault, storeDir) => runLint(f, vaultPath, model, by, reviewAges(f.configDir), repoPath, vault, storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   findings: (storeDir) => listFindings(storeDir) as unknown as Promise<import("#durable/types.ts").JSON>,
   resolveFinding: (f, findingId, resolvedBy) => resolveFinding(f, findingId, resolvedBy) as unknown as Promise<import("#durable/types.ts").JSON>,
+  link: async (f, vaultPath, storeDir, findingId, how, by, vault) => {
+    const { undo, ...o } = how, r = undo ? await takeLinkBack(f, vaultPath, vault, storeDir, findingId, by) : await setLink(f, vaultPath, vault, storeDir, findingId, o, by);
+    if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `link-${r.commit.slice(0, 12)}`, [r.page], r.commit, actorFor(by));
+    return r as unknown as import("#durable/types.ts").JSON;
+  },
   revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {
     const result = await runRevert(f, vaultPath, ingestUnit, by, digest);
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, ingestUnit, [], result.commit, by);

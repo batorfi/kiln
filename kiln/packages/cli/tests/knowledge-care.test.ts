@@ -30,7 +30,7 @@ test("a check that was interrupted is finished after the next start, once, and a
     await add(r, "a"); writeFileSync(join(r.wiki, "pages/bad.md"), "# Bad\r\n"); git(r.wiki, "add", "-A"); git(r.wiki, "-c", "core.autocrlf=false", "commit", "-qm", "bad"); const n = r.sent.length;
     await r.acts.lint("factory", by); for (const end = Date.now() + 8000; r.sent.length === n; await new Promise((s) => setTimeout(s, 20))) if (Date.now() > end) throw new Error("timed out");
     held = false; await r.again(); const left = (await r.acts.work()).filter((w) => w.what === "lint"); assert.equal(left.length, 1); assert.match(left[0].reason!, /stopped/); const [id] = await r.acts.resume(), d = await r.done(id); assert.equal(d.state, "done", d.reason);
-    assert.equal((await r.events("wiki.lint-started")).length, 1); assert.equal((await r.events("wiki.lint-completed")).length, 1); const f = (await r.acts.findings())!; assert.ok(f.some((x) => x.kind === "contradiction")); assert.equal(f.filter((x) => x.page?.name === "bad").length, 1);
+    assert.equal((await r.events("wiki.lint-started")).length, 1); assert.equal((await r.events("wiki.lint-completed")).length, 1); const f = (await r.acts.findings())!; assert.ok(f.some((x) => x.kind === "contradiction")); assert.deepEqual(f.filter((x) => x.page?.name === "bad").map((x) => x.kind).sort(), ["form", "link"]);
     assert.equal((await r.acts.work()).filter((w) => w.what === "lint").length, 1); assert.deepEqual(await r.acts.resume(), []);
     await r.done((await r.acts.lint("factory", by)).id); assert.equal((await r.acts.findings())!.length, f.length); await r.again(); assert.deepEqual((await r.acts.work()).filter((w) => w.what === "lint").map((w) => [w.state, w.found! > 0]), [["done", true], ["done", true]]);
   }, { script: (i, n) => (held && i.role !== "keeper" ? new Promise((_, stop) => { (i as { signal?: AbortSignal }).signal?.addEventListener("abort", () => stop(new Error("stopped"))); }) : lints(i, n)) });
@@ -76,3 +76,29 @@ test("a learning: listed, proposed once for the workshop, and a restricted one s
   const w = await a.acts.propose("l-1", by), d = await a.done(w.id); assert.equal(d.state, "done", d.reason); await term(b, "propose", "--learning", "l-1"); await same(a, b); assert.equal((await a.acts.learnings()).find((x) => x.id === "l-1")!.status, "accepted"); await no(() => a.acts.propose("l-1", by), 409, /already/); await no(() => a.acts.propose("l-9", by), 404, /no such/);
   const n = a.sent.length, s = await a.done((await a.acts.propose("l-2", by)).id); assert.equal(s.state, "failed"); assert.match(s.reason!, /restricted/); assert.equal(a.sent.length, n);
 }));
+
+const DEAD = "# Refunds\n\nIt waits while the payment is tried again. See [[lost|a map]].\n", RETRY = "# Trying again\n\nThree times.\n";
+const finds: Script = (i, n) => (i.role === "keeper" ? keeper(i, n) : said({ findings: [{ page: "pages/refunds.md", kind: "unlinked", words: "tried again", to: "pages/retry.md", text: "It speaks of trying again" }, { page: "pages/retry.md", kind: "unlinked", words: "made up", to: "refunds", text: "not so" }] }));
+const lay = (r: ActRig): void => { writeFileSync(join(r.wiki, "pages/refunds.md"), DEAD); writeFileSync(join(r.wiki, "pages/retry.md"), RETRY); git(r.wiki, "add", "-A"); git(r.wiki, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-qm", "laid"); };
+const line = async (r: ActRig, kind: string, page: string) => (await r.acts.findings())!.find((x) => x.kind === kind && (x.page?.name === page))!;
+
+test("links (g13): found, shown as they would be, set by one press or in the terminal, and taken back", () => both(async (a, b) => {
+  for (const r of [a, b]) { lay(r); const d = await r.done((await r.acts.lint("factory", by)).id); assert.equal(d.state, "done", d.reason); }
+  const x = await line(a, "unlinked", "refunds"), all = (await a.acts.findings())!; assert.equal(all.filter((f) => f.kind === "unlinked").length, 1); // what the model made up is not there
+  assert.deepEqual(x.link, { can: "ready", what: "add", before: "It waits while the payment is ", words: "tried again", after: ".", shown: "tried again", digest: x.link!.digest, to: { name: "retry", title: "Trying again" } });
+  assert.deepEqual((({ can, remove, words }) => [can, remove, words])((await line(a, "link", "refunds")).link!), ["choose", true, "a map"]);
+  await no(() => a.acts.link({ finding: x.id, digest: "0".repeat(16) }, by), 409, /has changed since you saw it/); await no(() => a.acts.link({ finding: "f-none", digest: "x" }, by), 404, /no finding/);
+  const d = await a.acts.link({ finding: x.id, digest: x.link!.digest! }, by); assert.match(git(a.wiki, "log", "-1", "--format=%an %s"), /^ana link pages\/refunds\.md to pages\/retry\.md/); assert.equal(readFileSync(join(a.wiki, "pages/refunds.md"), "utf8"), DEAD.replace("tried again", "[[retry|tried again]]")); assert.ok(d.commit);
+  const shown = await b.run("wiki", "findings", "--links", "--store", b.w.storeDir, "--config-dir", b.w.config, "--host-dir", b.w.host, "--vault-path", b.wiki); assert.equal(shown.code, 0, shown.stderr); assert.match(shown.stdout, /then: It waits while the payment is \[tried again\]\.  → retry/);
+  const y = await line(b, "unlinked", "refunds"); await term(b, "findings", "--link", y.id); await same(a, b);
+  assert.ok(!(await a.acts.findings())!.some((f) => f.id === x.id)); await no(() => a.acts.link({ finding: x.id, digest: x.link!.digest! }, by), 409, /ana has settled this finding already/);
+  await a.acts.unlink(x.id, by); await term(b, "findings", "--unlink", y.id); assert.equal(readFileSync(join(a.wiki, "pages/refunds.md"), "utf8"), DEAD); await same(a, b); assert.equal((await line(a, "unlinked", "refunds")).id, `${x.id}-again`); await no(() => a.acts.unlink(x.id, by), 409, /taken back already/);
+  const m = await line(a, "link", "refunds"); await a.acts.link({ finding: m.id, digest: m.link!.digest!, remove: true }, by); assert.match(readFileSync(join(a.wiki, "pages/refunds.md"), "utf8"), /See a map\.\n$/);
+}, { script: finds }));
+
+test("links (g13): all that are ready at once; one whose page has changed is left, and what a person did not want is not suggested again", () => withActs(async (r) => {
+  lay(r); await r.done((await r.acts.lint("factory", by)).id); const ready = (await r.acts.findings())!.filter((x) => x.link?.can === "ready"); assert.deepEqual(ready.map((x) => x.kind).sort(), ["link", "link", "unlinked"]);
+  edit(r.wiki, "pages/refunds.md", (t) => t.replace("waits", "is held")); const d = await r.acts.links(ready.map((x) => `${x.id} ${x.link!.digest}`), by); assert.equal(d.done.length, 2); assert.deepEqual(d.left.map((x) => [x.page, x.why]), [["Refunds", "the page has changed since you saw it"]]);
+  const index = readFileSync(join(r.wiki, "index.md"), "utf8"); assert.match(index, /\[\[refunds\]\]: Refunds/); assert.match(index, /\[\[retry\]\]: Trying again/);
+  const x = await line(r, "unlinked", "refunds"); await r.acts.settle(x.id, by); await r.done((await r.acts.lint("factory", by)).id); assert.equal((await r.acts.findings())!.filter((f) => f.kind === "unlinked").length, 0); await no(() => r.acts.links([], by), 400, /name the links/);
+}, { script: finds }));

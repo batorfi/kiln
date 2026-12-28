@@ -114,5 +114,6 @@ test("the planner reads what the person gave it, and a question comes with the p
     for (const t of text) { assert.match(t, /<inputs>\n- Goals: customers can pay by card\n- Must not: a new cloud service ‹\/inputs>\n<\/inputs>/); assert.match(t, /Card payments/); }
     assert.match(text[1]!, /2\. Reminders \(needs Card payments\)/);
     assert.deepEqual(text.map(wordsOf), [null, { kind: "question", text: "what if invoices\nmattered most?" }, { kind: "alternative", text: "Invoices first" }]);
+    assert.deepEqual(wordsOf("A person asks for this alternative: Old words\n\nPropose up to 8 changes to the rows. Reply"), { kind: "alternative", text: "Old words" }, "a record from before is still read");
   });
 });

@@ -134,7 +134,7 @@ export function compareHandler(d: CompareDeps): SessionHandler {
       const given = await Promise.all(part.passages.map(async (p) => ({ p, text: ((await m.text(p.file)) ?? "").split("\n").slice(p.from - 1, p.to).join("\n") })));
       const texts = given.map(({ p, text }) => give({ store: d.store, sessionId: session.id }, { type: "code", name: `code:${p.file}`, text, first: p.from, commit: plan.commit }));
       const said = part.concepts.map((c) => `${c.view === "as-is" ? "How it was before" : "How it should be"}, from "${c.id}":\n${c.sentences.map((s) => `- ${c.id}#${s.idea}: ${withholdSecrets(s.text).text}`).join("\n")}`).join("\n\n");
-      return { role: "explorer", model: d.model(), brief: [RULES, `The sentences:\n<material>\n${said.replaceAll("</material", "<\\/material")}\n</material>`, "The code that the feature wrote, with a few lines around it:", ...texts, FORM, ...(again ? ["Your last answer was not the JSON object that was asked for. Give only that object."] : [])].join("\n\n"), waitedFor: q.waitedFor === true, unthinking: true };
+      return { role: "explorer", model: d.model(), brief: ["Task: comparison with concepts", RULES, `The sentences:\n<material>\n${said.replaceAll("</material", "<\\/material")}\n</material>`, "The code that the feature wrote, with a few lines around it:", ...texts, FORM, ...(again ? ["Your last answer was not the JSON object that was asked for. Give only that object."] : [])].join("\n\n"), waitedFor: q.waitedFor === true, unthinking: true };
     },
     async finish(session, answer, progress) {
       const { q, plan } = load(session), n = progress.answers;

@@ -8,6 +8,8 @@ import { existsSync } from "node:fs";
 import { git } from "#scan/git.ts";
 import type { FeatureWorkDocData } from "#durable/types.ts";
 import { compare, pieces, type Change, type Pair, type Piece } from "#contracts/documents/compare.ts";
+import { laterThan } from "#contracts/flow/work.ts";
+import { v2 } from "#contracts/flow/v2.ts";
 import { partsOf, type Part } from "#contracts/documents/parts.ts";
 import type { Factory } from "#durable/factory.ts";
 import type { GateAnswersDocData, OwnWordsDocData, SentComment } from "#durable/gate/answers.ts";
@@ -30,7 +32,7 @@ export interface Row {
   /** Words of the person from an earlier round, still as they wrote them. */
   kept?: true; said?: Said[];
 }
-export interface FileView { name: string; path: string; rows: Row[]; /** What was said about parts that are no longer there, or about another document. */ loose: Said[]; counts: { items: number; tasks: number; questions: number; open: number }; since: number | null }
+export interface FileView { name: string; path: string; rows: Row[]; /** What was said about parts that are no longer there, or about another document. */ loose: Said[]; counts: { items: number; tasks: number; questions: number; open: number }; /** The round that it is compared with. 0: with what the project had before. Null: with nothing. */ since: number | null }
 export interface DrawingView { name: string; /** Nobody can guess it: the frame that shows the drawing has no other key. */ digest: string; title: string; /** Against the last round. Null in the first. */ change: "added" | "changed" | "same" | null; comments: { part: string; text: string; at: ReturnType<typeof placeIn> }[]; said: Said[] }
 export interface DocumentView {
   gateId: string; feature: string; round: number; /** The one to read first. */ first: string; files: FileView[]; fine: string[]; tries: number;
@@ -53,15 +55,16 @@ export const ABOUT_DOCUMENT: Record<string, { asks: string; fixes: string }> = {
   "2a-experience": { asks: "Is this the right experience?", fixes: "Approving fixes the screens and their states. The UI review compares what is built with them." },
   "3-spec": { asks: "What exactly counts as done?", fixes: "Approving makes these requirements the measure. Code review and Verification check against them, not against taste." },
   "4-plan": { asks: "In what pieces and order will it be built?", fixes: "Approving fixes the order. Each task gets a test first and is one commit at the end. No code is written before the next gate." },
+  "8-docs": { asks: "Do the documents say what was built?", fixes: "Approving puts these texts into the same branch as the code. The next person will trust them." },
   "9-pr": { asks: "Shall KILN open the pull request?", fixes: "Approving sends the branch and opens the pull request with this text. It does not merge: that is your second step. Nothing has left this machine until now." },
 };
 /** What a gate is about, before what stands beside it. */
-const FIRST = ["tasks.md", "spec.md", "concept.md", "design.md"];
+const FIRST = ["tasks.md", "spec.md", "concept.md", "design.md", "documentation.md"];
 const NOT_ITS_OWN = (p: Part): boolean => p.title === p.id;
 
-async function besidesOf(copy: FeatureWorkDocData | undefined, shown: string[]): Promise<string[]> {
+async function besidesOf(copy: FeatureWorkDocData | undefined, shown: string[], later: string[]): Promise<string[]> {
   if (!copy?.place || !copy.documents || !existsSync(copy.place)) return [];
-  const out = await git(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", `:(literal)${copy.documents}`]).catch(() => ""); return out.split("\0").filter(Boolean).map((l) => l.slice(3)).filter((p) => !shown.includes(p)).slice(0, 100);
+  const out = await git(copy.place, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", `:(literal)${copy.documents}`]).catch(() => ""); return out.split("\0").filter(Boolean).map((l) => l.slice(3)).filter((p) => !shown.includes(p) && !later.some((d) => p === `${copy.documents}/${d}` || p.startsWith(`${copy.documents}/${d}/`))).slice(0, 100);
 }
 export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: string; me: string }, gateId: string): Promise<DocumentView | null> {
   const got = await withReader(o.storeDir, async (r) => {
@@ -77,16 +80,16 @@ export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: stri
   const titleOf = (p: Part): string => p.id ?? p.title, changedOwn = (d.ownChanged ?? []).map((c) => { const p = partsOf(d.files!.find((f) => f.name === c.file)?.text ?? "").find((x) => x.key === c.key); return { file: c.file, title: p ? titleOf(p) : c.key.split("/").at(-1)!, was: c.was, now: c.now }; });
   let kept = 0;
   const fileView = (f: GateFile): FileView => {
-    const was = rounds.findLast((x) => x.d?.files?.some((b) => b.name === f.name)), now = partsOf(f.text), pairs: Pair[] = was ? compare(partsOf(was.d!.files!.find((b) => b.name === f.name)!.text), now) : now.map((p) => ({ change: "same", before: null, now: p }));
+    const was = rounds.findLast((x) => x.d?.files?.some((b) => b.name === f.name)), now = partsOf(f.text), old = was ? was.d!.files!.find((b) => b.name === f.name)!.text : f.was, pairs: Pair[] = old !== undefined ? compare(partsOf(old), now) : now.map((p) => ({ change: "same", before: null, now: p }));
     const rows = pairs.map((pair): Row => {
       const p = (pair.now ?? pair.before)!, gone = pair.now === null, c = gone ? undefined : mine(draft?.comments, f.name, p.key), w = gone ? undefined : mine(draft?.words, f.name, p.key), a = gone ? undefined : mine(draft?.answers, f.name, p.key);
       const about = sameGate ? [...left].filter((x) => x.file === f.name && x.part === (pair.before?.key ?? p.key)) : []; for (const x of about) left.delete(x);
       const ours = !gone && own?.files?.[f.name]?.some((x) => x.key === p.key && x.text === p.text) === true; if (ours) kept++;
-      return { key: p.key, n: p.n, kind: p.kind, id: p.id, title: NOT_ITS_OWN(p) ? "" : p.title, level: p.level, text: p.text, blocks: pageParts(p.text).map((b) => (b.kind === "picture" ? { ...b, picture: pictureView({ fence: b.fence, source: b.source, sentence: "Drawn from the text of this document." }) } : b)) as PagePart[], change: was ? pair.change : null, ...(was && pair.change === "changed" ? { pieces: pieces(pair.before!.text, p.text) } : {}),
-        ...(p.question ? { question: p.question } : {}), ...(c !== undefined ? { comment: c } : {}), ...(w !== undefined ? { mine: { text: w, pieces: pieces(p.text, w) } } : {}), ...(a !== undefined ? { answer: a } : {}), ...(ours ? { kept: true as const } : {}), ...(about.length > 0 ? { said: about.map(said) } : {}) };
+      const asked = f.was === undefined ? p.question : undefined; return { key: p.key, n: p.n, kind: p.kind === "question" && !asked ? "section" : p.kind, id: p.id, title: NOT_ITS_OWN(p) ? "" : p.title, level: p.level, text: p.text, blocks: pageParts(p.text).map((b) => (b.kind === "picture" ? { ...b, picture: pictureView({ fence: b.fence, source: b.source, sentence: "Drawn from the text of this document." }) } : b)) as PagePart[], change: old !== undefined ? pair.change : null, ...(old !== undefined && pair.change === "changed" ? { pieces: pieces(pair.before!.text, p.text) } : {}),
+        ...(asked ? { question: asked } : {}), ...(c !== undefined ? { comment: c } : {}), ...(w !== undefined ? { mine: { text: w, pieces: pieces(p.text, w) } } : {}), ...(a !== undefined ? { answer: a } : {}), ...(ours ? { kept: true as const } : {}), ...(about.length > 0 ? { said: about.map(said) } : {}) };
     });
     const asks = rows.filter((r) => r.question && r.change !== "gone");
-    return { name: f.name, path: f.path, rows, loose: [], since: was?.round ?? null, counts: { items: now.filter((p) => p.kind === "item").length, tasks: now.filter((p) => p.kind === "task").length, questions: asks.length, open: asks.filter((r) => r.question!.answer === null && r.answer === undefined).length } };
+    return { name: f.name, path: f.path, rows, loose: [], since: was?.round ?? (f.was === undefined ? null : 0), counts: { items: now.filter((p) => p.kind === "item").length, tasks: now.filter((p) => p.kind === "task").length, questions: asks.length, open: asks.filter((r) => r.question!.answer === null && r.answer === undefined).length } };
   };
   const files = d.files!.map(fileView), first = files.find((f) => FIRST.includes(f.name)) ?? files.at(-1)!, all = after?.comments ?? [], state = (s: string): number => all.filter((c) => c.reply?.state === s).length;
   const lastDrawn = rounds.findLast((x) => x.d?.drawings)?.d?.drawings, drawings = (d.drawings ?? []).map((x): DrawingView => {
@@ -95,7 +98,7 @@ export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: stri
   });
   for (const c of left) (files.find((f) => f.name === c.file) ?? first).loose.push(said(c));
   return { gateId, feature: d.feature!, round, first: first.name, files, fine: d.fine ?? [], tries: d.tries ?? 0, digest: draft?.digest ?? null, written: { comments: draft?.comments?.length ?? 0, words: draft?.words?.length ?? 0, answers: draft?.answers?.length ?? 0 },
-    questions: { all: files.reduce((n, f) => n + f.counts.questions, 0), open: draft?.open ?? 0 }, replies: all.length === 0 ? null : { all: all.length, changed: state("changed"), kept: state("kept"), silent: all.filter((c) => !c.reply).length }, ownWords: { kept, changed: changedOwn }, besides: await besidesOf(got.copy, [...d.files!, ...(d.drawings ?? [])].map((f) => f.path)), drawings,
+    questions: { all: files.reduce((n, f) => n + f.counts.questions, 0), open: draft?.open ?? 0 }, replies: all.length === 0 ? null : { all: all.length, changed: state("changed"), kept: state("kept"), silent: all.filter((c) => !c.reply).length }, ownWords: { kept, changed: changedOwn }, besides: await besidesOf(got.copy, [...d.files!, ...(d.drawings ?? [])].map((f) => f.path), laterThan(v2, d.gate!)), drawings,
     unseen: got.judge?.seen?.[d.gate!] ? unseenIn(got.judge.seen[d.gate!], [...applied(d.files!, draft ?? undefined, true), ...(d.drawings ?? [])]) : null,
     earlier: rounds.filter((x) => x.a?.gateId).map((x) => ({ round: x.round, gateId: x.gateId, who: whoIs(x.a!.by ?? "", o.me), at: x.a!.at ?? 0, comments: x.a!.comments?.length ?? 0, words: x.a!.words?.length ?? 0, answers: x.a!.answers?.length ?? 0 })) };
 }

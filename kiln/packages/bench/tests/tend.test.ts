@@ -76,6 +76,12 @@ test("what the model made up is dropped: unknown types and notes, pages it did n
   assert.deepEqual(r.d.store.suggestions(), []);
 }));
 
+test("one look suggests at most three things, the first ones", () => rig(async (r) => {
+  const notes = [1, 2, 3, 4, 5].map((n) => r.notebook.add({ source: "cli-text", text: `note ${n}` }));
+  await r.look(() => [{ suggestions: [{ type: "ready", notes: ["n-0000000000"], text: "made up" }, ...notes.map((n, i) => ({ type: "ready", notes: [n.id], text: `s${i + 1}` }))] }]);
+  assert.deepEqual(r.d.store.suggestions("open").map((x) => x.text).sort(), ["s1", "s2", "s3"], "one that was made up does not count");
+}));
+
 test("once a day, and only what changed; a dismissed suggestion comes back only when its note changes", () => rig(async (r) => {
   const a = r.notebook.add({ source: "cli-text", text: "leases, first" });
   const steps = () => [{ ref: "factory:leases" }, { suggestions: [link(a.id)] }];
@@ -120,8 +126,9 @@ test("a question is answered from notes and pages with checked references, also 
   const a = r.notebook.add({ source: "cli-text", text: "I measured 31 seconds" });
   r.d.store.setSetting("suggestions", "off");
   const s = r.d.store.createSession({ kind: "ask", factoryId: "alpha", question: "how long?" });
-  await r.go(s.id, () => [{ ref: "factory:leases" }, { ref: `note:${a.id}` }, { text: JSON.stringify({ findings: [{ text: "It lasts 30 seconds", sources: ["S1"], quote: "lasts 30 seconds" }, { text: "You measured 31", sources: ["S2", "S9"] }], confidence: "high", notFound: [] }) }]);
+  await r.go(s.id, () => [{ ref: "factory:leases" }, { ref: `note:${a.id}` }, { text: JSON.stringify({ answer: "30 seconds; you measured 31.", findings: [{ text: "It lasts 30 seconds", sources: ["S1"], quote: "lasts 30 seconds" }, { text: "You measured 31", sources: ["S2", "S9"] }], confidence: "high", notFound: [] }) }]);
   const text = askedAnswer(r.d.store, r.d.store.session(s.id)!);
+  assert.match(text, /## In short\n\n30 seconds; you measured 31\.\n\n## Findings/);
   assert.match(text, /- It lasts 30 seconds \[S1\]\n {2}> lasts 30 seconds\n- You measured 31 \[S2\]\n {2}\*\(a reference/);
   assert.match(text, new RegExp(`\\[S1\\] factory:leases, lines 1-2\\n- \\[S2\\] note:${a.id}`));
 }));

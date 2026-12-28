@@ -111,7 +111,7 @@ test("r43 T055: the model gets the module's code and its reply is the page; a re
   assert.match(page("orders"), /# orders\n\nAdds up an order\.[\s\S]*\*A model wrote this description\. It saw \d+ of the module's \d+ files/);
   assert.doesNotMatch(page("orders"), /```markdown/);
   assert.match(readFileSync(join(s.knowledge, "pages/codebase/Open questions.md"), "utf8"), /Which currency\?/);
-  assert.deepEqual(await undescribed(s), [{ module: "prices", reason: "there was no page in the model's reply" }]);
+  assert.deepEqual(await undescribed(s), [{ module: "prices", reason: "there was no page in the model's reply, also when it was asked again" }]);
   good = true;
   assert.equal((await scan(w.home, "shop", { by: "ana", model: async () => model })).result.modulesWritten, 2);
   assert.match(page("prices"), /What a thing costs/);

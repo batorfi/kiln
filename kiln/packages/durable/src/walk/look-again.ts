@@ -2,7 +2,7 @@
 // The second look is a task of its own: the gate stays open while it runs, a crash loses nothing, and a judgment that comes after the person decided changes nothing.
 import { partsOf } from "#contracts/documents/parts.ts";
 import { isActor } from "#contracts/events/grammar.ts";
-import { stepsAt } from "#contracts/flow/work.ts";
+import { roleSaid, stepsAt } from "#contracts/flow/work.ts";
 import { plain } from "../canonical.ts";
 import { Refuse, runCommand } from "../commands.ts";
 import { applied, draftKey, type GateDraftDocData } from "../gate/answers.ts";
@@ -38,15 +38,15 @@ export async function askAgain(s: Services, gateId: GateId, key: Key, by: string
   let input: LookInput | null = null;
   if (row) try {
     const w = (row.checkpoint as unknown as { w: WalkState }).w, walk = (row.input as unknown as { walk: WalkInput }).walk, round = w.rounds[gate]!, d = await s.store.snapshot<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, by)), now = [...applied(doc.files, d), ...(doc.drawings ?? [])], before = (await s.store.snapshot<ObjectionsDocData>("kiln.objections", feature))?.seen?.[gate];
-    const changed = unseenIn(before, now).map((u) => { const p = u.gone ? undefined : (u.file.endsWith(".html") ? [] : partsOf(now.find((f) => f.name === u.file)!.text)).find((x) => x.key === u.part); return `${u.file}, ${u.title}${p ? ` now says:\n${p.text}` : u.gone ? " was taken out." : " is another one now. Read the file again."}`; }).join("\n\n");
+    const changed = unseenIn(before, now, true).map((u) => { const p = u.gone ? undefined : (u.file.endsWith(".html") ? [] : partsOf(now.find((f) => f.name === u.file)!.text)).find((x) => x.key === u.part); return `${u.file}, ${u.title}${p ? ` now says:\n${p.text}` : u.gone ? " was taken out." : " is another one now. Read the file again."}`; }).join("\n\n");
     const own = await ownStepFor(s, feature, walk, { ...w, rounds: { ...w.rounds, [gate]: round - 1 } }, flow, `again.${n}`, changed), more = await materialOf(s, feature, own, flow, gate);
     input = { feature, gateId, gate, round, role, given: plain(own.told.given) as unknown as JSON, seen: seenOf(now), unit: plain({ label: `again:${gate}:${round}`, steps: 1, role: own.role, model: own.model, workspace: own.workspace, needsLane: true, feature, ...(own.roleVersion !== undefined ? { roleVersion: own.roleVersion } : {}), told: own.told.text, ...more }) as unknown as Record<string, JSON> };
   } catch (e) { return refused("invalid-move", { detail: `the judge cannot be asked: ${(e as Error).message.slice(0, 300)}` }); }
   return runCommand(s, key, "judge.look-again", { gateId, by }, async (tx) => {
     const m = await tx.doc<MoveDocData>("kiln.move", gateId, { record: null }); if (m.record || m.withdrawn || !input) throw new Refuse(refused("stale", { detail: "this gate is decided" }));
     const o = await tx.doc<ObjectionsDocData>("kiln.objections", feature, { feature, list: [] }), asked = o.asked?.[gateId] ?? 0;
-    if (o.looking?.gateId === gateId) throw new Refuse(refused("invalid-move", { detail: `the ${role.replace(/-/g, " ")} is looking just now` }));
-    if (asked >= LOOKS_AGAIN) throw new Refuse(refused("invalid-move", { detail: `the ${role.replace(/-/g, " ")} looked again ${LOOKS_AGAIN} times at this gate; decide, or send the work back` }));
+    if (o.looking?.gateId === gateId) throw new Refuse(refused("invalid-move", { detail: `the ${roleSaid(role)} is looking just now` }));
+    if (asked >= LOOKS_AGAIN) throw new Refuse(refused("invalid-move", { detail: `the ${roleSaid(role)} looked again ${LOOKS_AGAIN} times at this gate; decide, or send the work back` }));
     o.asked = { ...plain(o.asked ?? {}), [gateId]: asked + 1 }; o.looking = { gateId, by, at: s.now() }; if (o.failed?.gateId === gateId) delete o.failed;
     await tx.createTask("kiln.look-again", input as unknown as JSON, { kind: "factory" });
     await appendEvent(tx, { type: "judge.asked-again", subject: gateId, at: s.now(), actor: by, cause: key, data: { feature, gate, round: input.round, role } });

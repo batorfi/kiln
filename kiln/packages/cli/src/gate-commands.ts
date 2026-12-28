@@ -33,7 +33,7 @@ import { makeRealCharterPort } from "./charter-port.ts";
 import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { factoryHome, vaultOf } from "./factory-home.ts";
 import { whenFree } from "./when-free.ts";
-import { reviewPort } from "./review-port.ts";
+import { leftOutIn, reviewPort } from "./review-port.ts";
 import { makeWikiPort, reviewAges } from "./wiki-port.ts";
 import { listFindings } from "#knowledge/operations.ts";
 import { makeRealTeamPort } from "./team-port.ts";
@@ -56,6 +56,7 @@ import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
+import { makeStoryConsumer, nextEvent } from "#knowledge/story.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { ensureVault } from "#knowledge/vault.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
@@ -306,7 +307,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // `resolveModel` is a thunk, not a frozen string, so a live `tiers.yaml` edit reaches the very next
     // delivery — the SAME lazy-resolution precedent `durable/src/factory.ts`'s own `wikiIngest` wiring uses.
     const resolveKeeperModel = () => real.policy.resolveModelFor("keeper");
-    owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo));
+    owner.factory.backbone.register(makeStoryConsumer(owner.factory, f.store, vault, await nextEvent(f.store)));
+    owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo, leftOutIn(repo)));
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension

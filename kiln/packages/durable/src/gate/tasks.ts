@@ -88,6 +88,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                   od.list = plain(accepted(plain(od.list!), gate, request.move.accepts, { by: request.move.decidedBy, gateId, at: decidedAt }));
                   await appendEvent(tx, { type: "objection.accepted", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), objections: request.move.accepts.map((a) => a.n) } });
                 }
+                if (request.kind !== "withdraw" && request.move.looked?.length) { const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], met = request.move.looked.filter((l) => l.met).length; await appendEvent(tx, { type: "criteria.looked", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), met, notMet: request.move.looked.length - met } }); }
                 if (request.sent) await send(tx, s, gateId, request.key, request.sent);
                 if (request.kind !== "withdraw" && request.move.kind === "approve" && s.work) {
                   const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], od = await tx.doc<ObjectionsDocData>("kiln.objections", feature, {}), paper = await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {}), files = paper.files && [...(request.sent?.answers.files ?? paper.files), ...(paper.drawings ?? [])], unseen = od.seen?.[gate] && files ? unseenIn(plain(od.seen[gate]!), plain(files)) : [];

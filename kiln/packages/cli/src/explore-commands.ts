@@ -249,7 +249,7 @@ async function model(d: Desk, words: string[]): Promise<number> {
   const pick = choose(s, d, id);
   if (pick.to !== undefined) {
     const leaves = `"${id}" does not run on this machine. If it is allowed for "${s.name}", this leaves the machine:
-  what     when a scan describes a module, the text of that module's files, and the first files of the modules it uses, from ${s.repository};
+  what     when a scan describes a module, the text of that module's files, and the first files of the modules it uses with what was written about those, from ${s.repository};
            when you ask a question, the question, and the parts of the code, its history and its pages that are read for it; the same when you follow a trace
            lines in which KILN recognises a secret are taken out; it does not recognise every secret
   to whom  ${pick.to}`;

@@ -1,15 +1,17 @@
 // r63 T023 to T025 (FR-020 to FR-023, US3): a judge's objections have numbers, the author answers them once, the judge looks again, and a person who approves over one says why.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { partsOf } from "#contracts/documents/parts.ts";
 import type { Factory } from "#durable/factory.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { DocName } from "#durable/store.ts";
 import type { Move } from "#durable/types.ts";
-import { acceptsFault, answersIn, look, notAccepted, type Objection, type ObjectionsDocData } from "#durable/walk/objections.ts";
+import { acceptsFault, answersIn, look, notAccepted, type Objection, type ObjectionsDocData, NOTHING_TO_ADD, remarkIn } from "#durable/walk/objections.ts";
 import { GOOD, openPlayed, turnsIn, type Writes } from "./support-child/feature-owner.ts";
 import { approveRoadmap, openRoadmap, withRows } from "./support-child/roadmap.ts";
 
@@ -103,6 +105,16 @@ test("a person's own words are approved without another reading, and the record 
   assert.deepEqual((await x.doc<ObjectionsDocData>("kiln.objections", "retry"))!.unseen, { [A1]: [{ file: "design.md", part: "design/parts", title: "Parts" }] }); assert.deepEqual(await x.events("judge.not-seen"), [{ gate: "2-architecture", round: 1, parts: 1 }]);
   const g = (await x.f.walks.next("retry", A1)).openGate; if (g) assert.deepEqual(((await x.f.brief(g.gateId))!.evidence as any).objections.unseen, [{ gate: "2-architecture", parts: [{ file: "design.md", part: "design/parts", title: "Parts" }] }]);
 }, () => ({}), (role, n) => (role === "spec-writer" ? { "spec.md": "# Feature Specification: Retry\n\n## User Scenarios & Testing\n\n### User Story 1 - Pay (Priority: P1)\n\nA person pays.\n\n## Requirements\n\n### Functional Requirements\n\n- **FR-001**: It MUST try again.\n\n## Success Criteria\n\n- **SC-001**: It works.\n" } : writes(role, n))));
+const ASKS = "\n## Open questions\n\n- Q: How often? → suggested: 3 times | 5 times\n", asking: Writes = (role, n) => (role === "architecture-designer" ? { "design.md": DESIGN(n) + ASKS } : writes(role, n)), answer = async (x: X, text: string): Promise<void> => { const v = await x.f.drafts.save(A1, ME, { kind: "answer", file: "design.md", part: partsOf(DESIGN(1) + ASKS).find((p) => p.question)!.key, text }); assert.equal(v.status, "saved", JSON.stringify(v)); };
+test("the suggested answer is what the judge has read, so taking it is no approval without a reading; another answer is one", async () => {
+  for (const [text, parts] of [["3 times", undefined], ["5 times", ["How often?"]], ["4 times", ["How often?"]]] as const) await atArchitecture(async (x) => {
+    await answer(x, text); assert.equal((await x.move(A1, { answers: (await x.f.drafts.read(A1, ME))!.digest! })).status, "committed");
+    assert.deepEqual((await x.doc<ObjectionsDocData>("kiln.objections", "retry"))!.unseen?.[A1]?.map((u) => u.title), parts, text); assert.equal((await x.events("judge.not-seen")).length, parts ? 1 : 0);
+  }, () => ({}), asking);
+});
+test("a judge who is asked again is told of the suggested answer that the person took", () => atArchitecture(async (x) => {
+  await answer(x, "3 times"); assert.equal((await x.f.lookAgain(A1, "l1", ME)).status, "applied"); await looked(x); assert.match(x.briefs("architecture-critic").at(-1)!, /Changed by the person since you read it[\s\S]*How often\?[\s\S]*A: 3 times/);
+}, () => ({}), asking));
 test("asked to look again, the judge reads the person's changes beside its objections, and its new judgment counts at the open gate", () => atArchitecture(async (x) => {
   await mine(x, "Two, and a worker."); const old = (await x.f.brief(A1))!; assert.equal((await x.f.lookAgain(A1, "l1", ME)).status, "applied"); assert.equal((await x.f.lookAgain(A1, "l1", ME)).status, "repeat"); await looked(x);
   const b = x.briefs("architecture-critic"); assert.equal(b.length, 3); assert.match(b[2]!, /Changed by the person since you read it[\s\S]*design\.md, Parts now says:\nTwo, and a worker\.[\s\S]*Your earlier objections[\s\S]*O2\./); assert.ok((await x.list()).every((o) => o.state === "settled"));
@@ -114,3 +126,9 @@ test("looking again has its limits: a person, an open gate with a judged documen
   await no(A1, /only a person/, "script:x"); await no("gate:retry:9-pr:1", /unknown-gate/); await no(C, /no judge reads/);
   for (let n = 0; n < 3; n++) { assert.equal((await x.f.lookAgain(A1, `l${n}`, ME)).status, "applied"); await looked(x); } await no(A1, /3 times/); await x.move(A1, {}); await until(async () => { const r = await x.f.lookAgain(A1, `z${Math.random()}`, ME) as any; return r.status === "refused" && /decided/.test(r.detail); });
 }, () => ({})));
+test("a report is read without its answers to objections, and one that has nothing to add is no remark", () => {
+  for (const nothing of ["", "Nothing to add.", "**Nothing to add**", "nothing to add\n\n## Objections\n\nO1: changed — it waits", "O2: I disagree, because the person decided it"]) assert.equal(remarkIn(nothing), "", nothing);
+  assert.equal(remarkIn("Not done: the wait.\n\n**Objections**\n\nO1: changed — it waits\nO2: I disagree, because it is decided"), "Not done: the wait."); assert.equal(remarkIn("O1: changed — it waits\n\nNot done: the wait."), "Not done: the wait.", "what stands after the answers is kept");
+  assert.equal(remarkIn("Nothing to add. But look at the loop."), "Nothing to add. But look at the loop.");
+  assert.ok(readFileSync(new URL("../../../../../kiln.config/agents/worker.md", import.meta.url), "utf8").includes(`"${NOTHING_TO_ADD}"`), "the worker is told these words");
+});

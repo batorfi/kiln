@@ -11,7 +11,7 @@ import { pairOf } from "#durable/record/refs.ts";
 import { Refuse } from "#durable/commands.ts";
 import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts";
 import type { Tx } from "#durable/store.ts";
-import type { FindingKind, WikiFindingDocData } from "#durable/types.ts";
+import type { FindingKind, FindingLink, WikiFindingDocData } from "#durable/types.ts";
 
 export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string, about: { scope?: "factory" | "workshop"; model?: string; where?: "local" | "private" | "remote"; kind?: "document" } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
@@ -72,7 +72,7 @@ export async function commitLintCompleted(commands: CommandApi, unit: string, fi
     return null;
   });
 }
-export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string, about: { kind?: FindingKind; scope?: "factory" | "workshop" } = {}): Promise<CommandOutcome<null>> {
+export async function commitLintFinding(commands: CommandApi, findingId: string, page: string | null, text: string, by: string, about: { kind?: FindingKind; scope?: "factory" | "workshop"; link?: FindingLink } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-lint-finding:${findingId}`;
   return commands.run(key, "wiki.lint-finding", { findingId, page }, async (tx: Tx) => {
     await tx.doc<WikiFindingDocData>("kiln.wiki-finding", findingId, {}).then((doc) => {
@@ -83,6 +83,7 @@ export async function commitLintFinding(commands: CommandApi, findingId: string,
       doc.openedAt = Date.now();
       if (about.kind) doc.kind = about.kind;
       if (about.scope) doc.scope = about.scope;
+      if (about.link) doc.link = about.link;
     });
     const pair = pairOf("text", { kind: "wiki-finding", id: findingId }, text);
     await appendEvent(tx, { type: "wiki.lint-finding", subject: `wiki-finding:${findingId}`, at: Date.now(), actor: by, cause: key, data: { findingId, page, ...pair } });
@@ -138,6 +139,15 @@ export async function commitDigestAdded(commands: CommandApi, gateId: string, fe
   const key = `wiki-digest-added:${gateId}`;
   return commands.run(key, "wiki.digest-added", { gateId, featureId, unit, pagesWritten, commit }, async (tx: Tx) => {
     await appendEvent(tx, { type: "wiki.digest-added", subject: `wiki-gate:${gateId}`, at: Date.now(), actor: "factory", cause: key, data: { gateId, featureId, unit, pagesWritten, commit } });
+    return null;
+  });
+}
+
+/** KILN told of a gate on the page with the story of its feature. The same fact as a digest that was added, under a key of its own: a gate can have both. */
+export async function commitStoryTold(commands: CommandApi, gateId: string, featureId: string, unit: string, page: string, commit: string | null): Promise<CommandOutcome<null>> {
+  const key = `wiki-story-told:${gateId}`;
+  return commands.run(key, "wiki.story-told", { gateId, page }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.digest-added", subject: `wiki-gate:${gateId}`, at: Date.now(), actor: "factory", cause: key, data: { gateId, featureId, unit, pagesWritten: [page], commit } });
     return null;
   });
 }

@@ -75,6 +75,7 @@ test("it changes a file, asks, waits without the model, runs after the yes, and 
   r.yes(c); assert.equal(await r.ended(), "complete");
   const done = r.command(0); assert.deepEqual([done.state, done.exit, done.output, done.busy], ["done", 0, "42\n", false]);
   assert.match(r.seen.at(-1)!.text, /exit code 0[\s\S]*<output>\n42/); assert.equal(lastWords(r.bed.bench, r.session), "Yes. It printed 42.");
+  assert.match(r.seen[0]!.text, /You have 40 steps for this task, and each of your replies is one: 40 are left/);
   assert.deepEqual(r.seen[0]!.tools, ["change-file", "list-sources", "read-source", "run-command", "search-sources"]);
   assert.equal(runGit(r.repo, "show", `${done.commit}:src/new.mjs`), "console.log(6 * 7)");
   assert.deepEqual(filesContaining("SECRETQUESTION", [r.bed.storeDir]), []); assert.deepEqual(filesContaining("node src/new.mjs", [r.bed.storeDir]), []);

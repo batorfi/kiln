@@ -13,7 +13,7 @@ import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane } from "#lane/lane-task.ts";
 import { loadConfigRoster } from "#workers/config-roster.ts";
 import { createWorkers } from "#workers/conversation.ts";
-import { MOST_FILES, reviewPort } from "../src/review-port.ts";
+import { MOST_FILES, reviewPort, rulesIn } from "../src/review-port.ts";
 import { commitAll, gitIn, put, withRepo } from "../../scan/tests/support/repo.ts";
 import { mkMove } from "../../durable/tests/walk/support.ts";
 
@@ -35,6 +35,12 @@ test("a judge may read the specification, the changed files and the files that u
 }));
 
 const RULES = { ".specify/memory/constitution.md": "# C\n", ".specify/memory/experience-charter.md": "# E\n", ".specify/memory/design-system/tokens/color.json": "{}\n", ".specify/memory/design-system/design-system.md": "# D\n" };
+
+test("a judge may read what a changed file uses itself, but not what stands behind that, nor what a person left out", () => withRepo({ ...BASE, "src/bank.ts": 'import { wire } from "./wire.ts";\nexport const bank = wire;\n', "src/wire.ts": "export const wire = 1;\n", "private/key.ts": "export const key = 1;\n", ".kilnignore": "private/\n" }, async (dir) => {
+  gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing"); const from = await reviewPort.start(dir);
+  put(dir, { "src/price.ts": 'import { bank } from "./bank.ts";\nimport { key } from "../private/key.ts";\nimport { till } from "./till.ts";\nexport const price = bank + key;\n' }); commitAll(dir);
+  const m = await reviewPort.materialFor("billing", dir, from); assert.match(m.text, /Files that use a changed file:\n- src\/till\.ts\n\nFiles that a changed file uses:\n- src\/bank\.ts\n\n/); assert.ok(m.files.includes("src/bank.ts")); assert.doesNotMatch(m.text, /wire|key/); assert.match(m.text, /1 file\(s\) are kept from you/);
+}));
 
 test("a judge may read the rules of the project, but not pictures or other files beside them, nor one that is left out", () => withRepo({ ...BASE, ...RULES, ".specify/memory/experience-charter/samples/s1.svg": "<svg/>\n", ".specify/memory/notes.md": "x", ".kilnignore": ".specify/memory/design-system/tokens/\n" }, async (dir) => {
   gitIn(dir, "branch", "-M", "main"); gitIn(dir, "checkout", "-q", "-b", "billing");
@@ -184,3 +190,9 @@ test("r44: each place a judge names is looked up in the code it judged, committe
     assert.deepEqual(await reviewPort.placed!(dir, [{ text: "y", basis: ["other"] }]), [{ text: "y", basis: ["other"] }]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test("whoever designs is told where the rules stand: files by name, folders once, and nothing that is left out or is a link", () => withRepo({ ...BASE, ...RULES, ".specify/memory/experience-charter/wire.html": "x", ".specify/memory/notes.md": "x" }, async (dir) => {
+  assert.deepEqual(await rulesIn(dir), [".specify/memory/constitution.md", ".specify/memory/design-system/", ".specify/memory/experience-charter.md", ".specify/memory/experience-charter/"]);
+  rmSync(join(dir, ".specify/memory/constitution.md")); symlinkSync(join(dir, "src/price.ts"), join(dir, ".specify/memory/constitution.md")); put(dir, { ".kilnignore": ".specify/memory/design-system/\n.specify/memory/experience-charter/\n" });
+  assert.deepEqual(await rulesIn(dir), [".specify/memory/experience-charter.md"]);
+}));
+test("a project without rules names none", () => withRepo(BASE, async (dir) => { assert.deepEqual(await rulesIn(dir), []); }));

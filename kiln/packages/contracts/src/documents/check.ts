@@ -1,7 +1,7 @@
 // r63 T015 (FR-011, research R6): what is wrong with a document can often be said without a model. The writer gets this list and tries again, before a person reads anything.
 // Pure. Only what is certain is a fault: a person must never lose a round because KILN had a taste of its own.
 import { linesOf, partsOf, type Part } from "./parts.ts";
-import { buildTasks, orderFaults } from "./tasks.ts";
+import { buildTasks, orderFaults, wordsOf } from "./tasks.ts";
 
 export type FaultKind = "missing" | "empty" | "too-long" | "template" | "section" | "number" | "unclear" | "question" | "task" | "drawing";
 export interface Fault { kind: FaultKind; file: string; /** From 1. Null: about the whole document. */ line: number | null; /** For the writer and for a person. */ says: string }
@@ -17,7 +17,13 @@ export interface ToCheck {
   spec?: string | null;
   /** It is written for the next writer, who asks the person. A question here would have to be answered twice. */
   asksNobody?: boolean;
+  /** A document of the project, older than the feature: it keeps its own form, and only an empty one is a fault. */
+  ofProject?: boolean;
+  mostWords?: number;
+  /** For `tasks.md`: the most words of one task, without its files and the numbers it serves. Its first line then has a most, too. */
+  mostTaskWords?: number;
 }
+export const MOST_TITLE = 80;
 export const MOST_QUESTIONS = 3;
 const MOST_LETTERS = 400_000, MOST_NAMED = 12;
 /** Without Spec Kit's template these are the headings that the agent files ask for. A word of each has to be in a heading. */
@@ -49,13 +55,21 @@ export function numbersIn(text: string, letters: string): Set<string> {
   const out = new Set<string>(); for (const m of text.matchAll(new RegExp(`\\b${letters}-(\\d{1,5})(?:\\s{0,3}(?:to|through|–|-|\\.\\.\\.?)\\s{0,3}${letters}-(\\d{1,5}))?`, "g"))) { const a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2]); for (let n = a; n <= Math.max(a, Math.min(b, a + 200)); n++) out.add(`${letters}-${n}`); } return out;
 }
 
+/** A diagram is no text to read, so its lines do not count. One that is never closed counts. */
+function withoutDiagrams(text: string): string {
+  const out: string[] = []; let held: string[] | null = null;
+  for (const l of text.split("\n")) { if (held) { held.push(l); if (/^\s*```\s*$/.test(l)) held = null; } else if (/^\s*```mermaid\s*$/.test(l)) held = [l]; else out.push(l); }
+  return [...out, ...(held ?? [])].join("\n");
+}
 export function checkDocument(d: ToCheck): Checked {
   const faults: Fault[] = [], fine: string[] = [], fault = (kind: FaultKind, line: number | null, says: string): void => { faults.push({ kind, file: d.file, line, says }); };
   if (d.text === null) { fault("missing", null, `${d.file} was not written`); return { faults, fine }; }
-  if (d.text.length > MOST_LETTERS) { fault("too-long", null, `${d.file} has ${d.text.length} letters; more than ${MOST_LETTERS} cannot be read at a gate`); return { faults, fine }; }
+  if (!d.ofProject && d.text.length > MOST_LETTERS) { fault("too-long", null, `${d.file} has ${d.text.length} letters; more than ${MOST_LETTERS} cannot be read at a gate`); return { faults, fine }; }
+  if (d.ofProject) { if (d.text.trim() === "") fault("empty", null, `${d.file} is empty`); return { faults, fine }; }
   const parts = partsOf(d.text), words = [...spoken(d.text)];
   if (!parts.some((p) => p.text.trim() !== "")) { fault("empty", null, `${d.file} is empty`); return { faults, fine }; }
 
+  if (d.mostWords !== undefined) { const n = withoutDiagrams(d.text).split(/\s+/).filter(Boolean).length; if (n > d.mostWords) fault("too-long", null, `${d.file} has ${n} words; write at most ${d.mostWords}, and leave out what other documents say already`); }
   const left: number[] = [], unclear: number[] = [], own = new Set(d.template ? [...spoken(d.template)].map(([, l]) => l.trim()).filter((l) => /\[[^\]]{3,}\]/.test(l)) : []);
   for (const [n, l] of words) if (UNCLEAR.test(l)) unclear.push(n); else if (PLACEHOLDER.test(l) || own.has(l.trim())) left.push(n);
   for (const n of left.slice(0, MOST_NAMED)) fault("template", n, `line ${n} still has words of the template: ${linesOf(d.text)[n - 1]!.trim().slice(0, 100)}`);
@@ -78,6 +92,7 @@ export function checkDocument(d: ToCheck): Checked {
   if (d.file === "tasks.md") {
     const tasks = parts.filter((p) => p.kind === "task"); if (tasks.length === 0) fault("task", null, "there is no task in the form “- [ ] T001 …”");
     const built = buildTasks(d.text), without = tasks.filter((_, i) => built[i]!.files.length === 0); for (const t of without.slice(0, MOST_NAMED)) fault("task", t.from + 1, `${t.id} names no file`);
+    if (d.mostTaskWords !== undefined) { const long = built.flatMap((b, i): [number, string][] => { const n = wordsOf(b); return [...(n > d.mostTaskWords! ? [[i, `${b.id} has ${n} words without its files and numbers; write at most ${d.mostTaskWords}: what must be true afterwards, and not the code`] as [number, string]] : []), ...(b.title.length > MOST_TITLE ? [[i, `the first line of ${b.id} is longer than ${MOST_TITLE} letters; say in it only what changes`] as [number, string]] : [])]; }); for (const [i, says] of long.slice(0, MOST_NAMED)) fault("too-long", tasks[i]!.from + 1, says); }
     for (const f of orderFaults(built).slice(0, MOST_NAMED)) fault("task", tasks.find((t) => t.id === f.id)!.from + 1, f.says);
     if (d.spec) { const wants = [...new Set(requirements(partsOf(d.spec)).map((p) => one(p.id!)))], has = numbersIn(tasks.map((t) => t.text).join("\n"), "FR"), none = wants.filter((w) => !has.has(w)), strange = [...has].filter((h) => !wants.includes(h));
       if (none.length > 0) fault("task", null, `no task names ${none.length === 1 ? "the requirement" : "the requirements"} ${some(none)}`); if (strange.length > 0) fault("task", null, `the specification has no ${some(strange)}`); if (none.length === 0 && wants.length > 0) fine.push(`each of the ${wants.length} requirements has a task`); }

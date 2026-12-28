@@ -46,6 +46,14 @@ export async function currentContentAt(root: string, path: string): Promise<stri
 /** r56: whether a commit can be read here at all. Without that, a file that "was not there" says nothing. */
 export const hasCommit = (root: string, commit: string): Promise<boolean> => (/^[0-9a-f]{7,64}$/.test(commit) ? git(root, ["cat-file", "-e", `${commit}^{commit}`]).then(() => true, () => false) : Promise.resolve(false));
 
+/** The files that differ between two commits, without those a commit took away. Null: one of the two cannot be read here. */
+export async function changedBetween(root: string, base: string, commit: string): Promise<string[] | null> {
+  if (!(await hasCommit(root, base)) || !(await hasCommit(root, commit))) return null;
+  return (await git(root, ["diff", "--no-ext-diff", "--no-renames", "--diff-filter=d", "--name-only", "-z", base, commit])).split("\0").filter(Boolean);
+}
+/** What changed in one file, as Git shows it. */
+export const changeIn = (root: string, base: string, commit: string, path: string): Promise<string> => git(root, ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", base, commit, "--", `:(literal)${path}`]).then((t) => t.slice(Math.max(0, t.indexOf("\n@@") + 1)));
+
 /** `root`'s current `HEAD` commit — what a freshly-baked excerpt is labelled with, and what the drift check
  * (T035) compares a page's own cited commit against. */
 export async function currentCommit(root: string): Promise<string> {

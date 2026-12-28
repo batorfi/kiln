@@ -9,10 +9,10 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { showRecord } from "#durable/record/tools.ts";
 import type { LaneApi, Refusal } from "#durable/types.ts";
 import { candidateDigest, readCandidates, runCandidateCommand } from "#director/roadmap/candidates.ts";
-import { decideRowProposal, proposeRows, readReshape, rowProposals, type RowProposal } from "#director/roadmap/reshape.ts";
+import { decideRowProposal, proposeRows, readReshape, rowProposals, standsAt, type RowProposal } from "#director/roadmap/reshape.ts";
 import { editRoadmapRow } from "#director/roadmap/rows.ts";
 import { requestAlternative, runRoadmapShapeUnit } from "#director/roadmap/session.ts";
-import { allRoadmapRows } from "#director/roadmap/versions.ts";
+import { allRoadmapRows, rowsInOrder } from "#director/roadmap/versions.ts";
 
 const ANA = "human@ana";
 const lane = (): LaneApi => { const held = new Set<number>(); return { async acquire(s) { held.add(s); return { holder: s, since: Date.now() }; }, async release(s) { held.delete(s); }, holds: (s) => held.has(s) }; };
@@ -69,6 +69,16 @@ test("what does not fit is refused whole, and leaves nothing behind", () => worl
   assert.deepEqual(await rowProposals(store), []);
 }));
 
+test("a reply that does not fit is asked for once more, and the second one counts; the planner sees what needs what", () => world(async (f, store, say, seen) => {
+  await editRoadmapRow(f.commands, store, "r2", { deps: ["r1"] }, ANA);
+  const before = seen.length, shaping = shape(f, store); say("I would add photos."); 
+  while (seen.length < before + 1) await new Promise((r) => setTimeout(r, 5));
+  say(JSON.stringify({ rows: [ADD] }));
+  const out = await shaping as { kind: string; proposals: RowProposal[] };
+  assert.equal(out.kind, "proposals", JSON.stringify(out)); assert.equal(seen.length, before + 2); assert.equal(out.proposals.length, 1);
+  assert.match(seen.at(-1)!, /- r2: Pinned one \[needs Capture\] \(pinned[\s\S]*Your last answer cannot be used: the planner's reply was not the JSON it was asked for\. Answer again[\s\S]*I would add photos\./);
+}));
+
 test("a question is kept as one, and an alternative gives proposals too", () => world(async (f, store, say, seen) => {
   say('{"question":"Is a photo a note?"}');
   assert.deepEqual(await shape(f, store), { kind: "question", sessionId: "s1" });
@@ -95,6 +105,25 @@ test("a row that changed meanwhile, was pinned or lost its requirement is not ov
   assert.equal((await decideRowProposal(f.commands, store, b.id, "accept", ANA)).status, "applied", "refused once, and free again");
   assert.match((await why({ id: "row-nothing" } as RowProposal))!, /there is no proposal/);
 }));
+
+test("a new row says what it needs and where it stands: accepted it stands there, one that needs a proposal waits for it, and what is gone cannot be accepted", () => world(async (f, store, say, seen) => {
+  await editRoadmapRow(f.commands, store, "r3", { short: "Export", deps: [] }, ANA); const names = async () => (await rowsInOrder(store)).map((r) => r.short), add = (title: string, more: object) => ({ op: "add", title, reason: "x", serves: [], ...more });
+  assert.deepEqual(await names(), ["Capture", "Pinned one", "Export"]);
+  say(JSON.stringify({ rows: [add("Photos", { needs: ["r1"], after: "Capture", whyHere: "A photo is of a capture." }), add("Albums", { needs: ["photos"] }), add("Welcome", { after: "first" }), add("Print", { needs: ["r3"], after: "first" }), add("Frames", { needs: ["Albums"], after: "Albums" })] }));
+  const out = await shape(f, store) as { proposals: RowProposal[] }, open = (await rowProposals(store)).filter((p) => p.state === "open"), of = (n: string) => open.find((p) => p.short === n)!, take = (n: string, d: "accept" | "decline" = "accept") => decideRowProposal(f.commands, store, of(n).id, d, ANA), why = async (n: string) => ((await take(n)) as Refusal).detail!;
+  assert.deepEqual(open.map((p) => p.short), ["Photos", "Albums", "Welcome", "Print", "Frames"], JSON.stringify(out)); assert.deepEqual(of("Albums").needs, [{ proposal: of("Photos").id, name: "Photos" }]); assert.equal(of("Photos").whyHere, "A photo is of a capture.");
+  assert.match(await why("Albums"), /it needs "Photos", which is only proposed: accept that one first/); assert.deepEqual(await names(), ["Capture", "Pinned one", "Export"]);
+  assert.equal((await take("Photos")).status, "applied"); assert.deepEqual(await names(), ["Capture", "Photos", "Pinned one", "Export"]); const photos = (await rowsInOrder(store))[1]!; assert.deepEqual(photos.deps, ["r1"]);
+  assert.equal((await take("Welcome")).status, "applied"); assert.equal((await take("Print")).status, "applied"); assert.deepEqual(await names(), ["Welcome", "Capture", "Photos", "Pinned one", "Export", "Print"], "never before what it needs");
+  assert.equal((await take("Albums", "decline")).status, "applied"); assert.match(await why("Frames"), /it needs "Albums", which was declined/);
+  for (const [rows, say_] of [[[add("A", { needs: ["r9"] })], /"A" names "r9", which is no row of the list/], [[add("A", { after: "B" }), add("B", {})], /none that was added before it/], [[add("A", { needs: ["A"] })], /"A" names "A"/], [[add("A", { needs: "r1" })], /not a list of names/]] as const) { say(JSON.stringify({ rows })); assert.match(((await shape(f, store)) as { detail: string }).detail, say_); }
+  say(JSON.stringify({ rows: [add("Stickers", { needs: ["Frames"] })] })); await shape(f, store); assert.deepEqual((await rowProposals(store)).at(-1)!.needs, [{ proposal: of("Frames").id, name: "Frames" }], "one that waits from before can be needed too"); assert.match(seen.at(-1)!, /"after" names the row/);
+}));
+test("where a row stands is worked out from what is there now", () => {
+  const at = (p: object, ids = ["a", "b", "c"]) => standsAt(p as never, ids, (id) => (id === "p1" ? { state: "open" } : id === "p2" ? { state: "accepted", rowId: "b" } : undefined));
+  assert.equal(at({}).at, 3); assert.equal(at({ after: { row: "a", name: "A" } }).at, 1); assert.equal(at({ after: { proposal: "p2", name: "B" } }).at, 2); assert.deepEqual(at({ after: { proposal: "p1", name: "P" } }), { at: 3, needs: [], waits: [], gone: [], behind: "P" }); assert.equal(at({ after: { row: "z", name: "Z" } }).at, 3, "a place that is gone is no reason to refuse");
+  assert.deepEqual(at({ needs: [{ row: "z", name: "Z" }] }).gone, [{ name: "Z", declined: false }]); assert.equal(at({}, []).at, 0);
+});
 
 test("without an approved PRD a change serves nothing", () => {
   assert.deepEqual(readReshape(JSON.stringify({ rows: [{ op: "add", title: " A  b ", reason: "c" }] }), [], new Set(), []), { rows: [{ op: "add", short: "A b", serves: [], reason: "c" }] });

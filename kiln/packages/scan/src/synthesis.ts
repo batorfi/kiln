@@ -11,6 +11,7 @@ import type { RepositoryResult } from "./repository.ts";
 import { moduleId, type StructureResult } from "./structure.ts";
 import { discoverSignals, type DiscoveredSignal } from "./discovery.ts";
 import type { ComplexityFact } from "./complexity.ts";
+import { withoutSources, type Term } from "./described.ts";
 import { buildMap, where } from "./map.ts";
 
 export interface ScanReport {
@@ -29,7 +30,7 @@ export interface ScanReport {
  * distinct from a successfully-written page that merely carries some `"inferred"` claims (an expected, normal
  * outcome, not a gap FR-026's own `notUnderstood` is meant to name). */
 /** `unit` (r43): the step that produced it. A later scan of the same commit describes only the modules that no model has described. */
-export type UnderstandingFact = ({ module: string; status: "completed"; label: Label; openQuestions: string[] } | { module: string; status: "failed"; reason: string }) & { unit?: number };
+export type UnderstandingFact = ({ module: string; status: "completed"; label: Label; openQuestions: string[]; /** Absent in what an earlier scan found out. */ terms?: Term[] } | { module: string; status: "failed"; reason: string }) & { unit?: number };
 
 export interface SynthesisInput {
   /** r43: the last run of the tests, if there was one. */
@@ -157,15 +158,14 @@ function hotSpotsAndRisksPage(repository: RepositoryResult, complexity: Complexi
   return lines.join("\n");
 }
 
-/** FR-025: domain terms live inside each module's own page, in the prose pass 5 actually wrote — this page
- * never extracts a flat term list of its own (`kiln.config/agents/codebase-understanding.md`'s own end-of-run
- * message names no such list, and inventing one here would mean guessing at terms nobody actually reported).
+/** FR-025: the terms that the module pages list, each with the words and the source of its page. Two modules may give one term another meaning: then both stand here.
  * Honestly empty when pass 5 has not run or wrote no page at all. */
 function glossaryPage(understanding: UnderstandingFact[]): string {
   const understood = understanding.filter((u): u is Extract<UnderstandingFact, { status: "completed" }> => u.status === "completed");
   if (understood.length === 0) return "# Glossary\n\nNo domain terms yet — the understanding pass (pass 5) has not written any module page. This page\nis honestly empty rather than guessed; see each module's own page once pass 5 has run.\n";
-  const lines = ["# Glossary", "", "Domain terms are described within each module's own page, as pass 5 wrote them:", ""];
-  for (const u of understood) lines.push(`- [[modules/${u.module}]]${u.label === "inferred" ? " (inferred)" : ""}`);
+  const terms = understood.flatMap((u) => (u.terms ?? []).map((t) => ({ ...t, module: u.module }))).sort((a, b) => a.term.localeCompare(b.term, "en", { sensitivity: "base" }) || a.module.localeCompare(b.module)), without = understood.filter((u) => !u.terms?.length);
+  const lines = ["# Glossary", "", "The words of this code, as a model described them module by module.", "", ...terms.map((t) => `- **${t.term}**: ${t.means} ([[modules/${t.module}]])`)];
+  if (without.length > 0) lines.push(...(terms.length > 0 ? ["", "## No terms listed", ""] : []), ...without.map((u) => `- [[modules/${u.module}]]${u.label === "inferred" ? " (inferred)" : ""}`));
   return lines.join("\n");
 }
 
@@ -222,7 +222,7 @@ function startPage(i: SynthesisInput): string {
   // The parts that most others use, then the largest ones. Folders with only tests are no main part.
   const onlyTests = new Set(buildCi.testCoverage.filter((t) => t.onlyTests).map((t) => t.module));
   const main = structure.modules.filter((m) => !onlyTests.has(moduleId(m))).sort((a, b) => (usedBy.get(moduleId(b)) ?? 0) - (usedBy.get(moduleId(a)) ?? 0) || b.files.length - a.files.length);
-  const purpose = (id: string): string => { const p = prose[id] === undefined ? null : firstParagraph(prose[id]); return p ? p.text.replace(/\|/g, "\\|") : "not described"; };
+  const purpose = (id: string): string => { const p = prose[id] === undefined ? null : firstParagraph(prose[id]); return p ? withoutSources(p.text).replace(/\|/g, "\\|") : "not described"; };
   const about = i.readme ? firstParagraph(i.readme.text) : null, described = Object.keys(prose).length;
   const lines = ["# Start here", "", "What is in this code, where to look first, and what looks fragile. About fifteen minutes with the pages it links to.", "", "## What it does", ""];
   if (about) lines.push(`The repository says of itself (\`${i.readme!.path}:${about.from}-${about.to}\`)${measured}:`, "", `> ${about.text}`);
@@ -288,7 +288,7 @@ export function runSynthesis(i: SynthesisInput): SynthesisResult {
     notUnderstood: i.understanding.filter((u) => u.status === "failed").map((u) => u.module),
     durationMs: Date.now() - i.startedAt,
     modelsUsed: i.understanding.some((u) => u.status === "completed") && i.model && i.model !== "none" ? [i.model] : [],
-    leftMachine: i.sentTo ? [{ what: "the files of each module that a model described, and the first files of the modules they use, without the values of secrets KILN recognised", policy: i.sentTo }] : "nothing",
+    leftMachine: i.sentTo ? [{ what: "the files of each module that a model described, and the first files of the modules they use with what was written about those modules, without the values of secrets KILN recognised", policy: i.sentTo }] : "nothing",
   };
   pages.push(page(`pages/codebase/Scan report ${dateISO}.md`, i.commit, "measured", scanReportPage(report, dateISO)));
   return { pages, report };

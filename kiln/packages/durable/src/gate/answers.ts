@@ -2,14 +2,14 @@
 // It goes out in the same commit as their move, or not at all: the move names the draft that was shown, by its digest, so nothing half written is sent and nothing written is lost without a word.
 import { checkDocument, faultsSaid } from "#contracts/documents/check.ts";
 import { changedWords, type OwnWords } from "#contracts/documents/compare.ts";
-import { openQuestions, PartError, partsOf, withAnswer, withWords, type Part } from "#contracts/documents/parts.ts";
+import { PartError, partsOf, withAnswer, withWords, type Part } from "#contracts/documents/parts.ts";
 import { isActor } from "#contracts/events/grammar.ts";
 import { canonicalJson, plain, sha256Hex } from "../canonical.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import type { Tx } from "../store.ts";
 import { refused, type FeatureCopy, type FeatureWorkDocData, type Move, type Refusal } from "../types.ts";
-import type { GateDocumentDocData, GateFile } from "../walk/document-check.ts";
+import { openIn, type GateDocumentDocData, type GateFile } from "../walk/document-check.ts";
 import type { MoveDocData } from "./documents.ts";
 
 export type DraftKind = "comment" | "words" | "answer";
@@ -51,7 +51,7 @@ export function applied(files: readonly GateFile[], d: GateDraftDocData | undefi
   });
 }
 export interface Draft extends GateDraftDocData { digest: string | null; /** Of the writer's questions, those that are still open. */ open: number }
-const shown = (d: GateDraftDocData | undefined, files: readonly GateFile[]): Draft => ({ ...plain(d ?? {}), digest: draftDigest(d), open: applied(files, d, true).reduce((n, f) => n + openQuestions(partsOf(f.text)).length, 0) });
+const shown = (d: GateDraftDocData | undefined, files: readonly GateFile[]): Draft => ({ ...plain(d ?? {}), digest: draftDigest(d), open: applied(files, d, true).reduce((n, f, i) => n + openIn(files[i]!, f.text), 0) });
 export async function readDraft(s: Pick<Services, "store">, gateId: string, by: string): Promise<Draft | null> {
   const g = await s.store.snapshot<GateDocumentDocData>("kiln.gate-document", gateId); return g?.files ? shown(await s.store.snapshot<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, by)), g.files) : null;
 }
@@ -66,7 +66,7 @@ export async function saveDraft(s: Services, gateId: string, by: string, item: D
       if (!g.files) no("this gate has no document", "unknown-gate"); if (m.record || m.withdrawn) no("this gate is decided", "stale"); if (!Object.hasOwn(LIST, item?.kind)) no("write a comment, words or an answer"); if (!file) no("this gate has no such document");
       const part = drawing ? undefined : partsOf(file!.text).find((p) => p.key === item.part); if ((drawing ? !PLACE.test(item.part) : !part) && item.text !== null) no("this part is not in the document");
       if (item.text !== null && (typeof item.text !== "string" || item.text.length > MOST[item.kind])) no(`this can have at most ${MOST[item.kind]} letters`);
-      if (item.kind === "answer" && part && part.kind !== "question") no("this part asks nothing");
+      if (item.kind === "answer" && part && (part.kind !== "question" || (file as GateFile).was !== undefined)) no("this part asks nothing");
       const d = await tx.doc<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, by), {}), list = LIST[item.kind], rest = (d[list] ?? []).filter((w) => !(w.file === item.file && w.part === item.part)), text = item.text?.replace(/\r\n?/g, "\n").trim() ?? "", as = item.kind === "words" && text === part?.text ? "" : text;
       if (as !== "" && itemsOf(d).length >= MOST_ITEMS) no(`more than ${MOST_ITEMS} remarks at one gate cannot be kept`);
       Object.assign(d, { gateId, by, savedAt: s.now(), [list]: as === "" ? rest : [...rest, { file: item.file, part: item.part, text: as, at: s.now() }] });
@@ -96,8 +96,8 @@ export async function sentWith(s: Services, gateId: string, move: Move): Promise
   let files: ReturnType<typeof applied>; try { files = applied(g.files, d); } catch (e) { return refused("invalid-move", { detail: (e as Error).message }); }
   const parts = new Map(g.files.map((f) => [f.name, new Map(partsOf(f.text).map((p) => [p.key, p]))])), of = (w: Written): Part | undefined => parts.get(w.file)?.get(w.part), called = (w: Written): string => { const p = of(w); return p ? (p.id ?? p.title) || `part ${p.n}` : placeSaid(w.part) ?? w.part; }, was = (w: Written): string => of(w)?.text ?? "";
   if (move.kind === "approve") {
-    const open = files.reduce((n, f) => n + openQuestions(partsOf(f.text)).length, 0); if (open > 0) return refused("invalid-move", { detail: `open-questions: ${open} question${open === 1 ? " is" : "s are"} open; answer ${open === 1 ? "it" : "them"} first` });
-    const spec = files.find((f) => f.name === "spec.md")?.text ?? null, faults = files.flatMap((f, i) => (f.text === g.files![i]!.text ? [] : checkDocument({ file: f.name, text: f.text, spec }).faults)); // FR-015: after a person's change KILN looks again
+    const open = files.reduce((n, f, i) => n + openIn(g.files![i]!, f.text), 0); if (open > 0) return refused("invalid-move", { detail: `open-questions: ${open} question${open === 1 ? " is" : "s are"} open; answer ${open === 1 ? "it" : "them"} first` });
+    const spec = files.find((f) => f.name === "spec.md")?.text ?? null, faults = files.flatMap((f, i) => (f.text === g.files![i]!.text ? [] : checkDocument({ file: f.name, text: f.text, spec, ofProject: g.files![i]!.was !== undefined }).faults)); // FR-015: after a person's change KILN looks again
     if (faults.length > 0) return refused("invalid-move", { detail: `your-words: ${faultsSaid(faults.slice(0, 5)).replaceAll("\n", " ")}` });
   }
   if (digest === null) return { sent: null };

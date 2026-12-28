@@ -124,8 +124,10 @@ export function describeBegins(b: Begins): string {
   const p = (s: string): string => inPlain(s).text.replace(/\s+/g, " "), far = b.who.some((w) => w.where !== "local" && w.where !== null);
   return [
     b.next ? `Approving begins: ${p(b.next.name)} (${p(b.next.id)})` : "No feature can begin now.",
+    ...(b.next?.why ? [`  Why: ${p(b.next.why)}`] : []),
     ...(b.next?.note ? [`  ${p(b.next.note)}`] : []),
     ...(b.missing.length > 0 ? ["Missing before it can begin:", ...b.missing.map((m) => `  - ${p(m)}`)] : ["Nothing is missing."]),
+    ...(b.ready.length > 1 ? ["Ready too, if you would rather begin one of these:", ...b.ready.slice(1).map((r) => `  - ${p(r.name)}: --begin ${p(r.id)}`)] : []),
     ...(b.then.length > 0 ? ["After it:", ...b.then.map((r) => `  - ${p(r.name)} (${p(r.id)})${r.why ? `: ${r.why}` : r.waitsFor.length > 0 ? `: needs ${r.waitsFor.map(p).join(", ")} first` : ""}`)] : []),
     ...(b.who.length > 0 ? ["Which model does what:", ...b.who.map((w) => `  ${w.name}: ${w.model ? p(w.model) : "none"}${w.where === "local" ? ", on this machine" : w.where === "private" ? ", on your own network" : w.where ? ", elsewhere" : ""}`)] : []),
     ...(far ? [`What a step reads leaves this machine: ${b.leaves.join(", ") || "nothing is allowed yet"}.`] : []),

@@ -18,7 +18,7 @@ import { judges, type KnowledgeCtx } from "./knowledge-service.ts";
 export interface FeatureGates { id: string; name: string; gates: { key: string; name: string }[] }
 /** The features that still have gates before them, with the flow each one follows. The Roadmap gate is none of theirs. */
 export async function gatesAhead(store: string): Promise<FeatureGates[]> {
-  const { rows, walks } = await withReader(store, async (r) => ({ rows: (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value), walks: new Map((await r.docs<WalkDoc>("kiln.walk")).map((d) => [d.key, d.value])) }));
+  const { rows, walks } = await withReader(store, async (r) => ({ rows: (await r.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((x) => !x.dropped), walks: new Map((await r.docs<WalkDoc>("kiln.walk")).map((d) => [d.key, d.value])) }));
   const ids = new Set([...walks.keys(), ...rows.flatMap((r) => r.id ?? [])]);
   return [...ids].filter((id) => !["done", "failed", "left-lane"].includes(walks.get(id)?.status ?? "")).map((id) => ({
     id, name: rows.find((r) => r.id === id)?.short ?? id, gates: (walks.get(id)?.pinnedFlow ?? flowOf(CURRENT_FLOW)).gates.filter((g) => g.key !== "gate0").map((g) => ({ key: g.key, name: g.name })),

@@ -10,8 +10,9 @@ import { openReader } from "#durable/library/open.ts";
 import { connect } from "#durable/channel/client.ts";
 import { canonicalJson, sha256Hex } from "#durable/canonical.ts";
 import { runConceptCommand } from "#durable/concept/commands.ts";
-import { editRoadmapRow } from "#director/roadmap/rows.ts";
-import { allRoadmapRows, allRoadmapVersions } from "#director/roadmap/versions.ts";
+import { droppedRows, editRoadmapRow, rowAct } from "#director/roadmap/rows.ts";
+import { showRecord } from "#durable/record/tools.ts";
+import { allRoadmapRows, allRoadmapVersions, latestPassingVersion, rowsInOrder } from "#director/roadmap/versions.ts";
 import { commitDraftCreated, writeProposedContent } from "#director/store.ts";
 import { newDraft } from "#contracts/director/draft.ts";
 
@@ -141,4 +142,26 @@ test("r59 T053 (FR-070, R11): a row names requirements that exist; unknown and r
   await new Promise((r) => setTimeout(r, 5));
   assert.equal((await edit({ serves: [] })).status, "applied");
   assert.equal(await digest(), before);
+}));
+
+const ANNA = "human@anna", planned = async (f: Factory, store: string): Promise<void> => { for (const [id, deps] of [["a", []], ["b", []], ["c", ["b"]], ["d", []]] as [string, string[]][]) await editRoadmapRow(f.commands, store, id, { short: id.toUpperCase(), deps }, ANNA); };
+const order = async (store: string): Promise<string> => (await rowsInOrder(store)).map((r) => `${r.id}${r.deps?.length ? `>${r.deps}` : ""}`).join(" ");
+test("a person moves a planned feature by one place, never past one that it needs or that needs it, and a second press with the same neighbour moves nothing", () => withFactory(async (f, store) => {
+  await planned(f, store); const go = (row: string, way: "up" | "down", over?: string, begun: string[] = []) => rowAct(f.commands, store, { kind: "move", row, way, ...(over ? { over } : {}) }, new Set(begun), ANNA) as Promise<any>;
+  assert.equal((await go("d", "up", "c")).status, "applied"); assert.equal(await order(store), "a b d c>b"); assert.equal((await latestPassingVersion(store))!.ordering!.join(""), "abdc");
+  assert.match((await go("d", "up", "c")).detail, /order was changed since/); await go("d", "up"); assert.equal(await order(store), "a d b c>b");
+  assert.match((await go("c", "up")).detail, /it needs "B", so it cannot stand above it/); assert.match((await go("b", "down")).detail, /"C" needs it, so it cannot stand below it/); assert.match((await go("a", "up")).detail, /the first one already/); assert.match((await go("c", "down")).detail, /the last one already/); assert.match((await go("nobody", "up")).detail, /no such planned/);
+  assert.match((await go("a", "down", undefined, ["a"])).detail, /begun already/); await go("a", "down", "b", ["d"]); assert.equal(await order(store), "b d a c>b", "one that has begun keeps its place and is passed over"); assert.match((await go("b", "sideways" as never)).detail, /up or down/);
+  assert.deepEqual((await showRecord(store)).filter((e) => e.type === "roadmap.row-moved").map((e) => [e.actor, (e.data as any).from, (e.data as any).to]), [[ANNA, 4, 3], [ANNA, 3, 2], [ANNA, 1, 2]]);
+}));
+test("a dropped feature is on no list, what needed it no longer does, and it comes back where it stood with what needed it", () => withFactory(async (f, store) => {
+  await planned(f, store); const act = (c: object, begun: string[] = []) => rowAct(f.commands, store, c as never, new Set(begun), ANNA) as Promise<any>;
+  assert.match((await act({ kind: "drop", row: "b" }, ["b"])).detail, /begun already/); assert.deepEqual((await act({ kind: "drop", row: "b", why: "  Not   before spring. " })).result.others, ["c"]);
+  assert.equal(await order(store), "a c d"); assert.equal((await latestPassingVersion(store))!.ordering!.join(""), "acd"); assert.deepEqual((await droppedRows(store)).map((r) => [r.id, r.dropped!.why, r.dropped!.by]), [["b", "Not before spring.", ANNA]]);
+  assert.match((await act({ kind: "drop", row: "b" })).detail, /no such planned/); assert.match(((await editRoadmapRow(f.commands, store, "b", { short: "Again" }, ANNA)) as any).detail, /"B" was dropped from the roadmap: put it back first/);
+  assert.deepEqual((await act({ kind: "put-back", row: "b" })).result.others, ["c"]); assert.equal(await order(store), "a b c>b d"); assert.deepEqual(await droppedRows(store), []); assert.match((await act({ kind: "put-back", row: "b" })).detail, /on the roadmap already/); assert.match((await act({ kind: "put-back", row: "zz" })).detail, /no such feature/);
+  // what stands before its old place by then does not wait for it again, and a need that is gone is not brought back
+  await act({ kind: "drop", row: "b" }); await act({ kind: "move", row: "c", way: "up" }); await act({ kind: "put-back", row: "b" }); assert.equal(await order(store), "c b a d");
+  await editRoadmapRow(f.commands, store, "d", { deps: ["a"] }, ANNA); await act({ kind: "drop", row: "d" }); await act({ kind: "drop", row: "a" }); await act({ kind: "put-back", row: "d" }); assert.equal(await order(store), "c b d"); assert.equal((await latestPassingVersion(store))!.ordering!.join(""), "cbd");
+  assert.deepEqual((await showRecord(store)).filter((e) => /row-(?:dropped|put-back)$/.test(e.type)).map((e) => `${e.type.slice(12)} ${(e.data as any).rowId} ${(e.data as any).neededBy}`), ["dropped b c", "put-back b c", "dropped b c", "put-back b ", "dropped d ", "dropped a ", "put-back d "]);
 }));

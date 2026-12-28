@@ -1,6 +1,6 @@
 // r34 T035 (FR-037…FR-040, research.md R5): one research session — what the model is told, how its conversation is kept small enough, and how its answer becomes a checked draft in the notebook.
 import type { ToolCallLogEntry, UnitCheckpoint } from "#durable/types.ts";
-import { checkAnswer, citesNothing, renderDraft, type Answer } from "./citations.ts";
+import { checkAnswer, citesNothing, MOST_FINDINGS, renderDraft, type Answer } from "./citations.ts";
 import type { SessionHandler } from "./session-task.ts";
 import { makeSources, type SourceDeps } from "./sources.ts";
 import type { BenchStore, Plan, Session, StopCode } from "./store.ts";
@@ -54,7 +54,7 @@ function brief(store: BenchStore, session: Session, plan: Plan, progress: { answ
   if (session.parentId) {
     const read = store.numberedSources(session.parentId);
     const earlier: string[] = [];
-    for (let at = store.session(session.parentId); at; at = at.parentId ? store.session(at.parentId) : undefined) earlier.unshift(`Earlier question: ${at.question}\n${findings(answerOf(store, at.id))}`);
+    for (let at = store.session(session.parentId); at; at = at.parentId ? store.session(at.parentId) : undefined) earlier.unshift(`Earlier question: ${at.question}\n${said(answerOf(store, at.id))}`);
     parts.push(`This continues a conversation.\n${earlier.join("\n\n").slice(-4000)}\n\nRead so far:\n${read.map((s, i) => `[S${i + 1}] ${s.ref}`).slice(-40).join("\n")}`);
   }
   if (progress.reads >= LATE) parts.push("You have read enough for one session. Answer now with what you have, and list what is missing under notFound.");
@@ -69,10 +69,11 @@ function webBrief({ web }: Plan): string {
   ].join("\n");
 }
 const findings = (a: Answer | null): string => (a?.findings.length ? a.findings.map((f) => `- ${f.text} ${f.sources.map((n) => `[S${n}]`).join(" ") || "(no source)"}`).join("\n") : "- nothing was found");
+const said = (a: Answer | null): string => `${a?.short ? `${a.short}\n` : ""}${findings(a)}`;
 /** The checked answer of an ended session, from its saved rounds. */
 export function answerOf(store: BenchStore, sessionId: string): Answer | null {
   let answer: Answer | null = null;
-  for (let n = 0, r = store.round(sessionId, 0); r; r = store.round(sessionId, ++n)) if (r.turn.kind === "done") answer = checkAnswer(r.turn.result.results.at(-1) ?? "", store.numberedSources(sessionId)) ?? answer;
+  for (let n = 0, r = store.round(sessionId, 0); r; r = store.round(sessionId, ++n)) if (r.turn.kind === "done") answer = checkAnswer(r.turn.result.results.at(-1) ?? "", store.numberedSources(sessionId), MOST_FINDINGS) ?? answer;
   return answer;
 }
 
@@ -102,7 +103,7 @@ export function researchHandler(d: ResearchDeps): SessionHandler {
       };
     },
     finish(session, text, progress) {
-      const answer = checkAnswer(text, d.store.numberedSources(session.id));
+      const answer = checkAnswer(text, d.store.numberedSources(session.id), MOST_FINDINGS);
       if ((!answer || citesNothing(answer)) && progress.answers === 0) return "again";
       keep(session, { answer, ...(answer ? {} : { unread: text }) });
     },

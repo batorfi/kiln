@@ -4,6 +4,9 @@ export const ROADMAP_USAGE = `usage: kiln roadmap brief show [--config-dir <path
        kiln roadmap rows --store <dir>
        kiln roadmap row add|edit <row-id> --store <dir> --by <actor> [--short <text>] [--deps <id,id,...>] [--pinned true|false] [--serves <requirement,...>]
        kiln roadmap row pin|unpin <row-id> --store <dir> --by <actor>
+       kiln roadmap row move <row-id> up|down --store <dir> --by <actor>                 by one place; never above a feature that it needs
+       kiln roadmap row drop <row-id> --store <dir> --by <actor> [--because <text>]      what needed it no longer does; it can be put back
+       kiln roadmap row put-back <row-id> --store <dir> --by <actor>
        kiln roadmap shape --store <dir> --key <k> --model <m> --workspace <w> --tier <t> --session <id>
        kiln roadmap ask <template-or-question> --store <dir> --session <id> --by <actor> [--model <m> --workspace <w>] [template args as --<name> <value>]
        kiln roadmap alternative <request> --store <dir> --session <id> --by <actor> --model <m> --workspace <w> --tier <t>

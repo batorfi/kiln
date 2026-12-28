@@ -40,7 +40,7 @@ import { rebaseKind } from "./tasks/rebase-task.ts";
 import { askAgain, lookAgainKind } from "./walk/look-again.ts";
 import { proofKind } from "./walk/proof.ts";
 import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
-import type { CommandSet } from "./types.ts";
+import type { CommandSet, LinkHow } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -59,6 +59,7 @@ import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { RowActCommand, RowActResult } from "./types.ts";
 import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
@@ -81,6 +82,8 @@ const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", i
  * mechanism, unmodified) — everything else needs only `commands`/`storeDir`, already in this file's scope. */
 export interface RoadmapApi {
   editRow(commands: CommandApi, storeDir: string, rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }>>;
+  /** Moving, dropping and putting back. Optional, as a port written before it has none. */
+  rowAct?(commands: CommandApi, storeDir: string, command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult>>;
   /** r60: optional, as a port written before it has none; the command is then refused. */
   decideRowProposal?(commands: CommandApi, storeDir: string, proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
   /** r35: `configDir`: its roster says who may change a candidate that is not theirs. */
@@ -115,6 +118,8 @@ export interface WikiApi {
   lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop", storeDir?: string): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
+  /** Sets the link of a finding right, or takes that back. Optional, as `maturity` is. */
+  link?(f: Factory, vaultPath: string, storeDir: string, findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
   maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
@@ -287,6 +292,8 @@ export interface Factory {
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
   roadmapDiff(a: RoadmapVersionDocData, b: RoadmapVersionDocData): JSON;
+  /** A person moves a planned feature by one place, drops it, or puts it back. */
+  rowAct(command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult> | Refusal>;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[]; teamSourceId?: string; territory?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   produceRoadmapVersionAfterProposal(proposalId: string): Promise<CommandOutcome<{ versionId: string; result: "pass" | "fail" }> | Refusal>;
   decideRowProposal(proposalId: string, decision: "accept" | "decline", by: string): Promise<CommandOutcome<{ proposalId: string; decision: "accept" | "decline"; rowId?: string; versionId?: string; result?: "pass" | "fail" }> | Refusal>;
@@ -303,6 +310,7 @@ export interface Factory {
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   /** r56: `digest` is what the person was shown of it. */
   wikiRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
@@ -429,6 +437,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     roadmapRows: () => (roadmapPort ? roadmapPort.rows(opts.store) : Promise.resolve([])),
     roadmapVersions: () => (roadmapPort ? roadmapPort.versions(opts.store) : Promise.resolve([])),
     roadmapDiff: (a, b) => (roadmapPort ? roadmapPort.diff(a, b) : ([] as unknown as JSON)),
+    rowAct: (command, by) => (roadmapPort?.rowAct ? roadmapPort.rowAct(commands, opts.store, command, by) : Promise.resolve(noRoadmapPort)),
     editRoadmapRow: (rowId, patch, by) => (roadmapPort ? roadmapPort.editRow(commands, opts.store, rowId, patch, by) : Promise.resolve(noRoadmapPort)),
     produceRoadmapVersionAfterProposal: (proposalId) => (roadmapPort ? roadmapPort.produceVersionAfterProposal(commands, opts.store, proposalId) : Promise.resolve(noRoadmapPort)),
     decideRowProposal: (id, decision, by) => (roadmapPort?.decideRowProposal ? roadmapPort.decideRowProposal(commands, opts.store, id, decision, by) : Promise.resolve(noRoadmapPort)),
@@ -457,6 +466,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       const refusal = wikiEditRefusal(resolvedBy);
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort);
+    },
+    wikiLink: (findingId, how, by, vault) => {
+      const refusal = wikiEditRefusal(by, vault);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort?.link ? wikiPort.link(factory, vault === "workshop" ? workshopVaultPath : vaultPath, opts.store, findingId, how, by, vault) : Promise.resolve(noWikiPort);
     },
     wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
@@ -515,7 +529,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
-        editRoadmapRow: factory.editRoadmapRow,
+        rowAct: factory.rowAct, editRoadmapRow: factory.editRoadmapRow,
         roadmapRows: factory.roadmapRows,
         roadmapVersions: factory.roadmapVersions,
         roadmapDiff: factory.roadmapDiff,
@@ -531,6 +545,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiLint: factory.wikiLint,
         wikiFindings: factory.wikiFindings,
         wikiResolveFinding: factory.wikiResolveFinding,
+        wikiLink: factory.wikiLink,
         wikiRevert: factory.wikiRevert,
         wikiProposeLearning: factory.wikiProposeLearning,
         wikiMaturity: factory.wikiMaturity,

@@ -2,7 +2,7 @@
 import { sha256Hex } from "../canonical.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
-import { stepsAt } from "#contracts/flow/work.ts";
+import { roleSaid, stepsAt } from "#contracts/flow/work.ts";
 import type { Seen, Unseen } from "./seen.ts";
 import type { FindingBasis, FindingPlace, GateId, UnitResult } from "../types.ts";
 
@@ -44,7 +44,7 @@ export function look(before: readonly Objection[], at: { gate: GateKey; round: n
   const raise = (o: Pick<Objection, "text" | "basis" | "places" | "none" | "requirement" | "unproven">): Objection => ({ n: ++n, gate, round, by, ...o, text: o.text.trim().slice(0, LONGEST), state: "open" });
   if (!r.verdict) {
     const old = openAt(before, gate); stays = old.filter((o) => !o.none).length;
-    return { list: old.some((o) => o.none) ? before.map((o) => (old.includes(o) && o.none ? { ...o, round } : o)) : [...before, raise({ text: `The ${by.replace(/-/g, " ")} gave no judgment.`, none: true })], raised: 0, settled, stays };
+    return { list: old.some((o) => o.none) ? before.map((o) => (old.includes(o) && o.none ? { ...o, round } : o)) : [...before, raise({ text: `The ${roleSaid(by)} gave no judgment.`, none: true })], raised: 0, settled, stays };
   }
   const words = new Map<number, { state: "settled" | "stays"; says?: string }>();
   for (const line of (r.note ?? "").split("\n")) { const m = said(line, "settled|stays"); if (m) words.set(m.n, { state: m.word as "settled" | "stays", ...(m.rest ? { says: m.rest } : {}) }); }
@@ -59,7 +59,7 @@ export function look(before: readonly Objection[], at: { gate: GateKey; round: n
   });
   const fresh = found.filter((f, i) => !list.some((o) => o.gate === gate && o.state !== "settled" && same(o.text, f.text)) && found.findIndex((x) => same(x.text, f.text)) === i).map((f) => raise({ text: f.text, basis: f.basis, ...(f.places ? { places: f.places } : {}), ...(f.requirement ? { requirement: f.requirement, unproven: f.unproven } : {}) }));
   // it objects, and names nothing that could be answered: then its own words are the objection
-  if (r.verdict === "objection" && fresh.length === 0 && stays === 0) fresh.push(raise({ text: r.note?.trim() || `The ${by.replace(/-/g, " ")} objects and does not say to what.` }));
+  if (r.verdict === "objection" && fresh.length === 0 && stays === 0) fresh.push(raise({ text: r.note?.trim() || `The ${roleSaid(by)} objects and does not say to what.` }));
   return { list: [...list, ...fresh], raised: fresh.length, settled, stays };
 }
 /** The gate whose findings a repair is about. */
@@ -73,6 +73,14 @@ export function answersIn(report: string, list: readonly Objection[], at: { gate
   for (const line of report.split("\n")) { const m = said(line, "changed|disagree"); if (m && !words.has(m.n) && (m.word === "changed" || m.rest !== "")) words.set(m.n, { state: m.word === "changed" ? "changed" : "disagrees", says: m.rest, round: at.round, ...(m.word === "changed" && !at.changed ? { same: true } : {}) }); }
   const as = (x: string): number => asked.filter((o) => words.get(o.n)?.state === x).length;
   return { list: list.map((o) => (asked.includes(o) && words.has(o.n) ? { ...o, answer: words.get(o.n) } : o)), changed: as("changed"), disagrees: as("disagrees"), silent: asked.filter((o) => !words.has(o.n)).length };
+}
+
+/** What a worker says when its report has nothing in it, word for word as `kiln.config/agents/worker.md` asks. */
+export const NOTHING_TO_ADD = "Nothing to add.";
+/** A report as a person reads it: without the answers to objections, which stand at the objections. Empty: there is no remark. */
+export function remarkIn(report: string): string {
+  const kept = report.split("\n").filter((l) => !said(l, "changed|disagree")).join("\n").replace(/(?:^|\n)\s*(?:#{1,6} [^\n]*|\*\*[^*\n]+\*\*:?)\s*$/, "").trim(), bare = (x: string): string => x.replace(/[\s*_`".]+/g, "").toLowerCase();
+  return bare(kept) === bare(NOTHING_TO_ADD) ? "" : kept;
 }
 
 export interface ToldObjections { text: string; numbers: number[]; digest: string }

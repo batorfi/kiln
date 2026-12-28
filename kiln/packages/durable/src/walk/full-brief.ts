@@ -209,7 +209,8 @@ async function addsToKnowledgeOf(s: Services, feature: string): Promise<JSON> {
   // T052: the feature story is the ONE page extended at every later gate (data-model.md §3) — mechanically,
   // the only page that ever recurs across more than one gate's own digest; a feature with only one gate
   // settled so far has no way yet to tell a story page apart from a one-off, so there is none to single out.
-  const storyPage = [...pageSeenCount.entries()].filter(([, n]) => n > 1).sort((a, b) => (pageSeenAt.get(a[0])! - pageSeenAt.get(b[0])!))[0]?.[0] ?? null;
+  const kept = digests.find((e) => String((e.data as { unit?: unknown }).unit ?? "").startsWith("story:"))?.data as { pagesWritten?: string[] } | undefined; // KILN writes the story itself now, and says so
+  const storyPage = kept?.pagesWritten?.[0] ?? [...pageSeenCount.entries()].filter(([, n]) => n > 1).sort((a, b) => (pageSeenAt.get(a[0])! - pageSeenAt.get(b[0])!))[0]?.[0] ?? null;
 
   const findings = await s.store.docs<WikiFindingDocData>("kiln.wiki-finding");
   const openFindingTextByPage = new Map<string, string[]>();
@@ -349,7 +350,7 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     evidence.openChoices = (await choicesState(s)) as unknown as JSON;
     // r59 (FR-065, FR-071–FR-073): what this version of the roadmap leaves out of the PRD. Display only: nothing here can refuse a move.
     const inVersion = version ? new Set(version.rowIds ?? []) : null;
-    const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !inVersion || inVersion.has(r.id ?? ""));
+    const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !r.dropped && (!inVersion || inVersion.has(r.id ?? "")));
     const beside = await conceptEvidence((name, key) => s.store.snapshot(name, key), rows);
     // r60 (FR-004): which waiting rows a change of the concept reaches since a Roadmap gate was last approved. It marks them, and stops nothing.
     if (s.evidence) evidence.features = await inTime(s.evidence.forRoadmap(feature)); // r35 (FR-050, FR-051): no part of the state version, so no move goes stale because of it

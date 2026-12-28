@@ -52,6 +52,7 @@ test("a request: the steps in order, the calls between them found by KILN, and a
     "inferred: The customer is told. shop/orders.py:10",
     "not confirmed: Made up.",
   ]);
+  assert.ok(brief.startsWith("Task: trace\n") && !brief.includes('"claims"'), "a trace is not told the form of an answer to a question");
   assert.match(brief, /Calls where KILN could not tell what they lead to[^\n]*\n- body\.notifier\.announce in shop\/orders\.py/);
   const t = q.answer!.trace!;
   assert.match(t.stopped.join("\n"), /the code does not say which code these calls lead to: body\.notifier\.announce \(shop\/orders\.py:10\)/);

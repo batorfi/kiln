@@ -29,6 +29,6 @@ async function conceptDifferences(s: Services): Promise<NeedsYouItem[]> {
 async function corrections(s: Services): Promise<NeedsYouItem[]> {
   const all = (await s.store.docs<Correction>("kiln.roadmap-correction")).map((d) => d.value);
   if (all.length === 0) return [];
-  const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value);
+  const rows = (await s.store.docs<RoadmapRowDocData>("kiln.roadmap-row")).map((d) => d.value).filter((r) => !r.dropped);
   return standing(all, rows).map((c) => ({ section: "worth-knowing", headline: `Speaks against the planned feature "${rows.find((r) => r.id === c.row)!.short}": ${c.why} Marked by ${c.by.replace(/^human@/, "")}. The roadmap has not changed`, blocks: null, stakes: 1, blockingOthers: false, waitingSince: c.at, about: { kind: "correction" } }));
 }

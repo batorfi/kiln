@@ -3,12 +3,13 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet } from "../types.ts";
+import type { CommandSet, LinkHow } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import { isModelChecked, type ModelChecked } from "../record/model-check.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
+import type { RowActCommand, RowActResult } from "../types.ts";
 import type { CorrectionCommand } from "../roadmap/corrections.ts";
 import type { ConceptCommand, ConceptResult } from "../concept/commands.ts";
 import type { BenchPort, FiledAnswer, PromotionInfo, SpacePort } from "../types.ts";
@@ -75,6 +76,7 @@ export interface ChannelHandlers {
   setNotifyPrefs(person: string, notifyOn: string[]): Promise<{ status: "applied" }>;
   /** r22 (US2-US6): direct row edits/pins, reads, the shaping session's three turns, and the proposal-accept
    * follow-up — each the SAME `Factory` method `kiln roadmap *`/the browser's own routes call in-process. */
+  rowAct(command: RowActCommand, by: string): Promise<CommandOutcome<RowActResult> | Refusal>;
   editRoadmapRow(rowId: string, patch: { short?: string; deps?: string[]; pinned?: boolean; serves?: string[] }, by: string): Promise<CommandOutcome<{ rowId: string; versionId: string; result: "pass" | "fail" }> | Refusal>;
   roadmapRows(): Promise<RoadmapRowDocData[]>;
   roadmapVersions(): Promise<RoadmapVersionDocData[]>;
@@ -93,6 +95,7 @@ export interface ChannelHandlers {
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -168,6 +171,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "unit.decide-risky": return send({ id: req.id, ok: true, result: await handlers.decideRisky(req.unit, req.callId, req.tool, req.decision, req.decidedBy) });
           case "notify.set-prefs": return send({ id: req.id, ok: true, result: await handlers.setNotifyPrefs(req.person, req.notifyOn) });
           case "roadmap.row.edit": return send({ id: req.id, ok: true, result: await handlers.editRoadmapRow(req.rowId, req.patch, req.by) });
+          case "roadmap.row-act": return send({ id: req.id, ok: true, result: await handlers.rowAct(req.command, req.by) });
           case "roadmap.rows.list": return send({ id: req.id, ok: true, result: await handlers.roadmapRows() });
           case "roadmap.versions.list": return send({ id: req.id, ok: true, result: await handlers.roadmapVersions() });
           case "roadmap.versions.diff": return send({ id: req.id, ok: true, result: handlers.roadmapDiff(req.a, req.b) });
@@ -185,6 +189,11 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.lint": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopLint(req.by) : await handlers.wikiLint(req.by) });
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
           case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });
+          case "wiki.link": {
+            const how = req.how as Record<string, unknown> | null;
+            if (typeof req.findingId !== "string" || typeof req.by !== "string" || !["factory", "workshop"].includes(req.vault) || typeof how !== "object" || how === null || !Object.entries(how).every(([k, v]) => (k === "to" || k === "digest" ? typeof v === "string" : (k === "remove" || k === "undo") && typeof v === "boolean"))) return send({ id: req.id, ok: false, error: "bad-request: wiki.link needs findingId, how, by and vault" });
+            return send({ id: req.id, ok: true, result: await handlers.wikiLink(req.findingId, req.how, req.by, req.vault) });
+          }
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });

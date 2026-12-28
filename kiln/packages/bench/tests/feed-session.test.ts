@@ -39,6 +39,16 @@ test("a bad answer gets one more try, and a second one is the reason", async () 
   await withBed(async (bed) => { const seen = fresh(); await sorted(bed, deps(bed, seen), seen, () => done("bad")); assert.equal(seen.turns.length, 2); assert.deepEqual([seen.saved, seen.failed], [[], ["place-not-on-list"]]); });
 });
 
+test("a draft that only lacks a word is asked for once more; when the second reply cannot be used, the first is kept", async () => {
+  const half = { half: (_t: SortTask, answer: string) => answer.startsWith("half") };
+  for (const [second, kept] of [["good", "good"], ["half again", "half again"], ["bad", "half"]]) await withBed(async (bed) => {
+    const seen = fresh();
+    assert.equal(await sorted(bed, deps(bed, seen, undefined, half), seen, (_i, n) => done(n === 1 ? "half" : second)), "complete");
+    assert.deepEqual([seen.turns.length, seen.saved, seen.failed], [2, [kept], []]);
+    assert.match(seen.turns[1].brief!, /A candidate has both a name and a sentence/);
+  });
+});
+
 test("a model that does not answer, a cap, and an item that is dealt with meanwhile each say so, and nothing is saved", async () => {
   const fault = (name: string) => () => { const e = new Error("PRIVATE"); e.name = name; throw e; };
   for (const [name, why] of [["ModelUnavailableError", "model-unavailable"], ["GenerationTimeoutError", "timeout"], ["EgressBlockedError", "egress-blocked"], ["Error", "internal"]]) await withBed(async (bed) => { const seen = fresh(); assert.equal(await sorted(bed, deps(bed, seen), seen, fault(name)), "stopped"); assert.deepEqual([seen.failed, seen.saved], [[why], []]); });

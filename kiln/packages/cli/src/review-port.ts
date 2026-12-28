@@ -1,4 +1,4 @@
-// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
+// What a judge may read, and is told to read (r45 FR-010, repaired 2026-12-24): the specification and design of the feature, the files it changed, the files that use those, the files that those use themselves (a person's decision of 2026-12-27), and the rules of the project (a person's decision of 2026-12-24). Until then nobody worked this
 // out: a judge on a model elsewhere was refused every file, and no judge was told what there is. Worked out once, when the step is made, and never widened while it runs.
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -18,6 +18,14 @@ import { inside, linesOf, markOf, MOST_BYTES } from "./place-service.ts";
 export const MOST_FILES = 300;
 /** What the critics judge by: the constitution, the experience charter and the design system, as text. Pictures are not on the list. */
 const RULES = /^\.specify\/memory\/(constitution\.md|experience-charter\.md|design-system\/.+\.(md|json))$/;
+/** Whether the project keeps this file from KILN, by its `.kilnignore`. */
+export const leftOutIn = (place: string) => async (path: string): Promise<boolean> => excludes(path, parseIgnoreFile((await onDisk(place).text(".kilnignore")) ?? "")) !== null;
+/** Where whoever designs finds the same rules. A folder is named once, and what `.kilnignore` names is left out. */
+export async function rulesIn(place: string): Promise<string[]> {
+  const ignored = parseIgnoreFile((await onDisk(place).text(".kilnignore")) ?? ""), out = new Set<string>();
+  for (const f of names(await git(place, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".specify/memory"]))) { const m = /^\.specify\/memory\/(?:(constitution\.md|experience-charter\.md)$|(design-system|experience-charter)\/.)/.exec(f); if (m && !ODD.test(f) && excludes(f, ignored) === null && (await lstat(join(place, f)).catch(() => null))?.isFile()) out.add(m[1] ? f : `.specify/memory/${m[2]}/`); }
+  return [...out].sort();
+}
 const names = (out: string): string[] => out.split("\0").filter((n) => n !== "");
 /** A name that could be read as another line of the list. */
 const ODD = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/;
@@ -75,15 +83,17 @@ async function materialOf(feature: string, workspace: string, from: string | nul
   const folders = await specFolders(repo, feature, files, changed), spec: string[] = [];
   for (const f of files) if (folders.some((d) => f.startsWith(d)) && (await mayName(f)) && (await lstat(join(repo, f)).catch(() => null))?.isFile()) spec.push(f);
 
-  const touched = new Set([...changed, ...deleted].filter((f) => readerFor(f) !== undefined)), using: string[] = [];
+  const touched = new Set([...changed, ...deleted].filter((f) => readerFor(f) !== undefined)), using: string[] = [], used: string[] = [];
   if (touched.size > 0) {
     // A file that was deleted is still what others import, so it stays in the list of names.
     const known = [...new Set([...files, ...touched])].filter((f) => !ODD.test(f)), regular = new Map<string, boolean>();
     for (const f of known) regular.set(f, touched.has(f) || (await lstat(join(repo, f)).catch(() => null))?.isFile() === true);
     const { imports } = await readStructure(disk, known.filter((f) => regular.get(f)).map((relPath) => ({ relPath, isDir: false })));
     for (const f of new Set(imports.filter((i) => i.files.some((x) => touched.has(x))).map((i) => i.file))) if (!touched.has(f) && !spec.includes(f) && (await mayName(f))) using.push(f);
+    // only what a changed file names itself, not what stands behind that: this list is also what a model elsewhere may be given
+    for (const f of new Set(imports.filter((i) => touched.has(i.file)).flatMap((i) => i.files))) if (!touched.has(f) && !spec.includes(f) && !using.includes(f) && regular.get(f) && (await mayName(f))) used.push(f);
   }
-  const parts: [string, string[]][] = [["Specification and design", spec], ["Changed by this feature", changed.filter((f) => !spec.includes(f))], ["Files that use a changed file", using.sort()]];
+  const parts: [string, string[]][] = [["Specification and design", spec], ["Changed by this feature", changed.filter((f) => !spec.includes(f))], ["Files that use a changed file", using.sort()], ["Files that a changed file uses", used.sort()]];
   const own = parts.some(([, x]) => x.length > 0); // rules alone are nothing to judge
   const projectRules: string[] = [];
   for (const f of files) if (RULES.test(f) && !changed.includes(f) && (await lstat(join(repo, f)).catch(() => null))?.isFile() && (await mayName(f))) projectRules.push(f);

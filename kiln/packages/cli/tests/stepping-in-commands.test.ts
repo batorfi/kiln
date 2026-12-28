@@ -13,10 +13,9 @@ import { kiln, json, startKilnOwner } from "./support/kiln.ts";
 
 test("kiln notify set: a real round trip, applied unconditionally (no gate/unit needed)", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k21cli-notify-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = join(dir, "s");
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; rmSync(dir, { recursive: true, force: true }); }); // first the process, then its folder: else it writes into what is being removed, and lives on
   await owner.ready;
 
   const out = json(await kiln(["notify", "set", "--store", store, "--person", "human@cli", "--gates", "6-review,7-verification"]));
@@ -28,12 +27,11 @@ test("kiln notify set: a real round trip, applied unconditionally (no gate/unit 
 
 test("kiln gate delegate arm/disarm: a real round trip through the CLI, against a real approved Specification gate", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k21cli-delegate-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = join(dir, "s");
   const brief = join(dir, "brief.json");
   writeFileSync(brief, JSON.stringify({ kind: "roadmap" }));
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; rmSync(dir, { recursive: true, force: true }); }); // first the process, then its folder: else it writes into what is being removed, and lives on
   await owner.ready;
 
   const opened = json(await kiln(["gate", "open", "--store", store, "--key", "o1", "--gate", "gate:clif:3-spec:1", "--gate-key", "3-spec", "--flow", "v2", "--brief", brief, "--by", "factory"]));
@@ -58,10 +56,9 @@ test("kiln gate delegate arm/disarm: a real round trip through the CLI, against 
 
 test("kiln unit steer / kiln unit decide-risky: a real round trip through the CLI, refused by name against a unit that was never created", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "k21cli-unit-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = join(dir, "s");
   const owner = startKilnOwner(store);
-  t.after(() => owner.kill("SIGKILL"));
+  t.after(async () => { owner.kill("SIGKILL"); await owner.exited; rmSync(dir, { recursive: true, force: true }); }); // first the process, then its folder: else it writes into what is being removed, and lives on
   await owner.ready;
 
   const steered = json(await kiln(["unit", "steer", "--store", store, "--unit", "999", "--text", "hello", "--by", "human@cli"]));
