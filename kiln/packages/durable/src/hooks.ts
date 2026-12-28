@@ -69,9 +69,15 @@ export const KILL_POINTS = [
   "lane.acquire-committed",
   "lane.release-after-write",
   "lane.release-committed",
+  // r66: what features have to do with each other, between the record and the board of this machine
+  "gate.wait-told",
+  "gate.wait-recorded",
+  "warning.recorded",
+  "pair.tried",
+  "pair.recorded",
 ] as const;
 /** The points of the gate's own life (the gate proofs drive these); the unit points are driven by the unit proof, the lane points by the lane proof, the walk points by the walk proof (r14). */
-export const GATE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => !/^(unit|lane|walk|feature|record|backbone|archive)\./.test(p));
+export const GATE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => !/^(unit|lane|walk|feature|record|backbone|archive|pair|warning)\.|^gate\.wait-/.test(p));
 /** r15: the record's own points (the event append). */
 export const RECORD_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("record."));
 /** r15: the backbone's points (a batch read, applied, committed, delivered). */
@@ -83,6 +89,8 @@ export const UNIT_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.s
 export const WALK_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("walk."));
 /** r63: how a feature begins. Driven by `tests/walk/feature-begins.test.ts`. */
 export const FEATURE_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => p.startsWith("feature."));
+/** r66: between the record and the board. Driven by `server/tests/meet-kill.proof.test.ts`. */
+export const MEET_KILL_POINTS: readonly string[] = KILL_POINTS.filter((p) => /^(pair|warning)\.|^gate\.wait-/.test(p));
 export type KillPoint = (typeof KILL_POINTS)[number] | (string & {});
 
 export const FAULT_POINTS = ["store-write"] as const;

@@ -9,7 +9,8 @@ import type { OnBoard } from "#contracts/meetings.ts";
 import { othersOn } from "#server/board-port.ts";
 import { fold, newReadModel } from "#server/read-model.ts";
 import { factoriesCommand, factoriesText, meantBy, meeting, meetWords } from "../src/meet-commands.ts";
-import { meetText, meetView, refId, refIn } from "../src/meet-view.ts";
+import { renderBrief } from "../src/brief-text.ts";
+import { inWordsOnly, meetText, meetView, refId, refIn } from "../src/meet-view.ts";
 import { trackOf } from "../src/track-view.ts";
 import { workshop } from "./support/workshop-room.ts";
 
@@ -39,6 +40,10 @@ test("a gate that knows of nobody, of no board, and of one with a restricted tit
   const none = { known: true, compared: 0, at: 5, with: [] }, by = (): string => "you"; assert.deepEqual(meetText(meetView(null, "4-plan", by), { at: "" }), ["– What other features do is not known now."]); assert.deepEqual(meetText(meetView(none as never, "4-plan", by), { at: "" }), ["✓ No other feature of this project is under way."]);
   const x = { store: "/secret/place", feature: "salaries", factory: "shop-web", title: null, gateName: "Work plan", state: "working", task: null, of: null, files: [{ path: "a.ts", here: { path: "a.ts", known: "design", task: null }, there: { path: "a.ts", known: "branch", task: null } }], folders: [] }, m = { ...none, compared: 1, with: [x] } as never, v = meetView(m, "4-plan", by)!;
   assert.ok(!/salaries|secret/.test(JSON.stringify(v)), "neither its name nor its place"); assert.equal(v.with[0]!.files[0]!.shows, false); assert.deepEqual(refIn(m, refId(x)), { store: "/secret/place", feature: "salaries" }); assert.equal(refIn(m, "x"), undefined); assert.deepEqual(meetView(m, "2-architecture", by)!.canWait, [], "it warns there, and does not wait");
+});
+test("a brief that leaves the owner names no place of another factory, and nothing of a restricted feature", () => {
+  const one = { store: "/secret/place", feature: "salaries", factory: "shop-web", title: null, gate: "4-plan", gateName: "Work plan", state: "working", task: null, of: null, folders: [] }, b = (evidence: object): never => ({ headline: { gateId: "g:retry:4-plan:1", gateKey: "4-plan", feature: "retry", waitingSince: 0 }, briefRef: "r", stateVersion: "s", evidence }) as never;
+  for (const e of [{ meets: { known: true, compared: 1, at: 5, with: [{ ...one, files: [{ path: "a.ts", here: { path: "a.ts", known: "plan", task: null }, there: { path: "a.ts", known: "branch", task: null } }] }] } }, { underWay: { known: true, features: [one] } }]) { assert.doesNotMatch(JSON.stringify(inWordsOnly(b(e))), /salaries|secret/); const t = renderBrief(b(e)); assert.doesNotMatch(t, /salaries|secret/); assert.match(t, /Other features of this project\n.*another feature/i); }
 });
 test("a gate that waits for another feature does not count as one that waits for a person, and the drawing of the gates says so", () => {
   const model = newReadModel(), send = (type: string, seq: number, data: object = {}): void => fold(model, { type, seq, id: `e${seq}`, at: seq, time: new Date(seq).toISOString(), subject: "gate:retry:4-plan:1", feature: "retry", data } as never), held = (): boolean[] => model.factory.openGates.map((g) => g.held === true);

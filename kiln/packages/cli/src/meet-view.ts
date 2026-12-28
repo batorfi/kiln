@@ -94,10 +94,16 @@ export function meetView(m: Meets | null | undefined, gate: string, by: (who: st
 }
 export interface UnderWayView { known: boolean; features: (OtherView & { folders: string[] })[] }
 export const underWayView = (u: { known: boolean; features: UnderWay[] } | null): UnderWayView => ({ known: Boolean(u?.known), features: (u?.features ?? []).map((o) => ({ ...other(o), folders: o.folders.map(t) })) });
+/** A brief as anybody outside of the owner may get it: other features in words, without their places on this machine and without the name of a restricted one. */
+export function inWordsOnly<T extends { headline: { gateKey: string }; evidence: unknown }>(b: T): T {
+  const e = b.evidence as { meets?: Meets | null; underWay?: { known: boolean; features: UnderWay[] } | null } | null; if (!e || (e.meets === undefined && e.underWay === undefined)) return b;
+  return { ...b, evidence: { ...e, ...(e.meets === undefined ? {} : { meets: meetView(e.meets, b.headline.gateKey, (who) => who) }), ...(e.underWay === undefined ? {} : { underWay: underWayView(e.underWay) }) } };
+}
 /** The one that a page or a person means, among those that a gate names. */
 export function refIn(m: Meets | null | undefined, id: string): Ref | undefined { return [...(m?.wait?.for ? [m.wait.for] : []), ...(m?.with ?? []), ...(m?.together?.trials ?? []).map((x) => x.other), ...(m?.found ?? []).map((f) => f.by)].map(({ store, feature }) => ({ store, feature })).find((r) => refId(r) === id); }
 
 // ── the terminal ──
+export const underWayText = (u: UnderWayView): string[] => (!u.known ? ["– What other features do is not known now."] : u.features.length === 0 ? ["Nothing else is under way in this project."] : u.features.map((o) => `${Quoted(o.name)} (${o.factory}, at ${o.at})${o.folders.length > 0 ? `: ${o.folders.join(", ")}` : ""}`));
 const quoted = (n: string | null): string => (n === null ? "another feature" : `"${n}"`), Quoted = (n: string | null): string => up(quoted(n)), small = (s: SideView): string => (/^Task (\d+)/.test(s.what) ? `${/^Task \d+/.exec(s.what)![0].toLowerCase()}, ${s.more}` : `${s.what.charAt(0).toLowerCase()}${s.what.slice(1)}`);
 /** Under what a gate says already. `together`: only that. */
 export function meetText(v: MeetView | null, o: { together?: boolean; at: string }): string[] {

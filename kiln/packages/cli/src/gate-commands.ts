@@ -70,6 +70,7 @@ import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { currentConfig } from "#workers/config-roster.ts";
 import { renderBrief } from "./brief-text.ts";
+import { inWordsOnly } from "./meet-view.ts";
 import { feedRoutes } from "./feed-routes.ts";
 import { FoundationService } from "./foundation-service.ts";
 import { ScanService, type Stops } from "./scan-service.ts";
@@ -136,7 +137,7 @@ function webRoutes(secret: string, storeDir: string, factory: Factory, model: Re
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         const gateId = url.searchParams.get("id") ?? "";
         const brief = await factory.brief(gateId);
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(brief));
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(brief && inWordsOnly(brief as never)));
       },
     },
     {

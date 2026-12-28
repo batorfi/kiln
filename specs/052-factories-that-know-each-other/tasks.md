@@ -66,8 +66,8 @@ description: "Task list for Factories that know of each other (r66)"
 
 ## Phase 7: The end (part F)
 
-- [ ] T030 A review of the diff for security: names from other features on pages and in the terminal, a path in "needs no warning", commands of another feature's branch, what leaves this machine (nothing).
-- [ ] T031 The whole suite, the proofs, `npm run check`, pictures of the built pages against the designs, notes, the gate log and `specs/ROADMAP.md`.
+- [X] T030 A review of the diff for security: names from other features on pages and in the terminal, a path in "needs no warning", commands of another feature's branch, what leaves this machine (nothing).
+- [X] T031 The whole suite, the proofs, `npm run check`, pictures of the built pages against the designs, notes, the gate log and `specs/ROADMAP.md`.
 
 ## Order
 

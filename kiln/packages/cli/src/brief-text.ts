@@ -3,6 +3,7 @@
 import type { Begins, SpendState } from "#durable/types.ts";
 import { printable } from "#scan/secrets.ts";
 import { notThere } from "./gate-words.ts";
+import { inWordsOnly, meetText, underWayText, type MeetView, type UnderWayView } from "./meet-view.ts";
 import type { ConceptContext, GateMarks } from "#durable/concept/brief.ts";
 import type { ConceptEvidence } from "#durable/concept/coverage.ts";
 import type { FindingPlace, JudgeFinding } from "#durable/types.ts";
@@ -137,7 +138,8 @@ export function describeBegins(b: Begins): string {
 export function renderBrief(b: GateBriefResult): string {
   const c = (b.evidence as { concepts?: unknown } | null)?.concepts;
   const concepts = c !== null && typeof c === "object" ? (c as ConceptEvidence & Partial<GateMarks>) : undefined;
-  const { fromFeed, begins, spend, ...evidence } = (b.evidence ?? {}) as { fromFeed?: Parameters<typeof describeFed>[0]; begins?: Begins; spend?: SpendState };
+  const { meets, underWay } = (inWordsOnly(b as never) as { evidence: { meets?: MeetView | null; underWay?: UnderWayView } | null }).evidence ?? {}, others = [...(underWay ? underWayText(underWay) : []), ...(meets ? meetText(meets, { at: `--gate ${b.headline.gateId}` }) : [])];
+  const { fromFeed, begins, spend, meets: _m, underWay: _u, ...evidence } = (b.evidence ?? {}) as { meets?: unknown; underWay?: unknown; fromFeed?: Parameters<typeof describeFed>[0]; begins?: Begins; spend?: SpendState };
   const { beganWith, bench, features, conceptContext, judgeVerdict } = (b.evidence ?? {}) as { beganWith?: Beginning; bench?: ForGate | { problem: string }; features?: RoadmapEvidence; conceptContext?: ConceptContext; judgeVerdict?: Parameters<typeof describeFindings>[0] };
   const findings = describeFindings(judgeVerdict);
   const marks = concepts ? describeMarks(concepts, concepts.rows) : [];
@@ -160,6 +162,7 @@ export function renderBrief(b: GateBriefResult): string {
     ...(concepts ? [`The roadmap beside the concept\n${[describeConcepts(concepts), ...marks].join("\n")}`] : []),
     ...(findings.length > 0 ? [`What the judge found\n${findings.join("\n")}`] : []),
     ...(conceptContext ? [`What this product is meant to be\n${describeContext(conceptContext, b.headline.feature)}`] : []),
+    ...(others.length > 0 ? [`Other features of this project\n${others.join("\n")}`] : []),
     section("6. Risks and open issues", b.risks),
     section("7. Provenance", b.provenance),
     section("8. History", b.history),

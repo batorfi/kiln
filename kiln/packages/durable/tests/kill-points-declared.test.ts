@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ARCHIVE_KILL_POINTS, BACKBONE_KILL_POINTS, FAULT_POINTS, FEATURE_KILL_POINTS, GATE_KILL_POINTS, KILL_POINTS, RECORD_KILL_POINTS, UNIT_KILL_POINTS, WALK_KILL_POINTS } from "#durable/hooks.ts";
+import { ARCHIVE_KILL_POINTS, BACKBONE_KILL_POINTS, FAULT_POINTS, FEATURE_KILL_POINTS, GATE_KILL_POINTS, KILL_POINTS, MEET_KILL_POINTS, RECORD_KILL_POINTS, UNIT_KILL_POINTS, WALK_KILL_POINTS } from "#durable/hooks.ts";
 import { moduleLoads, tokenize } from "#checks/lex.ts";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
@@ -49,5 +49,5 @@ test("r14: the walk's points are their own list — not the gate's, not the unit
   assert.equal(BACKBONE_KILL_POINTS.length, 4);
   assert.equal(ARCHIVE_KILL_POINTS.length, 4);
   assert.ok(RECORD_KILL_POINTS.length >= 1 && RECORD_KILL_POINTS.every((p) => p.startsWith("record.")));
-  assert.deepEqual([...GATE_KILL_POINTS, ...UNIT_KILL_POINTS, ...WALK_KILL_POINTS, ...FEATURE_KILL_POINTS, ...lane, ...RECORD_KILL_POINTS, ...BACKBONE_KILL_POINTS, ...ARCHIVE_KILL_POINTS].sort(), [...KILL_POINTS].sort());
+  assert.deepEqual([...GATE_KILL_POINTS, ...UNIT_KILL_POINTS, ...WALK_KILL_POINTS, ...FEATURE_KILL_POINTS, ...MEET_KILL_POINTS, ...lane, ...RECORD_KILL_POINTS, ...BACKBONE_KILL_POINTS, ...ARCHIVE_KILL_POINTS].sort(), [...KILL_POINTS].sort());
 });

@@ -31,3 +31,17 @@ What came out while it was built.
 - The page of a gate looks again every three seconds while something is tried or waits, and about every twenty seconds otherwise: another factory does not tell this one when it moves. What a person is writing is not touched.
 - The output of a trial had the full path of KILN's own trial folder in each line. It is cut to the path in the project, for the page and for what the other feature reads.
 - "Needs no warning" can be taken back on the page of a gate too, not only in the terminal.
+
+## Part F: the look at what could be abused
+
+- **What another feature's names can do**: titles, paths and output are set as text on the pages, and lose their control characters in the terminal. A worker gets them between marks, as material and not as an order.
+- **A restricted feature**: its title, its own name and the lines it changed are said nowhere. Its factory, its gate and a file that both change are.
+- **Found and put right**: `kiln gate brief` and the older address `GET /gate` gave the brief as it is inside, with the folders of other factories and the short name of a restricted feature. Both now say the same words as the page.
+- **Whose lines can be asked for**: only a file that the gate names, of a feature that the gate names, and only by its digest.
+- **The other feature's code runs** only with commands that a person allowed for this factory, shut in as at a gate, without the keys, and with its own list of packages refused. Nothing of all this asks a model or leaves this machine.
+
+## The last run
+
+- The whole suite on a copy: the known failures, and four new names. One was real: five points of the crash tests were not on the declared list. Three were tests that had not kept up (one entry fewer in the network allowlist, a gate's name among the samples, a played front door without the list of meetings). All four pass, run again by themselves.
+- The crash tests: 182 of 182. `npm run check`: only the known `agent.try-run`.
+- **Not tried yet**: two real factories with real models side by side. The other factory was played in the tests; the board, Git, the commands and the browser were real.

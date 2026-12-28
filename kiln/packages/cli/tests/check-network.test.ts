@@ -37,8 +37,9 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   // r35 adds the spike's command.ts and worktree.ts and workshop/src/spike-guard.ts; explore/src/tests.ts starts nothing itself any more: 28.
   // r61 part 5 takes packages/cli/src/team-space-screen.ts away again: its page asks the team space through team/src/git.ts.
   // r36 adds packages/server/src/insight/export.ts (traces, only to this machine, only after a second yes), to 34.
-  // r63 adds workshop/src/copies.ts (git) and bench/src/spike/contained.ts (commands that are shut in), to 36.
-  assert.match(r.stdout, /note: allowlist: 37 entries/);
+  // r63 adds workshop/src/copies.ts (git) and bench/src/spike/contained.ts (commands that are shut in), to 37.
+  // r66 takes packages/workshop/src/overlap.ts away: what features have in common is read from the board. 36.
+  assert.match(r.stdout, /note: allowlist: 36 entries/);
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {
