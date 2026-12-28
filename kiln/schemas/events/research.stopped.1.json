@@ -1,0 +1,32 @@
+{
+ "$id": "kiln:event:research.stopped/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "why": {
+   "enum": [
+    "person",
+    "search",
+    "model",
+    "policy",
+    "cap",
+    "internal"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "why"
+ ],
+ "title": "research.stopped (version 1)",
+ "type": "object"
+}

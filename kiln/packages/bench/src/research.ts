@@ -20,7 +20,7 @@ export const LATE = 14; // reads after which the model is told to finish: the co
 
 const WHY: Record<StopCode | "cancelled", string> = {
   "cap-time": "today's time for research is used up", "cap-spend": "today's budget for research is used up", "model-unavailable": "the model could not be reached",
-  "egress-blocked": "a policy does not allow this to be sent to the model", "round-limit": "the model read as much as one session allows without answering", timeout: "the model took too long to answer",
+  "egress-blocked": "a policy does not allow this to be sent to the model", "round-limit": "the model read as much as one session allows without answering", timeout: "the model took too long to answer", limit: "the next request could cost more than you allowed",
   internal: "something went wrong", cancelled: "you cancelled it",
 };
 export const whyStopped = (code: StopCode | "cancelled"): string => WHY[code];

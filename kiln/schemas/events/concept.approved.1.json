@@ -50,6 +50,9 @@
    ],
    "type": "object"
   },
+  "linkOnly": {
+   "type": "boolean"
+  },
   "part": {
    "enum": [
     "vision",

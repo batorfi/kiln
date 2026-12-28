@@ -11,17 +11,17 @@ description: "Task list for Deep research (r67)"
 
 ## Phase 1: Setup
 
-- [ ] T001 The session kind `deep`, a purse for a session and the stop code `limit` in `bench/src/{store,session-task}.ts`; tests in `bench/tests/session-task.test.ts`.
-- [ ] T002 [P] Seven events `research.*` in `contracts/src/events/catalog/bench.ts` and two `concept.link-*` in `concept.ts`, with examples in `record/tests/support/examples.ts` and the map in `factory-log-map.ts`.
+- [x] T001 The session kind `deep`, a purse for a session and the stop code `limit` in `bench/src/{store,session-task}.ts`; tests in `bench/tests/session-task.test.ts`.
+- [x] T002 [P] Seven events `research.*` in `contracts/src/events/catalog/bench.ts` and two `concept.link-*` in `concept.ts`, with examples in `record/tests/support/examples.ts` and the map in `factory-log-map.ts`.
 - [ ] T003 [P] An invented topic in `bench/tests/support/deep.ts`: 24 pages on played sites (industrial, academic, abstract only, behind a login, one that gives the model instructions), a played search service, a played model that answers each step, and planted false quotes.
 
 ## Phase 2: Records, brief and plan (part A, foundation)
 
-- [ ] T004 Tests in `bench/tests/deep/records.test.ts`, then `bench/src/deep/records.ts`: the tables, the states and their moves, an approved plan that cannot change, versions that cannot change, a step that exists once, dropping (R2, data-model.md).
-- [ ] T005 Tests in the same file, then the purse: reserve, settle, a reservation left by a kill, the share for writing, a higher limit, searches paid from it (R6, SC-008).
-- [ ] T006 [P] Tests in `bench/tests/deep/brief.test.ts`, then `bench/src/deep/brief.ts`: three lengths, one to three questions, what is missing, something that looks like a key, restricted notes and pages, a digest (FR-002, FR-003, FR-005, FR-029).
-- [ ] T007 Tests in `bench/tests/deep/plan.test.ts`, then `bench/src/deep/plan.ts`: sections changed, added, removed and ordered; a question that no section serves; limits, likely cost, what leaves the machine; `local-only`; no key (FR-006 to FR-010).
-- [ ] T008 Tests in `bench/tests/deep/next.test.ts`, then `bench/src/deep/next.ts`: each state and its next step, two researches, nothing before an approval (FR-009, FR-013).
+- [x] T004 Tests in `bench/tests/deep/records.test.ts`, then `bench/src/deep/records.ts`: the tables, the states and their moves, an approved plan that cannot change, versions that cannot change, a step that exists once, dropping (R2, data-model.md).
+- [x] T005 Tests in the same file, then the purse: reserve, settle, a reservation left by a kill, the share for writing, a higher limit, searches paid from it (R6, SC-008).
+- [x] T006 [P] Tests in `bench/tests/deep/brief.test.ts`, then `bench/src/deep/brief.ts`: three lengths, one to three questions, what is missing, something that looks like a key, restricted notes and pages, a digest (FR-002, FR-003, FR-005, FR-029).
+- [x] T007 Tests in `bench/tests/deep/plan.test.ts`, then `bench/src/deep/plan.ts`: sections changed, added, removed and ordered; a question that no section serves; limits, likely cost, what leaves the machine; `local-only`; no key (FR-006 to FR-010).
+- [x] T008 Tests in `bench/tests/deep/next.test.ts`, then `bench/src/deep/next.ts`: each state and its next step, two researches, nothing before an approval (FR-009, FR-013).
 
 **Checkpoint**: a research can be begun, planned by hand and approved, and nothing has left the machine.
 

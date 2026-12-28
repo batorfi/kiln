@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:research.dropped/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory"
+ ],
+ "title": "research.dropped (version 1)",
+ "type": "object"
+}

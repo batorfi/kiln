@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:concept.link-suggested/1",
+ "additionalProperties": false,
+ "properties": {
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "conceptId",
+  "page"
+ ],
+ "title": "concept.link-suggested (version 1)",
+ "type": "object"
+}

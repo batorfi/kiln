@@ -12,7 +12,7 @@ import { actorFor } from "#contracts/events/grammar.ts";
 import { runCommand } from "#durable/commands.ts";
 import type { Services } from "#durable/services.ts";
 import { defineKilnTask, type TaskKind, type Tx } from "#durable/store.ts";
-import type { BenchAbout, BenchPort, SourceReader, TurnUsage, UnitCheckpoint } from "#durable/types.ts";
+import type { BenchAbout, BenchPort, Purse, SourceReader, TurnUsage, UnitCheckpoint } from "#durable/types.ts";
 import { ROUND_LIMIT_RESULT } from "#workers/conversation.ts";
 import type { BenchStore, Session, SessionKind, StopCode } from "./store.ts";
 
@@ -34,6 +34,8 @@ export interface SessionRun {
   unthinking?: boolean;
   /** r56: at most so many tokens in one reply, from a model beyond this machine. `LONGEST_REPLY` when a session names none. */
   longestReply?: number;
+  /** r67: what the session pays from. A request that could go over what is left is not sent, and the session stops with `limit`. */
+  purse?: Purse;
   /** r35: a spike's session. It may change files and ask to run commands, through `sources`. */
   acts?: { mostRounds: number; steerNext(): Promise<string | undefined> };
   /** The conversation as the model should see it — older results shortened to fit its context. The full text stays in the private store. */
@@ -71,7 +73,7 @@ interface Input { sessionId: string; kind: SessionKind }
 type Checkpoint = { phase: "work"; round: number };
 interface Result { sessionId: string; status: "complete" | "cancelled" | "stopped"; stopCode?: StopCode }
 
-const CODES: Record<string, StopCode> = { EgressBlockedError: "egress-blocked", GenerationTimeoutError: "timeout", ModelUnavailableError: "model-unavailable", CapabilityRefused: "model-unavailable", RemoteModelNotCataloguedError: "model-unavailable", LaneError: "model-unavailable", ResidencyBudgetError: "model-unavailable" };
+const CODES: Record<string, StopCode> = { EgressBlockedError: "egress-blocked", GenerationTimeoutError: "timeout", ModelUnavailableError: "model-unavailable", CapabilityRefused: "model-unavailable", RemoteModelNotCataloguedError: "model-unavailable", LaneError: "model-unavailable", ResidencyBudgetError: "model-unavailable", SpendStoppedError: "limit" };
 export const codeOf = (e: unknown): StopCode => (e instanceof Error ? CODES[e.name] ?? (e.name === "TypeError" && e.message === "fetch failed" ? "model-unavailable" : undefined) : undefined) ?? "internal"; // Node's own words when nothing answers at an address
 class Stop extends Error {
   readonly code: StopCode;
@@ -171,7 +173,7 @@ export function createBench(deps: BenchDeps): BenchModule {
                 let turn = await sv.workers!.runTurn({
                   unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
                   workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, factoryId: sv.factoryId,
+                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, ...(use.purse ? { purse: use.purse } : {}), factoryId: sv.factoryId,
                   onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
                 });
                 if (signal.aborted) throw new Error("aborted");

@@ -4,7 +4,7 @@ import { codeOf, LONGEST_REPLY } from "#bench/session-task.ts";
 import assert from "node:assert/strict";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
-import type { TurnInput, TurnResult } from "#durable/types.ts";
+import type { Purse, TurnInput, TurnResult } from "#durable/types.ts";
 import type { BenchDeps } from "#bench/session-task.ts";
 import { filesContaining } from "./support/leak.ts";
 import { until, wait, withBed, type Bed } from "./support/factory.ts";
@@ -165,6 +165,19 @@ test("shortened history is what the model sees, never what is kept", () => withB
   await outcome(f);
   assert.deepEqual(seen[2].checkpoint.toolCalls!.map((c) => c.result), ["[shortened]", "[shortened]"]);
   assert.deepEqual((bed.bench.round(s.id, 2)!.turn as { checkpoint: { toolCalls: { result: string }[] } }).checkpoint.toolCalls.map((c) => c.result), [`${T} 0`, `${T} 1`, `${T} 2`]);
+}));
+
+test("r67: a step of a deep research pays from its purse, and stops with `limit` when the next request could cost too much", () => withBed(async (bed) => {
+  const purse: Purse = { reserve: async () => null, settle: async () => {} }, given: (Purse | undefined)[] = [], stopped: string[] = [];
+  const { id } = bed.bench.createSession({ kind: "deep", factoryId: "alpha", question: Q });
+  const { f } = await bed.open({
+    script: async (input) => { given.push(input.purse); if ((await input.purse!.reserve(1)) === null) throw Object.assign(new Error("no room"), { name: "SpendStoppedError" }); throw new Error("not reached"); },
+    deps: { handlers: { deep: { prepare: () => ({ role: "deep-researcher", model: "m", brief: Q, purse }), finish: () => {}, stopped: (_s, c) => { stopped.push(c); } } } },
+  });
+  assert.deepEqual(await f.bench.start(id), { sessionId: id, status: "started" }, "it needs no plan of its own: the research has one");
+  assert.deepEqual(await outcome(f), { status: "completed", result: { sessionId: id, status: "stopped", stopCode: "limit" } });
+  assert.equal(given[0], purse);
+  assert.deepEqual([stopped, bed.bench.session(id)!.stopCode], [["limit"], "limit"]);
 }));
 
 test("start refuses: unknown, another factory's, unconfirmed research, a factory without a bench — also over the channel", () => withBed(async (bed) => {
