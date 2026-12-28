@@ -1,6 +1,6 @@
 # Screens for r68: KILN in Claude Code
 
-For human@batorfi to review, with the [specification](../spec.md). Names, numbers and answers are invented. Conversations are drawn plainly: how they look is Claude Code's own, and Claude chooses its words anew each time. Pages use KILN's own stylesheets. What is new stands in `claude.css`. `render.sh` makes the pictures again.
+Approved by human@batorfi on 2026-12-28, with the [specification](../spec.md). Names, numbers and answers are invented. Conversations are drawn plainly: how they look is Claude Code's own, and Claude chooses its words anew each time. Pages use KILN's own stylesheets. What is new stands in `claude.css`. `render.sh` makes the pictures again.
 
 | Screen | What it shows |
 |---|---|

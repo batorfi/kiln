@@ -32,4 +32,4 @@
 ## Notes
 
 - "What is there today" names commands and marks, because the two gaps cannot be told without them. Claude Code and its skills are what was asked for, not a choice of technology.
-- For the person to approve: confirming in KILN and not in the conversation, eleven skills, one rule for decisions, costs and sending, permission for each factory, and EDIT-9.
+- Approved by the person on 2026-12-28 with the specification: confirming in KILN and not in the conversation, eleven skills, one rule for decisions, costs and sending, permission for each factory, and EDIT-9.

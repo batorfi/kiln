@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: draft, for human@batorfi to review, with the designs in [`design/`](./design/README.md)
+**Status**: approved on 2026-12-28 by human@batorfi, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r68, "KILN in Claude Code", asked for by human@batorfi on 2026-12-28: "i want to make a claude code plugin for the full kiln cli commands as skills. make a new roadmap item as part of the release." Agreed the same day: a small set of skills by kind of work covers every command; Claude reads, explains and prepares, and every decision stays with the person; what costs money or leaves the machine is shown to the person first; restricted content is not shown to Claude. It depends on r44, r61, r66 and r67, which are done. The release r32 waits for it.
 
@@ -192,4 +192,4 @@ Ben installs the plugin with two lines. The first time Claude asks about *billin
 - **This is a change for KILN without the plugin too.** Whoever lets Claude Code run `kiln` today will find decisions prepared and not made.
 - **Only Claude Code.** Other agents keep what r44 gives them. The rules in KILN are written so that another one can be added.
 - **SC-002 needs a real model.** The trial runs in Claude Code, counts against the person's plan, and is asked for before it is made.
-- **For the product requirements** this is new, and is proposed with this specification: "EDIT-9 (Must): KILN in Claude Code. A plugin with a few skills reaches every command. Claude reads, explains and prepares. What decides, costs, sends, deletes or gives a right waits in KILN for the person, whoever asked for it."
+- **For the product requirements** this is new, and was approved with this specification: "EDIT-9 (Must): KILN in Claude Code. A plugin with a few skills reaches every command. Claude reads, explains and prepares. What decides, costs, sends, deletes or gives a right waits in KILN for the person, whoever asked for it."
