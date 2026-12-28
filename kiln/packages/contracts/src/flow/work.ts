@@ -3,8 +3,8 @@
 import type { GateKey } from "../moves.ts";
 import type { FlowDefinition } from "./types.ts";
 
-/** One command of Spec Kit. */
-export type SpecCommand = "specify" | "plan" | "tasks";
+/** One command of Spec Kit. `clarify` (r65) belongs to no step: a person asks for it, and a feature begins without it. */
+export type SpecCommand = "specify" | "plan" | "tasks" | "clarify";
 export interface GateStep {
   /** The place of the step in the gate, as `unitRoles` names it, and what is done before the author. */
   place: "before" | "author" | "judge";

@@ -9,6 +9,7 @@ import type { SpecCommand } from "#contracts/flow/work.ts";
 import { specKitHooks, type SpecKitHook } from "#record/config/spec-kit-hooks.ts";
 
 export class SpecKitProblem extends Error { override name = "SpecKitProblem"; }
+/** Those that a feature needs. `clarify` is looked for as well, and is never missing: it is only for whoever asks for it (r65). */
 const COMMANDS: readonly SpecCommand[] = ["specify", "plan", "tasks"];
 const FORMS: Record<string, (c: SpecCommand) => string> = { pi: (c) => `.pi/prompts/speckit.${c}.md`, claude: (c) => `.claude/skills/speckit-${c}/SKILL.md` };
 const MOST = 1024 * 1024;
@@ -39,6 +40,7 @@ export async function installedIn(project: string): Promise<Installed> {
     for (const c of COMMANDS) if ((await own(project, FORMS[f]!(c))) !== null) found[c] = FORMS[f]!(c);
     if (Object.keys(found).length > Object.keys(commands).length) commands = found;
   }
+  for (const f of new Set([...named, ...Object.keys(FORMS)])) if (Object.hasOwn(FORMS, f) && !commands.clarify && (await own(project, FORMS[f]!("clarify"))) !== null) commands.clarify = FORMS[f]!("clarify");
   const missing = COMMANDS.filter((c) => !commands[c]).map((c) => `Spec Kit's command "${c}" is not installed in this project`);
   for (const s of ["setup-plan.sh", "setup-tasks.sh"]) if ((await own(project, `.specify/scripts/bash/${s}`)) === null) missing.push(`Spec Kit's script ${s} is not in this project`);
   if ((await own(project, ".specify/templates/spec-template.md")) === null) missing.push("Spec Kit's template for a specification is not in this project");
@@ -71,7 +73,7 @@ export interface Prepared {
   hooks: SpecKitHook[] | null;
 }
 export type Run = (command: string) => Promise<Pick<RunResult, "exit" | "output" | "ended">>;
-const WRITES: Record<SpecCommand, string[]> = { specify: ["spec.md", "checklists/"], plan: ["plan.md", "research.md", "data-model.md", "quickstart.md", "contracts/"], tasks: ["tasks.md"] };
+const WRITES: Record<SpecCommand, string[]> = { specify: ["spec.md", "checklists/"], plan: ["plan.md", "research.md", "data-model.md", "quickstart.md", "contracts/"], tasks: ["tasks.md"], clarify: [] };
 
 /** Writes a file of KILN's in the copy, never through a link. */
 async function put(copy: string, path: string, text: string, o: { keep?: boolean } = {}): Promise<boolean> {
@@ -103,7 +105,14 @@ export async function prepare(copy: string, command: SpecCommand, f: Feature, o:
   let extra = "";
   await put(copy, ".specify/feature.json", `${JSON.stringify({ feature_directory: f.documents }, null, 2)}\n`);
   done.push(`The folder of this feature is ${f.documents}. .specify/feature.json names it.`, `The branch is ${f.branch}. Today is ${day}.`);
-  if (command === "specify") {
+  if (command === "clarify") {
+    if ((await own(copy, `${f.documents}/spec.md`)) === null) throw new SpecKitProblem("there is no specification that could be clarified");
+    if ((await own(copy, ".specify/scripts/bash/check-prerequisites.sh")) !== null) {
+      const said = await answer(run, "check-prerequisites.sh --paths-only"), at = typeof said.FEATURE_DIR === "string" ? await realpath(said.FEATURE_DIR).catch(() => null) : null;
+      if (at !== null && at !== join(await realpath(copy), f.documents)) throw new SpecKitProblem("Spec Kit's script check-prerequisites.sh went to another folder than this feature's"); done.push("check-prerequisites.sh was run.");
+    }
+    done.push("KILN itself puts each question to the person, one at a time, and writes their answers into the document. You change no file: you say what to ask and what to change, in the form that is asked for above.");
+  } else if (command === "specify") {
     // the project may have changed the template in one of several places: its own script knows which one counts
     const script = (await own(copy, ".specify/scripts/bash/resolve-template.sh")) !== null;
     const template = script ? String((await answer(run, "resolve-template.sh spec-template")).TEMPLATE_CONTENT ?? "") : (await own(copy, ".specify/templates/overrides/spec-template.md")) ?? (await own(copy, ".specify/templates/spec-template.md")) ?? "";

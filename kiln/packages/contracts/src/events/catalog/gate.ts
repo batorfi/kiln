@@ -1,5 +1,5 @@
 // Gate events (data-model §2). `gate.settled` and `move.committed` REQUIRE a decider (FR-014): there is no way to write a settlement that names nobody.
-import { contentPair, entry, hexDigest, int, legacyEntry, legacyGate, nonEmpty, obj, oneOfStr, reasonSchema, str, type CatalogEntry } from "./builder.ts";
+import { bool, contentPair, entry, hexDigest, int, legacyEntry, legacyGate, nonEmpty, obj, oneOfStr, reasonSchema, str, type CatalogEntry } from "./builder.ts";
 
 const cost = obj({ switches: int, wallClock: str });
 
@@ -13,6 +13,10 @@ export const gateEntries: CatalogEntry[] = [
   legacyEntry("gate.completed", obj({ gate: legacyGate, move: nonEmpty, cost, decidedBy: nonEmpty, preDelegation: obj({ of: nonEmpty, by: nonEmpty, at: nonEmpty, reviewer: str }, ["of", "by", "at"]), flow: oneOfStr("v1", "v2") }, ["gate", "move", "cost"])),
   entry("move.committed", obj({ kind: nonEmpty, decidedBy: nonEmpty, briefRef: str, scope: oneOfStr("feature"), target: str, gate: legacyGate, ...contentPair("note") }, ["kind", "decidedBy"])),
   entry("gate.answered", obj({ comments: int, words: int, questions: int, digest: hexDigest })), // r63: what a person wrote beside a document went out with their move. The texts are not in the event
+  // r65: a person had the specification questioned. The questions and answers are in the document, never here
+  entry("gate.clarify-started", obj({ feature: nonEmpty, gate: nonEmpty, round: int, run: int, model: nonEmpty, same: bool })),
+  entry("gate.clarified", obj({ feature: nonEmpty, gate: nonEmpty, round: int, run: int, asked: int, answered: int, suggested: int, entryOnly: int, how: nonEmpty })),
+  entry("gate.clarify-taken-back", obj({ feature: nonEmpty, gate: nonEmpty, round: int, n: int })),
   entry("gate.settled", obj({ key: str, move: nonEmpty, decidedBy: nonEmpty, cost }, ["key", "move", "decidedBy"])),
   entry("gate.withdrawn", obj({ target: nonEmpty, ...contentPair("note") })),
   entry("gate.not-applicable", obj({ gate: nonEmpty, reason: reasonSchema })),

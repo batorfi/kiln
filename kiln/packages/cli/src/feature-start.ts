@@ -67,7 +67,7 @@ export async function lookAtStart(o: FeatureStartOptions): Promise<StartLook> {
   if (!kit) missing.push("Spec Kit's files in this project cannot be read"); else if (kit.missing.length > 0) missing.push(...kit.missing);
   else if (main) {
     // the copy is made from the main branch: what is only in the person's own folder is not in it
-    const need = [".specify/scripts/bash/setup-plan.sh", ".specify/scripts/bash/setup-tasks.sh", ".specify/templates/spec-template.md", ...Object.values(kit.commands)];
+    const need = [".specify/scripts/bash/setup-plan.sh", ".specify/scripts/bash/setup-tasks.sh", ".specify/templates/spec-template.md", ...Object.entries(kit.commands).flatMap(([c, p]) => (c === "clarify" ? [] : [p]))];
     const there = new Set((await copiesPort.gitIn(o.repo, ["ls-tree", "-r", "--name-only", "-z", main.commit, "--", ...need]).catch(() => "")).split("\0"));
     if (need.some((p) => !there.has(p))) missing.push(`Spec Kit is set up in this project, and not yet committed on ${main.name}`);
   }

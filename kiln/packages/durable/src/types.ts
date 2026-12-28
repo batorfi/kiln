@@ -84,7 +84,7 @@ export interface FeatureWorkApi {
   /** The copy of the project with its branch. Asked again after a crash, it gives the same one. */
   begin(feature: string, title: string): Promise<FeatureCopy>;
   /** Which of these documents are in the copy, and the command of Spec Kit with its scripts already run. */
-  prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks"; words: string }): Promise<FeatureMaterial>;
+  prepare(copy: FeatureCopy, o: { documents: string[]; command?: "specify" | "plan" | "tasks" | "clarify"; words: string }): Promise<FeatureMaterial>;
   /** These files of the copy, never through a link; one that is not there is left out. Of a very long one only the beginning. Absent (tests of the walk alone): documents are not looked at. */
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
   /** The Markdown documents that the project has already and that a writer may bring up to date. `was`: only of one that is changed and in no commit yet, what the last commit has. */
