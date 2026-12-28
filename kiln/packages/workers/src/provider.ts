@@ -73,11 +73,12 @@ export class RemotePinningError extends Error {
 }
 
 /** What a remote-pinned entry of `models.yaml` says about one request, as OpenRouter's `provider` object. Built from the file each time and never softened: an entry without a host list is refused here as well as by
- * the configuration check, because without `only` the router chooses who gets the text. */
-export function openRouterRouting(entry: { providers?: unknown; zdr?: unknown; requireParameters?: unknown }): { only: string[]; allow_fallbacks: false; data_collection: "deny"; require_parameters: boolean; zdr?: true } {
+ * the configuration check, because without `only` the router chooses who gets the text. `order` is the same list: with `allow_fallbacks: false` and no order the router asks one host and gives up when that one is
+ * over its limit; with an order it goes on to the next host of the list, and to no other (tried on 2026-12-28: a host that `only` does not name is refused, even when `order` names it). */
+export function openRouterRouting(entry: { providers?: unknown; zdr?: unknown; requireParameters?: unknown }): { only: string[]; order: string[]; allow_fallbacks: false; data_collection: "deny"; require_parameters: boolean; zdr?: true } {
   const only = (Array.isArray(entry.providers) ? (entry.providers[0] as { only?: unknown } | undefined)?.only : undefined) as unknown;
   if (!Array.isArray(only) || only.length === 0 || !only.every((x) => typeof x === "string" && x.trim() !== "")) throw new RemotePinningError('an OpenRouter model needs "only": the hosts that may serve it');
-  return { only: only as string[], allow_fallbacks: false, data_collection: "deny", require_parameters: entry.requireParameters !== false, ...(entry.zdr === true ? { zdr: true as const } : {}) };
+  return { only: only as string[], order: only as string[], allow_fallbacks: false, data_collection: "deny", require_parameters: entry.requireParameters !== false, ...(entry.zdr === true ? { zdr: true as const } : {}) };
 }
 /** A model behind OpenRouter, described by KILN's own configuration and not by the library's list, which is as old as the library. Always the chat-completions interface: the only one that carries the routing above, and
  * OpenRouter serves every model through it, Claude included. `cost`: dollars for one token, as in `models.yaml`. */
