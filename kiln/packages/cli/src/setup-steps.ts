@@ -9,6 +9,7 @@ import {
   checkCapabilityForRole,
   checkModel,
   ensureOllamaProvider,
+  installedWithSize,
   listInstalledModels,
   pullModel,
   recommendModels,
@@ -17,6 +18,7 @@ import {
   writeModelBindings,
   type Binding,
   type CheckedModel,
+  withRoom,
 } from "#server/setup/models.ts";
 import {
   commitCharterApproved,
@@ -108,9 +110,9 @@ async function runMachineStep(ctx: StepContext): Promise<Record<string, unknown>
  * until one actually checks out for that role, rather than hard-failing on the first miss. */
 async function runModelsStep(ctx: StepContext): Promise<Record<string, unknown>> {
   ensureOllamaProvider(ctx.configDir);
-  const installed = listInstalledModels();
   const machineChoices = ctx.state.steps.machine as { choices?: { report?: MachineReport } } | undefined;
   const report = machineChoices?.choices?.report ?? measureMachine();
+  const installed = ctx.chosen ? listInstalledModels() : withRoom(await installedWithSize(), report); // KILN itself picks none that could never be loaded; a person may
   const recommendation = recommendModels(report, installed);
 
   const { judge: ownJudge, worker: ownWorker } = ctx.chosen ?? {};

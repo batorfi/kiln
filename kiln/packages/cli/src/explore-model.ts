@@ -15,7 +15,7 @@ import { readConfig, writeFactoryFile, writeModelsFile, writeProviderFile, write
 import { spendForHost } from "#server/health/pause-rules.ts";
 import { shippedRole } from "#server/setup/roles.ts";
 import { measureMachine } from "#server/setup/machine.ts";
-import { checkModel, installedModelDigest, listInstalledModels, recommendModels } from "#server/setup/models.ts";
+import { checkModel, installedModelDigest, installedWithSize, listInstalledModels, recommendModels, withRoom } from "#server/setup/models.ts";
 import { createRealWorkers } from "./real-workers.ts";
 
 const ROLE = "codebase-understanding", TIER = "standard";
@@ -125,8 +125,10 @@ export function modelFor(o: { configDir: string; hostDir: string; say: (text: st
     if (!inUse(s)) {
       const installed = choices(o.configDir).installed;
       if (installed.length === 0) { o.say("No model is installed on this machine, so nothing is described or answered by one. With Ollama and a model installed, scan again to add descriptions, and ask."); return undefined; }
-      const best = recommendModels(measureMachine({ localOnly: true }), installed);
-      for (const id of [...new Set([best.standard, best.strongest, ...installed])].filter((m) => installed.includes(m)).slice(0, 3)) {
+      const machine = measureMachine({ localOnly: true }), room = new Set(withRoom(await installedWithSize(), machine)), fits = installed.filter((m) => room.has(m)); // a model that could never be loaded is not tried
+      if (fits.length === 0) { o.say("Every model on this machine needs more memory than KILN can give it, so nothing is described or answered by one. Install a smaller one and scan again, or choose a model yourself."); return undefined; }
+      const best = recommendModels(machine, fits);
+      for (const id of [...new Set([best.standard, best.strongest, ...fits])].filter((m) => fits.includes(m)).slice(0, 3)) {
         o.say(`Checking the model ${id}, which is installed on this machine…`);
         const why = await takeLocal(s, o, id);
         if (why === null) break;

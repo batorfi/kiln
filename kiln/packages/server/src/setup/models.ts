@@ -79,6 +79,9 @@ export function downloadModel(id: string, on: { part(percent: number): void; end
   return { stop: () => { child.kill("SIGTERM"); } };
 }
 
+/** The installed models that this machine can give room to, in the same order. A model works on a text, and that needs room too. One whose size nobody knows stays. */
+export const withRoom = (models: readonly Installed[], report: MachineReport): string[] => models.filter((m) => m.bytes === null || m.bytes * 1.2 <= report.recommendation.memoryBudgetGB * 1e9).map((m) => m.id);
+
 export interface ModelRecommendation {
   strongest: string;
   standard: string;
