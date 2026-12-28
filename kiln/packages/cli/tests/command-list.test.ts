@@ -37,3 +37,9 @@ test("the sentence has the words of the command in it, and leaves out what was n
   assert.equal(say("gate", "reject", "--target", "2-architecture", "--note", "x"), "rejects it. The work goes back to 2-architecture"); assert.equal(say("research", "go-on", "r-1", "--most", "2.50"), "the research r-1 goes on, up to $2.50"); assert.equal(say("research", "go-on", "r-1"), "the research r-1 goes on");
   assert.equal(say("roster", "grant", "ben", "--role=reviewer"), "ben gets the role reviewer"); assert.equal(say("agent", "allow", "X", "--about", "a", "--about", "b"), "X may ask about a, b"); assert.equal(say("unit", "steer", "--unit", "u1"), "tells the worker of u1");
 });
+test("when an agent asks how a command is written, no command runs. A stand-in notes what would have run: only the first word of a group, which alone is no command and says its usage", async (t) => {
+  const { asAgent } = await import("../src/prepared-commands.ts"), ran: string[][] = [], said: string[] = []; t.mock.method(console, "log", (x: unknown) => void said.push(String(x)));
+  for (const n of new Set(Object.keys(COMMANDS).flatMap((n) => [n, n.split(" ")[0]!]))) if (n !== "confirm") assert.equal(await asAgent("Claude Code", [...n.split(" "), "--help"], (argv) => { ran.push([...argv]); return 0; }), 0, n);
+  assert.deepEqual(ran.filter(([w, ...more]) => more.length > 0 || Object.hasOwn(COMMANDS, w!)), []); assert.ok(ran.length > 10);
+  assert.ok(said.some((x) => x.includes("kiln init  sets KILN up. In a terminal of the person"))); assert.ok(said.some((x) => x.includes("kiln health bundle  writes what helps") && x.includes("Prepared, and the person confirms it")));
+});

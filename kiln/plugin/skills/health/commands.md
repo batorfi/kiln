@@ -5,7 +5,7 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 | Command | What it does | Which kind |
 |---|---|---|
 | `kiln health` | what is wrong in the workshop | reads |
-| `kiln health bundle` | writes what helps to find a mistake into a file | writes the person's own |
+| `kiln health bundle` | writes what helps to find a mistake in this workshop into a file | **prepared**, the person confirms |
 | `kiln health ack` | you know about …. It stays on the list, and quiet | **prepared**, the person confirms |
 | `kiln health snooze` | … is quiet for --for | **prepared**, the person confirms |
 | `kiln insights` | what the record says in numbers | reads |

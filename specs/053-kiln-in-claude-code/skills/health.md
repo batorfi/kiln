@@ -29,5 +29,5 @@ Say how many cases a number rests on. With few cases it is no trend, and KILN sa
 ## What may follow
 
 - `kiln health ack <signal>` and `kiln health snooze <signal> --for <duration>` make a warning quiet. Both are prepared. They do not solve it, so say what stays open.
-- `kiln health bundle` writes a file for whoever helps. It stays on this machine. Suggest that the person looks at it before they send it to anybody.
+- `kiln health bundle` writes a file about the whole workshop, for whoever helps. It is prepared, and the file stays on this machine. Suggest that the person looks at it before they send it to anybody.
 - A feature that stands still goes on through /kiln:gate, with `kiln feature go-on`.
