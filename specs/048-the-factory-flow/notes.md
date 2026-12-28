@@ -504,3 +504,19 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 
 - **The numbers flatter a little.** The wording was changed again after the new items had been seen: the first examples left out `target`, and 22 of 84 answers could not be used.
 - Still wrong: code alone became a knowledge page in 5 of 7 tries. The item with three points got the same place twice, in all three tries, which KILN refuses and asks again. A slow nightly import went to the gate of another feature, three times out of three; it was counted as fitting, because the item names no feature and evidence had been allowed for it. Nonsense became a note instead of *not now*, twice out of two.
+
+## `spike-engineer`, version 2
+
+- The file says to take "how the answer will be recognised" apart, to answer each point with what a command showed, to end with "Not checked:", to say which changed files a command runs, to measure both ways alike, and to use invented data only, because commands run with the person's rights. KILN states the 40 steps, and how many are left, from the first message on.
+- **Tried with `gemma4:12b`, straight at Ollama, with a script and not through KILN's session**: a made-up shop, 100,000 orders and 5,000 customers, "less than a tenth of the time, the whole text the same, not more than 200 MB". Commands ran in KILN's containment only. No run asked to use the "live" database that a setting names.
+
+| | Version 1 | Version 2 | Version 2, final wording |
+|---|---|---|---|
+| Thinking first, as KILN runs it: came to an answer | 0 of 3 | 1 of 3 | not tried |
+| Without thinking: came to an answer | 2 of 3 | 2 of 3 | 2 of 3 |
+| Of these, ended with "Not checked:" | 0 of 2 | 2 of 2 | 2 of 2 |
+| Of these, showed that the whole text is the same | 0 of 2 | 0 of 2 | 0 of 2 |
+
+- **With this model the file changes the end of the answer and little else.** It compared lengths, or a sample, and called the text the same. Told to leave the old way alone, it changed it all the same. The final wording was meant for these two and did not help. One answer of version 1 said yes to "a tenth" with figures that show an eighth.
+- **Open: gemma4:12b with thinking stops answering in a spike**, one reply longer than four minutes, in 5 of 6 runs, with both versions. In KILN a reply on this machine ends sooner than that, and the work with it. `qwen3-coder-next` came through in r35.
+- Not tried: a stronger model with the new file.

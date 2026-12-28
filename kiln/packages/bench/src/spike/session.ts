@@ -160,7 +160,7 @@ function brief(d: SpikeDeps, s: Spike, session: Session, round: number, progress
   const { spikes } = d.store, minutes = Math.max(1, Math.round(secondsLeft(s) / 60));
   const parts = [
     `The question of this spike: ${s.question}\nHow the answer will be recognised: ${s.judgedBy}\n\nWhat the person asks you to do now: ${session.question}`,
-    `You work in a copy of the repository made for this spike. Every path is from its folder, and commands start there. About ${minutes} minute${minutes === 1 ? "" : "s"} of its time are left.`,
+    `You work in a copy of the repository made for this spike. Every path is from its folder, and commands start there. About ${minutes} minute${minutes === 1 ? "" : "s"} of its time are left. You have ${MOST_ROUNDS} steps for this task, and each of your replies is one: ${Math.max(1, MOST_ROUNDS - round)} are left.`,
   ];
   const earlier = spikes.sessions(s.id).filter((x) => x.id !== session.id && x.createdAt <= session.createdAt).flatMap((x) => { const w = lastWords(d.store, x.id); return w ? [`Asked: ${x.question}\nAnswered: ${cut(w, 1500)}`] : []; });
   if (earlier.length > 0) parts.push(`Earlier in this spike:\n${earlier.slice(-3).join("\n\n")}`);
