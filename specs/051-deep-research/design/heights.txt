@@ -1,0 +1,12 @@
+d1-start 1010
+d2-brief 1200
+d3-questions 1010
+d4-plan 1000
+d5-running 1040
+d6-review 1470
+d7-revised 1010
+d8-done 1060
+d9-page 1100
+d10-states 1360
+d11-terminal 1330
+d12-narrow 2350 1270
