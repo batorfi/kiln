@@ -41,24 +41,24 @@ description: "Task list for Deep research (r67)"
 - [x] T013 [US3] Tests in `bench/tests/deep/sources.test.ts`, then `bench/src/deep/sources.ts`: academic or industrial with the reason, abstract only, title, authors, date, corrected by a person (FR-017).
 - [x] T014 [US3] Tests in `bench/tests/deep/section.test.ts`, then `bench/src/deep/steps/section.ts`: search words, choice, reading, findings of one source, whether something is missing; planted false quotes are dropped and counted; a page with instructions; only search words and limits on sites reach the search service (R1, R3, FR-010 to FR-012, SC-002, SC-006).
 - [x] T015 [US3] Tests, then limits and going on: sources, searches and dollars; stop, go on, a higher limit, no key, no credit, the month used up; features go first (FR-013 to FR-015).
-- [ ] T016 [US3] `bench/tests/deep/deep-kill.proof.test.ts`: a kill at each point of each step; nothing is searched, read or paid for twice (SC-004).
+- [x] T016 [US3] `bench/tests/deep/deep-kill.proof.test.ts`: a kill at each point of each step; nothing is searched, read or paid for twice (SC-004).
 - [ ] T017 [US3] The wiring in `cli/src/bench-port.ts`: the model, the web's permission, the driver at start, after a step and each minute; the usage in the record.
 
 ## Phase 5: Writing (part D, US3)
 
 **Goal**: a page of technical prose from the template. **Independent test**: `bench/tests/deep/write.test.ts`.
 
-- [ ] T018 [P] [US3] Tests in `bench/tests/deep/prose.test.ts`, then `bench/src/deep/prose.ts`: findings named, numbers and quotations that no source has, signs of poor prose (R4, FR-011, FR-016a, FR-019).
-- [ ] T019 [P] [US3] Tests in `bench/tests/deep/page.test.ts`, then `bench/src/deep/page.ts`: parts, the template in its order, highlights, sources numbered as they are cited, two versions compared (R5, FR-016, FR-016b, FR-017).
-- [ ] T020 [US3] Tests in `bench/tests/deep/write.test.ts`, then `bench/src/deep/steps/{write,read-again}.ts`: a chapter, written again once, the second reading, sentences taken out; sections that were not researched (FR-011, FR-014).
-- [ ] T021 [US3] Tests, then the summary, three to seven insights, answers with how sure they are, disagreements, what was not found: `bench/src/deep/steps/write.ts` (FR-016b, FR-018).
-- [ ] T022 [US3] Tests in `bench/tests/deep/meaning.test.ts`, then `bench/src/deep/steps/meaning.ts`: points with a passage and words of the factory's page, one that speaks against a decision, none; nothing of it in any other part (R7, FR-016c, FR-016d, SC-003b).
+- [x] T018 [P] [US3] Tests in `bench/tests/deep/prose.test.ts`, then `bench/src/deep/prose.ts`: findings named, numbers and quotations that no source has, signs of poor prose (R4, FR-011, FR-016a, FR-019).
+- [x] T019 [P] [US3] Tests in `bench/tests/deep/page.test.ts`, then `bench/src/deep/page.ts`: parts, the template in its order, highlights, sources numbered as they are cited, two versions compared (R5, FR-016, FR-016b, FR-017).
+- [x] T020 [US3] Tests in `bench/tests/deep/write.test.ts`, then `bench/src/deep/steps/{write,read-again}.ts`: a chapter, written again once, the second reading, sentences taken out; sections that were not researched (FR-011, FR-014).
+- [x] T021 [US3] Tests, then the summary, three to seven insights, answers with how sure they are, disagreements, what was not found: `bench/src/deep/steps/write.ts` (FR-016b, FR-018).
+- [x] T022 [US3] Tests in `bench/tests/deep/meaning.test.ts`, then `bench/src/deep/steps/meaning.ts`: points with a passage and words of the factory's page, one that speaks against a decision, none; nothing of it in any other part (R7, FR-016c, FR-016d, SC-003b).
 
 ## Phase 6: Reviewing and completing (part E, US4)
 
 **Goal**: only what was asked for changes, and a person completes. **Independent test**: `bench/tests/deep/review.test.ts`.
 
-- [ ] T023 [US4] Tests in `bench/tests/deep/review.test.ts`, then `bench/src/deep/{review.ts,steps/revise.ts}`: comments, own words, a revision with and without new sources, each comment answered, all other parts letter for letter, versions, back to an earlier one (FR-021, FR-022, SC-005).
+- [x] T023 [US4] Tests in `bench/tests/deep/review.test.ts`, then `bench/src/deep/{review.ts,steps/revise.ts}`: comments, own words, a revision with and without new sources, each comment answered, all other parts letter for letter, versions, back to an earlier one (FR-021, FR-022, SC-005).
 - [ ] T024 [US4] The kind "research" in `knowledge/src/find.ts`, and the name of a page that is written as it is in `knowledge/src/operations.ts` and `cli/src/wiki-port.ts`.
 - [ ] T025 [US4] Tests in `cli/tests/deep-complete.test.ts`, then `cli/src/deep-service.ts`: the digest, the right to write, a name that is taken, the warning about names of the factory, a restricted research, the two pages, a kill in between, taking both back (R8, FR-020, FR-023, FR-029).
 - [ ] T026 [US4] Linking by meaning after completing, and no line about the factory in the workshop's base: a test in `cli/tests/deep-complete.test.ts` (FR-024, SC-003b).

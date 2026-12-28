@@ -1,5 +1,6 @@
 // r67 (R2): moves researches on: asks which step is next, and starts its session. Asked when a step ends, when the factory starts, and each minute. Asking again changes nothing.
 import { firstToRun, nextOf, type Next } from "./next.ts";
+import { keepVersion } from "./page.ts";
 import { readPlan } from "./plan.ts";
 import type { Deep, DeepRecords, WhyStopped } from "./records.ts";
 import type { DeepDeps } from "./session.ts";
@@ -18,8 +19,11 @@ export async function drive(d: DeepDeps, factoryId: string, start: (sessionId: s
     if (!r) return null;
     const next = nextFor(records, r);
     if (!active && "move" in next) {
-      if (next.move === "review") took(d, r);
-      records.move(r.id, next.move); continue;
+      records.together(() => {
+        if (next.move === "review" && r.state === "writing") { took(d, r); keepVersion(records, r.id); }
+        records.move(r.id, next.move);
+      });
+      continue;
     }
     const step = active?.s.name ?? ("do" in next ? next.do : null);
     if (!step) return null;

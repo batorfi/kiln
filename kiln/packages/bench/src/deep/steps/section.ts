@@ -14,7 +14,7 @@ import { academicHost, describe, figures, passages, type SourceMeta } from "../s
 import { briefText, DeepStop, material, numbers, rows, str, type DeepStep, type Stage, type StepContext } from "../session.ts";
 
 const WORDS = 4, MORE_WORDS = 2, LONGEST_WORDS = 200, OFFERED = 24, FINDINGS = 8;
-interface Offer { ref: string; title: string; from: "you" | "search" }
+export interface Offer { ref: string; title: string; from: "you" | "search" }
 /** What the limits of the plan leave, over all steps so far. */
 export function used(c: Pick<StepContext, "d" | "records" | "id">): { searches: number; sources: number } {
   const all = c.records.sessions(c.id), read = all.flatMap((s) => c.d.store.sources(s));
@@ -49,7 +49,7 @@ export async function searchFor(c: StepContext, words: string[]): Promise<Offer[
   return out;
 }
 /** Reads one, and gives it its number in this research. Null: it could not be read, and the record says why. */
-async function readOne(c: StepContext, o: Offer): Promise<number | null> {
+export async function readOne(c: StepContext, o: Offer): Promise<number | null> {
   const { store } = c.d, numbered = (ref: string): number => store.numberedSources(c.session.id).findIndex((s) => s.ref === ref) + 1;
   if (o.ref.startsWith("note:")) {
     try {
@@ -90,6 +90,19 @@ export function checkedFinding(f: Record<string, unknown>, source: SourceRow, n:
   const quote = str(f.quote, 600), known = new Set(figures(source.text)), odd = figures(a.text).filter((x) => !known.has(x));
   const dropped = quote.length < 12 ? "it names no words of the source" : !a.quote ? "its words do not stand in the source" : a.removed ? "it quotes words that do not stand in the source" : odd.length > 0 ? `the source does not have the number ${odd[0]}` : null;
   return { section, text: a.text, source: n, quote, questions: numbers(f.questions).filter((q) => q <= questions), dropped };
+}
+/** What one source says about one thing. */
+export function sourceStage(c: StepContext, n: number, o: { heading: string; about: string; section: number }): Stage {
+  const source = sourceOf(c, n), save = (found: Omit<Finding, "n">[], said: { title?: string; by?: string; date?: string }): void => { c.records.addFindings(c.id, found); c.records.keep(c.id, "sources", String(n), metaOf(c, n, said)); c.records.keep(c.id, c.step, `source/${n}`, { findings: found.length }); };
+  return {
+    name: `source/${n}`,
+    brief: `${o.heading}\n\n${material(`source ${n}, ${source.url ?? source.ref}`, passages(source.text, o.about))}\n\nSay what this source tells about it: at most ${FINDINGS} findings, the most important first. An empty list is right for a source that says nothing about it.\nAnswer: {"findings": [{"text": "one statement in your own words, with its conditions", "quote": "the words of the source that show it, copied exactly, at most 300 characters", "questions": [1]}], "title": "its title", "by": "who wrote or published it, if it says so", "date": "when, if it says so"}`,
+    take(a, last) {
+      if (!Array.isArray(a.findings) && !last) return 'there is no list "findings"';
+      save(rows(a.findings).slice(0, FINDINGS).flatMap((f) => checkedFinding(f, source, n, o.section, c.brief.questions.length) ?? []), { title: str(a.title, 300), by: str(a.by, 200), date: str(a.date, 40) });
+    },
+    giveUp() { save([], {}); }, // one source less
+  };
 }
 /** So many sources for this section: what is left is shared among the sections that are open. */
 function share(c: StepContext): number {
@@ -152,16 +165,7 @@ export const section: DeepStep = {
       }
       for (const n of note<number[]>(`read/${round}`)!) {
         if (note(`source/${n}`)) continue;
-        const source = sourceOf(c, n), save = (found: Omit<Finding, "n">[], said: { title?: string; by?: string; date?: string }): void => { c.records.addFindings(c.id, found); c.records.keep(c.id, "sources", String(n), metaOf(c, n, said)); keep(`source/${n}`, { findings: found.length }); };
-        return {
-          name: `source/${n}`,
-          brief: `${heading(c, s)}\n\n${material(`source ${n}, ${source.url ?? source.ref}`, passages(source.text, about))}\n\nSay what this source tells about the section: at most ${FINDINGS} findings, the most important first. An empty list is right for a source that says nothing about it.\nAnswer: {"findings": [{"text": "one statement in your own words, with its conditions", "quote": "the words of the source that show it, copied exactly, at most 300 characters", "questions": [1]}], "title": "its title", "by": "who wrote or published it, if it says so", "date": "when, if it says so"}`,
-          take(a, last) {
-            if (!Array.isArray(a.findings) && !last) return 'there is no list "findings"';
-            save(rows(a.findings).slice(0, FINDINGS).flatMap((f) => checkedFinding(f, source, n, c.n, c.brief.questions.length) ?? []), { title: str(a.title, 300), by: str(a.by, 200), date: str(a.date, 40) });
-          },
-          giveUp() { save([], {}); }, // one source less
-        };
+        return sourceStage(c, n, { heading: heading(c, s), about, section: c.n });
       }
       if (round === 1 && !note("enough")) {
         const found = c.records.findings(c.id).filter((f) => f.section === c.n && !f.dropped), left = Math.min(MORE_WORDS, plan.limits.searches - used(c).searches), more = plan.web.search && left > 0 && plan.limits.sources > used(c).sources;

@@ -38,7 +38,7 @@ A sentence without a finding must begin as a conclusion ("This suggests", "It fo
 
 **Decision**: a version is a list of parts with fixed names, such as `answers/2` or `chapter-3/4`. Each has its text, its findings, and who wrote it. KILN renders the page from it. A person's change makes the part theirs, and no step may write into it. A revision gets the commented parts and what stands around them, and returns only these. A comment is answered in one sentence, whether the part changed or not.
 
-**In the file**: `==passage==` for a highlight and `^k1` for the place an insight leads to, both understood by Obsidian. Sources stand as `[1]` in the text and as a numbered list at the end, renumbered in the order in which they are cited. A source that nothing cites is left out of the page and stays in the private store.
+**In the file**: `==passage==` for a highlight and `^chapter-2-1` for the place an insight leads to, both understood by Obsidian. Sources stand as `[1]` in the text and as a numbered list at the end, renumbered in the order in which they are cited. A source that nothing cites is left out of the page and stays in the private store.
 
 ## R6. What it costs
 

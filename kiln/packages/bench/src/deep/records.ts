@@ -24,7 +24,7 @@ export interface Finding { n: number; section: number; text: string; source: num
 export type By = "kiln" | "person";
 /** One place of the page. A person's own part is never given to a step for changing. */
 export interface Part {
-  id: string; text: string; findings: number[]; by: By; kind?: "prose" | "list" | "table" | "code"; /** It states what no source says. */ conclusion?: true; /** Style that KILN could not mend. */ weak?: string;
+  id: string; /** Of a point about the factory. */ title?: string; text: string; findings: number[]; by: By; kind?: "prose" | "list" | "table" | "code"; /** It states what no source says. */ conclusion?: true; /** Style that KILN could not mend. */ weak?: string;
   /** Words of this part that are highlighted, and the insights or points that lead here. */ passages?: { words: string; for: string }[];
   /** An answer: how sure, and why. */ sure?: string; why?: string;
   /** What it means for the factory: the page and its version, words of it, and whether the finding speaks against it. */ rests?: { part: string; page: string; title: string; version: number; words: string; against: boolean };
@@ -174,6 +174,8 @@ export class DeepRecords {
     });
   }
   endStep(id: string, name: string, state: "done" | "closed" = "done"): void { this.#db.run("UPDATE deep_step SET state = ? WHERE researchId = ? AND name = ?", state, id, name); }
+  /** To be gone on with: what it knew stays. */
+  reopen(id: string, name: string): void { this.#db.run("DELETE FROM deep_step WHERE researchId = ? AND name = ?", id, name); }
   /** To be done again, with nothing that it knew. */
   undoStep(id: string, name: string): void { this.#db.run("DELETE FROM deep_step WHERE researchId = ? AND name = ?", id, name); this.#db.run("DELETE FROM deep_note WHERE researchId = ? AND step = ?", id, name); }
   /** What a step has worked out so far. The first word counts, so a step that is done again after a kill finds it as it was. */

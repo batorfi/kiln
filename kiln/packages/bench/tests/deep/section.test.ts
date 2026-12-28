@@ -1,25 +1,15 @@
 // r67 T014, T015: from an approved plan to findings: what is searched, read and believed, and where it ends.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefOf, type Brief } from "#bench/deep/brief.ts";
-import { addPlan } from "#bench/deep/plan.ts";
-import { planDeps, type DeepStep } from "#bench/deep/session.ts";
+import { briefOf } from "#bench/deep/brief.ts";
 import type { SourceMeta } from "#bench/deep/sources.ts";
 import { section } from "#bench/deep/steps/section.ts";
-import { withBed, type Bed } from "../support/factory.ts";
-import { answer, withSites, type Sites } from "../support/site.ts";
-import { ANSWERS, BRIEF, KEY, rig, sites, TOPIC, type RigOptions } from "../support/deep.ts";
+import { withBed } from "../support/factory.ts";
+import { answer, withSites } from "../support/site.ts";
+import { ANSWERS, approved, BRIEF, go as goWith, KEY, rig, sites, TOPIC, type GoOptions, type Run } from "../support/deep.ts";
 
-type Run = (x: { bed: Bed; r: ReturnType<typeof rig>; f: Awaited<ReturnType<Bed["open"]>>["f"]; web: Sites }) => Promise<void>;
-export const steps: Record<string, DeepStep> = { section };
-const go = (o: Partial<RigOptions> & { pages?: never; site?: Parameters<typeof sites>[0] }, run: Run): Promise<void> => withSites(sites(o.site), (web) => withBed(async (bed) => { const { site: _s, ...rest } = o, r = rig(bed, { steps, sites: web, ...rest }), { f } = await bed.open({ script: r.script, deps: r.deps }); await run({ bed, r, f, web }); }));
-/** A research whose plan is approved. */
-export function approved(bed: Bed, r: ReturnType<typeof rig>, o: { brief?: Brief; usd?: number; sections?: number } = {}): string {
-  const id = r.begin(o.brief ?? BRIEF, o.usd), { deep } = bed.bench; deep.move(id, "asking"); deep.move(id, "planning");
-  const p = addPlan(planDeps(r.d), id, "How apps work without a connection", Array.from({ length: o.sections ?? 2 }, (_x, i) => ({ title: `Topic ${i + 1}`, looksInto: "", questions: [Math.min(i + 1, 2)], sources: ["industrial" as const, "academic" as const], by: "kiln" as const })));
-  deep.move(id, "plan"); assert.equal(deep.approve(id, p.digest), "approved");
-  return id;
-}
+const steps = { section };
+const go = (o: Omit<GoOptions, "steps">, run: Run): Promise<void> => goWith({ steps, ...o }, run);
 const writing = (d: { state: string }): boolean => d.state === "writing";
 
 test("each section gets its findings, with words that stand in their source; what does not is dropped and counted", () => go({}, async ({ bed, r, f }) => {

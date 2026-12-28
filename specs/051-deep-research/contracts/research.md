@@ -14,8 +14,9 @@ Each answer is one block of JSON. What stands around it is ignored. An answer wi
 | `section`: enough | `{"missing": "…", "searches": ["…"], "disagree": [{"text", "findings": [4, 9]}]}` |
 | `write` | `{"title", "paragraphs": [{"text": "… [F4]", "kind": "prose"}], "terms": ["…"]}`; `kind` may be `list`, `table` or `code` |
 | `read-again` | `{"notCarried": [{"part", "sentence", "why"}]}` |
+| `mend` | `{"sentences": [{"n", "text"}]}`: only for sentences that the second reading named |
 | `around` | `{"summary", "insights": [{"text", "part", "passage"}], "answers": [{"question", "text", "sure", "why"}]}` |
-| `meaning` | `{"points": [{"text", "part", "passage", "page", "words", "against": true}]}` |
+| `meaning` | `{"points": [{"title", "text", "part", "passage", "page", "words", "against": true}]}` |
 | `revise` | `{"parts": [{"part", "text"}], "answers": [{"comment", "text"}], "searches": ["…"]}` |
 
 What stands in the brief, a source or a page of the factory is material between marks that it cannot contain.

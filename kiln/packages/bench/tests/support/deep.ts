@@ -5,13 +5,16 @@ import type { ResearchPolicy, WebPolicy } from "#record/config/research-policy.t
 import { briefOf, type Brief } from "#bench/deep/brief.ts";
 import { drive, nextFor } from "#bench/deep/driver.ts";
 import type { Deep } from "#bench/deep/records.ts";
-import { deepHandler, type DeepDeps, type DeepStep, type FactoryPage } from "#bench/deep/session.ts";
+import { deepHandler, planDeps, type DeepDeps, type DeepStep, type FactoryPage } from "#bench/deep/session.ts";
 import { Notebook } from "#bench/notebook.ts";
 import type { BenchDeps } from "#bench/session-task.ts";
 import type { Hooks } from "#durable/hooks.ts";
 import type { TurnInput, TurnResult } from "#durable/types.ts";
-import { until, type Bed } from "./factory.ts";
-import { answer, type Sites } from "./site.ts";
+import { addPlan } from "#bench/deep/plan.ts";
+import { STEPS } from "#bench/deep/steps/index.ts";
+import assert from "node:assert/strict";
+import { until, withBed, type Bed } from "./factory.ts";
+import { answer, withSites, type Sites } from "./site.ts";
 
 export const PAGES_FOR = 6; // of each search
 export const KEY = "PLAYED-KEY";
@@ -48,7 +51,13 @@ export const ANSWERS: Answers = {
     return { findings: [{ text: `One design keeps ${/keeps (\d+)/.exec(fact)?.[1]} changes for a device.`, quote: fact, questions: [1] }, { text: "It never loses a change.", quote: "no change was ever lost in our tests", questions: [2] }], title: "", by: "", date: "" };
   },
   enough: () => ({ missing: "", searches: [], disagree: [] }),
+  write: (b) => { const n = /Write chapter (\d)/.exec(b)![1], f = findingsIn(b); return { title: `Chapter ${n}`, terms: ["design"], paragraphs: [{ kind: "prose", text: `The designs differ in what they keep. ${f.map((x) => `${x.text.replace(/\.$/, "")} [F${x.n}].`).join(" Others do it in another way. ")}` }, { kind: "prose", text: `This suggests that the size has to be chosen. It is a choice of each team.` }] }; },
+  "read-again": () => ({ notCarried: [] }), mend: () => ({ sentences: [] }),
+  around: (b) => { const f = findingsIn(b), at = [...b.matchAll(/\[(chapter-\d\/\d)\] (The designs differ in what they keep)/g)]; return { summary: "The designs differ in what they keep.", insights: at.map((m) => ({ text: "Choose the size on purpose.", part: m[1], passage: m[2] })), answers: [1, 2].map((q) => ({ question: q, text: `There are several [F${f[0]!.n}].`, sure: "less sure", why: "each was reported once" })) }; },
+  revise: (b) => { const f = findingsIn(b), part = /Parts that you may change: (\S+?)[,.]/.exec(b)?.[1]; return { parts: part && part !== "none" ? [{ part, text: `The designs differ in what they keep, and in how [F${f.at(-1)!.n}].` }] : [], answers: [...b.matchAll(/^(\d+)\. on /gm)].map((m) => ({ comment: Number(m[1]), text: "Only in part: I changed the sentence." })), searches: [] }; },
+  meaning: (b) => ({ points: [{ title: "Say how much is kept", text: "Your vision names no size.", part: /\[(chapter-\d\/1)\]/.exec(b)![1], passage: "The designs differ in what they keep", page: "vision", words: "fitters work in cellars", against: false }] }),
 };
+export const findingsIn = (b: string): { n: number; text: string }[] => [...b.matchAll(/^F(\d+) \(source \d+\): (.*)$/gm)].map((m) => ({ n: Number(m[1]), text: m[2]! }));
 export interface Rig { d: DeepDeps; deps: Partial<BenchDeps>; script(i: TurnInput): Promise<TurnResult>; asked: { step: string; brief: string; model: string }[]; begin(b?: Brief, usd?: number): string; state(id: string): Deep; /** Asks for steps until a person is next. */ run(f: Awaited<ReturnType<Bed["open"]>>["f"], id: string, until?: (d: Deep) => boolean): Promise<void> }
 export interface RigOptions {
   answers?: Answers; usd?: number; /** What a request may cost, and does. */ sites?: Sites; pages?: FactoryPage[]; key?: string | null; web?: Partial<WebPolicy>; locality?: () => "local" | "remote"; search?: ResearchPolicy["search"] | null; steps: Record<string, DeepStep>; hooks?: Hooks;
@@ -87,4 +96,14 @@ export function rig(bed: Bed, o: RigOptions): Rig {
       }, 6_000);
     },
   };
+}
+export type Run = (x: { bed: Bed; r: ReturnType<typeof rig>; f: Awaited<ReturnType<Bed["open"]>>["f"]; web: Sites }) => Promise<void>;
+export type GoOptions = Partial<RigOptions> & { site?: Parameters<typeof sites>[0] };
+export const go = (o: GoOptions, run: Run): Promise<void> => withSites(sites(o.site), (web) => withBed(async (bed) => { const { site: _s, ...rest } = o, r = rig(bed, { steps: STEPS, sites: web, ...rest }), { f } = await bed.open({ script: r.script, deps: r.deps }); await run({ bed, r, f, web }); }));
+/** A research whose plan is approved. */
+export function approved(bed: Bed, r: ReturnType<typeof rig>, o: { brief?: Brief; usd?: number; sections?: number } = {}): string {
+  const id = r.begin(o.brief ?? BRIEF, o.usd), { deep } = bed.bench; deep.move(id, "asking"); deep.move(id, "planning");
+  const p = addPlan(planDeps(r.d), id, "How apps work without a connection", Array.from({ length: o.sections ?? 2 }, (_x, i) => ({ title: `Topic ${i + 1}`, looksInto: "", questions: [Math.min(i + 1, 2)], sources: ["industrial" as const, "academic" as const], by: "kiln" as const })));
+  deep.move(id, "plan"); assert.equal(deep.approve(id, p.digest), "approved");
+  return id;
 }
