@@ -15,14 +15,14 @@
     checkedAt: "2026-12-24T07:35:35Z"
     checkedVersion: "sha256:4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c"
 
-# More models on this machine (2026-12-24), each checked with a real tool call. None is in use: a role gets one when its tier here is the one tiers.yaml names. `local` is gemma4:31b-mlx since 2026-12-28: it found far more in a knowledge base than gemma4:12b. Not listed, because they need more than this machine's
+# More models on this machine (2026-12-24), each checked with a real tool call. None is in use: a role gets one when its tier here is the one tiers.yaml names. `local` is qwen4 since 2026-12-28 (human@batorfi), before it for a few hours gemma4:31b-mlx, which found far more in a knowledge base than gemma4:12b. Not listed, because they need more than this machine's
 # 96 GB of memory: qwen3.8-flash-next:125b-mlx (105 GB) and laguna-s-2.1:mxfp8 (136 GB).
 # 19 GB
 - id: gemma4:31b-mlx
   provider: ollama-local
   family: gemma
   version: "sha256:a22a363052da770302019d5afab29bd967f9318e4377bddd297421189ea09d7d"
-  tier: local
+  tier: local-gemma
   capabilities:
     toolCalling: true
     streaming: true
@@ -43,6 +43,19 @@
     contextWindow: 262144
     checkedAt: "2026-12-24T07:35:35Z"
     checkedVersion: "sha256:5642e97495e1a088883805981563dcdc4a040c2f53388b7a41d1f24d3622cf7e"
+# 36 GB; the model for roles on this machine (human@batorfi, 2026-12-28)
+- id: qwen4:latest
+  provider: ollama-local
+  family: qwen
+  version: "sha256:a6ea9e374c39046922154cfe03772610b8b22ad245155809f066b0467efb9a65"
+  tier: local
+  capabilities:
+    toolCalling: true
+    streaming: true
+    usageAccounting: true
+    contextWindow: 1048576
+    checkedAt: "2026-12-28T11:01:19Z"
+    checkedVersion: "sha256:a6ea9e374c39046922154cfe03772610b8b22ad245155809f066b0467efb9a65"
 # 52 GB: alone in the 64 GB KILN keeps for models; made for code
 - id: qwen3-coder-next:latest
   provider: ollama-local
@@ -109,7 +122,7 @@
     contextWindow: 1048576
     checkedAt: "2026-12-24T07:21:55Z"
     checkedVersion: "google/gemini-4-neon-20261118"
-# development tests
+# the worker
 - id: deepseek-v4.1-flash
   providers:
     - { name: openrouter, modelId: "deepseek/deepseek-v4.1-flash-1214", only: [fireworks, together, baseten] }

@@ -566,7 +566,8 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - `wiki-lint`, `notebook-keeper` and `feed-sorter` have the tier `standard`, as the keeper has (human@batorfi). Until then the last two were kept on this machine.
 - KILN still sends no note and no Feed item elsewhere before the person allows it: `kiln note settings --remote-keeper on`, `kiln feed settings --sorting elsewhere`. Until then both stand still.
 - Another project that begins with KILN's settings gets a model of its own machine for these two, as before.
-- The tier `local` names `gemma4:31b-mlx` instead of `gemma4:12b`. No role uses it now.
+- The tier `local` names `qwen4` (human@batorfi, later the same day; for a few hours it was `gemma4:31b-mlx`, and before that `gemma4:12b`). No role of KILN's own settings uses it now. `kiln check model` passed: tools, streaming, usage, a context of 1,048,576 tokens. It has 36 GB on disk and took 25 GB of memory.
+- `worker` has the tier `cheap`, DeepSeek (human@batorfi): see "The worker writes fewer tests". A project without a cheap model gives it `standard`, not the strongest and dearest.
 
 ## The same feature once more, with the new agent files (2026-12-28)
 
@@ -588,7 +589,24 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 
 Open from it:
 
-- The worker writes too many tests: more than 1,000 lines for 86 lines of code. Its file asks for strict tests and says nothing about how many.
-- "Approved at Architecture without a judge's reading" stands at every later gate, though the person only took the suggested answer to a question that the judge had seen.
-- The reference page of a feature is made even when there is nothing to put on it.
+- The worker writes too many tests: more than 1,000 lines for 86 lines of code. Its file asks for strict tests and says nothing about how many. *Changed, see the next section.*
+- "Approved at Architecture without a judge's reading" stands at every later gate, though the person only took the suggested answer to a question that the judge had seen. *Repaired: KILN keeps with what a judge has read also what an open question says once its suggested answer is taken. Another answer, or the person's own words, still count as not read. A judge who is asked to look again is told of each answer.*
+- The reference page of a feature is made even when there is nothing to put on it. *Repaired: then there is no page. KILN still names only what TypeScript files export.*
 - KILN's limit for a feature ($6 here) was not reached, so stopping at it was not seen.
+
+## The worker writes fewer tests (version 5, 2026-12-28)
+
+- New in its file: a test for each behaviour that is asked for and for each limit or failure that can really happen, no test for what another one already catches, one table for cases that differ only in their values, and a look at what can be merged when the tests are several times as long as the code.
+- **Tried through KILN's own workers with `deepseek-v4.1-flash`**, the four code tasks of the walk above, each version once, in a scratch copy:
+
+| | Version 4 | Version 5 |
+|---|---|---|
+| Tests in the file at the end | 18 | 13 |
+| Lines | 352 | 244 |
+| Repairs | 0 | 0 |
+| Planted faults caught, of 19 | 15 | 15 |
+| Cost | under $0.01 | under $0.01 |
+
+- The faults were put into the merged code of the walk, one at a time. Version 4 missed a limit of 2.4 seconds instead of 2, version 5 missed one of 1 second. Both missed three that change nothing a caller easily sees, among them a timer that is not cleared, and going on after the limit in one place where another check follows.
+- After the same tasks Gemini's file had about 820 lines, so the model counts for more than the wording.
+- One run for each version, and one small feature: no measure of larger work.

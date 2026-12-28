@@ -12,7 +12,7 @@ import { contentAt, currentCommit, DEFAULT_CODE_ROOT, touchedFilesBetween } from
 import { featureOf, gateKeyOf } from "./digest-consumer.ts";
 import { nameInIndex } from "./index-lines.ts";
 import { labelled } from "./labels.ts";
-import { commitUnitWork, findCommitForUnit, writeVaultFile } from "./vault.ts";
+import { commitUnitWork, findCommitForUnit, readVaultFile, writeVaultFile } from "./vault.ts";
 
 const MERGE_GATE_KEY = "9-pr";
 
@@ -110,6 +110,7 @@ export function makeReferenceConsumer(storeDir: string, vaultPath: string, codeR
         const touchedFiles = await touchedFilesBetween(codeRoot, openedAt - 5000, settledAt + 5000).catch(() => [] as string[]);
         const text = await generateReference(codeRoot, featureId, mergeCommit, touchedFiles, now);
         const page = `pages/${featureId}-reference.md`;
+        if (!/^## /m.test(text) && !(await readVaultFile(vaultPath, page))) continue; // nothing to name: an empty page helps nobody. One that is there already is brought up to date
         await writeVaultFile(vaultPath, page, labelled(text, "approved"));
         await nameInIndex(vaultPath, page);
         await commitUnitWork(vaultPath, unitId, [page, "index.md"], `reference: ${featureId} at ${mergeCommit}`);

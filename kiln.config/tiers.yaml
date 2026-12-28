@@ -10,7 +10,7 @@ ux-designer: standard # its judge has the strongest, and must be of another fami
 spec-writer: strongest # every later gate measures against the specification (human@batorfi, 2026-12-26)
 planner: standard
 plan-writer: standard
-worker: standard
+worker: cheap # it works the most, and its code is tested, reviewed and verified by others (human@batorfi, 2026-12-28)
 techwriter: standard
 pr-writer: standard
 spike-engineer: standard # like the worker: it writes code (r35)

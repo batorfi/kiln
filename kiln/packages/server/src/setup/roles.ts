@@ -34,7 +34,7 @@ const STAYS_HERE = new Set(["notebook-keeper", "feed-sorter"]);
 function tierHere(role: string, want: string, c: ParsedConfig): string {
   const model = (tier: string) => [...c.models.values()].find((m) => m.tier === tier), here = (tier: string): boolean => { const m = model(tier); return m !== undefined && modelLocalityOf(c, m) === "local"; };
   if (STAYS_HERE.has(role)) return ["local", "standard", "strongest"].find(here) ?? "local";
-  return model(want) ? want : "strongest";
+  return [want, ...(want === "cheap" ? ["standard"] : [])].find((t) => model(t)) ?? "strongest";
 }
 /** Adds what is missing: files, and a tier for each role that has none. What is there stays, the comments in `tiers.yaml` too. */
 export function ensureRoles(configDir: string): { added: string[]; bound: string[] } {

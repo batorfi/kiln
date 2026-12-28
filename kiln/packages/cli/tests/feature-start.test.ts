@@ -25,7 +25,7 @@ async function project(run: (o: FeatureStartOptions & { dir: string }) => Promis
 
 test("with everything there nothing is missing, and every role that a feature needs has a model", () => project(async (o) => {
   const l = await lookAtStart(o); assert.deepEqual(l.missing, []); assert.deepEqual(Object.keys(l.roles).sort(), rolesNeeded(v2).sort()); assert.equal(l.main!.name, "main");
-  assert.equal(l.roles["spec-writer"]!.model, "claude-opus-5.6"); assert.equal(l.roles.worker!.model, "gemini-4-neon"); assert.equal(typeof l.roles.worker!.roleVersion, "number"); assert.equal(l.leaves.length, 4); assert.ok(l.who.every((w) => w.where === "remote"));
+  assert.equal(l.roles["spec-writer"]!.model, "claude-opus-5.6"); assert.equal(l.roles.worker!.model, "deepseek-v4.1-flash"); assert.equal(typeof l.roles.worker!.roleVersion, "number"); assert.equal(l.leaves.length, 4); assert.ok(l.who.every((w) => w.where === "remote"));
 }));
 test("each thing that is missing is said in words, and a key only by the name of its variable", () => project(async (o) => {
   const miss = async (x: Partial<FeatureStartOptions>): Promise<string> => (await lookAtStart({ ...o, ...x })).missing.join("\n"), c = (f: (c: ParsedConfig) => void) => ({ config: () => { const s = settings(); f(s); return s; } });
