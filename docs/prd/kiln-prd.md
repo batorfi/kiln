@@ -178,6 +178,7 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | WORK-4 | **Replay discipline**: read-only tools are replay-safe; writes and commands are not — the model is told of an interruption. | Must |
 | WORK-5 | Deterministic `requestId` per step (feature, gate, step, attempt). | Must |
 | WORK-6 | **Workspace per factory**: one KILN-managed worktree per factory, never a person's working copy; one branch per feature (`kiln/<factory>/<row>`) cut at admission; the row task removes its branch after merge or tags an abandoned one (`kiln/abandoned/<row>`); the factory removes its worktree only when retired; Health flags orphans. Overlap between factories detected and surfaced. | Must / Should |
+| WORK-7 | **Features know of each other** (approved 2026-12-28, r66): features of one machine know of each other. A person hears at the plan that two features change the same files, and before a merge whether nearly finished features work together. What several factories write into a shared knowledge base at once is all kept. | Must |
 
 ### 6.4 Director and commands
 

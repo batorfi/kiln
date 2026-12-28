@@ -1,0 +1,9 @@
+f1-begin 900
+f2-work-plan 1400
+f3-waits 1150
+f4-factories 1000
+f5-merge 1500
+f6-merge-states 1080
+f7-base 950
+f8-terminal 1150
+f9-narrow 2440 1690
