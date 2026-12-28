@@ -13,7 +13,8 @@ import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { sayRight } from "#record/config/knowledge-rights.ts";
 import { addForZed, EXTENSION, forZed } from "./for-zed.ts";
 import { personHere } from "./web-operator.ts";
-import { mayWrite, openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
+import type { WikiFindingDocData } from "#durable/types.ts";
+import { type FindingLine, mayWrite, openFindings, openKnowledge, search, SCOPE_WORDS, SCOPES } from "./knowledge-service.ts";
 
 const usage = (why: string): number => {
   console.error(`${why}\n${WIKI_USAGE}`);
@@ -106,11 +107,33 @@ async function lint(args: string[]): Promise<number> {
   return "refused" in (r as object) ? 1 : 0;
 }
 
-async function findings(args: string[]): Promise<number> {
-  const f = flags(args);
+/** A link in the terminal, as the screen shows it. */
+const linkLine = (x: FindingLine): string => { const l = x.link!, at = `${x.id}  ${x.page?.path ?? x.gone ?? "index.md"}\n  ${x.text}`; return l.before === undefined || l.what === "index" ? `${at}${l.can === "ready" ? `\n  then: index.md names it` : `\n  ${l.why}`}` : `${at}\n  now:  ${l.before}${l.words}${l.after}${l.can === "ready" ? `\n  then: ${l.before}[${l.shown}]${l.after}${l.to ? `  → ${l.to.name}` : ""}` : `\n  ${l.why}: --to <page>, or --remove`}`; };
+async function links(f: Record<string, string>, remove: boolean, show: boolean): Promise<number> {
+  const all = await openFindings(openKnowledge({ store: f.store, vaultPath: f["vault-path"], configDir: f["config-dir"], hostDir: f["host-dir"] })).then((x) => x?.filter((y) => y.link) ?? null);
+  if (show) { if (!all) { console.error("the findings cannot be read now"); return 1; } console.log(all.length === 0 ? "No link is missing or broken, as far as the last check saw." : all.map(linkLine).join("\n\n")); return 0; }
+  const undo = f.unlink !== undefined, wanted = undo ? f.unlink : f.link;
+  if (wanted === "all" && (f.to !== undefined || remove)) return usage("--to and --remove are for one link");
+  const raw = await withClient(f.store, (c) => c.wikiFindings()); if (typeof raw === "number") return raw;
+  const known = Array.isArray(raw) ? (raw as unknown as WikiFindingDocData[]) : [], ids = wanted === "all" ? (all ?? []).filter((x) => x.link!.can === "ready").map((x) => x.id) : [wanted];
+  let bad = 0;
+  for (const id of ids) {
+    const r = await withClient(f.store, (c) => c.wikiLink(id, undo ? { undo: true } : { ...(f.to ? { to: f.to } : {}), ...(remove ? { remove: true } : {}) }, f.by, known.find((x) => x.id === id)?.scope ?? "factory"));
+    if (typeof r === "number") return r;
+    console.log(JSON.stringify("refused" in (r as object) ? { finding: id, ...(r as object) } : r)); if ("refused" in (r as object)) bad = 1;
+  }
+  if (ids.length === 0) console.log("No link is ready to be updated.");
+  return bad;
+}
+
+async function findings(given: string[]): Promise<number> {
+  const remove = given.includes("--remove"), show = given.includes("--links"), args = given.filter((a) => a !== "--remove" && a !== "--links"), f = flags(args);
   if ("error" in f) return usage(f.error);
   const bad = need(f, ["store"]);
   if (bad) return usage(bad);
+  if (show) return links(f, false, true);
+  if (f.link !== undefined || f.unlink !== undefined) { const byBad = need(f, ["by"]); return byBad ? usage(byBad) : links(f, remove, false); }
+  if (remove || f.to !== undefined) return usage("--to and --remove need --link <id>");
   if (f.resolve !== undefined) {
     const byBad = need(f, ["by"]);
     if (byBad) return usage(byBad);

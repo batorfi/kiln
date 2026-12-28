@@ -35,6 +35,7 @@ import {
 import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
 import { nameInIndex } from "./index-lines.ts";
+import { lookAt, missingLink } from "./link-fix.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
 import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
@@ -212,7 +213,9 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
   // r56: what stands open already is counted, and not written a second time: or every check doubles the list
-  const standing = (storeDir ? await listFindings(storeDir) : []).filter((x) => x.status === "open" && (x.scope ?? "factory") === scope);
+  const everything = (storeDir ? await listFindings(storeDir) : []).filter((x) => (x.scope ?? "factory") === scope);
+  const suggested = new Set(everything.flatMap((x) => (x.link?.kind === "add" ? [`${x.page}\n${x.link.to}`] : []))); // also settled ones: what a person did not want is not suggested to them again
+  const standing = everything.filter((x) => x.status === "open");
   let count = standing.filter((x) => x.kind && MODEL_KINDS.has(x.kind)).length; // the model is told of these and reports only new ones, so they are counted here
   const open = new Set(standing.map((x) => `${x.page ?? ""}\n${x.text}`));
   const known = (page: string | null | undefined, text: string): boolean => { const key = `${page ?? ""}\n${text}`, there = open.has(key); open.add(key); return there; };
@@ -221,7 +224,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     count++;
   }
   for (const finding of await lintLinks(vaultPath)) {
-    if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "link", scope });
+    if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "link", scope, link: finding.link });
     count++;
   }
   // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
@@ -258,11 +261,19 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   const head = (await headCommitAuthor(vaultPath))?.commit ?? null;
   /** What a unit found, written once for each: again after a kill gives the same ids. */
   const written = async (unit: string, output: LintOutput | undefined): Promise<number> => {
-    let n = 0;
+    let n = 0, links = 0;
+    const look = await lookAt(vaultPath, scope);
     for (const [i, finding] of (Array.isArray(output?.findings) ? output.findings : []).entries()) {
       if (!finding || typeof finding.text !== "string") continue;
       const page = typeof finding.page === "string" ? ((await pagePaths(vaultPath, [finding.page]))[0] ?? finding.page) : null; // a model leaves out the folder or the extension
       const kind = MODEL_KINDS.has(finding.kind ?? "") && finding.kind !== "other" ? (finding.kind as FindingKind) : /contradict/i.test(finding.text) ? "contradiction" : "other";
+      if (kind === "unlinked") { // KILN looks whether it is so; at most ten in one check, or nobody reads them
+        const link = page === null || links >= 10 ? null : await missingLink(look, page, finding.words, finding.to), pair = link?.kind === "add" ? `${page}\n${link.to}` : "";
+        if (!link || suggested.has(pair)) continue;
+        suggested.add(pair); n++; links++;
+        await commitLintFinding(f.commands, `lint-${unit}-${i}`, page, finding.text, by, { kind, scope, link });
+        continue;
+      }
       if (known(page, finding.text)) continue;
       n++;
       await commitLintFinding(f.commands, `lint-${unit}-${i}`, page, finding.text, by, { kind, scope });

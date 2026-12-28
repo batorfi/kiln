@@ -40,7 +40,7 @@ import { rebaseKind } from "./tasks/rebase-task.ts";
 import { askAgain, lookAgainKind } from "./walk/look-again.ts";
 import { proofKind } from "./walk/proof.ts";
 import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
-import type { CommandSet } from "./types.ts";
+import type { CommandSet, LinkHow } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -118,6 +118,8 @@ export interface WikiApi {
   lint(f: Factory, vaultPath: string, model: string | null, by: string, vault: "factory" | "workshop", storeDir?: string): Promise<JSON>;
   findings(storeDir: string): Promise<JSON>;
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
+  /** Sets the link of a finding right, or takes that back. Optional, as `maturity` is. */
+  link?(f: Factory, vaultPath: string, storeDir: string, findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
   maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
@@ -308,6 +310,7 @@ export interface Factory {
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   /** r56: `digest` is what the person was shown of it. */
   wikiRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
@@ -464,6 +467,11 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       if (refusal) return Promise.resolve(refusal);
       return wikiPort ? wikiPort.resolveFinding(factory, findingId, resolvedBy) : Promise.resolve(noWikiPort);
     },
+    wikiLink: (findingId, how, by, vault) => {
+      const refusal = wikiEditRefusal(by, vault);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort?.link ? wikiPort.link(factory, vault === "workshop" ? workshopVaultPath : vaultPath, opts.store, findingId, how, by, vault) : Promise.resolve(noWikiPort);
+    },
     wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
@@ -537,6 +545,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiLint: factory.wikiLint,
         wikiFindings: factory.wikiFindings,
         wikiResolveFinding: factory.wikiResolveFinding,
+        wikiLink: factory.wikiLink,
         wikiRevert: factory.wikiRevert,
         wikiProposeLearning: factory.wikiProposeLearning,
         wikiMaturity: factory.wikiMaturity,

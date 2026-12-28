@@ -5,7 +5,7 @@ const fields = <T extends Record<string, Record<string, Kind>>>(x: T): T => x;
 export const mayAsk = fields({
   ask: { text: "text", in: "list?" }, stop: { id: "text" }, forget: { id: "text" },
   draft: { id: "text", in: "text", name: "text" }, file: { id: "text", in: "text", name: "text", digest: "text" },
-  settle: { finding: "text" }, lint: { in: "text" },
+  settle: { finding: "text" }, link: { finding: "text", digest: "text", to: "text?", remove: "yes?" }, links: { findings: "list?" }, unlink: { finding: "text" }, lint: { in: "text" },
   ingest: { in: "text", name: "text", text: "text", focus: "text?", restricted: "yes?", confirmed: "text?" },
   "from-feed": { item: "text", in: "text", name: "text?", restricted: "yes?", confirmed: "text?" },
   keep: { in: "text", name: "text", text: "text", restricted: "yes?" },

@@ -139,6 +139,32 @@ export class KnowledgeActs {
     if (r.refused && /^there is no finding/.test(r.detail ?? "")) throw new ActError(404, r.detail!);
     heard(r);
   }
+  /** Whose knowledge a finding is about says who may set its link right. */
+  async #scopeOf(id: string, by: string): Promise<Own> {
+    const f = ((await this.#d.ctx().findings()) ?? []).find((x) => x.id === id), scope = f?.scope ?? "factory";
+    this.#may(scope, by);
+    if (!f) throw new ActError(404, `there is no finding ${id.slice(0, 80)}`);
+    return scope;
+  }
+  async link(o: { finding: string; digest: string; to?: string; remove?: boolean }, by: string): Promise<{ finding: string; page: string; commit: string | null }> {
+    const scope = await this.#scopeOf(o.finding, by), { finding, ...how } = o;
+    return heard(await this.#d.f.wikiLink(finding, how, actorFor(by), scope));
+  }
+  /** Those a person saw as ready, one after the other. Two on one page: the second is asked again as it stands then, because only the first has changed the page. */
+  async links(findings: string[], by: string): Promise<{ done: string[]; left: { finding: string; page: string | null; why: string }[] }> {
+    if (findings.length === 0 || findings.length > 200) throw new ActError(400, "name the links to update");
+    const done: string[] = [], left: { finding: string; page: string | null; why: string }[] = [], now = (await this.findings()) ?? [], seen = new Map<string, string>(now.flatMap((x) => (x.link?.digest ? [[x.id, x.link.digest] as const] : []))), pageOf = new Map(now.map((x) => [x.id, x.page?.title ?? x.gone ?? null] as const));
+    for (const one of findings) {
+      const [finding, digest] = one.split(" ");
+      try {
+        const scope = await this.#scopeOf(finding, by);
+        if (!digest || seen.get(finding) !== digest) throw new ActError(409, "the page has changed since you saw it"); // looked at once, before the first change
+        heard(await this.#d.f.wikiLink(finding, {}, actorFor(by), scope)); done.push(finding);
+      } catch (e) { if (!(e instanceof ActError) || e.status === 403) throw e; left.push({ finding, page: pageOf.get(finding) ?? null, why: e.message }); }
+    }
+    return { done, left };
+  }
+  async unlink(finding: string, by: string): Promise<{ finding: string; page: string }> { const scope = await this.#scopeOf(finding, by); return heard(await this.#d.f.wikiLink(finding, { undo: true }, actorFor(by), scope)); }
   async maturity(o: { in: string; name: string; to: string; against?: string }, by: string): Promise<{ page: string; from: string; to: string; commit: string }> {
     const scope = own(o.in); this.#may(scope, by);
     const e = pageNamed(await listPages([{ scope, path: this.#d.vaults[scope] }]), scope, o.name);

@@ -735,10 +735,15 @@ export interface WikiFindingDocData {
   resolvedBy?: string;
   /** r56 (FR-033): what kind of finding it is, and whose knowledge the page is in. Findings from before have neither: they were the factory's, and their words tell the kind. */
   kind?: FindingKind;
+  link?: FindingLink;
   scope?: "factory" | "workshop";
 }
 /** The kinds after "form" are named by the model that checks; `link` is found by KILN: a link that leads nowhere, or a page that the index does not name. */
-export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "link" | "outdated" | "unsourced" | "duplicate" | "other";
+export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "link" | "outdated" | "unsourced" | "duplicate" | "unlinked" | "other";
+/** Of a finding about a link, what sets it right. `add`: these words of the page should lead to that page. `dead`: this link leads nowhere, and to `to` if KILN can tell. `index`: the index does not name the page. */
+/** What a person chose for it. `digest`: of the page they saw. `undo`: take back what was done for this finding. */
+export interface LinkHow { to?: string; remove?: boolean; undo?: boolean; digest?: string }
+export type FindingLink = { kind: "add"; words: string; to: string } | { kind: "dead"; link: string; to?: string } | { kind: "index" };
 /** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
 export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly

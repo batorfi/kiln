@@ -28,3 +28,4 @@ g-moves 1650
 g01c-planned-order 1240
 g01d-move-and-drop 1160
 g01e-which-one-begins 1200
+g13-links 1780

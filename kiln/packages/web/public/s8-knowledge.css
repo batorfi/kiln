@@ -27,3 +27,6 @@
 .tick { display: inline-flex; gap: var(--space-1); align-items: center; margin-right: var(--space-4); }
 .content input[type=file] { max-width: 100%; }
 .none { border-bottom: 1px dotted var(--color-border-strong); }
+.link-change { margin: var(--space-3) 0; padding: var(--space-1) var(--space-3); border-left: 3px solid var(--color-border-default); }
+.link-side { display: inline-block; width: 3.2em; color: var(--color-text-muted); font-size: .84rem; }
+.link-change mark { background: none; color: inherit; border-bottom: 2px dotted currentColor; }

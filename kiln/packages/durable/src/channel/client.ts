@@ -3,7 +3,7 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet } from "../types.ts";
+import type { CommandSet, LinkHow } from "../types.ts";
 import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
@@ -105,6 +105,7 @@ export interface ChannelClient {
   wikiLint(by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -338,6 +339,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     wikiResolveFinding: async (findingId, resolvedBy) => {
       const r = await request({ op: "wiki.finding.resolve", findingId, resolvedBy });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiLink: async (findingId, how, by, vault) => {
+      const r = await request({ op: "wiki.link", findingId, how, by, vault });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;

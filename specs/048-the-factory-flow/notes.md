@@ -535,3 +535,28 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 
 - **With `gemma4:12b` it does not work for a whole base**: 0 of 3 runs came to an end. For one page against its code, version 3 was worse than version 2: right in 2 of 5 tries against 4 of 5, and 1 of 3 against 3 of 3 earlier. The next version says this job more plainly.
 - `gemini-4-neon`, which the settings name, could not be tried: OpenRouter refuses it without more credit.
+
+## Links between knowledge pages (design g13), and `wiki-lint`, version 4
+
+- **The model names, KILN sets.** For a missing link the model gives the words and the page they should lead to. KILN looks whether the words stand in the text of the page, whether the other page exists, and whether a link is there already, and drops the suggestion otherwise. At most ten in one check. One that a person settled is not suggested again.
+- **No model for the rest.** Links that lead nowhere and pages missing from the index are found by KILN. It says where a dead link should lead if Git shows that the page was renamed, or if exactly one page has the same name or title when signs and case are left out. Otherwise the person chooses the page, or removes the link and keeps its words.
+- **What is shown is what is done.** The change is worked out from the page as it is when it is shown, and once more when it is made. If the page has changed since, nothing is written. Each change is one commit under the person's name; "Undo" is another one, and the finding is open again under a new id.
+- Only a link changes, so the page keeps its labels. Nothing is set in headings, code, front matter or an existing link. A concept is changed on its own screen. An open page gets no link to a restricted one, because the name says something too.
+- The same in the terminal: `kiln wiki findings --links`, `--link <id>|all [--to <page>] [--remove]`, `--unlink <id>`.
+- **Tried with `deepseek-v4.1-flash` through KILN** on an invented base of 12 pages with five missing links, and places that only look like one (the word "order" on the canteen's page, a link that is there already): five of five found in each of three runs, no other link suggested, every one could be set, and the sentences read as before. 8 to 9 seconds and less than $0.001 for a run.
+- The browser test found that "Undo" was missing on the page, although every other test passed.
+- **Tried with models of this machine through KILN**, two runs for each check, the same base for links and the base with six planted faults of version 3:
+
+| | Missing links found, of 5 | Planted faults found, of 6 | Time for a check | Feed items in the right place |
+|---|---|---|---|---|
+| `gemma4:31b-mlx` | 5, 5 | 6, 5 | 58 to 143 s | 24 of 24 |
+| `muse-glimmer:30b-mlx` | 5, 5 | 6; cut off at the limit of two minutes for a reply | 140 to 242 s | 12 of 12, second half without a result |
+| `qwen3.8:27b-mlx` | 2 (and one wrong), 5 | 5, 5 | 34 to 162 s | 23 of 24 |
+| `gemma4:12b` | cut off (one run) | not tried | 217 s | not tried here |
+
+- `gemma4:31b-mlx` was tried once more for each check: 5 of 5 and 6 of 6. With invented private notes it kept a password and names out of its drafts, and said so when the notes disagreed or did not hold the answer. One of two questions that the notes do answer came back as "not found", with simplified search tools.
+- `qwen3-coder-next` was not tried: it needs 51 of the 64 GB that KILN keeps for models.
+- The section "one page against its code" now goes sentence by sentence, and says that a statement counts too if the missing code may stand somewhere else.
+- **Gemini (`gemini-4-neon`), which does this work now, was tried on 2026-12-28 on the same two invented knowledge bases, three runs each, through KILN.** Links: all five that were planted in every run, no wrong one, all set correctly; 51 to 60 s and about $0.12 a run for twelve pages. Faults: all six in every run, and in two of three runs one more link that is right; 91 to 121 s and about $0.19 a run. $0.94 together.
+- Not tried: a large knowledge base.
+- Not built: looking for links to and from a new page right after it was added, without a check.

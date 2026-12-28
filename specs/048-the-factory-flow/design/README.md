@@ -32,6 +32,7 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `g12-merge` | the text, all decisions, all that was accepted; approving pushes and opens the pull request | 7 |
 | `g12b-pull-request` | the open pull request, its checks and reviews, and merging as the second step | 7 |
 | `g12c-merge-states` | pushing, waiting for GitHub, five things that go wrong, no code host, merged | 7 |
+| `g13-links` | links between knowledge pages: what is missing or broken, now and then, set by one press; approved on 2026-12-28 | - |
 | `g-moves` | what appears when a move is pressed, for all gates | 2, 3, 5 |
 | `4-agents` | who works at which gate, and one file | 8 |
 | `5-terminal` | reading, answering and deciding in the terminal | 2 |

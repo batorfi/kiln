@@ -6,18 +6,21 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
-import type { WikiFindingDocData } from "#durable/types.ts";
+import type { FindingLink, WikiFindingDocData } from "#durable/types.ts";
 import { contentAt, currentCommit, DEFAULT_CODE_ROOT, hasCommit } from "./code.ts";
 import { awaitKeeperOutput, scheduleKeeperUnit, type LintOutput } from "./keeper.ts";
 import { readPageLabels } from "#record/config/page-labels.ts";
 import { restrictedIn, speaksOf } from "#record/config/restricted.ts";
 import { runsElsewhere } from "#workers/conversation.ts";
 import { linksIn, pageParts } from "./page-parts.ts";
+import { listPages } from "./find.ts";
+import { renamedPages, whereTo } from "./link-fix.ts";
 import { committedVaultFile, commitsTouching, lastPageCommits, listUncuratedCommits, listVaultFiles, readVaultFile } from "./vault.ts";
 
 export interface MechanicalFinding {
   page?: string;
   text: string;
+  link?: FindingLink;
 }
 
 const BOM = "﻿";
@@ -226,12 +229,17 @@ export async function lintLinks(vaultPath: string): Promise<MechanicalFinding[]>
   const { raw, pages } = await listVaultFiles(vaultPath), findings: MechanicalFinding[] = [];
   const copied = await readdir(join(vaultPath, "workshop"), { recursive: true }).catch(() => [] as string[]);
   const there = new Set([...raw, ...pages, ...copied, "index.md", "log.md", "AGENTS.md"].flatMap((p) => [leaf(p), p.split("/").at(-1)!.toLowerCase()]));
+  const entries = await listPages([{ scope: "factory", path: vaultPath }]);
+  let renamed: Awaited<ReturnType<typeof renamedPages>> | undefined;
   const read = (p: string): Promise<string> => readFile(join(vaultPath, p), "utf8").catch(() => "");
   for (const page of ["index.md", ...pages.filter((p) => /\.md$/i.test(p)).map((p) => `pages/${p}`)]) {
-    for (const link of linksIn(pageParts(await read(page)))) if (!there.has(leaf(link))) findings.push({ page, text: `${page} links to [[${link}]], and there is no such page` });
+    for (const link of linksIn(pageParts(await read(page)))) if (!there.has(leaf(link))) {
+      const to = whereTo(link, entries, (renamed ??= await renamedPages(vaultPath)));
+      findings.push({ page, text: `${page} links to [[${link}]], and there is no such page${to ? `: ${to.why}` : ""}`, link: { kind: "dead", link, ...(to ? { to: to.path } : {}) } });
+    }
   }
   const index = await read("index.md"), named = new Set([...linksIn(pageParts(index)), ...[...index.matchAll(/\]\(([^)\s]+\.md)\)/g)].map((m) => m[1])].map(leaf));
-  for (const p of pages) if (/\.md$/i.test(p) && !p.startsWith("codebase/") && !named.has(leaf(p))) findings.push({ page: `pages/${p}`, text: `pages/${p} is not named in index.md, so nobody finds it from there` });
+  for (const p of pages) if (/\.md$/i.test(p) && !p.startsWith("codebase/") && !named.has(leaf(p))) findings.push({ page: `pages/${p}`, text: `pages/${p} is not named in index.md, so nobody finds it from there`, link: { kind: "index" } });
   return findings;
 }
 
@@ -248,7 +256,7 @@ export async function lintInputs(vaultPath: string, model: string, open: readonl
     `Findings that stand open already: ${known.length === 0 ? "none" : known.map((f) => `${f.page ? `${f.page}: ` : ""}${f.text!.replace(/\s+/g, " ").slice(0, 300)}`).join(" | ")}`];
 }
 /** What a model may find in the whole knowledge base; all other kinds are KILN's own. */
-export const MODEL_KINDS = new Set<string>(["contradiction", "outdated", "unsourced", "duplicate", "other"]);
+export const MODEL_KINDS = new Set<string>(["contradiction", "outdated", "unsourced", "duplicate", "unlinked", "other"]);
 
 /** Runs every mechanical check with no model call (contracts/vault-and-package.md). */
 export async function lintMechanical(vaultPath: string): Promise<MechanicalFinding[]> {

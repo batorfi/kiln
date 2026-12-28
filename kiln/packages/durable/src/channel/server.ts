@@ -3,7 +3,7 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet } from "../types.ts";
+import type { CommandSet, LinkHow } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
@@ -95,6 +95,7 @@ export interface ChannelHandlers {
   wikiLint(by: string): Promise<JSON | Refusal>;
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
+  wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -188,6 +189,11 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "wiki.lint": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopLint(req.by) : await handlers.wikiLint(req.by) });
           case "wiki.findings.list": return send({ id: req.id, ok: true, result: await handlers.wikiFindings() });
           case "wiki.finding.resolve": return send({ id: req.id, ok: true, result: await handlers.wikiResolveFinding(req.findingId, req.resolvedBy) });
+          case "wiki.link": {
+            const how = req.how as Record<string, unknown> | null;
+            if (typeof req.findingId !== "string" || typeof req.by !== "string" || !["factory", "workshop"].includes(req.vault) || typeof how !== "object" || how === null || !Object.entries(how).every(([k, v]) => (k === "to" || k === "digest" ? typeof v === "string" : (k === "remove" || k === "undo") && typeof v === "boolean"))) return send({ id: req.id, ok: false, error: "bad-request: wiki.link needs findingId, how, by and vault" });
+            return send({ id: req.id, ok: true, result: await handlers.wikiLink(req.findingId, req.how, req.by, req.vault) });
+          }
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });
