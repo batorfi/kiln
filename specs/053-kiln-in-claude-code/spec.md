@@ -191,5 +191,5 @@ Ben installs the plugin with two lines. The first time Claude asks about *billin
 - **What is written for oneself is done at once**: a note, a comment at a gate, a draft of a brief, an idea in the Feed.
 - **This is a change for KILN without the plugin too.** Whoever lets Claude Code run `kiln` today will find decisions prepared and not made.
 - **Only Claude Code.** Other agents keep what r44 gives them. The rules in KILN are written so that another one can be added.
-- **SC-002 needs a real model.** The trial runs in Claude Code, counts against the person's plan, and is asked for before it is made.
+- **The trial for SC-002 needs a real model.** The trial runs in Claude Code, counts against the person's plan, and is asked for before it is made.
 - **For the product requirements** this is new, and was approved with this specification: "EDIT-9 (Must): KILN in Claude Code. A plugin with a few skills reaches every command. Claude reads, explains and prepares. What decides, costs, sends, deletes or gives a right waits in KILN for the person, whoever asked for it."
