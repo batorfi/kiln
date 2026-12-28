@@ -3,7 +3,7 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet, LinkHow } from "../types.ts";
+import type { CommandSet, LinkHow, RelatedCommand } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
 import type { ClarifyApi } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
@@ -31,6 +31,22 @@ import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
 import { MAX_LINE, SPACE_OPS, encode, parseRequest, type ChannelReply, type WebDoor } from "./protocol.ts";
+const text = (v: unknown): v is string => typeof v === "string" && v.length <= 200;
+const amount = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0;
+/** r64: every field it may have, and no other. */
+export function isRelatedCommand(v: unknown): v is RelatedCommand {
+  if (typeof v !== "object" || v === null) return false;
+  const { do: what, ...c } = v as Record<string, unknown>, only = (...names: string[]): boolean => Object.keys(c).every((k) => names.includes(k));
+  switch (what) {
+    case "accept": case "turn-down": case "bring-back": case "remove": return only("relations") && Array.isArray(c.relations) && c.relations.length <= 200 && c.relations.every((r: unknown) => typeof r === "object" && r !== null && text((r as { key?: unknown }).key) && ((r as { digest?: unknown }).digest === undefined || text((r as { digest?: unknown }).digest)) && Object.keys(r).every((k) => k === "key" || k === "digest"));
+    case "undo": return only("decision") && text(c.decision);
+    case "look": return only("model", "mostUsd", "all") && text(c.model) && amount(c.mostUsd) && (c.all === undefined || typeof c.all === "boolean");
+    case "stop": case "leave": return only("look") && text(c.look);
+    case "go-on": return only("look", "mostUsd") && text(c.look) && (c.mostUsd === undefined || amount(c.mostUsd));
+    case "again": return only("unit") && text(c.unit);
+    default: return false;
+  }
+}
 
 export interface ChannelHandlers {
   ready(): boolean;
@@ -98,6 +114,7 @@ export interface ChannelHandlers {
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
+  wikiRelated(key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -197,6 +214,9 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
             if (typeof req.findingId !== "string" || typeof req.by !== "string" || !["factory", "workshop"].includes(req.vault) || typeof how !== "object" || how === null || !Object.entries(how).every(([k, v]) => (k === "to" || k === "digest" ? typeof v === "string" : (k === "remove" || k === "undo") && typeof v === "boolean"))) return send({ id: req.id, ok: false, error: "bad-request: wiki.link needs findingId, how, by and vault" });
             return send({ id: req.id, ok: true, result: await handlers.wikiLink(req.findingId, req.how, req.by, req.vault) });
           }
+          case "wiki.related":
+            if (typeof req.key !== "string" || typeof req.by !== "string" || !["factory", "workshop"].includes(req.vault) || !isRelatedCommand(req.command)) return send({ id: req.id, ok: false, error: "bad-request: wiki.related needs key, command, by and vault" });
+            return send({ id: req.id, ok: true, result: await handlers.wikiRelated(req.key, req.command, req.by, req.vault) });
           case "wiki.revert": return send({ id: req.id, ok: true, result: req.vault === "workshop" ? await handlers.wikiWorkshopRevert(req.ingestUnit, req.by) : await handlers.wikiRevert(req.ingestUnit, req.by) });
           case "feed.act": return send({ id: req.id, ok: true, result: await handlers.feedAct(req.key, req.command, req.by) });
           case "concept.record": return send({ id: req.id, ok: true, result: await handlers.conceptRecord(req.key, req.command, req.by) });

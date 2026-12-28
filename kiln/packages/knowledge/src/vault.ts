@@ -159,6 +159,12 @@ export async function commitPersonsPage(vaultPath: string, path: string, person:
   return (await git(vaultPath, ["log", "-1", "--format=%H", "--", path])).trim();
 }
 
+/** r64: lines about related pages, in one commit. With KILN's mark, so that it is found again after a kill and is not taken for an edit of the text; under a person's name when they decided it. */
+export async function commitRelations(vaultPath: string, unit: string, paths: string[], person: string | null, summary: string): Promise<string> {
+  await git(vaultPath, ["commit", "-q", ...(person ? [`--author=${person.replace(/^human@/, "")} <${person}>`] : []), "-m", `${summary}\n\nkiln-unit: ${unit}`, "--only", "--", ...paths]);
+  return (await findCommitForUnit(vaultPath, unit))!;
+}
+
 /** r34: the files one commit changed. */
 export async function filesInCommit(vaultPath: string, commit: string): Promise<string[]> {
   return (await git(vaultPath, ["show", "--format=", "--name-only", commit])).split("\n").filter((l) => l !== "");

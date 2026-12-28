@@ -2,7 +2,7 @@
 // vocabulary — nothing is added or renamed in transit; `ok: false` is only for a request that could not be understood.
 import type { Way } from "../walk/stop.ts";
 import type { MergeAct } from "../walk/merge.ts";
-import type { CommandSet, LinkHow } from "../types.ts";
+import type { CommandSet, LinkHow, RelatedCommand } from "../types.ts";
 import type { DraftItem } from "../gate/answers.ts";
 import type { ClarifyDo } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
@@ -93,6 +93,7 @@ export type ChannelRequest =
   | { id: number; op: "wiki.findings.list" }
   | { id: number; op: "wiki.finding.resolve"; findingId: string; resolvedBy: string }
   | { id: number; op: "wiki.link"; findingId: string; how: LinkHow; by: string; vault: "factory" | "workshop" }
+  | { id: number; op: "wiki.related"; key: string; command: RelatedCommand; by: string; vault: "factory" | "workshop" }
   | { id: number; op: "wiki.revert"; ingestUnit: string; by: string; vault?: "factory" | "workshop" }
   // r24 T044 (contracts/drift-and-learnings.md §Learnings.4): always factory → workshop, so no `vault` field.
   | { id: number; op: "wiki.maturity"; page: string; to: string; checkedAgainst?: string; by: string; vault?: "factory" | "workshop" }
@@ -124,7 +125,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["wiki.link", "roadmap.row-act", "feature.limit", "gate.draft", "gate.look-again", "gate.clarify", "commands.allow", "commands.of", "feature.go-on", "stop.of", "merge.of", "merge.act", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
+const OPS = ["wiki.link", "wiki.related", "roadmap.row-act", "feature.limit", "gate.draft", "gate.look-again", "gate.clarify", "commands.allow", "commands.of", "feature.go-on", "stop.of", "merge.of", "merge.act", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

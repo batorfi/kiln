@@ -772,11 +772,21 @@ export interface RelationDocData {
   from?: string; state?: RelationState;
   /** The pages that have the line by KILN, and those for which it waits for a person. */
   lines?: string[]; wants?: string[];
+  /** The pages for which a person did not want it. */
+  down?: string[];
   by?: string; at?: number;
+  /** The last decision, and how it was before: what undoing goes back to. */
+  last?: { decision: string; what: RelationWriting["what"]; was: RelationStand };
   /** What is being written: kept before the commit, so that a crash in between is brought to its end. */
   writing?: RelationWriting;
 }
-export interface RelationWriting { decision: string; what: "accepted" | "removed" | "undone"; lines: string[]; wants: string[]; state: RelationState; by: string; at: number }
+export interface RelationStand { state: RelationState; lines: string[]; wants: string[]; down: string[] }
+/** `found`: a line on a page that was just added. `person`: the commit is under their name. */
+export interface RelationWriting extends RelationStand { decision: string; what: "found" | "accepted" | "turned-down" | "brought-back" | "removed" | "undone"; by: string; at: number; person: boolean; summary: string }
+/** What a person does with relations, one or several that they saw together, or with a look through a whole base. `digest`: of the relation as it was shown. */
+export type RelatedCommand =
+  | { do: "accept" | "turn-down" | "bring-back" | "remove"; relations: { key: string; digest?: string }[] } | { do: "undo"; decision: string }
+  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number } | { do: "again"; unit: string };
 /** `kiln.related-read`, keyed by base and page. `digest`: of the page without its section, as a look read it last. `ended`: the line ends that the file had before KILN wrote the heading. */
 export interface RelatedReadDocData { digest?: string; at?: number; ended?: string }
 /** `kiln.related-look`, keyed by base and number. */

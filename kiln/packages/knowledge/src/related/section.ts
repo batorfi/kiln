@@ -52,6 +52,12 @@ export function withLine(text: string, line: RelatedLine): { text: string; ended
   else { const ended = ENDS.exec(text)![0], lines = ended.split("\n").length - 1; out = { text: `${text}${text.trim() === "" ? "" : eol.repeat(Math.max(0, 2 - lines))}${HEADING}${eol}${eol}${says}${eol}`, ended }; }
   return readRelated(out.text).lines.some((l) => l.link === line.link && l.phrase === line.phrase) ? out : null;
 }
+/** The text with the links of these lines leading to the new name: the page they lead to was renamed. */
+export function relinked(text: string, from: string, to: string): string {
+  const at = placeOf(text);
+  if (!at) return text;
+  return text.slice(0, at.from) + text.slice(at.from, at.to).split("\n").map((raw) => (lineOf(raw)?.link === from ? raw.replace(/\[\[[^\]|#\n]+/, `[[${to}`) : raw)).join("\n") + text.slice(at.to);
+}
 /** The text without the lines that `goes` names. With `ended`, the heading goes too once nothing is left under it. */
 export function withoutLines(text: string, goes: (l: RelatedLine) => boolean, ended?: string): string {
   const at = placeOf(text);

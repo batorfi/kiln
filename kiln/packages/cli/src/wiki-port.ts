@@ -9,6 +9,7 @@ import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
 import { setLink, takeLinkBack } from "#knowledge/link-fix.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
+import { decideRelated } from "#knowledge/related/decide.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
@@ -52,6 +53,13 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   link: async (f, vaultPath, storeDir, findingId, how, by, vault) => {
     const { undo, ...o } = how, r = undo ? await takeLinkBack(f, vaultPath, vault, storeDir, findingId, by) : await setLink(f, vaultPath, vault, storeDir, findingId, o, by);
     if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `link-${r.commit.slice(0, 12)}`, [r.page], r.commit, actorFor(by));
+    return r as unknown as import("#durable/types.ts").JSON;
+  },
+  related: async (f, vaults, storeDir, model, key, command, by, vault) => {
+    const actor = actorFor(by), place = { f, vaults, scope: vault, storeDir };
+    if (command.do !== "accept" && command.do !== "turn-down" && command.do !== "bring-back" && command.do !== "remove" && command.do !== "undo") return { refused: "invalid-move", detail: "this is not there yet" };
+    const r = await decideRelated(place, key, actor, command);
+    if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `related-${r.decision}`, [], r.commit, actor);
     return r as unknown as import("#durable/types.ts").JSON;
   },
   revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {

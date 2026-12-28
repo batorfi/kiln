@@ -26,12 +26,12 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 **Goal**: a relation is found, checked, accepted, turned down and removed. **Independent test**: `knowledge/tests/related/decide.test.ts`.
 
-- [ ] T006 [US2] Tests in `knowledge/tests/related/ask.test.ts`, then `knowledge/src/related/ask.ts`: the list and what is named from it, the message to judge, its price in letters, reading twelve broken answers, each check of R3 with its count, a page that gives the model instructions (R2, R3, FR-003).
-- [ ] T007 [US2] Restricted pages, in the tests of T006: left out before the message is built when the model runs elsewhere, a suggestion only for the restricted page, no name of one in a reason or in words to a reader of an open page (FR-019, SC-006).
-- [ ] T008 [US2] Tests, then `knowledge/src/related/decide.ts`: accept one and several in one commit, turn down, bring back, remove from both pages, undo; a place that is gone; two people; concepts and reference pages; a finding for "contradicts" (FR-006, FR-009, FR-016, FR-017).
-- [ ] T009 [US2] Tests, then the file counts: a line taken out in an editor is turned down, a renamed page is followed, a deleted one takes its relations along: `knowledge/src/related/decide.ts` (R4).
-- [ ] T010 [US2] The operation `wikiRelated` through `durable/src/{factory,types}.ts` and `durable/src/channel/{protocol,client,server}.ts`: the same key twice, only a person, only with the right to write.
-- [ ] T011 [US2] Tests with a kill at each point in `knowledge/tests/related/related-kill.proof.test.ts`, with the points declared in `durable/src/hooks.ts`: intention, commit, store.
+- [x] T006 [US2] Tests in `knowledge/tests/related/ask.test.ts`, then `knowledge/src/related/ask.ts`: the list and what is named from it, the message to judge, its price in letters, reading twelve broken answers, each check of R3 with its count, a page that gives the model instructions (R2, R3, FR-003).
+- [x] T007 [US2] Restricted pages, in the tests of T006: left out before the message is built when the model runs elsewhere, a suggestion only for the restricted page, no name of one in a reason or in words to a reader of an open page (FR-019, SC-006).
+- [x] T008 [US2] Tests, then `knowledge/src/related/decide.ts`: accept one and several in one commit, turn down, bring back, remove from both pages, undo; a place that is gone; two people; concepts and reference pages; a finding for "contradicts" (FR-006, FR-009, FR-016, FR-017).
+- [x] T009 [US2] Tests, then the file counts: a line taken out in an editor is turned down, a renamed page is followed, a deleted one takes its relations along: `knowledge/src/related/decide.ts` (R4).
+- [x] T010 [US2] The operation `wikiRelated` through `durable/src/{factory,types}.ts` and `durable/src/channel/{protocol,client,server}.ts`: the same key twice, only a person, only with the right to write.
+- [x] T011 [US2] Tests with a kill at each point in `knowledge/tests/related/related-kill.proof.test.ts`, with the points declared in `knowledge/src/related/decide.ts`, as the private bench declares its own: intention, files, commit, store.
 
 **Checkpoint**: relations work without a page and without anybody adding something.
 

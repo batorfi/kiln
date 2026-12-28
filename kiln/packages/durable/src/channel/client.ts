@@ -3,7 +3,7 @@
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
-import type { CommandSet, LinkHow } from "../types.ts";
+import type { CommandSet, LinkHow, RelatedCommand } from "../types.ts";
 import type { Draft, DraftsApi } from "../gate/answers.ts";
 import type { ClarifyApi, ClarifyView } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
@@ -108,6 +108,7 @@ export interface ChannelClient {
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
+  wikiRelated(key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiRevert(ingestUnit: string, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
   wikiMaturity(page: string, to: string, checkedAgainst: string | undefined, by: string, vault?: "factory" | "workshop"): Promise<JSON | Refusal>;
@@ -351,6 +352,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     },
     wikiLink: async (findingId, how, by, vault) => {
       const r = await request({ op: "wiki.link", findingId, how, by, vault });
+      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+      if (!r.ok) throw new ChannelError("bad-request", r.error);
+      return r.result as JSON | Refusal;
+    },
+    wikiRelated: async (key, command, by, vault) => {
+      const r = await request({ op: "wiki.related", key, command, by, vault });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON | Refusal;
