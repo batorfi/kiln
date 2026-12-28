@@ -3,6 +3,7 @@
 // file with ONE exception, `checkCodeGroundedClaims` — the task's own text names `lint.ts` as where it lives,
 // despite needing a model call, so it stays alongside every other lint check rather than splitting the vault
 // contract's checks across two files.
+import { namedIn } from "./index-lines.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Factory } from "#durable/factory.ts";
@@ -238,7 +239,7 @@ export async function lintLinks(vaultPath: string): Promise<MechanicalFinding[]>
       findings.push({ page, text: `${page} links to [[${link}]], and there is no such page${to ? `: ${to.why}` : ""}`, link: { kind: "dead", link, ...(to ? { to: to.path } : {}) } });
     }
   }
-  const index = await read("index.md"), named = new Set([...linksIn(pageParts(index)), ...[...index.matchAll(/\]\(([^)\s]+\.md)\)/g)].map((m) => m[1])].map(leaf));
+  const named = namedIn(await read("index.md"));
   for (const p of pages) if (/\.md$/i.test(p) && !p.startsWith("codebase/") && !named.has(leaf(p))) findings.push({ page: `pages/${p}`, text: `pages/${p} is not named in index.md, so nobody finds it from there`, link: { kind: "index" } });
   return findings;
 }

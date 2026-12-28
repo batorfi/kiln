@@ -14,7 +14,7 @@ import { routeLabels, stampPages } from "./labels.ts";
 import { relatedPart, withoutRelated, withRelated } from "./related/section.ts";
 import { nameInIndex } from "./index-lines.ts";
 import { commitStoryTold } from "./store.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, writeVaultFile } from "./vault.ts";
+import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, writeVaultFile, inTurn } from "./vault.ts";
 
 export const storyPage = (feature: string): string => `pages/${feature}-story.md`;
 const GATE = /^gate:([A-Za-z0-9][A-Za-z0-9._-]*):([^:]+):(\d+)$/, HIDDEN = "(What was said is not copied here, because it seems to hold a key.)";
@@ -40,14 +40,14 @@ async function tell(f: Factory, storeDir: string, vault: string, gateId: string)
   const settled = events.filter((e) => e.type === "gate.settled" && GATE.test(e.subject)), last = settled.findIndex((e) => e.subject === gateId), page = storyPage(feature);
   await ensureVault(vault);
   for (const e of settled.slice(0, last + 1).filter((e) => !told.has(e.subject))) {
-    const unit = `story:${e.subject}`; let commit = await findCommitForUnit(vault, unit);
-    if (!commit) {
+    const unit = `story:${e.subject}`, commit = await inTurn(vault, async () => {
+      const there = await findCommitForUnit(vault, unit); if (there) return there;
       const entry = storyEntry(e, await saidAt(storeDir, e.subject)), title = (await withReader(storeDir, (r) => r.snapshot<RoadmapRowDocData>("kiln.roadmap-row", feature)))?.short?.replace(/\s+/g, " ").trim() || feature;
       const now = (await readVaultFile(vault, page)) ?? `# ${title}\n\nHow this feature went, gate by gate. KILN adds one entry for each decision.\n`;
       if (!now.includes(entry)) await writeVaultFile(vault, page, withRelated(`${withoutRelated(now).replace(/\n*$/, "\n")}\n${entry}`, relatedPart(now))); // it is there after a kill between the file and the commit
       await nameInIndex(vault, page); await stampPages(vault, [page], { labels: routeLabels((e.data as { move?: string }).move === "approve" ? "approved" : "factory") });
-      commit = await commitUnitWork(vault, unit, [page, "index.md"], `story: ${feature}, ${e.subject}`);
-    }
+      return commitUnitWork(vault, unit, [page, "index.md"], `story: ${feature}, ${e.subject}`);
+    });
     await commitStoryTold(f.commands, e.subject, feature, unit, page, commit);
   }
 }

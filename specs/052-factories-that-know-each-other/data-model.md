@@ -30,7 +30,7 @@ any ─ one of the three commits is another now ─▶ old ─▶ waits its turn
 
 ## Beside a knowledge base's Git data
 
-`kiln-turn.sqlite`: the lock, and who has it since when. `kiln-turn/`: the list of what is being written, with the texts from before. Both are in the Git folder, so they are in no commit.
+`kiln-turn.sqlite`: the lock. `kiln-turn/`, there only during a turn: who has it since when, the git command that runs, and the list of what is being written, with the texts from before. Both are in the Git folder, so they are in no commit.
 
 ## Events
 

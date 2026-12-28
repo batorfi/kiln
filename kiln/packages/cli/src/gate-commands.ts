@@ -58,6 +58,9 @@ import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-cons
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
 import { resumeLooks } from "#knowledge/related/look.ts";
+import { completeIndex } from "#knowledge/index-lines.ts";
+import { commitIndexCompleted } from "#knowledge/store.ts";
+import { nameTurns } from "#durable/turns.ts";
 import { makeConceptLinkConsumer } from "#knowledge/concepts/suggest.ts";
 import { makeRelatedConsumer, type Linking } from "#knowledge/related/after-adding.ts";
 import { makeStoryConsumer, nextEvent } from "#knowledge/story.ts";
@@ -274,6 +277,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     // r31 (BROWN-2): the product's code is the factory's own worktree; without one, the repository that `kiln.config/` is in. The registry that knows the worktree is beside the settings then, not in the host's folder.
     const repo = home?.repo ?? dirname(real.configDir), vault = vaultOf(home, f["vault-path"], DEFAULT_FACTORY_VAULT_PATH), workshopVault = home?.workshopVault ?? DEFAULT_WORKSHOP_VAULT_PATH;
     knowledge = vault;
+    nameTurns(`The factory ${factoryId}`); // r66: what others read while they wait for this one to finish a page
     const [treesIn, treeOf] = home ? [home.configDir, home.factoryId] : [hostDir, factoryId];
     if (home) await ensureVault(home.vault); // setup may have had nothing to read into it
     const baseline = makeRealBaselinePort(repo);
@@ -375,6 +379,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
   }
   void ensureRoadmapGate(owner.factory, owner.factory.factoryId).then((opened) => { if (opened) console.log("the Roadmap gate waits: choose the next feature"); }).catch((e: Error) => console.error(`note: the Roadmap gate could not be opened: ${e.message}`)); // r63
   void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
+  // r66 (FR-020): once for each start and each base
+  if (linking) { const { vaults } = linking; void (async () => { for (const scope of ["factory", "workshop"] as const) if (existsSync(join(vaults[scope], ".git"))) { const { added, commit } = await completeIndex(vaults[scope]); if (added.length > 0) { await commitIndexCompleted(owner.factory.commands, scope, added.length, commit); console.log(`the list of the ${scope === "factory" ? "factory's" : "workshop's"} knowledge base is complete again: ${added.length} ${added.length === 1 ? "page was" : "pages were"} missing`); } } })().catch((e: Error) => console.error(`note: the list of a knowledge base could not be looked through: ${e.message}`)); }
   if (linking) void resumeLooks(linking).catch((e: Error) => console.error(`note: a look for new links could not go on: ${e.message}`)); // r64
   bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");

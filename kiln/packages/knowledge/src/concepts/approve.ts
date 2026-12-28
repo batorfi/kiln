@@ -2,7 +2,7 @@
 // the map are one commit; then the record and its events are one transaction. Both are named after the version and the text, so doing it again after a kill finishes the same version.
 import { kindOf } from "./picture/source.ts";
 import { existsSync } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConceptWriter } from "#durable/concept/commands.ts";
 import { inForce, partOf, readConcept, viewOf, readPrd, type ConceptRecord, type Snapshot } from "#durable/concept/documents.ts";
@@ -11,7 +11,7 @@ import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
 import { frontmatterField } from "#record/config/frontmatter.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { markRestricted } from "../labels.ts";
-import { commitUnitWork, committedVaultFile, ensureVault, listVaultFiles } from "../vault.ts";
+import { commitUnitWork, committedVaultFile, ensureVault, listVaultFiles, inTurn, removeVaultFile } from "../vault.ts";
 import { openQuestions, parseBlocks, withoutIds } from "./blocks.ts";
 import { checkConcept, stopping, type Finding } from "./checks.ts";
 import { linkedFrom, type SetPage } from "./links.ts";
@@ -123,20 +123,22 @@ export function applied<T>(out: CommandOutcome<T>, what: string): T {
 /** Writes one page and what is made from the set, and commits exactly these files. */
 export async function commitSet(d: SetDeps, unit: string, page: { path: string; text: string }, set: SetPage[], gone: string[], summary: string, approvedAt = page.path): Promise<string> {
   await ensureVault(d.vault);
-  // r60 T108: a person's mark is theirs to take away, and a new version does not
-  const before = await Promise.all([page.path, approvedAt, ...gone].map((p) => readFile(join(d.vault, p), "utf8").catch(() => "")));
-  await writePage(d.vault, page.path, before.some((x) => frontmatterField(x, "restricted") === "true") ? markRestricted(page.text) : page.text);
-  const removed: string[] = [];
-  for (const path of gone) {
-    if (existsSync(join(d.vault, path))) await rm(join(d.vault, path));
-    if ((await committedVaultFile(d.vault, path)) !== null) removed.push(path);
-  }
-  await writeOverview(d.vault, set);
-  await d.at?.("page-written");
-  const commit = await commitUnitWork(d.vault, unit, [page.path, "index.md", "pages/concept/concept-map.md", ...removed], summary);
-  if (!commit) throw new ConceptError("the knowledge base did not take the page");
-  await d.at?.("committed");
-  return commit;
+  return inTurn(d.vault, async () => {
+    // r60 T108: a person's mark is theirs to take away, and a new version does not
+    const before = await Promise.all([page.path, approvedAt, ...gone].map((p) => readFile(join(d.vault, p), "utf8").catch(() => "")));
+    await writePage(d.vault, page.path, before.some((x) => frontmatterField(x, "restricted") === "true") ? markRestricted(page.text) : page.text);
+    const removed: string[] = [];
+    for (const path of gone) {
+      if (existsSync(join(d.vault, path))) await removeVaultFile(d.vault, path);
+      if ((await committedVaultFile(d.vault, path)) !== null) removed.push(path);
+    }
+    await writeOverview(d.vault, set);
+    await d.at?.("page-written");
+    const commit = await commitUnitWork(d.vault, unit, [page.path, "index.md", "pages/concept/concept-map.md", ...removed], summary);
+    if (!commit) throw new ConceptError("the knowledge base did not take the page");
+    await d.at?.("committed");
+    return commit;
+  });
 }
 
 export interface Approved { version: number; repeated: boolean; path: string; commit: string; digest: string }

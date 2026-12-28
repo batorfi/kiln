@@ -13,7 +13,7 @@ import { refused, type CommandApi, type CommandOutcome } from "#durable/types.ts
 import type { Tx } from "#durable/store.ts";
 import type { FindingKind, FindingLink, WikiFindingDocData } from "#durable/types.ts";
 
-export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string, about: { scope?: "factory" | "workshop"; model?: string; where?: "local" | "private" | "remote"; kind?: "document" } = {}): Promise<CommandOutcome<null>> {
+export async function commitIngestStarted(commands: CommandApi, unit: string, source: string, by: string, about: { scope?: "factory" | "workshop"; model?: string; where?: "local" | "private" | "remote"; kind?: "document"; /** r66: where the history stood when the keeper began. */ commit?: string | null } = {}): Promise<CommandOutcome<null>> {
   const key = `wiki-ingest-started:${unit}`;
   return commands.run(key, "wiki.ingest-started", { unit, source }, async (tx: Tx) => {
     await appendEvent(tx, { type: "wiki.ingest-started", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, source, ...about } });
@@ -25,6 +25,15 @@ export async function commitIngestCompleted(commands: CommandApi, unit: string, 
   const key = `wiki-ingest-completed:${unit}`;
   return commands.run(key, "wiki.ingest-completed", { unit, pagesWritten, commit }, async (tx: Tx) => {
     await appendEvent(tx, { type: "wiki.ingest-completed", subject: `wiki-unit:${unit}`, at: Date.now(), actor: by, cause: key, data: { unit, pagesWritten, commit } });
+    return null;
+  });
+}
+
+/** r66 (FR-020): how many pages the list did not name. */
+export async function commitIndexCompleted(commands: CommandApi, scope: "factory" | "workshop", added: number, commit: string | null): Promise<CommandOutcome<null>> {
+  const key = `wiki-index-completed:${scope}:${commit}`;
+  return commands.run(key, "wiki.index-completed", { scope, added, commit }, async (tx: Tx) => {
+    await appendEvent(tx, { type: "wiki.index-completed", subject: `wiki-index:${scope}`, at: Date.now(), actor: "factory", cause: key, data: { scope, added, commit } });
     return null;
   });
 }

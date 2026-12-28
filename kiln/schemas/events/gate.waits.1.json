@@ -1,0 +1,41 @@
+{
+ "$id": "kiln:event:gate.waits/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "other": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  }
+ },
+ "required": [
+  "gate",
+  "feature",
+  "other",
+  "factory",
+  "by"
+ ],
+ "title": "gate.waits (version 1)",
+ "type": "object"
+}

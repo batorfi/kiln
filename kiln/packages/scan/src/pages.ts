@@ -7,8 +7,8 @@ import { mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { labelled } from "#knowledge/labels.ts";
-import { addRawSource, ensureVault, listVaultFiles, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
-import { alone, readCorrections, withCorrections } from "./corrections.ts";
+import { addRawSource, ensureVault, listVaultFiles, readVaultFile, writeVaultFile, inTurn } from "#knowledge/vault.ts";
+import { readCorrections, withCorrections } from "./corrections.ts";
 import { git, GitFailure } from "./git.ts";
 import { filesByFolder } from "./map.ts";
 import { printable, withholdSecrets } from "./secrets.ts";
@@ -68,7 +68,7 @@ function withFrontmatter(page: ScanPage): string {
 export async function writeScanPage(vaultPath: string, page: ScanPage): Promise<void> {
   await ensureVault(vaultPath);
   await mkdir(dirname(join(vaultPath, page.relativePath)), { recursive: true });
-  await alone(vaultPath, async () => writeVaultFile(vaultPath, page.relativePath, withCorrections(labelled(withFrontmatter(page), "factory"), await readCorrections(vaultPath, page.relativePath))));
+  await inTurn(vaultPath, async () => writeVaultFile(vaultPath, page.relativePath, withCorrections(labelled(withFrontmatter(page), "factory"), await readCorrections(vaultPath, page.relativePath))));
 }
 
 /** Writes one immutable raw fact under `raw/scan/<commit>/<slug>.md` (`vault.ts`'s own `addRawSource` already

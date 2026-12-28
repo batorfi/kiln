@@ -1,5 +1,5 @@
 // Gate events (data-model §2). `gate.settled` and `move.committed` REQUIRE a decider (FR-014): there is no way to write a settlement that names nobody.
-import { bool, contentPair, entry, hexDigest, int, legacyEntry, legacyGate, nonEmpty, obj, oneOfStr, reasonSchema, str, type CatalogEntry } from "./builder.ts";
+import { bool, contentPair, entry, hexDigest, int, legacyEntry, legacyGate, nonEmpty, obj, oneOfStr, reasonSchema, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 const cost = obj({ switches: int, wallClock: str });
 
@@ -31,4 +31,7 @@ export const gateEntries: CatalogEntry[] = [
   // grant (PPL-1's own roster already authorizes any listed Decider to decide any gate). `gateId`/`to` name
   // what the next brief's own "waiting on" shows; `from` is whoever handed it over.
   entry("gate.hand-over", obj({ gateId: nonEmpty, from: nonEmpty, to: nonEmpty }, ["gateId", "to"])),
+  // r66 (WORK-7): a person lets this feature wait for another one at a gate
+  entry("gate.waits", obj({ gate: nonEmpty, feature: nonEmpty, other: strOrNull, factory: nonEmpty, by: nonEmpty }, ["gate", "feature", "other", "factory", "by"])),
+  entry("gate.wait-ended", obj({ gate: nonEmpty, feature: nonEmpty, what: oneOfStr("merged", "dropped", "stopped", "sent-back", "decided", "person"), by: strOrNull }, ["gate", "feature", "what", "by"])),
 ];

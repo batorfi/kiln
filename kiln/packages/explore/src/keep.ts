@@ -1,15 +1,15 @@
 // r43 T041 (FR-026, FR-027, research.md R11): an answer that a person keeps becomes a page of the space's knowledge base; a statement that a person corrects stays corrected. Page, index line and commit come first, the event last, and each is
 // keyed by what it is about: done again after a kill, it finds what is there. Until it is kept, nothing of a question is here.
-import { readdir, rename, writeFile, mkdir } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { readdir } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import type { Factory } from "#durable/factory.ts";
 import { inert } from "#bench/citations.ts";
 import { sha256 } from "#bench/store.ts";
 import { labelled } from "#knowledge/labels.ts";
-import { addRawSource, commitUnitWork, ensureVault, readVaultFile } from "#knowledge/vault.ts";
-import { alone, correctionSlug, readCorrections, withCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
+import { addRawSource, commitUnitWork, ensureVault, readVaultFile, inTurn, writeVaultFile } from "#knowledge/vault.ts";
+import { correctionSlug, readCorrections, withCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
 import { passageLines } from "#scan/pages.ts";
 import { printable, withholdSecrets } from "#scan/secrets.ts";
 import { confirmed, digestOf, openPrivate, questionNamed, type Answer } from "./ask.ts";
@@ -27,13 +27,6 @@ async function pagePaths(vault: string): Promise<string[]> {
 }
 /** What the record calls a page. A kept answer is named after its question, which no event may hold, so it goes by its digest there. */
 const recorded = (path: string, digest: string | undefined): string => (path.startsWith("pages/answers/") ? `answer:${digest ?? "unknown"}` : path);
-/** Whole or not at all: a page that a kill cut short would look finished. */
-export async function put(vault: string, path: string, text: string): Promise<void> {
-  const full = join(vault, path), partial = join(dirname(full), `.${basename(full)}.partial`);
-  await mkdir(dirname(full), { recursive: true });
-  await writeFile(partial, text, "utf8");
-  await rename(partial, full);
-}
 const titled = (question: string): string => { const t = withholdSecrets(question).text.replace(/[\\/:*?"<>|#^[\]`\n]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, ""); return (t.length <= 70 ? t : t.slice(0, 70).replace(/\s\S*$/, "")).replace(/[. ]+$/, "") || "answer"; };
 
 function page(s: Space, question: string, a: Answer, o: { by: string; at: string; digest: string }): string {
@@ -62,7 +55,7 @@ export async function keep(s: Space, factory: Factory, o: { hostDir: string; by:
     const a = q.answer, n = (label: string): number => confirmed(a).filter((c) => c.label === label).length;
     if (confirmed(a).length === 0) throw new ExploreError("nothing in this answer was confirmed, so there is nothing to keep");
     const digest = digestOf(q.text, a), vault = s.knowledge;
-    const kept = await alone(vault, async (): Promise<Kept> => {
+    const kept = await inTurn(vault, async (): Promise<Kept> => {
       await ensureVault(vault);
       const paths = await pagePaths(vault);
       let path: string | undefined;
@@ -74,10 +67,10 @@ export async function keep(s: Space, factory: Factory, o: { hostDir: string; by:
         let name = wanted;
         for (let i = 2; names.has(name.toLowerCase()); i++) name = `${wanted} (${i})`;
         path = `pages/answers/${name}.md`;
-        await put(vault, path, page(s, q.text, a, { by: o.by, at: new Date().toISOString(), digest }));
+        await writeVaultFile(vault, path, page(s, q.text, a, { by: o.by, at: new Date().toISOString(), digest }));
       }
       const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n", link = `[[${basename(path, ".md")}]]`;
-      if (!index.includes(link)) await put(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}- ${link}: ${a.trace ? "a trace" : "an answer"}, kept by ${o.by}\n`);
+      if (!index.includes(link)) await writeVaultFile(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}- ${link}: ${a.trace ? "a trace" : "an answer"}, kept by ${o.by}\n`);
       await commitUnitWork(vault, `explore-answer-${digest}`, [path, "index.md"], a.trace ? "a trace was kept" : "an answer was kept");
       return { page: path, already };
     });
@@ -111,7 +104,7 @@ export async function correct(s: Space, factory: Factory, o: { by: string; page:
   if (replaces.includes("\n") || replaces.length < 4) throw new ExploreError("name the statement to replace: at least four characters, on one line of the page");
   const actor = actorFor(o.by), id = sha256(JSON.stringify([path, replaces, text, actor])).slice(0, 12);
   let digest: string | undefined;
-  const done = await alone(vault, async (): Promise<Corrected> => {
+  const done = await inTurn(vault, async (): Promise<Corrected> => {
     const now = (await readVaultFile(vault, path))!, before = await readCorrections(vault, path), front = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(now)?.[0] ?? "";
     const against = /^label: (measured|inferred)$/m.exec(front)?.[1] as "measured" | "inferred" | undefined, out = (already: boolean): Corrected => ({ id, page: path, already, against: against ?? null });
     digest = digestIn(front);
@@ -121,7 +114,7 @@ export async function correct(s: Space, factory: Factory, o: { by: string; page:
       const c: Correction = { id, page: path, replaces, text, by: o.by, at: new Date().toISOString() };
       await addRawSource(vault, correctionSlug(id), JSON.stringify(c, null, 2));
     }
-    await put(vault, path, withCorrections(plain, await readCorrections(vault, path)));
+    await writeVaultFile(vault, path, withCorrections(plain, await readCorrections(vault, path)));
     await commitUnitWork(vault, `explore-correction-${id}`, [path, `raw/${correctionSlug(id)}.md`], "a person corrected a page");
     return out(again);
   });

@@ -2,6 +2,16 @@
  "$id": "kiln:event:wiki.ingest-started/1",
  "additionalProperties": false,
  "properties": {
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
   "kind": {
    "enum": [
     "document"

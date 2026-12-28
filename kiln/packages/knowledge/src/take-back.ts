@@ -2,7 +2,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findCommitForUnit, gitWith as git, inTurn } from "./vault.ts";
+import { findCommitForUnit, gitWith as git, inTurn, willChange, vaultFileAt } from "./vault.ts";
 
 export interface TakenBack { /** What the page would be: gone, as it was before, or there again. */ path: string; what: "goes" | "changes" | "returns" }
 export interface BackPlan { commit: string; onto: string; tree: string; changes: TakenBack[]; digest: string }
@@ -81,6 +81,7 @@ export const takeBack = (vault: string, unit: string, digest?: string, links?: L
   if (!already) {
     const dirty = (await ok(vault, ["status", "--porcelain", "-z", "--", ...paths])).split("\0").filter((l) => l !== "").map((l) => l.slice(3));
     if (dirty.length > 0) return { why: `${dirty.join(", ")} ${dirty.length === 1 ? "has" : "have"} changes that are not committed: commit or undo them first` };
+    for (const c of plan.changes) await willChange(vault, c.path, c.what === "goes" ? null : await vaultFileAt(vault, plan.tree, c.path));
     await ok(vault, ["read-tree", "-m", "-u", plan.onto, plan.tree]);
   }
   const commit = (await ok(vault, ["commit-tree", plan.tree, "-p", plan.onto, "-m", `take back: ingest ${unit}\n\nThis reverts commit ${plan.commit}.\n\nkiln-unit: revert-${unit}`])).trim();

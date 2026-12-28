@@ -11,20 +11,20 @@ description: "Task list for Factories that know of each other (r66)"
 
 ## Phase 1: Setup
 
-- [ ] T001 The seven events in `contracts/src/events/catalog/`, with examples in `record/tests/support/examples.ts`, their schemas and their lines in the factory's log; the documents `kiln.wait` and `kiln.pair` in `durable/src/{store,types}.ts`.
+- [X] T001 The seven events in `contracts/src/events/catalog/`, with examples in `record/tests/support/examples.ts`, their schemas and their lines in the factory's log; the documents `kiln.wait` and `kiln.pair` in `durable/src/{store,types}.ts`.
 
 ## Phase 2: Turns in a knowledge base (part A, US3)
 
 **Goal**: what several processes write at once is all kept. **Independent test**: `knowledge/tests/turns.test.ts`.
 
-- [ ] T002 [US3] The trial of the specification as a test in `knowledge/tests/turns.test.ts`: four processes, 60 pages, one base. It must lose pages first.
-- [ ] T003 [US3] Tests in `durable/tests/turns.test.ts`, then `durable/src/turns.ts`: one holder over several processes, order within one, a turn inside a turn, free after a kill, held while memory is cleaned up, who has it (R8, FR-016, FR-017).
-- [ ] T004 [US3] `inTurn` in `knowledge/src/vault.ts` on it. Page, list and commit in one turn at each place that writes: `knowledge/src/{operations,story,file-answer,edit-page,reference,link-fix,take-back,workshop-pin,team-pin}.ts`, `knowledge/src/related/`, `knowledge/src/concepts/`, `scan/src/pages.ts`, `explore/src/{keep,adopt}.ts`, `cli/src/{knowledge-ingest,scan-service,foundation-service,concept-team}.ts`. A test looks for a place that commits outside of a turn.
-- [ ] T005 [US3] Tests, then the list of what is half written, putting it back, and Git's own lock: `knowledge/src/vault.ts`. What a person changed stays (R9, FR-018, FR-019).
-- [ ] T006 [US3] A kill at each point of a turn in `knowledge/tests/turn-kill.proof.test.ts` (SC-004).
-- [ ] T007 [US3] Tests, then two keepers on one page: both texts are kept, `knowledge/src/operations.ts` (R9).
-- [ ] T008 [US3] Tests, then pages that are missing in the list, once for each process and base, with their number in the record: `knowledge/src/index-lines.ts` (FR-020).
-- [ ] T009 [US3] T002 ten times over (SC-003). The numbers go into `specs/052-factories-that-know-each-other/notes.md`.
+- [X] T002 [US3] The trial of the specification as a test in `knowledge/tests/turns.test.ts`: four processes, 60 pages, one base. It must lose pages first.
+- [X] T003 [US3] Tests in `durable/tests/turns.test.ts`, then `durable/src/turns.ts`: one holder over several processes, order within one, a turn inside a turn, free after a kill, held while memory is cleaned up, who has it (R8, FR-016, FR-017).
+- [X] T004 [US3] `inTurn` in `knowledge/src/vault.ts` on it. Page, list and commit in one turn at each place that writes: `knowledge/src/{operations,story,file-answer,edit-page,reference,link-fix,take-back,workshop-pin,team-pin}.ts`, `knowledge/src/related/`, `knowledge/src/concepts/`, `scan/src/pages.ts`, `explore/src/{keep,adopt}.ts`, `cli/src/{knowledge-ingest,scan-service,foundation-service,concept-team}.ts`. A test looks for a place that commits outside of a turn.
+- [X] T005 [US3] Tests, then the list of what is half written, putting it back, and Git's own lock: `knowledge/src/vault.ts`. What a person changed stays (R9, FR-018, FR-019).
+- [X] T006 [US3] A kill at each point of a turn in `knowledge/tests/turn-kill.proof.test.ts` (SC-004).
+- [X] T007 [US3] Tests, then two keepers on one page: both texts are kept, `knowledge/src/operations.ts` (R9).
+- [X] T008 [US3] Tests, then pages that are missing in the list, once for each process and base, with their number in the record: `knowledge/src/index-lines.ts` (FR-020).
+- [X] T009 [US3] T002 ten times over (SC-003). The numbers go into `specs/052-factories-that-know-each-other/notes.md`.
 
 **Checkpoint**: this part helps without the others.
 

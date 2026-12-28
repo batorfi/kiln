@@ -80,7 +80,7 @@ Tried on 2026-12-28: refused while it is held, and free about 20 ms after the ho
 
 **Instead of**: a lock file with a process number. A number can be given to another program, and then nobody knows whether the holder still lives.
 
-Inside of one process turns stay in order as today. A turn inside a turn of the same work goes on in it; today it would wait for itself for ever. A second row, written in a transaction of its own beside it, says who has the turn, for the person who waits.
+Inside of one process turns stay in order as today. A turn inside a turn of the same work goes on in it; today it would wait for itself for ever. A small file beside it says who has the turn, for the person who waits. (Planned as a second row; nobody else can write to a SQLite file while the turn holds it.)
 
 **What is in a turn**: write the page, the list, commit. No model and no network. `nameInIndex` and `commitUnitWork` are two turns today, and between them another one can come. They become one.
 
@@ -92,7 +92,7 @@ Inside of one process turns stay in order as today. A turn inside a turn of the 
 
 **Two keepers on one page**: a keeper writes its pages before its turn. If another one committed a page since the keeper began, KILN brings the two together line by line in the turn (`git merge-file`), and keeps both where they touch. So neither overwrites the other.
 
-**Missing in the list**: at its first turn in a base, a process compares the pages that KILN committed with the list, by the rule of the knowledge check (`lintLinks`), and adds what is missing in a commit of its own.
+**Missing in the list**: at each start, the factory compares the pages that KILN committed with the list, by the rule of the knowledge check (`lintLinks`), and adds what is missing in a commit of its own.
 
 ## R10. Telling the other feature
 

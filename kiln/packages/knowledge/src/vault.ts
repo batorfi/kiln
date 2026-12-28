@@ -2,38 +2,108 @@
 // plain-fs helpers for the vault's own files. No new npm dependency (research.md R7) — `git` is already a hard
 // prerequisite of working in this repository at all.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, readdir, rm, writeFile } from "node:fs/promises";
-import { promisify } from "node:util";
-import { basename, dirname, join, relative, sep } from "node:path";
-
-const run = promisify(execFile);
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstat, mkdir, readFile, rename, readdir, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { hasTurn, takeTurn, whoHasTurn, type Writer } from "#durable/turns.ts";
 
 export class VaultGitError extends Error {
   override name = "VaultGitError";
 }
 
-async function git(vaultPath: string, args: string[]): Promise<string> {
-  try {
-    const { stdout } = await run("git", args, { cwd: vaultPath });
-    return stdout;
-  } catch (e) {
-    throw new VaultGitError(`git ${args.join(" ")} failed in ${vaultPath}: ${(e as Error).message}`);
+/** What writes to the history or to its index. Somebody else's git may be at it: then it is waited for. */
+const WRITES = new Set(["add", "commit", "read-tree", "update-index", "update-ref", "reset", "checkout", "init"]), PATIENCE_MS = 10_000;
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+/** r56: git with a given input or index, and its exit code as an answer: a comparison and a merge say something by it. */
+export async function gitWith(cwd: string, args: string[], o: { env?: Record<string, string>; input?: string } = {}): Promise<{ code: number; out: string; err: string }> {
+  const writes = WRITES.has(args[0]), pid = writes && ownsTurn(cwd) ? join(turnAt(cwd)!, "git") : undefined;
+  for (const from = Date.now(); ;) {
+    const r = await new Promise<{ code: number; out: string; err: string }>((done) => {
+      const child = execFile("git", args, { cwd, env: { ...process.env, ...o.env }, maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : 128) : 0, out, err: err || (e && typeof e.code !== "number" ? e.message : "") }));
+      if (pid && child.pid) writeFileSync(pid, String(child.pid)); // it goes on when this process is killed, and the next writer has to wait for it
+      child.stdin?.on("error", () => {}); child.stdin?.end(o.input ?? "");
+    });
+    if (pid) rmSync(pid, { force: true });
+    if (!writes || r.code === 0 || !/\.lock': File exists/.test(r.err)) return r;
+    if (Date.now() - from > PATIENCE_MS) return { ...r, err: `another program uses git in this knowledge base and holds its lock (${/'([^']+\.lock)'/.exec(r.err)?.[1] ?? "index.lock"}). Nothing was committed: end that program, or remove the file if none runs\n${r.err}` };
+    await pause(100);
   }
 }
+async function git(vaultPath: string, args: string[]): Promise<string> {
+  const r = await gitWith(vaultPath, args);
+  if (r.code !== 0) throw new VaultGitError(`git ${args.join(" ")} failed in ${vaultPath}: ${r.err}`);
+  return r.out;
+}
 
-/** r56: git with a given input or index, and its exit code as an answer: a comparison and a merge say something by it. */
-export const gitWith = (cwd: string, args: string[], o: { env?: Record<string, string>; input?: string } = {}): Promise<{ code: number; out: string; err: string }> => new Promise((done) => {
-  const child = execFile("git", args, { cwd, env: { ...process.env, ...o.env }, maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : 128) : 0, out, err }));
-  child.stdin?.end(o.input ?? "");
-});
+// ── turns (r66, research.md R8 and R9) ──
+/** Beside the lock and in the Git folder, so in no commit. Null: there is no history here yet. */
+function turnAt(vaultPath: string): string | null {
+  const dot = join(vaultPath, ".git"), s = statSync(dot, { throwIfNoEntry: false });
+  if (!s) return null;
+  if (s.isDirectory()) return join(dot, "kiln-turn");
+  const to = /^gitdir: (.+)$/m.exec(readFileSync(dot, "utf8"))?.[1]; // a work tree of a repository that is elsewhere
+  return to ? join(resolve(vaultPath, to.trim()), "kiln-turn") : null;
+}
+const ownsTurn = (vaultPath: string): boolean => { const at = turnAt(vaultPath); return at !== null && hasTurn(at); };
+/** Who writes into this base now, for a person who waits. */
+export const whoWrites = (vaultPath: string): Writer | null => { const at = turnAt(vaultPath); return at ? whoHasTurn(at) : null; };
 
-/** r56: one change to a knowledge base after another in this process. Since the browser starts work beside the terminal's, two could otherwise meet at git's own lock, and one would fail. */
-const turns = new Map<string, Promise<unknown>>();
+const early = new Map<string, Promise<unknown>>();
+/** One change to a knowledge base after another, of all factories, commands and pages on this machine: the page, the list and the commit are one turn. No model is asked in it and nothing is fetched. A turn inside a turn goes on in it. */
 export function inTurn<T>(vaultPath: string, run: () => Promise<T>): Promise<T> {
-  const mine = (turns.get(vaultPath) ?? Promise.resolve()).then(run, run);
-  turns.set(vaultPath, mine.catch(() => {}));
+  const at = turnAt(vaultPath);
+  if (at) return takeTurn(at, run, { onLeft: (left) => putBack(vaultPath, at, left), onFailed: () => putBack(vaultPath, at) });
+  const mine = (early.get(vaultPath) ?? Promise.resolve()).then(run, run); // nothing is there yet, so nobody else writes
+  early.set(vaultPath, mine.catch(() => {}));
   return mine;
+}
+
+interface Note { path: string; before: string | null; /** Of the text that is written; null: the file goes. */ digest: string | null }
+interface FolderNote { folder: string; but?: string }
+const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+let notes = 0;
+function keep(vaultPath: string, note: Note | FolderNote): void {
+  const at = turnAt(vaultPath);
+  if (!at || !hasTurn(at)) return;
+  const name = join(at, `${String(++notes).padStart(9, "0")}.note`);
+  writeFileSync(`${name}.new`, JSON.stringify(note)); renameSync(`${name}.new`, name);
+}
+/** To be said before a file is changed in a turn. After a kill, a file with exactly this text and in no commit is put back; one with any other text was changed by a person, and stays. */
+export const willChange = async (vaultPath: string, path: string, text: string | null): Promise<void> => keep(vaultPath, { path, before: (await readVaultFile(vaultPath, path)) ?? null, digest: text === null ? null : digestOf(text) });
+/** The same for a folder that KILN writes anew as a whole. After a kill it is as the last commit has it. */
+export const willReplace = (vaultPath: string, folder: string, but?: string): void => keep(vaultPath, { folder, ...(but ? { but } : {}) });
+
+const lives = async (pid: number): Promise<boolean> => { try { process.kill(pid, 0); } catch { return false; } return new Promise((done) => execFile("ps", ["-p", String(pid), "-o", "comm="], (e, out) => done(!e && /git/.test(out)))); };
+/** What a turn left half written: finished, or taken back. */
+async function putBack(vaultPath: string, at: string, left?: Writer): Promise<void> {
+  const pid = Number(await readFile(join(at, "git"), "utf8").catch(() => "0"));
+  for (const until = Date.now() + PATIENCE_MS; pid > 0 && Date.now() < until && (await lives(pid)); ) await pause(25);
+  const gitDir = dirname(at), branch = /^ref: (\S+)/.exec(await readFile(join(gitDir, "HEAD"), "utf8").catch(() => ""))?.[1];
+  for (const lock of left ? ["index", "HEAD", ...(branch ? [branch] : [])].map((n) => join(gitDir, `${n}.lock`)) : []) {
+    const held = statSync(lock, { throwIfNoEntry: false });
+    if (held && held.mtimeMs >= left!.since - 1000) rmSync(lock, { force: true }); // of the git that was killed with the writer
+  }
+  const all = (await readdir(at).catch(() => [] as string[])).filter((n) => n.endsWith(".note")).sort().reverse(), done = new Set<string>();
+  for (const n of all) {
+    const note = JSON.parse(await readFile(join(at, n), "utf8")) as Note | FolderNote;
+    if ("folder" in note) {
+      const spec = [note.folder, ...(note.but ? [`:(exclude)${note.but}`] : [])];
+      await gitWith(vaultPath, ["reset", "-q", "--", ...spec]);
+      await gitWith(vaultPath, ["clean", "-fdqx", "--", ...spec]);
+      await gitWith(vaultPath, ["checkout", "-q", "HEAD", "--", ...spec]);
+      continue;
+    }
+    const { path, before, digest } = note, of = (t: string | null | undefined): string | null => (typeof t === "string" ? digestOf(t) : null);
+    await rm(partialOf(join(vaultPath, path)), { force: true });
+    if (done.has(path)) continue;
+    const now = of(await readVaultFile(vaultPath, path)), head = of(await committedVaultFile(vaultPath, path));
+    if (now === head && head === digest) { done.add(path); continue; } // it got as far as the commit
+    if (now !== digest) continue; // a person has changed it since, or it was never written
+    if (before === null) await rm(join(vaultPath, path), { force: true }); else await writeWhole(vaultPath, path, before);
+    const staged = await gitWith(vaultPath, ["show", `:${path}`]);
+    if ((staged.code === 0 ? digestOf(staged.out) : null) === digest && head !== digest) await gitWith(vaultPath, ["reset", "-q", "--", path]);
+  }
 }
 
 const AGENTS_TEMPLATE = `# The factory wiki's schema
@@ -65,18 +135,23 @@ export function ensureVault(vaultPath: string): Promise<void> {
 const begun = new Map<string, Promise<void>>();
 async function scaffold(vaultPath: string): Promise<void> {
   // r43 T053: a kill between `git init` and the first commit left a `.git` and no commit, and the scaffold was never committed. What is missing is made up.
-  const fresh = !existsSync(join(vaultPath, ".git"));
-  if (fresh || !(await git(vaultPath, ["rev-parse", "--verify", "--quiet", "HEAD"]).then(() => true, () => false))) {
-    await mkdir(join(vaultPath, "raw"), { recursive: true });
-    await mkdir(join(vaultPath, "pages"), { recursive: true });
-    for (const [name, text] of [["AGENTS.md", AGENTS_TEMPLATE], ["index.md", INDEX_TEMPLATE], ["log.md", LOG_TEMPLATE]]) if (!((await readVaultFile(vaultPath, name)) ?? "")) await writeFile(join(vaultPath, name), text, "utf8");
+  // A `.git` without a HEAD is no repository, and git would answer from one further up.
+  const dot = join(vaultPath, ".git"), there = (): boolean => statSync(dot, { throwIfNoEntry: false })?.isFile() === true || existsSync(join(dot, "HEAD"));
+  const fresh = !there(), begunAlready = async (): Promise<boolean> => there() && (await gitWith(vaultPath, ["rev-parse", "--verify", "--quiet", "HEAD"])).code === 0;
+  if (!fresh && (await begunAlready())) return;
+  await mkdir(join(vaultPath, "raw"), { recursive: true });
+  await mkdir(join(vaultPath, "pages"), { recursive: true });
+  if (fresh) await mkdir(dot, { recursive: true }); // the place of the lock: two that begin a base at once would be in each other's way in `git init` already
+  await inTurn(vaultPath, async () => {
+    if (await begunAlready()) return; // another process was at it in the same moment
     await git(vaultPath, ["init", "-q"]);
+    for (const [name, text] of [["AGENTS.md", AGENTS_TEMPLATE], ["index.md", INDEX_TEMPLATE], ["log.md", LOG_TEMPLATE]]) if (!((await readVaultFile(vaultPath, name)) ?? "")) await writeVaultFile(vaultPath, name, text);
     await git(vaultPath, ["add", ...(fresh ? ["-A"] : ["AGENTS.md", "index.md", "log.md"])]);
     // T037 (found running T040's own manual quickstart): the scaffold commit is a SYSTEM action, never a
     // Curator's — it carries the SAME `kiln-unit:` trailer shape `commitUnitWork` uses, so `listUncuratedCommits`
     // excludes it for free, never a spurious `wiki.schema-changed` on first use.
     await git(vaultPath, ["commit", "-q", "-m", "wiki: scaffold the vault\n\nkiln-unit: scaffold"]);
-  }
+  });
 }
 
 /** Copies a source file into `raw/<slug>.md` verbatim, uncommitted — the ingest's caller commits it together
@@ -88,11 +163,7 @@ export async function addRawSource(vaultPath: string, slug: string, content: str
   const path = join(vaultPath, "raw", `${slug}.md`);
   const exists = await readFile(path, "utf8").then(() => true).catch(() => false);
   if (exists) throw new Error(`raw/${slug}.md already exists — a source is never rewritten (FR-011)`);
-  await mkdir(dirname(path), { recursive: true });
-  // r43 T032: whole or not at all. A source cut short by a kill would never be written again, because a source is never rewritten.
-  const partial = join(dirname(path), `.${basename(path)}.partial`);
-  await writeFile(partial, content, "utf8");
-  await rename(partial, path);
+  await writeVaultFile(vaultPath, `raw/${slug}.md`, content); // r43 T032: whole or not at all. A source cut short by a kill would never be written again, because a source is never rewritten
   return path;
 }
 
@@ -106,7 +177,21 @@ export async function readVaultFile(vaultPath: string, relativePath: string): Pr
 }
 
 export async function writeVaultFile(vaultPath: string, relativePath: string, content: string): Promise<void> {
-  await writeFile(join(vaultPath, relativePath), content, "utf8");
+  await willChange(vaultPath, relativePath, content);
+  await writeWhole(vaultPath, relativePath, content);
+}
+const partialOf = (full: string): string => join(dirname(full), `.${basename(full)}.partial`);
+/** Whole or not at all: a page that a kill cut short would look finished. */
+async function writeWhole(vaultPath: string, path: string, text: string): Promise<void> {
+  const full = join(vaultPath, path);
+  if ((await lstat(full).catch(() => null))?.isSymbolicLink()) return writeFile(full, text, "utf8"); // somebody keeps this page elsewhere
+  await mkdir(dirname(full), { recursive: true });
+  await writeFile(partialOf(full), text, "utf8");
+  await rename(partialOf(full), full);
+}
+export async function removeVaultFile(vaultPath: string, relativePath: string): Promise<void> {
+  await willChange(vaultPath, relativePath, null);
+  await rm(join(vaultPath, relativePath), { force: true });
 }
 
 export async function pageExists(vaultPath: string, pageSlug: string): Promise<boolean> {

@@ -1,5 +1,5 @@
 // A finished feature's archive (CORE-7, research R12) and the Operator's age-out of it (r17 sets the policy; only the type is catalogued here).
-import { arrayOf, entry, hexDigest, int, nonEmpty, obj, oneOfStr, str, type CatalogEntry } from "./builder.ts";
+import { arrayOf, bool, entry, hexDigest, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 const usd = { type: "number", minimum: 0 } as const;
 export const featureEntries: CatalogEntry[] = [
@@ -36,5 +36,11 @@ export const featureEntries: CatalogEntry[] = [
   entry("criteria.looked", obj({ feature: nonEmpty, gate: nonEmpty, round: int, met: int, notMet: int })),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),
   entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
+  // r66 (WORK-7): another feature of the same project changes files that this one changes too. `other` is null for one that is restricted
+  entry("features.met", obj({ feature: nonEmpty, gate: strOrNull, other: strOrNull, factory: nonEmpty, files: arrayOf(nonEmpty) }, ["feature", "gate", "other", "factory", "files"])),
+  entry("features.parted", obj({ feature: nonEmpty, other: strOrNull, factory: nonEmpty }, ["feature", "other", "factory"])),
+  // two finished features tried together. The three commits say of what; no output and no code is here
+  entry("pair.tried", obj({ feature: nonEmpty, others: arrayOf(nonEmpty), heads: arrayOf(nonEmpty), main: nonEmpty, state: oneOfStr("fits", "lines", "fails", "unsteady", "not-tried"), ms: int, by: strOrNull }, ["feature", "others", "heads", "main", "state", "ms", "by"])),
+  entry("warning.set", obj({ path: nonEmpty, on: bool, by: nonEmpty }, ["path", "on", "by"])),
   entry("transcript.aged-out", obj({ archive: nonEmpty }), false),
 ];

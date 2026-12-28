@@ -803,6 +803,23 @@ export interface RelatedReadDocData {
   /** The look that read it last, what it was judged beside, and what came of it. */
   look?: string; asked?: string[]; found?: number; dropped?: Record<string, number>;
 }
+/** r66 `kiln.wait`, keyed by gate: a person lets this feature wait for another one. `title`: null for a restricted one. */
+export interface WaitDocData {
+  for?: { store: string; feature: string; factory: string }; title?: string | null; by?: string; at?: number;
+  /** Set while the other one stands still. */ standing?: number | null;
+  ended?: { what: "merged" | "dropped" | "stopped" | "sent-back" | "decided" | "person"; by: string | null; at: number };
+}
+export type PairState = "waits" | "runs" | "fits" | "lines" | "fails" | "unsteady" | "not-tried";
+/** One trial of this feature together with another one. `heads`: this one, the other one, main. */
+export interface PairTrial {
+  other: { store: string; feature: string; factory: string }; title: string | null; heads: [string, string, string]; state: PairState; at: number; ms?: number;
+  /** Files with a conflict of lines, or the command that fails, and the end of what it said. */ files?: string[]; command?: string; says?: string; why?: string;
+  places?: PairPlace[];
+}
+/** Changed by one of the two and newly used by the other. */
+export interface PairPlace { name: string; changedBy: "this" | "other"; at: { file: string; line: number; task: number | null }; gone: boolean; usedAt: { file: string; line: number; task: number | null } }
+/** r66 `kiln.pair`, keyed by feature: what came of the trials at its Merge gate. `all`: with every one that fits alone. */
+export interface PairDocData { gate?: string; trials?: PairTrial[]; all?: Omit<PairTrial, "other" | "title" | "heads"> & { features: string[]; heads: string[] } }
 /** `kiln.related-look`, keyed by base and number. */
 export interface RelatedLookDocData {
   id?: string; scope?: "factory" | "workshop"; /** Names, as they were at the start. Which of them are read is in `kiln.related-read`. */ pages?: string[]; all?: boolean;

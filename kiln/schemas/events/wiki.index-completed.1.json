@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:wiki.index-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "added": {
+   "type": "integer"
+  },
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "scope",
+  "added",
+  "commit"
+ ],
+ "title": "wiki.index-completed (version 1)",
+ "type": "object"
+}
