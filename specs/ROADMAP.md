@@ -598,8 +598,9 @@
    "deps": [
     "r63"
    ],
+   "status": "done",
    "spec": "specs/049-clarify-at-the-gate/spec.md",
-   "status": "queued"
+   "outcome": "@PR#66"
   }
  ],
  "ordering": [
