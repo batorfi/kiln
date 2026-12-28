@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { withReader } from "#durable/record/tools.ts";
+import { LENGTHS } from "#bench/deep/brief.ts";
+import { reckoned } from "#bench/deep/plan.ts";
+import type { ParsedConfig } from "#record/config/read.ts";
+import { deepModel } from "../src/bench-port.ts";
 import { moveResearches, triesAgain } from "../src/deep-moves.ts";
 import { factoryPages, proposed } from "../src/deep-pages.ts";
 import { GIVEN, withDeep, type D } from "./support/deep.ts";
@@ -41,3 +45,10 @@ test("the running factory looks what is next when it is asked over its channel, 
     assert.deepEqual(await client.bench.moveOn!(), {});
   } finally { client.close(); }
 }));
+
+test("the price and who runs the model are read as KILN's own settings write them: for one token, and under `providers`", () => {
+  const parsed = (provider: string, more: object): ParsedConfig => ({ roles: new Map([["deep-researcher", {}]]), tiers: { "deep-researcher": "standard" }, factories: new Map(), providers: new Map([["openrouter", { type: "openrouter", locality: "remote" }], ["ollama-local", { type: "ollama", locality: "local" }]]), models: new Map([["m", { id: "m", tier: "standard", providers: [{ name: provider, modelId: "x/m" }], ...more }]]) }) as never;
+  const { at, price } = deepModel(parsed("openrouter", { cost: { input: 0.000003, output: 0.000015 } }), "alpha"); assert.deepEqual([at, price], ["OpenRouter", { input: 3, output: 15 }]);
+  assert.equal(reckoned(price, LENGTHS.short.sections, LENGTHS.short.sources, true)! > 0.2, true, "a plan does not say that it costs nothing");
+  assert.equal(deepModel(parsed("openrouter", {}), "alpha").price, null);
+});

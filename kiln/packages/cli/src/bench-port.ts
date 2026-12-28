@@ -65,7 +65,8 @@ export function benchModelFor(parsed: ParsedConfig, factoryId: string, role: str
 /** r67: the model of a deep research, who runs it, and its price for a million tokens. */
 export function deepModel(parsed: ParsedConfig, factoryId: string): ReturnType<DeepDeps["model"]> {
   const m = benchModelFor(parsed, factoryId, RESEARCHER), e = [...parsed.models.values()].find((x) => String(x.id) === m.model), cost = e?.cost as { input?: unknown; output?: unknown } | null | undefined;
-  return { ...m, ...(typeof e?.provider === "string" && m.locality !== "local" ? { at: e.provider } : {}), price: typeof cost?.input === "number" && typeof cost.output === "number" ? { input: cost.input, output: cost.output } : null };
+  const at = Array.isArray(e?.providers) ? (e.providers[0] as { name?: unknown } | undefined)?.name : e?.provider, million = (n: number): number => Math.round(n * 1e12) / 1e6; // the settings hold the price of one token
+  return { ...m, ...(typeof at === "string" && m.locality !== "local" ? { at: at === "openrouter" ? "OpenRouter" : at } : {}), price: typeof cost?.input === "number" && typeof cost.output === "number" ? { input: million(cost.input), output: million(cost.output) } : null };
 }
 /** `.gitignore` and `.kilnignore` of a repository, for one path: a folder that is excluded excludes what is below it. */
 export async function excluder(repoPath: string): Promise<(path: string) => boolean> {
