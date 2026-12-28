@@ -54,14 +54,19 @@ export function vaultOf(abs: string): { vault: string; path: string } | null {
   }
 }
 
+/** Whether a text names something restricted. */
+export function speaksOf(r: Pick<Restricted, "names">): (text: string) => boolean {
+  const names = [...r.names].map((n) => new RegExp(`(?<![\\p{L}\\p{N}_-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_-])`, "iu"));
+  return (text) => names.some((n) => n.test(text));
+}
 /** Which lines of an index or a log speak of something restricted, with what is indented below them. */
 function closedLines(lines: string[], r: Restricted): boolean[] {
-  const names = [...r.names].map((n) => new RegExp(`(?<![\\p{L}\\p{N}_-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_-])`, "iu"));
+  const closed = speaksOf(r);
   const deep = (l: string): number => /^\s*/.exec(l)![0].length;
   let under = -1;
   return lines.map((l) => {
     if (under >= 0 && l.trim() !== "" && deep(l) > under) return true;
-    under = names.some((n) => n.test(l)) ? deep(l) : -1;
+    under = closed(l) ? deep(l) : -1;
     return under >= 0;
   });
 }

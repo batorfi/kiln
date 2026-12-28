@@ -47,7 +47,7 @@ export type { Right } from "#record/config/knowledge-rights.ts";
 export const mayWrite = (c: Pick<KnowledgeCtx, "configDir">, scope: Scope, person: string): Right => mayWriteKnowledge(c.configDir, scope, person);
 
 export interface FindingLine { id: string; kind: FindingKind; words: string; text: string; since: number | null; scope: "factory" | "workshop"; page: { path: string; name: string; title: string } | null; /** It names a page that is not there now. */ gone?: string }
-export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", other: "seen by the model that checks" };
+export const FINDING_WORDS: Record<FindingKind, string> = { contradiction: "contradicts another page", drift: "the code it cites has changed", due: "due for review", claim: "says more than the code it cites", form: "form", link: "a link or the index", outdated: "out of date", unsourced: "says something without a source", duplicate: "two pages about the same thing", other: "seen by the model that checks" };
 /** Findings from before r56 say their kind only in KILN's own words. */
 const kindOf = (f: WikiFindingDocData): FindingKind => f.kind ?? (/contradict/i.test(f.text ?? "") ? "contradiction" : / cites `.*` at [0-9a-f]{7,}/.test(f.text ?? "") ? "drift" : f.id?.startsWith("review-") ? "due" : "other");
 /** FR-033: the open ones, the oldest first. Null when they cannot be read, which is not the same as none. */

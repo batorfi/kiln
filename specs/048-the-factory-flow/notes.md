@@ -520,3 +520,18 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - **With this model the file changes the end of the answer and little else.** It compared lengths, or a sample, and called the text the same. Told to leave the old way alone, it changed it all the same. The final wording was meant for these two and did not help. One answer of version 1 said yes to "a tenth" with figures that show an eighth.
 - **Open: gemma4:12b with thinking stops answering in a spike**, one reply longer than four minutes, in 5 of 6 runs, with both versions. In KILN a reply on this machine ends sooner than that, and the work with it. `qwen3-coder-next` came through in r35.
 - Not tried: a stronger model with the new file.
+
+## `wiki-lint`, version 3
+
+- The file has a section for each of its two jobs, the whole knowledge base and one page against its code. It is told the paths of all pages and sources, and which findings stand open, so it reports none of them again. `rounds: 60`: with the usual 20 replies a base of more than about 18 files could not be finished.
+- A finding has a kind (contradiction, out of date, no source, twice the same, other) and quotes words that were read. Links that lead nowhere and pages missing from the index are found by KILN, without a model.
+- **Tried with `deepseek-v4.1-flash` through KILN**, an invented base with six planted faults, three runs for each version:
+
+| | Version 2 | Version 3 |
+|---|---|---|
+| Planted faults found | 6 of 6 in each run | 6 of 6 in each run |
+| Other findings, repeated or not real | 5, 6, 3 | 0, 0, 0 |
+| Time, cost of three runs | about 20 s, $0.0026 | about 10 s, $0.0013 |
+
+- **With `gemma4:12b` it does not work for a whole base**: 0 of 3 runs came to an end. For one page against its code, version 3 was worse than version 2: right in 2 of 5 tries against 4 of 5, and 1 of 3 against 3 of 3 earlier. The next version says this job more plainly.
+- `gemini-4-neon`, which the settings name, could not be tried: OpenRouter refuses it without more credit.

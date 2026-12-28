@@ -6,14 +6,14 @@ import { isConceptPath } from "#record/config/concept-paths.ts";
 import { restoreConcepts } from "./concepts/set.ts";
 import { randomUUID } from "node:crypto";
 import type { Factory } from "#durable/factory.ts";
-import type { TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
+import type { FindingKind, TaskCreateOutcome, WikiFindingDocData, WikiLearningDocData } from "#durable/types.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { createHash } from "node:crypto";
 import { readPageLabels, writePageLabels, type Maturity } from "#record/config/page-labels.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { awaitKeeperOutput, finalizeKeeperWork, scheduleKeeperUnit, type IngestOutput, type LintOutput } from "./keeper.ts";
-import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintMechanical, pageIsRestricted } from "./lint.ts";
+import { checkCodeGroundedClaims, checkDrift, checkReviewAges, checkWorkshopCopyEdited, lintInputs, lintLinks, lintMechanical, MODEL_KINDS, pageIsRestricted } from "./lint.ts";
 import type { CommandApi } from "#durable/types.ts";
 import {
   commitConformanceFailed,
@@ -211,12 +211,17 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   if (!model) return refuse('no model resolves for the "wiki-lint" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  let count = 0;
   // r56: what stands open already is counted, and not written a second time: or every check doubles the list
-  const open = new Set((storeDir ? await listFindings(storeDir) : []).filter((x) => x.status === "open" && (x.scope ?? "factory") === scope).map((x) => `${x.page ?? ""}\n${x.text}`));
+  const standing = (storeDir ? await listFindings(storeDir) : []).filter((x) => x.status === "open" && (x.scope ?? "factory") === scope);
+  let count = standing.filter((x) => x.kind && MODEL_KINDS.has(x.kind)).length; // the model is told of these and reports only new ones, so they are counted here
+  const open = new Set(standing.map((x) => `${x.page ?? ""}\n${x.text}`));
   const known = (page: string | null | undefined, text: string): boolean => { const key = `${page ?? ""}\n${text}`, there = open.has(key); open.add(key); return there; };
   for (const finding of await lintMechanical(vaultPath)) {
     if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "form", scope });
+    count++;
+  }
+  for (const finding of await lintLinks(vaultPath)) {
+    if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, randomUUID(), finding.page ?? null, finding.text, by, { kind: "link", scope });
     count++;
   }
   // r24 T025 (FR-045): a direct edit to this vault's own pinned `workshop/` copy is its own, dedicated
@@ -242,7 +247,8 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
   }
   // r24 T037-T038: an explainer/how-to page whose own prose outruns the code excerpt it cites — its own
   // dedicated event AND a kiln.wiki-finding row, exactly like drift above.
-  for (const claim of await checkCodeGroundedClaims(f, vaultPath, model)) {
+  const claims = await checkCodeGroundedClaims(f, vaultPath, model);
+  for (const claim of claims) {
     count++;
     if (known(claim.page, claim.text)) continue;
     const findingId = randomUUID();
@@ -255,8 +261,11 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     let n = 0;
     for (const [i, finding] of (Array.isArray(output?.findings) ? output.findings : []).entries()) {
       if (!finding || typeof finding.text !== "string") continue;
+      const page = typeof finding.page === "string" ? ((await pagePaths(vaultPath, [finding.page]))[0] ?? finding.page) : null; // a model leaves out the folder or the extension
+      const kind = MODEL_KINDS.has(finding.kind ?? "") && finding.kind !== "other" ? (finding.kind as FindingKind) : /contradict/i.test(finding.text) ? "contradiction" : "other";
+      if (known(page, finding.text)) continue;
       n++;
-      if (!known(finding.page, finding.text)) await commitLintFinding(f.commands, `lint-${unit}-${i}`, finding.page ?? null, finding.text, by, { kind: /contradict/i.test(finding.text) ? "contradiction" : "other", scope });
+      await commitLintFinding(f.commands, `lint-${unit}-${i}`, page, finding.text, by, { kind, scope });
     }
     await commitLintCompleted(f.commands, unit, count + n, by);
     return n;
@@ -268,7 +277,7 @@ export async function runLint(f: Factory, vaultPath: string, model: string | nul
     const n = await written(left.unit, output);
     if (left.commit === head) return { findings: count + n, unit: left.unit, ...(await heldBack(vaultPath, model)) };
   }
-  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", ["read index.md, then every page it points to, looking for stale claims, missing citations, contradictions"]);
+  const created = await scheduleKeeperUnit(f, `wiki-lint:${randomUUID()}`, "lint", model, vaultPath, "wiki-lint", await lintInputs(vaultPath, model, [...standing, ...claims.filter((c) => !standing.some((x) => x.text === c.text)).map((c) => ({ ...c, kind: "claim" as const }))]));
   if (created.status === "refused") return refuse(`could not schedule the wiki-lint unit: ${JSON.stringify(created)}`);
   const unit = String((created as { id: number }).id);
   await commitLintStarted(f.commands, unit, by, { scope, model, where: whereRuns(model), commit: head });

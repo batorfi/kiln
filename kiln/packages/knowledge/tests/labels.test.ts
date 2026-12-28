@@ -168,3 +168,15 @@ test("a contradiction that an ingest found is one the flag knows, whatever words
   const findings = await listFindings(b.store); assert.equal(findings[0].text, "contradiction: [[months]] says 36, [[partitions]] says 24");
   assert.ok((await flagsIn(b.vault, { code: null, findings }).of("pages/months.md")).some((f) => f.flag === "contradicted"));
 }));
+
+test("the model names the kind of a finding and may leave out the folder; what it is told of stays counted, and is not written twice", () => withBed(async (b) => {
+  await writeVaultFile(b.vault, "pages/months.md", "# Months\n"); await writeVaultFile(b.vault, "index.md", "# Index\n\n- [[months]]\n");
+  const say = (text: string, kind?: string, page = "months") => ({ page, text, ...(kind ? { kind } : {}) });
+  b.keeper.answer = { findings: [say("a", "outdated"), say("b", "unsourced"), say("c", "duplicate"), say("it contradicts [[d]]"), say("the index is contradicted by nobody", "contradiction"), say("e", "drift"), say("f", "nonsense"), say("g", undefined, "no-such-page")] };
+  const first = await runLint(b.f, b.vault, "m", "human@test", undefined, undefined, "factory", b.store) as { findings: number }, all = await listFindings(b.store), of = (t: string) => all.find((x) => x.text === t)!;
+  assert.deepEqual(["a", "b", "c", "it contradicts [[d]]", "the index is contradicted by nobody", "e", "f", "g"].map((t) => of(t).kind), ["outdated", "unsourced", "duplicate", "contradiction", "contradiction", "other", "other", "other"]); // a model cannot claim a kind that only KILN finds
+  assert.deepEqual([of("a").page, of("g").page], ["pages/months.md", "no-such-page"]);
+  b.keeper.answer = { findings: [say("a", "outdated")] };
+  const second = await runLint(b.f, b.vault, "m", "human@test", undefined, undefined, "factory", b.store) as { findings: number };
+  assert.equal((await listFindings(b.store)).length, all.length); assert.equal(second.findings, first.findings);
+}));

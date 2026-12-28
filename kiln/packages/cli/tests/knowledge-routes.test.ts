@@ -63,8 +63,8 @@ test("a page is read as Markdown, seen as it would be, saved, and not over someb
 
 test("a check runs in the background, its finding is settled once, and the page is not changed by it", () => withWeb(async (x) => {
   const { body } = await x.act("lint", { in: "factory" }), w = await x.done(body.done.id); assert.equal(w.state, "done");
-  const { body: f } = await x.get("/knowledge/findings"); assert.equal(f.settle.may, true); assert.equal(f.findings.length, 1); const before = readFileSync(join(x.wiki, "pages/limits.md"), "utf8");
-  assert.equal((await x.act("settle", { finding: f.findings[0].id })).status, 200); assert.equal((await x.act("settle", { finding: f.findings[0].id })).status, 200, "the same person again: the same answer"); assert.equal((await x.events("wiki.finding-resolved")).length, 1); assert.equal((await x.act("settle", { finding: "nope" })).status, 404); assert.equal(readFileSync(join(x.wiki, "pages/limits.md"), "utf8"), before); assert.ok((await x.get("/knowledge")).body.checked > 0);
+  const { body: f } = await x.get("/knowledge/findings"); assert.equal(f.settle.may, true); assert.deepEqual(f.findings.map((y: { kind: string }) => y.kind).sort(), ["contradiction", "link"]); const one = f.findings.find((y: { kind: string }) => y.kind === "contradiction").id, before = readFileSync(join(x.wiki, "pages/limits.md"), "utf8");
+  assert.equal((await x.act("settle", { finding: one })).status, 200); assert.equal((await x.act("settle", { finding: one })).status, 200, "the same person again: the same answer"); assert.equal((await x.events("wiki.finding-resolved")).length, 1); assert.equal((await x.act("settle", { finding: "nope" })).status, 404); assert.equal(readFileSync(join(x.wiki, "pages/limits.md"), "utf8"), before); assert.ok((await x.get("/knowledge")).body.checked > 0);
 }, { script: () => ({ kind: "done", result: { label: "x", results: [JSON.stringify({ findings: [{ page: "pages/limits.md", text: "contradicts leases" }] })] } }) }));
 
 test("a Feed item goes whole", () => withWeb(async (x) => {

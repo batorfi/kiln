@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { commitUnitWork, ensureVault, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
-import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintMechanical } from "#knowledge/lint.ts";
+import { checkCodeGroundedClaims, checkDrift, checkWorkshopCopyEdited, lintInputs, lintLinks, lintMechanical } from "#knowledge/lint.ts";
 import { withGitFixture } from "./support/git-fixture.ts";
 
 const run = promisify(execFile);
@@ -174,8 +174,8 @@ test("a page that a model elsewhere may not see is not given to it to check (r56
   const vault = mkdtempSync(join(tmpdir(), "k56-lint-")), asked: string[] = [];
   try {
     await ensureVault(vault);
-    await writeVaultFile(vault, "pages/f-howto.md", "# open\n");
-    await writeVaultFile(vault, "pages/g-howto.md", "---\nrestricted: true\n---\n# closed\n");
+    await writeVaultFile(vault, "pages/f-howto.md", "# open\n\n```ts\n1;\n```\n"); await writeVaultFile(vault, "pages/h-howto.md", "# without any code\n");
+    await writeVaultFile(vault, "pages/g-howto.md", "---\nrestricted: true\ncode: [\"a@1\"]\n---\n# closed\n");
     const f = { tasks: { create: async (key: string) => { asked.push(key.split(":")[1]); return { status: "refused" }; } } } as never;
     await checkCodeGroundedClaims(f, vault, "x:cloud");
     assert.deepEqual(asked, ["f-howto.md"]);
@@ -183,3 +183,23 @@ test("a page that a model elsewhere may not see is not given to it to check (r56
     assert.deepEqual(asked.slice(1).sort(), ["f-howto.md", "g-howto.md"]);
   } finally { rmSync(vault, { recursive: true, force: true }); }
 });
+
+test("links that lead nowhere and pages that the index does not name are found without a model", () => withVault(async (v) => {
+  assert.deepEqual(await lintLinks(v), []);
+  await writeVaultFile(v, "index.md", "# Index\n\n- [[a]]: A\n- [b](pages/b.md)\n- [[gone|words]]\n");
+  await writeVaultFile(v, "pages/a.md", "# A\n\nSee [[b#part|the other]], [[raw/s.md]], [[S]], [[nowhere]] and `[[only-code]]`.\n\n```\n[[also-code]]\n```\n");
+  await writeVaultFile(v, "pages/b.md", "# B\n\n[[index]]\n"); await writeVaultFile(v, "pages/c.md", "# C\n\n[[c]]\n"); await writeVaultFile(v, "raw/s.md", "# S\n\n[[raw-links-are-not-ours]]\n");
+  await mkdir(join(v, "pages/codebase"), { recursive: true }); await writeVaultFile(v, "pages/codebase/profile.md", "# Profile\n");
+  assert.deepEqual((await lintLinks(v)).map((x) => [x.page, x.text]), [
+    ["index.md", "index.md links to [[gone]], and there is no such page"], ["pages/a.md", "pages/a.md links to [[nowhere]], and there is no such page"],
+    ["pages/c.md", "pages/c.md is not named in index.md, so nobody finds it from there"]]);
+}));
+
+test("the model is told its job, every path and what stands open; one elsewhere hears nothing of what is restricted", () => withVault(async (v) => {
+  await writeVaultFile(v, "pages/a.md", "# A\n"); await writeVaultFile(v, "raw/s.md", "s\n");
+  await writeVaultFile(v, "pages/pay.md", "---\nrestricted: true\nsources: [raw/wages.md]\n---\n# Who earns what\n"); await writeVaultFile(v, "raw/wages.md", "w\n");
+  const open = [{ page: "pages/a.md", text: "says 1,\nraw/s.md says 2", kind: "outdated" }, { page: "pages/a.md", text: "denies [[pay]]", kind: "contradiction" }, { page: "pages/pay.md", text: "old", kind: "outdated" }, { page: "pages/a.md", text: "is due", kind: "due" }, { page: "pages/a.md", text: "says too much", kind: "claim" }] as never;
+  assert.deepEqual(await lintInputs(v, "here", open), ["Job: the whole knowledge base", "The pages: pages/a.md, pages/pay.md", "The sources: raw/s.md, raw/wages.md", "Findings that stand open already: pages/a.md: says 1, raw/s.md says 2 | pages/a.md: denies [[pay]] | pages/pay.md: old | pages/a.md: says too much"]);
+  assert.deepEqual(await lintInputs(v, "x:cloud", open), ["Job: the whole knowledge base", "The pages: pages/a.md", "The sources: raw/s.md", "Findings that stand open already: pages/a.md: says 1, raw/s.md says 2 | pages/a.md: says too much"]);
+  assert.equal((await lintInputs(v, "here", [])).at(-1), "Findings that stand open already: none");
+}));

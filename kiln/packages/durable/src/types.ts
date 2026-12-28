@@ -737,7 +737,8 @@ export interface WikiFindingDocData {
   kind?: FindingKind;
   scope?: "factory" | "workshop";
 }
-export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "other";
+/** The kinds after "form" are named by the model that checks; `link` is found by KILN: a link that leads nowhere, or a page that the index does not name. */
+export type FindingKind = "contradiction" | "drift" | "due" | "claim" | "form" | "link" | "outdated" | "unsourced" | "duplicate" | "other";
 /** r56: a page as it was shown to the person who files it, with the digest of what they saw, and the private session it comes from: an identifier that says nothing. */
 export interface FiledAnswer { name: string; text: string; digest: string; session: string; feature?: string }
 /** `kiln.wiki-query`, keyed by unit id (r23 data-model.md §4) — a query's own answer text, kept here exactly

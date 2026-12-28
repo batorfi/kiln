@@ -21,7 +21,8 @@ export interface IngestOutput {
   pageTypes?: Record<string, "story" | "overview" | "explainer" | "howto">;
 }
 export interface LintOutput {
-  findings: { page?: string; text: string }[];
+  /** `kind` as the role file names it; anything else, or nothing, is judged by the words. */
+  findings: { page?: string; kind?: string; text: string }[];
 }
 
 /** research.md R2: an ordinary `kiln.unit` task, `kind: "factory"` (not feature-scoped) — the EXACT shape
