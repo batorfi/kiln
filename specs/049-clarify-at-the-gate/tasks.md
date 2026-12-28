@@ -60,9 +60,9 @@ description: "Task list for Clarify at the Specification gate (r65)"
 ## Phase 7: The role, and the end (part E)
 
 - [x] T021 The text of `kiln.config/agents/spec-clarifier.md`, read by the person first; `kiln.config/tiers.yaml`; new projects in `server/src/setup/roles.ts` and `delivered-roles.json`; what a project from before is told.
-- [ ] T022 The trial with a real model, after a yes to its cost: ten specifications with a planted gap, two complete ones (SC-005). Notes in `specs/049-clarify-at-the-gate/notes.md`.
+- [x] T022 The trial with a real model, after a yes to its cost: ten specifications with a planted gap, two complete ones (SC-005). Notes in `specs/049-clarify-at-the-gate/notes.md`.
 - [x] T023 A security review of the diff: text of the model and of the person in the page, in the terminal, in the document and in what later steps are told.
-- [ ] T024 The whole suite, the proofs, `npm run check`, pictures of the built pages against the designs, the gate log and `specs/ROADMAP.md`.
+- [x] T024 The whole suite, the proofs, `npm run check`, pictures of the built pages against the designs, the gate log and `specs/ROADMAP.md`.
 
 ## Order
 
