@@ -21,7 +21,7 @@ export interface Place {
   at?: (point: string) => void | Promise<void>;
 }
 export interface Left { relation: string; why: string }
-export interface Decided { status: "decided"; decision: string; done: string[]; left: Left[]; commit: string | null }
+export interface Decided { status: "decided"; decision: string; done: string[]; left: Left[]; commit: string | null; dropped?: Record<string, number> }
 export type NotDecided = { refused: "invalid-move"; detail: string };
 export type Doing = Extract<RelatedCommand, { do: "accept" | "turn-down" | "bring-back" | "remove" | "undo" }>;
 export const MOST_AT_ONCE = 50;
@@ -65,7 +65,7 @@ async function planned(v: View, changes: readonly Change[]): Promise<{ files: Ma
 
 const docOf = (tx: Tx, key: string): Promise<RelationDocData> => tx.doc<RelationDocData>("kiln.relation", key, {});
 /** Makes the changes, all in one commit. To be called in the vault's turn, on a view from within it. */
-export async function change(p: Place, v: View, w: { decision: string; what: RelationWriting["what"]; by: string; person: boolean; summary: string }, changes: readonly Change[]): Promise<Decided> {
+export async function change(p: Place, v: View, w: { decision: string; what: RelationWriting["what"]; by: string; person: boolean; summary: string; dropped?: Record<string, number> }, changes: readonly Change[]): Promise<Decided> {
   const { files, ok, left } = await planned(v, changes);
   if (ok.length === 0) return { status: "decided", decision: w.decision, done: [], left, commit: null };
   const at = Date.now(), kept = await p.f.commands.run(`related-intended:${w.decision}:${randomUUID()}`, "wiki.related-intend", { decision: w.decision }, async (tx) => {
@@ -103,13 +103,18 @@ async function finish(p: Place, v: View, decision: string, changes: readonly Cha
       done.push(c.key);
     }
     for (const name of bare) { const d = await tx.doc<RelatedReadDocData>("kiln.related-read", pageKey(p.scope, name), {}); delete d.ended; }
-    return { done, commit } as never;
+    return { done, commit, ...(w.dropped ? { dropped: w.dropped } : {}) } as never;
   });
   if (r.status === "refused") throw new Error(`the relations could not be recorded: ${r.detail ?? r.reason}`);
   await p.at?.("related.stored");
   const { done } = r.result as unknown as { done: string[] };
   for (const c of changes) if (kindOf(c.doc.kind!) === "contradicts" && done.includes(c.key)) await contradiction(p, v, c, w.by);
-  return { status: "decided", decision, done, left, commit };
+  return { status: "decided", decision, done, left, commit, ...(w.dropped ? { dropped: w.dropped } : {}) };
+}
+/** What became of a decision that was made already, or null. */
+export async function decidedBefore(p: Place, decision: string): Promise<Decided | null> {
+  const r = await p.f.commands.run(`related-decided:${decision}`, "wiki.related-decide", { decision }, async () => { throw new Refuse(refused("invalid-move", { detail: "not yet" })); });
+  return r.status === "repeat" ? { status: "decided", decision, left: [], ...(r.result as unknown as { done: string[]; commit: string | null }) } : null;
 }
 /** Somebody has to settle a contradiction: it is a finding under Upkeep too, for as long as the relation stands. */
 async function contradiction(p: Place, v: View, c: Change, by: string): Promise<void> {
@@ -180,8 +185,8 @@ async function renamed(p: Place, v: View): Promise<boolean> {
   return true;
 }
 
-/** What a found relation is before anybody decided: a suggestion for each place, or a line at once on the page that was just added. */
-export const asChange = (f: Found, from: string, atOnce?: string): Change => ({ key: f.key, doc: { a: f.a, b: f.b, kind: f.kind, reason: f.reason, quotes: f.quotes, from }, to: (() => { const lines = f.places.filter((x) => x === atOnce), wants = f.places.filter((x) => x !== atOnce); return { lines, wants, down: [], state: lines.length > 0 ? ("set" as const) : ("open" as const) }; })() });
+/** What a found relation is before anybody decided: a suggestion for each place, or a line at once on the pages that were just added. */
+export const asChange = (f: Found, from: string, atOnce: readonly string[] = []): Change => ({ key: f.key, doc: { a: f.a, b: f.b, kind: f.kind, reason: f.reason, quotes: f.quotes, from }, to: (() => { const lines = f.places.filter((x) => atOnce.includes(x)), wants = f.places.filter((x) => !atOnce.includes(x)); return { lines, wants, down: [], state: lines.length > 0 ? ("set" as const) : ("open" as const) }; })() });
 
 /** A relation that stands only in a file, by a person's hand. */
 function fromFile(v: View, key: string): RelationDocData | undefined {
@@ -201,8 +206,8 @@ export async function decideRelated(p: Place, key: string, by: string, what: Doi
   await ensureVault(p.vaults[p.scope]);
   return inTurn(p.vaults[p.scope], async () => {
     const v = await follow(p), decision = digestOf(`${p.scope}\n${key}`).slice(0, 24);
-    const before = await p.f.commands.run(`related-decided:${decision}`, "wiki.related-decide", { decision }, async () => { throw new Refuse(refused("invalid-move", { detail: "not yet" })); });
-    if (before.status === "repeat") return { status: "decided", decision, left: [], ...(before.result as unknown as { done: string[]; commit: string | null }) };
+    const before = await decidedBefore(p, decision);
+    if (before) return before;
     if (what.do === "undo") {
       const docs = [...v.docs].filter(([, d]) => d.last?.decision === what.decision && d.last.what !== "found" && d.last.what !== "undone");
       if (docs.length === 0) return no("this cannot be undone any more: somebody has decided on it since");

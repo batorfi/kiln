@@ -39,9 +39,9 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 **Independent test**: `knowledge/tests/related/after-adding.test.ts`.
 
-- [ ] T012 [US1] Tests, then `knowledge/src/related/after-adding.ts`, registered in `cli/src/gate-commands.ts`: each way of adding, only new pages, at most five, nothing found, the model fails and "Look again", pages from before the update stay as they are, workshop pages (R5, FR-007, FR-008, SC-001).
-- [ ] T013 [US1] Tests, then taking back with all lines and open suggestions, also after accepting and after a second addition: `knowledge/src/take-back.ts` (R6, FR-010, SC-002).
-- [ ] T014 [US1] Tests, then rewritten pages keep their section: `knowledge/src/{operations,story,edit-page}.ts`; a commit of links is no update in `knowledge/src/vault.ts`; `knowledge/src/link-fix.ts` leaves the section out (R7).
+- [x] T012 [US1] Tests, then `knowledge/src/related/after-adding.ts`, registered in `cli/src/gate-commands.ts`: each way of adding, only new pages, at most five, nothing found, the model fails and "Look again", pages from before the update stay as they are, workshop pages (R5, FR-007, FR-008, SC-001).
+- [x] T013 [US1] Tests, then taking back with all lines and open suggestions, also after accepting and after a second addition: `knowledge/src/take-back.ts` (R6, FR-010, SC-002).
+- [x] T014 [US1] Tests, then rewritten pages keep their section: `knowledge/src/{operations,story,edit-page}.ts`; a commit of links is no update in `knowledge/src/vault.ts`; `knowledge/src/link-fix.ts` leaves the section out (R7).
 
 ## Phase 5: The whole base (part D, US3)
 

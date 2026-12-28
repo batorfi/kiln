@@ -9,6 +9,7 @@ import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
 import { setLink, takeLinkBack } from "#knowledge/link-fix.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
+import { lookAgain } from "#knowledge/related/after-adding.ts";
 import { decideRelated } from "#knowledge/related/decide.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
@@ -57,13 +58,14 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
   },
   related: async (f, vaults, storeDir, model, key, command, by, vault) => {
     const actor = actorFor(by), place = { f, vaults, scope: vault, storeDir };
+    if (command.do === "again") return (await lookAgain({ f, vaults, storeDir, model: () => model }, vault, command.unit)) as unknown as import("#durable/types.ts").JSON;
     if (command.do !== "accept" && command.do !== "turn-down" && command.do !== "bring-back" && command.do !== "remove" && command.do !== "undo") return { refused: "invalid-move", detail: "this is not there yet" };
     const r = await decideRelated(place, key, actor, command);
     if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `related-${r.decision}`, [], r.commit, actor);
     return r as unknown as import("#durable/types.ts").JSON;
   },
-  revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {
-    const result = await runRevert(f, vaultPath, ingestUnit, by, digest);
+  revert: async (f, vaultPath, ingestUnit, by, vault, digest, links) => {
+    const result = await runRevert(f, vaultPath, ingestUnit, by, digest, links && { f, scope: vault, ...links });
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, ingestUnit, [], result.commit, by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },

@@ -58,6 +58,12 @@ export function relinked(text: string, from: string, to: string): string {
   if (!at) return text;
   return text.slice(0, at.from) + text.slice(at.from, at.to).split("\n").map((raw) => (lineOf(raw)?.link === from ? raw.replace(/\[\[[^\]|#\n]+/, `[[${to}`) : raw)).join("\n") + text.slice(at.to);
 }
+/** Another text with this section at its end, in place of its own: for a page that was written anew as a whole. */
+export function withRelated(text: string, part: string): string {
+  if (part === "") return text;
+  const body = withoutRelated(text), eol = eolOf(body), lines = ENDS.exec(body)![0].split("\n").length - 1;
+  return `${body}${body.trim() === "" ? "" : eol.repeat(Math.max(0, 2 - lines))}${part}`;
+}
 /** The text without the lines that `goes` names. With `ended`, the heading goes too once nothing is left under it. */
 export function withoutLines(text: string, goes: (l: RelatedLine) => boolean, ended?: string): string {
   const at = placeOf(text);

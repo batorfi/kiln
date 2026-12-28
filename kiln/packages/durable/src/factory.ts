@@ -124,7 +124,8 @@ export interface WikiApi {
   link?(f: Factory, vaultPath: string, storeDir: string, findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r64: relations between pages, and a look through a whole base for new ones. Both bases are given: a page of the factory may belong with one of the workshop. */
   related?(f: Factory, vaults: { factory: string; workshop: string }, storeDir: string, model: string | null, key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON>;
-  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
+  /** `links`: where the relations of these pages are kept, which go with them. */
+  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string, links?: { vaults: { factory: string; workshop: string }; storeDir: string }): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
   maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): the ONE place a page ever crosses from a
@@ -488,7 +489,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory", digest) : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory", digest, { vaults: { factory: vaultPath, workshop: workshopVaultPath }, storeDir: opts.store }) : Promise.resolve(noWikiPort);
     },
     wikiMaturity: (page, to, checkedAgainst, by, vault) => {
       const refusal = wikiEditRefusal(by, vault);
@@ -513,7 +514,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiWorkshopRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by, "workshop");
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest) : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest, { vaults: { factory: vaultPath, workshop: workshopVaultPath }, storeDir: opts.store }) : Promise.resolve(noWikiPort);
     },
     feedAct: async (key, command, by) => (await feedAct(services, key, command, by)) as JSON,
     bench,

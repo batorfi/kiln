@@ -21,29 +21,45 @@ export function listWithout(now: string, before: string, after: string): string 
   return `${kept.join("\n").replace(/\n*$/, "")}${lost.length > 0 ? `\n${lost.join("\n")}` : ""}\n`;
 }
 
+/** r64 (R6): lines about related pages were added after the ingest, so they would count as later changes. `first`: the pages without them, for these new and changed pages of the ingest. `then`: puts back on a page that stays what still leads somewhere. */
+export interface Links { first(goes: readonly string[], changed: readonly string[], commit: string): Promise<Map<string, string>>; then(path: string, text: string): string }
+/** A tree with these texts in place of the files. */
+async function treeWith(vault: string, tree: string, texts: ReadonlyMap<string, string>): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "kiln-back-")), env = { GIT_INDEX_FILE: join(dir, "index") };
+  try {
+    await ok(vault, ["read-tree", tree], { env });
+    for (const [path, text] of texts) { const blob = (await ok(vault, ["hash-object", "-w", "--stdin"], { input: text })).trim(); await ok(vault, ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], { env }); }
+    return (await ok(vault, ["write-tree"], { env })).trim();
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
 /** Only what an ingest wrote can be taken back: an id is a unit's number, or that of a source kept without a model. */
 export const isIngestUnit = (unit: string): boolean => /^(?:\d+|kept-[\w][\w/-]*)$/.test(unit);
-export async function planTakeBack(vault: string, unit: string): Promise<BackPlan | NoPlan> {
+export async function planTakeBack(vault: string, unit: string, links?: Links): Promise<BackPlan | NoPlan> {
   const commit = isIngestUnit(unit) ? await findCommitForUnit(vault, unit) : null;
   if (!commit) return { why: `no vault commit is known for ingest unit ${unit.slice(0, 80)}` };
   if (await findCommitForUnit(vault, `revert-${unit}`)) return { why: "this ingest was taken back already" };
   const onto = (await ok(vault, ["rev-parse", "HEAD"])).trim(), parent = (await git(vault, ["rev-parse", "--verify", "--quiet", `${commit}^`])).out.trim();
   if (!parent) return { why: "there is nothing before this ingest to go back to" };
-  const merged = await git(vault, ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${commit}`, onto, parent]), [first, ...rest] = merged.out.split("\n").filter((l) => l !== "");
+  let from = onto, without = new Map<string, string>();
+  if (links) {
+    const words = (await ok(vault, ["diff-tree", "-r", "-z", "--no-renames", "--name-status", parent, commit, "--", "pages"])).split("\0"), of = (what: (s: string) => boolean): string[] => words.flatMap((w, i) => (i % 2 === 0 && w !== "" && what(w) ? [words[i + 1]] : []));
+    without = await links.first(of((s) => s === "A"), of((s) => s === "M"), commit);
+    if (without.size > 0) from = (await ok(vault, ["commit-tree", await treeWith(vault, onto, without), "-p", onto, "-m", "without links"])).trim(); // it stays beside the history: nothing leads to it
+  }
+  const merged = await git(vault, ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${commit}`, from, parent]), [first, ...rest] = merged.out.split("\n").filter((l) => l !== "");
   if (merged.code > 1 || !/^[0-9a-f]{40,64}$/.test(first ?? "")) throw new Error(`git merge-tree: ${merged.err.trim()}`);
   const conflicts = [...new Set(rest)].filter((p) => !LISTS.includes(p));
   if (conflicts.length > 0) return { why: `later changes build on this ingest (${conflicts.join(", ")}): nothing was changed. Correct these pages by hand`, conflicts };
   let tree = first;
   if (rest.length > 0) {
-    const dir = await mkdtemp(join(tmpdir(), "kiln-back-")), env = { GIT_INDEX_FILE: join(dir, "index") };
-    try {
-      await ok(vault, ["read-tree", tree], { env });
-      for (const path of new Set(rest)) {
-        const text = listWithout(await at(vault, onto, path), await at(vault, parent, path), await at(vault, commit, path)), blob = (await ok(vault, ["hash-object", "-w", "--stdin"], { input: text })).trim();
-        await ok(vault, ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], { env });
-      }
-      tree = (await ok(vault, ["write-tree"], { env })).trim();
-    } finally { await rm(dir, { recursive: true, force: true }); }
+    const texts = new Map<string, string>();
+    for (const path of new Set(rest)) texts.set(path, listWithout(await at(vault, onto, path), await at(vault, parent, path), await at(vault, commit, path)));
+    tree = await treeWith(vault, tree, texts);
+  }
+  if (links) {
+    const kept = new Map<string, string>();
+    for (const path of without.keys()) { const now = await at(vault, tree, path), text = now === "" ? "" : links.then(path, now); if (text !== now) kept.set(path, text); }
+    if (kept.size > 0) tree = await treeWith(vault, tree, kept);
   }
   const words = (await ok(vault, ["diff-tree", "-r", "-z", "--no-renames", "--name-status", onto, tree])).split("\0"), changes: TakenBack[] = [];
   for (let i = 0; i + 1 < words.length; i += 2) changes.push({ path: words[i + 1], what: words[i] === "D" ? "goes" : words[i] === "A" ? "returns" : "changes" });
@@ -52,10 +68,10 @@ export async function planTakeBack(vault: string, unit: string): Promise<BackPla
 }
 
 /** `digest`: what the person was shown. When it would now change something else, nothing is done. Again after a kill gives the same one commit. */
-export const takeBack = (vault: string, unit: string, digest?: string): Promise<{ commit: string } | NoPlan> => inTurn(vault, async () => {
+export const takeBack = (vault: string, unit: string, digest?: string, links?: Links): Promise<{ commit: string } | NoPlan> => inTurn(vault, async () => {
   const done = isIngestUnit(unit) ? await findCommitForUnit(vault, `revert-${unit}`) : null;
   if (done) return { commit: done };
-  const plan = await planTakeBack(vault, unit);
+  const plan = await planTakeBack(vault, unit, links);
   if ("why" in plan) return plan;
   if (digest !== undefined && digest !== plan.digest) return { why: "the knowledge base has changed since: look again at what would change" };
   const paths = plan.changes.map((c) => c.path);

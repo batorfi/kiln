@@ -56,6 +56,7 @@ import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
+import { makeRelatedConsumer } from "#knowledge/related/after-adding.ts";
 import { makeStoryConsumer, nextEvent } from "#knowledge/story.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { ensureVault } from "#knowledge/vault.ts";
@@ -310,6 +311,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     owner.factory.backbone.register(makeStoryConsumer(owner.factory, f.store, vault, await nextEvent(f.store)));
     owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo, leftOutIn(repo)));
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
+    owner.factory.backbone.register(makeRelatedConsumer({ f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker") }, await nextEvent(f.store))); // r64: what belongs with a page that was just added
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
     // point, no new walk-engine hook.

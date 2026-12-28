@@ -62,9 +62,10 @@ const only = (o: Record<string, unknown>, allowed: string[]): string | null => {
   return extra.length ? `unknown field${extra.length > 1 ? "s" : ""}: ${extra.join(", ")}` : null;
 };
 
+const MOST_TOLD = 100_000;
 export function checkUnit(v: unknown): string | null {
   if (!isObj(v)) return "a unit's input is an object";
-  const extra = only(v, ["label", "steps", "needsLane", "stepMs", "model", "hold", "role", "workspace", "inputs", "roleVersion"]);
+  const extra = only(v, ["label", "steps", "needsLane", "stepMs", "model", "hold", "role", "workspace", "inputs", "roleVersion", "told", "feature", "atLimit"]);
   if (extra) return extra;
   if (typeof v.label !== "string" || v.label.trim() === "") return "a unit needs a label";
   if (!Number.isInteger(v.steps) || (v.steps as number) < 1 || (v.steps as number) > 100) return "steps is an integer from 1 to 100";
@@ -86,6 +87,10 @@ export function checkUnit(v: unknown): string | null {
     if (!Array.isArray(v.inputs) || !v.inputs.every((i) => typeof i === "string")) return "inputs is an array of strings";
     if (v.role === undefined) return "inputs applies only to a unit with role";
   }
+  // r64: a step that KILN tells everything, word for word, and that pays from a purse of its own. A purse of a feature is not for units made from outside
+  if (v.told !== undefined && (typeof v.told !== "string" || v.told === "" || v.told.length > MOST_TOLD || v.role === undefined)) return `told is a text of at most ${MOST_TOLD} characters, for a unit with role`;
+  if (v.feature !== undefined && (typeof v.feature !== "string" || !/^look:[0-9a-f-]{8,40}$/.test(v.feature) || v.role === undefined || v.atLimit !== "end")) return "feature is the id of a look through a knowledge base, for a unit with role that ends at its limit";
+  if (v.atLimit !== undefined && (v.atLimit !== "end" || v.feature === undefined)) return 'atLimit is "end", with a feature';
   if (v.roleVersion !== undefined) {
     if (!Number.isInteger(v.roleVersion) || (v.roleVersion as number) < 1) return "roleVersion is an integer ≥ 1";
     if (v.role === undefined) return "roleVersion applies only to a unit with role";

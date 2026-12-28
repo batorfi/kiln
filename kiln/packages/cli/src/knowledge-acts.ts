@@ -10,6 +10,7 @@ import { changedElsewhere, pageSource, savePage, type NotSaved, type Saved } fro
 import { listPages, pageNamed, type Scope } from "#knowledge/find.ts";
 import { markRestricted } from "#knowledge/labels.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
+import { linksToTake } from "#knowledge/related/take.ts";
 import { planTakeBack, type TakenBack } from "#knowledge/take-back.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
@@ -180,7 +181,7 @@ export class KnowledgeActs {
   }
   /** FR-074: which pages go, and which change back. */
   async whatGoes(id: string): Promise<{ id: string; changes: TakenBack[]; digest: string }> {
-    const w = await this.#ingested(id), p = await planTakeBack(this.#d.vaults[w.scope], w.unit);
+    const w = await this.#ingested(id), p = await planTakeBack(this.#d.vaults[w.scope], w.unit, linksToTake({ f: this.#d.f, vaults: this.#d.vaults, scope: w.scope, storeDir: this.#d.store }));
     if ("why" in p) throw new ActError(409, p.why, p.conflicts ? { conflicts: p.conflicts } : {});
     return { id, changes: p.changes, digest: p.digest };
   }

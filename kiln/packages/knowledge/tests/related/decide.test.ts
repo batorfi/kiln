@@ -22,7 +22,7 @@ const act = async (r: Room, what: Doing, by = ANNA, key = `k${++n}`, scope: Own 
 /** As a look leaves it: a suggestion, or with `atOnce` a line on the page that was just added. */
 async function suggest(r: Room, x: string, kind: RelationPhrase, y: string, quotes: [string, string], atOnce?: string, scope: Own = "factory"): Promise<string> {
   const v = await follow(place(r, scope)), [a, b] = pairOf(x, y), key = relationKey(scope, x, y), f: Found = { key, a, b, kind: a === x ? kind : otherWay(kind), reason: `Because of ${x}.`, quotes: a === x ? { a: quotes[0], b: quotes[1] } : { a: quotes[1], b: quotes[0] }, places: placesFor(v, x, y) };
-  await change(place(r, scope), v, { decision: `t${++n}`, what: "found", by: "factory", person: false, summary: "related: found" }, [asChange(f, "look-1", atOnce)]);
+  await change(place(r, scope), v, { decision: `t${++n}`, what: "found", by: "factory", person: false, summary: "related: found" }, [asChange(f, "look-1", atOnce ? [atOnce] : [])]);
   return key;
 }
 const bank = (r: Room, atOnce?: string): Promise<string> => suggest(r, "payment-retries", "rests on", "bank-rules", ["tried again after 1, 5", "at most three times"], atOnce);

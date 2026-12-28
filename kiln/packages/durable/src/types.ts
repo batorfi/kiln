@@ -782,7 +782,7 @@ export interface RelationDocData {
 }
 export interface RelationStand { state: RelationState; lines: string[]; wants: string[]; down: string[] }
 /** `found`: a line on a page that was just added. `person`: the commit is under their name. */
-export interface RelationWriting extends RelationStand { decision: string; what: "found" | "accepted" | "turned-down" | "brought-back" | "removed" | "undone"; by: string; at: number; person: boolean; summary: string }
+export interface RelationWriting extends RelationStand { decision: string; what: "found" | "accepted" | "turned-down" | "brought-back" | "removed" | "undone"; by: string; at: number; person: boolean; summary: string; /** How many answers did not count, by their fault: for whoever asks again after a kill. */ dropped?: Record<string, number> }
 /** What a person does with relations, one or several that they saw together, or with a look through a whole base. `digest`: of the relation as it was shown. */
 export type RelatedCommand =
   | { do: "accept" | "turn-down" | "bring-back" | "remove"; relations: { key: string; digest?: string }[] } | { do: "undo"; decision: string }

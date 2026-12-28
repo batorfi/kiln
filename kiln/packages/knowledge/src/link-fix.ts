@@ -11,6 +11,7 @@ import { withIndexLine } from "./index-lines.ts";
 import { detectCuratorEdits, listFindings } from "./operations.ts";
 import { blank, linksIn, pageParts, withoutBlocks } from "./page-parts.ts";
 import { commitFindingResolved, commitLintFinding } from "./store.ts";
+import { relatedPart } from "./related/section.ts";
 import { listWithout } from "./take-back.ts";
 import { commitPersonsPage, committedVaultFile, ensureVault, filesInCommit, gitWith, inTurn, readVaultFile, vaultFileAt, writeVaultFile } from "./vault.ts";
 
@@ -34,7 +35,8 @@ export const lookAt = async (vault: string, scope: Own): Promise<LinkLook> => { 
 
 const leaf = (link: string): string => link.split("/").at(-1)!.replace(/\.md$/i, "").toLowerCase();
 /** The text with everything blanked in which no link may be set: front matter, code, headings, and what is a link or an address already. Each sign keeps its place. */
-export const proseOf = (text: string): string => withoutCode(text).replace(/^#{1,6}[ \t].*$/gm, blank).replace(/!?\[\[[^\]\n]*\]\]/g, blank).replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, blank).replace(/<[^>\n]*>|https?:\/\/\S+/g, blank);
+export const proseOf = (text: string): string => { const part = relatedPart(text), at = part === "" ? -1 : text.lastIndexOf(part); return prose(at < 0 ? text : text.slice(0, at) + blank(part) + text.slice(at + part.length)); }; // the lines under "Related" are links with their reasons already
+const prose = (text: string): string => withoutCode(text).replace(/^#{1,6}[ \t].*$/gm, blank).replace(/!?\[\[[^\]\n]*\]\]/g, blank).replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, blank).replace(/<[^>\n]*>|https?:\/\/\S+/g, blank);
 const withoutCode = (text: string): string => withoutBlocks(text).replace(/`[^`\n]*`/g, blank);
 /** Where whole words stand in the prose of a page, whatever their case, or -1. */
 export function wordsAt(text: string, words: string): number {

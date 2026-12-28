@@ -11,6 +11,7 @@ import type { MoveDocData } from "#durable/gate/documents.ts";
 import type { RoadmapRowDocData } from "#durable/types.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { routeLabels, stampPages } from "./labels.ts";
+import { relatedPart, withoutRelated, withRelated } from "./related/section.ts";
 import { nameInIndex } from "./index-lines.ts";
 import { commitStoryTold } from "./store.ts";
 import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, writeVaultFile } from "./vault.ts";
@@ -43,7 +44,7 @@ async function tell(f: Factory, storeDir: string, vault: string, gateId: string)
     if (!commit) {
       const entry = storyEntry(e, await saidAt(storeDir, e.subject)), title = (await withReader(storeDir, (r) => r.snapshot<RoadmapRowDocData>("kiln.roadmap-row", feature)))?.short?.replace(/\s+/g, " ").trim() || feature;
       const now = (await readVaultFile(vault, page)) ?? `# ${title}\n\nHow this feature went, gate by gate. KILN adds one entry for each decision.\n`;
-      if (!now.includes(entry)) await writeVaultFile(vault, page, `${now.replace(/\n*$/, "\n")}\n${entry}`); // it is there after a kill between the file and the commit
+      if (!now.includes(entry)) await writeVaultFile(vault, page, withRelated(`${withoutRelated(now).replace(/\n*$/, "\n")}\n${entry}`, relatedPart(now))); // it is there after a kill between the file and the commit
       await nameInIndex(vault, page); await stampPages(vault, [page], { labels: routeLabels((e.data as { move?: string }).move === "approve" ? "approved" : "factory") });
       commit = await commitUnitWork(vault, unit, [page, "index.md"], `story: ${feature}, ${e.subject}`);
     }
