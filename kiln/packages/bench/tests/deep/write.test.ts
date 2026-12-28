@@ -1,7 +1,7 @@
 // r67 T020, T021: from findings to a page that a person can review.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oneForm } from "#bench/deep/prose.ts";
+import { bracketed, factFaults, oneForm, styleFaults } from "#bench/deep/prose.ts";
 import { inOrder } from "#bench/deep/page.ts";
 import type { Part } from "#bench/deep/records.ts";
 import { ANSWERS, approved, findingsIn, go } from "../support/deep.ts";
@@ -73,4 +73,24 @@ test("nothing was found: the page says so, and invents nothing", () => go({ answ
 test("KILN's own name of a paragraph is no part of a text", () => {
   assert.equal(oneForm("Keep both. [chapter-2/1] They go together [chapter-1/2, chapter-3/4][F4, 9]."), "Keep both. They go together[F4][F9].");
   assert.equal(oneForm("A list [1/2] and `[chapter]` stay."), "A list [1/2] and `[chapter]` stay.");
+});
+
+test("what was open before the last search is said by the one who has read the chapters", () => go({ answers: {
+  enough: () => ({ missing: "What it costs is not covered, and F1 is all there is.", searches: ["costs"], disagree: [{ text: "F1 counts devices and F3 counts changes", findings: [1, 3] }] }),
+  around: (b, n, i) => ({ ...(ANSWERS.around!(b, n, i) as object), open: [{ point: 1, text: "What it costs over a year is still open." }, { point: 2, text: "" }] }) } }, async ({ bed, r, f }) => {
+  const id = approved(bed, r); await r.run(f, id); const parts = partsOf(bed, id), told = r.asked.find((a) => a.step === "around")!.brief;
+  assert.match(told, /open before the last search>\n1\. What it costs/);
+  assert.equal(parts.get("not-found/1")!.text, "What it costs over a year is still open."); assert.equal(parts.has("not-found/2"), false, "the chapters tell all of it");
+  assert.equal(parts.get("disagree/1")!.text, "[F1] counts devices and [F3] counts changes.");
+}));
+test("a point stays open when nothing is said about it, or a number that no finding has", () => go({ answers: {
+  enough: () => ({ missing: "What it costs.", searches: [], disagree: [] }), around: (b, n, i) => ({ ...(ANSWERS.around!(b, n, i) as object), open: [{ point: 2, text: "It costs 987654 a year." }] }) } }, async ({ bed, r, f }) => {
+  const id = approved(bed, r); await r.run(f, id); const parts = partsOf(bed, id); assert.deepEqual([1, 2].map((n) => parts.get(`not-found/${n}`)!.text), ["What it costs.", "What it costs."]);
+}));
+test("a finding named without brackets gets them, a number may be written as a word, and the verbs of the web need no words behind them", () => {
+  const known = new Set([1, 5, 33]);
+  assert.equal(bracketed("F5 and F1 say so (F33), F99 does not, [F5] stays; CF5 and F5x too.", known), "[F5] and [F1] say so [F33], F99 does not, [F5] stays; CF5 and F5x too.");
+  const g = new Map([[1, { text: "It is deleted after seven days.", quote: "", source: "" }]]);
+  assert.deepEqual(factFaults("It goes after 7 days [F1].", g), []); assert.equal(factFaults("It goes after 8 days [F1].", g).length, 1);
+  assert.deepEqual(styleFaults([{ kind: "prose", text: "Send it with PUT, PATCH or DELETE. The server answers." }]), []);
 });

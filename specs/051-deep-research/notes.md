@@ -53,7 +53,31 @@ The same brief, $1.08 of $1.25, 12 searches, 525 seconds. **It found much and wr
 - **A section leaves two sources for each one after it.** The first had taken five of eight, and the third got none.
 - **Five or six findings of a source, not eight.** 44 findings are too many for two pages, and each is paid for twice, when it is found and when it is written up.
 
-With what was measured, a short research is reckoned at about $1.04, a standard one at $1.99 and a deep one at $3.94. A deep one could reach the 60 percent that finding out may use, before its last sections. Not tried again yet.
+With what was measured, a short research is reckoned at about $1.04, a standard one at $1.99 and a deep one at $3.94. A deep one could reach the 60 percent that finding out may use, before its last sections.
+
+## The third try: a page
+
+The same brief with `deepseek-v4.1-flash` first ($0.02, 260 seconds), to see that KILN gets to the end, and then with `gemini-4-neon`: **$1.07 of $1.25, 507 seconds, 10 searches, 8 sources, 37 findings, none dropped, two chapters, and both questions answered.** It was reckoned at $1.04. The factory's page has four conclusions, and each rests on a line of its Vision or PRD.
+
+| Step | Requests | Cost |
+|---|---|---|
+| Questions and plan | 2 | $0.05 |
+| Search words and choice of pages | 5 | $0.10 |
+| Reading 8 sources | 8 | $0.34 |
+| What is still missing | 2 | $0.05 |
+| Two chapters, each written twice | 4 | $0.26 |
+| The second reading and one mending | 3 | $0.13 |
+| Summary, insights and answers | 1 | $0.08 |
+| What it means for the factory | 1 | $0.06 |
+
+Read by hand, the page had faults of KILN's own, which are put right:
+
+- "What was not found" named things that the chapters tell: it was noted before the last search. Now the one who has read the chapters says what is still open.
+- "F5 and F9 state" and `[chapter-2/1]` are KILN's own names, and stood in the text.
+- Both chapters were sent back for no good reason: "PUT, PATCH, DELETE" counted as unexplained, and a 7 was not found in "seven days".
+- A source was named by a leftover of its web page, and another by its maker twice.
+
+These four were tested without a model, not with another paid research. Neither research found an academic source, though both were asked to.
 
 ## Not tried yet
 

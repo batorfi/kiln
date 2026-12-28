@@ -32,7 +32,7 @@ export function describe(p: { address: string; title: string; text: string; html
   const kind: SourceKind = paper || host ? "academic" : "industrial";
   const names = authors.length > 3 ? `${authors[0]} and others` : authors.join(", "), where = first("citation_journal_title", "citation_conference_title", "og:site_name"), year = /\b(?:19|20)\d\d\b/.exec(said.date ?? "")?.[0];
   return {
-    title: first("citation_title") || (stands(p.title) ? p.title : stands(said.title) || p.title) || p.address, /* a page's own title can be a leftover of its template: one that the text does not have gives way to one that it has */ by: [names || first("author") || stands(said.by), where].filter(Boolean).join(", ") || (/^https?:/.test(p.address) ? bare(new URL(p.address).hostname) : ""),
+    title: first("citation_title") || (stands(p.title) ? p.title : stands(said.title) || p.title) || p.address, /* a page's own title can be a leftover of its template: one that the text does not have gives way to one that it has */ by: ((who: string) => [who, ...(who.toLowerCase().includes(where.toLowerCase()) ? [] : [where])].filter(Boolean).join(", "))(names || first("author") || stands(said.by)) || (/^https?:/.test(p.address) ? bare(new URL(p.address).hostname) : ""),
     date: first("citation_publication_date", "citation_date", "citation_online_date", "article:published_time", "date").slice(0, 10) || (year && low.includes(year) ? said.date! : ""),
     kind, why: paper ? "the page carries the marks of a scientific article" : host ?? "nothing on it says that it is a scientific article",
     abstractOnly: kind === "academic" && p.text.length < 6_000 && /\babstract\b/i.test(p.text) && !/^\W*(?:references|bibliography|literature)\W*$/im.test(p.text),

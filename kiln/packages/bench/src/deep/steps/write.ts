@@ -1,7 +1,7 @@
 // r67 (R4, FR-011, FR-016a to FR-018): one chapter from the findings of its section; a second reading of each chapter; and what stands around them. KILN checks, and only what a finding carries stays.
 import type { Part, Finding } from "../records.ts";
 import { chaptersNow, kindOfPart, place, type Mark } from "../page.ts";
-import { factFaults, isConclusion, locate, oneForm, paragraphsOf, plain, refsOf, sentences, styleFaults, withoutRefs, type Ground } from "../prose.ts";
+import { factFaults, isConclusion, locate, bracketed, oneForm, paragraphsOf, plain, refsOf, sentences, styleFaults, withoutRefs, type Ground } from "../prose.ts";
 import { briefText, material, rows, str, type DeepStep, type StepContext } from "../session.ts";
 import { sourceOf } from "./section.ts";
 
@@ -92,17 +92,20 @@ export const around: DeepStep = {
   stage(c) {
     if (c.records.note(c.id, c.step, "parts")) return null;
     const found = counted(c), grounds = groundsOf(c, found), chapters = chaptersNow(c.records, c.id), prose = chapters.filter((p) => place(p.id)[2] > 0 && !p.kind), sections = c.plan().sections, { questions } = c.brief;
-    const notes = sections.map((s, i) => ({ s, i: i + 1, enough: c.records.note<{ missing: string; disagree: { text: string; findings: number[] }[] }>(c.id, `section/${i + 1}`, "enough"), step: c.records.step(c.id, `section/${i + 1}`)?.state }));
-    const disagree = notes.flatMap((x) => x.enough?.disagree ?? []).map((d, i) => partOf(`disagree/${i + 1}`, `${withoutRefs(d.text).replace(/[.\s]+$/, "")} ${d.findings.map((n) => `[F${n}]`).join("")}.`));
-    const without = notes.flatMap((x) => (x.step !== "done" ? [`"${x.s.title}" was not researched.`] : !found.some((f) => f.section === x.i) ? [`Nothing that could be checked was found for "${x.s.title}".`] : x.enough?.missing ? [x.enough.missing] : []));
-    const save = (parts: Part[], marks: Mark[], open: string[] = []): void => { c.records.keep(c.id, c.step, "marks", marks); c.records.keep(c.id, c.step, "parts", [...parts, ...disagree, ...[...without, ...open].map((t, i) => partOf(`not-found/${i + 1}`, t))]); };
+    const has = new Set(found.map((f) => f.n)), notes = sections.map((s, i) => ({ s, i: i + 1, enough: c.records.note<{ missing: string; disagree: { text: string; findings: number[] }[] }>(c.id, `section/${i + 1}`, "enough"), step: c.records.step(c.id, `section/${i + 1}`)?.state }));
+    const disagree = notes.flatMap((x) => x.enough?.disagree ?? []).map((d, i) => partOf(`disagree/${i + 1}`, ((t) => `${t} ${d.findings.filter((n) => !refsOf(t).includes(n)).map((n) => `[F${n}]`).join("")}`.trimEnd() + ".")(bracketed(d.text, has).replace(/[.\s]+$/, ""))));
+    const without = notes.flatMap((x) => (x.step !== "done" ? [`"${x.s.title}" was not researched.`] : !found.some((f) => f.section === x.i) ? [`Nothing that could be checked was found for "${x.s.title}".`] : []));
+    /** What the sections lacked when they were looked at. More was searched for after that, so the one who has read the chapters says what is still open. */
+    const lacked = notes.flatMap((x) => (x.step === "done" && x.enough?.missing && found.some((f) => f.section === x.i) ? [bracketed(x.enough.missing, has)] : []));
+    const save = (parts: Part[], marks: Mark[], open: string[] = [], still: string[] = lacked): void => { c.records.keep(c.id, c.step, "marks", marks); c.records.keep(c.id, c.step, "parts", [...parts, ...disagree, ...[...without, ...still, ...open].map((t, i) => partOf(`not-found/${i + 1}`, t))]); };
     const none = (i: number): Part => partOf(`answers/${i + 1}`, "This research does not answer it.", { sure: "unsure", why: "no finding bears on it" });
     if (found.length === 0) { save([partOf("summary", "Nothing was found that KILN could check."), ...questions.map((_q, i) => none(i))], []); return null; }
     const ok = (t: string, o?: { needsRef?: boolean }): string[] => factFaults(t, grounds, o);
     return {
       name: "around", longest: 10_000,
-      brief: `${briefText(c)}\n\n${material("the chapters", chapterText(chapters))}\n\n${material("the findings", findingsText(found))}\n\nWrite what stands before the chapters.\n- summary: three to five sentences that a reader who stops there can work with.\n- insights: three to seven, each one or two sentences: what the reader should do or think differently. Each names the part and the passage it rests on, copied exactly from one paragraph, at most 200 characters.\n- answers: one for each question, with the findings as [F4]. \`sure\` is "quite sure", "less sure" or "unsure", and \`why\` says it: how many sources of which kind, measured or reported. If nothing answers a question, say so.\nAnswer: {"summary": "…", "insights": [{"text": "…", "part": "chapter-2/1", "passage": "…"}], "answers": [{"question": 1, "text": "…", "sure": "quite sure", "why": "…"}]}`,
+      brief: `${briefText(c)}\n\n${material("the chapters", chapterText(chapters))}\n\n${material("the findings", findingsText(found))}\n\n${lacked.length > 0 ? `${material("what was open before the last search", lacked.map((t, i) => `${i + 1}. ${withoutRefs(t)}`).join("\n"))}\n\n` : ""}Write what stands before the chapters.\n- summary: three to five sentences that a reader who stops there can work with.\n- insights: three to seven, each one or two sentences: what the reader should do or think differently. Each names the part and the passage it rests on, copied exactly from one paragraph, at most 200 characters.\n- answers: one for each question, with the findings as [F4]. \`sure\` is "quite sure", "less sure" or "unsure", and \`why\` says it: how many sources of which kind, measured or reported. If nothing answers a question, say so.${lacked.length > 0 ? "\n- open: one for each point that was open before the last search: what of it the chapters still do not tell, in one to three sentences for the reader. Leave the text empty only if the chapters now tell all of it." : ""}\nAnswer: {"summary": "…", "insights": [{"text": "…", "part": "chapter-2/1", "passage": "…"}], "answers": [{"question": 1, "text": "…", "sure": "quite sure", "why": "…"}]${lacked.length > 0 ? ', "open": [{"point": 1, "text": "…"}]' : ""}}`,
       take(a, last) {
+        const still = lacked.flatMap((was, i) => { const x = rows(a.open).find((y) => Number(y.point) === i + 1); if (typeof x?.text !== "string") return [was]; const t = bracketed(str(x.text, 700), has); return t === "" ? [] : ok(t, { needsRef: false }).length > 0 ? [was] : [t]; });
         const wrong: string[] = [], summary = oneForm(str(a.summary, 3_000));
         const insights = rows(a.insights).map((x) => ({ text: oneForm(str(x.text, 600)), part: str(x.part, 40), words: str(x.passage, 400) })).filter((x, i) => {
           const p = prose.find((y) => y.id === x.part && locate(y.text, x.words)) ?? prose.find((y) => locate(y.text, x.words)); if (p) x.part = p.id;
@@ -119,7 +122,7 @@ export const around: DeepStep = {
         const bad = summary ? ok(summary, { needsRef: false }) : ["it is empty"]; if (bad.length > 0) wrong.push(`summary: ${bad.join(", ")}`);
         if (wrong.length > 0 && !last) return wrong.slice(0, 8).join("; ");
         const carried = sentences(summary).filter((s) => ok(s, { needsRef: false }).length === 0).join(" ");
-        save([partOf("summary", carried || "The chapters say what was found."), ...insights.map((x, i) => partOf(`insights/${i + 1}`, x.text)), ...answers.map((p, i) => p ?? none(i))], insights.map((x, i) => ({ part: x.part, words: x.words, for: `insights/${i + 1}` })), answers.flatMap((p, i) => (p && (p.sure !== "unsure" || p.findings.length > 0) ? [] : [`An answer to: ${questions[i]}`])));
+        save([partOf("summary", carried || "The chapters say what was found."), ...insights.map((x, i) => partOf(`insights/${i + 1}`, x.text)), ...answers.map((p, i) => p ?? none(i))], insights.map((x, i) => ({ part: x.part, words: x.words, for: `insights/${i + 1}` })), answers.flatMap((p, i) => (p && (p.sure !== "unsure" || p.findings.length > 0) ? [] : [`An answer to: ${questions[i]}`])), still);
       },
       giveUp() { save([partOf("summary", "KILN could not write a summary: the chapters say what was found."), ...questions.map((_q, i) => none(i))], []); },
     };

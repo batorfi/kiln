@@ -23,19 +23,24 @@ export function paragraphsOf(v: unknown): Paragraph[] {
     return text === "" ? [] : [{ text, kind }];
   });
 }
+const COUNTS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+/** The small numbers that a text writes as words: "seven days" carries a 7. */
+const counted = (s: string): string[] => (s.toLowerCase().match(/\b[a-z]+\b/g) ?? []).map((w) => COUNTS.indexOf(w)).filter((n) => n >= 0).map(String);
+/** A finding that a text names without its brackets, "F5 states", gets them, so that a reader sees the number of the source. */
+export const bracketed = (text: string, known: ReadonlySet<number>): string => oneForm(text.replace(/\(?(?<![\w[])F(\d+)\b(?!\s*\])\)?/g, (m, n: string) => (known.has(Number(n)) ? `${m.startsWith("(") && !m.endsWith(")") ? "(" : ""}[F${n}]${m.endsWith(")") && !m.startsWith("(") ? ")" : ""}` : m)));
 /** What no source carries. An empty list: nothing was found wrong. */
 export function factFaults(text: string, grounds: ReadonlyMap<number, Ground>, o: { needsRef?: boolean } = {}): string[] {
   const refs = refsOf(text), missing = refs.filter((n) => !grounds.has(n)), out: string[] = [], own = refs.flatMap((n) => grounds.get(n) ?? []);
   if (missing.length > 0) out.push(`there is no finding F${missing.join(", F")}`);
   if (o.needsRef !== false && refs.length === 0 && !isConclusion(text)) out.push("it names no finding");
-  const from = own.length > 0 ? own : [...grounds.values()], known = new Set(from.flatMap((g) => figures(`${g.text} ${g.quote} ${g.source}`))), bareText = withoutRefs(text);
+  const from = own.length > 0 ? own : [...grounds.values()], known = new Set(from.flatMap((g) => { const t = `${g.text} ${g.quote} ${g.source}`; return [...figures(t), ...counted(t)]; })), bareText = withoutRefs(text);
   const odd = figures(bareText).filter((n) => !known.has(n));
   if (odd.length > 0) out.push(`the number ${odd.join(", ")} stands in none of the findings it names`);
   for (const [, q] of bareText.matchAll(/["“]([^"”]{12,})["”]/g)) if (!from.some((g) => plain(g.source).includes(plain(q!)))) out.push(`"${q!.slice(0, 60)}" is not in a source`);
   return out;
 }
 /** Known to every engineer. */
-const COMMON = new Set("API APIS HTTP HTTPS URL URLS HTML CSS JSON XML SQL ID IDS CPU RAM GPU UI UX OS PC PDF USB IP TCP DNS EU US UK OK IO AI MB GB KB TB AND OR NOT".split(" "));
+const COMMON = new Set("API APIS HTTP HTTPS URL URLS HTML CSS JSON XML SQL ID IDS CPU RAM GPU UI UX OS PC PDF USB IP TCP DNS EU US UK OK IO AI MB GB KB TB AND OR NOT GET PUT POST PATCH DELETE HEAD".split(" "));
 /** Signs of poor prose in one chapter. `explained`: terms that earlier chapters explained. */
 export function styleFaults(all: readonly Paragraph[], explained: readonly string[] = []): string[] {
   const prose = all.filter((p) => p.kind === "prose"), out: string[] = [], lines = (k: Paragraph["kind"]): number => all.filter((p) => p.kind === k).reduce((n, p) => n + p.text.split("\n").length, 0);
