@@ -87,7 +87,7 @@ description: "Task list for Deep research (r67)"
 - [ ] T038 The trial with a real model and the real search. **Asked for first, with its cost.** Five researches of standard length; the person reads them (SC-001, SC-003, SC-003a).
 - [x] T039 `specs/051-deep-research/notes.md`; BENCH-13 in `docs/prd/kiln-prd.md`, as approved with the specification; the guide for users.
 - [x] T040 A review of the whole change for security, read in full: what reaches a model elsewhere, a search word, the record and the workshop's page.
-- [ ] T041 The whole suite against the known failures; the roadmap closes the row in the same pull request.
+- [x] T041 The whole suite against the known failures; the roadmap closes the row in the same pull request.
 
 ## Order
 
