@@ -567,3 +567,28 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - KILN still sends no note and no Feed item elsewhere before the person allows it: `kiln note settings --remote-keeper on`, `kiln feed settings --sorting elsewhere`. Until then both stand still.
 - Another project that begins with KILN's settings gets a model of its own machine for these two, as before.
 - The tier `local` names `gemma4:31b-mlx` instead of `gemma4:12b`. No role uses it now.
+
+## The same feature once more, with the new agent files (2026-12-28)
+
+"Try a card payment again when the bank was only out of reach", in the same shop of two files, from the Roadmap gate to the merge into the stand-in for GitHub. This time every role ran on the model that the settings name: Gemini (`gemini-4-neon`) for the work, Opus (`claude-opus-5.6`) for the specification and the judges. The assistant played the engineer and sent nothing back, so the way back from a gate was not tried again.
+
+| | 2026-12-26 | 2026-12-28 |
+|---|---|---|
+| Concept | 1,164 words | 564 |
+| Architecture | 1,883 words | 757 |
+| Specification | 2,139 words, 17 requirements | 947 words, 13 requirements |
+| Tasks | 14, after a remark 4 | 6 at the first try |
+| Code | 20 lines | 86 lines: it also promises an answer within two seconds |
+| Tests added | 23 | 28, in more than 1,000 lines |
+| Cost | $2.40, most work by DeepSeek | $5.58 |
+
+- **The judges were worth it.** The architecture critic asked for the number of attempts and the longest wait, which the design left out. The verifier found a test that would have passed with a limit of 2.4 seconds instead of 2. KILN had it repaired by itself, and then 13 of 13 requirements were proven. The four readings by judges cost $0.65 together.
+- **The worker is the dearest role now**: $2.09 of $5.58, of it $0.51 for one repair. Then the plan writer 0.68, the keeper 0.47, the specification writer 0.42, the verifier 0.40, the designer 0.33, the documentation 0.27, the researcher 0.25, the concept writer 0.22, the pull request 0.20, the code reviewer 0.19, the architecture critic 0.06.
+- The keeper's story page holds all nine gates.
+
+Open from it:
+
+- The worker writes too many tests: more than 1,000 lines for 86 lines of code. Its file asks for strict tests and says nothing about how many.
+- "Approved at Architecture without a judge's reading" stands at every later gate, though the person only took the suggested answer to a question that the judge had seen.
+- The reference page of a feature is made even when there is nothing to put on it.
+- KILN's limit for a feature ($6 here) was not reached, so stopping at it was not seen.
