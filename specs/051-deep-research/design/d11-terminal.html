@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: In the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../../kiln/packages/web/public/screen-kit.css"><link rel="stylesheet" href="../../../kiln/packages/web/public/s8-knowledge.css"><link rel="stylesheet" href="../../../kiln/packages/web/public/s17-bench.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="research.css"></head>
+<body><div class="app"><main class="content" data-nav="Bench" data-state="work"><div class="page-header"><div><p class="breadcrumb">Terminal</p><h1>In the terminal</h1></div></div><section class="card " aria-label="In the terminal"><p class="section-label">In the terminal</p><pre class="command">$ kiln research new --from-concept working-without-a-connection
+What is it about? How business apps let people work without a connection, ...
+Question 1: Which ways are there to bring changes together, and when does each fit?
+Question 2: What goes wrong in practice?
+Question 3 (Enter to leave it out): What does it cost to add this to an app later?
+Length [s]hort, s[t]andard, [d]eep: t
+Who reads it? Engineers of this workshop
+Sources [i]ndustrial, [a]cademic, [b]oth: b
+For which factory (Enter for none)? billing
+  Reads: vision 2, product requirements 9, architecture 6. Take one out? n
+
+KILN asks, 1 of 3
+Does it have to work in a browser, or only in an installed app?
+  It decides what can be stored on the device, and for how long.
+  Suggested: Both.
+[t]ake it, [s]kip, [n]o more questions, or your own answer: Both. The browser matters more.
+...
+$ kiln research plan r-14
+1. What "without a connection" means     question 1        industrial
+2. Ways to bring changes together        question 1        academic, industrial
+...
+At most 40 searches at Parallel (EU), 20 sources, $1.50. About 40 minutes.
+Leaves this machine: search words, to Parallel. The brief, the concept, 3 pages of
+billing and what is read, to gemini-4-neon at OpenRouter. Requests, to the sites it finds.
+$ kiln research plan r-14 --edit          opens the plan in your editor
+$ kiln research approve r-14
+  2 of 5 sections, 9 sources, $0.38
+  5 of 5 sections, 19 sources, $0.88
+The page is ready: kiln research read r-14
+
+$ kiln research read r-14
+$ kiln research comment r-14 "answers/2" "Is this still true for the current versions?"
+$ kiln research revise r-14
+$ kiln research diff r-14
+$ kiln research complete r-14
+It is in the knowledge base of this workshop: how-apps-work-without-a-connection
+1 concept rests on it: kiln concept links
+
+$ kiln research list      stop | go-on [--most 2.50] | drop</pre></section></main></div><script src="frame.js"></script></body></html>

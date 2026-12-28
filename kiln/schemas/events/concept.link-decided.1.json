@@ -1,0 +1,33 @@
+{
+ "$id": "kiln:event:concept.link-decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "conceptId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "what": {
+   "enum": [
+    "turned-down",
+    "brought-back"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "conceptId",
+  "page",
+  "what",
+  "by"
+ ],
+ "title": "concept.link-decided (version 1)",
+ "type": "object"
+}

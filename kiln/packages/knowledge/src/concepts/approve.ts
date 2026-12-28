@@ -11,7 +11,7 @@ import { conceptPage, draftPage } from "#record/config/concept-paths.ts";
 import { frontmatterField } from "#record/config/frontmatter.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { markRestricted } from "../labels.ts";
-import { commitUnitWork, committedVaultFile, ensureVault } from "../vault.ts";
+import { commitUnitWork, committedVaultFile, ensureVault, listVaultFiles } from "../vault.ts";
 import { openQuestions, parseBlocks, withoutIds } from "./blocks.ts";
 import { checkConcept, stopping, type Finding } from "./checks.ts";
 import { linkedFrom, type SetPage } from "./links.ts";
@@ -27,6 +27,8 @@ export class ConceptError extends Error {
 export interface SetDeps {
   vault: string;
   writer: ConceptWriter;
+  /** r67: the workshop's knowledge base. A concept may lead to its pages. */
+  workshop?: string;
   now?(): number;
   /** Named steps a test can end the process at. */
   at?(step: "page-written" | "committed" | "recorded"): void | Promise<void>;
@@ -67,7 +69,7 @@ export interface Review {
   movedTo?: number;
 }
 
-const day = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const day = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const now = (d: SetDeps): number => (d.now ?? Date.now)();
 const readerOf = (d: SetDeps): Snapshot => (name, key) => d.writer.snapshot(name, key);
 
@@ -85,10 +87,11 @@ export async function reviewDraft(d: SetDeps, draft: Draft, by: string): Promise
   const withBrief = draft.also?.includes("brief") ?? false;
   const record = await readConcept(read, draft.conceptId), view = viewOf(draft.conceptId, record);
   const [set, names] = await Promise.all([loadSet(d.vault, read), namesInVault(d.vault, draft.conceptId, part, view)]);
+  const far = d.workshop ? (await listVaultFiles(d.workshop)).pages.map((p) => p.split("/").at(-1)!.replace(/\.md$/, "")) : [];
   const others = set.filter((p) => p.conceptId !== draft.conceptId);
   const page = pageOf(draft, "approved", record?.owner ?? by, (record?.version ?? 0) + 1, view, { by, at: day(now(d)) });
   const known = new Set(set.map((p) => p.path.split("/").at(-1)!.replace(/\.md$/, "")));
-  const findings = checkConcept({ conceptId: draft.conceptId, part, also: draft.also, markdown: draft.markdown, ideas: draft.ideas, ...(view ? { view } : {}), ...(draft.departsFrom ? { departsFrom: draft.departsFrom } : {}), suggestions: draft.suggestions, others, otherPages: names.names.filter((n) => !known.has(n)), ...(names.takenBy ? { nameTaken: names.takenBy } : {}) });
+  const findings = checkConcept({ conceptId: draft.conceptId, part, also: draft.also, markdown: draft.markdown, ideas: draft.ideas, ...(view ? { view } : {}), ...(draft.departsFrom ? { departsFrom: draft.departsFrom } : {}), suggestions: draft.suggestions, others, otherPages: [...names.names.filter((n) => !known.has(n)), ...far], ...(names.takenBy ? { nameTaken: names.takenBy } : {}) });
   const brief = part === "vision" || part === "brief" ? inForce(await readConcept(read, "brief")) : undefined;
   if (withBrief && brief && !brief.page) findings.unshift({ code: "own-page", stops: true, text: "the brief is approved on a page of its own: begin the vision without --with-brief" });
   if (part === "brief" && brief?.page) findings.unshift({ code: "own-page", stops: true, text: `the brief stands on the ${brief.page}'s page: change it there (kiln concept start ${brief.page})` });
@@ -110,15 +113,15 @@ export function secretAt(text: string): { pattern: string; line: number } | null
   for (const [i, line] of withoutIds(text).split("\n").entries()) { const m = findSecretLike(line.trimEnd()); if (m && !(m.pattern === "secret-key" && /:\s*\S+\s+\S/.test(line))) return { pattern: m.pattern, line: i + 1 }; }
   return null;
 }
-function mayChange(record: ConceptRecord | undefined, who: Person, what: string): void {
+export function mayChange(record: ConceptRecord | undefined, who: Person, what: string): void {
   if (record && record.owner !== who.by && !who.decider) throw new ConceptError(`only its owner (${record.owner}) or a Decider can ${what} "${record.conceptId}"`);
 }
-function applied<T>(out: CommandOutcome<T>, what: string): T {
+export function applied<T>(out: CommandOutcome<T>, what: string): T {
   if (out.status === "refused") throw new ConceptError(`${what}: ${out.detail ?? out.reason}`);
   return out.result;
 }
 /** Writes one page and what is made from the set, and commits exactly these files. */
-async function commitSet(d: SetDeps, unit: string, page: { path: string; text: string }, set: SetPage[], gone: string[], summary: string, approvedAt = page.path): Promise<string> {
+export async function commitSet(d: SetDeps, unit: string, page: { path: string; text: string }, set: SetPage[], gone: string[], summary: string, approvedAt = page.path): Promise<string> {
   await ensureVault(d.vault);
   // r60 T108: a person's mark is theirs to take away, and a new version does not
   const before = await Promise.all([page.path, approvedAt, ...gone].map((p) => readFile(join(d.vault, p), "utf8").catch(() => "")));

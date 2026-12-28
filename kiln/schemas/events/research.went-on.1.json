@@ -1,0 +1,25 @@
+{
+ "$id": "kiln:event:research.went-on/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "mostUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "mostUsd"
+ ],
+ "title": "research.went-on (version 1)",
+ "type": "object"
+}

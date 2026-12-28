@@ -1,0 +1,54 @@
+{
+ "$id": "kiln:event:research.plan-approved/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "locality": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "mostUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "searches": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "sections": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "sources": {
+   "minimum": 0,
+   "type": "integer"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "sections",
+  "searches",
+  "sources",
+  "mostUsd",
+  "model",
+  "locality"
+ ],
+ "title": "research.plan-approved (version 1)",
+ "type": "object"
+}

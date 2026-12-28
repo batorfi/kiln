@@ -31,6 +31,8 @@ export interface SetNow { concepts: ConceptDocData[]; prd: Pick<Required<PrdDocD
 
 const ALWAYS = ["vision", "prd", "map", "as-is-map"];
 const asOf = (c: ConceptDocData | undefined, at: number): number => (c?.versions ?? []).filter((v) => v.approvedAt <= at).at(-1)?.version ?? 0;
+/** r67: the versions that say something new. One that only leads to a research as well is taken when it is there, and is never a reason to ask or to mark anything. */
+const saying = (c: ConceptDocData | undefined) => (c?.versions ?? []).filter((v) => !v.linkOnly);
 const uniq = (ids: string[]): string[] => [...new Set(ids)];
 
 /** The versions in force at `at` that a row serving these requirements rests on. Null: there was no concept set then (a brief alone may be older than concept sets). */
@@ -73,7 +75,8 @@ export function newerThan(pin: Pin, set: SetNow): Newer[] {
   // a pinned concept that nothing links to any more is still the feature's: its newer version counts
   const all = new Map((now?.versions ?? []).map((v) => [v.id, v.version]));
   for (const c of set.concepts) if (had.has(c.conceptId!)) all.set(c.conceptId!, asOf(c, Number.POSITIVE_INFINITY));
-  return [...all].filter(([id, version]) => version > (had.get(id) ?? 0)).map(([id, to]) => {
+  const by = new Map(set.concepts.map((c) => [c.conceptId, c]));
+  return [...all].filter(([id]) => (saying(by.get(id)).at(-1)?.version ?? 0) > (had.get(id) ?? 0)).map(([id, to]) => {
     const from = had.get(id) ?? 0;
     const touched = id === "prd" ? prdChanges(set, from, to) : null;
     return { id, from, to, requirements: pin.serves.filter((r) => (touched ? touched.has(r) : linked.get(r) === id)) };
@@ -81,7 +84,7 @@ export function newerThan(pin: Pin, set: SetNow): Newer[] {
 }
 /** The requirements that PRD versions after `from`, up to `to`, changed or retired. One approved with r59 did not say: then every one may have been. */
 function prdChanges(set: SetNow, from: number, to: number): { has(id: string): boolean } {
-  const versions = (set.concepts.find((c) => c.conceptId === "prd")?.versions ?? []).filter((v) => v.version > from && v.version <= to);
+  const versions = saying(set.concepts.find((c) => c.conceptId === "prd")).filter((v) => v.version > from && v.version <= to);
   if (versions.some((v) => !v.requirements && v.version > 1)) return { has: () => true };
   return new Set(versions.flatMap((v) => [...(v.requirements?.changed ?? []), ...(v.requirements?.retired ?? [])]));
 }
@@ -152,7 +155,7 @@ export function markedRows(rows: { id?: string; serves?: string[] }[], admitted:
   if (since === null) return [];
   const linked = new Map(set.prd.requirements.map((r) => [r.id, r.conceptId]));
   const other = (set.chosenAt ?? 0) > since; // the whole set is another one than at that approval
-  const fresh = set.concepts.filter((c) => c.versions?.length && (other || c.versions.at(-1)!.approvedAt > since));
+  const fresh = set.concepts.filter((c) => c.versions?.length && (other || (saying(c).at(-1)?.approvedAt ?? 0) > since));
   const prd = fresh.find((c) => c.conceptId === "prd");
   const changed = !prd ? null : other ? { has: () => true } : prdChanges(set, asOf(prd, since), prd.versions!.at(-1)!.version);
   return rows.flatMap((r) => {

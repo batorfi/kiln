@@ -43,6 +43,7 @@ import { describeStanding, standingOf, type Standing } from "#scan/claims-change
 import { asIs, codeOf } from "./concept-as-is.ts";
 import { openDifferences } from "#durable/concept/differences.ts";
 import { compare, differences, resolve } from "./concept-compare.ts";
+import { links } from "./concept-links.ts";
 import { opinion } from "./concept-opinion.ts";
 import { adopt, describeTouched, pinned, whatItTouches } from "./concept-features.ts";
 import { alsoRevising, announce, approveForTeam, endAnnounced, notInTeam, readsTeam, refresh, teamSet } from "./concept-team.ts";
@@ -55,7 +56,7 @@ type Run = (c: Ctx, name: string, words: string[]) => Promise<number>;
 /** By name, for the terminal and the browser alike (R15). A conversation line by line is the terminal's own (`talk`, in concept-commands.ts). */
 export const COMMANDS: Record<string, { run: Run; model?: true; name?: "optional" }> = {
   setup: { run: setup, name: "optional" }, team: { run: teamSet, name: "optional" }, "as-is": { run: asIs, name: "optional" }, correct: { run: correct }, start: { run: start }, say: { run: sayOne, model: true }, show: { run: show }, edit: { run: edit }, accept: { run: acceptSome }, drop: { run: dropSome },
-  "write-up": { run: writeUp, model: true }, opinion: { run: opinion }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, import: { run: importOne }, decline: { run: decline, name: "optional" },
+  "write-up": { run: writeUp, model: true }, opinion: { run: opinion }, research: { run: research, model: true }, take: { run: takeIn }, coverage: { run: coverage, name: "optional" }, defer: { run: defer, name: "optional" }, pinned: { run: pinned, name: "optional" }, adopt: { run: adopt, name: "optional" }, differences: { run: differences, name: "optional" }, resolve: { run: resolve, name: "optional" }, compare: { run: compare, name: "optional" }, check: { run: check }, diff: { run: diff }, share: { run: share }, approve: { run: approve }, owner: { run: owner }, list: { run: list, name: "optional" }, map: { run: map, name: "optional" }, forget: { run: forget }, links: { run: links, name: "optional" }, import: { run: importOne }, decline: { run: decline, name: "optional" },
 };
 
 /** What a command is about. `import` names a file, and the concept with --as; some commands are about something else than one concept. */

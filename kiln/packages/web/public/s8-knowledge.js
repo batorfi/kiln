@@ -20,7 +20,7 @@
   var hrefOf = function (p) { return p.scope + "/" + p.name.split("/").map(encodeURIComponent).join("/"); };
   var pathOf = function (scope, path) { var name = path.replace(/^pages\//, "").replace(/\.md$/i, ""), p = pages().find(function (x) { return x.scope === scope && x.name === name; }); return p ? linkTo(hrefOf(p), p.title) : h("span", { cls: "path" }, path); };
   var WHOSE = { factory: "This factory", workshop: "The workshop", team: "The team" }, OF = { factory: "this factory", workshop: "the workshop", team: "the team" };
-  var KINDS = { feature: "Features", codebase: "Codebase", reference: "Reference", answer: "Answers", learning: "Learnings", other: "Other pages", concept: "Concepts" };
+  var KINDS = { feature: "Features", codebase: "Codebase", reference: "Reference", answer: "Answers", learning: "Learnings", other: "Other pages", concept: "Concepts", research: "Research" };
   var FLAG = { restricted: ["neutral", "▣", "Restricted"], drifted: ["wait", "●", "Drifted"], due: ["wait", "◷", "Due for review"], contradicted: ["danger", "✗", "Contradicted"], orphaned: ["neutral", "○", "Orphaned"] };
   var cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }, dot = function (s) { return cap(s) + (/[.!?]$/.test(s) ? "" : "."); };
   var person = function (who) { var n = String(who || "").replace(/^human@/, ""); return all && n === all.you ? "you" : n; };
@@ -44,7 +44,13 @@
   function again(run_, ms) { var mine = visit, t = setTimeout(function () { if (mine === visit) run_(); }, ms); leave = function () { clearTimeout(t); }; }
 
   // ── a text ──
-  function text(parts, title, scope, places) { from = scope || "factory"; return kit.text(parts, title, places); }
+  function text(parts, title, scope, places, read) { from = scope || "factory"; return kit.text(parts, title, places, read); }
+  // r67 (d9): the page of a deep research, with what it means for this factory in its place. Neither that part nor the concepts stand in the file.
+  var paper = window.kilnResearch(kit);
+  function researchPage(p) {
+    var at = p.parts.findIndex(function (x) { return x.kind === "heading" && /^(?:Where sources disagree|What was not found|How it was researched)$/.test(x.text); }), read = function (parts, title) { return parts.length ? text(parts, title, p.scope, p.places, paper.line) : null; }, cut = at < 0 ? p.parts.length : at, m = p.meaning, whom = m && /what it means for (.+)$/i.exec(m.title), who_ = whom ? whom[1] : "this factory";
+    return h("div", { cls: "paper" }, read(p.parts.slice(0, cut), p.title), m ? h("section", { cls: "for-factory", "aria-label": "What it means for " + who_ }, h("h2", {}, "What it means for " + who_), h("p", { cls: "meta" }, "KILN's conclusions. Only people who work in " + who_ + " see this part. It does not stand in the page of the workshop."), read(m.parts.filter(function (x, n) { return !(n < 2 && (x.kind === "heading" || /^KILN's conclusions from/.test(x.text || ""))); })), h("p", {}, linkTo("factory/" + m.name.split("/").map(encodeURIComponent).join("/"), "Open this part as a page"))) : null, read(p.parts.slice(cut)));
+  }
 
   // ── the pages ──
   function row(p, around) { return h("div", { cls: "page-row" }, linkTo(hrefOf(p), p.title), around, h("p", { cls: "meta" }, WHOSE[p.scope] + " · " + (around ? KINDS[p.kind] : p.labels) + (p.at ? " · changed " + when(p.at) : "")), flags(p.flags)); }
@@ -52,21 +58,23 @@
     var k = all.keeper, r = all.reader;
     return card("Who answers", [k.why ? h("p", {}, "No model is set that could answer: " + k.why + ".") : h("p", {}, "Questions are answered by ", runs(k), "."), r.why || k.why || r.model === k.model ? null : h("p", {}, "New documents are read by ", runs(r), "."), (k.where || "local") !== "local" ? h("p", {}, "Restricted pages are never sent.") : null, note("Search uses no model and stays on this machine.")]);
   }
-  var chosenBase = "";
+  var chosenBase = "", chosenKind_ = "";
   function seePages(flag) {
     if (all.total === 0) return place([header(["Knowledge"], "Knowledge", "This factory, the workshop and the team"), tabs("/"), h("section", { cls: "card", "aria-label": "Empty" }, h("h2", { cls: "doc-title" }, "Nothing is known yet"), h("p", {}, "Pages come from three places. KILN writes some itself when a gate is decided."), h("div", { cls: "halves" }, h("div", {}, h("p", {}, h("strong", {}, "From a document")), h("p", {}, "Give KILN notes, rules or a runbook. It writes linked pages from them."), linkTo("/add", "Add knowledge", { cls: "button button--primary" })), h("div", {}, h("p", {}, h("strong", {}, "From you")), h("p", {}, "Write down what is in no document. No model is asked."), linkTo("/write", "Write a page", { cls: "button button--secondary" }))))]);
     var list = h("div"), count = h("h2", { cls: "section-label" }), open = {}, look = FLAG[flag] || null;
     var pick = h("select", { cls: "pick", id: "base", on: { change: function () { chosenBase = pick.value; fill(); } } }, h("option", { value: "" }, "all knowledge"), all.bases.map(function (b) { return h("option", { value: b.scope }, b.words + " (" + b.pages + ")"); }));
     pick.value = chosenBase;
+    var kindPick = h("select", { cls: "pick", id: "page-kind", on: { change: function () { chosenKind_ = kindPick.value; fill(); } } }, h("option", { value: "" }, "all kinds"), Object.keys(KINDS).filter(function (k) { return all.kinds.some(function (x) { return x.kind === k; }); }).map(function (k) { return h("option", { value: k }, KINDS[k].toLowerCase()); }));
+    kindPick.value = chosenKind_; if (kindPick.selectedIndex < 0) kindPick.value = chosenKind_ = "";
     function fill() {
-      var n = 0, order = Object.keys(KINDS), kinds = all.kinds.slice().sort(function (a, b) { return order.indexOf(a.kind) - order.indexOf(b.kind); }).map(function (k) { return { kind: k.kind, pages: k.pages.filter(function (p) { return (!pick.value || p.scope === pick.value) && (!look || p.flags.some(function (f) { return f.flag === flag; })); }) }; }).filter(function (k) { return k.pages.length; });
+      var n = 0, order = Object.keys(KINDS), kinds = all.kinds.slice().sort(function (a, b) { return order.indexOf(a.kind) - order.indexOf(b.kind); }).map(function (k) { return { kind: k.kind, pages: k.pages.filter(function (p) { return (!pick.value || p.scope === pick.value) && (!look || p.flags.some(function (f) { return f.flag === flag; })); }) }; }).filter(function (k) { return k.pages.length && (!kindPick.value || k.kind === kindPick.value); });
       kinds.forEach(function (k) { n += k.pages.length; });
       count.textContent = many(n, "page") + (look ? ": " + look[2].toLowerCase() : "");
       renew(list, kinds.length ? kinds.map(function (k) { var some = open[k.kind] ? k.pages : k.pages.slice(0, 50); return [h("h3", { cls: "group" }, KINDS[k.kind]), k.kind === "concept" ? note("They are approved and changed on ", h("a", { href: "concepts" }, "their own screen"), ".") : null, some.map(function (p) { return row(p); }), some.length < k.pages.length ? button("Show " + (k.pages.length - some.length) + " more", "quiet", function () { open[k.kind] = true; fill(); }, { "data-key": "more-" + k.kind }) : null]; }) : [h("p", {}, "No page is here.")]);
     }
     fill();
     place([header(look ? [home(), look[2]] : ["Knowledge"], look ? look[2] : "Knowledge", cap(all.bases.map(function (b) { return b.words; }).join(", ").replace(/, ([^,]+)$/, " and $1")), two()), seek(), tabs("/"), h("div", { cls: "wide" },
-      h("section", { cls: "card", "aria-label": "Pages" }, h("div", { cls: "row row--between" }, count, h("div", { cls: "row" }, h("label", { for: "base" }, "From"), pick)), look ? h("p", {}, linkTo("/", "See all pages")) : null, list),
+      h("section", { cls: "card", "aria-label": "Pages" }, h("div", { cls: "row row--between" }, count, h("div", { cls: "row" }, h("label", { for: "page-kind" }, "Show"), kindPick, h("label", { for: "base" }, "From"), pick)), look ? h("p", {}, linkTo("/", "See all pages")) : null, list),
       h("div", { cls: "stack" }, all.flags.length ? card("What needs a look", h("ul", { cls: "checks" }, all.flags.map(function (f) { var k = FLAG[f.flag]; return h("li", {}, h("span", { "aria-hidden": "true" }, k[1]), h("span", {}, linkTo("/flagged/" + f.flag, (f.yes ? f.yes + " " + k[2].toLowerCase() : k[2]) + (f.unknown ? (f.yes ? ", " : ": ") + f.unknown + " unknown" : "")))); }))) : null, who(), card("In your editor", h("p", {}, linkTo("/zed/" + (chosenBase || "factory"), "Read these pages in Zed")))))]);
   }
   function seeSearch() {
@@ -89,8 +97,9 @@
       var again_ = function () { return refreshed().then(function () { return seePage(scope, name); }); };
       place([header([home(), KINDS[p.kind]], p.title, "Material for people and models. It decides nothing."), seek(), tabs("/"), h("div", { cls: "wide" },
         h("section", { cls: "card doc", "aria-label": "Page" }, p.concept ? h("div", { cls: "standing standing--info" }, h("p", {}, h("strong", {}, "This is a concept."), " It is approved and changed on the Concepts screen."), h("p", {}, h("a", { href: "concepts#/c/" + encodeURIComponent(short(p.name)) }, "Open it there"))) : null,
-          p.problem ? h("div", { cls: "standing standing--danger" }, h("p", {}, h("strong", {}, "The properties at the top of this file are broken."), " " + dot(p.problem) + " The text is shown as it is."), h("p", { cls: "path" }, p.path)) : null, p.flags.map(flagStanding), text(p.parts, p.title, p.scope, p.places), relatedPart(p, again_)),
+          p.problem ? h("div", { cls: "standing standing--danger" }, h("p", {}, h("strong", {}, "The properties at the top of this file are broken."), " " + dot(p.problem) + " The text is shown as it is."), h("p", { cls: "path" }, p.path)) : null, p.flags.map(flagStanding), p.kind === "research" ? researchPage(p) : text(p.parts, p.title, p.scope, p.places), relatedPart(p, again_)),
         h("div", { cls: "stack" }, card("About this page", [h("dl", { cls: "facts" }, facts.map(function (f) { return [h("dt", {}, f[0]), h("dd", {}, f[1])]; })), h("p", {}, noteThis("page/" + me, p.title)), p.edit.may ? h("div", { cls: "row" }, linkTo("/edit/" + me, "Edit", { cls: "button button--secondary" }), l.maturity === "validated" ? back : linkTo("/validate/" + me, "Mark as validated", { cls: "button button--quiet" })) : p.concept ? null : note(dot(p.edit.why))]),
+          p.concepts && p.concepts.length ? card("Concepts that lead here", [p.concepts.map(function (c) { return h("div", { cls: "page-row" }, h("a", { href: "concepts#/c/" + encodeURIComponent(c.name) }, c.title), h("p", { cls: "meta" }, "Version " + c.version)); }), note("You see this because you work in this factory. It does not stand in the page.")]) : null,
           relatedCards(p, again_),
           p.findings.length ? card("Findings", [p.findings.map(function (f) { return h("div", { cls: "page-row" }, h("p", {}, dot(f.text)), h("p", { cls: "meta" }, f.since ? "Since " + when(f.since) : null), all.bases[0].may ? h("div", { cls: "row" }, settleButton(f.id, again_)) : null); }), note("Settling closes the finding. It does not change the page.")]) : null,
           others.length ? card("Linked from", h("ul", { cls: "checks" }, others.map(function (x) { return h("li", {}, h("span", { "aria-hidden": "true" }, "→"), h("span", {}, linkTo(hrefOf(x), x.title), x.scope !== p.scope ? h("span", { cls: "side-note" }, " " + OF[x.scope]) : null)); }))) : null))]);

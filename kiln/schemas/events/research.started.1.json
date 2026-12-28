@@ -1,0 +1,29 @@
+{
+ "$id": "kiln:event:research.started/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "length": {
+   "enum": [
+    "short",
+    "standard",
+    "deep"
+   ],
+   "type": "string"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "length"
+ ],
+ "title": "research.started (version 1)",
+ "type": "object"
+}

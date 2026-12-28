@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS spike_said (spikeId TEXT NOT NULL REFERENCES spike(id
 type Row = Record<string, unknown>;
 type Value = string | number | null;
 /** What the store lends: its connection stays its own. */
-export interface Db { get(sql: string, ...v: Value[]): Row | undefined; all(sql: string, ...v: Value[]): Row[]; run(sql: string, ...v: Value[]): number; tx<T>(change: () => T): T; now(): number; id(prefix: string): string; session(id: string): Session | undefined; createSession(s: { kind: "spike"; factoryId: string; question: string; model: string }): Session }
+export interface Db { get(sql: string, ...v: Value[]): Row | undefined; all(sql: string, ...v: Value[]): Row[]; run(sql: string, ...v: Value[]): number; tx<T>(change: () => T): T; now(): number; id(prefix: string): string; session(id: string): Session | undefined; createSession(s: { kind: "spike" | "deep"; factoryId: string; question?: string; model: string; parentId?: string }): Session }
 
 const NEXT: Record<CommandState, readonly CommandState[]> = {
   asked: ["allowed", "refused"], allowed: ["running", "refused"], running: ["done", "failed", "stopped", "interrupted"], interrupted: ["allowed", "refused"], refused: [], done: [], failed: [], stopped: [],

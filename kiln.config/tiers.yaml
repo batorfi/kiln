@@ -20,3 +20,4 @@ wiki-lint: standard
 page-linker: cheap # it is asked often and shortly; KILN checks each answer, and a person decides on older pages (human@batorfi, 2026-12-28)
 notebook-keeper: standard # it reads private notes: they are sent only after `kiln note settings --remote-keeper on` (human@batorfi, 2026-12-28)
 feed-sorter: standard # it reads what a person fed: that is sent only after `kiln feed settings --sorting elsewhere` (human@batorfi, 2026-12-28)
+deep-researcher: standard # it asks, plans and writes a deep research; KILN checks each finding against its source, and a person reviews the page (human@batorfi, 2026-12-28)

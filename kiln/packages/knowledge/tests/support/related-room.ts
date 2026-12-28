@@ -17,5 +17,5 @@ export async function room(files: { factory: Record<string, string>; workshop?: 
   const open = async (): Promise<Factory> => { const f = await openFactory({ store, lane: lane(), workers, vaultPath: vaults.factory, workshopVaultPath: vaults.workshop, ...more } as OpenOptions); await f.ready; return f; };
   for (const s of ["factory", "workshop"] as const) { await ensureVault(vaults[s]); put(vaults[s], files[s] ?? {}); commit(vaults[s], "base\n\nkiln-unit: base"); }
   const r: Room = { dir, store, vaults, asked, f: await open(), view: (scope = "factory") => viewOf(vaults, scope, store), page: (name, scope = "factory") => readFileSync(join(vaults[scope], `pages/${name}.md`), "utf8"), again: async () => { await r.f.close(); r.f = await open(); }, log: (scope = "factory") => git(vaults[scope], ["log", "--format=%s"]).split("\n") };
-  try { await run(r); } finally { await r.f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+  try { await run(r); } finally { await r.f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); /* git may still be tidying up under load */ }
 }

@@ -48,9 +48,9 @@ export async function withPlace<T>(a: BenchArgs, desk: Desk, configDir: string, 
     const factoryId = a.one("factory") ?? home?.factoryId ?? (known.length === 1 ? known[0] : "default");
     if (!about && !home && !a.has("factory") && known.length > 1) throw new Usage(`which factory is this? name one with --factory: ${known.join(", ")}`);
     const vault = about?.vaults.factory ?? a.one("vault-path") ?? home?.vault ?? benchVaults().factory;
-    const writer = await openConceptWriter(store, client);
+    const writer = await openConceptWriter(store, client), workshop = about?.vaults.workshop ?? home?.workshopVault; // r67: a concept may lead to a research there
     try {
-      return await run({ store, factoryId, configDir: about?.configDir ?? configDir, vault, writer, set: { vault, writer }, ...(client ? { client } : {}) });
+      return await run({ store, factoryId, configDir: about?.configDir ?? configDir, vault, writer, set: { vault, writer, ...(workshop ? { workshop } : {}) }, ...(client ? { client } : {}) });
     } finally {
       await writer.close();
     }

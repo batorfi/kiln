@@ -104,13 +104,13 @@ window.kilnScreen = function (own) {
   }
   /** r44: a place in the code, as place.js shows it. */
   var placed = null, spotOf = function (p) { return (placed = placed || window.kilnPlace(kit))(p); };
-  /** A text in its parts, as KILN read them: headings, lists, tables, pictures. `title`: it stands above it already. `places`: those that it names, by how they are written. */
-  function text(parts, title, places) { spots = places || null; try { return written(parts, title); } finally { spots = null; } }
-  function written(parts, title) {
+  /** A text in its parts, as KILN read them: headings, lists, tables, pictures. `title`: it stands above it already. `places`: those that it names, by how they are written. `read`: how a line becomes elements, where a page has marks of its own. */
+  function text(parts, title, places, read) { spots = places || null; try { return written(parts, title, read || inline); } finally { spots = null; } }
+  function written(parts, title, read) {
     var out = [], stack = [], level = 1, first = true;
     parts.forEach(function (p) {
       if (p.kind !== "item") stack = [];
-      if (p.kind === "heading") { if (first && title && p.level === 1) { first = false; return; } level = Math.min(Math.max(2, p.level), level + 1, 4); out.push(h("h" + level, {}, inline(p.text))); }
+      if (p.kind === "heading") { if (first && title && p.level === 1) { first = false; return; } level = Math.min(Math.max(2, p.level), level + 1, 4); out.push(h("h" + level, {}, read(p.text))); }
       else if (p.kind === "item") {
         while (stack.length && stack.at(-1).depth > p.depth) stack.pop();
         var top = stack.at(-1);
@@ -120,13 +120,13 @@ window.kilnScreen = function (own) {
           if (top && top.list.lastElementChild) top.list.lastElementChild.append(list); else out.push(list);
           stack.push({ depth: p.depth, ordered: p.ordered, list: list });
         }
-        stack.at(-1).list.append(h("li", {}, inline(p.text)));
+        stack.at(-1).list.append(h("li", {}, read(p.text)));
       }
-      else if (p.kind === "table") out.push(h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": "Table, can be scrolled" }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, (p.rows[0] || []).map(function (c) { return h("th", { scope: "col" }, inline(c)); }))), h("tbody", {}, p.rows.slice(1).map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, inline(c)); })); })))));
+      else if (p.kind === "table") out.push(h("div", { cls: "scroll", tabindex: "0", role: "group", "aria-label": "Table, can be scrolled" }, h("table", { cls: "plain" }, h("thead", {}, h("tr", {}, (p.rows[0] || []).map(function (c) { return h("th", { scope: "col" }, read(c)); }))), h("tbody", {}, p.rows.slice(1).map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, read(c)); })); })))));
       else if (p.kind === "code") out.push(h("pre", { cls: "pre", tabindex: "0" }, p.text));
       else if (p.kind === "picture") out.push(figure(p.picture));
       else if (p.kind === "rule") out.push(h("hr"));
-      else out.push(h(p.kind === "quote" ? "blockquote" : "p", {}, inline(p.text)));
+      else out.push(h(p.kind === "quote" ? "blockquote" : "p", {}, read(p.text)));
       first = false;
     });
     return h("div", { cls: "prose" }, out);

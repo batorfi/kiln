@@ -228,6 +228,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "config.apply": return send({ id: req.id, ok: true, result: await handlers.configApply(req.by, req.dir) });
           case "bench.about": return send({ id: req.id, ok: true, result: await handlers.bench.about() });
           case "bench.compare": return send({ id: req.id, ok: true, result: typeof req.feature === "string" && handlers.bench.compare ? await handlers.bench.compare(req.feature) : { refused: "invalid-move", detail: "this factory cannot compare a feature with the concept" } });
+          case "bench.move-on": return send({ id: req.id, ok: true, result: handlers.bench.moveOn ? await handlers.bench.moveOn() : { refused: "invalid-move", detail: "this factory does no deep research" } });
           case "bench.start": return send({ id: req.id, ok: true, result: await handlers.bench.start(req.sessionId) });
           case "bench.cancel": return send({ id: req.id, ok: true, result: await handlers.bench.cancel(req.sessionId) });
           case "bench.status": return send({ id: req.id, ok: true, result: await handlers.bench.status(req.sessionId) });

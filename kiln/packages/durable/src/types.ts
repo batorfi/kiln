@@ -417,6 +417,8 @@ export interface TurnInput {
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */
   unthinking?: boolean;
+  /** r67: a small job, such as choosing from a list: a model behind OpenRouter is asked to think little first. Without it one thought 7,000 tokens to name six numbers. Where no host takes the setting, it is asked without. */
+  thinksLittle?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
   /** r63 (FR-050): asked before every request that costs money. Absent: no limit of the feature's own. */
@@ -446,6 +448,8 @@ export interface PromotionInfo {
   /** With it: the code that it rests on, as `path@commit`. When that changes, the page is drifted. */
   code?: string[];
   restricted?: boolean;
+  /** r67, with `asWritten`: the name of its page, `pages/research/<name>.md`. */
+  page?: string;
 }
 export interface BenchPort {
   start(sessionId: string): Promise<BenchReply | BenchRefusal>;
@@ -455,9 +459,11 @@ export interface BenchPort {
   about(): Promise<BenchAbout | BenchRefusal>;
   /** r60 (FR-030): compares a merged feature with the concept now, because a person asked. `session`: it runs. `why`: it cannot. Neither: there was nothing to ask a model. */
   compare?(feature: string): Promise<CompareReply | BenchRefusal>;
+  /** r67: looks which step of a deep research is next, and starts it. Asking again changes nothing. */
+  moveOn?(): Promise<{ step?: string } | BenchRefusal>;
 }
 export interface CompareReply { session?: string; why?: string }
-export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r35: whether a step of this factory uses the model now. */ modelInUse?: boolean }
+export interface BenchAbout { factoryId: string; hostDir: string; configDir: string; repoPath: string; vaults: { factory: string; workshop: string }; /** r35: whether a step of this factory uses the model now. */ modelInUse?: boolean; /** r67: whether the key of the search service is set where the factory runs. Never the key. */ searchKey?: boolean }
 export type BenchReply = { sessionId: string; status: string; stopCode?: string; /** Why it has not started. */ waitingFor?: string };
 export type BenchRefusal = { refused: "invalid-move"; detail: string };
 /** r34: what one model reply cost. `costUsd` is 0 for a local model. */

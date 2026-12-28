@@ -23,7 +23,7 @@ type Told = { unit?: string; commit?: string | null };
 /** An addition is known by the unit that wrote it, and a person's page by its commit. */
 const fromOf = (e: Event): string | null => { const d = e.data as Told; return !KINDS.has(e.type) || !d.commit ? null : e.type === "wiki.page-edited" ? `page-${d.commit.slice(0, 12)}` : (d.unit ?? null); };
 /** The pages that are new with this commit, in whichever of the two bases it is. A page that only got another name is not new. */
-async function newIn(vaults: Vaults, e: Event): Promise<Added | null> {
+export async function newIn(vaults: Vaults, e: Event): Promise<Added | null> {
   const from = fromOf(e), commit = (e.data as Told).commit; if (from === null || !/^[0-9a-f]{7,64}$/.test(commit ?? "")) return null;
   for (const scope of ["factory", "workshop"] as const) {
     const r = await gitWith(vaults[scope], ["show", "--format=", "--name-only", "-z", "-M", "--diff-filter=A", commit!, "--", "pages"]);

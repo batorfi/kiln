@@ -357,6 +357,7 @@ hosts with r37.*
 | BENCH-10 | **Candidate list** per factory: candidates from notes, research and spike reports, links kept; editable by deciders and Curators; proposable to the team roadmap with evidence. | Should |
 | BENCH-11 | **Roadmap-gate evidence view**: evidence and readiness (ready · thin · unknown) per proposed feature, unproven assumptions, *research this* / *spike this* actions; *what we learned since the last approval*; corrections flagged between gates. | Should |
 | BENCH-12 | **Director suggests, never starts** research or spikes; proposals state when a candidate cannot be sized. | Should |
+| BENCH-13 | **Deep research**: an engineer can have a topic researched in depth: a brief that KILN helps to make clear, a plan that they approve before anything is searched, a page of technical prose from a standard template, with its key insights, a source for each statement and what it means for the factory, a review with revisions, and a place in the workshop's knowledge base with links to other research and, after an approval, from concepts. | Must |
 
 *Built in r34 and r35. In a spike (BENCH-5) every command of an agent is held for a person's yes, not only risky ones, and
 there is no sandbox. The clipper in the browser (BENCH-1) is not built.*

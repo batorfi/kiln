@@ -1,6 +1,6 @@
 // r34 T011 (data-model.md §1, FR-010): the bench's private store — `<KILN home>/bench/bench.db`. Everything a person writes or asks at their bench, and everything a private
 // session reads or answers, is here and nowhere else; the factory's store knows sessions by identifier only. The directory and the file are readable by the user's account alone.
-import { chmodSync, closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
@@ -10,11 +10,12 @@ import type { Citation, CodeLabel } from "#knowledge/concepts/page.ts";
 import type { Idea } from "./concept/ideas.ts";
 import { SPIKE_SCHEMA, SpikeRecords } from "./spike/records.ts";
 import { LINK_SCHEMA, Links } from "./links.ts";
+import { DEEP_SCHEMA, DeepRecords } from "./deep/records.ts";
 
-export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike" | "report" | "feed"; // r54: sorting one fed item; r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
+export type SessionKind = "research" | "takeaways" | "tend" | "ask" | "concept" | "explore" | "as-is" | "compare" | "opinion" | "knowledge" | "spike" | "report" | "feed" | "deep"; // r67: one step of a deep research; r54: sorting one fed item; r56: a question to the knowledge base; r60: a page of how the code is, what differs from it, and what another model says of a draft
 /** `asking` (r35): it waits for a person, without the lane. */
 export type SessionState = "planned" | "waiting" | "running" | "asking" | "complete" | "cancelled" | "stopped";
-export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "internal"] as const;
+export const STOP_CODES = ["cap-time", "cap-spend", "model-unavailable", "egress-blocked", "round-limit", "timeout", "limit", "internal"] as const;
 export type StopCode = (typeof STOP_CODES)[number];
 const NEXT: Record<SessionState, readonly SessionState[]> = {
   planned: ["waiting", "cancelled", "stopped"],
@@ -125,6 +126,8 @@ export class BenchStore {
   readonly spikes: SpikeRecords;
   /** r35: which work belongs to which candidate. */
   readonly links: Links;
+  /** r67: deep researches. */
+  readonly deep: DeepRecords;
 
   constructor(kilnHome: string, opts: { now?: () => number } = {}) {
     this.dir = join(kilnHome, "bench");
@@ -137,8 +140,11 @@ export class BenchStore {
     chmodSync(file, 0o600);
     this.#db = openGuardedSqlite(file);
     this.#db.exec("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;");
-    this.#db.exec(SCHEMA + SPIKE_SCHEMA + LINK_SCHEMA);
+    this.#db.exec(SCHEMA + SPIKE_SCHEMA + LINK_SCHEMA + DEEP_SCHEMA);
     this.links = new Links({ all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), now: this.#now });
+    this.deep = new DeepRecords({ get: (q, ...v) => this.#get(q, ...v), all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), tx: (c) => this.#tx(c), now: this.#now, id: newId, session: (id) => this.session(id), createSession: (n) => this.createSession(n) }, (ids) => {
+      for (const id of ids) { this.#forgotten(id); for (const t of ["round", "source", "refusal", "webpage", "search_asked"]) this.#run(`DELETE FROM ${t} WHERE sessionId = ?`, id); this.#run("DELETE FROM session WHERE id = ?", id); }
+    });
     this.spikes = new SpikeRecords({ get: (q, ...v) => this.#get(q, ...v), all: (q, ...v) => this.#all(q, ...v), run: (q, ...v) => this.#run(q, ...v), tx: (c) => this.#tx(c), now: this.#now, id: newId, session: (id) => this.session(id), createSession: (n) => this.createSession(n) });
   }
   close(): void { this.#db.close(); }
@@ -148,6 +154,7 @@ export class BenchStore {
   #run(sql: string, ...v: Value[]): number { return Number(this.#db.prepare(sql).run(...v).changes); }
   /** All or nothing, and serialised against another process using the same bench. */
   #tx<T>(change: () => T): T {
+    if (this.#db.isTransaction) return change(); // part of a larger change
     this.#db.exec("BEGIN IMMEDIATE");
     try {
       const out = change();
@@ -302,6 +309,8 @@ export class BenchStore {
     return this.ownWebPages(p.sessionId).find((r) => r.address === p.address)!;
   }
   ownWebPages(sessionId: string): WebRow[] { return this.#all("SELECT * FROM webpage WHERE sessionId = ? ORDER BY rowid", sessionId).map((r) => ({ ...r, links: JSON.parse(r.links as string) }) as unknown as WebRow); }
+  /** The copies of its pages, as files beside the store. */
+  #forgotten(sessionId: string): void { for (const p of this.ownWebPages(sessionId)) for (const end of ["txt", "original"]) rmSync(join(this.dir, "web", `${p.id}.${end}`), { force: true }); }
   /** With those of the sessions it follows. */
   webPages(sessionId: string): WebRow[] {
     const parent = this.session(sessionId)?.parentId;

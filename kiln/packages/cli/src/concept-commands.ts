@@ -46,11 +46,12 @@ const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] 
        kiln concept resolve <difference> revise | propose | accept [--reason <text>] [--concept <name>] --store <dir>   you decide; KILN changes neither
        kiln concept compare <feature> --store <dir>               compares a merged feature again (the factory must run)
        kiln concept team share <name>... | --all [--yes] | use | leave | list | agree <proposal> [--digest <digest>] | owner <name> --to <member> --store <dir>   one set for a team (kiln team init | join)
+       kiln concept links [<name>] [--all] [--approve <n> [--digest <digest>] | --turn-down <n> | --bring-back <n>] --store <dir>   lines that would lead from a concept to a research
        kiln concept decline --store <dir>                         do not offer a concept set for this codebase again
        kiln concept list | map [<name>] --store <dir>
        kiln concept forget <name> --store <dir> [--yes]           deletes the conversation
        all: [--by <person>] [--host-dir <dir>] [--config-dir <dir>] [--json]; a factory that does not run: [--factory <name>] [--vault-path <dir>]; a draft in an explore space: --from-space <space> [--home <folder>] in place of --store`;
-const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from", "take"];
+const VALUES = ["store", "from", "as", "note", "concept", "version", "section", "with", "digest", "interface", "to", "by", "host-dir", "config-dir", "factory", "vault-path", "model", "research", "web", "path", "reason", "from-space", "home", "area", "departs-from", "take", "approve", "turn-down", "bring-back"];
 const SWITCHES = ["json", "approved", "all", "draft", "confirm", "yes", "with-brief", "local", "this-factory-only", "undo", "measured-only", "experience", "last"];
 export async function conceptCommand(args: string[]): Promise<number> {
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };

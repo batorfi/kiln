@@ -110,6 +110,14 @@ export async function overview(c: KnowledgeCtx): Promise<Overview> {
   return { bases: c.bases.map((b) => b.scope), total: pages.length, kinds: KINDS.map((kind) => ({ kind, pages: pages.filter((p) => p.kind === kind).sort((a, b) => a.title.localeCompare(b.title)) })).filter((k) => k.pages.length > 0), flags, suggested: (await Promise.all((["factory", "workshop"] as const).map(async (s) => { const v = await c.view?.(s); return v ? waiting(v).length : 0; }))).reduce((n, x) => n + x, 0) };
 }
 
+/** The approved concepts among the pages that lead to a research. */
+const conceptsTo = (all: Entry[], from: PageView["linkedFrom"]): NonNullable<PageView["concepts"]> => all.filter((e) => e.scope === "factory" && e.kind === "concept" && from.some((l) => l.scope === "factory" && l.name === e.name)).flatMap((e) => { const { data } = readFront(e.text); return data.type === "concept" && data.status === "approved" ? [{ name: String(data.concept), title: e.title, version: Number(data.version) }] : []; });
+/** The factory's own page beside a research. */
+function meaningOf(all: Entry[], e: Entry): Pick<PageView, "meaning"> {
+  const m = all.find((x) => x.scope === "factory" && x.kind === "research" && readFront(x.text).data["research-for"] === e.name);
+  return m ? { meaning: { name: m.name, title: m.title, parts: shownParts(pageParts(withoutRelated(m.text))) } } : {};
+}
+
 /** Flags are worked out for the hits that are shown, not for all. */
 export async function search(c: KnowledgeCtx, words: string, scope?: Scope): Promise<{ total: number; hits: HitLine[] }> {
   const found = searchIn(await listPages(c.bases.filter((b) => scope === undefined || b.scope === scope)), words), of = await judges(c);
@@ -124,6 +132,8 @@ export interface PageView extends Omit<PageLine, "labels"> {
   changed?: { at: number; by: string }; problem?: string; findings: { id: string; text: string; since?: number }[]; /** A concept is approved and changed on its own screen (FR-006). */ concept?: true;
   /** r64: the section "Related", and what a person wrote there besides. The parts are without it. */
   related: PageRelation[]; relatedElse: string[]; suggested: Suggested[];
+  /** r67 (FR-016d, FR-027), of a research: the concepts of this factory that lead to it, and what it means here. Only people of the factory have them, and neither stands in the page of the workshop. */
+  concepts?: { name: string; title: string; version: number }[]; meaning?: { name: string; title: string; parts: ShownPart[] };
 }
 /** The parts of a page as a screen shows them: a picture as text comes laid out, as on the Concepts screen. */
 export const shownParts = (parts: PagePart[]): ShownPart[] => parts.map((p, i): ShownPart => { if (p.kind !== "picture") return p; const next = parts[i + 1]; return { kind: "picture", picture: pictureView({ fence: p.fence, source: p.source, sentence: next?.kind === "paragraph" ? (/^\*\*Picture(?: \(illustrative mock-up\))?:\*\*\s*([\s\S]*)$/i.exec(next.text)?.[1] ?? "") : "" }) }; });
@@ -146,6 +156,7 @@ export async function pageView(c: KnowledgeCtx, scope: string, name: string): Pr
   return {
     scope: e.scope, name: e.name, title: e.title, kind: e.kind, path: e.path, file: join(base.path, e.path), flags: await of(e),
     parts: shownParts(pageParts(withoutRelated(e.text))), related, relatedElse: section.other, suggested: view ? suggestedFor(view, e.name) : [],
+    ...(e.kind === "research" && e.scope === "workshop" ? { concepts: conceptsTo(all, linkedFrom), ...meaningOf(all, e) } : {}),
     links, linkedFrom, sources: strings(front.data.sources), cites: strings(front.data.code), labels: readPageLabels(e.text), said: describePageLabels(readPageLabels(e.text)), ...(front.problem ? { problem: front.problem } : {}),
     ...(commit ? { changed: { at: commit.at, by: by || "unknown" } } : {}), ...(e.kind === "concept" ? { concept: true as const } : {}),
     findings: findings.filter((f) => f.status === "open" && f.page === e.path).map((f) => ({ id: f.id ?? "", text: f.text ?? "", ...(f.openedAt ? { since: f.openedAt } : {}) })),

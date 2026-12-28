@@ -5,7 +5,7 @@ import { isConceptPath } from "#record/config/concept-paths.ts";
 
 export type Scope = "factory" | "workshop" | "team";
 export interface Base { scope: Scope; path: string }
-export const KINDS = ["concept", "feature", "codebase", "reference", "answer", "learning", "other"] as const;
+export const KINDS = ["concept", "research", "feature", "codebase", "reference", "answer", "learning", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 /** `name`: the path below `pages/`, without its ending. It is looked up in this list and never opened as a path. */
 export interface Entry { scope: Scope; name: string; path: string; title: string; kind: Kind; text: string }
@@ -23,6 +23,7 @@ export const nameIn = (path: string): string => path.replace(/^pages\//, "").rep
 function kindOf(name: string, path: string, text: string): Kind {
   const front = FRONT.exec(text)?.[0] ?? "";
   if (isConceptPath(path)) return "concept";
+  if (name.startsWith("research/") && /^research(?:-for)?:/m.test(front)) return "research";
   if (name.startsWith("codebase/")) return "codebase";
   if (name.startsWith("answers/") || /^filed-by:/m.test(front)) return "answer";
   if (/^learning-/.test(name)) return "learning";

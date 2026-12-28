@@ -1,0 +1,60 @@
+{
+ "$id": "kiln:event:research.completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "academic": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "dropped": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "findings": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "industrial": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "minutes": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "page": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "searches": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "usd": {
+   "minimum": 0,
+   "type": "number"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "page",
+  "industrial",
+  "academic",
+  "findings",
+  "dropped",
+  "searches",
+  "minutes",
+  "usd"
+ ],
+ "title": "research.completed (version 1)",
+ "type": "object"
+}

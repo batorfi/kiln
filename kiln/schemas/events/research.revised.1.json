@@ -1,0 +1,30 @@
+{
+ "$id": "kiln:event:research.revised/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "parts": {
+   "minimum": 0,
+   "type": "integer"
+  },
+  "researchId": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "version": {
+   "minimum": 0,
+   "type": "integer"
+  }
+ },
+ "required": [
+  "researchId",
+  "factory",
+  "version",
+  "parts"
+ ],
+ "title": "research.revised (version 1)",
+ "type": "object"
+}

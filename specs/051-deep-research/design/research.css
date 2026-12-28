@@ -1,0 +1,20 @@
+/* r67: only what the screens of the Bench, Knowledge and Concepts do not have. Every value is a design-system token. */
+.stages { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0 0 var(--space-5); padding: 0; color: var(--color-text-muted); }
+.stages [aria-current] { color: var(--color-text-primary); font-weight: 600; } .stages .done { color: var(--color-status-ok-fg); }
+.lengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); } .lengths .choice { margin: 0; } .lengths .choice span { margin-left: 0; }
+.part { padding: var(--space-4) 0; border-top: 1px solid var(--color-border-default); } .part:first-of-type { border-top: 0; padding-top: 0; }
+.part h3 { margin: 0 0 var(--space-1); font-family: var(--font-sans); font-size: 1rem; } .part p { margin: var(--space-1) 0; }
+.meter { height: 6px; border-radius: 3px; background: var(--color-border-default); margin: var(--space-3) 0; overflow: hidden; } .meter div { height: 100%; background: var(--color-action-primary); }
+.paper h2 { font-family: var(--font-display); font-size: 1.25rem; margin: var(--space-6) 0 var(--space-2); } .paper h2:first-child { margin-top: 0; }
+.paper h3 { font-family: var(--font-sans); font-size: 1rem; margin: var(--space-4) 0 var(--space-1); } .paper p { max-width: 72ch; margin: 0 0 var(--space-3); line-height: 1.6; }
+.paper sup a { font-size: .75rem; text-decoration: none; padding: 0 1px; } .paper mark { background: var(--color-status-wait-bg); color: inherit; padding: 0 2px; }
+.remark { border-left: 3px solid var(--color-action-primary); padding: var(--space-1) var(--space-3); margin: var(--space-2) 0 var(--space-4); } .remark p { margin: var(--space-1) 0; }
+.sources { margin: 0; padding-left: 1.6rem; } .sources li { padding: var(--space-2) 0; } .sources small { display: block; color: var(--color-text-muted); }
+.paper ins { background: var(--color-status-ok-bg); text-decoration: none; } .paper del { background: var(--color-status-danger-bg); color: var(--color-text-secondary); }
+.newline { padding: var(--space-3) var(--space-4); background: var(--color-status-ok-bg); border-radius: var(--radius-md); }
+@media (max-width: 719px) { .lengths { grid-template-columns: minmax(0, 1fr); } }
+.wide > .stack > .card { margin-top: 0 !important; }
+.insights { margin: 0; padding-left: 1.4rem; } .insights li { padding: var(--space-1) 0; max-width: 72ch; line-height: 1.6; }
+.paper .passage { background: var(--color-action-subtle); padding: 1px 3px; border-radius: 3px; }
+.for-factory { border: 1px solid var(--color-action-primary); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin: var(--space-6) 0; } .for-factory h2 { margin-top: 0; } .for-factory .part { padding: var(--space-3) 0; }
+.here { display: inline-block; font-size: .75rem; font-weight: 600; color: var(--color-action-primary); border: 1px solid currentColor; border-radius: 99px; padding: 0 var(--space-2); }

@@ -10,7 +10,10 @@ export const conceptEntries: CatalogEntry[] = [
   entry("concept.session-opened", obj({ conceptId: nonEmpty, part })),
   entry("concept.draft-shared", obj({ conceptId: nonEmpty, digest: nonEmpty })),
   entry("concept.suggestion-accepted", obj({ conceptId: nonEmpty, count })),
-  entry("concept.approved", obj({ conceptId: nonEmpty, part, version: int, digest: nonEmpty, commit: nonEmpty, by: nonEmpty, ideas: obj({ you: count, research: count, suggested: count, imported: count, readFromCode: count }, ["you", "research", "suggested", "imported"]) })),
+  entry("concept.approved", obj({ conceptId: nonEmpty, part, version: int, digest: nonEmpty, commit: nonEmpty, by: nonEmpty, ideas: obj({ you: count, research: count, suggested: count, imported: count, readFromCode: count }, ["you", "research", "suggested", "imported"]), linkOnly: bool }, ["conceptId", "part", "version", "digest", "commit", "by", "ideas"])),
+  // r67 (FR-025, FR-028): a line that would lead from a concept to a research, and that a person did not want it, or wants to see it again. A yes is `concept.approved` with `linkOnly`
+  entry("concept.link-suggested", obj({ conceptId: nonEmpty, page: nonEmpty })),
+  entry("concept.link-decided", obj({ conceptId: nonEmpty, page: nonEmpty, what: oneOfStr("turned-down", "brought-back"), by: nonEmpty })),
   entry("concept.superseded", obj({ conceptId: nonEmpty, version: int, supersededBy: int })),
   entry("concept.owner-changed", obj({ conceptId: nonEmpty, from: nonEmpty, to: nonEmpty, by: nonEmpty })),
   entry("prd.approved", obj({ version: int, digest: nonEmpty, requirements: count, by: nonEmpty })),

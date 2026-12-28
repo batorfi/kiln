@@ -26,6 +26,7 @@ import { abandon, allow, askAgent, behindTheGuard, changeSettings, conclude, dra
 import { askedView, commandView, noteRows, noteView, planOf, promotionView, researchRow, researchView, spikeRow, spikeView, withBench, wordsDigest, handOnView, sharedView, teamView, toShareView } from "./bench-views.ts";
 import { afterwards, asKept, CandidateError, candidatesOf, change, evidenceOf, evidencePage, linkTo, mustCandidate, prepare, propose, viewsOf, type Act } from "./candidate-service.ts";
 import { json } from "./concept-routes.ts";
+import { deepRoutes } from "./deep-routes.ts";
 import { focusOn, focusSeen, focusView, setFocus } from "./focus-service.ts";
 import { gatesAhead, linkToGate } from "./gate-links.ts";
 import { knowledgeAt, partsOf, type KnowledgeCtx } from "./knowledge-service.ts";
@@ -309,7 +310,7 @@ export function benchRoutes(d: BenchRoutesDeps): { routes: Route[]; /** Adds wha
     } },
   ];
   return {
-    routes,
+    routes: [...routes, ...deepRoutes(d)], // r67
     needs(items, order) { let desk: Desk; try { desk = open(); } catch { return [...items]; } try { return withBench(items, desk, order); } finally { desk.store.close(); } },
     focus() { let desk: Desk; try { desk = open(); } catch { return false; } try { return focusOn(desk) !== null; } finally { desk.store.close(); } },
     async stop() { ending.abort(); await Promise.all(going); },

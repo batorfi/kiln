@@ -58,6 +58,7 @@ import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-cons
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
 import { resumeLooks } from "#knowledge/related/look.ts";
+import { makeConceptLinkConsumer } from "#knowledge/concepts/suggest.ts";
 import { makeRelatedConsumer, type Linking } from "#knowledge/related/after-adding.ts";
 import { makeStoryConsumer, nextEvent } from "#knowledge/story.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
@@ -316,6 +317,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
     linking = { f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker"), requests: requestsIn(hostDir, owner.factory.factoryId) };
     owner.factory.backbone.register(makeRelatedConsumer(linking, await nextEvent(f.store))); // r64: what belongs with a page that was just added
+    owner.factory.backbone.register(makeConceptLinkConsumer(linking, await nextEvent(f.store))); // r67: which concepts belong with a research that was completed
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
     // point, no new walk-engine hook.
