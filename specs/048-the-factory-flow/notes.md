@@ -610,3 +610,18 @@ Open from it:
 - The faults were put into the merged code of the walk, one at a time. Version 4 missed a limit of 2.4 seconds instead of 2, version 5 missed one of 1 second. Both missed three that change nothing a caller easily sees, among them a timer that is not cleared, and going on after the limit in one place where another check follows.
 - After the same tasks Gemini's file had about 820 lines, so the model counts for more than the wording.
 - One run for each version, and one small feature: no measure of larger work.
+
+## The local model: `qwen4` against `gemma4:31b-mlx` (2026-12-28)
+
+Same invented data, same machine, each part twice, without a key in the environment.
+
+| | `qwen4:latest` | `gemma4:31b-mlx` |
+|---|---|---|
+| Missing links found, of 5 | 4 and 5 (31, 22 s) | 5 and 5 (66, 37 s) |
+| Planted faults found, of 6 | 6 and 5 (32, 34 s) | 6 and 6 (83, 127 s) |
+| Feed items in a fitting place, of 24 | 23 (median 0.8 s) | 24 (median 1.5 s) |
+| Notebook answers that KILN can use, of 8 | 8 (4 to 8 s) | 8 (7 to 45 s) |
+
+- In the notebook `qwen4` found both contradictions in the notes each time, `gemma4:31b-mlx` only one. `qwen4` said that no note recommends a size and was less sure of itself, which is right. Once or twice it said more than the notes: that both measurements were made once and on one laptop, where only one note says so.
+- `qwen4` is two to six times as fast and a little less thorough with links and faults. It is the default local model since this day (human@batorfi), and KILN's own live tests use it too (`kiln/tests/live-gate.ts`).
+- Two runs each: no measure of rare mistakes.

@@ -29,6 +29,7 @@ test("killed mid-generation during the real small-interface walk (not a unit in 
   const workspace = mkdtempSync(join(tmpdir(), "k16-walk-kill-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   fixture.script!.real!.workspace = workspace;
+  for (const r of Object.values(fixture.script!.real!.roles)) r.model = status.model;
 
   const run = await runWalk({
     feature: "real-kill-f1",
