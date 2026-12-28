@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:gate.clarify-taken-back/1",
+ "additionalProperties": false,
+ "properties": {
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "n": {
+   "type": "integer"
+  },
+  "round": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "n"
+ ],
+ "title": "gate.clarify-taken-back (version 1)",
+ "type": "object"
+}

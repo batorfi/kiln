@@ -33,6 +33,8 @@ export interface UnitSpec {
   asked?: Asked[];
   /** The feature this step belongs to: its cost is counted there. */
   feature?: string;
+  /** r65 (R7): at the limit of the feature it ends, instead of waiting for a person. */
+  atLimit?: "end";
   /** r63 (FR-003): what KILN tells this step, word for word. The record has the list of it, with digests. */
   told?: string;
   /** r45 (FR-010): what a judge may read, as it was when the step was made. */

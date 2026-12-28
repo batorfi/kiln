@@ -8,6 +8,7 @@ feature-researcher: standard # it reads the project and sums up; a person and th
 concept-writer: standard
 ux-designer: standard # its judge has the strongest, and must be of another family
 spec-writer: strongest # every later gate measures against the specification (human@batorfi, 2026-12-26)
+spec-clarifier: standard # it asks about what the spec-writer wrote, and must be another model than that one (human@batorfi, 2026-12-28)
 planner: standard
 plan-writer: standard
 worker: cheap # it works the most, and its code is tested, reviewed and verified by others (human@batorfi, 2026-12-28)

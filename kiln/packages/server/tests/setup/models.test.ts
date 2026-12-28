@@ -15,6 +15,7 @@ import {
   ensureOllamaProvider,
   ModelStepError,
   recommendModels,
+  withRoom,
   registerRemoteProvider,
   requireJudgeOnStrongest,
   writeModelBindings,
@@ -42,6 +43,10 @@ test("recommendModels falls back to a hardware-appropriate default when nothing 
   assert.equal(big.strongest, "llama3.1:70b");
   const small = recommendModels(reportWithBudget(16), []);
   assert.equal(small.strongest, "llama3.1:8b");
+});
+
+test("a model that needs more memory than this machine can give is not offered; one of unknown size is", () => {
+  assert.deepEqual(withRoom([{ id: "small", bytes: 36e9 }, { id: "huge", bytes: 104e9 }, { id: "unknown", bytes: null }, { id: "just-too-large", bytes: 54e9 }], reportWithBudget(64)), ["small", "unknown"]);
 });
 
 test("checkCapabilityForRole refuses a model missing tool calling or streaming, by name (FR-022)", () => {

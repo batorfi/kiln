@@ -1,0 +1,12 @@
+/* r65 design study: the questions of a clarification. Every value is a design-system token. */
+.clarify { border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-4); margin: 0 0 var(--space-3); }
+.clarify > p { max-width: 68ch; margin: 0 0 var(--space-2); }
+.clarify--asks { background: var(--color-status-wait-bg); border-color: transparent; }
+.clarify .q { font-size: 1.05rem; font-weight: 700; }
+.clarify .row { margin-top: var(--space-3); }
+.clarify .field { margin-top: var(--space-3); } .clarify textarea { width: 100%; font: inherit; color: inherit; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-2); }
+.clarify > .clarify__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); align-items: center; margin: var(--space-4) 0 0; font-size: .84rem; color: var(--color-text-secondary); }
+.answered { list-style: none; margin: 0 0 var(--space-3); padding: 0; } .answered > li { border-top: 1px solid var(--color-border-default); padding: var(--space-3) 0; } .answered > li:first-child { border-top: 0; padding-top: 0; }
+.answered p { margin: 0 0 var(--space-1); max-width: 68ch; } .answered .diff { border-left: 3px solid var(--color-border-strong); padding-left: var(--space-3); margin: var(--space-2) 0; line-height: 1.6; } .answered .foot { font-size: .84rem; color: var(--color-text-muted); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; } @media (max-width: 900px) { .halves { grid-template-columns: minmax(0, 1fr); } }
+.halves .clarify { margin: 0; background: var(--color-surface-raised); } .halves .clarify--asks { background: var(--color-status-wait-bg); }

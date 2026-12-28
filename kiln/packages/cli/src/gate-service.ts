@@ -35,6 +35,7 @@ import { inPlain } from "#bench/spike/command.ts";
 import type { DraftKind } from "#durable/gate/answers.ts";
 import { digestOf } from "./bench-views.ts";
 import { Fault, twice } from "./confirm.ts";
+import { clarifyDo, clarifyShown } from "./clarify-view.ts";
 import { ABOUT_DOCUMENT, documentOf } from "./document-view.ts";
 import { sendView, standView, foundView } from "./merge-view.ts";
 import type { MergeAct } from "#durable/walk/merge.ts";
@@ -54,14 +55,14 @@ const ofDocument = (detail: string | undefined): Fault | null => { const m = /^(
 /** A refusal of the factory, as a sentence. Its own words name keys and commands. */
 function refusedAs(r: Refusal): Fault {
   switch (r.reason) {
-    case "stale": return new Fault(409, /outside KILN|beside the document/.test(r.detail ?? "") ? r.detail! : "something about this gate has changed since you read it. Read it again, and then decide", { stale: true });
+    case "stale": return new Fault(409, /outside KILN|beside the document|was clarified/.test(r.detail ?? "") ? r.detail! : "something about this gate has changed since you read it. Read it again, and then decide", { stale: true });
     case "lost-race": case "key-conflict": return new Fault(409, "this gate was decided in the meantime", { stale: true });
     case "unknown-gate": return new Fault(404, NOT_HERE);
     case "not-ready": return new Fault(503, "KILN is still getting ready here. Try again in a moment");
     case "not-authorized": return new Fault(403, "you do not hold the right to decide this. Who holds which right is on the page People");
     case "store-error": return new Fault(500, "KILN could not write it down, so nothing was done");
     default: { const f = ofDocument(r.detail) ?? (/^(main|commands|private|merge): /.test(r.detail ?? "") ? new Fault(422, r.detail!.replace(/^\w+: /, ""), { stale: true }) : null); if (f) return f; } if (r.detail?.startsWith("cannot-begin: ")) return new Fault(422, `this feature cannot begin: ${r.detail.slice(14)}`, { stale: true });
-      return new Fault(422, /ended|over|pending|delegation|running|judge/.test(r.detail ?? "") ? "this cannot be done now: the work has moved on since the page was read" : "this gate does not take that decision", { stale: true });
+      return new Fault(422, r.detail?.startsWith("clarifying: ") ? r.detail.slice(12) : /ended|over|pending|delegation|running|judge/.test(r.detail ?? "") ? "this cannot be done now: the work has moved on since the page was read" : "this gate does not take that decision", { stale: true });
   }
 }
 const did = <T extends { status: string }>(r: T | Refusal): T => { if (r.status === "refused") throw refusedAs(r as Refusal); return r as T; };
@@ -108,6 +109,7 @@ export class GateService {
     if (paper?.files) {
       const at = (n: number): Block[] => parts.find((p) => p.n === n)!.blocks;
       const before = (await documentOf({ f: this.d.f, storeDir: this.d.storeDir, me }, gateId))?.earlier ?? []; if (before.length > 0) parts.find((p) => p.n === 8)!.blocks = [...at(8).filter((b) => !(b.kind === "note" && b.text.startsWith("No note"))), { kind: "items", items: before.map((e): Item => ({ text: `Round ${e.round}: ${e.who} wrote ${[[e.comments, "comment"], [e.words, "changed part"], [e.answers, "answer"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}` })) }];
+      const asked = (await this.d.f.clarify.of(gateId))?.now?.answers.filter((x) => x.state !== "taken-back") ?? []; if (asked.length > 0) at(8).push({ kind: "say", text: `Clarified at this gate: ${asked.length} question${asked.length === 1 ? "" : "s"}, ${asked.filter((x) => x.suggested).length} of the answers as KILN suggested them.` });
       if (about) at(2).push({ kind: "say", text: about.fixes }); at(5).push(...((paper.fine ?? []).length > 0 ? [{ kind: "title", text: "KILN checked it without a model" } as const, { kind: "items", items: (paper.fine ?? []).map((x): Item => ({ text: x, pill: { kind: "ok", word: "Right" } })) } as const] : []), ...((paper.tries ?? 0) > 0 ? [{ kind: "note", text: `The writer had to put faults right ${paper.tries === 1 ? "once" : `${paper.tries} times`} before this version came here.` } as const] : []));
     }
     const code = ABOUT_CODE[def.key] ? await this.built(gateId, feature, k) : null, commands = def.restorePoint ? await this.d.f.commandsOf(feature) : null, ofCode = code || commands ? ABOUT_CODE[def.key] : undefined, ws = code || commands ? await this.workspace(feature) : "";
@@ -187,9 +189,10 @@ export class GateService {
 
   // ── the document at a gate (r63 T020) ──
   async document(gateId: string): Promise<object> {
-    const v = featureIn(gateId) ? await documentOf({ f: this.d.f, storeDir: this.d.storeDir, me: this.d.me() }, gateId) : null; if (!v) throw new Fault(404, "this gate has no document");
-    const p = this.d.places, ws = p ? await this.workspace(v.feature) : ""; if (!p || !existsSync(join(ws, "."))) return v;
-    return { ...v, files: await Promise.all(v.files.map(async (f) => (typeof inside(ws, f.path) === "object" ? { ...f, place: await p.at("work", { file: f.path, from: 0, to: 0 }, ws) } : f))) };
+    const feature = featureIn(gateId), c = feature ? await this.d.f.clarify.of(gateId) : null, clarify = c ? { clarify: clarifyShown(c, await this.d.f.spend(feature!), this.d.me()) } : {}; // read before the document: a change in between makes a decision come too early, and never too late
+    const v = feature ? await documentOf({ f: this.d.f, storeDir: this.d.storeDir, me: this.d.me() }, gateId) : null; if (!v) throw new Fault(404, "this gate has no document");
+    const p = this.d.places, ws = p ? await this.workspace(v.feature) : ""; if (!p || !existsSync(join(ws, "."))) return { ...v, ...clarify };
+    return { ...v, ...clarify, files: await Promise.all(v.files.map(async (f) => (typeof inside(ws, f.path) === "object" ? { ...f, place: await p.at("work", { file: f.path, from: 0, to: 0 }, ws) } : f))) };
   }
   /** Keeps what a person writes. It decides nothing, and it is sent only with their move. */
   async draft(a: Fields): Promise<object> {
@@ -251,12 +254,12 @@ export class GateService {
     }
   }
   private async move(a: Fields): Promise<object> {
-    only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings", "answers", "accepts", "looked"]);
+    only(a, ["gateId", "key", "kind", "briefRef", "stateVersion", "note", "target", "settings", "answers", "accepts", "looked", "clarified"]); if (a.clarified !== undefined && !Number.isSafeInteger(a.clarified)) throw new Fault(400, "read the whole document first, and decide from there");
     const { gateId, g, k, def } = await this.openGate(a), key = keyOf(a), kind = String(a.kind); if (typeof a.briefRef !== "string" || typeof a.stateVersion !== "string") throw new Fault(400, "read the whole brief first, and decide from there");
     if (!def.moves.includes(kind as never)) throw new Fault(422, "this gate does not take that decision");
     if (a.answers !== undefined && typeof a.answers !== "string") throw new Fault(400, "read the whole document first, and decide from there"); const note = this.text(a, "note", 10_000, (g.noteRequired ?? []).includes(kind as never) && !(kind === "revise" && a.answers !== undefined)); if (a.target !== undefined && (kind !== "reject" || !this.targets(def, g, k.flow).some((x) => x.value === a.target))) throw new Fault(422, "this gate cannot send the work there"); if (kind === "reject" && def.key !== "gate0" && a.target === undefined) throw new Fault(400, "choose where the work goes back to");
     const { admit, changes } = a.settings !== undefined || (def.key === "gate0" && kind === "approve") ? this.admission(a.settings, def, kind, k.flow) : { admit: undefined, changes: [] };
-    const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.answers !== undefined ? { answers: a.answers as string } : {}), ...(a.accepts !== undefined ? { accepts: a.accepts as never } : {}), ...(a.looked !== undefined ? { looked: a.looked as never } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
+    const go = async (): Promise<object> => { const r = did(await this.d.f.gates.submit(gateId, key, { kind: kind as never, decidedBy: this.d.me(), briefRef: a.briefRef as never, stateVersion: a.stateVersion as never, ...(note !== undefined ? { note } : {}), ...(a.answers !== undefined ? { answers: a.answers as string } : {}), ...(a.accepts !== undefined ? { accepts: a.accepts as never } : {}), ...(a.looked !== undefined ? { looked: a.looked as never } : {}), ...(a.clarified !== undefined ? { clarified: a.clarified as number } : {}), ...(a.target !== undefined ? { target: a.target as never } : {}), ...(admit !== undefined ? { admit: admit as never } : {}) })); return { done: kind, status: r.status, name: k.name, gate: def.name }; };
     // approving here ships it, or changes what this factory may do from now on: said once more before it is done. Every other decision is bound to the brief that was read, and the work can be sent back
     const sending = kind === "approve" && def.key === "9-pr" ? await this.d.f.mergeOf(featureIn(gateId)!) : null, sends = sending ? sendView(sending, null, undefined, String) : null; if (sends?.stops) throw new Fault(422, sends.stops.replace(/\.$/, ""), { stale: true });
     if (kind === "approve" && (def.key === "9-pr" || changes.length > 0)) return twice(a, { title: def.key === "9-pr" ? (!sends ? `Merge ${k.name}?` : sends.host === null ? `Approve ${k.name} for merging?` : sends.host.github === false ? `Push ${k.name}?` : `Push ${k.name}, and open the pull request?`) : /^roadmap-gate:/.test(g.openKey ?? "") ? `Approve, and change these settings of ${k.name}?` : `Begin ${k.name} with other settings?`, says: def.key === "9-pr" ? [sends?.does ?? "The feature is merged. KILN cannot take that back.", ...(sends?.host ? [`It goes to ${sends.host.name}. Whoever can read that project can read it then.`] : []), ...(sends?.others ? [`${sends.others} of these commits are not of this feature: they stand on your main branch and were never sent.`] : []), ...(note ? [`Your note: ${note}`] : [])] : changes }, [gateId, kind, a.briefRef, a.stateVersion, note ?? null, admit ?? null, changes, ...(sends ? [sends.host?.name ?? null, sends.commit, sends.commits.length] : [])], go);
@@ -304,6 +307,10 @@ export class GateService {
       case "look-again": {
         only(a, ["gateId", "key"]); const { gateId } = await this.openGate(a), r = await this.d.f.lookAgain(gateId, keyOf(a), this.d.me());
         if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : 422, r.detail ?? "the judge cannot be asked", r.reason === "stale" ? { stale: true } : {}); return { done: "look-again", role: roleSaid(r.result.role) };
+      }
+      case "clarify": {
+        const { act: _, gateId: __, key: ___, ...what } = a; only(what, ["do", "model", "n", "text", "suggested", "part", "take"]); const { gateId } = await this.openGate(a), r = await this.d.f.clarify.act(gateId, keyOf(a), this.d.me(), clarifyDo(what));
+        if (r.status === "refused") throw new Fault(r.reason === "stale" ? 409 : r.reason === "not-authorized" ? 403 : r.reason === "store-error" ? 500 : 422, r.detail ?? "this cannot be done now", r.reason === "stale" ? { stale: true } : {}); return { done: "clarify", view: await this.document(gateId) };
       }
       case "allow-commands": {
         only(a, ["feature", "key", "commands", "packages", "local", "variables", "minutes"]); const feature = this.text(a, "feature", 200, true)!, set = { commands: a.commands, packages: a.packages ?? null, ...(a.local !== undefined && a.local !== null ? { local: a.local } : {}), ...(a.variables !== undefined ? { variables: a.variables } : {}), ...(a.minutes !== undefined ? { minutes: a.minutes } : {}) };

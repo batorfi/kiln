@@ -5,6 +5,7 @@ import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
 import type { CommandSet, LinkHow } from "../types.ts";
 import type { Draft, DraftsApi } from "../gate/answers.ts";
+import type { ClarifyApi, ClarifyView } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ModelChecked } from "../record/model-check.ts";
@@ -67,6 +68,7 @@ export interface ChannelClient {
   /** r63 (FR-013). `read` throws where the owner is not there; `save` can be sent again. */
   drafts: DraftsApi;
   lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  clarify: ClarifyApi;
   /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
@@ -254,6 +256,10 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     drafts: {
       read: async (gateId, by) => { const r = await request({ op: "gate.draft", gateId, by }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as Draft | null; },
       save: async (gateId, by, item) => answered(await request({ op: "gate.draft", gateId, by, item }), (why) => refused("store-error", { detail: why })) as { status: "saved"; draft: Draft } | Refusal,
+    },
+    clarify: {
+      of: async (gateId) => { const r = await request({ op: "gate.clarify", gateId }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as ClarifyView | null; },
+      act: async (gateId, key, by, act) => answered(await request({ op: "gate.clarify", gateId, key, by, act }), (why) => refused("store-error", { detail: why })) as Awaited<ReturnType<ClarifyApi["act"]>>,
     },
     goOn: async (feature, key, by, n, way) => answered(await request({ op: "feature.go-on", feature, key, by, n, way }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ kind: string }>,
     stopOf: async (feature) => { const r = await request({ op: "stop.of", feature }); if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`); if (!r.ok) throw new ChannelError("bad-request", r.error); return r.result as StopView | null; },

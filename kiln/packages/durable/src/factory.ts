@@ -38,6 +38,8 @@ import { pullRequestOpenKind } from "./tasks/pull-request-task.ts";
 import { pullRequestReviewKind } from "./tasks/pull-request-review-task.ts";
 import { rebaseKind } from "./tasks/rebase-task.ts";
 import { askAgain, lookAgainKind } from "./walk/look-again.ts";
+import { clarify, clarifyOf, type ClarifyApi } from "./gate/clarify.ts";
+import { clarifyKind } from "./gate/clarify-task.ts";
 import { proofKind } from "./walk/proof.ts";
 import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
 import type { CommandSet, LinkHow } from "./types.ts";
@@ -267,6 +269,8 @@ export interface Factory {
   drafts: DraftsApi;
   /** r63 (FR-024): the judge of an open gate looks again, also at what this person has written there and not sent yet. */
   lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  /** r65: what a person lets KILN clarify at the Specification gate. */
+  clarify: ClarifyApi;
   /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
@@ -425,6 +429,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
     drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
     lookAgain: (g, key, by) => askAgain(services, g, key, by),
+    clarify: { of: (g) => clarifyOf(services, g), act: (g, key, by, act) => clarify(services, g, key, by, act) },
     commandsOf: (feature) => commandsView(services, feature),
     stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
     goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
@@ -521,7 +526,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         handOver: (gateId, key, from, to) => handOver(services, gateId, key, from, to),
         raiseLimit: (key, feature, toUsd, by) => raiseLimit(services, key, feature, toUsd, by),
         drafts: { read: (g, by) => readDraft(services, g, by), save: (g, by, item) => saveDraft(services, g, by, item) },
-        lookAgain: (g, key, by) => askAgain(services, g, key, by),
+        lookAgain: (g, key, by) => askAgain(services, g, key, by), clarify: factory.clarify,
         commandsOf: (feature) => commandsView(services, feature),
         goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
         stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
@@ -581,7 +586,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
 
 /** The task kinds the durable core itself provides (filled in as they are built). */
 function builtinKinds(services: Services, dir: string): TaskKind<any, any, any>[] {
-  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), safePointKind(services), buildKind(services), proofKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
+  return [...gateKinds(services), ...shellKinds(services), archiveKind(services, dir), baselineRefreshKind(services), cleanCloneVerifyKind(services), lookAgainKind(services), clarifyKind(services), safePointKind(services), buildKind(services), proofKind(services), pullRequestOpenKind(services), pullRequestReviewKind(services), rebaseKind(services)];
 }
 
 /**

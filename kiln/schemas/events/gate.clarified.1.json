@@ -1,0 +1,49 @@
+{
+ "$id": "kiln:event:gate.clarified/1",
+ "additionalProperties": false,
+ "properties": {
+  "answered": {
+   "type": "integer"
+  },
+  "asked": {
+   "type": "integer"
+  },
+  "entryOnly": {
+   "type": "integer"
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "how": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "round": {
+   "type": "integer"
+  },
+  "run": {
+   "type": "integer"
+  },
+  "suggested": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "feature",
+  "gate",
+  "round",
+  "run",
+  "asked",
+  "answered",
+  "suggested",
+  "entryOnly",
+  "how"
+ ],
+ "title": "gate.clarified (version 1)",
+ "type": "object"
+}

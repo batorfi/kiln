@@ -1,6 +1,6 @@
 // kiln/tests/runner/live-gate.test.ts — r16 T005: proves the live-model tier's own gating logic, both halves — a reachable
-// Ollama with the named model installed is reported available (and this host really does have one: gemma4:12b, confirmed
-// 2026-11-01), and an unreachable endpoint or a missing model is reported unavailable with a named, printed reason, never a
+// Ollama with the named model installed is reported available (and this host really does have one: qwen4:latest, confirmed
+// 2026-12-28), and an unreachable endpoint or a missing model is reported unavailable with a named, printed reason, never a
 // silent skip and never a silent pass.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,10 +17,10 @@ const withEnv = (vars: Record<string, string | undefined>, fn: () => Promise<voi
   return Promise.resolve(fn()).finally(restore);
 };
 
-test("liveModel() defaults to gemma4:12b (legacy's own convention) and honors KILN_LIVE_MODEL", async () => {
-  await withEnv({ KILN_LIVE_MODEL: undefined }, () => assert.equal(liveModel(), "gemma4:12b"));
+test("liveModel() defaults to qwen4:latest and honors KILN_LIVE_MODEL", async () => {
+  await withEnv({ KILN_LIVE_MODEL: undefined }, () => assert.equal(liveModel(), "qwen4:latest"));
   await withEnv({ KILN_LIVE_MODEL: "other-model:7b" }, () => assert.equal(liveModel(), "other-model:7b"));
-  await withEnv({ KILN_LIVE_MODEL: "  " }, () => assert.equal(liveModel(), "gemma4:12b", "blank is treated as unset"));
+  await withEnv({ KILN_LIVE_MODEL: "  " }, () => assert.equal(liveModel(), "qwen4:latest", "blank is treated as unset"));
 });
 
 test("ollamaBaseUrl() is loopback-only by construction (constitution VIII) regardless of KILN_OLLAMA_PORT", async () => {

@@ -3,8 +3,8 @@
 import type { GateKey } from "../moves.ts";
 import type { FlowDefinition } from "./types.ts";
 
-/** One command of Spec Kit. */
-export type SpecCommand = "specify" | "plan" | "tasks";
+/** One command of Spec Kit. `clarify` (r65) belongs to no step: a person asks for it, and a feature begins without it. */
+export type SpecCommand = "specify" | "plan" | "tasks" | "clarify";
 export interface GateStep {
   /** The place of the step in the gate, as `unitRoles` names it, and what is done before the author. */
   place: "before" | "author" | "judge";
@@ -57,6 +57,8 @@ export function stepsAt(flow: FlowDefinition, gate: GateKey): readonly GateStep[
 /** What the gates after this one write, as files and folders of the feature. After a rejection they still lie there, and belong to none of the gates before. */
 export const laterThan = (flow: FlowDefinition, gate: GateKey): string[] => { const own = new Set((stepsAt(flow, gate) ?? []).flatMap((s) => s.documents)); return [...new Set(flow.gates.slice(flow.gates.findIndex((g) => g.key === gate) + 1).flatMap((g) => (stepsAt(flow, g.key) ?? []).flatMap((s) => [...s.documents, ...(s.drawings ? [s.drawings] : [])])))].filter((d) => !own.has(d)); };
 export const BUILDER = "worker";
+/** r65: looks for what is unclear in a specification, when a person asks for it. No step of the flow has it. */
+export const CLARIFIER = "spec-clarifier";
 /** The name of a role in a sentence: "code reviewer", "UI reviewer". */
 export const roleSaid = (role: string): string => role.replace(/-/g, " ").replace(/^ui\b/, "UI");
 /** Every role that a feature needs, once each, in the order in which it is first needed. */

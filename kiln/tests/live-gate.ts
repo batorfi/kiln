@@ -5,12 +5,12 @@
 // passing by running nothing — when either is absent (the row's own ground rule). Set KILN_LIVE_MODEL to use a model other than
 // the default; this mirrors legacy's own convention (there, an env var selects the model once the live gate is already open).
 const LIVE_MODEL_ENV = "KILN_LIVE_MODEL";
-const DEFAULT_LIVE_MODEL = "gemma4:12b";
+const DEFAULT_LIVE_MODEL = "qwen4:latest"; // the `local` model of kiln.config/models.yaml, as Ollama lists it; before 2026-12-28 legacy's own gemma4:12b (human@batorfi)
 const OLLAMA_PORT_ENV = "KILN_OLLAMA_PORT";
 const DEFAULT_OLLAMA_PORT = 11434;
 const PROBE_TIMEOUT_MS = 2000;
 
-/** The model this run targets: `KILN_LIVE_MODEL`, or the default (legacy's own pinned model, kept for continuity). */
+/** The model this run targets: `KILN_LIVE_MODEL`, or the default. */
 export function liveModel(): string {
   return process.env[LIVE_MODEL_ENV]?.trim() || DEFAULT_LIVE_MODEL;
 }

@@ -150,6 +150,7 @@ Requirements are numbered per area (`GATE-1`, …) for traceability into the roa
 | GATE-5 | Corrective moves carry a note that becomes the next step's instruction. | Must |
 | GATE-6 | **Where moves lead** (`the-flow.md` §7, §11–12, accepted 2026-10-21): reject targets a fresh author at the same gate or an earlier gate named in the note — the roadmap at Concept and Merge — and a person may make a reject to an earlier gate at any time; Code review offers `approve · revise · restart`, `revise` going to the workers; every gate after a reject's target is **re-crossed**, its brief showing what changed, with no lighter confirmation; triage never skips Documentation; fix-round cap a factory setting (0–3, default 2). | Must |
 | GATE-7 | **A feature's journey**: every gate, round, move and decider, machine time versus waiting, and where work went back — rebuilt from the record. | Should |
+| GATE-8 | **Clarify at the Specification gate** (approved 2026-12-28, r65): a person can have the specification questioned. At most five questions, one at a time, each answer written into the document at once. It is optional, and nothing waits for it. | Must |
 
 ### 6.2 Durable core
 

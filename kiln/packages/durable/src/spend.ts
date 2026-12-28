@@ -27,7 +27,10 @@ export async function openSpend(tx: Tx, feature: string, limitUsd: number): Prom
 export async function spendOf(s: Pick<Services, "store">, feature: string): Promise<SpendState | null> { const d = await s.store.snapshot<SpendDocData>("kiln.spend", feature); return d?.limitUsd === undefined ? null : stateOf(d); }
 
 /** What one step pays from. `refusedNow` says after a turn that the turn ended here, and not in a fault. */
-export function purseFor(s: Services, feature: string, unit: TaskId): Purse & { refusedNow(): boolean } {
+/** What a step says that ends at the limit instead of waiting there. */
+export const AT_LIMIT = "the next request could go over what this feature may spend";
+/** `ends`: the step does not wait for a higher limit, so the feature does not stand still because of it. */
+export function purseFor(s: Services, feature: string, unit: TaskId, ends = false): Purse & { refusedNow(): boolean } {
   let refusedAt = false;
   return {
     refusedNow: () => { const was = refusedAt; refusedAt = false; return was; },
@@ -36,11 +39,12 @@ export function purseFor(s: Services, feature: string, unit: TaskId): Purse & { 
       const ok = await s.store.commit(async (tx) => {
         const d = await tx.doc<SpendDocData>("kiln.spend", feature, {}), spent = sumOf(d);
         if (spent + usd <= d.limitUsd!) { d.reserved = { ...d.reserved, [id]: { usd, unit, at } }; d.stopped = null; return true; }
+        if (ends) return false;
         if (!d.stopped) await appendEvent(tx, { type: "spend.stopped", subject: feature, at, actor: "factory", cause: `task:${unit}`, data: { feature, unit: Number(unit), spentUsd: spent, limitUsd: d.limitUsd!, needsUsd: usd } });
         d.stopped = { unit, at: d.stopped?.at ?? at, needsUsd: usd };
         return false;
       });
-      if (!ok) { refusedAt = true; s.watch.notify(feature); return null; }
+      if (!ok) { refusedAt = true; if (!ends) s.watch.notify(feature); return null; }
       await s.hooks.at("feature.spend-reserved");
       return id;
     },

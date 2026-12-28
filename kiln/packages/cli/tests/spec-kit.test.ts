@@ -62,3 +62,12 @@ test("nothing is written or read through a link that leads out of the copy", () 
 test("headings within a fence do not end a part", () => {
   assert.equal(instructionOf("---\na: 1\n---\n\n## One\n\n## Pre-Execution Checks\n\n```\n## Not a heading\n```\nhook\n\n## Two\n```md\n## Pre-Execution Checks\n```\nend\n"), "## One\n\n## Two\n```md\n## Pre-Execution Checks\n```\nend");
 });
+
+test("r65: clarify is prepared with its script run, changes no file, and is never missing", { skip }, async () => {
+  await project(async ({ copy, own }) => {
+    assert.ok((await installedIn(copy)).commands.clarify); await assert.rejects(prepare(copy, "clarify", f, { own }), /no specification/);
+    mkdirSync(join(copy, "specs/008-retry"), { recursive: true }); writeFileSync(join(copy, "specs/008-retry/spec.md"), "# Mine\n"); const p = await prepare(copy, "clarify", f, { own });
+    assert.deepEqual(p.writes, []); assert.ok(p.done.some((d) => d.includes("check-prerequisites.sh was run"))); assert.match(p.text, /You change no file/); assert.match(p.text, /ambiguity/i); assert.equal(readFileSync(join(copy, "specs/008-retry/spec.md"), "utf8"), "# Mine\n");
+    rmSync(join(copy, p.source)); for (const x of [".pi/prompts/speckit.clarify.md", ".claude/skills/speckit-clarify"]) rmSync(join(copy, x), { recursive: true, force: true }); const now = await installedIn(copy); assert.equal(now.commands.clarify, undefined); assert.deepEqual(now.missing, []); await assert.rejects(prepare(copy, "clarify", f, { own }), /"clarify" is not installed/);
+  });
+});

@@ -29,7 +29,7 @@ function scratchConfigDir(): string {
     writeFileSync(join(dest, "agents", `${role}.md`), readFileSync(join(validFixture, "agents", `${role}.md`), "utf8"));
   }
   writeFileSync(join(dest, "tiers.yaml"), readFileSync(join(validFixture, "tiers.yaml"), "utf8"));
-  writeFileSync(join(dest, "models.yaml"), readFileSync(join(validFixture, "models.yaml"), "utf8"));
+  writeFileSync(join(dest, "models.yaml"), readFileSync(join(validFixture, "models.yaml"), "utf8").replace("- id: gemma4:12b\n", `- id: ${liveModel()}\n`)); // its first model is the one that really answers here
   writeFileSync(join(dest, "providers", "ollama-local.yaml"), readFileSync(join(validFixture, "providers", "ollama-local.yaml"), "utf8"));
   return dest;
 }
@@ -46,7 +46,7 @@ test("a real round trip against the installed default model records toolCalling/
 
   await withScratch(async (dir) => {
     const store = mkdtempSync(join(tmpdir(), "k17-model-check-store-"));
-    const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir, "--by", "human@test"], {}, 30_000);
+    const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir, "--by", "human@test"], {}, 90_000);
     assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
     assert.match(result.stdout, /toolCalling: true/, result.stdout);
     assert.match(result.stdout, /streaming: true/, result.stdout);
@@ -82,7 +82,7 @@ test("kiln check model coexists with a live kiln owner process holding the SAME 
       // a ready failure here is still useful context if it ever happens, but should not occur on this host
       assert.fail(`kiln owner never became ready: ${(e as Error).message}`);
     }
-    const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir, "--by", "human@concurrent"], {}, 30_000);
+    const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir, "--by", "human@concurrent"], {}, 90_000);
     assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
     rmSync(store, { recursive: true, force: true });
   });
@@ -141,7 +141,7 @@ test("version-bump invalidation: a fresh probe runs rather than reusing the prio
   await withScratch(async (dir) => {
     const store = mkdtempSync(join(tmpdir(), "k17-model-check-bump-"));
     try {
-      const first = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      const first = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 90_000);
       assert.equal(first.code, 0, `${first.stdout}${first.stderr}`);
 
       const modelsPath = join(dir, "models.yaml");
@@ -150,7 +150,7 @@ test("version-bump invalidation: a fresh probe runs rather than reusing the prio
       assert.notEqual(bumped, before, "the fixture's version field was not found to bump — the test's own regex is stale");
       writeFileSync(modelsPath, bumped);
 
-      const second = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      const second = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 90_000);
       assert.equal(second.code, 0, `${second.stdout}${second.stderr}`);
 
       const shown = await kiln(["record", "show", "--store", store]);
@@ -173,9 +173,9 @@ test("re-running the SAME (modelId, version) a second time is a no-op repeat, no
   await withScratch(async (dir) => {
     const store = mkdtempSync(join(tmpdir(), "k17-model-check-repeat-"));
     try {
-      const first = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      const first = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 90_000);
       assert.equal(first.code, 0, `${first.stdout}${first.stderr}`);
-      const second = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      const second = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 90_000);
       assert.equal(second.code, 0, `${second.stdout}${second.stderr}`);
 
       const shown = await kiln(["record", "show", "--store", store]);
@@ -280,7 +280,7 @@ test("a type: openai-compatible provider's kiln check model records the same too
   try {
     const store = mkdtempSync(join(tmpdir(), "r33-model-check-private-store-"));
     try {
-      const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 30_000);
+      const result = await kiln(["check", "model", liveModel(), "--store", store, "--config-dir", dir], {}, 90_000);
       assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
       assert.match(result.stdout, /toolCalling: true/, result.stdout);
       assert.match(result.stdout, /streaming: true/, result.stdout);
