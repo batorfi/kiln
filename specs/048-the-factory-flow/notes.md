@@ -560,3 +560,10 @@ In the trial of r34 with `gemma4:12b` KILN removed two false references or quota
 - **Gemini (`gemini-4-neon`), which does this work now, was tried on 2026-12-28 on the same two invented knowledge bases, three runs each, through KILN.** Links: all five that were planted in every run, no wrong one, all set correctly; 51 to 60 s and about $0.12 a run for twelve pages. Faults: all six in every run, and in two of three runs one more link that is right; 91 to 121 s and about $0.19 a run. $0.94 together.
 - Not tried: a large knowledge base.
 - Not built: looking for links to and from a new page right after it was added, without a check.
+
+## Which model does what (2026-12-28)
+
+- `wiki-lint`, `notebook-keeper` and `feed-sorter` have the tier `standard`, as the keeper has (human@batorfi). Until then the last two were kept on this machine.
+- KILN still sends no note and no Feed item elsewhere before the person allows it: `kiln note settings --remote-keeper on`, `kiln feed settings --sorting elsewhere`. Until then both stand still.
+- Another project that begins with KILN's settings gets a model of its own machine for these two, as before.
+- The tier `local` names `gemma4:31b-mlx` instead of `gemma4:12b`. No role uses it now.

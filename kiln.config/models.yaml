@@ -6,7 +6,7 @@
   provider: ollama-local
   family: gemma
   version: "sha256:4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c"
-  tier: local
+  tier: local-small
   capabilities:
     toolCalling: true
     streaming: true
@@ -15,14 +15,14 @@
     checkedAt: "2026-12-24T07:35:35Z"
     checkedVersion: "sha256:4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c"
 
-# More models on this machine (2026-12-24), each checked with a real tool call. None is in use: a role gets one when its tier here is the one tiers.yaml names. Not listed, because they need more than this machine's
+# More models on this machine (2026-12-24), each checked with a real tool call. None is in use: a role gets one when its tier here is the one tiers.yaml names. `local` is gemma4:31b-mlx since 2026-12-28: it found far more in a knowledge base than gemma4:12b. Not listed, because they need more than this machine's
 # 96 GB of memory: qwen3.8-flash-next:125b-mlx (105 GB) and laguna-s-2.1:mxfp8 (136 GB).
 # 19 GB
 - id: gemma4:31b-mlx
   provider: ollama-local
   family: gemma
   version: "sha256:a22a363052da770302019d5afab29bd967f9318e4377bddd297421189ea09d7d"
-  tier: local-judge
+  tier: local
   capabilities:
     toolCalling: true
     streaming: true

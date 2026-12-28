@@ -28,10 +28,12 @@ export function roleNews(configDir: string): RoleNews[] {
 }
 export const newsInWords = (n: RoleNews): string => `KILN has a newer ${n.role}.md (${n.kilns}, yours is ${n.yours}). ${n.own ? "You have changed yours, so nothing was replaced." : "Yours stays until you take the newer one."}`;
 
+/** These two read what is private. Whatever KILN's own settings say, another project begins with a model of its machine for them. */
+const STAYS_HERE = new Set(["notebook-keeper", "feed-sorter"]);
 /** Which tier of this project a role gets. A project can have fewer models than KILN itself: then the next stronger one does the work. A role that stays on this machine never gets a model elsewhere by this. */
-function tierHere(want: string, c: ParsedConfig): string {
+function tierHere(role: string, want: string, c: ParsedConfig): string {
   const model = (tier: string) => [...c.models.values()].find((m) => m.tier === tier), here = (tier: string): boolean => { const m = model(tier); return m !== undefined && modelLocalityOf(c, m) === "local"; };
-  if (want === "local") return ["local", "standard", "strongest"].find(here) ?? "local";
+  if (STAYS_HERE.has(role)) return ["local", "standard", "strongest"].find(here) ?? "local";
   return model(want) ? want : "strongest";
 }
 /** Adds what is missing: files, and a tier for each role that has none. What is there stays, the comments in `tiers.yaml` too. */
@@ -40,7 +42,7 @@ export function ensureRoles(configDir: string): { added: string[]; bound: string
   for (const role of shippedRoles()) { const at = join(configDir, "agents", `${role}.md`); if (!existsSync(at)) { writeFileSync(at, shippedRole(role), "utf8"); added.push(role); } }
   if (!existsSync(join(configDir, "models.yaml"))) return { added, bound: [] }; // the models come first
   let c: ParsedConfig; try { c = readConfig(configDir); } catch { return { added, bound: [] }; } // it cannot be read: that is said where it is used
-  const need = Object.entries(readTiers(SHIPPED).tiers).filter(([role]) => c.roles.has(role) && c.tiers[role] === undefined).map(([role, tier]) => [role, tierHere(String(tier), c)] as const); if (need.length === 0) return { added, bound: [] };
+  const need = Object.entries(readTiers(SHIPPED).tiers).filter(([role]) => c.roles.has(role) && c.tiers[role] === undefined).map(([role, tier]) => [role, tierHere(role, String(tier), c)] as const); if (need.length === 0) return { added, bound: [] };
   const was = existsSync(tiersAt) ? readFileSync(tiersAt, "utf8") : null, fine = checkConfig(configDir, v2.roster).ok;
   if (was === null || /^\s*(?:\{\s*\}\s*)?$/.test(was)) writeTiersFile(configDir, Object.fromEntries(need)); else writeFileSync(tiersAt, `${was.replace(/\n*$/, "\n")}${need.map(([role, tier]) => `${role}: ${tier}\n`).join("")}`, "utf8");
   const undo = (): { added: string[]; bound: string[] } => { if (was !== null) writeFileSync(tiersAt, was, "utf8"); else rmSync(tiersAt, { force: true }); return { added, bound: [] }; };

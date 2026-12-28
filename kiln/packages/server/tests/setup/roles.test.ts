@@ -31,7 +31,7 @@ test("with one model it does everything, and that is said", () => at((dir) => {
 test("what reads private notes never gets a model elsewhere for want of one here", () => at((dir) => {
   registerRemoteProvider(dir, { name: "away", type: "openrouter", credentials: "env:OPENROUTER_API_KEY", dataHandling: { training: false, retentionDays: 0, region: "EU" } });
   const far = tried("far", { provider: "away", pinning: { providers: [{ name: "away", modelId: "far" }], allowFallbacks: false, dataCollection: "deny", zdr: true, requireParameters: true } });
-  writeModelBindings(dir, [far], [{ role: "judge", modelId: "far", tier: "strongest" }]); const c = readConfig(dir); assert.deepEqual([c.tiers["notebook-keeper"], c.tiers["feed-sorter"], c.tiers.worker], ["local", "local", "strongest"]);
+  writeModelBindings(dir, [far], [{ role: "judge", modelId: "far", tier: "strongest" }]); const c = readConfig(dir); assert.deepEqual([c.tiers["notebook-keeper"], c.tiers["feed-sorter"], c.tiers.worker, c.tiers["wiki-lint"]], ["local", "local", "strongest", "strongest"], "the check of the knowledge reads nothing private, so it gets the model there is");
 }));
 test("a project's own files stay as they are, and KILN names those that are older than its own", () => at((dir, file) => {
   mkdirSync(join(dir, "agents")); const mine = shippedRole("verifier").replace(/^version: \d+/m, "version: 4").replace("You ask for proof.", "You ask for proof, and for numbers."); writeFileSync(file("verifier"), mine);
