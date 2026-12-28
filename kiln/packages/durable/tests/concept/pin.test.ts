@@ -115,3 +115,14 @@ test("the record keeps what an amendment changed, and whether a page is as it is
   const [a, b] = [await readConcept(reader(f), "as-is-sync"), await readConcept(reader(f), "sync")];
   assert.deepEqual([a!.view, a!.departsFrom, b!.view, b!.departsFrom, b!.experience], ["as-is", undefined, undefined, "as-is-sync", true]);
 }));
+
+test("r67: a version that only leads to a research offers nothing, marks no row, and is taken with the next one that says something", () => {
+  const only = (id: string, at: number[], links: number[]) => { const x = c(id, at); links.forEach((i) => { x.versions![i]!.linkOnly = true; }); return x; };
+  const before = set([c("vision", [1]), c("prd", [1]), c("capture", [1])]), pin = pinOf("f", ["CAP-1"], before, 5)!;
+  const linked = set([only("vision", [1, 9], [1]), only("prd", [1, 9], [1]), only("capture", [1, 9], [1])]);
+  assert.deepEqual(newerThan(pin, linked), []); assert.deepEqual(markedRows(rows, new Set(), linked, 5), []);
+  const later = set([c("vision", [1]), only("prd", [1, 9], [1]), only("capture", [1, 9, 10, 11], [1, 3])]);
+  assert.deepEqual(newerThan(pin, later), [{ id: "capture", from: 1, to: 4, requirements: ["CAP-1"] }]);
+  assert.deepEqual(newerThan({ ...pin, versions: [{ id: "vision", version: 1 }, { id: "prd", version: 1 }, { id: "capture", version: 3 }] }, later), []);
+  assert.ok(markedRows(rows, new Set(), later, 5).some((r) => r.rowId === "r1"));
+});

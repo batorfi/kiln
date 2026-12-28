@@ -2,6 +2,7 @@
 // Headings, tables, code, the scope line, open questions and the page's last sentence are not key ideas and carry no id.
 import { sayPicture } from "./picture/scene.ts";
 import { FENCES, readPicture, type Fence } from "./picture/source.ts";
+import { isRelatedLine } from "../related/section.ts";
 
 export interface Block {
   id: string | null;
@@ -31,6 +32,8 @@ const isPicture = (info: string): info is Fence => (FENCES as readonly string[])
 /** A picture as it stands in a page. A mock-up says that it is only an illustration, in every editor (FR-043). */
 export const pictureText = (fence: Fence, source: string, sentence: string): string => `\`\`\`${fence}\n${source.replace(/\s+$/, "")}\n\`\`\`\n**Picture${fence === "kiln-mockup" ? " (illustrative mock-up)" : ""}:** ${sentence.replace(/\s+/g, " ").trim()}`;
 const PICTURE_TEXT = new RegExp(`^\\s*\`\`\`(?:${FENCES.join("|")})\\s`);
+/** r67 (R9): a line that KILN wrote under "Related" leads to another page, and is no idea of the concept. One that has a number is a person's own, from before. */
+const leads = (section: string, line: string, id: string | null): boolean => id === null && section.toLowerCase() === "related" && isRelatedLine(line);
 const NOT_IDEAS = new Set([OPEN_QUESTIONS, SOURCES].map((s) => s.toLowerCase()));
 const FRONT = /^---\n[\s\S]*?\n---(?:\n|$)/;
 
@@ -72,7 +75,7 @@ export const parseBlocks = (markdown: string): Parsed => {
     const body = lines.slice(from, i).join("\n").replace(ID, "").replace(item ? ITEM : /^\s+/, "").trim();
     if (ONE.test(body)) { out.oneSentence = body.replace(ONE, "").replace(/\s+/g, " "); continue; }
     if (body === "") continue;
-    out.blocks.push({ id, text: body, kind: item ? "item" : "paragraph", section, idea: !NOT_IDEAS.has(section.toLowerCase()) && !/^\*Scope:[\s\S]*\*$/.test(body), from, to });
+    out.blocks.push({ id, text: body, kind: item ? "item" : "paragraph", section, idea: !NOT_IDEAS.has(section.toLowerCase()) && !/^\*Scope:[\s\S]*\*$/.test(body) && !leads(section, line, id), from, to });
   }
   return out;
 };

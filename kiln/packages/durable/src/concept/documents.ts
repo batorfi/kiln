@@ -3,7 +3,7 @@
 import { Refuse } from "../commands.ts";
 import type { DocName, Tx } from "../store.ts";
 import { AS_IS } from "#record/config/concept-paths.ts";
-import { refused, type ProductBriefDocData } from "../types.ts";
+import { refused, type ProductBriefDocData, type RelationPhrase } from "../types.ts";
 
 export const PARTS = ["vision", "brief", "prd", "doc", "map", "vocabulary", "decisions"] as const;
 export type Part = (typeof PARTS)[number];
@@ -15,7 +15,7 @@ export const partOf = (conceptId: string): Part => (conceptId === "as-is-map" ? 
 export const viewOf = (conceptId: string, record?: Pick<ConceptDocData, "view" | "version">): "as-is" | undefined => (record?.version ? record.view : conceptId.startsWith(AS_IS) ? "as-is" : undefined);
 export const CONCEPT_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
 
-export interface ConceptVersion { /** The concept on whose page this one stands: a brief may share the vision's. */ page?: string; version: number; digest: string; commit: string; approvedBy: string; approvedAt: number; /** r60 stage 3, the team's set: when the team agreed. `approvedAt` is then when this factory took it in, which is when it began to count here. */ agreedAt?: number; /** r60, a PRD: what this version made of the one before. */ requirements?: { added: string[]; changed: string[]; retired: string[] } }
+export interface ConceptVersion { /** The concept on whose page this one stands: a brief may share the vision's. */ page?: string; version: number; digest: string; commit: string; approvedBy: string; approvedAt: number; /** r67: it has one line more under "Related" than the version before, and says nothing else. No row, feature or requirement is marked for it. */ linkOnly?: true; /** r60 stage 3, the team's set: when the team agreed. `approvedAt` is then when this factory took it in, which is when it began to count here. */ agreedAt?: number; /** r60, a PRD: what this version made of the one before. */ requirements?: { added: string[]; changed: string[]; retired: string[] } }
 export interface ConceptDocData {
   conceptId?: string;
   part?: Part;
@@ -96,7 +96,7 @@ async function open(tx: Tx, conceptId: string, owner: string, source: SetSource 
   return doc as ConceptRecord;
 }
 
-export type Approval = { conceptId: string; digest: string; commit: string; by: string; at: number; openQuestions: number; /** The version the text was made from. */ baseVersion: number; owner?: string; page?: string; source?: SetSource; agreedAt?: number } & Pick<ConceptDocData, "view" | "experience" | "departsFrom">
+export type Approval = { conceptId: string; digest: string; commit: string; by: string; at: number; openQuestions: number; /** The version the text was made from. */ baseVersion: number; owner?: string; page?: string; source?: SetSource; agreedAt?: number; linkOnly?: true } & Pick<ConceptDocData, "view" | "experience" | "departsFrom">
 /** One approval is one version: the same text approved again is the version it already is, and text made from another version is refused. */
 export async function recordApproval(tx: Tx, a: Approval): Promise<{ version: number; repeated: boolean }> {
   const doc = await open(tx, a.conceptId, a.owner ?? a.by, a.source);
@@ -104,7 +104,7 @@ export async function recordApproval(tx: Tx, a: Approval): Promise<{ version: nu
   if (last?.digest === a.digest) return { version: last.version, repeated: true };
   if (doc.version !== a.baseVersion) throw new Refuse(refused("stale", { detail: `"${a.conceptId}" is at version ${doc.version} now, and this text was made from version ${a.baseVersion}` }));
   const version = doc.version + 1;
-  doc.versions = [...doc.versions, { version, digest: a.digest, commit: a.commit, approvedBy: a.by, approvedAt: a.at, ...(a.page ? { page: a.page } : {}), ...(a.agreedAt !== undefined ? { agreedAt: a.agreedAt } : {}) }];
+  doc.versions = [...doc.versions, { version, digest: a.digest, commit: a.commit, approvedBy: a.by, approvedAt: a.at, ...(a.page ? { page: a.page } : {}), ...(a.agreedAt !== undefined ? { agreedAt: a.agreedAt } : {}), ...(a.linkOnly ? { linkOnly: a.linkOnly } : {}) }];
   doc.version = version;
   for (const k of ["view", "experience", "departsFrom"] as const) { if (a[k] === undefined) delete doc[k]; else Object.assign(doc, { [k]: a[k] }); }
   doc.openQuestions = a.openQuestions;
@@ -172,3 +172,7 @@ export async function recordProductBrief(tx: Tx, source: SetSource, d: ProductBr
 export async function setPolicy(tx: Tx, change: ConceptPolicyDocData): Promise<void> {
   Object.assign(await tx.doc<ConceptPolicyDocData>("kiln.concept-policy", "policy", {}), change);
 }
+
+/** r67 (FR-025, FR-028), `kiln.concept-link`, by concept and page: a line that would lead from an approved concept to a research. `phrase` is read from the concept to the page. */
+export interface ConceptLinkDocData { n?: number; conceptId?: string; /** Of the workshop, for example `research/how-apps-work-offline`. */ page?: string; link?: string; phrase?: RelationPhrase; reason?: string; quotes?: { concept: string; page: string }; state?: "open" | "approved" | "turned-down"; /** The version that has the line. */ version?: number; by?: string; at?: number }
+export const linkKey = (conceptId: string, page: string): string => `${conceptId}:${page}`;

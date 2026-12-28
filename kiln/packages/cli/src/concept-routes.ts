@@ -19,6 +19,7 @@ import { dataOf, digestOf, pictureView, seeCheck, seeDraft, seePage, seePrd, see
 import { confirm } from "./research-commands.ts";
 import type { FactoryPlaces } from "./place-service.ts";
 import { seeOpinion } from "./concept-opinion.ts";
+import { seeLinks } from "./concept-links.ts";
 import { seeProposal, seeShareable } from "./concept-team-view.ts";
 
 type Options = Record<string, string | true>;
@@ -29,6 +30,7 @@ const ALLOWED: Record<string, { options?: string[]; /** It changes a draft the p
   accept: { draft: true }, drop: { options: ["draft"], draft: true }, correct: { options: ["with"], draft: true }, text: { options: ["text"], draft: true }, picture: { options: ["idea", "suggestion", "source", "sentence"], draft: true },
   research: { options: ["web"] }, "research-start": { options: ["digest"] }, take: { options: ["section"], draft: true }, opinion: { options: ["model"], slow: true }, "opinion-take": { draft: true }, team: { options: ["yes", "digest", "to"] }, check: { options: ["interface"] }, diff: { options: ["confirm"], draft: true }, share: { draft: true }, approve: { options: ["digest", "interface"], draft: true },
   owner: { options: ["to"] }, defer: { options: ["reason", "undo"] }, pinned: {}, adopt: { options: ["reason"] }, resolve: { options: ["reason", "concept"] }, compare: { slow: true }, differences: { options: ["all"] }, decline: {}, forget: { options: ["yes"] }, "as-is": { options: ["area", "measured-only", "yes"], slow: true },
+  "approve-link": { options: ["digest"] }, "turn-down-link": {}, "bring-back-link": {}, // r67
 };
 const SWITCH = new Set(["with-brief", "experience", "draft", "confirm", "undo", "all", "yes", "measured-only", "opinion"]);
 
@@ -109,6 +111,11 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
       return { stopped: true };
     }
     if (act.command === "team" && words[0] === "share" && (o.yes !== true || typeof o.digest !== "string")) throw new Usage("only what was shown goes to the team"); // it cannot be taken back
+    if (act.command.endsWith("-link")) {
+      const what = act.command.slice(0, -"-link".length), n = words[0] ?? "";
+      if (words.length !== 1 || (what === "approve" && typeof o.digest !== "string")) throw new Usage("only what was shown can be approved");
+      return dataOf(c, "links", name, [], { [what]: n, ...(what === "approve" ? { digest: o.digest as string } : {}) });
+    }
     if (act.command === "opinion") return dataOf(c, "opinion", name, [], { ...o, yes: true }); // the page showed which model and what it reads, and the person chose it there
     if (act.command === "opinion-take") return dataOf(c, "opinion", name, [], { take: words.join(",") });
     if (act.command === "research-start") { let data: unknown; await confirm(c.desk, c.a, name, (_t, x) => { data = x; }); return data; }
@@ -126,6 +133,7 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
     look("/concepts/session", async (c, q) => { const s = await seeSession(c, nameIn(q)), key = nameIn(q); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.get(key) ?? null }; }),
     look("/concepts/opinion", async (c, q) => { const key = `${nameIn(q)} opinion`, s = await seeOpinion(c, nameIn(q), q.get("model") ?? undefined); return s && { ...s, trouble: troubles.get(key) ?? null, running: running.has(key) }; }),
     look("/concepts/proposal", async (c, q) => seeProposal(c, q.get("id") ?? "")),
+    look("/concepts/links", (c, q) => seeLinks(c, q.has("name") ? nameIn(q) : "", q.has("all"))),
     look("/concepts/shareable", (c) => seeShareable(c)),
     look("/concepts/check", (c, q) => seeCheck(c, nameIn(q), q.has("interface") ? { interface: q.get("interface")! } : {})),
     { path: "/concepts/picture", method: "POST", handle: async (req, res) => { // drawn while it is typed: it is read, and nothing is kept
@@ -143,7 +151,7 @@ export function conceptRoutes(d: ConceptRoutesDeps): Route[] {
         const words = act.words ?? [], options = act.options ?? {}, name = act.name ?? "";
         if (!Array.isArray(words) || !words.every((w) => typeof w === "string" && w.length <= 20_000) || typeof name !== "string" || typeof options !== "object" || options === null || Array.isArray(options)) throw new Usage("not a request this page makes");
         for (const [k, v] of Object.entries(options)) if (!allowed.options?.includes(k) || (SWITCH.has(k) ? v !== true : typeof v !== "string")) throw new Usage(`"${act.command}" does not take "${k}"`);
-        const own = ["text", "picture", "import", "stop", "research-start", "opinion-take"].includes(act.command);
+        const own = ["text", "picture", "import", "stop", "research-start", "opinion-take", "approve-link", "turn-down-link", "bring-back-link"].includes(act.command);
         if (own ? !(act.command === "research-start" ? /^[A-Za-z0-9_-]{1,80}$/ : CONCEPT_ID).test(name) || name === "doc" : false) throw new Usage(`"${name}" is not a concept's name`);
         // checked as in the terminal: a name where the command has one, and what it is about where it has none
         const aim = own ? { name, words } : aimOf(act.command, name === "" ? words : [name, ...words], args(options));

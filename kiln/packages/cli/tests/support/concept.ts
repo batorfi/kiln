@@ -15,6 +15,7 @@ import { approveConcept, reviewDraft, type Draft } from "#knowledge/concepts/app
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
 import { readConfig } from "#record/config/read.ts";
+import { makeConceptLinkConsumer } from "#knowledge/concepts/suggest.ts";
 import { makeRelatedConsumer } from "#knowledge/related/after-adding.ts";
 import type { WebOptions } from "#bench/web.ts";
 import type { makeWikiPort } from "../../src/wiki-port.ts";
@@ -38,7 +39,7 @@ export async function openLive(w: World, turn: (i: TurnInput) => Promise<TurnRes
   const f = await openFactory({ ...(more.wiki ? { wiki: more.wiki, vaultPath: join(w.root, "wiki"), workshopVaultPath: join(w.root, "shop") } : {}), hooks, store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], concepts: makeConceptsPort(join(w.root, "wiki")), bench: bench.port, factoryId: "alpha", workers: { runTurn: turn } as never, rebase: { rebase: async () => ({ status: "clean" }), head } as never });
   await f.serve(); await f.ready;
   f.backbone.register(bench.merged);
-  if (more.wiki) f.backbone.register(makeRelatedConsumer({ f, vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, storeDir: w.storeDir, model: () => MODEL }));
+  if (more.wiki) { const d = { f, vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, storeDir: w.storeDir, model: () => MODEL }; f.backbone.register(makeRelatedConsumer(d)); f.backbone.register(makeConceptLinkConsumer(d)); }
   const store = new BenchStore(w.host);
   return { f, lane, bench, store, close: async () => { await f.close(); bench.close(); store.close(); } };
 }

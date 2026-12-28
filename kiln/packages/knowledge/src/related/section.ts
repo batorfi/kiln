@@ -31,6 +31,7 @@ function lineOf(raw: string): RelatedLine | null {
   const m = LINE.exec(raw.trimEnd()), phrase = m?.[1].toLowerCase();
   return m && isPhrase(phrase) ? { phrase, link: m[2].trim(), reason: (m[3] ?? "").trim() } : null;
 }
+export const isRelatedLine = (raw: string): boolean => lineOf(raw) !== null;
 export function readRelated(text: string): Related {
   const at = placeOf(text), out: Related = { lines: [], other: [] };
   for (const raw of at ? text.slice(at.body, at.to).split(/\r?\n/) : []) { if (raw.trim() === "") continue; const l = lineOf(raw); if (l) out.lines.push(l); else out.other.push(raw.trimEnd()); }

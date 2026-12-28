@@ -67,10 +67,10 @@ description: "Task list for Deep research (r67)"
 
 **Goal**: a concept leads to the research after a yes. **Independent test**: `cli/tests/deep-concepts.test.ts`.
 
-- [ ] T027 [US5] Tests in `knowledge/tests/concepts/link-version.test.ts`, then `knowledge/src/concepts/{link-version,blocks,set}.ts`: one line more, the same ideas, a second line, a draft that keeps the section, a kill (R9, FR-026).
-- [ ] T028 [US5] Tests in `durable/tests/concept-pin.test.ts`, then `linkOnly` in `durable/src/concept/{commands,documents,pin}.ts`: no row, feature or requirement is marked, nothing newer is offered (FR-026).
-- [ ] T029 [US5] Tests in `knowledge/tests/concepts/suggest.test.ts`, then `knowledge/src/concepts/suggest.ts`: which concepts belong, none of a team's set, restricted ones, turned down for good, brought back, a draft that is open (FR-025, FR-028, SC-007).
-- [ ] T030 [US5] Both sides: the research shows the concepts that lead to it, to people of the factory only (FR-027): `cli/src/knowledge-routes.ts`, test in `cli/tests/deep-concepts.test.ts`.
+- [x] T027 [US5] Tests in `knowledge/tests/concept-link-version.test.ts`, then `knowledge/src/concepts/{link-version,blocks,set}.ts`: one line more, the same ideas, a second line, a draft that keeps the section, a kill (R9, FR-026).
+- [x] T028 [US5] Tests in `durable/tests/concept/pin.test.ts`, then `linkOnly` in `durable/src/concept/{commands,documents,pin}.ts`: no row, feature or requirement is marked, nothing newer is offered (FR-026).
+- [x] T029 [US5] Tests in `cli/tests/deep-concepts.test.ts`, then `knowledge/src/concepts/suggest.ts`: which concepts belong, none of a team's set, restricted ones, turned down for good, brought back, a draft that is open (FR-025, FR-028, SC-007).
+- [x] T030 [US5] Both sides: the research shows the concepts that lead to it, to people of the factory only (FR-027): `cli/src/knowledge-service.ts`, test in `cli/tests/deep-concepts.test.ts`.
 
 ## Phase 8: Browser and terminal (part G, all stories)
 

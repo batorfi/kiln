@@ -20,6 +20,8 @@ export interface View {
   docs: Map<string, RelationDocData>; read: Map<string, RelatedReadDocData>;
   /** Pairs that a file says are related, whoever wrote it. */
   inFiles: Set<string>;
+  /** r67: which pages may get a line, where this is not about a page that KILN writes into by itself. */
+  takes?: (name: string) => boolean;
 }
 export const nameFor = (scope: Own, e: Pick<Entry, "scope" | "name">): string => (e.scope === scope ? e.name : `workshop/${e.name}`);
 export const pairOf = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
@@ -56,7 +58,8 @@ export function linkTo(v: Pick<View, "scope" | "pages">, name: string): string |
   return same.length === 0 ? lastName(e.name) : same.some(([, x]) => x.scope !== e.scope) || !e.name.includes("/") ? null : e.name;
 }
 /** Whether KILN may write a line into this page. Not into one of the other base, an approved concept, or a page that KILN makes anew from the code. */
-export function takesLines(v: Pick<View, "scope" | "pages">, name: string): boolean {
+export function takesLines(v: Pick<View, "scope" | "pages" | "takes">, name: string): boolean {
+  if (v.takes) return v.takes(name);
   const e = v.pages.get(name);
   return e !== undefined && e.scope === v.scope && e.kind !== "reference" && e.kind !== "codebase" && changedElsewhere(e.scope, e.path) === null;
 }

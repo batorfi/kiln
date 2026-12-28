@@ -6,8 +6,8 @@ import { acquireLock, type OwnerLock } from "../owner-lock.ts";
 import { appendEvent } from "../record/append.ts";
 import { withReader } from "../record/tools.ts";
 import { Refuse } from "../commands.ts";
-import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData } from "../types.ts";
-import { partOf, recordApproval, recordDeferral, readConcept, recordOwner, recordProductBrief, recordRequirements, recordShared, setPolicy, setSource, sourceIn, type ConceptDocData, type SetSource, type Snapshot } from "./documents.ts";
+import { refused, StoreOwned, type CommandApi, type CommandOutcome, type JSON as Json, type Key, type ProductBriefDocData, type RelationPhrase } from "../types.ts";
+import { inForce, linkKey, partOf, recordApproval, recordDeferral, readConcept, recordOwner, recordProductBrief, recordRequirements, recordShared, setPolicy, setSource, sourceIn, type ConceptDocData, type ConceptLinkDocData, type SetSource, type Snapshot } from "./documents.ts";
 import { recordResolution, type How } from "./differences.ts";
 import { recordAdoption } from "./pin.ts";
 
@@ -22,6 +22,8 @@ export type ConceptCommand =
       ideas: { you: number; research: number; suggested: number; imported: number; /** r60, an as-is page: read from the code. */ readFromCode?: number };
       /** r60 (FR-080): the kinds of the pictures this version adds. */
       pictures?: ("system" | "flow" | "mockup" | "infographic")[];
+      /** r67: this version has only one more line, which leads to `linkOnly.page`. */
+      linkOnly?: { page: string };
       /** A brief: what r29's own record of it needs. */
       brief?: { /** It stands on the vision's page: it is approved as a part of its own, from this version. */ sharedFrom?: number; pagePath: string; origin: "drafted" | "written"; hasInterface: boolean };
       /** A PRD: its requirements, and which of them say something else than before. */
@@ -41,6 +43,9 @@ export type ConceptCommand =
       brief?: { hasInterface: boolean; pagePath: string; onPage: boolean };
     }
   | { kind: "team-owner"; conceptId: string; to: string }
+  /** r67: KILN found that a concept and a research belong together; and what a person says to it when it is not a yes. */
+  | { kind: "link-suggested"; conceptId: string; page: string; link: string; phrase: RelationPhrase; reason: string; quotes: { concept: string; page: string } }
+  | { kind: "link-decided"; conceptId: string; page: string; what: "turned-down" | "brought-back" }
   /** `reason` null: it is no longer deferred. */
   /** r60 (FR-003): a feature in progress takes newer versions; `ids` empty: every newer one. */
   | { kind: "adopt"; conceptId: ""; feature: string; ids: string[]; reason: string }
@@ -54,14 +59,14 @@ export interface ConceptWriter {
   record(key: Key, command: ConceptCommand, by: string): Promise<CommandOutcome<ConceptResult>>;
 }
 
-const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt", "resolve", "source", "team-version", "team-owner"];
+const KINDS = ["opened", "accepted", "share", "approve", "owner", "decline", "defer", "adopt", "resolve", "source", "team-version", "team-owner", "link-suggested", "link-decided"];
 export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: Key, c: ConceptCommand, by: string, now: () => number = Date.now): Promise<CommandOutcome<ConceptResult>> {
   if (!KINDS.includes(c?.kind) || typeof c.conceptId !== "string" || typeof by !== "string") return refused("invalid-move", { detail: "not a concept command" });
   const at = now();
   const event = { subject: "factory", at, actor: by, cause: key };
   const { conceptId } = c;
   return commands.run(key, `concept.${c.kind}`, c as unknown as Json, async (tx): Promise<ConceptResult> => {
-    if (["share", "approve", "owner"].includes(c.kind) && (await sourceIn(tx)) === "team") throw new Refuse(refused("invalid-move", { detail: "this factory reads the team's set: what changes there is agreed in the team" }));
+    if (["share", "approve", "owner", "link-suggested", "link-decided"].includes(c.kind) && (await sourceIn(tx)) === "team") throw new Refuse(refused("invalid-move", { detail: "this factory reads the team's set: what changes there is agreed in the team" }));
     switch (c.kind) {
       case "opened":
         await appendEvent(tx, { ...event, type: "concept.session-opened", data: { conceptId, part: partOf(conceptId) } });
@@ -118,11 +123,45 @@ export async function runConceptCommand(commands: Pick<CommandApi, "run">, key: 
         }
         return { version };
       }
+      case "link-suggested": {
+        const doc = await tx.doc<ConceptLinkDocData>("kiln.concept-link", linkKey(conceptId, c.page), {});
+        if (doc.state) return {}; // it waits, or a person has decided
+        const last = await tx.doc<{ n?: number }>("kiln.concept-link", "last", {}); last.n = (last.n ?? 0) + 1;
+        Object.assign(doc, { n: last.n, conceptId, page: c.page, link: c.link, phrase: c.phrase, reason: c.reason, quotes: c.quotes, state: "open", by, at });
+        await appendEvent(tx, { ...event, type: "concept.link-suggested", data: { conceptId, page: c.page } });
+        return {};
+      }
+      case "link-decided": {
+        const doc = await tx.doc<ConceptLinkDocData>("kiln.concept-link", linkKey(conceptId, c.page), {}), to = c.what === "turned-down" ? "turned-down" : "open";
+        if (!doc.state || doc.state === "approved") throw new Refuse(refused("invalid-move", { detail: doc.state ? "this line is approved: a new version of the concept can leave it out" : "there is no such suggestion" }));
+        if (doc.state === to) return {};
+        Object.assign(doc, { state: to, by, at });
+        await appendEvent(tx, { ...event, type: "concept.link-decided", data: { conceptId, page: c.page, what: c.what, by } });
+        return {};
+      }
       case "decline":
         if ((await tx.doc<{ required?: boolean }>("kiln.concept-policy", "policy", {})).required) throw new Refuse(refused("invalid-move", { detail: "a new product needs its vision, brief and PRD before its first feature: this cannot be declined" }));
         await setPolicy(tx, { offerDeclinedBy: by });
         return {};
       case "approve": {
+        if (c.linkOnly) {
+          const read: Snapshot = (name, key) => tx.doc(name, key, {} as never), doc = await readConcept(read, conceptId), line = await tx.doc<ConceptLinkDocData>("kiln.concept-link", linkKey(conceptId, c.linkOnly.page), {}), approval = { digest: c.digest, commit: c.commit, by, at, linkOnly: true as const };
+          if (!doc || doc.version === 0) throw new Refuse(refused("invalid-move", { detail: `there is no approved concept "${conceptId}"` }));
+          if (doc.sharedDraft) throw new Refuse(refused("invalid-move", { detail: `a draft of "${conceptId}" is shared: approve it first, or give it up` }));
+          const { version, repeated } = await recordApproval(tx, { ...approval, conceptId, openQuestions: doc.openQuestions, baseVersion: c.baseVersion, owner: doc.owner, ...(doc.view ? { view: doc.view } : {}), ...(doc.experience ? { experience: doc.experience } : {}), ...(doc.departsFrom ? { departsFrom: doc.departsFrom } : {}) });
+          if (line.state) Object.assign(line, { state: "approved", version, by, at });
+          if (repeated) return { version };
+          const approved = async (id: string, v: number): Promise<void> => {
+            await appendEvent(tx, { ...event, type: "concept.approved", data: { conceptId: id, part: partOf(id), version: v, digest: c.digest, commit: c.commit, by, ideas: c.ideas, linkOnly: true } });
+            await appendEvent(tx, { ...event, type: "concept.superseded", data: { conceptId: id, version: v - 1, supersededBy: v } });
+          };
+          await approved(conceptId, version);
+          // a brief that stands on this page is this page
+          const brief = conceptId === "brief" ? undefined : await readConcept(read, "brief");
+          if (brief && inForce(brief)?.page === conceptId) await approved("brief", (await recordApproval(tx, { ...approval, conceptId: "brief", openQuestions: 0, baseVersion: brief.version, owner: brief.owner, page: conceptId })).version);
+          const kept = conceptId === "brief" || inForce(brief)?.page === conceptId ? await tx.doc<ProductBriefDocData>("kiln.product-brief", "brief", {}) : undefined; if (kept?.digest) kept.digest = c.digest;
+          return { version };
+        }
         const { version, repeated } = await recordApproval(tx, { conceptId, digest: c.digest, commit: c.commit, by, at, openQuestions: c.openQuestions, baseVersion: c.baseVersion, owner: c.owner, ...(c.view ? { view: c.view } : {}), ...(c.experience ? { experience: c.experience } : {}), ...(c.departsFrom ? { departsFrom: c.departsFrom } : {}) });
         if (repeated) return { version };
         await appendEvent(tx, { ...event, type: "concept.approved", data: { conceptId, part: partOf(conceptId), version, digest: c.digest, commit: c.commit, by, ideas: c.ideas } });
