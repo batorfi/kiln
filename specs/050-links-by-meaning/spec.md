@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: for review by human@batorfi, with the designs in [`design/`](./design/README.md)
+**Status**: approved on 2026-12-28 by human@batorfi, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r64, "Knowledge that links itself by meaning", asked for by human@batorfi on 2026-12-28: knowledge that is added is linked by its meaning to what is there, and an engineer can have a whole knowledge base read for new links whenever they want. It depends on r24, r56 and r63, which are done. The release r32 waits for it.
 
@@ -144,4 +144,4 @@ The base has grown to 214 pages in half a year. Ben opens Upkeep. KILN says how 
 - **The check for missing links stays.** It works on words in a sentence, and this on whole pages. If a sentence already links the two pages, "see also" is not suggested for them.
 - **The team's folder and the private notebook stay out.** In the team's folder KILN writes nothing by itself. The notebook belongs to one person.
 - Pages that exist already are linked by a look, and never by the update of KILN.
-- **For the product requirements** this is new, and is proposed with the approval of this specification: "KNOW-7 (Must): what is added to a knowledge base is linked by meaning to what is there, with the kind of relation and its reason. Older pages change only after a person's yes. A person can have a whole base looked through for new links at any time, and knows the cost before."
+- **For the product requirements** this is new, and was approved with this specification: "KNOW-7 (Must): what is added to a knowledge base is linked by meaning to what is there, with the kind of relation and its reason. Older pages change only after a person's yes. A person can have a whole base looked through for new links at any time, and knows the cost before."

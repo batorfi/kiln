@@ -1,6 +1,6 @@
 # r64 designs: knowledge that links itself by meaning
 
-**Status**: for review by human@batorfi. `./render.sh` draws the pictures again. The screens are those of r56 and r63, with `links.css` for what is new. All names and numbers are invented.
+**Status**: approved on 2026-12-28 by human@batorfi. `./render.sh` draws the pictures again. The screens are those of r56 and r63, with `links.css` for what is new. All names and numbers are invented.
 
 | File | Shows | Story |
 |---|---|---|
