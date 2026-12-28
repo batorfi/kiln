@@ -1,0 +1,9 @@
+c1-ask 1080
+c2-gate 860
+c3-prepared 960
+c4-confirm 1250
+c5-costs 1130
+c6-restricted 900
+c7-install 930
+c8-agents 1050
+c9-narrow 1250 500

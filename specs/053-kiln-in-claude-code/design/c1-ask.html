@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: I ask in my own words</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="claude.css"></head>
+<body><div class="app"><main class="content" data-nav="" data-factory="" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">Claude Code</p><h1>I ask in my own words</h1><p class="page-header__subtext">Drawn for the reader. Claude Code shows it in its own look.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">A question that names no command</p><pre class="talk"><b>&gt; What does KILN need from me?</b>
+
+<u>⏺ Skill</u>(kiln:now)
+<u>⏺ Bash</u>(kiln now)
+<i>  ⎿ 2 gates wait for you …</i>
+
+⏺ Two gates wait for you:
+
+  1. Refund in parts, in billing: the specification, since 10:20.
+     It has two open questions, and the judge has one objection.
+  2. Vouchers, in shop-web: the work plan, since 13:05. Nothing is open.
+
+  I would read the first one: it waits longest, and there is more to answer.
+  <i>From kiln now. On the page: Needs you.</i></pre></div><div><p class="state-name">A skill by its name</p><pre class="talk"><b>&gt; /kiln:health why does billing stand still?</b>
+
+<u>⏺ Bash</u>(kiln health --factory billing)
+<u>⏺ Bash</u>(kiln record why --in billing)
+
+⏺ billing waits for you and nothing is broken. Its feature "Refund in parts" is at
+  the Specification gate since 10:20. No worker runs until you decide.</pre></div><div><p class="state-name">KILN does not run</p><pre class="talk"><b>&gt; How far is the voucher feature?</b>
+
+<u>⏺ Bash</u>(kiln now --in shop-web)
+<i>  ⎿ shop-web does not run. kiln workshop start starts it</i>
+
+⏺ I cannot say: the factory shop-web is not running, so KILN gives no current state.
+  Type this in a terminal of your own, since it keeps running there:
+
+      kiln workshop start</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

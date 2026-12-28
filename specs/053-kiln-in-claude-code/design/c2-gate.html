@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Reading a gate with Claude</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="claude.css"></head>
+<body><div class="app"><main class="content" data-nav="" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">Claude Code</p><h1>Reading a gate with Claude</h1><p class="page-header__subtext">Claude writes at the gate what the person says. Nothing is sent.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Read it with me</p><pre class="talk"><b>&gt; Read the specification of the refunds with me</b>
+
+<u>⏺ Skill</u>(kiln:gate)
+<u>⏺ Bash</u>(kiln gate read --in billing)
+
+⏺ "Refund in parts": 9 requirements, 4 success criteria. Three things need you:
+
+  Q1  May a refund be larger than what is left? The writer suggests no.
+  Q2  Who hears of it: the buyer, or the shop too? The writer suggests both.
+  O1  The judge: FR-006 does not say what happens when the bank is not reached.
+
+  The rest repeats what you approved at Architecture.</pre></div><div><p class="state-name">The person says what they think</p><pre class="talk"><b>&gt; Q1 no. Q2 only the buyer. And for O1 it should try again for a day</b>
+
+<u>⏺ Bash</u>(kiln gate answer Q1 a)
+<u>⏺ Bash</u>(kiln gate answer Q2 "Only the buyer")
+<u>⏺ Bash</u>(kiln gate comment s6 "When the bank is not reached, try again for one day.")
+
+⏺ Written at the gate, as your draft: two answers and one comment on FR-006.
+  Nothing is sent yet. Because of the comment I would send it back to the writer
+  and not approve it. Which one do you want?</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>
