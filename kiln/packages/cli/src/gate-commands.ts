@@ -56,7 +56,8 @@ import { readTeamConfig } from "#record/config/read.ts";
 import { makeDigestConsumer, makeLearningConsumer } from "#knowledge/digest-consumer.ts";
 import { DEFAULT_FACTORY_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#knowledge/paths.ts";
 import { makeReferenceConsumer } from "#knowledge/reference.ts";
-import { makeRelatedConsumer } from "#knowledge/related/after-adding.ts";
+import { resumeLooks } from "#knowledge/related/look.ts";
+import { makeRelatedConsumer, type Linking } from "#knowledge/related/after-adding.ts";
 import { makeStoryConsumer, nextEvent } from "#knowledge/story.ts";
 import { makeTeamPinConsumer } from "#knowledge/team-pin.ts";
 import { ensureVault } from "#knowledge/vault.ts";
@@ -247,6 +248,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
   let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
+  let linking: Linking | undefined;
   const stops: Stops = { now: false }; // r61 T061
   let secret = "", knowledge = "", front: Awaited<ReturnType<typeof doorForOwner>> | undefined;
   try {
@@ -311,7 +313,8 @@ export async function ownerCommand(args: string[]): Promise<number> {
     owner.factory.backbone.register(makeStoryConsumer(owner.factory, f.store, vault, await nextEvent(f.store)));
     owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo, leftOutIn(repo)));
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
-    owner.factory.backbone.register(makeRelatedConsumer({ f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker") }, await nextEvent(f.store))); // r64: what belongs with a page that was just added
+    linking = { f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker") };
+    owner.factory.backbone.register(makeRelatedConsumer(linking, await nextEvent(f.store))); // r64: what belongs with a page that was just added
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension
     // point, no new walk-engine hook.
@@ -369,6 +372,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   }
   void ensureRoadmapGate(owner.factory, owner.factory.factoryId).then((opened) => { if (opened) console.log("the Roadmap gate waits: choose the next feature"); }).catch((e: Error) => console.error(`note: the Roadmap gate could not be opened: ${e.message}`)); // r63
   void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
+  if (linking) void resumeLooks(linking).catch((e: Error) => console.error(`note: a look for new links could not go on: ${e.message}`)); // r64
   bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
   await stopped;

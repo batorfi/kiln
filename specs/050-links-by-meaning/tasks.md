@@ -47,11 +47,11 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 **Independent test**: `knowledge/tests/related/look.test.ts`.
 
-- [ ] T015 [US3] Tests, then the offer in `knowledge/src/related/look.ts`: size, left out, model, likely and most, without asking a model (R9, FR-013).
-- [ ] T016 [US3] A unit that pays from a look's limit and ends there: `durable/src/{spend,tasks/unit}.ts` (R9, SC-007).
-- [ ] T017 [US3] Tests, then running: two units for each page, how far it is, stop, go on, leave, the limit, the model fails, another model in the settings, a feature that gets its turn in between: `knowledge/src/related/look.ts` (R8, FR-012, FR-014, FR-015).
-- [ ] T018 [US3] Tests, then a later look: only new and changed pages, nothing to read, a full one, ten that were turned down (R8, FR-017, FR-018, SC-005).
-- [ ] T019 [US3] A kill at each point of a look, in `knowledge/tests/related/related-kill.proof.test.ts`; going on after a start in `cli/src/gate-commands.ts` (SC-004).
+- [x] T015 [US3] Tests, then the offer in `knowledge/src/related/look.ts`: size, left out, model, likely and most, without asking a model (R9, FR-013).
+- [x] T016 [US3] A unit that pays from a look's limit and ends there: `durable/src/{spend,tasks/unit}.ts` (R9, SC-007).
+- [x] T017 [US3] Tests, then running: two units for each page, how far it is, stop, go on, leave, the limit, the model fails, another model in the settings, a feature that gets its turn in between: `knowledge/src/related/look.ts` (R8, FR-012, FR-014, FR-015).
+- [x] T018 [US3] Tests, then a later look: only new and changed pages, nothing to read, a full one, ten that were turned down (R8, FR-017, FR-018, SC-005).
+- [x] T019 [US3] A kill at each point of a look, in `knowledge/tests/related/related-kill.proof.test.ts`; going on after a start in `cli/src/gate-commands.ts` (SC-004).
 
 ## Phase 6: Browser and terminal (part E)
 

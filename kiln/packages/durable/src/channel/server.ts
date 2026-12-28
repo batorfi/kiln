@@ -42,7 +42,7 @@ export function isRelatedCommand(v: unknown): v is RelatedCommand {
     case "undo": return only("decision") && text(c.decision);
     case "look": return only("model", "mostUsd", "all") && text(c.model) && amount(c.mostUsd) && (c.all === undefined || typeof c.all === "boolean");
     case "stop": case "leave": return only("look") && text(c.look);
-    case "go-on": return only("look", "mostUsd") && text(c.look) && (c.mostUsd === undefined || amount(c.mostUsd));
+    case "go-on": return only("look", "mostUsd", "model") && text(c.look) && (c.mostUsd === undefined || amount(c.mostUsd)) && (c.model === undefined || text(c.model));
     case "again": return only("unit") && text(c.unit);
     default: return false;
   }

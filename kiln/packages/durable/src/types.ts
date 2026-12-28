@@ -786,14 +786,19 @@ export interface RelationWriting extends RelationStand { decision: string; what:
 /** What a person does with relations, one or several that they saw together, or with a look through a whole base. `digest`: of the relation as it was shown. */
 export type RelatedCommand =
   | { do: "accept" | "turn-down" | "bring-back" | "remove"; relations: { key: string; digest?: string }[] } | { do: "undo"; decision: string }
-  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number } | { do: "again"; unit: string };
+  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number; /** As it was shown, when the settings name another one than before. */ model?: string } | { do: "again"; unit: string };
 /** `kiln.related-read`, keyed by base and page. `digest`: of the page without its section, as a look read it last. `ended`: the line ends that the file had before KILN wrote the heading. */
-export interface RelatedReadDocData { digest?: string; at?: number; ended?: string }
+export interface RelatedReadDocData {
+  digest?: string; at?: number; ended?: string;
+  /** The look that read it last, what it was judged beside, and what came of it. */
+  look?: string; asked?: string[]; found?: number; dropped?: Record<string, number>;
+}
 /** `kiln.related-look`, keyed by base and number. */
 export interface RelatedLookDocData {
-  id?: string; scope?: "factory" | "workshop"; pages?: { path: string; digest: string; done?: boolean }[]; all?: boolean;
+  id?: string; scope?: "factory" | "workshop"; /** Names, as they were at the start. Which of them are read is in `kiln.related-read`. */ pages?: string[]; all?: boolean;
   model?: string; where?: "local" | "private" | "remote"; mostUsd?: number; by?: string; at?: number;
-  state?: "running" | "stopped" | "limit" | "failed" | "done"; found?: number; dropped?: Record<string, number>; leftOut?: { restricted: number };
+  state?: "running" | "stopped" | "limit" | "failed" | "done"; found?: number; read?: number; dropped?: Record<string, number>; leftOut?: { restricted: number };
+  /** Why it does not run, in words, and since when it is so. */ why?: string; endedAt?: number;
 }
 /** `kiln.wiki-learning`, keyed by learning id (r24 data-model.md §4) — a learning's own proposal lifecycle:
  * recorded the moment the revealing event is ingested, later proposed to the workshop wiki, then either

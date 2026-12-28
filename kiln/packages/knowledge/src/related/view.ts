@@ -26,6 +26,8 @@ export const pairOf = (x: string, y: string): [string, string] => (x < y ? [x, y
 export const relationKey = (scope: Own, x: string, y: string): string => createHash("sha256").update([scope, ...pairOf(x, y)].join("\n")).digest("hex");
 export const pageKey = (scope: Own, name: string): string => `${scope}:${name}`;
 export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+/** What tells whether a page has changed since it was read: its words, without the section, and whatever blank lines stand around it. */
+export const wordsDigest = (text: string): string => digestOf(withoutRelated(text).trimEnd());
 const leaf = (link: string): string => lastName(link).replace(/\.md$/i, "").toLowerCase();
 
 export async function viewOf(vaults: Vaults, scope: Own, storeDir: string): Promise<View> {

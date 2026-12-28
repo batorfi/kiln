@@ -22,11 +22,11 @@ function partsOf(text: string, most: number): string[] {
 }
 export interface Shown { name: string; text: string; linked: boolean }
 export interface Candidates { near: string[]; list: { name: string; says: string }[]; /** Pages for which the list had no room. */ unseen: number }
-/** `elsewhere`: the model does not run on this machine, so nothing restricted may be in what it gets, not even a title. `done`: pairs that were judged already. */
-export function candidates(v: View, words: Words, me: string, elsewhere: boolean, done: (key: string) => boolean = () => false): Candidates | null {
+/** `elsewhere`: the model does not run on this machine, so nothing restricted may be in what it gets, not even a title. `not`: pages that need no asking. */
+export function candidates(v: View, words: Words, me: string, elsewhere: boolean, not: (other: string) => boolean = () => false): Candidates | null {
   const page = v.pages.get(me);
   if (!page || (elsewhere && v.closed.has(me)) || bodyOf(page) === "") return null;
-  const order = byLikeness(words, page, (o) => { const n = nameFor(v.scope, o); return (elsewhere && v.closed.has(n)) || whyNotAsked(v, me, n) !== null || done(relationKey(v.scope, me, n)); });
+  const order = byLikeness(words, page, (o) => { const n = nameFor(v.scope, o); return (elsewhere && v.closed.has(n)) || whyNotAsked(v, me, n) !== null || not(n); });
   const near = order.filter((x) => x.score > 0).slice(0, MOST_LIKELY).map((x) => nameFor(v.scope, x.entry)), taken = new Set(near), list: Candidates["list"] = [];
   let room = LIST, unseen = 0;
   for (const { entry } of order) {

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { showRecord } from "#durable/record/tools.ts";
 import { asChange, change, decideRelated, follow, RELATED_KILL_POINTS, standOf, type Doing } from "#knowledge/related/decide.ts";
+import { lookNow, LOOK_KILL_POINTS } from "#knowledge/related/look.ts";
 import { placesFor, relationKey } from "#knowledge/related/view.ts";
 import { relatedBase } from "../support/related-base.ts";
 import { room, type Room } from "../support/related-room.ts";
@@ -35,4 +36,16 @@ test("killed with the files written; then somebody else writes on one of them: n
   const mine = `${r.page("bank-rules")}\nMine.\n`; writeFileSync(join(r.vaults.factory, "pages/bank-rules.md"), mine); assert.equal(await run(r, "-", "k1", "follow"), 0);
   assert.equal(r.page("bank-rules"), mine); assert.equal(r.page("payment-retries"), FILES["pages/payment-retries.md"]); // what only KILN had written is as before
   assert.deepEqual(standOf((await r.view()).docs.get(key)!), { state: "open", lines: [], wants: ["payment-retries"], down: [] }); // the other page has the line already, in what they are writing assert.deepEqual(await decided(r), []);
+}));
+
+// T019 (SC-004): a look, killed at each of its points and at each point of keeping what it found. It goes on by itself, asks nothing twice, and decides nothing.
+const LOOKS = fileURLToPath(new URL("../support/look-child.ts", import.meta.url)), SIX = Object.fromEntries(["payment-retries", "bank-rules", "card-rules-2024", "refunds", "returns", "canteen"].map((n) => [`pages/${n}.md`, FILES[`pages/${n}.md`]]));
+const look = (r: Room, point: string, nth: number): Promise<string | number | null> => new Promise((done) => spawn(process.execPath, [LOOKS, r.store, r.vaults.factory, r.vaults.workshop, point, String(nth)], { env: { ...process.env, NODE_TEST_CONTEXT: undefined }, stdio: ["ignore", "ignore", "inherit"] }).on("exit", (code, signal) => done(signal ?? code)));
+const CASES: [string, number][] = [...LOOK_KILL_POINTS.map((p): [string, number] => [p, p === "look.started" || p === "look.ended" ? 1 : 2]), ...RELATED_KILL_POINTS.filter((p) => p !== "related.written") /* a look writes no file */.map((p): [string, number] => [p, 1])];
+for (const [point, nth] of CASES) test(`a look, killed at ${point}`, { concurrency: true, timeout: 90_000 }, () => room({ factory: SIX }, async (r) => {
+  const commits = r.log().length; await r.f.close(); assert.equal(await look(r, point, nth), "SIGKILL", "it really was killed there"); assert.equal(await look(r, "-", 1), 0);
+  const l = (await lookNow(r.store, "factory"))!; assert.deepEqual([l.state, l.pages, l.read, l.found], ["done", 6, 6, 3]);
+  const asked = readFileSync(`${r.store}.asked`, "utf8").trim().split("\n"); assert.equal(new Set(asked).size, asked.length, "nothing was asked twice");
+  const docs = [...(await r.view()).docs.values()]; assert.equal(docs.length, 3); assert.ok(docs.every((x) => standOf(x).state === "open" && standOf(x).lines.length === 0 && !x.writing)); assert.equal(r.log().length, commits); clean(r);
+  const all = await showRecord(r.store), of = (type: string): number => all.filter((e) => e.type === type).length; assert.deepEqual([of("wiki.related-look-started"), of("wiki.related-look-completed"), of("wiki.related-decided")], [1, 1, 0]);
 }));

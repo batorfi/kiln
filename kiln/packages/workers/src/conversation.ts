@@ -276,6 +276,12 @@ export class SpendStoppedError extends Error { override name = "SpendStoppedErro
 export class PriceUnknownError extends Error { override name = "PriceUnknownError"; }
 /** A price of 0 is a price when somebody wrote it down. */
 export const priceKnown = (id: string, model: Pick<Model<Api>, "provider" | "cost">): boolean => (model.provider === "openrouter" ? typeof currentConfig().models.get(id)?.cost === "object" && currentConfig().models.get(id)?.cost !== null : model.cost.input > 0 && model.cost.output > 0);
+/** r64: dollars for one token, as the settings have it now. Null: nobody wrote it down, so no limit can be kept. A model on this machine, or on one of your own, costs nothing here. */
+export function pricesOf(id: string): { input: number; output: number } | null {
+  if (whereRuns(id) !== "remote") return { input: 0, output: 0 };
+  const c = currentConfig().models.get(id)?.cost as { input?: unknown; output?: unknown } | null | undefined;
+  return typeof c === "object" && c !== null && typeof c.input === "number" && typeof c.output === "number" ? { input: c.input, output: c.output } : null;
+}
 /** Two bytes for a token: real text has three to four, so this is more than it will be. What is sent includes the tools. Prices are for a million tokens. */
 export const mostUsd = (model: Pick<Model<Api>, "cost">, context: Context, longest: number): number => (Math.ceil(Buffer.byteLength(JSON.stringify(context)) / 2) * Math.max(model.cost.input, model.cost.cacheWrite) + longest * model.cost.output) / 1_000_000;
 

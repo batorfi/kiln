@@ -10,6 +10,7 @@ import { routeLabels } from "#knowledge/labels.ts";
 import { setLink, takeLinkBack } from "#knowledge/link-fix.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
 import { lookAgain } from "#knowledge/related/after-adding.ts";
+import { decideLook } from "#knowledge/related/look.ts";
 import { decideRelated } from "#knowledge/related/decide.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
@@ -56,10 +57,10 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `link-${r.commit.slice(0, 12)}`, [r.page], r.commit, actorFor(by));
     return r as unknown as import("#durable/types.ts").JSON;
   },
-  related: async (f, vaults, storeDir, model, key, command, by, vault) => {
+  related: async (f, vaults, storeDir, resolve, key, command, by, vault) => {
     const actor = actorFor(by), place = { f, vaults, scope: vault, storeDir };
-    if (command.do === "again") return (await lookAgain({ f, vaults, storeDir, model: () => model }, vault, command.unit)) as unknown as import("#durable/types.ts").JSON;
-    if (command.do !== "accept" && command.do !== "turn-down" && command.do !== "bring-back" && command.do !== "remove" && command.do !== "undo") return { refused: "invalid-move", detail: "this is not there yet" };
+    if (command.do === "again") return (await lookAgain({ f, vaults, storeDir, model: resolve }, vault, command.unit)) as unknown as import("#durable/types.ts").JSON;
+    if (command.do === "look" || command.do === "stop" || command.do === "go-on" || command.do === "leave") return (await decideLook({ f, vaults, storeDir, model: resolve }, vault, key, actor, command)) as unknown as import("#durable/types.ts").JSON;
     const r = await decideRelated(place, key, actor, command);
     if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `related-${r.decision}`, [], r.commit, actor);
     return r as unknown as import("#durable/types.ts").JSON;

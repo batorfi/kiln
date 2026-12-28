@@ -123,7 +123,7 @@ export interface WikiApi {
   /** Sets the link of a finding right, or takes that back. Optional, as `maturity` is. */
   link?(f: Factory, vaultPath: string, storeDir: string, findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r64: relations between pages, and a look through a whole base for new ones. Both bases are given: a page of the factory may belong with one of the workshop. */
-  related?(f: Factory, vaults: { factory: string; workshop: string }, storeDir: string, model: string | null, key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  related?(f: Factory, vaults: { factory: string; workshop: string }, storeDir: string, /** As the settings have it at the moment it is asked: a look runs for long. */ model: () => string | null, key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** `links`: where the relations of these pages are kept, which go with them. */
   revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string, links?: { vaults: { factory: string; workshop: string }; storeDir: string }): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
@@ -484,7 +484,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiRelated: (key, command, by, vault) => {
       const refusal = wikiEditRefusal(by, vault);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort?.related ? wikiPort.related(factory, { factory: vaultPath, workshop: workshopVaultPath }, opts.store, services.policy?.resolveModelFor("page-linker") ?? null, key, command, by, vault) : Promise.resolve(noWikiPort);
+      return wikiPort?.related ? wikiPort.related(factory, { factory: vaultPath, workshop: workshopVaultPath }, opts.store, () => services.policy?.resolveModelFor("page-linker") ?? null, key, command, by, vault) : Promise.resolve(noWikiPort);
     },
     wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
