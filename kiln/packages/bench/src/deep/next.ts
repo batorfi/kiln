@@ -3,7 +3,7 @@ import type { Deep, Question, Step } from "./records.ts";
 
 export interface Known {
   research: Pick<Deep, "state">; /** Of the brief: a step made for an earlier one does not count. */ brief: number; /** Plans that a person asked for with their words. */ plans: number;
-  questions: readonly Pick<Question, "decided">[]; sections: number; steps: readonly Pick<Step, "name" | "state">[]; meaning: boolean; /** The revision that was asked for. */ revision: number;
+  questions: readonly Pick<Question, "decided">[]; sections: number; steps: readonly Pick<Step, "name" | "state">[]; meaning: boolean; /** The revision that was asked for. */ revision: number; /** The share for finding out is used up: no other section is begun. */ limited?: boolean;
 }
 /** `do`: a step that needs the model. `move`: nothing is left to do in this state. `wait`: a person is next. */
 export type Next = { do: string } | { move: "planning" | "writing" | "review" } | { wait: "person" | "nothing" };
@@ -13,7 +13,7 @@ export function nextOf(k: Known): Next {
   switch (k.research.state) {
     case "asking": return !ended(`ask/${k.brief}`) ? { do: `ask/${k.brief}` } : k.questions.some((q) => q.decided === null) ? { wait: "person" } : { move: "planning" };
     case "planning": return { do: `plan/${k.plans + 1}` };
-    case "researching": { const name = each("section", sections); return name ? { do: name } : { move: "writing" }; }
+    case "researching": { const name = k.limited ? undefined : each("section", sections); return name ? { do: name } : { move: "writing" }; }
     case "writing": {
       const name = each("write", sections.filter((n) => done(`section/${n}`))) ?? ["read-again", "around", ...(k.meaning ? ["meaning"] : [])].find((s) => !ended(s));
       return name ? { do: name } : { move: "review" };

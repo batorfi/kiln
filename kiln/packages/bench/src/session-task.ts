@@ -45,9 +45,10 @@ export interface SessionRun {
 export interface SessionHandler {
   /** r35: whether the next round may begin. "wait": it needs a person first. Asked again and again, without the lane. "ended": there is nothing left to work on. */
   ready?(session: Session, round: number, checkpoint: UnitCheckpoint): Promise<"go" | "wait" | "ended">;
-  prepare(session: Session, progress: Progress, round?: number): SessionRun | Promise<SessionRun>;
+  /** Null: nothing is left to ask, and the session is complete. `signal`: it was cancelled, or the factory closes. */
+  prepare(session: Session, progress: Progress, round?: number, signal?: AbortSignal): SessionRun | null | Promise<SessionRun | null>;
   /** `"again"` asks for one more answer: the session goes on with what it has read, and `progress.answers` is one higher. */
-  finish(session: Session, answer: string, progress: Progress): void | "again" | Promise<void | "again">;
+  finish(session: Session, answer: string, progress: Progress, signal?: AbortSignal): void | "again" | Promise<void | "again">;
   /** The session ended without an answer: keep what was found so far, if anything. */
   stopped?(session: Session, code: StopCode | "cancelled"): void | Promise<void>;
 }
@@ -63,6 +64,8 @@ export interface BenchDeps {
   events?(session: Session, what: SessionEvent): Pick<EventDraft, "type" | "data">[];
   /** Answers `bench.about`. */
   about?: Omit<BenchAbout, "factoryId">;
+  /** r67: told once a session has ended and the factory knows it. */
+  ended?(session: Session): void;
   /** Told about every model reply, for the workshop's own record of spending. */
   onUsage?(session: Session, usage: TurnUsage): void;
 }
@@ -160,45 +163,50 @@ export function createBench(deps: BenchDeps): BenchModule {
               if (before.awaitingDecision) await release();
               const cap = noReply ? null : deps.capReached?.(session);
               if (cap) throw new Stop(cap);
-              const use = await handler.prepare(session, progressAt(sessionId, n), n);
-              if (!holds() && !noReply) {
+              const use = await handler.prepare(session, progressAt(sessionId, n), n, signal);
+              if (use && !holds() && !noReply) {
                 store.setState(sessionId, "waiting");
                 await sv.lane!.acquire(task.id, { model: use.model, ...(use.waitedFor ? {} : { background: true }), signal, cause: `task:${task.id}` });
               }
               session = store.setState(sessionId, "running");
-              const usage: TurnUsage[] = [];
-              const looking = handler.ready && setInterval(() => { if (store.session(sessionId)?.state === "cancelled") cancel.abort(); }, LOOK_MS); // it can be stopped from the terminal too
-              try {
-                // a command is decided before its round begins, so `decisionFor` only says that the round may go on: `sources` runs it, or says what the person answered
-                let turn = await sv.workers!.runTurn({
-                  unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
-                  workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                  sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, ...(use.purse ? { purse: use.purse } : {}), factoryId: sv.factoryId,
-                  onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
-                });
-                if (signal.aborted) throw new Error("aborted");
-                await sv.hooks.at("bench.reply-received");
+              if (!use) {
+                store.setState(sessionId, "complete");
+                end = { sessionId, status: "complete" };
+              } else {
+                const usage: TurnUsage[] = [];
+                const looking = handler.ready && setInterval(() => { if (store.session(sessionId)?.state === "cancelled") cancel.abort(); }, LOOK_MS); // it can be stopped from the terminal too
+                try {
+                  // a command is decided before its round begins, so `decisionFor` only says that the round may go on: `sources` runs it, or says what the person answered
+                  let turn = await sv.workers!.runTurn({
+                    unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
+                    workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
+                    sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, ...(use.purse ? { purse: use.purse } : {}), factoryId: sv.factoryId,
+                    onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
+                  });
+                  if (signal.aborted) throw new Error("aborted");
+                  await sv.hooks.at("bench.reply-received");
+                  if (run.signal.aborted) return;
+                  if (turn.kind === "awaiting-approval") {
+                    if (!use.acts) throw new Error("a private session asked for a tool that needs approval");
+                    turn = { kind: "continue", checkpoint: { ...turn.checkpoint, awaitingDecision: turn.call } }; // the reply is saved and paid for; the next round begins with a person's answer
+                  }
+                  if (turn.kind === "continue") turn.checkpoint = { ...turn.checkpoint, toolCalls: [...(before.toolCalls ?? []), ...(turn.checkpoint.toolCalls ?? []).slice(before.toolCalls?.length ?? 0)] }; // the full results, not the shortened ones
+                  store.answeredBy(sessionId, use.model);
+                  store.saveRound(sessionId, n, turn, usage);
+                  saved = { turn, usage };
+                } catch (e) {
+                  if (!store.round(sessionId, n)) store.addUsage(sessionId, usage); // a reply that failed was still paid for
+                  throw e;
+                } finally { clearInterval(looking); }
+                await sv.hooks.at("bench.round-saved");
                 if (run.signal.aborted) return;
-                if (turn.kind === "awaiting-approval") {
-                  if (!use.acts) throw new Error("a private session asked for a tool that needs approval");
-                  turn = { kind: "continue", checkpoint: { ...turn.checkpoint, awaitingDecision: turn.call } }; // the reply is saved and paid for; the next round begins with a person's answer
-                }
-                if (turn.kind === "continue") turn.checkpoint = { ...turn.checkpoint, toolCalls: [...(before.toolCalls ?? []), ...(turn.checkpoint.toolCalls ?? []).slice(before.toolCalls?.length ?? 0)] }; // the full results, not the shortened ones
-                store.answeredBy(sessionId, use.model);
-                store.saveRound(sessionId, n, turn, usage);
-                saved = { turn, usage };
-              } catch (e) {
-                if (!store.round(sessionId, n)) store.addUsage(sessionId, usage); // a reply that failed was still paid for
-                throw e;
-              } finally { clearInterval(looking); }
-              await sv.hooks.at("bench.round-saved");
-              if (run.signal.aborted) return;
+              }
             }
-            if (saved.turn.kind === "done") {
+            if (saved?.turn.kind === "done") {
               const answer = saved.turn.result.results.at(-1) ?? "";
               if (answer === ROUND_LIMIT_RESULT) throw new Stop("round-limit");
               if (store.session(sessionId)!.state === "waiting") store.setState(sessionId, "running"); // resumed after a kill: the answer is already here, no lane needed
-              if ((await handler.finish(store.session(sessionId)!, answer, progressAt(sessionId, n))) !== "again") {
+              if ((await handler.finish(store.session(sessionId)!, answer, progressAt(sessionId, n), signal)) !== "again") {
                 store.setState(sessionId, "complete");
                 end = { sessionId, status: "complete" };
                 await sv.hooks.at("bench.finished-privately");
@@ -238,6 +246,7 @@ export function createBench(deps: BenchDeps): BenchModule {
         });
         running.delete(sessionId);
         await release();
+        if (session) deps.ended?.(session);
       },
     },
     abort: async (task, run) => {

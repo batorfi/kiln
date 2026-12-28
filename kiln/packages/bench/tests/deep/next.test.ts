@@ -18,6 +18,7 @@ test("section after section; one that runs is gone on with, and one that the lim
   assert.deepEqual(nextOf(at("researching", ["section/1 running"])), { do: "section/1" });
   assert.deepEqual(nextOf(at("researching", ["section/1"])), { do: "section/2" });
   assert.deepEqual(nextOf(at("researching", ["section/1", "section/2 closed"])), { move: "writing" });
+  assert.deepEqual(nextOf(at("researching", ["section/1"], { limited: true })), { move: "writing" }, "at the limit no other section is begun");
 });
 test("only what was researched gets a chapter; then the rest of the page, and what it means for the factory if there is one", () => {
   const found = ["section/1", "section/2 closed"];

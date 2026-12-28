@@ -154,6 +154,7 @@ export class BenchStore {
   #run(sql: string, ...v: Value[]): number { return Number(this.#db.prepare(sql).run(...v).changes); }
   /** All or nothing, and serialised against another process using the same bench. */
   #tx<T>(change: () => T): T {
+    if (this.#db.isTransaction) return change(); // part of a larger change
     this.#db.exec("BEGIN IMMEDIATE");
     try {
       const out = change();

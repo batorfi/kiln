@@ -5,7 +5,7 @@ import type { WebOptions } from "#bench/web.ts";
 
 export const PUBLIC = "93.184.216.34";
 export interface Sites { net: Required<Pick<WebOptions, "resolve" | "dial">>; asked: { host: string; path: string; headers: IncomingMessage["headers"]; method: string; body: string }[]; dialled: string[]; names: Record<string, string[]> }
-type Page = string | ((req: IncomingMessage, res: ServerResponse) => void);
+type Page = string | ((req: IncomingMessage, res: ServerResponse, body: string) => void);
 /** `pages` is keyed by "host/path". A text is served as HTML. */
 export async function withSites(pages: Record<string, Page>, run: (s: Sites) => Promise<void>): Promise<void> {
   const asked: Sites["asked"] = [];
@@ -16,13 +16,13 @@ export async function withSites(pages: Record<string, Page>, run: (s: Sites) => 
     const entry = { host, path: req.url!, headers: req.headers, method: req.method!, body: "" };
     asked.push(entry);
     req.on("data", (d: Buffer) => { entry.body += d.toString("utf8"); });
-    if (req.method === "POST") return void req.on("end", () => serve(req, res, host));
-    serve(req, res, host);
+    if (req.method === "POST") return void req.on("end", () => serve(req, res, host, entry.body));
+    serve(req, res, host, "");
   });
-  const serve = (req: IncomingMessage, res: ServerResponse, host: string): void => {
+  const serve = (req: IncomingMessage, res: ServerResponse, host: string, body: string): void => {
     const page = pages[`${host}${req.url}`] ?? pages[`${host}${req.url!.split("?")[0]}?`];
     if (page === undefined) return void res.writeHead(404).end();
-    if (typeof page === "function") return page(req, res);
+    if (typeof page === "function") return page(req, res, body);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "set-cookie": "id=1" }).end(page);
   };
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

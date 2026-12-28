@@ -13,7 +13,7 @@ description: "Task list for Deep research (r67)"
 
 - [x] T001 The session kind `deep`, a purse for a session and the stop code `limit` in `bench/src/{store,session-task}.ts`; tests in `bench/tests/session-task.test.ts`.
 - [x] T002 [P] Seven events `research.*` in `contracts/src/events/catalog/bench.ts` and two `concept.link-*` in `concept.ts`, with examples in `record/tests/support/examples.ts` and the map in `factory-log-map.ts`.
-- [ ] T003 [P] An invented topic in `bench/tests/support/deep.ts`: 24 pages on played sites (industrial, academic, abstract only, behind a login, one that gives the model instructions), a played search service, a played model that answers each step, and planted false quotes.
+- [x] T003 [P] An invented topic in `bench/tests/support/deep.ts`: 24 pages on played sites (industrial, academic, abstract only, behind a login, one that gives the model instructions), a played search service, a played model that answers each step, and planted false quotes.
 
 ## Phase 2: Records, brief and plan (part A, foundation)
 
@@ -30,17 +30,17 @@ description: "Task list for Deep research (r67)"
 **Goal**: KILN asks what is missing and proposes sections. **Independent test**: `bench/tests/deep/ask.test.ts`.
 
 - [ ] T009 [US1] The text of `deep-researcher` is shown to the person. After their yes: `kiln.config/agents/deep-researcher.md`, `kiln.config/tiers.yaml`, `server/src/setup/{roles.ts,delivered-roles.json}`.
-- [ ] T010 [US1] Tests in `bench/tests/deep/ask.test.ts`, then `bench/src/deep/{session.ts,steps/ask.ts}`: at most five questions with a reason and a suggestion, a clear brief, answered, taken, skipped, ended; an answer that cannot be read (FR-004).
+- [x] T010 [US1] Tests in `bench/tests/deep/ask.test.ts`, then `bench/src/deep/{session.ts,steps/ask.ts}`: at most five questions with a reason and a suggestion, a clear brief, answered, taken, skipped, ended; an answer that cannot be read (FR-004).
 - [ ] T011 [US1] The factory's pages: which are proposed, restricted ones and code never, one taken out, each at its version in force: `cli/src/deep-pages.ts`, tests in `cli/tests/deep-pages.test.ts` (FR-005a).
-- [ ] T012 [US2] Tests, then `bench/src/deep/steps/plan.ts`: sections within the length, each question served, another plan with the person's words (FR-006, FR-007).
+- [x] T012 [US2] Tests, then `bench/src/deep/steps/plan.ts`: sections within the length, each question served, another plan with the person's words (FR-006, FR-007).
 
 ## Phase 4: Researching (part C, US3)
 
 **Goal**: findings with their sources, within the limits. **Independent test**: `bench/tests/deep/section.test.ts`.
 
-- [ ] T013 [US3] Tests in `bench/tests/deep/sources.test.ts`, then `bench/src/deep/sources.ts`: academic or industrial with the reason, abstract only, title, authors, date, corrected by a person (FR-017).
-- [ ] T014 [US3] Tests in `bench/tests/deep/section.test.ts`, then `bench/src/deep/steps/section.ts`: search words, choice, reading, findings of one source, whether something is missing; planted false quotes are dropped and counted; a page with instructions; only search words and limits on sites reach the search service (R1, R3, FR-010 to FR-012, SC-002, SC-006).
-- [ ] T015 [US3] Tests, then limits and going on: sources, searches and dollars; stop, go on, a higher limit, no key, no credit, the month used up; features go first (FR-013 to FR-015).
+- [x] T013 [US3] Tests in `bench/tests/deep/sources.test.ts`, then `bench/src/deep/sources.ts`: academic or industrial with the reason, abstract only, title, authors, date, corrected by a person (FR-017).
+- [x] T014 [US3] Tests in `bench/tests/deep/section.test.ts`, then `bench/src/deep/steps/section.ts`: search words, choice, reading, findings of one source, whether something is missing; planted false quotes are dropped and counted; a page with instructions; only search words and limits on sites reach the search service (R1, R3, FR-010 to FR-012, SC-002, SC-006).
+- [x] T015 [US3] Tests, then limits and going on: sources, searches and dollars; stop, go on, a higher limit, no key, no credit, the month used up; features go first (FR-013 to FR-015).
 - [ ] T016 [US3] `bench/tests/deep/deep-kill.proof.test.ts`: a kill at each point of each step; nothing is searched, read or paid for twice (SC-004).
 - [ ] T017 [US3] The wiring in `cli/src/bench-port.ts`: the model, the web's permission, the driver at start, after a step and each minute; the usage in the record.
 

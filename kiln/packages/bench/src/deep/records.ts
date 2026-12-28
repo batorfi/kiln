@@ -180,6 +180,9 @@ export class DeepRecords {
   note<T>(id: string, step: string, name: string): T | undefined { const r = this.#db.get("SELECT content FROM deep_note WHERE researchId = ? AND step = ? AND name = ?", id, step, name); return r && (JSON.parse(r.content as string) as T); }
   notes(id: string, step: string): { name: string; content: unknown }[] { return this.#db.all("SELECT name, content FROM deep_note WHERE researchId = ? AND step = ? ORDER BY rowid", id, step).map((r) => ({ name: r.name as string, content: JSON.parse(r.content as string) as unknown })); }
   keep(id: string, step: string, name: string, content: unknown): boolean { return this.#db.run("INSERT OR IGNORE INTO deep_note (researchId, step, name, content) VALUES (?, ?, ?, ?)", id, step, name, JSON.stringify(content)) === 1; }
+  /** The last word counts. */
+  put(id: string, step: string, name: string, content: unknown): void { this.#db.run("INSERT INTO deep_note (researchId, step, name, content) VALUES (?, ?, ?, ?) ON CONFLICT (researchId, step, name) DO UPDATE SET content = excluded.content", id, step, name, JSON.stringify(content)); }
+  forgetNote(id: string, step: string, name: string): void { this.#db.run("DELETE FROM deep_note WHERE researchId = ? AND step = ? AND name = ?", id, step, name); }
   /** A change of several tables: all of it or nothing. */
   together<T>(change: () => T): T { return this.#db.tx(change); }
 
