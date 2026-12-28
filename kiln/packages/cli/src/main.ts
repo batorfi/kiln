@@ -3,12 +3,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
 import { checkConfig } from "#checks/config.ts";
+import { askedBy } from "./acting.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
 import { isEntryPoint } from "#record/entry.ts";
 
-const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
+const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
 
 function render(r: CheckResult): string {
   const count = r.scanned === undefined ? "" : ` — scanned ${r.scanned} files`;
@@ -20,6 +21,10 @@ function render(r: CheckResult): string {
 }
 
 export function main(argv: readonly string[]): number | Promise<number> {
+  const agent = askedBy(); // r68: every command goes through here, so nothing that is for the person can be done by another way
+  return agent === null ? asked(argv) : import("./prepared-commands.ts").then((m) => m.asAgent(agent, argv, asked));
+}
+function asked(argv: readonly string[]): number | Promise<number> {
   const [command, ...rest] = argv;
   // r43 (FR-008): a space has no gates. Looked at only when a store is named that has a space's file beside it.
   const at = rest.indexOf("--store");
@@ -32,6 +37,7 @@ export function main(argv: readonly string[]): number | Promise<number> {
 function run(argv: readonly string[]): number | Promise<number> {
   const [command, ...rest] = argv;
   // loaded on demand: `kiln check` must not pull in the durable package (and the library behind it)
+  if (command === "confirm") return import("./prepared-commands.ts").then((m) => m.confirmCommand(rest)); // r68
   if (command === "owner") return import("./gate-commands.ts").then((m) => m.ownerCommand(rest));
   if (command === "gate" && ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"].includes(rest[0] ?? "")) return import("./gate-paper-commands.ts").then((m) => m.paperCommand(rest[0]!, rest.slice(1))); // r63 T021
   if (command === "gate" && (rest[0] === "wait" || rest[0] === "try-together")) return import("./meet-commands.ts").then((m) => m.meetCommand(rest[0] as "wait", rest.slice(1))); // r66 T029

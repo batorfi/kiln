@@ -14,7 +14,7 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
   const d = e.data as Record<string, any>, who = (a: unknown): string => up(whoIs(String(a), o.me)), gate = (k: unknown): string => gateName(String(k), o.flow), at = /^gate:[^:]+:([^:]+):(\d+)/.exec(e.subject), here = at ? `${gate(at[1])}${Number(at[2]) > 1 && Number(at[2]) < 1000 ? `, round ${at[2]}` : ""}` : "a gate", step = `The step “${inWords(String(d.label ?? ""), o.flow)}”`;
   switch (e.type) {
     case "gate.opened": return `${here} opened.`;
-    case "gate.settled": { const m = MOVED[String(d.move)] ?? String(d.move); return `${who(d.decidedBy)} ${m === "approved" ? `approved ${here}` : `${m} at ${here}`}.`; }
+    case "gate.settled": { const m = MOVED[String(d.move)] ?? String(d.move); return `${who(d.decidedBy)} ${m === "approved" ? `approved ${here}` : `${m} at ${here}`}${d.preparedWith ? `, prepared with ${String(d.preparedWith)}` : ""}.`; }
     case "gate.withdrawn": return `${here} was closed, because the whole feature was sent to ${gate(d.target)}.`;
     case "gate.not-applicable": return `${gate(d.gate)} does not apply.`;
     case "gate.became-applicable": return `${gate(d.gate)} applies now.`;

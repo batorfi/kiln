@@ -15,8 +15,11 @@ export type ClientEvent =
   | { type: "client.allowed" | "client.changed"; data: { name: string; where: Where; about: string[] } }
   | { type: "client.ended"; data: { name: string } }
   | { type: "client.answered"; data: { name: string; tool: string; about: string; held: boolean; served: Served; model?: string; seconds?: number } }
+  | { type: "client.prepared"; data: { name: string; command: string; number: number; about?: string } }
+  | { type: "client.confirmed"; data: { name: string; command: string; number: number; about?: string; outcome: "done" | "refused" } }
+  | { type: "client.dropped"; data: { name: string; command: string; number: number; about?: string; why: "thrown-away" | "older-state" | "too-old" | "over" } }
   | { type: "client.refused"; data: { name: string; tool: string; why: string; about?: string; more?: number } };
-type ClientEventType = "client.allowed" | "client.changed" | "client.ended" | "client.answered" | "client.refused";
+type ClientEventType = "client.prepared" | "client.confirmed" | "client.dropped" | "client.allowed" | "client.changed" | "client.ended" | "client.answered" | "client.refused";
 export async function recordClient(hostDir: string, actor: string, e: ClientEvent): Promise<void> { const type: ClientEventType = e.type; await appendEvent(join(hostDir, "events.jsonl"), { type, subject: `client:${e.data.name}`, actor, data: e.data }); }
 
 const NAME = new RegExp(CLIENT_NAME, "u"), WEEK = 7 * 86_400_000, SHOWN = 200;

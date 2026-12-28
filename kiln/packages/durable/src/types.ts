@@ -237,6 +237,8 @@ export interface Move {
   accepts?: { n: number; reason: string }[];
   /** At Verification: what the person says to success criteria that no command can show. */
   looked?: Look[];
+  /** r68 (FR-016): the agent that prepared it. The person confirmed it, and it is theirs. */
+  preparedWith?: string;
   /** r15: what an ARCHIVED move's note leaves in the live store — the SHA-256 of the text, which went into the feature archive. A repeat of the move is judged by it. Never sent by a caller. */
   noteDigest?: string;
 }

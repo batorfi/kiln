@@ -16,6 +16,10 @@ export const clientEntries: CatalogEntry[] = [
     name, tool, about, held: bool, model: nonEmpty, seconds: int,
     served: obj({ pages: arrayOf(nonEmpty), files: arrayOf(obj({ file: nonEmpty, from: int, to: int, commit: nonEmpty }, ["file", "from", "to"])), claims: arrayOf(nonEmpty), features: arrayOf(nonEmpty) }, []),
   }, ["name", "tool", "about", "held", "served"])),
+  // r68: a command that Claude Code ran and that is for the person. KILN keeps it, and only the person carries it out. `command` is its name in the list of commands, without what was said with it
+  entry("client.prepared", obj({ name, command: nonEmpty, number: int, about }, ["name", "command", "number"])),
+  entry("client.confirmed", obj({ name, command: nonEmpty, number: int, about, outcome: oneOfStr("done", "refused", "not-known") }, ["name", "command", "number", "outcome"])),
+  entry("client.dropped", obj({ name, command: nonEmpty, number: int, about, why: oneOfStr("thrown-away", "older-state", "too-old", "over") }, ["name", "command", "number", "why"])),
   // `more`: how often it had asked since the last time this was noted, for one that nobody allowed
   entry("client.refused", obj({ name, tool, why: oneOfStr(...CLIENT_REFUSALS), about, more: int }, ["name", "tool", "why"])),
 ];

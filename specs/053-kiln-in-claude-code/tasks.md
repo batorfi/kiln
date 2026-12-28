@@ -11,29 +11,29 @@ description: "Task list for KILN in Claude Code (r68)"
 
 ## Phase 1: Setup
 
-- [ ] T001 The three events in `contracts/src/events/catalog/client.ts`, with examples in `record/tests/support/examples.ts`, their schemas and their lines in the log of the first program; `preparedWith` at a decision and at a draft in `durable/src/types.ts`.
-- [ ] T002 The start commands of the tests in `kiln/package.json` take the marks of Claude Code away; a helper `cli/tests/support/as-claude.ts` sets them for one command.
+- [X] T001 The three events in `contracts/src/events/catalog/client.ts`, with examples in `record/tests/support/examples.ts`, their schemas and their lines in the log of the first program; `preparedWith` at a decision and at a draft in `durable/src/types.ts`.
+- [X] T002 The start commands of the tests in `kiln/package.json` take the marks of Claude Code away; `AS_CLAUDE` in `cli/tests/support/kiln.ts` sets them for one command.
 
 ## Phase 2: Who runs it, and the list of all commands (part A)
 
 **Goal**: KILN knows Claude Code, and knows of each command what it is. Everything after this needs it.
 
-- [ ] T003 Tests in `cli/tests/acting.test.ts`, then `cli/src/acting.ts`: any one mark is enough, the plugin's own mark too, none is the person (R1, FR-007).
-- [ ] T004 Tests in `cli/tests/command-list.test.ts`: the list and `cli/src/places.ts` name the same commands; each has one of the eleven skills, a kind, and a sentence; those for the person say what they cost, send or delete; three prepared mistakes are found (FR-002, FR-008, SC-001).
-- [ ] T005 `cli/src/command-list.ts` for all commands, with the options that change the kind. Each kind is read from the code of the command and not guessed from its name (R2, FR-009).
-- [ ] T006 The check `kiln check commands` in `kiln/checks/` on it, so that a new command without an entry fails.
+- [X] T003 Tests in `cli/tests/acting.test.ts`, then `cli/src/acting.ts`: any one mark is enough, the plugin's own mark too, none is the person (R1, FR-007).
+- [X] T004 Tests in `cli/tests/command-list.test.ts`: the list and `cli/src/places.ts` name the same commands; each has one of the eleven skills, a kind, and a sentence; those for the person say what they cost, send or delete; three prepared mistakes are found (FR-002, FR-008, SC-001).
+- [X] T005 `cli/src/command-list.ts` for all commands, with the options that change the kind. Each kind is read from the code of the command and not guessed from its name (R2, FR-009).
+- [X] T006 A new command without an entry fails. (As a test in `cli/tests/command-list.test.ts` and not as a check: `kiln/checks/` may not import `cli`.)
 
 ## Phase 3: Claude prepares, I decide (part B, US2, US3)
 
 **Goal**: nothing that is for the person happens by Claude's hand. **Independent test**: `cli/tests/acting.test.ts`.
 
-- [ ] T007 [US2] The test of SC-003 in `cli/tests/acting.test.ts`: every command for the person, with every option that skips a question, run as Claude Code on a scratch workshop. The stores are the same before and after, but for the prepared step.
-- [ ] T008 [US2] Tests, then the table `prepared_step` and its states in `workshop/src/store.ts`: the same step once, seven days, its gate over, taken once also when two confirm at the same moment (R3, FR-015).
-- [ ] T009 [US2] Tests in `cli/tests/prepared.test.ts`, then `cli/src/prepared.ts`: keeping a step with words, texts, copies of files and fingerprint; refusing what looks like a key (FR-010, FR-011).
-- [ ] T010 [US2] The place in `cli/src/main.ts` through which every command goes: it runs, is prepared, or gives the line for a terminal. An unknown option makes a reading command one of the person.
-- [ ] T011 [US3] What a step costs at most, and what leaves the machine and to whom, for research, concepts, spikes, clarifying, merging and the team space, taken from the same functions that their pages use: `cli/src/prepared-words.ts` (FR-011).
-- [ ] T012 [US2] Tests, then `kiln confirm` in `cli/src/prepared-commands.ts`: the list, one step, dropping, an older state, a kill in between; refused for Claude Code (R4, FR-012, FR-013).
-- [ ] T013 [US2] Drafts and decisions at a gate say that they were prepared with Claude Code, until the person changes a draft: `durable/src/walk/`, `cli/src/gate-paper-commands.ts`, and the sentences of the record (FR-016).
+- [X] T007 [US2] The test of SC-003 in `cli/tests/prepared-all.test.ts`: every command for the person, with every option that skips a question, run as Claude Code on a scratch workshop. The stores are the same before and after, but for the prepared step.
+- [X] T008 [US2] Tests, then the table `prepared_step` and its states in `workshop/src/prepared.ts`: the same step once, seven days, its gate over, taken once also when two confirm at the same moment (R3, FR-015).
+- [X] T009 [US2] Tests in `cli/tests/prepared.test.ts`, then `cli/src/prepared.ts`: keeping a step with words, texts, copies of files and fingerprint; refusing what looks like a key (FR-010, FR-011).
+- [X] T010 [US2] The place in `cli/src/main.ts` through which every command goes: it runs, is prepared, or gives the line for a terminal. An unknown option makes a reading command one of the person.
+- [X] T011 [US3] What a step costs at most, and what leaves the machine and to whom, for research, concepts, spikes, clarifying, merging and the team space, taken from the same functions that their pages use: `cli/src/prepared-words.ts` (FR-011).
+- [X] T012 [US2] Tests, then `kiln confirm` in `cli/src/prepared-commands.ts`: the list, one step, dropping, an older state, a kill in between; refused for Claude Code (R4, FR-012, FR-013).
+- [X] T013 [US2] Drafts and decisions at a gate say that they were prepared with Claude Code, until the person changes a draft: `durable/src/walk/`, `cli/src/gate-paper-commands.ts`, and the sentences of the record (FR-016).
 
 **Checkpoint**: the gap of today is closed, also without a plugin.
 

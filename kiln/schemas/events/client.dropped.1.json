@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:client.dropped/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "pattern": "^(factory|space):.+$",
+   "type": "string"
+  },
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "number": {
+   "type": "integer"
+  },
+  "why": {
+   "enum": [
+    "thrown-away",
+    "older-state",
+    "too-old",
+    "over"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "command",
+  "number",
+  "why"
+ ],
+ "title": "client.dropped (version 1)",
+ "type": "object"
+}

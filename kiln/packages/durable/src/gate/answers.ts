@@ -14,8 +14,8 @@ import type { MoveDocData } from "./documents.ts";
 
 export type DraftKind = "comment" | "words" | "answer";
 /** `text` null takes it away. */
-export interface DraftItem { kind: DraftKind; file: string; part: string; text: string | null }
-interface Written { file: string; part: string; text: string; at: number }
+export interface DraftItem { kind: DraftKind; file: string; part: string; text: string | null; /** r68: the agent that wrote it down for the person. Once the person writes it anew, it is gone. */ with?: string }
+interface Written { file: string; part: string; text: string; at: number; with?: string }
 /** `kiln.gate-draft`, by gate and person. */
 export interface GateDraftDocData { gateId?: string; by?: string; comments?: Written[]; words?: Written[]; answers?: Written[]; savedAt?: number }
 export interface SentComment { n: number; file: string; part: string; /** How a person calls the part, and what it said then: the part may be gone later. */ title: string; was: string; text: string; reply?: { state: "changed" | "kept"; says: string } }
@@ -69,7 +69,7 @@ export async function saveDraft(s: Services, gateId: string, by: string, item: D
       if (item.kind === "answer" && part && (part.kind !== "question" || (file as GateFile).was !== undefined)) no("this part asks nothing");
       const d = await tx.doc<GateDraftDocData>("kiln.gate-draft", draftKey(gateId, by), {}), list = LIST[item.kind], rest = (d[list] ?? []).filter((w) => !(w.file === item.file && w.part === item.part)), text = item.text?.replace(/\r\n?/g, "\n").trim() ?? "", as = item.kind === "words" && text === part?.text ? "" : text;
       if (as !== "" && itemsOf(d).length >= MOST_ITEMS) no(`more than ${MOST_ITEMS} remarks at one gate cannot be kept`);
-      Object.assign(d, { gateId, by, savedAt: s.now(), [list]: as === "" ? rest : [...rest, { file: item.file, part: item.part, text: as, at: s.now() }] });
+      Object.assign(d, { gateId, by, savedAt: s.now(), [list]: as === "" ? rest : [...rest, { file: item.file, part: item.part, text: as, at: s.now(), ...(typeof item.with === "string" && item.with.length <= 60 ? { with: item.with } : {}) }] });
       if (as !== "" && item.kind !== "comment") applied(plain(g.files!), { [list]: plain(d[list]!) } as GateDraftDocData); // words that would make another part are refused now, and not with the move
       return shown(plain(d), plain(g.files!));
     });

@@ -17,7 +17,7 @@ export const gateEntries: CatalogEntry[] = [
   entry("gate.clarify-started", obj({ feature: nonEmpty, gate: nonEmpty, round: int, run: int, model: nonEmpty, same: bool })),
   entry("gate.clarified", obj({ feature: nonEmpty, gate: nonEmpty, round: int, run: int, asked: int, answered: int, suggested: int, entryOnly: int, how: nonEmpty })),
   entry("gate.clarify-taken-back", obj({ feature: nonEmpty, gate: nonEmpty, round: int, n: int })),
-  entry("gate.settled", obj({ key: str, move: nonEmpty, decidedBy: nonEmpty, cost }, ["key", "move", "decidedBy"])),
+  entry("gate.settled", obj({ key: str, move: nonEmpty, decidedBy: nonEmpty, preparedWith: nonEmpty, cost }, ["key", "move", "decidedBy"])),
   entry("gate.withdrawn", obj({ target: nonEmpty, ...contentPair("note") })),
   entry("gate.not-applicable", obj({ gate: nonEmpty, reason: reasonSchema })),
   entry("gate.became-applicable", obj({ gate: nonEmpty, reason: reasonSchema })),
