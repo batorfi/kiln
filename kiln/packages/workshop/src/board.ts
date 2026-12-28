@@ -74,7 +74,7 @@ export class Board {
   /** The last trial of these two, whichever of them began it. */
   putResult(r: PairResult): void {
     const [a, b] = [keyOf(r.by), keyOf(r.other)].sort();
-    this.db.prepare("INSERT OR REPLACE INTO pair_result (project, a, b, at, result) VALUES (?, ?, ?, ?, ?)").run(r.project, a!, b!, r.at, JSON.stringify(r));
+    this.db.prepare("INSERT INTO pair_result (project, a, b, at, result) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET project = excluded.project, at = excluded.at, result = excluded.result WHERE excluded.at >= pair_result.at").run(r.project, a!, b!, r.at, JSON.stringify(r));
   }
   resultsOf(f: FeatureRef): PairResult[] { return (this.db.prepare("SELECT result FROM pair_result WHERE a = ? OR b = ? ORDER BY at DESC").all(keyOf(f), keyOf(f)) as { result: string }[]).map((r) => JSON.parse(r.result) as PairResult); }
 }

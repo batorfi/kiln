@@ -125,6 +125,8 @@ export interface FeatureWorkApi {
   clarifier?(copy: FeatureCopy, wrote: string | null): Promise<ClarifierLook>;
   /** r66: the other features of this project on this machine. */
   others?: OthersApi;
+  /** r66 (FR-009, FR-010, research R5, R6): this feature and others in one place of their own. Absent: nothing is tried. */
+  together?: TogetherApi;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
 }
@@ -140,6 +142,19 @@ export interface OthersApi {
   /** Ends when another process has changed the board, or with the signal. */
   changed(signal: AbortSignal): Promise<void>;
   quiet(path: string, on: boolean, by: string): Promise<void>;
+  /** What came of a trial, for the other feature too. */
+  found(feature: string, trial: PairTrial): Promise<void>;
+  /** What other features found together with this one, the newest first. */
+  foundBy(feature: string): Promise<{ by: { store: string; feature: string }; trial: PairTrial }[]>;
+}
+/** What came of one trial. `why`: a part of a sentence, for "not tried". */
+export type TrialEnd = Pick<PairTrial, "files" | "command" | "says" | "why"> & { state: Exclude<PairState, "waits" | "runs">; ms: number; places?: { name: string; by: "this" | "other"; at: { file: string; line: number }; gone: boolean; used: { file: string; line: number } }[] };
+export interface TogetherSide { repo: string; head: string; title: string | null }
+export interface TogetherApi {
+  /** Main, as this machine knows it. */
+  main(copy: FeatureCopy): Promise<string>;
+  /** One after another on this machine: `began` is called when it is this one's turn. `red`: commands that fail for this feature alone. With the signal it throws, and leaves nothing behind. */
+  try(copy: FeatureCopy, x: { head: string; main: string; others: TogetherSide[]; red: string[]; signal: AbortSignal; began(): void }): Promise<TrialEnd>;
 }
 /** `lines`: as in a diff. Null: it is no text, or there was no room for it. */
 export interface OldTest { path: string; gone?: true; lines: string | null; cut?: true }
@@ -832,14 +847,14 @@ export interface WaitDocData {
 export type PairState = "waits" | "runs" | "fits" | "lines" | "fails" | "unsteady" | "not-tried";
 /** One trial of this feature together with another one. `heads`: this one, the other one, main. */
 export interface PairTrial {
-  other: { store: string; feature: string; factory: string }; title: string | null; heads: [string, string, string]; state: PairState; at: number; ms?: number;
+  other: { store: string; feature: string; factory: string }; title: string | null; heads: [string, string, string]; state: Exclude<PairState, "waits" | "runs">; /** The Merge gate that it was made for. */ gate: string; at: number; ms?: number;
   /** Files with a conflict of lines, or the command that fails, and the end of what it said. */ files?: string[]; command?: string; says?: string; why?: string;
   places?: PairPlace[];
 }
 /** Changed by one of the two and newly used by the other. */
 export interface PairPlace { name: string; changedBy: "this" | "other"; at: { file: string; line: number; task: number | null }; gone: boolean; usedAt: { file: string; line: number; task: number | null } }
 /** r66 `kiln.pair`, keyed by feature: what came of the trials at its Merge gate. `all`: with every one that fits alone. */
-export interface PairDocData { gate?: string; trials?: PairTrial[]; all?: Omit<PairTrial, "other" | "title" | "heads"> & { features: string[]; heads: string[] } }
+export interface PairDocData { gate?: string; trials?: PairTrial[]; all?: Omit<PairTrial, "other" | "title" | "heads" | "places"> & { features: string[]; titles: (string | null)[]; heads: string[] } }
 /** `kiln.related-look`, keyed by base and number. */
 export interface RelatedLookDocData {
   id?: string; scope?: "factory" | "workshop"; /** Names, as they were at the start. Which of them are read is in `kiln.related-read`. */ pages?: string[]; all?: boolean;

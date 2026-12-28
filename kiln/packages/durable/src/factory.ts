@@ -30,6 +30,7 @@ import type { Services } from "./services.ts";
 import type { Report, Store, TaskKind } from "./store.ts";
 import { Watch } from "./walk/watch.ts";
 import { Teller } from "./walk/meet.ts";
+import { Pairs } from "./walk/pairs.ts";
 import { meetAct, Waits, type MeetAct } from "./walk/wait.ts";
 import { Backbone } from "./record/backbone.ts";
 import type { Consumer } from "./record/consumer.ts";
@@ -385,7 +386,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   readyPromise.catch(() => {}); // a caller that never awaits `ready` must not cause an unhandled rejection
   services.whenReady = readyPromise;
   void readyPromise.then(() => { backbone.start(); return ensureArchives(services); }, () => {}).catch(() => {}); // consumers follow the record once the factory has converged; a walk that ended without an archive gets one
-  const teller = new Teller(services); services.waits = new Waits(services); services.tellBoard = (feature) => teller.now(feature); void readyPromise.then(() => { if (!closed) { teller.begin(); services.waits!.look(); } }, () => {}); // r66: the board of this machine hears where the features are
+  const teller = new Teller(services); services.waits = new Waits(services); services.pairs = new Pairs(services); services.tellBoard = (feature) => teller.now(feature); void readyPromise.then(() => { if (!closed) { teller.begin(); services.waits!.look(); services.pairs!.look(); } }, () => {}); // r66: the board of this machine hears where the features are
   let closed = false;
   let channel: Channel | undefined;
   let door: { factoryId: string; port: number; secret: string } | null = null;
@@ -588,6 +589,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       closed = true;
       await backbone.stop(); // consumers stop first; one stuck in its own code is not waited for
       await services.waits!.end();
+      await services.pairs!.end();
       await teller.end();
       services.watch.close(); // a waiting `feature next` is released with an error: the client sees a lost connection and retries
       try {

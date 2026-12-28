@@ -57,12 +57,12 @@ For each other feature past Implementation, one after the other:
 1. Lines conflict: said, and nothing is run.
 2. The commands run on main, this feature and the other one. All pass: they fit.
 3. One fails: it runs once more. If it passes, it is unsteady.
-4. It fails twice: the same command runs on main and the other feature alone. If it fails there too, nothing can be said about both. This feature alone passed at this gate already.
+4. It fails twice: the same command runs on main and the other feature alone. If it fails there too, nothing can be said about both. This feature alone passed at this gate already, but at its own commit: if main has moved on since, the command also runs on main and this feature alone. Commands that fail for this feature alone already are left out.
 5. Otherwise it fails only with both.
 
 With three or more features, all that fit are tried once together.
 
-**How it runs**: a task of the factory, `kiln.pair`, begun when Merge opens. One trial at a time on this machine, by a turn as in R8, and with low priority for the system. The gate does not wait for it. A decision at the gate ends it.
+**How it runs**: the owner of the factory does it while a gate Merge is open (`Pairs` in `durable/src/walk/pairs.ts`). It is no task of the record, as first planned: what is still to be tried is seen from the commits each time anew, so after a crash there is nothing to take up again. One trial at a time on this machine, by a turn as in R8, and with low priority for the system. The gate does not wait for it. A decision at the gate ends it.
 
 A result is kept with the three commits it was made from. If one of them is another now, it is shown as old, and KILN tries again, at most once in ten minutes for one pair; a person can ask for it at once.
 

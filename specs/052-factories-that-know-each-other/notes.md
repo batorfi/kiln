@@ -11,3 +11,16 @@ What came out while it was built.
 - A git command goes on when the program that started it is killed. The next writer waits for it, or its commit would come in the middle of the next turn.
 - Two keepers that wrote one page at the same moment overwrote each other's file before any commit. A keeper is now told to read a page again when it changed since it read it.
 - A person who takes a line out of the list keeps it out. Only a line that KILN itself lost comes back.
+
+## Parts B and C: the board and the gates
+
+- A feature's row is made anew from its record and its copy each time something changes. Nothing has to be kept in step, and a factory that was off tells everything at its start.
+- During the build the walk stands before Code review already, because the build itself is no gate. For people it is Implementation, so the board says that.
+- The record and the board are two stores. For one feature they are changed one after another, and after a crash the record counts.
+
+## Part D: two features together
+
+- **The sixteen prepared pairs** (SC-002): all 6 that break only together are said to fail, all 6 that fit are said to fit, and lines, unsteady, another list of packages and "fails alone" are each said as such. The same from the other side. One trial took about a second there; a real one takes as long as the project's own commands.
+- In four of the six, reading the code names the function too. The other two (one number twice, a new rule for all) have no such place, and only a test finds them.
+- **Main can be the cause**: when main has moved on since this feature was checked, a failure with both can come from main alone. KILN runs the command for that case too before it says anything about the other feature.
+- The trial is no task of the record, as the plan had it. What is still to be tried is seen from the commits, so a crash leaves nothing to take up again.

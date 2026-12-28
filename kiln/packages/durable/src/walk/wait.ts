@@ -16,7 +16,7 @@ import type { WalkDoc } from "./doc.ts";
 
 export const WAITS_AT: readonly string[] = ["4-plan", "9-pr"];
 /** `quiet`: a file or a folder of the project that needs no warning, or needs one again. */
-export type MeetAct = { do: "wait"; for: { store: string; feature: string } } | { do: "end-wait" } | { do: "quiet"; path: string; on: boolean };
+export type MeetAct = { do: "wait"; for: { store: string; feature: string } } | { do: "end-wait" } | { do: "again"; other?: { store: string; feature: string } } | { do: "quiet"; path: string; on: boolean };
 type Ended = NonNullable<WaitDocData["ended"]>["what"];
 
 export const standsWaiting = (d: WaitDocData | undefined): boolean => Boolean(d?.for && !d.ended);
@@ -43,10 +43,11 @@ export async function meetAct(s: Services, gateId: GateId | null, key: Key, by: 
   if (act?.do === "quiet") {
     const path = typeof act.path === "string" ? act.path.trim().replace(/^\.\//, "").replace(/\/+$/, "") : act.path; if (!inProject(path) || typeof act.on !== "boolean") return refused("invalid-move", { detail: "say which file or folder of this project, from its top" });
     const out = await runCommand(s, key, "warning.set", { path, on: act.on, by }, async (tx) => { await appendEvent(tx, { type: "warning.set", subject: "factory", at: s.now(), actor: by, cause: key, data: { path, on: act.on, by } }); return { done: "quiet" }; }, by);
-    if (out.status === "applied") await others.quiet(path, act.on, by); return out;
+    await s.hooks.at("warning.recorded"); if (out.status !== "refused") await others.quiet(path, act.on, by); return out;
   }
   const feature = gateId === null ? undefined : featureOfGateId(gateId); if (!gateId || !feature) return refused("unknown-gate"); const gate = gateId.split(":")[2]!;
-  if (act?.do === "end-wait") { const out = await runCommand(s, key, "gate.wait-end", { gateId, by }, async (tx) => { if (!(await waitOver(tx, gateId, "person", by, s.now(), key))) throw new Refuse(refused("stale", { detail: "this gate waits for no other feature" })); return { done: "ended" }; }, by); if (out.status === "applied") await others.unwait(feature); s.watch.notify(feature); return out; }
+  if (act?.do === "end-wait") { const out = await runCommand(s, key, "gate.wait-end", { gateId, by }, async (tx) => { if (!(await waitOver(tx, gateId, "person", by, s.now(), key))) throw new Refuse(refused("stale", { detail: "this gate waits for no other feature" })); return { done: "ended" }; }, by); await s.hooks.at("gate.wait-recorded"); if (out.status === "applied") await others.unwait(feature); s.watch.notify(feature); return out; }
+  if (act?.do === "again") return s.pairs ? s.pairs.again(gateId, feature, key, by, act.other) : refused("invalid-move", { detail: "KILN cannot try features together here" });
   if (act?.do !== "wait" || typeof act.for?.store !== "string" || typeof act.for?.feature !== "string") return refused("invalid-move", { detail: "say which feature it waits for" });
   if (!WAITS_AT.includes(gate)) return refused("invalid-move", { detail: "a feature can wait for another one at Work plan and at Merge" });
   const request = { gateId, for: { store: act.for.store, feature: act.for.feature }, by }, repeat = (await s.store.snapshot<{ requestHash?: string }>("kiln.command", key))?.requestHash !== undefined;
@@ -55,7 +56,7 @@ export async function meetAct(s: Services, gateId: GateId | null, key: Key, by: 
     if (!repeat) {
       if ((await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.openGateId !== gateId || (await s.store.snapshot<MoveDocData>("kiln.move", gateId))?.record) return refused("stale", { detail: "this gate is decided" });
       const was = await s.store.snapshot<WaitDocData>("kiln.wait", gateId); if (standsWaiting(was)) return refused("invalid-move", { detail: `this gate waits already for ${was!.title ? `“${was!.title}”` : "another feature"}` });
-      await s.tellBoard?.(feature); const said = await others.wait(feature, act.for); to = (await others.see()).all.find((o) => o.store === act.for.store && o.feature === act.for.feature);
+      await s.tellBoard?.(feature); const said = await others.wait(feature, act.for); await s.hooks.at("gate.wait-told"); to = (await others.see()).all.find((o) => o.store === act.for.store && o.feature === act.for.feature);
       if (said === "over") return refused("stale", { detail: "that feature is no longer under way" }); if (said === "unknown" || !to) return refused("invalid-move", { detail: "that feature is not under way in this project" });
       if (typeof said === "object") { const name = (o: OnBoard | undefined): string => (o?.title ? `“${o.title}”` : "another feature"); return refused("invalid-move", { detail: said.circle.length === 1 ? "a feature cannot wait for itself" : `${name(to)} cannot be waited for: ${said.circle.slice(0, -1).map((o, i) => `${name(o)} waits for ${i === said.circle.length - 2 ? "this feature" : name(said.circle[i + 1])}`).join(", and ")}. If both waited, neither would go on` }); }
     }
@@ -93,7 +94,7 @@ export class Waits {
       if (s.work?.host && copy?.place) try { const m = await s.work.host.bring(copy as FeatureCopy, { feature, ask: true }); more = { main: { commit: m.commit, ahead: m.ahead, brought: m.brought, conflicts: m.conflicts } }; } catch (e) { more = { main: { problem: (e as Error).message.slice(0, 300) } }; }
       more.changed = mine.map((p) => ({ path: p.path, task: p.task?.n ?? null })).slice(0, 50);
     }
-    await s.store.commit((tx) => waitOver(tx, gateId, what, null, s.now(), "board", more)); await s.work!.others!.unwait(feature); s.watch.notify(feature);
+    await s.store.commit((tx) => waitOver(tx, gateId, what, null, s.now(), "board", more)); await s.hooks.at("gate.wait-recorded"); await s.work!.others!.unwait(feature); s.watch.notify(feature);
   }
   async end(): Promise<void> { this.ended = true; this.poke?.abort(); await this.busy; }
 }

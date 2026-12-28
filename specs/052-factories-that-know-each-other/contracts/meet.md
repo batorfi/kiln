@@ -11,8 +11,10 @@ Absent: the factory knows of no others, and the gates say so.
 | `wait(feature, other)` / `unwait(feature)` | done, or the circle that it would close |
 | `changed(signal)` | ends when the board is another than before |
 | `quiet(path, on, by)` | sets or takes back "needs no warning" |
-| `pair(feature, others, signal)` | one trial with its result, as in R6 |
-| `result(feature)` | what other features found together with this one |
+| `found(feature, trial)` | the result of a trial, for the other feature too; a newer one stays |
+| `foundBy(feature)` | what other features found together with this one |
+| `together.main(copy)` | main, as this machine knows it |
+| `together.try(copy, { head, main, others, red, signal, began })` | one trial with its result, as in R6; one at a time on this machine |
 
 ## Operations of the factory
 

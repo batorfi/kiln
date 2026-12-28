@@ -1,7 +1,7 @@
 // `server/src/board-port.ts` (r66, research R1, R2): the other features of this machine, as a factory sees them. `cli` may not import `workshop`; this layer may, as for `copies-port.ts`.
 import { setTimeout as sleep } from "node:timers/promises";
 import type { OnBoard } from "#contracts/meetings.ts";
-import type { OthersApi } from "#durable/types.ts";
+import type { OthersApi, PairTrial } from "#durable/types.ts";
 import { Board, projectOf, type Project } from "#workshop/board.ts";
 
 export { Board, projectOf } from "#workshop/board.ts";
@@ -16,6 +16,8 @@ export function othersOn(o: { hostDir: string; store: string; factory: string; r
     wait: async (feature, other) => at().wait(me(feature), other), unwait: async (feature) => at().unwait(me(feature)),
     changed: async (signal) => { const was = at().changes(); while (!signal.aborted && at().changes() === was) await sleep(o.looksMs ?? LOOKS_MS, undefined, { signal }).catch(() => {}); },
     quiet: async (path, on, by) => at().setQuiet((await ours()).id, path, on, by),
+    found: async (feature, trial) => at().putResult({ project: (await ours()).id, by: me(feature), other: { store: trial.other.store, feature: trial.other.feature }, at: trial.at, result: trial }),
+    foundBy: async (feature) => at().resultsOf(me(feature)).filter((r) => r.by.store !== o.store || r.by.feature !== feature).map((r) => ({ by: r.by, trial: r.result as PairTrial })),
     close: () => { board?.close(); board = null; },
   };
 }

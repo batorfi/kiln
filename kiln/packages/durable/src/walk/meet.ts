@@ -12,6 +12,7 @@ import { OVER, type WalkDoc } from "./doc.ts";
 import type { MergeDocData } from "./merge.ts";
 import type { WalkState } from "./state.ts";
 import type { StopDocData } from "./stop.ts";
+import { foundOf, MERGE_GATE, togetherOf, type Found, type Together } from "./pairs.ts";
 import { standsWaiting } from "./wait.ts";
 
 export const PLAN = "4-plan", BUILD = "5-checkpoint", DESIGN = "2-architecture";
@@ -45,7 +46,7 @@ export async function rowOf(s: Services, feature: string): Promise<TellRow | nul
 const keyOf = (o: { store: string; feature: string }): string => sha256Hex(canonicalJson([o.store, o.feature])).slice(0, 16);
 /** One other feature, and what both change. */
 export interface MeetsOne extends Pick<OnBoard, "store" | "feature" | "factory" | "title" | "gate" | "gateName" | "place" | "places" | "state" | "task" | "of" | "built"> { files: MeetingFile[]; folders: string[] }
-export interface Meets { known: boolean; /** Of this gate: what it waits for, or how that ended, and where the other one is now. */ wait?: WaitDocData & { now: Pick<OnBoard, "gate" | "gateName" | "place" | "places" | "state" | "since"> | null }; /** With how many others, and when. */ compared: number; at: number; with: MeetsOne[] }
+export interface Meets { known: boolean; /** Of this gate: what it waits for, or how that ended, and where the other one is now. */ wait?: WaitDocData & { now: Pick<OnBoard, "gate" | "gateName" | "place" | "places" | "state" | "since"> | null }; /** With how many others, and when. */ compared: number; at: number; with: MeetsOne[]; /** At Merge: what came of trying them together. */ together?: Together; /** What others found together with this feature. */ found?: Found[] }
 const one = (m: MeetsWith): MeetsOne => { const o = m.other; return { store: o.store, feature: o.feature, factory: o.factory, title: o.title, gate: o.gate, gateName: o.gateName, place: o.place, places: o.places, state: o.state, task: o.task, of: o.of, built: o.built, files: m.meeting.files, folders: m.meeting.folders }; };
 /** What this feature has in common with each other one, as the board says now. Those with a common file come first; one with nothing in common is only counted. */
 export async function meetsOf(s: Services, feature: string): Promise<Meets> {
@@ -54,7 +55,8 @@ export async function meetsOf(s: Services, feature: string): Promise<Meets> {
   const all = meetings({ ...row, store: see.store, factory: see.factory, projectName: see.projectName, project: see.project, repo: "", waitsFor: null }, see.all, see.quiet);
   const g = (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.openGateId, w = g ? await s.store.snapshot<WaitDocData>("kiln.wait", g) : undefined, to = w?.for && see.all.find((o) => o.store === w.for!.store && o.feature === w.for!.feature);
   const wait = w?.for && w.ended?.what !== "decided" ? { ...plain(w), now: to ? { gate: to.gate, gateName: to.gateName, place: to.place, places: to.places, state: to.state, since: to.since } : null } : null;
-  return { known: true, ...(wait ? { wait } : {}), compared: all.length, at: s.now(), with: all.filter((m) => m.meeting.files.length + m.meeting.folders.length > 0).sort((a, b) => b.meeting.files.length - a.meeting.files.length).map(one) };
+  const together = g?.split(":")[2] === MERGE_GATE ? await togetherOf(s, feature, row, see.all) : null, found = await foundOf(s, feature, row, see.all);
+  return { known: true, ...(wait ? { wait } : {}), ...(together ? { together } : {}), ...(found.length > 0 ? { found } : {}), compared: all.length, at: s.now(), with: all.filter((m) => m.meeting.files.length + m.meeting.folders.length > 0).sort((a, b) => b.meeting.files.length - a.meeting.files.length).map(one) };
 }
 /** At the Roadmap gate: what is under way in this project, also in this factory. */
 export interface UnderWay extends Pick<OnBoard, "store" | "feature" | "factory" | "title" | "gate" | "gateName" | "state" | "task" | "of"> { folders: string[] }
@@ -77,7 +79,7 @@ async function record(s: Services, feature: string): Promise<void> {
 export class Teller {
   private readonly due = new Set<string>(); private all = true; private busy: Promise<void> | null = null; private ended = false; private readonly s: Services;
   constructor(s: Services) { this.s = s; }
-  begin(): void { this.s.watch.heard = (feature) => { this.due.add(feature); this.go(); }; this.go(); }
+  begin(): void { this.s.watch.heard = (feature) => { this.due.add(feature); this.go(); this.s.pairs?.look(); }; this.go(); }
   private go(): void { // it hears of a change inside the call that made it
     if (this.busy || this.ended || !this.s.work?.others) return; this.busy = new Promise<void>((r) => { setImmediate(r); }).then(() => this.run()).catch(() => {}).finally(() => { this.busy = null; }); }
   private async run(): Promise<void> {

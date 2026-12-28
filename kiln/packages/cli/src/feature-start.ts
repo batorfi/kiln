@@ -17,6 +17,7 @@ import { isTest } from "./code-view.ts";
 import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
 import { othersOn } from "#server/board-port.ts";
+import { togetherIn } from "./pair-trial.ts";
 import * as copiesPort from "#server/copies-port.ts";
 import { KINDS, list, named, rulesOf } from "./policy-words.ts";
 import { privateIn } from "./private-search.ts";
@@ -194,7 +195,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
     setAside: (copy, x) => copiesPort.setAside(copy, { ...x, feature: basename(copy.place) }),
-    ...(o.board ? { others: othersOn({ ...o.board, factory: o.factory, repo: o.repo }) } : {}),
+    ...(o.board ? { others: othersOn({ ...o.board, factory: o.factory, repo: o.repo }), together: togetherIn({ hostDir: o.board.hostDir, factory: o.factory, allowed: o.allowed!, project, proof: o.proof ?? proven, keys: () => ownKeys(o) }) } : {}),
     host: {
       place: (copy) => copiesPort.hostOf(copy.place), sends: (copy) => copiesPort.toSend(copy), search: (copy, x) => privateIn(copy.place, x), push: (copy, commit) => copiesPort.pushBranch(copy, commit), open: (copy, x) => copiesPort.openRequest(copy, x), state: (copy, n) => copiesPort.stateOf(copy, n), theirs: (copy) => copiesPort.theirsOf(copy),
       take: (copy, feature) => copiesPort.takeTheirs(copy, feature), merge: (copy, x) => copiesPort.mergeThere(copy, x), mergeHere: (copy, x) => copiesPort.mergeHere(copy, x), close: (copy, n) => copiesPort.closeThere(copy, n), again: (copy, url) => copiesPort.checkAgain(copy, url), output: (copy, url) => copiesPort.outputOf(copy, url),

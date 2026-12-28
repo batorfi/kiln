@@ -67,6 +67,8 @@ export interface Services {
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
   /** r66: ends the waits for other features, and tells the board of one feature now. Set by the factory. */
+  /** r66: tries features together while Merge is open. */
+  pairs?: import("./walk/pairs.ts").Pairs;
   waits?: import("./walk/wait.ts").Waits;
   tellBoard?: (feature: string) => Promise<void>;
   /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly

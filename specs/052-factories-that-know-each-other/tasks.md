@@ -48,13 +48,13 @@ description: "Task list for Factories that know of each other (r66)"
 
 **Goal**: what breaks only together comes out before the merge. **Independent test**: `durable/tests/walk/pair-task.test.ts`.
 
-- [ ] T018 [P] [US2] The prepared pairs in `workshop/tests/support/pairs.ts`: six that break together, six that fit, and one each for lines, unsteady, another list of packages, and fails alone.
-- [ ] T019 [US2] Tests in `workshop/tests/pair.test.ts`, then `workshop/src/pair.ts`: the place for two, from one repository and from two clones; nothing of either feature changes; its Git data is out of reach for a command (R5, FR-009).
-- [ ] T020 [US2] Tests, then the trial in `cli/src/feature-start.ts` with `bench/src/spike/contained.ts`: the steps of R6, packages, low priority, one at a time on this machine (FR-010, FR-012, SC-002).
-- [ ] T021 [P] [US2] Tests in `scan/tests/touches.test.ts`, then `scan/src/touches.ts`: changed or removed here, newly used there, in six languages (R7, FR-013).
-- [ ] T022 [US2] Tests, then the task `kiln.pair` in `durable/src/walk/pair-task.ts`: begun at Merge, the gate opens first, a decision ends it, a restart, an old result, again, all together (R6, FR-011, FR-014, SC-005).
-- [ ] T023 [US2] Tests, then telling the other one: the finding at its next gate, and in its worker's repair when the same command fails: `durable/src/walk/{meet,told}.ts`, `durable/src/tasks/build-task.ts` (R10, FR-015).
-- [ ] T024 [US2] A kill at each new point: `durable/tests/walk/meet-kill.proof.test.ts`.
+- [X] T018 [P] [US2] The prepared pairs in `workshop/tests/support/pairs.ts`: six that break together, six that fit, and one each for lines, unsteady, another list of packages, and fails alone.
+- [X] T019 [US2] Tests in `workshop/tests/pair.test.ts`, then `workshop/src/pair.ts`: the place for two, from one repository and from two clones; nothing of either feature changes; its Git data is out of reach for a command (R5, FR-009).
+- [X] T020 [US2] Tests, then the trial in `cli/src/pair-trial.ts` with `bench/src/spike/contained.ts`: the steps of R6, packages, low priority, one at a time on this machine (FR-010, FR-012, SC-002).
+- [X] T021 [P] [US2] Tests in `scan/tests/touches.test.ts`, then `scan/src/touches.ts`: changed or removed here, newly used there, in six languages (R7, FR-013).
+- [X] T022 [US2] Tests, then `durable/src/walk/pairs.ts`: begun at Merge, the gate opens first, a decision ends it, a restart, an old result, again, all together (R6, FR-011, FR-014, SC-005).
+- [X] T023 [US2] Tests, then telling the other one: the finding at its next gate, and in its worker's repair when the same command fails: `durable/src/walk/{pairs,told}.ts`, `durable/src/tasks/build-task.ts` (R10, FR-015).
+- [X] T024 [US2] A kill at each new point: `server/tests/meet-kill.proof.test.ts`, with the real board.
 
 ## Phase 6: Browser and terminal (part E)
 

@@ -16,6 +16,8 @@ import { ranEvent, SAFE_POINT, type SafePointDocData } from "../walk/commands.ts
 import type { WalkDoc } from "../walk/doc.ts";
 import type { WalkInput } from "../walk/input.ts";
 import type { WalkState } from "../walk/state.ts";
+import { toldOfPair } from "../walk/pairs.ts";
+import { proofKey, type ProofDocData } from "../walk/proof.ts";
 import { answersIn, type ObjectionsDocData } from "../walk/objections.ts";
 import { stopEnded, stopHere, wayOn, type StopDocData, type StopKind } from "../walk/stop.ts";
 import { materialOf, ownStepFor, type FeatureWorkDocData } from "../walk/walk.ts";
@@ -101,7 +103,9 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
         let own: Awaited<ReturnType<typeof ownStepFor>>, more: Awaited<ReturnType<typeof materialOf>>;
         try {
           const now = await s.work!.commands!(copy), [spec] = await s.work!.read!(copy, [`${copy.documents}/spec.md`]), wants = numbersIn(it.says, "FR"), said = spec ? partsOf(spec.text).filter((p) => p.kind === "item" && wants.has(p.id!.replace(/-0+(?=\d)/, "-"))).map((p) => `${p.id}: ${p.text}`).join("\n\n") : "";
-          own = await ownStepFor(s, t.feature, t.walk, t.w, t.flow, "workers", undefined, { id: it.id, says: it.says, of: it.kind === "task" ? `${tasks.indexOf(it) + 1} of ${tasks.length}` : null, files: [...it.files, ...held.flatMap((h) => h.files), ...(it.more ?? [])], requirements: said, commands: now.allowed?.commands ?? [], test: it.kind === "task" && mayWait(d.items, i, held.length), held: held.map((h) => ({ id: h.id, says: h.says })), ...(it.model ? { model: it.model } : {}), ...(it.hint ? { hint: it.hint } : {}), ...(last?.failed ? { failed: { command: last.failed.command, output: endOf(last.failed.output), try: it.went!.length, before: (d.red ?? []).includes(last.failed.command) } } : {}) });
+          // r66 (FR-015): what fails since another feature is in main, KILN may have seen before
+          const failing = last?.failed ? [last.failed.command] : t.repair ? ((await s.store.snapshot<ProofDocData>("kiln.proof", proofKey(t.feature, (await s.work!.since!(copy, null)).head)))?.runs ?? []).filter((r) => r.exit !== 0).map((r) => r.text) : [], pair = await toldOfPair(s, t.feature, failing).catch(() => null);
+          own = await ownStepFor(s, t.feature, t.walk, t.w, t.flow, "workers", undefined, { id: it.id, says: it.says, of: it.kind === "task" ? `${tasks.indexOf(it) + 1} of ${tasks.length}` : null, files: [...it.files, ...held.flatMap((h) => h.files), ...(it.more ?? [])], requirements: said, commands: now.allowed?.commands ?? [], test: it.kind === "task" && mayWait(d.items, i, held.length), held: held.map((h) => ({ id: h.id, says: h.says })), ...(it.model ? { model: it.model } : {}), ...(it.hint ? { hint: it.hint } : {}), ...(pair ? { pair } : {}), ...(last?.failed ? { failed: { command: last.failed.command, output: endOf(last.failed.output), try: it.went!.length, before: (d.red ?? []).includes(last.failed.command) } } : {}) });
           more = await materialOf(s, t.feature, own, t.flow, t.w.cursor);
         } catch (e) { if (run.signal.aborted) return; return stop(task, run, i, "step", `the step could not be made: ${(e as Error).message}`); }
         await run.commit(async (tx) => {
