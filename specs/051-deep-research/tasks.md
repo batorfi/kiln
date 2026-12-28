@@ -29,9 +29,9 @@ description: "Task list for Deep research (r67)"
 
 **Goal**: KILN asks what is missing and proposes sections. **Independent test**: `bench/tests/deep/ask.test.ts`.
 
-- [ ] T009 [US1] The text of `deep-researcher` is shown to the person. After their yes: `kiln.config/agents/deep-researcher.md`, `kiln.config/tiers.yaml`, `server/src/setup/{roles.ts,delivered-roles.json}`.
+- [x] T009 [US1] The text of `deep-researcher` is shown to the person. After their yes: `kiln.config/agents/deep-researcher.md`, `kiln.config/tiers.yaml`, `server/src/setup/{roles.ts,delivered-roles.json}`.
 - [x] T010 [US1] Tests in `bench/tests/deep/ask.test.ts`, then `bench/src/deep/{session.ts,steps/ask.ts}`: at most five questions with a reason and a suggestion, a clear brief, answered, taken, skipped, ended; an answer that cannot be read (FR-004).
-- [ ] T011 [US1] The factory's pages: which are proposed, restricted ones and code never, one taken out, each at its version in force: `cli/src/deep-pages.ts`, tests in `cli/tests/deep-pages.test.ts` (FR-005a).
+- [x] T011 [US1] The factory's pages: which are proposed, restricted ones and code never, one taken out, each at its version in force: `cli/src/deep-pages.ts`, tests in `cli/tests/deep-moves.test.ts` (FR-005a).
 - [x] T012 [US2] Tests, then `bench/src/deep/steps/plan.ts`: sections within the length, each question served, another plan with the person's words (FR-006, FR-007).
 
 ## Phase 4: Researching (part C, US3)
@@ -42,7 +42,7 @@ description: "Task list for Deep research (r67)"
 - [x] T014 [US3] Tests in `bench/tests/deep/section.test.ts`, then `bench/src/deep/steps/section.ts`: search words, choice, reading, findings of one source, whether something is missing; planted false quotes are dropped and counted; a page with instructions; only search words and limits on sites reach the search service (R1, R3, FR-010 to FR-012, SC-002, SC-006).
 - [x] T015 [US3] Tests, then limits and going on: sources, searches and dollars; stop, go on, a higher limit, no key, no credit, the month used up; features go first (FR-013 to FR-015).
 - [x] T016 [US3] `bench/tests/deep/deep-kill.proof.test.ts`: a kill at each point of each step; nothing is searched, read or paid for twice (SC-004).
-- [ ] T017 [US3] The wiring in `cli/src/bench-port.ts`: the model, the web's permission, the driver at start, after a step and each minute; the usage in the record.
+- [x] T017 [US3] The wiring in `cli/src/bench-port.ts`: the model, the web's permission, the driver at start, after a step and each minute; the usage in the record.
 
 ## Phase 5: Writing (part D, US3)
 
@@ -59,9 +59,9 @@ description: "Task list for Deep research (r67)"
 **Goal**: only what was asked for changes, and a person completes. **Independent test**: `bench/tests/deep/review.test.ts`.
 
 - [x] T023 [US4] Tests in `bench/tests/deep/review.test.ts`, then `bench/src/deep/{review.ts,steps/revise.ts}`: comments, own words, a revision with and without new sources, each comment answered, all other parts letter for letter, versions, back to an earlier one (FR-021, FR-022, SC-005).
-- [ ] T024 [US4] The kind "research" in `knowledge/src/find.ts`, and the name of a page that is written as it is in `knowledge/src/operations.ts` and `cli/src/wiki-port.ts`.
-- [ ] T025 [US4] Tests in `cli/tests/deep-complete.test.ts`, then `cli/src/deep-service.ts`: the digest, the right to write, a name that is taken, the warning about names of the factory, a restricted research, the two pages, a kill in between, taking both back (R8, FR-020, FR-023, FR-029).
-- [ ] T026 [US4] Linking by meaning after completing, and no line about the factory in the workshop's base: a test in `cli/tests/deep-complete.test.ts` (FR-024, SC-003b).
+- [x] T024 [US4] The kind "research" in `knowledge/src/find.ts`, and the name of a page that is written as it is in `knowledge/src/operations.ts` and `cli/src/wiki-port.ts`.
+- [x] T025 [US4] Tests in `cli/tests/deep-complete.test.ts`, then `cli/src/deep-service.ts`: the digest, the right to write, a name that is taken, the warning about names of the factory, a restricted research, the two pages, a kill in between, taking both back (R8, FR-020, FR-023, FR-029).
+- [x] T026 [US4] Linking by meaning after completing, and no line about the factory in the workshop's base: a test in `cli/tests/deep-complete.test.ts` (FR-024, SC-003b).
 
 ## Phase 7: Concepts (part F, US5)
 

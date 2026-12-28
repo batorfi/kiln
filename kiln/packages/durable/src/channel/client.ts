@@ -197,6 +197,12 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     if (!r.ok) throw new ChannelError("bad-request", r.error);
     return r.result as CompareReply | BenchRefusal;
   };
+  const benchMoveOn = async (): Promise<{ step?: string } | BenchRefusal> => {
+    const r = await request({ op: "bench.move-on" });
+    if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
+    if (!r.ok) throw new ChannelError("bad-request", r.error);
+    return r.result as { step?: string } | BenchRefusal;
+  };
   const benchAbout = async (): Promise<BenchAbout | BenchRefusal> => {
     const r = await request({ op: "bench.about" });
     if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);
@@ -400,7 +406,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as JSON;
     },
-    bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout, compare: benchCompare },
+    bench: { start: (id) => bench("bench.start", id), cancel: (id) => bench("bench.cancel", id), status: (id) => bench("bench.status", id), about: benchAbout, compare: benchCompare, moveOn: benchMoveOn },
     featureState: async (feature) => {
       const r = await request({ op: "feature.state", feature });
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the owner (${r.lost})`);

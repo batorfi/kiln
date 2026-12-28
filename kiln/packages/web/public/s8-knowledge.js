@@ -20,7 +20,7 @@
   var hrefOf = function (p) { return p.scope + "/" + p.name.split("/").map(encodeURIComponent).join("/"); };
   var pathOf = function (scope, path) { var name = path.replace(/^pages\//, "").replace(/\.md$/i, ""), p = pages().find(function (x) { return x.scope === scope && x.name === name; }); return p ? linkTo(hrefOf(p), p.title) : h("span", { cls: "path" }, path); };
   var WHOSE = { factory: "This factory", workshop: "The workshop", team: "The team" }, OF = { factory: "this factory", workshop: "the workshop", team: "the team" };
-  var KINDS = { feature: "Features", codebase: "Codebase", reference: "Reference", answer: "Answers", learning: "Learnings", other: "Other pages", concept: "Concepts" };
+  var KINDS = { feature: "Features", codebase: "Codebase", reference: "Reference", answer: "Answers", learning: "Learnings", other: "Other pages", concept: "Concepts", research: "Research" };
   var FLAG = { restricted: ["neutral", "▣", "Restricted"], drifted: ["wait", "●", "Drifted"], due: ["wait", "◷", "Due for review"], contradicted: ["danger", "✗", "Contradicted"], orphaned: ["neutral", "○", "Orphaned"] };
   var cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }, dot = function (s) { return cap(s) + (/[.!?]$/.test(s) ? "" : "."); };
   var person = function (who) { var n = String(who || "").replace(/^human@/, ""); return all && n === all.you ? "you" : n; };

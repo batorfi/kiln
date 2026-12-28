@@ -52,12 +52,15 @@ export const cited = (text: string, of: ReadonlyMap<number, number>): string => 
 const anchor = (id: string): string => id.replaceAll("/", "-");
 /** Text that somebody or a model wrote, for a file that others open: no heading, link to a page or image can come out of it. */
 const safe = (s: string): string => inert(s).replace(/\[\[/g, "\\[\\[").replace(/\]\((?=\S)/g, "]\\(").replace(/^(\s*)([#>]|---)/gm, "$1\\$2").replace(/==/g, "\\=\\=").replace(/ \^(?=[\w-]+$)/gm, " \\^");
-function highlighted(p: Part, of: ReadonlyMap<number, number>, meaning: boolean): string {
-  const spans = (p.passages ?? []).filter((m) => meaning || !m.for.startsWith("meaning")).flatMap((m) => locate(p.text, m.words) ?? []).toSorted((a, b) => a.from - b.from);
-  let out = "", at = 0;
-  for (const s of spans) { if (s.from < at) continue; out += `${safe(p.text.slice(at, s.from))}==${safe(p.text.slice(s.from, s.to))}==`; at = s.to; } // two that overlap are one mark
-  return cited(out + safe(p.text.slice(at)), of);
+export interface Run { text: string; /** The insight or point that rests on it. */ for?: string }
+/** A paragraph with its marked words apart. Two marks that overlap are one. */
+export function runsOf(p: Part, of: ReadonlyMap<number, number>, meaning: boolean, as: (s: string) => string = (s) => s): Run[] {
+  const spans = (p.passages ?? []).filter((m) => meaning || !m.for.startsWith("meaning")).flatMap((m) => { const s = locate(p.text, m.words); return s ? [{ ...s, for: m.for }] : []; }).toSorted((a, b) => a.from - b.from);
+  const out: Run[] = [], put = (text: string, to?: string): void => { if (text !== "") out.push({ text: cited(as(text), of), ...(to ? { for: to } : {}) }); }; let at = 0;
+  for (const s of spans) { if (s.from < at) continue; put(p.text.slice(at, s.from)); put(p.text.slice(s.from, s.to), s.for); at = s.to; }
+  put(p.text.slice(at)); return out;
 }
+const highlighted = (p: Part, of: ReadonlyMap<number, number>, meaning: boolean): string => runsOf(p, of, meaning, safe).map((r) => (r.for ? `==${r.text}==` : r.text)).join("");
 const body = (p: Part, of: ReadonlyMap<number, number>): string => {
   if (p.kind === "code") return `\`\`\`text\n${p.text.replace(/^```.*$/gm, "").trim()}\n\`\`\``;
   if (p.kind === "list" || p.kind === "table") return cited(safe(p.text), of);

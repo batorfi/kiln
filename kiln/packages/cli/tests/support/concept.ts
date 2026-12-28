@@ -15,6 +15,9 @@ import { approveConcept, reviewDraft, type Draft } from "#knowledge/concepts/app
 import { conceptPage } from "#record/config/concept-paths.ts";
 import { makeConceptsPort } from "#knowledge/concepts/port.ts";
 import { readConfig } from "#record/config/read.ts";
+import { makeRelatedConsumer } from "#knowledge/related/after-adding.ts";
+import type { WebOptions } from "#bench/web.ts";
+import type { makeWikiPort } from "../../src/wiki-port.ts";
 import { makeRealBench, type RealBench } from "../../src/bench-port.ts";
 import { ANA, doc, draft, VISION } from "../../../knowledge/tests/support/concepts.ts";
 import { approveAll, drive, PLAIN, walkTo } from "../../../durable/tests/walk/support.ts";
@@ -29,20 +32,22 @@ export interface Live { f: Factory; lane: LaneModule; bench: RealBench; store: B
 export interface C { w: World; asked: TurnInput[]; reply: { now: string | Error }; live: Live; concept(...args: string[]): Promise<Ran>; put(d: Draft): Promise<void>; merge(feature?: string): Promise<void>; settled(): Promise<Difference[]>; pin(feature?: string): Promise<ConceptPinDocData>; restart(): Promise<void> }
 export async function until<T>(what: () => Promise<T | undefined | false>, ms = 20_000): Promise<T> { for (const end = Date.now() + ms; Date.now() < end;) { const x = await what(); if (x) return x; await new Promise((r) => setTimeout(r, 40)); } throw new Error("it did not happen"); }
 /** Opens the factory of a world, as `kiln owner` does. A child process does it too, to be killed. */
-export async function openLive(w: World, turn: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks): Promise<Live> {
+export async function openLive(w: World, turn: (i: TurnInput) => Promise<TurnResult>, hooks?: Hooks, more: { net?: WebOptions; wiki?: ReturnType<typeof makeWikiPort> } = {}): Promise<Live> {
   const head = async (): Promise<WorktreeHead> => ({ head: gitIn(w.repo, "rev-parse", "HEAD").trim(), base: null });
-  const lane = createLane(), bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config) });
-  const f = await openFactory({ hooks, store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], concepts: makeConceptsPort(join(w.root, "wiki")), bench: bench.port, factoryId: "alpha", workers: { runTurn: turn } as never, rebase: { rebase: async () => ({ status: "clean" }), head } as never });
+  const lane = createLane(), bench = await makeRealBench({ hostDir: w.host, configDir: w.config, repoPath: w.repo, factoryId: "alpha", vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, config: () => readConfig(w.config), ...(more.net ? { net: more.net } : {}) });
+  const f = await openFactory({ ...(more.wiki ? { wiki: more.wiki, vaultPath: join(w.root, "wiki"), workshopVaultPath: join(w.root, "shop") } : {}), hooks, store: w.storeDir, configDir: w.config, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...bench.kinds(s)], concepts: makeConceptsPort(join(w.root, "wiki")), bench: bench.port, factoryId: "alpha", workers: { runTurn: turn } as never, rebase: { rebase: async () => ({ status: "clean" }), head } as never });
   await f.serve(); await f.ready;
   f.backbone.register(bench.merged);
+  if (more.wiki) f.backbone.register(makeRelatedConsumer({ f, vaults: { factory: join(w.root, "wiki"), workshop: join(w.root, "shop") }, storeDir: w.storeDir, model: () => MODEL }));
   const store = new BenchStore(w.host);
   return { f, lane, bench, store, close: async () => { await f.close(); bench.close(); store.close(); } };
 }
-export async function withFactory(run: (c: C) => Promise<void>, o: { explorer?: false } = {}): Promise<void> {
+export async function withFactory(run: (c: C) => Promise<void>, o: { explorer?: false; /** r67: another model, its web and its knowledge base. */ turn?: (i: TurnInput) => Promise<TurnResult>; more?: Parameters<typeof openLive>[3]; before?: (w: World) => void } = {}): Promise<void> {
   const w = makeWorld(), vault = join(w.root, "wiki"), asked: TurnInput[] = [], now: C["reply"] = { now: FOUND };
   if (o.explorer !== false) writeFileSync(join(w.config, "agents", "explorer.md"), shippedRole("explorer"));
   writeFileSync(join(w.config, "workshop.yaml"), "name: w\nowner: zsolt\nroles: [operator, decider, curator]\nroster:\n  - person: zsolt\n    roles: [Decider]\n  - person: script:r14\n    roles: [Decider]\n");
-  const open = (): Promise<Live> => openLive(w, async (i) => { asked.push(i); if (now.now instanceof Error) throw now.now; return reply(i, [now.now]); });
+  o.before?.(w);
+  const open = (): Promise<Live> => openLive(w, async (i) => { if (o.turn) return o.turn(i); asked.push(i); if (now.now instanceof Error) throw now.now; return reply(i, [now.now]); }, undefined, o.more);
   const snapshot = (n: never, k: string) => withReader(w.storeDir, (r) => r.snapshot(n, k)) as never;
   const c = {
     w, asked, reply: now, live: await open(),

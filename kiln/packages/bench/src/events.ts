@@ -43,6 +43,20 @@ export function modelUsed(workshopLog: string, session: Session, role: string, u
   }, now);
 }
 
+/** r67: what became of a deep research, in the workshop's record. Numbers and names, never the brief, a search word or a text. The type is named here so the record check can see that each is really written. */
+export type ResearchEvent =
+  | { type: "research.started"; data: { length: string } }
+  | { type: "research.plan-approved"; data: { sections: number; searches: number; sources: number; mostUsd: number; model: string; locality: string } }
+  | { type: "research.stopped"; data: { why: string } }
+  | { type: "research.went-on"; data: { mostUsd: number } }
+  | { type: "research.revised"; data: { version: number; parts: number } }
+  | { type: "research.completed"; data: { page: string; industrial: number; academic: number; findings: number; dropped: number; searches: number; minutes: number; usd: number } }
+  | { type: "research.dropped"; data: object };
+/** `by`: "system" where nobody asked for it. */
+export function researchEvent(workshopLog: string, research: { id: string; factoryId: string }, by: string, e: ResearchEvent, now?: () => number): void {
+  appendWorkshopEvent(workshopLog, { type: e.type, subject: `research:${research.id}`, actor: by === "system" ? by : actorFor(by), data: { researchId: research.id, factory: research.factoryId, ...e.data } }, now);
+}
+
 export function noteCaptured(workshopLog: string, note: Note, by: string, now?: () => number): void {
   appendWorkshopEvent(workshopLog, { type: "bench.note-captured", subject: `note:${note.id}`, actor: actorFor(by), data: { noteId: note.id, source: note.source } }, now);
 }

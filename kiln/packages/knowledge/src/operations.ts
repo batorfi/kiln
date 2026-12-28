@@ -2,6 +2,8 @@
 // findings/revert — what `cli/src/wiki-port.ts`'s `realWikiPort` actually calls. Schedules a keeper/wiki-lint
 // unit (research.md R2), waits for its plain-final-message output (research.md R3), and runs the ONE
 // deterministic finalize step (research.md R4) — never a second, independently-tracked copy of any of this.
+import { mkdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { isConceptPath } from "#record/config/concept-paths.ts";
 import { restoreConcepts } from "./concepts/set.ts";
 import { randomUUID } from "node:crypto";
@@ -188,6 +190,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     for (const p of pagesWritten.filter((x) => stamp.notHis?.includes(x))) { const was = await committedVaultFile(vaultPath, p); if (was !== null) await writeVaultFile(vaultPath, p, was); }
     pagesWritten = pagesWritten.filter((p) => !stamp.notHis?.includes(p));
     if (pagesWritten.length === 0 && stamp.fallbackPage) {
+      if (stamp.asWritten) await mkdir(dirname(join(vaultPath, stamp.fallbackPage)), { recursive: true }); // r67: a research has a folder of its own
       await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
       pagesWritten = [stamp.fallbackPage];
     }

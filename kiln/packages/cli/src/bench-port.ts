@@ -21,6 +21,9 @@ import { modelUsed, sessionEvents, webContacted } from "#bench/events.ts";
 import { researchHandler } from "#bench/research.ts";
 import type { WebDeps } from "#bench/web-access.ts";
 import { takeawaysHandler, type ModelChoice } from "#bench/promote.ts";
+import { RESEARCHER, deepHandler, type DeepDeps } from "#bench/deep/session.ts";
+import { DEEP_STEPS, moveResearches } from "./deep-moves.ts";
+import { factoryPages } from "./deep-pages.ts";
 import { askHandler, beginTending, tendHandler, type KeeperDeps } from "#bench/tend.ts";
 import { reportHandler } from "#bench/spike/report.ts";
 import { SPIKE_ROLE, spikeHandler } from "#bench/spike/session.ts";
@@ -59,6 +62,11 @@ export function benchModelFor(parsed: ParsedConfig, factoryId: string, role: str
   return { model: String(model.id), locality: modelLocalityOf(parsed, model) ?? "remote" }; // unknown counts as remote: it then needs permission
 }
 
+/** r67: the model of a deep research, who runs it, and its price for a million tokens. */
+export function deepModel(parsed: ParsedConfig, factoryId: string): ReturnType<DeepDeps["model"]> {
+  const m = benchModelFor(parsed, factoryId, RESEARCHER), e = [...parsed.models.values()].find((x) => String(x.id) === m.model), cost = e?.cost as { input?: unknown; output?: unknown } | null | undefined;
+  return { ...m, ...(typeof e?.provider === "string" && m.locality !== "local" ? { at: e.provider } : {}), price: typeof cost?.input === "number" && typeof cost.output === "number" ? { input: cost.input, output: cost.output } : null };
+}
 /** `.gitignore` and `.kilnignore` of a repository, for one path: a folder that is excluded excludes what is below it. */
 export async function excluder(repoPath: string): Promise<(path: string) => boolean> {
   const { gitignore, kilnignore } = await loadIgnoreRules(repoPath).catch(() => ({ gitignore: [], kilnignore: [] }));
@@ -118,6 +126,13 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     hostDir: o.hostDir, factoryId: o.factoryId, store, contextOf, vaults: [vaults.factory, vaults.workshop], model: () => benchModelFor(config(), o.factoryId, SORTER), steps: Object.keys(FEED_STEPS), places: () => openPlaces(services()),
     capReached: () => capReached(store, researchPolicy(config()).caps) !== null, start: (id) => module.port.start(id), cancel: (id) => module.port.cancel(id),
   });
+  const web: WebDeps = { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net };
+  const localityOf = (model: string): "local" | "private" | "remote" => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; };
+  // r67: deep research. The researcher's permission for the web counts: it is the same act, only longer
+  const deep: DeepDeps = {
+    store, notebook: desk.notebook, web, research: () => researchPolicy(config()), policy: () => webPolicyFor(config(), o.factoryId, "researcher"), model: () => deepModel(config(), o.factoryId), localityOf, contextOf,
+    pages: async (ids) => (await factoryPages(vaults.factory, (name, key) => services().store.snapshot(name, key))).filter((p) => ids.includes(p.id)), now: Date.now,
+  };
   const module: BenchModule = createBench({
     store,
     handlers: {
@@ -132,17 +147,17 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
       spike: spikeHandler({ store, model: () => benchModelFor(config(), o.factoryId, SPIKE_ROLE), contextOf, isExcluded: excludedAbove, busy: () => modelInUse(services()) }), // r35
       report: reportHandler({ ...desk, model: keeper.model, contextOf }), // r35
       feed: feedSorting.handler, // r54
+      deep: deepHandler(deep, DEEP_STEPS), // r67
       research: researchHandler({
         ...desk, repoPath: o.repoPath, vaults, isExcluded: excluded, standing,
-        web: { policy: (role) => webPolicyFor(config(), o.factoryId, role), search: () => researchPolicy(config()).search, contact: (sessionId, host, policy) => webContacted(desk.workshopLog, { sessionId }, host, policy), net: o.net },
-        localityOf: (model) => { const m = entry(model); return (m && modelLocalityOf(config(), m)) ?? "remote"; },
-        contextOf,
+        web, localityOf, contextOf,
       }),
     },
     about: { hostDir: o.hostDir, configDir: o.configDir, repoPath: o.repoPath, vaults },
     capReached: () => capReached(store, researchPolicy(config()).caps),
+    ended: (session) => { if (session.kind === "deep") moveSoon(); },
     events: (session, what) => sessionEvents(store, session, what),
-    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : session.kind === "feed" ? SORTER : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
+    onUsage: (session, u) => modelUsed(desk.workshopLog, session, session.kind === "research" ? "researcher" : session.kind === "deep" ? RESEARCHER : session.kind === "compare" ? "explorer" : session.kind === "knowledge" ? KEEPER : session.kind === "spike" ? SPIKE_ROLE : session.kind === "feed" ? SORTER : ["concept", "as-is", "opinion"].includes(session.kind) ? MAKER : "notebook-keeper", u),
   });
   let timer: ReturnType<typeof setInterval> | undefined, clock: ReturnType<typeof setInterval> | undefined;
   let telling = false, ingest: Reach["ingest"];
@@ -187,8 +202,14 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
     await compareDue(comparing, await mergedIn(factory.store), (id) => module.port.start(id));
   });
   const lookAtMerges = (): void => void compareMerged().catch(() => { /* it stays due: listed by `kiln concept differences`, and looked at again */ });
+  // r67: one look after another, or two would begin the same step
+  let moving: Promise<unknown> = Promise.resolve();
+  const moveOn = (tryAgain = false): Promise<{ step?: string }> => { const mine = moving.then(() => (factory && !ended ? moveResearches(deep, desk, o.factoryId, (id) => module.port.start(id), tryAgain) : {})); moving = mine.catch(() => {}); return mine; };
+  const moveSoon = (tryAgain = false): void => void moveOn(tryAgain).catch((e: Error) => { if (!ended) console.error(`note: a research could not be moved on: ${e.name}`); }); // the next minute looks again
   const port: BenchModule["port"] = {
     ...module.port,
+    moveOn: () => moveOn(),
+    async about() { const a = await module.port.about(), key = researchPolicy(config()).search?.credentialEnv; return "refused" in a ? a : { ...a, searchKey: !key || Boolean(process.env[key]?.trim()) }; },
     compare: (feature) => inTurn(async () => {
       const m = (await mergedIn(services().store)).find((x) => x.feature === feature);
       if (!m) return { refused: "invalid-move", detail: `"${feature}" was not merged, or was admitted without a concept set` };
@@ -202,5 +223,5 @@ export async function makeRealBench(o: { hostDir: string; configDir: string; rep
   };
   const merged: Consumer = { name: "concept-compare", version: 1, mode: "effect", async deliver(batch) { if (batch.some((e) => e.type === "walk.completed")) lookAtMerges(); } };
   const look = (): void => void tend().catch(() => { /* light help: a notebook that cannot be read now is looked at another time, and its commands say why */ });
-  return { ...module, port, merged, compareMerged, feedDue, lookInFolder, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: (i) => { ingest = i; clock ??= setInterval(tick, 60_000).unref(); tick(); folderClock ??= setInterval(folderDue, FOLDER_LOOK).unref(); folderDue(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); endFolder(); feedSorting.close(); store.close(); } };
+  return { ...module, port, merged, compareMerged, feedDue, lookInFolder, kinds: (s) => { factory = s; return module.kinds(s); }, tend, startTending: (i) => { ingest = i; clock ??= setInterval(() => { tick(); moveSoon(true); }, 60_000).unref(); tick(); moveSoon(); folderClock ??= setInterval(folderDue, FOLDER_LOOK).unref(); folderDue(); timer ??= setInterval(() => { look(); lookAtMerges(); }, HOUR).unref(); look(); lookAtMerges(); }, close: () => { clearInterval(timer); clearInterval(clock); endFolder(); feedSorting.close(); store.close(); } };
 }
