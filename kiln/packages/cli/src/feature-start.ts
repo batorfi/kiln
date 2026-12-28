@@ -16,6 +16,7 @@ import type { ClarifierLook, FeatureBinding, FeatureCopy, FeatureStart, FeatureW
 import { isTest } from "./code-view.ts";
 import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
+import { othersOn } from "#server/board-port.ts";
 import * as copiesPort from "#server/copies-port.ts";
 import { KINDS, list, named, rulesOf } from "./policy-words.ts";
 import { privateIn } from "./private-search.ts";
@@ -36,6 +37,8 @@ export interface FeatureStartOptions {
   proof?(): Promise<Proof>;
   /** The folder of this machine with what people allowed. */
   allowed?: string;
+  /** r66: the board of this machine, and the store of this factory there. Absent: it knows of no other features. */
+  board?: { hostDir: string; store: string };
 }
 export interface RoleLook { role: string; name: string; model: string | null; where: ProviderLocality | null }
 export interface StartLook extends FeatureStart { who: RoleLook[]; /** Kinds of text that may go to models elsewhere, in words. */ leaves: string[]; main: { name: string; commit: string } | null; specKit: string | null }
@@ -191,6 +194,7 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
     keepOnly: async (copy, files) => { const mine = isOf(copy, files), other = (await copiesPort.changedIn(copy.place)).map((x) => x.path).filter((p) => !mine(p)); if (other.length === 0) return []; await copiesPort.putBack(copy.place, other); const left = new Set((await copiesPort.changedIn(copy.place)).map((x) => x.path)); return other.filter((p) => p !== KIT_NOTE && !left.has(p)); },
     putBack: (copy, paths) => copiesPort.putBack(copy.place, paths),
     setAside: (copy, x) => copiesPort.setAside(copy, { ...x, feature: basename(copy.place) }),
+    ...(o.board ? { others: othersOn({ ...o.board, factory: o.factory, repo: o.repo }) } : {}),
     host: {
       place: (copy) => copiesPort.hostOf(copy.place), sends: (copy) => copiesPort.toSend(copy), search: (copy, x) => privateIn(copy.place, x), push: (copy, commit) => copiesPort.pushBranch(copy, commit), open: (copy, x) => copiesPort.openRequest(copy, x), state: (copy, n) => copiesPort.stateOf(copy, n), theirs: (copy) => copiesPort.theirsOf(copy),
       take: (copy, feature) => copiesPort.takeTheirs(copy, feature), merge: (copy, x) => copiesPort.mergeThere(copy, x), mergeHere: (copy, x) => copiesPort.mergeHere(copy, x), close: (copy, n) => copiesPort.closeThere(copy, n), again: (copy, url) => copiesPort.checkAgain(copy, url), output: (copy, url) => copiesPort.outputOf(copy, url),

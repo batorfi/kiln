@@ -16,7 +16,6 @@ export interface SupervisorClient {
   retireFactory(factoryId: string): Promise<unknown>;
   listFactories(): Promise<unknown[]>;
   crossFactoryNeeds(order?: string): Promise<unknown[]>;
-  listOverlaps(): Promise<unknown[]>;
   ownerUp(factory: string, store: string): Promise<{ address: string } | null>;
   requestLease(factoryId: string, model: string, pin?: boolean): Promise<{ loaded: boolean; shared: boolean } | Refusal>;
   releaseLease(factoryId: string, model: string): Promise<{ unloaded: boolean } | Refusal>;
@@ -101,12 +100,6 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
       if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the supervisor (${r.lost})`);
       if (!r.ok) throw new ChannelError("bad-request", r.error);
       return r.result as { address: string } | null;
-    },
-    listOverlaps: async () => {
-      const r = await request({ op: "workshop.overlaps.list" });
-      if ("lost" in r) throw new ChannelError("outcome-unknown", `no answer from the supervisor (${r.lost})`);
-      if (!r.ok) throw new ChannelError("bad-request", r.error);
-      return r.result as unknown[];
     },
     requestLease: async (factoryId, model, pin) => answered(await request({ op: "host.lease.request", factoryId, model, ...(pin !== undefined ? { pin } : {}) }, 0), (why) => refused("store-error", { detail: why })) as { loaded: boolean; shared: boolean } | Refusal,
     releaseLease: async (factoryId, model) => answered(await request({ op: "host.lease.release", factoryId, model }), (why) => refused("store-error", { detail: why })) as { unloaded: boolean } | Refusal,

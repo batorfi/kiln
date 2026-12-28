@@ -29,6 +29,8 @@ import { acquireLock } from "./owner-lock.ts";
 import type { Services } from "./services.ts";
 import type { Report, Store, TaskKind } from "./store.ts";
 import { Watch } from "./walk/watch.ts";
+import { Teller } from "./walk/meet.ts";
+import { meetAct, Waits, type MeetAct } from "./walk/wait.ts";
 import { Backbone } from "./record/backbone.ts";
 import type { Consumer } from "./record/consumer.ts";
 import { factoryLogConsumer } from "./record/consumers/factory-log.ts";
@@ -278,6 +280,8 @@ export interface Factory {
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
   goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
+  /** r66: a person lets a feature wait for another one or ends that, or says of a file that it needs no warning. */
+  meetAct(gateId: string | null, key: Key, by: string, act: MeetAct): Promise<CommandOutcome<{ done: string }>>;
   /** Why a feature stands still, and what can be done. */
   stopOf(feature: string): Promise<StopView | null>;
   /** r63 T040: how the way into main stands, and what a person does there. */
@@ -381,6 +385,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   readyPromise.catch(() => {}); // a caller that never awaits `ready` must not cause an unhandled rejection
   services.whenReady = readyPromise;
   void readyPromise.then(() => { backbone.start(); return ensureArchives(services); }, () => {}).catch(() => {}); // consumers follow the record once the factory has converged; a walk that ended without an archive gets one
+  const teller = new Teller(services); services.waits = new Waits(services); services.tellBoard = (feature) => teller.now(feature); void readyPromise.then(() => { if (!closed) { teller.begin(); services.waits!.look(); } }, () => {}); // r66: the board of this machine hears where the features are
   let closed = false;
   let channel: Channel | undefined;
   let door: { factoryId: string; port: number; secret: string } | null = null;
@@ -435,7 +440,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     lookAgain: (g, key, by) => askAgain(services, g, key, by),
     clarify: { of: (g) => clarifyOf(services, g), act: (g, key, by, act) => clarify(services, g, key, by, act) },
     commandsOf: (feature) => commandsView(services, feature),
-    stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
+    meetAct: (gateId, key, by, act) => meetAct(services, gateId, key, by, act), stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
     goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
     allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
     steer: (unit, text, by) => steer(services, unit, text, by),
@@ -538,7 +543,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         lookAgain: (g, key, by) => askAgain(services, g, key, by), clarify: factory.clarify,
         commandsOf: (feature) => commandsView(services, feature),
         goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
-        stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
+        meetAct: (gateId, key, by, act) => meetAct(services, gateId, key, by, act), stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
         allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
         steer: (unit, text, by) => steer(services, unit, text, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
@@ -582,6 +587,8 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       if (closed) return;
       closed = true;
       await backbone.stop(); // consumers stop first; one stuck in its own code is not waited for
+      await services.waits!.end();
+      await teller.end();
       services.watch.close(); // a waiting `feature next` is released with an error: the client sees a lost connection and retries
       try {
         await channel?.close();

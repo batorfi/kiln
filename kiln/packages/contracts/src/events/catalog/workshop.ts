@@ -20,5 +20,6 @@ export const workshopEntries: CatalogEntry[] = [
       },
       ["featureA", "featureB", "files"],
     ),
+    false, // r66: not written any more; the board of the features (`workshop/src/board.ts`) took its place. Old records stay readable
   ),
 ];

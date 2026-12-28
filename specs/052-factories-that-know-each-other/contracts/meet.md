@@ -7,7 +7,7 @@ Absent: the factory knows of no others, and the gates say so.
 | Call | Answers |
 |---|---|
 | `tell(rows)` | writes this factory's rows on the board |
-| `see(feature)` | the other features of the same project, and the paths without a warning |
+| `see()` | all features of the same project, and the paths without a warning |
 | `wait(feature, other)` / `unwait(feature)` | done, or the circle that it would close |
 | `changed(signal)` | ends when the board is another than before |
 | `quiet(path, on, by)` | sets or takes back "needs no warning" |
@@ -16,12 +16,14 @@ Absent: the factory knows of no others, and the gates say so.
 
 ## Operations of the factory
 
-| Operation | Also | Refused |
+One operation, `meetAct(gate, key, by, act)`, on the channel `gate.meet`. Only a person who may decide there.
+
+| `act` | Does | Refused |
 |---|---|---|
-| `gateWait` | `gate`, `for`, `by`, `key` | not a person who may decide there; the gate is decided; the other one is over, unknown or itself; a circle; a gate other than Work plan and Merge |
-| `gateWaitEnd` | `gate`, `by`, `key` | nothing waits |
-| `pairAgain` | `feature`, `other`, `by`, `key` | one runs already; not at Merge |
-| `noWarning` | `path`, `on`, `by`, `key` | not a person who may decide; a path outside of the project |
+| `{ do: "wait", for: { store, feature } }` | the gate waits | the gate is decided; the other one is over, unknown or itself; a circle; it waits already; a gate other than Work plan and Merge |
+| `{ do: "end-wait" }` | the waiting ends | nothing waits |
+| `{ do: "again", other }` | both are tried again | one runs already; not at Merge |
+| `{ do: "quiet", path, on }` | a file or folder needs no warning; `gate` may be null | a path outside of the project |
 
 The same key twice gives the same answer.
 

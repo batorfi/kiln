@@ -5,7 +5,8 @@ import { gateExists, type GateDocData } from "../gate/documents.ts";
 import { pinnedFlowOfGate } from "../gate/flow.ts";
 import { readConcepts, type Snapshot } from "../concept/documents.ts";
 import type { Services } from "../services.ts";
-import type { NeedsYouItem } from "../types.ts";
+import type { NeedsYouItem, WaitDocData } from "../types.ts";
+import { standsWaiting } from "../walk/wait.ts";
 import type { SpendDocData } from "../spend.ts";
 import { OVER, type WalkDoc } from "../walk/doc.ts";
 import type { StopDocData } from "../walk/stop.ts";
@@ -29,6 +30,7 @@ export async function waitingOnYou(s: Services): Promise<NeedsYouItem[]> {
     if (!gateId) continue;
     const g = await s.store.snapshot<GateDocData>("kiln.gate", gateId);
     if (!gateExists(g)) continue;
+    if (standsWaiting(await s.store.snapshot<WaitDocData>("kiln.wait", gateId))) continue; // r66: a person let it wait for another feature
     const feature = featureOf(gateId) ?? gateId;
     const flow = await pinnedFlowOfGate(s, g, gateId);
     const def = flow?.gates.find((x) => x.key === g.gateKey);

@@ -15,6 +15,7 @@ The old table `overlap_signal` is no longer written or read. It is not deleted.
 | Document | Key | Fields |
 |---|---|---|
 | `kiln.wait` | gate | `for` (store and feature), `title`, `by`, `at`, `standing`, `ended` (`what`: merged, dropped, stopped, sent-back, decided, person; `by`, `at`) |
+| `kiln.meets` | feature | the meetings that are in the record already, with their files |
 | `kiln.pair` | feature | the trials of this Merge gate: for each other feature the three commits, `state`, `command`, `says`, `places`, `at`; `all` for the one with all |
 
 ## States of a trial

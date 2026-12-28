@@ -66,6 +66,9 @@ export interface Services {
   cleanClone?: CleanCloneApi;
   /** r14: tells a waiting `feature next` that something changed for a feature (never a source of truth; the answer is re-read from the store). */
   watch: Watch;
+  /** r66: ends the waits for other features, and tells the board of one feature now. Set by the factory. */
+  waits?: import("./walk/wait.ts").Waits;
+  tellBoard?: (feature: string) => Promise<void>;
   /** r22 (US1, research.md R8): `kiln.config/`'s own directory — `durable` CAN import `record` directly
    * (boundaries.json), unlike `lane`/`workers`/`server`, so this is a plain path, not a port. Defaults to the
    * SAME repo-relative resolution `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` already uses. */

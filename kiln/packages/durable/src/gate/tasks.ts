@@ -5,6 +5,7 @@
 //                  `move.committed` AND returns the task's own terminal state: the move and the completion are the same commit by construction (a).
 // Nothing here sleeps, so there is no timer on a gate or its decision (d, I7). A failed commit is answered `store-error` and the step re-arms its slot — a step never returns without
 // durable progress, or the library would fault it.
+import { waitOver } from "../walk/wait.ts";
 import type { GateDocumentDocData } from "../walk/document-check.ts";
 import { unseenIn } from "../walk/seen.ts";
 import { accepted, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
@@ -75,6 +76,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                   wd.moves = { ...(wd.moves ?? {}), [request.key]: rec };
                   wd.pending = rec;
                   wd.openGateId = null;
+                  await waitOver(tx, gateId, "decided", request.move.decidedBy, at, request.key);
                   if (clarified) await decided(tx, gateId, null, { by: request.move.decidedBy, cause: request.key, at });
                   await appendEvent(tx, { type: "gate.withdrawn", subject: gateId, at, actor: request.move.decidedBy, cause: request.key, data: { target: request.move.target, ...pairOf("note", { kind: "feature-move", feature, key: request.key }, request.move.note) } });
                   await appendEvent(tx, { type: "move.committed", subject: gateId, at, actor: request.move.decidedBy, cause: request.key, data: { kind: "reject", scope: "feature", target: request.move.target, decidedBy: request.move.decidedBy } });
@@ -91,6 +93,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                   await appendEvent(tx, { type: "objection.accepted", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), objections: request.move.accepts.map((a) => a.n) } });
                 }
                 if (request.kind !== "withdraw" && request.move.looked?.length) { const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], met = request.move.looked.filter((l) => l.met).length; await appendEvent(tx, { type: "criteria.looked", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), met, notMet: request.move.looked.length - met } }); }
+                await waitOver(tx, gateId, "decided", request.move.decidedBy, decidedAt, request.key); // r66
                 if (clarified) await decided(tx, gateId, request.move as Move, { by: request.move.decidedBy, cause: request.key, at: decidedAt });
                 if (request.sent) await send(tx, s, gateId, request.key, request.sent);
                 if (request.kind !== "withdraw" && request.move.kind === "approve" && s.work) {

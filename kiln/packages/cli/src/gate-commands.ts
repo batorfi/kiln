@@ -288,7 +288,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const charter = makeRealCharterPort(repo);
     const cleanClone = makeCleanClonePort(treesIn, treeOf);
     // r63: a feature that begins at this factory's Roadmap gate gets a copy of the project of its own, beside the factory's
-    const work = makeFeatureWork({ repo, copies: home ? join(home.configDir, "factories", home.factoryId, "features") : resolve(hostDir, "features", factoryId), factory: factoryId, allowed: resolve(hostDir, "allowed-commands"), config: currentConfig });
+    const work = makeFeatureWork({ repo, copies: home ? join(home.configDir, "factories", home.factoryId, "features") : resolve(hostDir, "features", factoryId), factory: factoryId, allowed: resolve(hostDir, "allowed-commands"), config: currentConfig, board: { hostDir, store: resolve(f.store) } });
     // r34: the private sessions of whoever owns this workshop's bench.
     const lane = real.lane;
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });

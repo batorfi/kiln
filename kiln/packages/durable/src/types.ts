@@ -1,5 +1,6 @@
 // The contract's types, in KILN's own terms (specs/011-durable-core-gate-contract/contracts/{gate-contract,seam-api}.md, data-model.md §2–§5).
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
+import type { OnBoard } from "#contracts/meetings.ts";
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
 import type { FindingBasis } from "#contracts/tools.ts";
@@ -122,8 +123,23 @@ export interface FeatureWorkApi {
   host?: FeatureHostApi;
   /** r65 (R8): which model would ask what is unclear in this copy's specification: another than `wrote`, if the settings allow one. Looked up each time. */
   clarifier?(copy: FeatureCopy, wrote: string | null): Promise<ClarifierLook>;
+  /** r66: the other features of this project on this machine. */
+  others?: OthersApi;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
+}
+/** r66: what other features of this machine do in the same project. Absent, or while the board cannot be read: the gates say that nothing is known. */
+export type TellRow = Omit<OnBoard, "store" | "factory" | "project" | "projectName" | "repo" | "waitsFor">;
+export interface OthersApi {
+  /** This factory's rows on the board. `all`: these are all that it has. */
+  tell(rows: TellRow[], all?: boolean): Promise<void>;
+  /** All features of this project, this factory's own too, and the files and folders of it that need no warning. */
+  see(): Promise<{ store: string; factory: string; project: string; projectName: string; all: OnBoard[]; quiet: string[] }>;
+  wait(feature: string, other: { store: string; feature: string }): Promise<"done" | "unknown" | "over" | { circle: OnBoard[] }>;
+  unwait(feature: string): Promise<void>;
+  /** Ends when another process has changed the board, or with the signal. */
+  changed(signal: AbortSignal): Promise<void>;
+  quiet(path: string, on: boolean, by: string): Promise<void>;
 }
 /** `lines`: as in a diff. Null: it is no text, or there was no room for it. */
 export interface OldTest { path: string; gone?: true; lines: string | null; cut?: true }
@@ -803,11 +819,15 @@ export interface RelatedReadDocData {
   /** The look that read it last, what it was judged beside, and what came of it. */
   look?: string; asked?: string[]; found?: number; dropped?: Record<string, number>;
 }
+/** r66 `kiln.meets`, keyed by feature: the meetings that are in the record already, by the other feature, so that each is there once for each set of files. */
+export interface MeetsDocData { met?: Record<string, { files: string[]; other: string | null; factory: string }> }
 /** r66 `kiln.wait`, keyed by gate: a person lets this feature wait for another one. `title`: null for a restricted one. */
 export interface WaitDocData {
   for?: { store: string; feature: string; factory: string }; title?: string | null; by?: string; at?: number;
-  /** Set while the other one stands still. */ standing?: number | null;
+  /** Since when it stood still already, when the person let this feature wait: that alone does not end it. */ standing?: number | null; /** At which gate it was then: sent back before it, the waiting ends. */ place?: number;
   ended?: { what: "merged" | "dropped" | "stopped" | "sent-back" | "decided" | "person"; by: string | null; at: number };
+  /** After it was merged, at Work plan: what came of bringing main in, and the planned files that it changed. */
+  main?: { commit: string; ahead: number; brought: boolean; conflicts: string[] } | { problem: string }; changed?: { path: string; task: number | null }[];
 }
 export type PairState = "waits" | "runs" | "fits" | "lines" | "fails" | "unsteady" | "not-tried";
 /** One trial of this feature together with another one. `heads`: this one, the other one, main. */

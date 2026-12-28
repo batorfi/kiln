@@ -3,6 +3,8 @@
 export class Watch {
   private readonly waiters = new Map<string, Set<{ resolve: () => void; reject: (e: Error) => void }>>();
   private closed = false;
+  /** r66: hears of every feature that changed. It must return at once. */
+  heard: ((feature: string) => void) | null = null;
 
   /** Arms a waiter for `feature`: it settles on the next `notify` (or rejects when the owner closes). Arm BEFORE reading the store, so a change between the read and the wait is never lost. */
   arm(feature: string): { promise: Promise<void>; disarm: () => void } {
@@ -22,6 +24,7 @@ export class Watch {
     };
   }
   notify(feature: string): void {
+    this.heard?.(feature);
     const set = this.waiters.get(feature);
     if (!set) return;
     this.waiters.delete(feature);

@@ -30,19 +30,19 @@ description: "Task list for Factories that know of each other (r66)"
 
 ## Phase 3: The board and the meetings (part B, foundation for US1, US2 and US4)
 
-- [ ] T010 [P] Tests in `contracts/tests/meetings.test.ts`, then `contracts/src/meetings.ts`, pure: files, patterns, folders as remarks, documents left out, no warning, restricted features; the ten pairs (R3, FR-002, SC-001).
-- [ ] T011 [P] Tests in `workshop/tests/board.test.ts`, then `workshop/src/board.ts`: rows, one project in two clones, two projects from one template, a retired factory, a circle of waits refused in one transaction, the change counter (R1, R2, R4, SC-006).
-- [ ] T012 Tests, then telling the board: `durable/src/walk/meet.ts` and the port in `durable/src/types.ts`, `cli/src/feature-start.ts` and `server/src/board-port.ts`: at each gate, each commit of a task, each stop, at the end and at a start (FR-001, FR-007).
-- [ ] T013 `workshop/src/overlap.ts`, its test, its call in `server/src/supervisor/supervisor.ts` and its operation on the workshop's channel are taken out. Old events stay readable.
+- [X] T010 [P] Tests in `contracts/tests/meetings.test.ts`, then `contracts/src/meetings.ts`, pure: files, patterns, folders as remarks, documents left out, no warning, restricted features; the ten pairs (R3, FR-002, SC-001).
+- [X] T011 [P] Tests in `workshop/tests/board.test.ts`, then `workshop/src/board.ts`: rows, one project in two clones, two projects from one template, a retired factory, a circle of waits refused in one transaction, the change counter (R1, R2, R4, SC-006).
+- [X] T012 Tests, then telling the board: `durable/src/walk/meet.ts` and the port in `durable/src/types.ts`, `cli/src/feature-start.ts` and `server/src/board-port.ts`: at each gate, each commit of a task, each stop, at the end and at a start (FR-001, FR-007).
+- [X] T013 `workshop/src/overlap.ts`, its test, its call in `server/src/supervisor/supervisor.ts` and its operation on the workshop's channel are taken out. Old events stay readable.
 
 ## Phase 4: I hear early (part C, US1)
 
 **Goal**: a person hears of a meeting at the gate, and can let the feature wait. **Independent test**: `durable/tests/walk/wait.test.ts`.
 
-- [ ] T014 [US1] Tests, then `meets` and `underWay` in the briefs of Roadmap, Architecture, Work plan and Merge: `durable/src/walk/{meet,full-brief}.ts`. It is no part of the state that a decision is bound to (FR-003, FR-004).
-- [ ] T015 [US1] Tests, then `durable/src/walk/wait.ts` and the operations `gateWait` and `gateWaitEnd` through `durable/src/{factory,types}.ts` and `durable/src/channel/`: who may, each way it ends, a decision ends it, a circle, a restart (R4, FR-005, FR-006).
-- [ ] T016 [US1] Tests, then `durable/src/needs/waiting.ts`: a gate that waits is not under "Needs you", and is again afterwards, with what happened.
-- [ ] T017 [US1] Tests, then `noWarning` (FR-008).
+- [X] T014 [US1] Tests, then `meets` and `underWay` in the briefs of Roadmap, Architecture, Work plan and Merge: `durable/src/walk/{meet,full-brief}.ts`. It is no part of the state that a decision is bound to (FR-003, FR-004).
+- [X] T015 [US1] Tests, then `durable/src/walk/wait.ts` and the operations `gateWait` and `gateWaitEnd` through `durable/src/{factory,types}.ts` and `durable/src/channel/`: who may, each way it ends, a decision ends it, a circle, a restart (R4, FR-005, FR-006).
+- [X] T016 [US1] Tests, then `durable/src/needs/waiting.ts`: a gate that waits is not under "Needs you", and is again afterwards, with what happened.
+- [X] T017 [US1] Tests, then `noWarning` (FR-008).
 
 ## Phase 5: Two features together (part D, US2)
 
