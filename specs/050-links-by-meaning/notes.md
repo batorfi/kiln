@@ -20,3 +20,7 @@
 The first try was stopped before anything was sent: the trial's factory had no rules that allow a model elsewhere. The screen said that the model could not be reached; now it says that the factory's rules do not allow it.
 
 In all $0.03. Not tried: a real knowledge base, and pages in another language.
+
+## Found in the security review (T027)
+
+The task was ticked before the whole diff had been read. The full reading found one fault: a page that was restricted after an open page had got a line to it stayed named on the open page, against FR-019. KILN takes the line out now: at once when the page is restricted through KILN, and the next time it works on links when the file was changed by hand. The restricted page keeps its own line. The history of the knowledge base still holds the old line. A contradiction between the two that is already listed under Upkeep keeps its wording.

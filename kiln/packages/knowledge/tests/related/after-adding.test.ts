@@ -47,6 +47,12 @@ test("a page that a person writes is an addition too; one they change is not", (
   const now = await savePage(r.f, r.vaults.factory, "factory", { name: "bank-rules", text: `${r.page("bank-rules")}\nMore.\n`, digest: digestOfPage(r.page("bank-rules")) }, "human@anna");
   assert.ok(!("code" in now), JSON.stringify(now)); await new Promise((d) => setTimeout(d, 200)); assert.equal(r.asked.length, asked); assert.equal((await found(r)).length, 1);
 }));
+test("a page is restricted through KILN: the open page that names it loses its line at once, without a look", () => with_({}, async (r) => {
+  await ingest(r); await until(async () => (await found(r)).length === 1); assert.ok(r.page("payment-retries").includes(LINE));
+  const now = r.page("bank-rules"), s = await savePage(r.f, r.vaults.factory, "factory", { name: "bank-rules", text: now.replace(/^---\n/, "---\nrestricted: true\n"), digest: digestOfPage(now) }, "human@anna"); assert.ok(!("code" in s), JSON.stringify(s)); assert.ok((await r.view()).closed.has("bank-rules"));
+  await until(async () => !r.page("payment-retries").includes("bank-rules")); assert.equal(r.asked.filter((x) => x.role === "page-linker").length, 2, "no model was asked for it");
+}));
+
 test("nothing belongs with it: that is said too, and no page changes", () => with_({ judge: '{"related": []}' }, async (r) => {
   await ingest(r); await until(async () => (await found(r)).length === 1); const f = (await found(r))[0]; assert.deepEqual([f.set, f.suggested, f.dropped, f.failed], [0, 0, 0, undefined]); older(r); assert.ok(!r.page("payment-retries").includes("## Related"));
 }));

@@ -139,7 +139,7 @@ export async function follow(p: Place): Promise<View> {
   }
   if (half.size > 0) v = await viewOf(p.vaults, p.scope, p.storeDir);
   if ([...v.docs.values()].some((d) => alive(d) && (!v.pages.has(d.a!) || !v.pages.has(d.b!))) && (await renamed(p, v))) v = await viewOf(p.vaults, p.scope, p.storeDir);
-  const gone: Change[] = [], removed = new Map<string, Change[]>(), quiet: Change[] = [];
+  const gone: Change[] = [], removed = new Map<string, Change[]>(), quiet: Change[] = [], shut: Change[] = [];
   for (const [key, doc] of v.docs) {
     if (!alive(doc)) continue;
     const s = standOf(doc), there = (n: string): boolean => v.pages.has(n);
@@ -147,14 +147,20 @@ export async function follow(p: Place): Promise<View> {
     const lost: string[] = [];
     for (const n of s.lines) if (!hasLine(v, v.pages.get(n)!.text, seenFrom(doc, n).other) && !hasLine(v, (await committedVaultFile(v.vault, pathOf(v, n))) ?? "", seenFrom(doc, n).other)) lost.push(n);
     if (lost.length > 0) { const by = await lastHand(v, pathOf(v, lost[0])); removed.set(by, [...(removed.get(by) ?? []), { key, doc, to: { state: "turned-down", lines: [], wants: [], down: placesFor(v, doc.a!, doc.b!) } }]); continue; }
+    const barred = barredIn(v, doc);
+    if (barred.length > 0) { const lines = s.lines.filter((n) => !barred.includes(n)), wants = s.wants.filter((n) => placesFor(v, doc.a!, doc.b!).includes(n)); shut.push({ key, doc, to: { ...s, lines, wants, state: lines.length > 0 ? "set" : wants.length > 0 ? "open" : "dropped" } }); continue; }
     const wants = s.wants.filter((n) => placesFor(v, doc.a!, doc.b!).includes(n) && !hasLine(v, v.pages.get(n)!.text, seenFrom(doc, n).other)), stands = quotesStand(v, doc);
     if (s.wants.length > 0 && (!stands || wants.length < s.wants.length)) { const left = stands ? wants : []; quiet.push({ key, doc, to: { ...s, wants: left, state: s.lines.length > 0 ? "set" : left.length > 0 ? "open" : "dropped" } }); }
   }
   if (gone.length > 0) await change(p, v, { decision: randomUUID(), what: "found", by: "factory", person: false, summary: "related: lines that led to a page that is gone" }, gone);
   for (const [by, list] of removed) await change(p, v, { decision: randomUUID(), what: "removed", by, person: false, summary: "related: a line was taken out by hand, so the other page loses its own" }, list);
+  if (shut.length > 0) await change(p, v, { decision: randomUUID(), what: "found", by: "factory", person: false, summary: "related: an open page does not name a restricted one" }, shut);
   if (quiet.length > 0) await change(p, v, { decision: randomUUID(), what: "found", by: "factory", person: false, summary: "" }, quiet);
-  return gone.length + removed.size + quiet.length > 0 ? viewOf(p.vaults, p.scope, p.storeDir) : v;
+  return gone.length + removed.size + shut.length + quiet.length > 0 ? viewOf(p.vaults, p.scope, p.storeDir) : v;
 }
+/** The open pages with a line that names a page which was restricted since (FR-019). */
+const barredIn = (v: View, d: RelationDocData): string[] => (d.lines ?? []).filter((n) => !v.closed.has(n) && v.closed.has(seenFrom(d, n).other));
+export const namesRestricted = (v: View): boolean => [...v.docs.values()].some((d) => barredIn(v, d).length > 0);
 const alive = (d: RelationDocData): boolean => (d.lines?.length ?? 0) + (d.wants?.length ?? 0) > 0;
 const hasLine = (v: View, text: string, other: string): boolean => readRelated(text).lines.some((l) => named(v, l.link) === other);
 /** Both quoted places are where they were. One that a person wrote has none. */

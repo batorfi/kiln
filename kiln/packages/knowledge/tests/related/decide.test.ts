@@ -132,4 +132,11 @@ test("a page of the workshop, a concept and a restricted page: only the other or
   assert.equal(r.page("try-again", "workshop"), page("Trying again", "Never try again without a limit.")); assert.equal(git(r.vaults.workshop, ["status", "--porcelain"]), "");
 }));
 
+test("a page that becomes restricted later: the open page loses the line that names it, and the restricted one keeps its own", () => room({ factory: FILES }, async (r) => {
+  const was = r.page("payment-retries"), k = await bank(r); await act(r, { do: "accept", relations: [{ key: k }] }); assert.deepEqual([says(r, "payment-retries").length, says(r, "bank-rules").length], [1, 1]);
+  writeFileSync(join(r.vaults.factory, "pages/bank-rules.md"), r.page("bank-rules").replace(/^---\n/, "---\nrestricted: true\n")); commit(r.vaults.factory, "closed"); assert.ok((await r.view()).closed.has("bank-rules"));
+  await follow(place(r)); assert.deepEqual(says(r, "payment-retries"), []); assert.equal(r.page("payment-retries"), was); assert.equal(says(r, "bank-rules").length, 1); assert.deepEqual((await stand(r, k)).lines, ["bank-rules"]);
+  assert.doesNotMatch(r.log()[0], /bank-rules/);
+}));
+
 test("nothing at all, and more than fifty at once, are refused", () => room({ factory: FILES }, async (r) => { for (const relations of [[], Array.from({ length: 51 }, (_, i) => ({ key: String(i) }))]) assert.match((await act(r, { do: "accept", relations })).detail, /between 1 and 50/); }));

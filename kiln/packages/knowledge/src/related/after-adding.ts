@@ -10,7 +10,7 @@ import { whereRuns } from "#workers/conversation.ts";
 import { ensureVault, gitWith, inTurn } from "../vault.ts";
 import { KeeperFailed } from "../keeper.ts";
 import { candidates, checked, readList, tellJudge, tellList, type Found } from "./ask.ts";
-import { asChange, change, decidedBefore, follow, type Place } from "./decide.ts";
+import { asChange, change, decidedBefore, follow, namesRestricted, type Place } from "./decide.ts";
 import { wordsIn } from "./likely.ts";
 import { askUnit } from "./unit.ts";
 import { digestOf, pageKey, takesLines, viewOf, type Own, type Vaults, type View, wordsDigest } from "./view.ts";
@@ -87,6 +87,8 @@ export function makeRelatedConsumer(d: Linking, from = 1): Consumer {
   return {
     name: "knowledge-related", version: 1, from, mode: "effect",
     async deliver(batch, signal) {
+      // a page may have been restricted just now: the open ones do not wait for the next look to stop naming it
+      if (batch.some((e) => e.type === "wiki.page-edited")) for (const scope of ["factory", "workshop"] as const) if (namesRestricted(await viewOf(d.vaults, scope, d.storeDir))) await inTurn(d.vaults[scope], () => follow({ f: d.f, vaults: d.vaults, scope, storeDir: d.storeDir }));
       for (const e of batch) {
         const here = fromOf(e); if (here === null) continue;
         const all = await recordOf(d.storeDir), last = new Map(all.filter((x) => x.seq <= e.seq && fromOf(x) !== null).map((x) => [fromOf(x)!, x])); // also one that failed before is tried once more
