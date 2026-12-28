@@ -14,3 +14,7 @@
 .newline { padding: var(--space-3) var(--space-4); background: var(--color-status-ok-bg); border-radius: var(--radius-md); }
 @media (max-width: 719px) { .lengths { grid-template-columns: minmax(0, 1fr); } }
 .wide > .stack > .card { margin-top: 0 !important; }
+.insights { margin: 0; padding-left: 1.4rem; } .insights li { padding: var(--space-1) 0; max-width: 72ch; line-height: 1.6; }
+.paper .passage { background: var(--color-action-subtle); padding: 1px 3px; border-radius: 3px; }
+.for-factory { border: 1px solid var(--color-action-primary); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin: var(--space-6) 0; } .for-factory h2 { margin-top: 0; } .for-factory .part { padding: var(--space-3) 0; }
+.here { display: inline-block; font-size: .75rem; font-weight: 600; color: var(--color-action-primary); border: 1px solid currentColor; border-radius: 99px; padding: 0 var(--space-2); }

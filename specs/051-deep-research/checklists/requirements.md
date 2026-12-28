@@ -32,4 +32,5 @@
 ## Notes
 
 - Parallel, and the standard model, are named because the person decided on them, or because they decide what leaves the machine.
+- Whether prose is good (FR-016a, SC-003a) is judged by a person; the machine checks only that a chapter is paragraphs, that sources stand and that each insight leads to a passage.
 - Cost and duration are proposals until the paid trial (SC-003), which is asked for first.
