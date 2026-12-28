@@ -29,7 +29,7 @@ Its last message ends with one block of JSON. Everything before it is ignored.
 
 The same `key` gives the same answer. Refusals: `not-authorized`, `unknown-gate`, `stale` (decided, or answered already), `invalid-move` with words.
 
-`GET` of the gate's page has `clarify` beside `document`: `can` or `why` not, `model`, `where`, `same`, `left` (dollars), `runsLeft`, and the state. A gate other than Specification has none.
+`GET /gate/document` has `clarify` beside the document, read before it: `why` not (or null), `model`, `place`, `same`, `left` and `limit` (dollars), `runsLeft`, and the state `now`. `POST /gate/act` with `act: "clarify"` does one of the above and gives the document back. A decision carries `clarified`, the number of the last change that was read. A gate other than Specification has none.
 
 ## In the terminal
 

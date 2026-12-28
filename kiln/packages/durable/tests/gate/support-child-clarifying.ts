@@ -1,4 +1,4 @@
-// A process that owns a factory and lets a specification be clarified. It ends itself at a chosen point, as a crash would: `clarify.written#2` is the second time that it gets there.
+// A process that owns a factory and lets a specification be clarified. It ends itself at a chosen point, as a crash would: `feature.clarify-written#2` is the second time that it gets there.
 import { openPlayed, turnsIn, whole } from "../walk/support-child/feature-owner.ts";
 import { approveRoadmap, openRoadmap, withRows } from "../walk/support-child/roadmap.ts";
 import { walkTo } from "../walk/support.ts";

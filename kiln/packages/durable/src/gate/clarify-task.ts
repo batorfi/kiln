@@ -90,7 +90,7 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
     name: "kiln.clarify", version: 1, initial: (i) => (i.kind === "take-back" ? { phase: "back" } : i.kind === "answer" && !i.entered ? { phase: "entry" } : { phase: "ask" }),
     phases: {
       entry: async (t, run) => {
-        const text = await fileNow(t); await s.hooks.at("clarify.entry"); if (run.signal.aborted) return;
+        const text = await fileNow(t); await s.hooks.at("feature.clarify-entry"); if (run.signal.aborted) return;
         await step(t, run, async (tx, d) => {
           const a = answerIn(t, d); if (text === null) return failed(d, t, "unreadable", gone); let after: string;
           try { after = hasEntry(text, { asks: a.asks, answer: a.text }) ? text : withEntry(text, { asks: a.asks, answer: a.text }, day(a.at)); } catch (e) { if (!(e instanceof PartError)) throw e; return failed(d, t, "unreadable", e.message); }
@@ -100,7 +100,7 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
       ask: async (t, run) => {
         const text = await fileNow(t); let r: Awaited<ReturnType<typeof toldNow>> | null = null, why = gone;
         if (text !== null) try { r = await toldNow(t, text, t.checkpoint.wrong); } catch (e) { why = (e as Error).message; }
-        await s.hooks.at("clarify.ask"); if (run.signal.aborted) return;
+        await s.hooks.at("feature.clarify-ask"); if (run.signal.aborted) return;
         await step(t, run, async (tx, d) => {
           if (!r) return failed(d, t, "unreadable", why); const { feature, gate, round, model, roleVersion } = t.input, label = `clarify:${gate}:${round}`;
           const id = await tx.createTask("kiln.unit", plain({ label, steps: 1, role: CLARIFIER, model, workspace: r.copy.place, needsLane: true, feature, atLimit: "end", territory: [], writesOnly: true, ...(roleVersion !== undefined ? { roleVersion } : {}), told: r.told.text, ...(r.background ? { background: r.background } : {}) }) as unknown as JSON, { kind: "task", taskId: t.id });
@@ -110,7 +110,7 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
         });
       },
       take: async (t, run) => {
-        const { unitId, again, saw } = t.checkpoint, [o] = await run.outcomes([unitId]); await s.hooks.at("clarify.take"); if (run.signal.aborted) return;
+        const { unitId, again, saw } = t.checkpoint, [o] = await run.outcomes([unitId]); await s.hooks.at("feature.clarify-take"); if (run.signal.aborted) return;
         // the record says that a step failed, also when nobody waits for it any more
         const why = o!.status === "completed" ? null : o!.status === "failed" ? o!.message : ((o as { reason?: string }).reason ?? "it was stopped");
         await step(t, run, async (tx, d) => {
@@ -123,7 +123,7 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
         });
       },
       apply: async (t, run) => {
-        const { wanted, questions, again, saw } = t.checkpoint, text = await fileNow(t), used = await usedBefore(t), template = await templateOf(t), path = await pathOf(t); await s.hooks.at("clarify.apply"); if (run.signal.aborted) return;
+        const { wanted, questions, again, saw } = t.checkpoint, text = await fileNow(t), used = await usedBefore(t), template = await templateOf(t), path = await pathOf(t); await s.hooks.at("feature.clarify-apply"); if (run.signal.aborted) return;
         await step(t, run, async (tx, d) => {
           if (text === null) return failed(d, t, "unreadable", gone); if (d.stopping) { await end(tx, d, t, "stopped"); return over(true); }
           // read in this commit, so that words which the person writes at this moment are not overwritten
@@ -135,7 +135,7 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
         });
       },
       back: async (t, run) => {
-        const text = await fileNow(t); await s.hooks.at("clarify.back"); if (run.signal.aborted) return;
+        const text = await fileNow(t); await s.hooks.at("feature.clarify-back"); if (run.signal.aborted) return;
         await step(t, run, async (tx, d) => {
           const a = answerIn(t, d), stay = (names: string[]): Next => { Object.assign(d, { state: d.before!, inTheWay: names, task: null, busy: false }); delete d.before; return over(false); }; if (text === null) return stay([SPEC]);
           const names = blocked(text, plain(a), plain(await tx.doc<GateDraftDocData>("kiln.gate-draft", draftKey(t.input.gateId, t.input.by), {}))), r = takenBack(text, { asks: a.asks, answer: a.text, changes: plain(a.parts) }); if (names.length > 0 || "inTheWay" in r) return stay(names.length > 0 ? names : (r as { inTheWay: string[] }).inTheWay);
@@ -143,11 +143,11 @@ export function clarifyKind(s: Services): TaskKind<ClarifyJob, Check, { done: bo
         });
       },
       write: async (t, run) => {
-        const { put, from, then } = t.checkpoint, now = await fileNow(t); await s.hooks.at("clarify.kept"); if (run.signal.aborted) return;
+        const { put, from, then } = t.checkpoint, now = await fileNow(t); await s.hooks.at("feature.clarify-kept"); if (run.signal.aborted) return;
         // somebody else wrote into the file in between: their text counts, and the change is made anew in it
         if (now !== put.before && now !== put.after) return step(t, run, async (_tx, d) => { d.busy = false; return on(from === "entry" ? { phase: "entry" } : from === "back" ? { phase: "back" } : then!); });
         if (now !== put.after) await s.work!.write!(await copyOf(t.input.feature), [{ path: await pathOf(t), text: put.after }]);
-        await s.hooks.at("clarify.written"); if (run.signal.aborted) return;
+        await s.hooks.at("feature.clarify-written"); if (run.signal.aborted) return;
         await step(t, run, async (tx, d) => {
           const g = await tx.doc<GateDocumentDocData>("kiln.gate-document", t.input.gateId, {}), a = answerIn(t, d), list = await tx.doc<ClarifiedDocData>("kiln.clarified", ownWordsKey(t.input.feature, t.input.gate), {}), at = s.now(), all = plain(list.list ?? []), its = (x: { gateId: string; n: number }): boolean => x.gateId === t.input.gateId && x.n === a.n;
           g.files = plain(g.files!).map((f) => (f.name === SPEC ? { ...f, text: put.after, digest: sha256Hex(put.after) } : f)); d.busy = false; if (put.after !== put.before) d.change = (d.change ?? 0) + 1;

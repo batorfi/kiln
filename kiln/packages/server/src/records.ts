@@ -45,7 +45,7 @@ export function foldLine(lines: Map<string, Line>, e: Event): void {
     case "feature.closed": end("given up"); l.closed = true; break;
     case "unit.started": l.halted = null; l.steps += l.running.has(unit) ? 0 : 1; l.running.set(unit, String(d.label)); l.began_.set(`${unit}`, at(e)); if (l.outcome === "stopped") { l.outcome = "under way"; l.ended = null; } break;
     case "unit.settled": case "unit.aborted": l.running.delete(unit); break;
-    case "unit.failed": l.running.delete(unit); l.outcome = "stopped"; l.ended = at(e); l.last = String(d.label); l.reason = String(d.reason ?? ""); break;
+    case "unit.failed": l.running.delete(unit); if (l.open.size > 0) break; /* r65: something asked beside a gate failed, and the gate waits as before */ l.outcome = "stopped"; l.ended = at(e); l.last = String(d.label); l.reason = String(d.reason ?? ""); break;
     case "task.stopped": l.halted = { what: String(d.what ?? ""), at: at(e) }; l.ended = null; break;
     case "task.resumed": if (d.how === "end") { l.outcome = "stopped"; l.ended = at(e); } else l.halted = null; break;
     case "walk.completed": end("merged"); break;

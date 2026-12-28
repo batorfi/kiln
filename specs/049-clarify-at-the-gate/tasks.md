@@ -52,10 +52,10 @@ description: "Task list for Clarify at the Specification gate (r65)"
 
 ## Phase 6: Browser and terminal (part D)
 
-- [ ] T017 [US1] Tests in `cli/tests/gate-service.test.ts`, then `cli/src/{document-view,gate-service}.ts`: the offer or why not, the state, each act.
-- [ ] T018 [US1] The page as designs c1 to c4 and c6: `web/public/{document,factory-pages}.js` and its styles; `cli/tests/clarify-browser.test.ts` with the keyboard, at 390 pixels, in dark, with the focus on the next question (SC-006).
-- [ ] T019 [US1] Tests in `cli/tests/gate-clarify.test.ts`, then `kiln gate clarify` as design c5: `cli/src/{gate-paper-commands,gate-usage,main}.ts`.
-- [ ] T020 [US3] Taking back and the special cases on the page and in the terminal, in the tests of T018 and T019.
+- [x] T017 [US1] Tests in `cli/tests/gate-service.test.ts`, then `cli/src/{document-view,gate-service}.ts`: the offer or why not, the state, each act.
+- [x] T018 [US1] The page as designs c1 to c4 and c6: `web/public/{document,factory-pages}.js` and its styles; `cli/tests/clarify-browser.test.ts` with the keyboard, at 390 pixels, in dark, with the focus on the next question (SC-006).
+- [x] T019 [US1] Tests in `cli/tests/gate-clarify.test.ts`, then `kiln gate clarify` as design c5: `cli/src/{gate-paper-commands,gate-usage,main}.ts`.
+- [x] T020 [US3] Taking back and the special cases on the page and in the terminal, in the tests of T018 and T019.
 
 ## Phase 7: The role, and the end (part E)
 

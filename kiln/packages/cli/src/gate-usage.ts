@@ -10,6 +10,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln gate change <part> --with <file>|--undo
        kiln gate approve|revise|reject [--note <text>] [--target <gate>] [--yes]  (r63: decides, and sends what you wrote. --accept "O2: <why>" for each objection that is still open, --looked "SC-004: met" for what only a person can judge)
        kiln gate look-again [--gate <id>] [--in <factory>|--store <dir>]  (r63: the judge reads the document again, with your own words in it)
+       kiln gate clarify [--yes] [--gate <id>] [--in <factory>|--store <dir>]  (r65: KILN looks for what is unclear in the specification that waits, and asks one question at a time. For a script: --answer, --suggested, --stop, --undo <n>, --take|--keep <part>, --again, --json)
        kiln gate commands [--allow "<command>"] [--packages "<command>"]  (r63: what KILN runs after each task, and what came of it at the safe point)
        kiln gate built [--gate <id>]  (r63: what was built, by requirement and commit, and what KILN ran)
        kiln gate state --store <dir> --gate <id>
