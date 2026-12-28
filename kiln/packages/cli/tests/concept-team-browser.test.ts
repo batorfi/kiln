@@ -134,7 +134,7 @@ test("a harmful page from another member does nothing: no request leaves for ano
     p.requests.length = 0;
     const quiet = async (): Promise<void> => {
       await new Promise((r) => setTimeout(r, 300));
-      assert.deepEqual(await p.run("return [window.taken ?? null, document.querySelectorAll('main img, main script, main iframe, main object, main foreignObject, main image, main use, main style').length, [...document.querySelectorAll('main a')].filter((a) => !/^(#|\\/|knowledge#)/.test(a.getAttribute('href'))).length, [...document.querySelectorAll('main *')].flatMap((e) => e.getAttributeNames()).filter((n) => n.startsWith('on')).length];"), [null, 0, 0, 0]);
+      assert.deepEqual(await p.run("return [window.taken ?? null, document.querySelectorAll('main img, main script, main iframe, main object, main foreignObject, main image, main use, main style').length, [...document.querySelectorAll('main a')].filter((a) => !/^(#|\\/|knowledge#|bench#\\/research\\/new\\/[a-z0-9-]+$)/.test(a.getAttribute('href'))).length, [...document.querySelectorAll('main *')].flatMap((e) => e.getAttributeNames()).filter((n) => n.startsWith('on')).length];"), [null, 0, 0, 0]);
     };
     await open(`/proposal/${id}`); await p.run("document.querySelectorAll('details').forEach((d) => { d.open = true; });"); await quiet();
     assert.match(await p.run("return document.querySelector('main').textContent;"), /<img src=/, "it is shown as the text it is");

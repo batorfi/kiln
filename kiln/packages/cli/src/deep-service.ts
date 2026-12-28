@@ -15,10 +15,11 @@ import type { Comment, Deep, DeepRecords, Kept, Version } from "#bench/deep/reco
 import * as review from "#bench/deep/review.ts";
 import type { Desk } from "#bench/desk.ts";
 import { researchEvent } from "#bench/events.ts";
+import { sourceInfo } from "#bench/search.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import { readConfig } from "#record/config/read.ts";
-import { researchPolicy, webPolicyFor } from "#record/config/research-policy.ts";
+import { researchPolicy, SEARCHES_PER_MONTH, webPolicyFor } from "#record/config/research-policy.ts";
 import { deepModel } from "./bench-port.ts";
 import { factoryPages, proposed } from "./deep-pages.ts";
 import type { IngestAs } from "./promotion-tiers.ts";
@@ -56,6 +57,9 @@ export class DeepService {
   /** The factory looks what is next. It does so by itself as well, so a failure here loses nothing. */
   async #go(): Promise<void> { await this.h.port.moveOn?.(); }
   async #halt(id: string): Promise<void> { for (const s of this.deep.steps(id)) if (s.state === "running") await this.h.port.cancel(s.sessionId); }
+
+  /** Searches of this month, over everything on this machine. Null: no search is set. */
+  month(): { used: number; most: number; at: string } | null { const s = researchPolicy(readConfig(this.h.about.configDir)).search; return s ? { used: this.h.desk.store.searchesThisMonth(), most: s.perMonth ?? SEARCHES_PER_MONTH, at: sourceInfo(s).name } : null; }
 
   // ── the brief ──
   /** What a brief can begin with: the lengths with what they may take, the pages of the factory, and what is missing. */

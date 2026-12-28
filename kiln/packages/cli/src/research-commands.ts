@@ -13,6 +13,7 @@ import type { BenchArgs } from "./bench-args.ts";
 import { benchArgs } from "./bench-args.ts";
 import { Usage, withFactory } from "./bench-client.ts";
 import { benchModelFor, benchVaults, excluder } from "./bench-port.ts";
+import { DEEP_USAGE, deepCommand, isDeep } from "./deep-commands.ts";
 
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln research "question" --store <dir> [--note <id>]... [--path <file, folder or pattern>]... [--web <address>]... [--no-web]
@@ -29,6 +30,8 @@ const ENDED = ["complete", "stopped", "cancelled"];
 type Say = (text: string, data: unknown) => void;
 
 export async function researchCommand(args: string[]): Promise<number> {
+  if (isDeep(args)) return deepCommand(args); // r67
+  if (args.length === 0) { console.error(`ask a question, or begin a deep research: kiln research new\n${USAGE}\n\n${DEEP_USAGE}`); return 2; }
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; };
   const a = benchArgs(args, { values: VALUES, switches: ["json", "no-web", "wait"] });
   if ("error" in a) return usage(a.error);

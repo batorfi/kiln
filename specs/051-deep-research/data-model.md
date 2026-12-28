@@ -13,6 +13,8 @@
 | `deep_version` | research, number | the parts as JSON, by whom, from which version, digest |
 | `deep_comment` | research, number | part, version, words, state, answer |
 | `deep_purse` | research and reservation | dollars, step, settled |
+| `deep_session` | session | the research and the step that it worked for, so that a restart finds them |
+| `deep_note` | research, step, name | what a step left for the next one or for a second try: chosen words, pages that could not be read, when it was begun and stopped, how often completing was tried |
 
 Sources, pages, searches and replies are in the tables that the Bench has.
 

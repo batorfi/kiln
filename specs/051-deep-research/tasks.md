@@ -74,12 +74,12 @@ description: "Task list for Deep research (r67)"
 
 ## Phase 8: Browser and terminal (part G, all stories)
 
-- [ ] T031 [US1] Tests in `cli/tests/deep-commands.test.ts`, then `cli/src/deep-commands.ts` and `kiln concept links`; places in `cli/src/places.ts` (FR-031, d11).
-- [ ] T032 [US1] Routes in `cli/src/deep-routes.ts` and `server/src/door/pass-on.ts`: only the author, fields that are known, digests; tests in `cli/tests/deep-routes.test.ts` (FR-020).
-- [ ] T033 [US1] [US2] `web/public/s17-research.{js,css}`: d1 to d5 and the states of d10.
-- [ ] T034 [US3] [US4] The same: d6, d7 and their states; highlights in the shared renderer of pages.
-- [ ] T035 [US5] d8 and d9; the research filter and the merged part under Knowledge; suggestions under Concepts.
-- [ ] T036 Tests in `cli/tests/deep-browser.test.ts`: the whole way with the keyboard, at 390 pixels, in the dark; pictures compared with the designs (SC-009).
+- [x] T031 [US1] Tests in `cli/tests/deep-commands.test.ts`, then `cli/src/deep-commands.ts` and `kiln concept links`; places in `cli/src/places.ts` (FR-031, d11).
+- [x] T032 [US1] Routes in `cli/src/deep-routes.ts` and `server/src/door/pass-on.ts`: only the author, fields that are known, digests; tests in `cli/tests/deep-routes.test.ts` (FR-020).
+- [x] T033 [US1] [US2] `web/public/s17-research.{js,css}`: d1 to d5 and the states of d10.
+- [x] T034 [US3] [US4] The same: d6, d7 and their states; highlights in the shared renderer of pages.
+- [x] T035 [US5] d8 and d9; the research filter and the merged part under Knowledge; suggestions under Concepts.
+- [x] T036 Tests in `cli/tests/deep-browser.test.ts`: the whole way with the keyboard, at 390 pixels, in the dark; pictures compared with the designs (SC-009).
 
 ## Phase 9: Trial, notes and review (part H)
 

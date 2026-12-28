@@ -23,7 +23,7 @@ What stands in the brief, a source or a page of the factory is material between 
 
 ## For the browser
 
-`GET /bench/deep` lists them. `GET /bench/deep/one?id=` has the brief, the questions, the plan, the progress, the version with its parts, the comments, the changes against another version, and what completing would write. `GET /bench/deep/offer` has the lengths with their likely time and cost, the factory's pages that may be read, and what is missing (key, permission). Only the author gets an answer.
+`GET /bench/deep` lists them. `GET /bench/deep/one?id=` has the brief, the questions, the plan, the progress, the version with its parts, the comments, the changes against another version, and what completing would write. `GET /bench/deep/offer` has the lengths with their likely time and cost, the factory's pages that may be read, and what is missing (key, permission). `GET /bench/deep/completing?id=&name=` has the two pages as they would be written, the names in them that only the factory knows, whether the name is taken, and the digest. `GET /bench/deep` also has the searches of this month. Only the author gets an answer.
 
 `POST /bench/deep/act` takes `start`, `brief`, `answer`, `plan`, `approve`, `stop`, `go-on`, `write-now` (the page from what is there), `edit`, `comment`, `uncomment`, `revise`, `back-to` (an earlier version), `meaning-again`, `source` (its kind, corrected), `complete`, `take-back` and `drop`. `approve`, `complete` and `edit` carry the digest that was shown.
 
@@ -40,9 +40,14 @@ kiln research approve <id> [--digest <digest>]                 without it, shows
 kiln research list
 kiln research read <id> [--part <part>] [--version <n>]      kiln research diff <id> [--from <n>]
 kiln research comment <id> <part> "…"      kiln research edit <id> <part>      kiln research revise <id>
-kiln research stop | drop <id>             kiln research go-on <id> [--most <dollars>]
-kiln research complete <id> [--digest <digest>]
+kiln research stop | drop <id>             kiln research go-on <id> [--most <dollars> | --write-now]
+kiln research complete <id> [--digest <digest>] [--name <name>]      kiln research take-back <id>
+kiln research brief <id>                   the brief, and changes to it with the options of `new`
+kiln research back-to <id> <n>             an earlier version again, as a new one
+kiln research again <id>                   the part about the factory, from its present pages
+kiln research source <id> <n> industrial|academic
+kiln research comment <id> <part> "…" --words "…"      kiln research comment <id> --take-back <n>
 kiln concept links [<concept>] [--approve <n> --digest <digest> | --turn-down <n> | --bring-back <n>]
 ```
 
-`kiln research "question"`, `plan`, `confirm`, `cancel`, `status`, `show` and `follow-up` go on for the single question. An id that begins with `r-` is a deep research, one with `s-` a single question.
+`kiln research "question"`, `plan`, `confirm`, `cancel`, `status`, `show` and `follow-up` go on for the single question. Each of these needs `--store`. An id that begins with `r-` is a deep research, one with `s-` a single question.

@@ -240,12 +240,15 @@
   var active = function (s) { return ["waiting", "running", "asking"].indexOf(s) >= 0; };
   function progress(r) { return [r.pages ? r.pages + (r.mostPages ? " of " + r.mostPages : "") + " web pages read" : null, r.read ? many(r.read, "source") : null, r.usd ? money(r.usd) + (active(r.state) ? " so far" : "") : null].filter(Boolean).join(" · "); }
   function question(noteId) { var area = box("ask" + (noteId || ""), {}); return form("Ask something", function (b) { if (!area.value.trim()) return area.focus(); run(b, function () { return act("research", Object.assign({ text: area.value.trim() }, noteId ? { notes: [noteId] } : {})); }, function (r) { delete typed["ask" + (noteId || "")]; go("/research/" + r.id); }); }, [field("Your question", area), send("See the plan"), note("Nothing starts before you have seen the plan.")], { cls: "card" }); }
+  /** r67: a deep research, on the same tab. Its pages stand in s17-research.js. */
+  var deep = window.kilnDeep(kit, { get: get, act: act, go: go, live: live, place: place, box: box, line: line, lines: lines, form: form, send: send, typed: typed, money: money, dot: dot, cap: cap, facts: facts, person: person, all: function () { return all; } });
   function seeResearches() {
-    return live(function () { return refreshed().then(function () { return all.research; }); }, function (rows, keep) {
+    return live(function () { return Promise.all([refreshed(), deep.list()]).then(function (x) { return { one: all.research, deep: x[1] }; }); }, function (both, keep) {
+      var rows = both.one, every = rows.map(function (r) { return { at: r.at, el: function () { var k = RSTATE[r.state]; return h("div", { cls: "page-row" }, linkTo("/research/" + r.id, r.question, { "data-key": r.id }), " ", pill(k[0], k[1], k[2]), h("p", { cls: "meta" }, ["One question", when(r.at), progress(r), r.state === "stopped" ? r.why : null].filter(Boolean).join(" · "))); } }; }).concat(both.deep.research.map(function (r) { return { at: r.createdAt, el: function () { return deep.row(r); } }; })).sort(function (a, b) { return b.at - a.at; });
       var c = all.caps, today = all.today, used = Math.round(today.ms / 60000);
-      place([header(["Bench"], "Research"), tabs("/research"), waits(), h("div", { cls: "wide" }, h("section", { cls: "card", "aria-label": "Yours" }, h("h2", { cls: "section-label" }, "Yours"), rows.length ? rows.slice(0, 100).map(function (r) { var k = RSTATE[r.state]; return h("div", { cls: "page-row" }, linkTo("/research/" + r.id, r.question, { "data-key": r.id }), " ", pill(k[0], k[1], k[2]), h("p", { cls: "meta" }, [when(r.at), progress(r), r.state === "stopped" ? r.why : null].filter(Boolean).join(" · "))); }) : h("p", {}, "KILN reads the code, the knowledge here and, where you allow it, the web. You see its plan first.")),
-        h("div", { cls: "stack" }, question(), inTeam(), card("Today", [h("p", {}, used + (c.minutesPerPersonPerDay ? " of " + c.minutesPerPersonPerDay : "") + " minutes used, " + money(today.usd) + (c.usdPerPersonPerDay ? " of " + money(c.usdPerPersonPerDay) : "") + "."), modelLine(all.researcher, "read for you")])))], keep);
-    }, function (rows) { return rows.some(function (r) { return active(r.state); }); }, 2500);
+      place([header(["Bench"], "Research", null, [linkTo("/ask", "Ask one question", { cls: "button button--secondary" }), linkTo("/research/new", "Start a deep research", { cls: "button button--primary" })]), tabs("/research"), waits(), h("div", { cls: "wide" }, h("section", { cls: "card", "aria-label": "Yours" }, h("h2", { cls: "section-label" }, "Yours"), every.length ? every.slice(0, 100).map(function (r) { return r.el(); }) : h("p", {}, "KILN reads the code, the knowledge here and, where you allow it, the web. You see its plan first.")),
+        h("div", { cls: "stack" }, deep.which(), question(), inTeam(), deep.month(both.deep.month), card("Today", [h("p", {}, used + (c.minutesPerPersonPerDay ? " of " + c.minutesPerPersonPerDay : "") + " minutes used, " + money(today.usd) + (c.usdPerPersonPerDay ? " of " + money(c.usdPerPersonPerDay) : "") + "."), modelLine(all.researcher, "read for you")])))], keep);
+    }, function (both) { return both.one.some(function (r) { return active(r.state); }) || both.deep.research.some(deep.runs); }, 2500);
   }
   /** A question that came with a link from the Roadmap gate, in this tab's own storage. */
   function carried(key) { var q = kept.read("bench-ask"); if (typeof q === "string" && q) { typed[key] = q; kept.write("bench-ask", null); } }
@@ -448,7 +451,7 @@
       if (at[1] === "promotion" && at[2]) return seePromotion(at[2]);
       if (at[1] === "asked" && at[2]) return seeAsked(at[2]);
       if (at[1] === "ask") return seeAskFrom(at[2]);
-      if (at[1] === "research") return at[2] ? seeResearch(at[2]) : seeResearches();
+      if (at[1] === "research") return !at[2] ? seeResearches() : at[2] === "new" || /^r-/.test(at[2]) ? deep.see(at[2], at[3], at[4]) : seeResearch(at[2]);
       if (at[1] === "spikes") return seeSpikes();
       if (at[1] === "start") return seeStart(at[2], at[3]);
       if (at[1] === "spike" && at[2]) return at[3] ? seeEnd(at[2], at[3] === "abandon") : seeSpike(at[2]);

@@ -1,7 +1,7 @@
 // r44 T007 (FR-004, FR-007, research R1): the one place that starts an editor, or the person's browser with a page of KILN. Its command is started with a list of arguments and never through a shell, so no file name can become a command.
 import { spawn } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { accessSync, constants, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 
 const runs = (p: string): boolean => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } };
@@ -40,4 +40,15 @@ export function startZed(command: string, folder: string, file?: { path: string;
     const timer = setTimeout(() => end(undefined), waitMs), end = (said: string | undefined): void => { clearTimeout(timer); child.unref(); done(said); };
     child.once("error", () => end("it could not be started")); child.once("exit", (code) => end(code === 0 ? undefined : "it ended with an error"));
   });
+}
+/** r67 (d11): a text in the editor that a person set for their terminal (`VISUAL` or `EDITOR`). The file is only theirs, and is gone afterwards. Null: none is set. */
+export async function editText(text: string, name: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  const [command, ...args] = (env.VISUAL || env.EDITOR || "").split(/\s+/).filter(Boolean); if (!command) return null;
+  const at = mkdtempSync(join(tmpdir(), "kiln-edit-")), file = join(at, name);
+  try {
+    writeFileSync(file, text, { mode: 0o600 });
+    const code = await new Promise<number | null>((done) => { const child = spawn(command, [...args, file], { stdio: "inherit", shell: false, env: { ...environment(), ...(env.TERM ? { TERM: env.TERM } : {}) } }); child.once("error", () => done(-1)); child.once("exit", done); });
+    if (code !== 0) throw new Error(code === -1 ? `"${command}" could not be started: set EDITOR to the editor you use` : "the editor ended with an error: nothing was changed");
+    return readFileSync(file, "utf8");
+  } finally { rmSync(at, { recursive: true, force: true }); }
 }

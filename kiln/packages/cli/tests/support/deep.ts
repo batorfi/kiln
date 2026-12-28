@@ -47,7 +47,7 @@ export async function withDeep(run: (x: D) => Promise<void>, o: { answers?: Answ
       turn: async (i) => {
         const step = /^Step: (\S+)/.exec(i.brief ?? "")?.[1] ?? "link"; asked.push({ step, i });
         const n = (counts.get(step) ?? 0) + 1; counts.set(step, n);
-        const said = step === "link" ? (o.linker?.(i.brief ?? "") ?? '{"pages": [], "related": []}') : (o.answers?.[step] ?? OWN[step] ?? ANSWERS[step])!(i.brief!, n, i);
+        const said = step === "link" ? (o.linker?.(i.brief ?? "") ?? '{"pages": [], "related": []}') : await (o.answers?.[step] ?? OWN[step] ?? ANSWERS[step])!(i.brief!, n, i);
         i.onUsage?.({ requestedModel: i.model, servedModel: i.model, provider: "local", locality: "local", tokens: { input: 10, output: 5 }, costUsd: 0, ms: 10 });
         return { kind: "done", result: { label: i.role, results: [typeof said === "string" ? said : JSON.stringify(said)] } };
       },
