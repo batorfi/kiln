@@ -1,0 +1,6 @@
+c1-offer 2640
+c2-question 3060
+c3-answers 3130
+c4-states 1340
+c5-terminal 1240
+c6-narrow 2060 1290

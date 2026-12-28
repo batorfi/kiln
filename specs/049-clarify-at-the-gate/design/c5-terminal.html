@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The same in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="clarify.css"></head>
+<body><div class="app"><main class="content" data-nav="Needs you" data-factory="billing" data-state="wait"><div class="page-header"><div><p class="breadcrumb">States</p><h1>The same in the terminal</h1><p class="page-header__subtext">For the reader of the drawing.</p></div></div><div class="stack"><div><p class="state-name">Start</p><pre class="term"><b>$ kiln gate clarify --in billing</b>
+Asks: gemini-4-neon, elsewhere. The writer was another model.
+$3.62 of $5.00 are left for this feature. Begin? [y/N] y
+
+<b>Question 1 of at most 5</b>
+What does a customer see who closed the page while the shop was still trying?
+Why it matters: about a third of them do not wait, and the specification is silent.
+  [a] The result, when they open the order again (suggested)
+      because the order page is there already
+  [b] An e-mail as well
+Your answer: a, b, your own words, or "stop" </pre></div><div><p class="state-name">Answer</p><pre class="term">Your answer: <b>The result, when they open the order again.</b>
+Written into spec.md:
+  FR-5  Within 2 seconds, in the words of screen 1.
+      + Whoever opens the order later sees how it ended.
+Your comment on FR-5 is still there.
+
+<b>Question 2 of at most 5</b>
+How long may a payment take, with all its tries?
+<i>…</i></pre></div><div><p class="state-name">Stop</p><pre class="term">Your answer: <b>stop</b>
+3 answers are in the document.
+Clear now: what a customer sees later, the longest time, who sees the tries
+Not asked any more: how long the tries are kept</pre></div><div><p class="state-name">Take one back</p><pre class="term"><b>$ kiln gate clarify --undo 2</b>
+FR-2 and SC-3 are as they were before answer 2.</pre></div><div><p class="state-name">In a script, one step at a time</p><pre class="term"><b>$ kiln gate clarify --yes --json</b>
+<b>$ kiln gate clarify --answer a --json</b>
+<b>$ kiln gate clarify --stop</b></pre></div></div></main></div><script src="frame.js"></script></body></html>
