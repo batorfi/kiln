@@ -12,6 +12,8 @@ test("what the model read about a source counts only where the page has it", () 
   const p = { address: "https://maker.example/a", title: "", text: "Four years of syncing. By Field Notes, March 2025." };
   assert.deepEqual([describe(p, { title: "Four years of syncing", by: "field notes", date: "March 2025" })].map((m) => [m.title, m.by, m.date]), [["Four years of syncing", "field notes", "March 2025"]]);
   assert.deepEqual([describe(p, { title: "A lie", by: "Nobody", date: "1999" })].map((m) => [m.title, m.by, m.date]), [["https://maker.example/a", "maker.example", ""]]);
+  const left = { address: "https://maker.example/b", title: "template-left-over", text: "Making retries safe\nA retry is sent again." };
+  assert.equal(describe(left, { title: "Making retries safe" }).title, "Making retries safe", "a title that the page's text has"); assert.equal(describe(left, { title: "A lie" }).title, "template-left-over"); assert.equal(describe({ ...left, title: "Making retries safe" }, { title: "A retry is sent again." }).title, "Making retries safe");
 });
 test("only an abstract: a short academic page that has one, and no list of what it cites", () => {
   const at = "https://arxiv.org/abs/1";
