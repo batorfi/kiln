@@ -1,6 +1,6 @@
 # r65 designs: clarify at the Specification gate
 
-**Status**: for review. `./render.sh` draws the pictures again. The styles are those of r63 (`specs/048-the-factory-flow/design`), with `clarify.css` for what is new.
+**Status**: approved on 2026-12-28 by human@batorfi. `./render.sh` draws the pictures again. The styles are those of r63 (`specs/048-the-factory-flow/design`), with `clarify.css` for what is new.
 
 The feature is the same invented one, "Retry a failed card payment", at the gate that `g05-specification` shows.
 

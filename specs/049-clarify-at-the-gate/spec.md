@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Draft, for review together with the designs in [`design/`](./design/README.md)
+**Status**: approved on 2026-12-28 by human@batorfi, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r65, "Clarify at the Specification gate", asked for by human@batorfi on 2026-12-28: Spec Kit's clarification can be run at the Specification gate, and it is optional. It depends on r63, which is done. The release r32 waits for it. Concepts: `docs/concepts/the-flow.md`, `the-gate-brief.md`, `first-run.md` §8.1.
 
@@ -137,4 +137,4 @@ Anna notices that her second answer was wrong. She takes it back, and the senten
 - The writer's own up to three questions stay as they are.
 - Nothing is committed before the approval, as with every other change at a gate.
 - One person clarifies at one gate. Several people together stay out, as in r63.
-- **For the product requirements** this is new. Proposed, and only added with the approval of this specification: "GATE-8 (Must): at the Specification gate a person can have the specification questioned. At most five questions, one at a time, each answer written into the document at once. It is optional, and nothing waits for it."
+- **For the product requirements** this is new, and was added with the approval of this specification: "GATE-8 (Must): at the Specification gate a person can have the specification questioned. At most five questions, one at a time, each answer written into the document at once. It is optional, and nothing waits for it."
