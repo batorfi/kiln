@@ -11,14 +11,14 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 ## Phase 1: Setup
 
-- [ ] T001 The five events in `contracts/src/events/catalog/knowledge.ts` with examples in `record/tests/support/examples.ts`; the three documents in `durable/src/{store,types}.ts`.
-- [ ] T002 [P] An invented base in `knowledge/tests/support/related-base.ts`: 40 pages, 20 planted relations of all six kinds, of which five share hardly a word, and eight pairs that only look alike.
+- [x] T001 The five events in `contracts/src/events/catalog/knowledge.ts` with examples in `record/tests/support/examples.ts`; the three documents in `durable/src/{store,types}.ts`.
+- [x] T002 [P] An invented base in `knowledge/tests/support/related-base.ts`: 40 pages, 20 planted relations of all six kinds, of which five share hardly a word, and eight pairs that only look alike.
 
 ## Phase 2: The section and the likely pages (part A, foundation)
 
-- [ ] T003 [P] Tests in `knowledge/tests/related/section.test.ts`, then `knowledge/src/related/section.ts`: the ten phrases and their other direction; reading the section, with lines of a person in it; a line in and out, letter for letter, for files that end with no, one and several line ends, and with front matter or code at the end (R4, FR-001, FR-002, FR-004).
-- [ ] T004 [P] Tests in `knowledge/tests/related/likely.test.ts`, then `knowledge/src/related/likely.ts` on the measure in `knowledge/src/find.ts`: the best eight, what is left out, a pair asked once, 1,000 pages in under ten seconds (R1).
-- [ ] T005 The measurement, in the same test: how many of the 20 pairs are picked. At least 18, or the way of picking changes first. The number goes into `specs/050-links-by-meaning/notes.md`.
+- [x] T003 [P] Tests in `knowledge/tests/related/section.test.ts`, then `knowledge/src/related/section.ts`: the ten phrases and their other direction; reading the section, with lines of a person in it; a line in and out, letter for letter, for files that end with no, one and several line ends, and with front matter or code at the end (R4, FR-001, FR-002, FR-004).
+- [x] T004 [P] Tests in `knowledge/tests/related/likely.test.ts`, then `knowledge/src/related/likely.ts` on the measure in `knowledge/src/find.ts`: the best eight, what is left out, a pair asked once, 1,000 pages in under ten seconds (R1).
+- [x] T005 The measurement, in the same test: how many of the 20 pairs are picked. At least 18, or the way of picking changes first. The number goes into `specs/050-links-by-meaning/notes.md`. *17 by words; with a first request that shows the model a list of titles, 20.*
 
 **Checkpoint**: the text is pure and tested, and it is known what the model can find at most.
 
@@ -26,7 +26,7 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 **Goal**: a relation is found, checked, accepted, turned down and removed. **Independent test**: `knowledge/tests/related/decide.test.ts`.
 
-- [ ] T006 [US2] Tests in `knowledge/tests/related/ask.test.ts`, then `knowledge/src/related/ask.ts`: the message, its price in letters, reading twelve broken answers, each check of R3 with its count, a page that gives the model instructions (R2, R3, FR-003).
+- [ ] T006 [US2] Tests in `knowledge/tests/related/ask.test.ts`, then `knowledge/src/related/ask.ts`: the list and what is named from it, the message to judge, its price in letters, reading twelve broken answers, each check of R3 with its count, a page that gives the model instructions (R2, R3, FR-003).
 - [ ] T007 [US2] Restricted pages, in the tests of T006: left out before the message is built when the model runs elsewhere, a suggestion only for the restricted page, no name of one in a reason or in words to a reader of an open page (FR-019, SC-006).
 - [ ] T008 [US2] Tests, then `knowledge/src/related/decide.ts`: accept one and several in one commit, turn down, bring back, remove from both pages, undo; a place that is gone; two people; concepts and reference pages; a finding for "contradicts" (FR-006, FR-009, FR-016, FR-017).
 - [ ] T009 [US2] Tests, then the file counts: a line taken out in an editor is turned down, a renamed page is followed, a deleted one takes its relations along: `knowledge/src/related/decide.ts` (R4).
@@ -49,7 +49,7 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 - [ ] T015 [US3] Tests, then the offer in `knowledge/src/related/look.ts`: size, left out, model, likely and most, without asking a model (R9, FR-013).
 - [ ] T016 [US3] A unit that pays from a look's limit and ends there: `durable/src/{spend,tasks/unit}.ts` (R9, SC-007).
-- [ ] T017 [US3] Tests, then running: one unit for each page, how far it is, stop, go on, leave, the limit, the model fails, another model in the settings, a feature that gets its turn in between: `knowledge/src/related/look.ts` (R8, FR-012, FR-014, FR-015).
+- [ ] T017 [US3] Tests, then running: two units for each page, how far it is, stop, go on, leave, the limit, the model fails, another model in the settings, a feature that gets its turn in between: `knowledge/src/related/look.ts` (R8, FR-012, FR-014, FR-015).
 - [ ] T018 [US3] Tests, then a later look: only new and changed pages, nothing to read, a full one, ten that were turned down (R8, FR-017, FR-018, SC-005).
 - [ ] T019 [US3] A kill at each point of a look, in `knowledge/tests/related/related-kill.proof.test.ts`; going on after a start in `cli/src/gate-commands.ts` (SC-004).
 

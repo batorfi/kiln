@@ -10,9 +10,11 @@
 
 **A pair that is linked in a sentence** is still worth a stronger kind: it may be "rests on". It is given to the model with that note, and "see also" is dropped for it.
 
-## R2. One request for one page
+**After part A's measurement (2026-12-28)**: by words 17 of the 20 planted pairs are picked. The other three share no telling word ("Why we run in two places" rests on "The day everything stood still"). So a first, short request comes before the judging: the page, and a list of the other pages with title and first 120 letters, the likeliest first, at most 24,000 letters in all. The model names at most four more. With it all 20 were picked, by a model on this machine ([notes.md](./notes.md)). This takes the place of the first step under Risks: it needs no words stored for each page, so it also works for the first addition. A restricted page is not in the list when the model runs elsewhere.
 
-**Decision**: the message holds the page (at most 12,000 letters) and the eight others (at most 2,500 each, the part that fits best, by `likelyPart`). The role has no tools, so a request is one turn, and its price is known before.
+## R2. One request to judge a page
+
+**Decision**: the message holds the page (at most 12,000 letters) and the others, eight by words and at most four from the list (at most 2,500 each, the part that fits best, by `likelyPart`). The role has no tools, so a request is one turn, and its price is known before.
 
 **Instead of**: the keeper reading the base with `read-file`, as the check does. Its cost cannot be said before, and it cannot be cut into pieces that survive a restart.
 
@@ -20,7 +22,7 @@ The page may have its instructions for the model in it. The message says that pa
 
 ## R3. What KILN checks
 
-In this order; the first fault drops the answer and is counted by its name: the page was among the eight; one of the six kinds; both quotes stand in the pages word for word (only runs of blanks and line ends count as one blank) and have at least three words; the pair is not related and not turned down; the reason is one line of 1 to 200 characters without a link, code or HTML, holds nothing that looks like a secret, and names nothing restricted unless its page is restricted. At most five for a page: the model puts the best first.
+In this order; the first fault drops the answer and is counted by its name: the page was among those shown; one of the six kinds; both quotes stand in the pages word for word (only runs of blanks and line ends count as one blank) and have at least three words; the pair is not related and not turned down; the reason is one line of 1 to 200 characters without a link, code or HTML, holds nothing that looks like a secret, and names nothing restricted unless its page is restricted. At most five for a page: the model puts the best first.
 
 The quotes come from the part that the model saw, and never from the section "Related".
 
@@ -67,7 +69,7 @@ Taking back compares the addition with what the page is now. A line that was add
 
 ## R8. A look
 
-**Decision**: a document holds the pages with their digests, those that are done, and the limit. A driver in the owner makes one unit after the other, with the key `related:<look>:<page>`. A unit that ran before a crash is found again by its key, and its answer is used.
+**Decision**: a document holds the pages with their digests, those that are done, and the limit. A driver in the owner makes one unit after the other, with the keys `related:<look>:<page>:list` and `:judge`. A unit that ran before a crash is found again by its key, and its answer is used.
 
 What a look has read is kept with the digests. A later look reads pages with another digest, against all others. A pair that both pages would ask about is asked once.
 
@@ -75,7 +77,7 @@ After a restart a look goes on by itself, unless a person stopped it or the mode
 
 ## R9. The price before
 
-**Decision**: the letters of each message are counted, since KILN can build them all without a model. The likely cost takes the median of the output of this role's last 50 units, and 1,500 tokens before there are any. The most it can cost is three times that, at least $0.05, and a person can name another one with `--most`.
+**Decision**: the letters of each message are counted. The first one of a page is known before; of the second the eight pages are, and four of the longest are added for the most. The likely cost takes the median of the output of this role's last 50 units, and 1,500 tokens before there are any. The most it can cost is three times that, at least $0.05, and a person can name another one with `--most`.
 
 The limit is held as for a feature (`kiln.spend`, `purseFor` with `ends`): the most a request can cost is reserved before it is sent. If it does not fit, the look stops there, with what it has. A model on this machine costs nothing; then the time is said, once there are units to tell it from.
 

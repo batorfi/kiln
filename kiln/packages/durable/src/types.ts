@@ -758,6 +758,33 @@ export interface FiledAnswer { name: string; text: string; digest: string; sessi
 export interface WikiQueryDocData {
   answer?: string;
 }
+/** r64: how one page belongs with another. Six kinds; the other four phrases say the same from the other page. */
+export type RelationKind = "rests on" | "part of" | "example of" | "replaces" | "contradicts" | "see also";
+export type RelationPhrase = RelationKind | "is the ground for" | "has the part" | "has the example" | "is replaced by";
+/** `set`: at least one of the two files has the line. `dropped`: a quoted place or a page is gone; it may come again. */
+export type RelationState = "open" | "set" | "turned-down" | "dropped";
+/** `kiln.relation`, keyed by base and pair. `a` and `b` are names of pages in the order of the alphabet, one of the workshop with `workshop/` before it. The files say what is related; this says what waits, what a person decided, and what KILN wrote. */
+export interface RelationDocData {
+  scope?: "factory" | "workshop"; a?: string; b?: string;
+  /** Read from a to b. */
+  kind?: RelationPhrase; reason?: string; quotes?: { a: string; b: string };
+  /** The unit of an addition, or a look. */
+  from?: string; state?: RelationState;
+  /** The pages that have the line by KILN, and those for which it waits for a person. */
+  lines?: string[]; wants?: string[];
+  by?: string; at?: number;
+  /** What is being written: kept before the commit, so that a crash in between is brought to its end. */
+  writing?: RelationWriting;
+}
+export interface RelationWriting { decision: string; what: "accepted" | "removed" | "undone"; lines: string[]; wants: string[]; state: RelationState; by: string; at: number }
+/** `kiln.related-read`, keyed by base and page. `digest`: of the page without its section, as a look read it last. `ended`: the line ends that the file had before KILN wrote the heading. */
+export interface RelatedReadDocData { digest?: string; at?: number; ended?: string }
+/** `kiln.related-look`, keyed by base and number. */
+export interface RelatedLookDocData {
+  id?: string; scope?: "factory" | "workshop"; pages?: { path: string; digest: string; done?: boolean }[]; all?: boolean;
+  model?: string; where?: "local" | "private" | "remote"; mostUsd?: number; by?: string; at?: number;
+  state?: "running" | "stopped" | "limit" | "failed" | "done"; found?: number; dropped?: Record<string, number>; leftOut?: { restricted: number };
+}
 /** `kiln.wiki-learning`, keyed by learning id (r24 data-model.md §4) — a learning's own proposal lifecycle:
  * recorded the moment the revealing event is ingested, later proposed to the workshop wiki, then either
  * accepted (the ingest into `knowledge/workshop/` settled) or refused outright for touching restricted content

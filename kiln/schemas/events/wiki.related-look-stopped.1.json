@@ -1,0 +1,40 @@
+{
+ "$id": "kiln:event:wiki.related-look-stopped/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "look": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "read": {
+   "type": "integer"
+  },
+  "why": {
+   "enum": [
+    "person",
+    "limit",
+    "model",
+    "settings"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "look",
+  "why",
+  "read",
+  "by"
+ ],
+ "title": "wiki.related-look-stopped (version 1)",
+ "type": "object"
+}

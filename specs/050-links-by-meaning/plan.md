@@ -6,13 +6,13 @@
 
 Adding, taking back and checking knowledge stay as they are. Linking stands beside them. Seven design points:
 
-1. **KILN picks, the model judges.** For each page KILN finds the likeliest other pages on this machine, by their words. One request then asks the model about one page and at most eight others (R1, R2).
+1. **KILN picks, the model judges.** For each page KILN finds the eight likeliest other pages on this machine, by their words. A short request lets the model name at most four more from a list of titles. A second one asks it about the page and these others (R1, R2).
 2. **The model has no tools and writes nothing.** Its message holds all that it may see. KILN checks each answer and writes the line (R2, R3).
 3. **The page's file says what is linked.** The store holds only what waits, what was turned down, and which lines KILN wrote (R4).
 4. **An addition is linked by a consumer of the record**, as digests are. So nothing waits for it, and every way of adding is covered (R5).
 5. **Taking back first removes the lines, then the addition.** Otherwise a line would count as a later change, and taking back would be refused (R6).
 6. **Whoever rewrites a page keeps its lines**: the keeper, the story of a feature, a person's edit (R7).
-7. **A look is a list of pages with one unit for each.** The unit's key names the look and the page, so a restart repeats none (R8).
+7. **A look is a list of pages with two units for each.** A unit's key names the look and the page, so a restart repeats none (R8).
 
 ## Technical Context
 
@@ -23,7 +23,7 @@ Adding, taking back and checking knowledge stay as they are. Linking stands besi
 | Principle | Status | Why |
 |---|---|---|
 | I, II. Author and judge | PASS | No gate is judged. A person decides on every older page. |
-| III. One lane | PASS | One page is one unit. Between two of them a feature gets its turn. |
+| III. One lane | PASS | One request is one unit. Between two of them a feature gets its turn. |
 | IV. Local models | PASS | The role may be local. An answer that cannot be read is counted, not guessed. |
 | V, VI. People decide | PASS, to be read closely | KILN writes by itself only into the page that was just added. The specification says so, and taking back removes it. |
 | VII. Everything is recorded | PASS | Who, how many, when and what it cost. No text of a page or a reason. |
@@ -66,7 +66,7 @@ One branch, a commit after each part.
 
 ## Risks
 
-- **Picking by words misses pages that say the same in other words, or in another language.** The model never sees such a pair. Part A measures it. If it is not enough, the model names in a first request what each page is about, and KILN compares these words too.
+- **Picking by words misses pages that say the same in other words, or in another language.** The model never sees such a pair. Part A measured 17 of 20 by words. The list of titles brings the other three (R1). In a base of more than about 150 pages the list ends before the last page, so a far pair may still be missed there.
 - **A quote proves that the words are there, not that the relation is right.** SC-003 counts the wrong ones. On older pages a person decides.
 - **A page that many others belong with** gets a long section. The screen shows the first ten and offers the rest.
 - **Projects from before** have no role `page-linker`. Upkeep then says how to add it, and additions work as before.
