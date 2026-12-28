@@ -835,7 +835,7 @@ export interface RelatedReadDocData {
   look?: string; asked?: string[]; found?: number; dropped?: Record<string, number>;
 }
 /** r66 `kiln.meets`, keyed by feature: the meetings that are in the record already, by the other feature, so that each is there once for each set of files. */
-export interface MeetsDocData { met?: Record<string, { files: string[]; other: string | null; factory: string }> }
+export interface MeetsDocData { met?: Record<string, { files: string[]; other: string | null; factory: string; /** Since when they have a file in common. */ at?: number }> }
 /** r66 `kiln.wait`, keyed by gate: a person lets this feature wait for another one. `title`: null for a restricted one. */
 export interface WaitDocData {
   for?: { store: string; feature: string; factory: string }; title?: string | null; by?: string; at?: number;

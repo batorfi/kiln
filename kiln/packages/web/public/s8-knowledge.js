@@ -10,7 +10,14 @@
   function get(path, q) { var mine = visit, here = function (go_on) { return mine === visit ? go_on() : new Promise(function () {}); }; return kit.get(path, q).then(function (r) { return here(function () { return r; }); }, function (e) { return here(function () { throw e; }); }); }
   /** `keep`: the same place once more, because something came of what runs; the focus stays where it was. */
   function place(children, keep) { if (keep) renew(kit.view, children); else kit.place(children); }
-  function act(command, fields) { return kit.post("/knowledge/act", Object.assign({ command: command }, fields || {})).then(function (r) { return r.done; }); }
+  /** r66 (design f7): one writer after another. Who waits longer than two seconds is told for whom. */
+  var turnOf = function (t) { return t.who + " writes into this base now."; };
+  function act(command, fields) {
+    var over = false, t = setTimeout(function () { kit.get("/knowledge/work").then(function (r) { if (!over && r.turns && r.turns.length) say("Your turn comes next. " + turnOf(r.turns[0]) + " Yours follows by itself."); }, function () { /* the answer comes anyway */ }); }, 2300), end = function () { over = true; clearTimeout(t); };
+    return kit.post("/knowledge/act", Object.assign({ command: command }, fields || {})).then(function (r) { end(); return r.done; }, function (e) { end(); throw e; });
+  }
+  function turnCard(turns) { return turns && turns.length ? card("Your turn comes next", turns.map(function (t) { return h("p", {}, turnOf(t) + " What you added follows by itself. You can leave this page."); }), { "data-key": "turn" }) : null; }
+  function completedCard() { return (all.completed || []).map(function (c) { return card("The list of pages is complete again", [h("p", {}, many(c.added, "page") + " stood in " + (c.in === "workshop" ? "the workshop’s" : "the factory’s") + " base but not in its list. KILN added " + (c.added === 1 ? "it" : "them") + " " + when(c.at) + ". Two factories had written at the same moment."), c.pages.length ? h("details", { "data-key": "completed:" + c.in + c.at }, h("summary", {}, "Which ones"), h("ul", { cls: "plain-list" }, c.pages.map(function (n) { var p = pageOf(n, c.in); return h("li", {}, p ? linkTo(hrefOf(p), p.title) : n); }))) : null]); }); }
 
   // ── what is known of the whole ──
   var all = null, leave = null, visit = 0, sought = "", wanted = "";
@@ -75,7 +82,7 @@
     fill();
     place([header(look ? [home(), look[2]] : ["Knowledge"], look ? look[2] : "Knowledge", cap(all.bases.map(function (b) { return b.words; }).join(", ").replace(/, ([^,]+)$/, " and $1")), two()), seek(), tabs("/"), h("div", { cls: "wide" },
       h("section", { cls: "card", "aria-label": "Pages" }, h("div", { cls: "row row--between" }, count, h("div", { cls: "row" }, h("label", { for: "page-kind" }, "Show"), kindPick, h("label", { for: "base" }, "From"), pick)), look ? h("p", {}, linkTo("/", "See all pages")) : null, list),
-      h("div", { cls: "stack" }, all.flags.length ? card("What needs a look", h("ul", { cls: "checks" }, all.flags.map(function (f) { var k = FLAG[f.flag]; return h("li", {}, h("span", { "aria-hidden": "true" }, k[1]), h("span", {}, linkTo("/flagged/" + f.flag, (f.yes ? f.yes + " " + k[2].toLowerCase() : k[2]) + (f.unknown ? (f.yes ? ", " : ": ") + f.unknown + " unknown" : "")))); }))) : null, who(), card("In your editor", h("p", {}, linkTo("/zed/" + (chosenBase || "factory"), "Read these pages in Zed")))))]);
+      h("div", { cls: "stack" }, look ? null : completedCard(), all.flags.length ? card("What needs a look", h("ul", { cls: "checks" }, all.flags.map(function (f) { var k = FLAG[f.flag]; return h("li", {}, h("span", { "aria-hidden": "true" }, k[1]), h("span", {}, linkTo("/flagged/" + f.flag, (f.yes ? f.yes + " " + k[2].toLowerCase() : k[2]) + (f.unknown ? (f.yes ? ", " : ": ") + f.unknown + " unknown" : "")))); }))) : null, who(), card("In your editor", h("p", {}, linkTo("/zed/" + (chosenBase || "factory"), "Read these pages in Zed")))))]);
   }
   function seeSearch() {
     if (!sought.trim()) return place([header([home(), "Search"], "Search", "Titles and text of every page. No model is asked."), seek(), tabs("/")]);
@@ -253,11 +260,11 @@
   }
   function seeAdded(keep) {
     return get("/knowledge/work").then(function (r) {
-      var list = r.work.filter(function (w) { return w.what !== "lint"; }), works = function (w) { return w.state === "running" || w.state === "waiting" || Boolean(w.related && w.related.state === "looking"); }, live = list.some(works), now = JSON.stringify(list), first = list.slice(0, 8), rest = list.slice(8);
+      var list = r.work.filter(function (w) { return w.what !== "lint"; }), works = function (w) { return w.state === "running" || w.state === "waiting" || Boolean(w.related && w.related.state === "looking"); }, live = list.some(works), now = JSON.stringify([list, r.turns]), first = list.slice(0, 8), rest = list.slice(8);
       if (!keep || now !== seeAdded.was) {
         seeAdded.one = null;
         if (keep) { var ended = list.find(function (w) { return (w.state === "done" || w.state === "failed") && seeAdded.live.indexOf(w.id) >= 0; }); if (ended) say(ended.name + (ended.state === "done" ? " is done." : " failed.")); }
-        var fill = function () { return h("div", { cls: "stack" }, decided ? h("section", { cls: "card", "aria-label": "Just decided" }, decidedNote(function () { return refreshed().then(function () { return seeAdded(); }); })) : null, first.length ? first.map(workCard) : h("section", { cls: "card", "aria-label": "Nothing yet" }, h("p", {}, "Nothing was added yet. A document that you add is here, with the pages that KILN made from it."))); };
+        var fill = function () { return h("div", { cls: "stack" }, live ? turnCard(r.turns) : null, decided ? h("section", { cls: "card", "aria-label": "Just decided" }, decidedNote(function () { return refreshed().then(function () { return seeAdded(); }); })) : null, first.length ? first.map(workCard) : h("section", { cls: "card", "aria-label": "Nothing yet" }, h("p", {}, "Nothing was added yet. A document that you add is here, with the pages that KILN made from it."))); };
         (keep && !live ? refreshed() : Promise.resolve()).then(function () { place([header([home()], "Added", null, two()), tabs("/added"), rest.length ? h("div", { cls: "wide" }, fill(), card("Earlier", rest.map(function (w) { return h("div", { cls: "page-row" }, linkTo("/added/one/" + encodeURIComponent(w.id), w.name), h("p", { cls: "meta" }, person(w.by) + " · " + when(w.at) + " · " + (w.reverted ? "taken back" + (w.related && w.related.count ? ", with its " + many(w.related.count, "link") : "") : w.state === "failed" ? "failed" : many(w.pages.length, "page") + (w.related && w.related.count ? ", " + w.related.count + " related" : "")))); }))) : fill()], keep); });
       }
       seeAdded.was = now; seeAdded.live = list.filter(works).map(function (w) { return w.id; });

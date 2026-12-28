@@ -31,7 +31,17 @@ The same key twice gives the same answer.
 
 ## For the browser
 
-The gate's brief has `meets`: `known` (false without a board), `compared` (how many, when), `features` (name, factory, gate, task, runs or not), `files` (path, here, there), `remarks` (folders), `wait`, and at Merge `together` (trials and places). At Roadmap it has `underWay`. `GET /factories/meetings` gives each meeting of this machine once. `POST /gate/wait`, `/gate/wait-end`, `/gate/pair-again`, `/gate/no-warning`. A knowledge job has `turn` (who writes now) after two seconds of waiting.
+`GET /gate/read` has `meets`, in words that the terminal uses too (`cli/src/meet-view.ts`): `known` (false without a board), `compared` and `when`, `with` (name, factory, where it is; per file what happens here and there; folders), `wait`, `canWait`, `found`, `quiet`, and at Merge `together` (trials and places). At Roadmap it has `underWay`. A restricted title is `null`, and then the feature's own name is not sent either.
+
+Another feature has an `id` there: a digest. No place of this machine is sent. KILN finds the feature again among those that the gate names, so a page cannot ask about any other.
+
+| Address | Does |
+|---|---|
+| `POST /gate/act` with `act` `wait` (`other`), `wait-end`, `pair-again` (`other`), `no-warning` (`path`, `on`) | `meetAct`. 409: what the page showed is no longer so. 422: refused, with the reason |
+| `GET /gate/change?id&file&other` | what the other one changed in a file that the gate names. 404 for every other file, and when it is restricted |
+| `GET /factories/meetings` | each meeting of this machine once, and who waits for whom. It is read from the board, so factories need not run |
+| `GET /knowledge/work` | has `turns` too: in which base this factory waits longer than two seconds, and for whom |
+| `GET /knowledge` | has `completed` too: pages that were added to a list in the last week |
 
 ## In the terminal
 

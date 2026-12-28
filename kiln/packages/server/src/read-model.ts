@@ -44,7 +44,7 @@ export interface Metric {
  * at all, which is different from, and not a violation of, "zero reads as zero"). */
 export const TRACKED_METRIC_TYPES = ["gate.opened", "gate.settled", "unit.queued", "unit.started", "unit.settled", "unit.failed", "unit.aborted"] as const;
 
-export interface OpenGate { gateId: string; gateKey: string; feature: string | null; since: number }
+export interface OpenGate { gateId: string; gateKey: string; feature: string | null; since: number; /** r66: a person let it wait for another feature. */ held?: true }
 export interface RunningStep { unit: string; label: string; feature?: string; awaitingApproval?: { callId: string; tool: string; since?: number } }
 
 export interface ReadModel {
@@ -161,6 +161,8 @@ export function fold(model: ReadModel, e: Event): void {
       }
       break;
     }
+    case "gate.waits": case "gate.wait-ended": // its place in the list stays, so that nothing jumps under a hand
+      model.factory.openGates = model.factory.openGates.map((g) => { if (g.gateId !== e.subject) return g; const { held: _, ...rest } = g; return e.type === "gate.waits" ? { ...rest, held: true } : rest; }); break;
     case "tool-approval.requested": {
       const data = e.data as { unit: number; tool: string; callId: string };
       const step = model.factory.running.find((r) => r.unit === String(data.unit));

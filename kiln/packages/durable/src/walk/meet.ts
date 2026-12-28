@@ -43,10 +43,12 @@ export async function rowOf(s: Services, feature: string): Promise<TellRow | nul
   };
 }
 
-const keyOf = (o: { store: string; feature: string }): string => sha256Hex(canonicalJson([o.store, o.feature])).slice(0, 16);
+type MeetMet = NonNullable<MeetsDocData["met"]>[string];
+/** The other feature, as `kiln.meets` names it. */
+export const meetKey = (o: { store: string; feature: string }): string => sha256Hex(canonicalJson([o.store, o.feature])).slice(0, 16);
 /** One other feature, and what both change. */
 export interface MeetsOne extends Pick<OnBoard, "store" | "feature" | "factory" | "title" | "gate" | "gateName" | "place" | "places" | "state" | "task" | "of" | "built"> { files: MeetingFile[]; folders: string[] }
-export interface Meets { known: boolean; /** Of this gate: what it waits for, or how that ended, and where the other one is now. */ wait?: WaitDocData & { now: Pick<OnBoard, "gate" | "gateName" | "place" | "places" | "state" | "since"> | null }; /** With how many others, and when. */ compared: number; at: number; with: MeetsOne[]; /** At Merge: what came of trying them together. */ together?: Together; /** What others found together with this feature. */ found?: Found[] }
+export interface Meets { known: boolean; /** Of this gate: what it waits for, or how that ended, and where the other one is now. */ wait?: WaitDocData & { now: Pick<OnBoard, "gate" | "gateName" | "place" | "places" | "state" | "since"> | null }; /** With how many others, and when. */ compared: number; at: number; with: MeetsOne[]; /** Files and folders of this project that need no warning. */ quiet?: string[]; /** At Merge: what came of trying them together. */ together?: Together; /** What others found together with this feature. */ found?: Found[] }
 const one = (m: MeetsWith): MeetsOne => { const o = m.other; return { store: o.store, feature: o.feature, factory: o.factory, title: o.title, gate: o.gate, gateName: o.gateName, place: o.place, places: o.places, state: o.state, task: o.task, of: o.of, built: o.built, files: m.meeting.files, folders: m.meeting.folders }; };
 /** What this feature has in common with each other one, as the board says now. Those with a common file come first; one with nothing in common is only counted. */
 export async function meetsOf(s: Services, feature: string): Promise<Meets> {
@@ -56,7 +58,7 @@ export async function meetsOf(s: Services, feature: string): Promise<Meets> {
   const g = (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.openGateId, w = g ? await s.store.snapshot<WaitDocData>("kiln.wait", g) : undefined, to = w?.for && see.all.find((o) => o.store === w.for!.store && o.feature === w.for!.feature);
   const wait = w?.for && w.ended?.what !== "decided" ? { ...plain(w), now: to ? { gate: to.gate, gateName: to.gateName, place: to.place, places: to.places, state: to.state, since: to.since } : null } : null;
   const together = g?.split(":")[2] === MERGE_GATE ? await togetherOf(s, feature, row, see.all) : null, found = await foundOf(s, feature, row, see.all);
-  return { known: true, ...(wait ? { wait } : {}), ...(together ? { together } : {}), ...(found.length > 0 ? { found } : {}), compared: all.length, at: s.now(), with: all.filter((m) => m.meeting.files.length + m.meeting.folders.length > 0).sort((a, b) => b.meeting.files.length - a.meeting.files.length).map(one) };
+  return { known: true, ...(see.quiet.length > 0 ? { quiet: see.quiet } : {}), ...(wait ? { wait } : {}), ...(together ? { together } : {}), ...(found.length > 0 ? { found } : {}), compared: all.length, at: s.now(), with: all.filter((m) => m.meeting.files.length + m.meeting.folders.length > 0).sort((a, b) => b.meeting.files.length - a.meeting.files.length).map(one) };
 }
 /** At the Roadmap gate: what is under way in this project, also in this factory. */
 export interface UnderWay extends Pick<OnBoard, "store" | "feature" | "factory" | "title" | "gate" | "gateName" | "state" | "task" | "of"> { folders: string[] }
@@ -67,11 +69,12 @@ export async function underWay(s: Services): Promise<{ known: boolean; features:
 /** Into the record: a meeting that is new or has other files, and one that is over. Once for each set of files. */
 async function record(s: Services, feature: string): Promise<void> {
   const now = await meetsOf(s, feature); if (!now.known) return;
-  const gate = (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.openGateId ?? null, met = Object.fromEntries(now.with.filter((m) => m.files.length > 0).map((m) => [keyOf(m), { files: m.files.map((f) => f.path).slice(0, 200), other: m.title === null ? null : m.feature, factory: m.factory }]));
-  const was = (await s.store.snapshot<MeetsDocData>("kiln.meets", feature))?.met ?? {}; if (canonicalJson(plain(was)) === canonicalJson(met)) return;
+  const gate = (await s.store.snapshot<WalkDoc>("kiln.walk", feature))?.openGateId ?? null, met = Object.fromEntries(now.with.filter((m) => m.files.length > 0).map((m): [string, MeetMet] => [meetKey(m), { files: m.files.map((f) => f.path).slice(0, 200), other: m.title === null ? null : m.feature, factory: m.factory }]));
+  const was = (await s.store.snapshot<MeetsDocData>("kiln.meets", feature))?.met ?? {}, bare = (m: MeetMet | undefined): string => { const { at: _, ...rest } = plain(m ?? {}) as Partial<MeetMet>; return canonicalJson(rest); };
+  if (Object.keys(was).length === Object.keys(met).length && Object.keys(met).every((k) => was[k] && bare(was[k]) === bare(met[k]))) return;
   await s.store.commit(async (tx) => {
-    const d = await tx.doc<MeetsDocData>("kiln.meets", feature, {}), before = plain(d.met ?? {}); d.met = plain(met);
-    for (const [k, m] of Object.entries(met)) if (canonicalJson(before[k] ?? null) !== canonicalJson(m)) await appendEvent(tx, { type: "features.met", subject: feature, at: s.now(), actor: "factory", cause: "board", data: { feature, gate, ...m } });
+    const d = await tx.doc<MeetsDocData>("kiln.meets", feature, {}), before = plain(d.met ?? {}); d.met = plain(Object.fromEntries(Object.entries(met).map(([k, m]) => [k, { ...m, at: before[k]?.at ?? s.now() }])));
+    for (const [k, m] of Object.entries(met)) if (!before[k] || bare(before[k]) !== bare(m)) await appendEvent(tx, { type: "features.met", subject: feature, at: s.now(), actor: "factory", cause: "board", data: { feature, gate, ...m } });
     for (const [k, m] of Object.entries(before)) if (!met[k]) await appendEvent(tx, { type: "features.parted", subject: feature, at: s.now(), actor: "factory", cause: "board", data: { feature, other: m.other, factory: m.factory } });
   });
 }
@@ -87,7 +90,7 @@ export class Teller {
       const all = this.all, now = all ? (await this.s.store.docs<FeatureWorkDocData>("kiln.feature-work")).map((d) => d.key) : [...this.due]; this.due.clear(); this.all = false;
       try {
         const others = this.s.work!.others!, see = await others.see(), rows: TellRow[] = [];
-        for (const f of now) { const r = await rowOf(this.s, f); if (!r) continue; const was = see.all.find((o) => o.store === see.store && o.feature === f); rows.push(was ? { ...r, ...(was.state === r.state && was.gate === r.gate && was.round === r.round ? { since: was.since } : {}), ...(over(r.state) ? { changed: was.changed, planned: was.planned } : {}) } : r); }
+        for (const f of now) { const r = await rowOf(this.s, f); if (!r) continue; const was = see.all.find((o) => o.store === see.store && o.feature === f); rows.push(was ? { ...r, ...(was.state === r.state && was.gate === r.gate && was.round === r.round ? { since: was.since } : {}), ...(over(r.state) ? { changed: was.changed, planned: was.planned, head: was.head } : {}) } : r); }
         await others.tell(rows, all); for (const r of rows) await this.s.waits?.alone(r.feature, async () => { const g = (await this.s.store.snapshot<WalkDoc>("kiln.walk", r.feature))?.openGateId; if (!g || !standsWaiting(await this.s.store.snapshot<WaitDocData>("kiln.wait", g))) await others.unwait(r.feature); });
         this.s.waits?.look(); for (const r of rows) if (!over(r.state)) await record(this.s, r.feature); else if (Object.keys((await this.s.store.snapshot<MeetsDocData>("kiln.meets", r.feature))?.met ?? {}).length > 0) await this.s.store.commit(async (tx) => { (await tx.doc<MeetsDocData>("kiln.meets", r.feature, {})).met = {}; });
       } catch (e) { this.all ||= all; for (const f of now) this.due.add(f); throw e; } // the next change tries it again

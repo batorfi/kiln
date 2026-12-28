@@ -232,3 +232,14 @@ body[data-away] .track li::before, body[data-away] .track b::after { animation: 
 @media (max-width: 1040px) { .track .track__name { display: none; } .track b { width: 16px; height: 16px; font-size: 0; margin-bottom: 0; } .track li::before { top: 7px; } .track-place { display: block; } }
 /* r63 T046: who works at which gate */
 .agents { list-style: none; margin: 0; padding: 0; } .agents li + li { margin-top: var(--space-2); } .agents small { display: block; color: var(--color-text-secondary); } .agents a[aria-current] { font-weight: 700; }
+
+/* r66: features that meet */
+.mt-path { overflow-wrap: anywhere; } .mt-rows td small { display: block; color: var(--color-text-muted); } .mt-one + .mt-one { border-top: 1px solid var(--color-border-default); margin-top: var(--space-4); padding-top: var(--space-4); } .mt-one > * + *, .mt-one + .side-note { margin-top: var(--space-3); }
+.mt-out { overflow-x: auto; max-width: 100%; } .mt-meetings { margin-bottom: var(--space-4); } .mt-moves:not(:empty) { border-top: 1px solid var(--color-border-default); margin-top: var(--space-3); padding-top: var(--space-3); }
+.mt-folders { list-style: none; margin: 0; padding: 0; } .mt-diff { margin-top: var(--space-2); } .mt-code ins, .mt-code del { text-decoration: none; display: block; } .mt-code ins { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); } .mt-code del { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); } .mt-skip { color: var(--color-text-muted); }
+.track--held .track__at b { border-style: dashed; border-color: var(--color-text-muted); color: var(--color-text-muted); }
+@media (max-width: 719px) {
+  .mt-rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mt-rows tr { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); } .mt-rows tbody tr td, .mt-rows tbody tr:last-child td { display: block; border: 0; padding: var(--space-1) 0; } .mt-rows td:empty { display: none; }
+  .mt-rows td[data-head]::before { content: attr(data-head) ": "; color: var(--color-text-muted); }
+}

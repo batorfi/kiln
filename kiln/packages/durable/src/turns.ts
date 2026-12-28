@@ -43,6 +43,8 @@ function take(at: string): Lock | null {
   }
 }
 const free = (db: Lock): void => { try { db.exec("ROLLBACK"); } finally { db.close(); } };
+/** Since when this process waits for its turn at a place. */
+const waiting = new Map<string, number>();
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const inside = (at: string): Turn | undefined => { for (let t = now.getStore(); t; t = t.up) if (t.at === at && t.open) return t; return undefined; };
 
@@ -58,6 +60,9 @@ export function whoHasTurn(at: string): Writer | null {
   const db = take(at); if (db) free(db);
   return db ? null : who;
 }
+
+/** This process waits there: for whom, and since when. Null when it does not. */
+export function waitsForTurn(at: string): Writer | null { const since = waiting.get(resolve(at)); return since === undefined ? null : { who: whoHasTurn(at)?.who ?? "another KILN process", since }; }
 
 /** `at`: a path in a folder that is there. The lock is `<at>.sqlite`, and `<at>/` is there during a turn. */
 export function takeTurn<T>(at: string, run: () => Promise<T>, o: TurnOptions = {}): Promise<T> {
@@ -85,7 +90,7 @@ const began = new Map<string, number>();
 async function alone<T>(at: string, run: () => Promise<T>, o: TurnOptions): Promise<T> {
   if (Date.now() - (began.get(at) ?? Date.now()) > FAIR_MS) { began.delete(at); await pause(2 * RETRY_MS); }
   let db: Lock | null;
-  while ((db = take(at)) === null) { began.delete(at); await pause(RETRY_MS); }
+  try { while ((db = take(at)) === null) { if (!waiting.has(at)) waiting.set(at, Date.now()); began.delete(at); await pause(RETRY_MS); } } finally { waiting.delete(at); }
   held.set(at, db);
   if (!began.has(at)) began.set(at, Date.now());
   const turn: Turn = { at, open: true, last: Promise.resolve(), up: now.getStore() };

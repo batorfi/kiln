@@ -183,7 +183,7 @@ window.kilnScreen = function (own) {
         case "missing": return h("p", { cls: "missing" }, h("span", { "aria-hidden": "true" }, "– "), b.text);
         case "facts": return facts(b.rows);
         case "table": return table("Table, can be scrolled", b.head, b.rows);
-        case "rail": return kit.track ? kit.track.gate(b.gates) : rail(b.gates);
+        case "rail": return kit.track ? kit.track.gate(b.gates, b.held) : rail(b.gates);
         case "quote": return h("details", { "data-key": "q:" + b.title }, h("summary", {}, b.title), h("div", { cls: "pre" }, b.text));
         default: return h("ul", { cls: "plain-list" }, b.items.map(function (i) { return h("li", {}, h("div", { cls: "row row--between" }, i.to ? h("a", { href: to(i.to) }, i.text) : h("span", { cls: "as-written" }, i.text), i.pill ? pill(i.pill.kind, GLYPH[i.pill.kind], i.pill.word) : null), i.meta ? h("p", { cls: "meta" }, i.meta) : null, (i.places || []).map(function (p) { return h("div", {}, p.seal ? spotOf(p) : h("p", { cls: "meta" }, p.missing)); }), (i.more || []).map(function (m) { return h("p", { cls: "as-written" }, m); })); }));
       }

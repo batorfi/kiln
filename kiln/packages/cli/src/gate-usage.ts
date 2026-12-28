@@ -4,6 +4,7 @@ export const GATE_USAGE = `usage: kiln check model <id> --store <dir> [--by <act
        kiln owner --store <dir> [--config-dir <dir>] [--host-dir <dir>] [--factory-id <name>] [--vault-path <dir>]  (for a factory that kiln init made, --store is enough. For another, --vault-path says where its knowledge base is: without it, the one beside KILN itself)
        kiln gate open  --store <dir> --key <k> --gate <id> --gate-key <g> --flow v1|v2 --brief <file.json> [--by <who>] [--returns-to <target,…>]
        kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--limit <dollars>] [--accept "O1: <why>; O2: <why>"]   (r63: at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
+       kiln gate wait --for <feature>|--end, kiln gate try-together [--with <feature>], kiln gate read together  (r66: other features)
        kiln gate read [part] [--all] [--changes] [--file <document>] [--gate <id>] [--in <factory>|--store <dir>]  (r63: the document that waits for you, by its parts)
        kiln gate comment <part> "<text>"  (r63: kept until you decide)
        kiln gate answer <question> <a|b|"text">

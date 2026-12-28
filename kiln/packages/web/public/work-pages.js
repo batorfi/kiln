@@ -10,7 +10,7 @@
   function failed(name) { return function (e) { if (host) return kit.say("Not read again: " + e.message); kit.place([header(["Workshop"], name, null, [feed()]), card(name, [h("p", {}, "This cannot be shown now: " + e.message), h("div", { cls: "row" }, button("Try again", "secondary", function () { location.reload(); }))])]); }; }
 
   // ── Factories ──
-  var PILL = { working: ["info", "ⓘ", "Working"], waiting: ["wait", "●", "A gate waits"], stopped: ["danger", "!", "Stopped"], asks: ["wait", "●", "Waits for you"], idle: ["ok", "✓", "Nothing to do"], "not running": ["neutral", "–", "Not running"], "cannot be read": ["danger", "!", "Cannot be read"] };
+  var PILL = { working: ["info", "ⓘ", "Working"], waiting: ["wait", "●", "A gate waits"], stopped: ["danger", "!", "Stopped"], asks: ["wait", "●", "Waits for you"], held: ["neutral", "‖", "Waits for a feature"], idle: ["ok", "✓", "Nothing to do"], "not running": ["neutral", "–", "Not running"], "cannot be read": ["danger", "!", "Cannot be read"] };
   function title(f) {
     var n = function (s) { return f.factories.filter(function (x) { return x.state === s; }).length; }, works = n("working"), waits = n("waiting") + n("stopped") + n("asks"), all = f.factories.length;
     if (!all) return "No factory yet";
@@ -25,7 +25,8 @@
   }
   function said(x) {
     var at = function (page) { return "/f/" + encodeURIComponent(x.id) + "/" + page; };
-    if (x.state === "waiting") return x.gates.map(function (g) { return h("p", {}, g.gateId ? a(at("gate#/" + encodeURIComponent(g.gateId)), g.feature || "A decision") : h("strong", {}, g.feature || "A decision"), " waits at " + g.name, g.since ? h("span", { cls: "meta" }, " · since " + when(g.since)) : null); });
+    if (x.state === "held") return h("p", {}, "It waits for another feature. Nothing is asked of you now.");
+    if (x.state === "waiting") return x.gates.filter(function (g) { return !g.held; }).map(function (g) { return h("p", {}, g.gateId ? a(at("gate#/" + encodeURIComponent(g.gateId)), g.feature || "A decision") : h("strong", {}, g.feature || "A decision"), " waits at " + g.name, g.since ? h("span", { cls: "meta" }, " · since " + when(g.since)) : null); });
     if (x.state === "working") return h("p", {}, "It " + x.doing);
     if (x.state === "not running") return h("p", {}, "Its record can be read. To start it, in a terminal: ", h("code", {}, "kiln owner"));
     if (x.state === "cannot be read") return h("p", {}, "Its folder is not there, or another KILN made it. KILN changed nothing there.");
@@ -43,12 +44,23 @@
     return { button: open, box: box };
   }
   function taking(x, after) { var out = h("div", {}); return [h("details", { "data-key": "more:" + x.id }, h("summary", {}, "More"), h("div", { cls: "row row--gap" }, button("Take it off the list", "quiet", function (e) { kit.twice(e.currentTarget, out, "Yes, take it off", function (yes) { return kiln.post("/factories/act", Object.assign({ act: "take-off", factory: x.id }, yes)); }, function () { after(x.name + " is off the list. Its files stay where they are."); }); }, { "aria-label": "Take " + x.name + " off the list", "data-key": "off:" + x.id })), out)]; }
+  /** r66 (FR-021, design f4): each meeting of this machine once, and who waits for whom. */
+  function meetings(m) {
+    if (!m.meetings.length && !m.waits.length) return null; var meet = window.kilnMeet(kit, { gate: null }), more = m.meetings.length > 12;
+    var row = function (x) {
+      var runs = x.sides.find(function (s) { return s.at && s.runs; }), sides = x.sides.map(function (s) { return h("div", {}, h("strong", {}, s.at && s.feature ? a(feature(s.at, s.feature), s.name) : s.name === null ? "Another feature" : s.name), h("small", {}, s.factory + ", " + s.does.what.charAt(0).toLowerCase() + s.does.what.slice(1) + ", " + s.does.more)); });
+      return [x.project, meet.path(x.path), sides, [x.since ? when(x.since) : "not known", x.waits ? h("small", {}, x.waits) : null], runs ? button("Needs no warning", "quiet", function (e) { kit.run(e.currentTarget, function () { return kiln.post("/gate/act", { act: "no-warning", key: kit.newKey(), path: x.path, on: true }, runs.at); }, function () { kit.say(x.path + " needs no warning in this project. In a terminal it can be taken back: kiln factories --no-warning, with --undo."); return kiln.get("/factories/meetings").then(function (n) { met_(n); }); }); }, { "data-key": ["quiet", x.project, x.path, x.sides[0].id, x.sides[1].id].join(":"), "aria-label": x.path + " needs no warning" }) : null];
+    };
+    return card("Where features meet", [m.meetings.length ? meet.table("Where features meet, can be scrolled", ["Project", "Where", "Features", "Since", ""], m.meetings.slice(0, 12).map(row)) : null, m.waits.map(function (w) { return h("p", {}, w); }), more ? note("And " + (m.meetings.length - 12) + " more. In a terminal: ", h("code", {}, "kiln factories --meetings")) : null, note(m.compared.map(function (c) { return many(c.features, "feature") + " of the project “" + c.project + "”"; }).join(", ") + (m.compared.length === 1 && m.compared[0].features === 1 ? " was" : " were") + " compared at " + when(m.at) + ".")], { cls: "card mt-meetings" });
+  }
+  var met_ = function () {};
   function overview() {
-    var frame = null, today = null, flows = {}, shown = "", told = function (said) { kit.say(said); }, more = adding(told);
+    var frame = null, today = null, flows = {}, met = null, shown = "", told = function (said) { kit.say(said); }, more = adding(told);
     function draw() {
-      if (!frame) return; var key = JSON.stringify([frame.factories, frame.waits, today, flows]); if (key === shown) return; shown = key; var away = today && today.away;
+      if (!frame) return; var key = JSON.stringify([frame.factories, frame.waits, today, flows, met && [met.meetings, met.waits, met.compared]]); if (key === shown) return; shown = key; var away = today && today.away;
       show(header(["Workshop"], title(frame), frame.waits ? [a("/needs", many(frame.waits, "thing waits", "things wait") + " for you"), "."] : null, [feed()]), [
         away ? h("div", { cls: "standing" }, h("p", {}, h("strong", {}, "You were away since " + kit.clock(away.since) + "."), " " + (away.delegated ? many(away.delegated, "gate was", "gates were") + " decided under your delegation." : "Nothing was decided for you."), " ", a("/coming-back", "What happened"))) : null,
+        met && !frame.alone ? meetings(met) : null,
         frame.factories.length ? h("div", { cls: "thirds thirds--wide" }, frame.factories.map(function (x) {
           var p = PILL[x.state] || ["neutral", "–", x.state], off = x.state === "not running", flow = flows[x.id], first = flow && track && !off && x.state !== "cannot be read" && flow.features.length === 1 ? flow.features[0] : null, gate = first && first.gateId;
           return h("section", { cls: "card", "aria-label": x.name }, h("div", { cls: "row row--between" }, h("h2", { cls: "doc-title" }, x.name), first ? track.word(first.track) : pill(p[0], p[1], p[2])), doing(x, flow), x.state === "cannot be read" ? null : h("div", { cls: "row" }, h("a", { cls: "button button--secondary", href: gate ? "/f/" + encodeURIComponent(x.id) + "/gate#/" + encodeURIComponent(gate) : kiln.to(off ? "record" : "", x.id), "data-key": "open:" + x.id, "aria-label": (off ? "Read the record of " : "Open ") + x.name }, off ? "Read its record" : gate ? "Read and decide" : first && first.track.is === "stopped" ? "See what failed" : "Open")), taking(x, told));
@@ -56,8 +68,8 @@
         today && today.factories.length ? card("Today", kit.table("Today, can be scrolled", ["Factory", "Steps finished", "Gates decided", "Left this machine", "Spent"], today.factories.map(function (t) { return t.trouble ? [t.name, t.trouble, "", "", ""] : [t.name, String(t.steps), String(t.gates), many(t.left, "request"), kit.usd(t.usd)]; }))) : null,
         h("div", { cls: "row row--gap" }, a("/coming-back", "Coming back", "quiet"), a("/records", "Records", "quiet"), frame.alone ? null : more.button), more.box]);
     }
-    var read = function () { kiln.get("/flows").then(function (r) { flows = {}; r.factories.forEach(function (x) { flows[x.id] = x; }); draw(); }, function () { /* the line from the frame stands there */ }); return kiln.get("/today").then(function (t) { today = t; draw(); }, function (e) { kit.say("What happened today cannot be shown: " + e.message); }); }, soon = kit.live(read);
-    kiln.watch(function (f) { frame = f; draw(); soon(); }); kiln.again(read);
+    var read = function () { kiln.get("/factories/meetings").then(function (m) { met = m; draw(); }, function () { /* the page stands without it */ }); kiln.get("/flows").then(function (r) { flows = {}; r.factories.forEach(function (x) { flows[x.id] = x; }); draw(); }, function () { /* the line from the frame stands there */ }); return kiln.get("/today").then(function (t) { today = t; draw(); }, function (e) { kit.say("What happened today cannot be shown: " + e.message); }); }, soon = kit.live(read);
+    met_ = function (n) { met = n; draw(); }; kiln.watch(function (f) { frame = f; draw(); soon(); }); kiln.again(read);
   }
 
   // ── Needs you ──

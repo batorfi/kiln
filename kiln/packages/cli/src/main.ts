@@ -34,6 +34,8 @@ function run(argv: readonly string[]): number | Promise<number> {
   // loaded on demand: `kiln check` must not pull in the durable package (and the library behind it)
   if (command === "owner") return import("./gate-commands.ts").then((m) => m.ownerCommand(rest));
   if (command === "gate" && ["read", "comment", "answer", "change", "approve", "revise", "reject", "look-again"].includes(rest[0] ?? "")) return import("./gate-paper-commands.ts").then((m) => m.paperCommand(rest[0]!, rest.slice(1))); // r63 T021
+  if (command === "gate" && (rest[0] === "wait" || rest[0] === "try-together")) return import("./meet-commands.ts").then((m) => m.meetCommand(rest[0] as "wait", rest.slice(1))); // r66 T029
+  if (command === "factories") return import("./meet-commands.ts").then((m) => m.factoriesCommand(rest)); // r66 T029
   if (command === "gate" && rest[0] === "clarify") return import("./gate-clarify-command.ts").then((m) => m.clarifyCommand(rest.slice(1))); // r65 T019
   if (command === "feature" && (rest[0] === "publish" || rest[0] === "merge")) return import("./merge-commands.ts").then((m) => m.mergeCommand(rest[0] as "publish" | "merge", rest.slice(1))); // r63 T041
   if ((command === "gate" && (rest[0] === "commands" || rest[0] === "built")) || (command === "feature" && rest[0] === "go-on")) return import("./build-commands.ts").then((m) => m.buildCommand(rest[0] as "commands" | "built" | "go-on", rest.slice(1))); // r63 T036

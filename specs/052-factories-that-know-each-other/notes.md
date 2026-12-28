@@ -24,3 +24,10 @@ What came out while it was built.
 - In four of the six, reading the code names the function too. The other two (one number twice, a new rule for all) have no such place, and only a test finds them.
 - **Main can be the cause**: when main has moved on since this feature was checked, a failure with both can come from main alone. KILN runs the command for that case too before it says anything about the other feature.
 - The trial is no task of the record, as the plan had it. What is still to be tried is seen from the commits, so a crash leaves nothing to take up again.
+
+## Part E: pages and terminal
+
+- The words are made in one place (`meet-view.ts`), for the pages and the terminal. A page never gets the place of another factory's record or copy, only a digest.
+- The page of a gate looks again every three seconds while something is tried or waits, and about every twenty seconds otherwise: another factory does not tell this one when it moves. What a person is writing is not touched.
+- The output of a trial had the full path of KILN's own trial folder in each line. It is cut to the path in the project, for the page and for what the other feature reads.
+- "Needs no warning" can be taken back on the page of a gate too, not only in the terminal.

@@ -58,11 +58,11 @@ description: "Task list for Factories that know of each other (r66)"
 
 ## Phase 6: Browser and terminal (part E)
 
-- [ ] T025 [US1] The gates as designs f1 to f3: `cli/src/{meet-view,gate-service}.ts`, `web/public/{meet.js,gate.html,roadmap-pages.js}`, with tests in `cli/tests/meet-browser.test.ts`: keyboard, 390 pixels, dark (SC-007).
-- [ ] T026 [US2] Merge as designs f5 and f6. Same files.
-- [ ] T027 [US4] Factories as design f4: `server/src/door/`, `cli/src/factory-service.ts`, `web/public/factory-pages.js` (FR-021).
-- [ ] T028 [US3] The knowledge base as design f7: who writes now after two seconds, and the completed list: `cli/src/knowledge-service.ts`, `web/public/s8-knowledge.js`.
-- [ ] T029 [US4] Tests in `cli/tests/meet-commands.test.ts`, then the commands of the contract as design f8: `cli/src/{gate-commands,gate-usage,factory-service}.ts`.
+- [X] T025 [US1] The gates as designs f1 to f3: `cli/src/{meet-view,gate-service}.ts`, `web/public/{meet.js,gate.html,roadmap-pages.js}`, with tests in `cli/tests/meet-browser.test.ts`: keyboard, 390 pixels, dark (SC-007).
+- [X] T026 [US2] Merge as designs f5 and f6. Same files.
+- [X] T027 [US4] Factories as design f4: `server/src/door/`, `cli/src/factory-service.ts`, `web/public/factory-pages.js` (FR-021).
+- [X] T028 [US3] The knowledge base as design f7: who writes now after two seconds, and the completed list: `cli/src/knowledge-service.ts`, `web/public/s8-knowledge.js`.
+- [X] T029 [US4] Tests in `cli/tests/meet-commands.test.ts`, then the commands of the contract as design f8: `cli/src/{gate-commands,gate-usage,factory-service}.ts`.
 
 ## Phase 7: The end (part F)
 

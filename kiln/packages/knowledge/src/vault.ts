@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { lstat, mkdir, readFile, rename, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { hasTurn, takeTurn, whoHasTurn, type Writer } from "#durable/turns.ts";
+import { hasTurn, takeTurn, waitsForTurn, whoHasTurn, type Writer } from "#durable/turns.ts";
 
 export class VaultGitError extends Error {
   override name = "VaultGitError";
@@ -48,6 +48,8 @@ function turnAt(vaultPath: string): string | null {
 const ownsTurn = (vaultPath: string): boolean => { const at = turnAt(vaultPath); return at !== null && hasTurn(at); };
 /** Who writes into this base now, for a person who waits. */
 export const whoWrites = (vaultPath: string): Writer | null => { const at = turnAt(vaultPath); return at ? whoHasTurn(at) : null; };
+/** r66 T028: this process waits for its turn here: for whom, and since when. */
+export const waitsToWrite = (vaultPath: string): Writer | null => { const at = turnAt(vaultPath); return at ? waitsForTurn(at) : null; };
 
 const early = new Map<string, Promise<unknown>>();
 /** One change to a knowledge base after another, of all factories, commands and pages on this machine: the page, the list and the commit are one turn. No model is asked in it and nothing is fetched. A turn inside a turn goes on in it. */

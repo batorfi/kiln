@@ -1,9 +1,14 @@
 // r56 T043 (FR-040, FR-043, SC-008 to SC-010, SC-012, SC-014): the Knowledge screen in the Chrome of this machine: contrast, names, focus, the keyboard alone, and what a harmful page can do. Left out, and said so, where there is no Chrome.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { captureItem, WorkshopStore, writeRawContent } from "#server/feed-store.ts";
+import { commitIndexCompleted } from "#knowledge/store.ts";
+import { shot } from "./support/shot.ts";
 import { filesOf, git, said } from "./support/acts.ts";
 import { AUDIT, CHROME, type Page } from "./support/chrome.ts";
 import { onPage } from "./support/door.ts";
@@ -76,6 +81,18 @@ test("the list of questions says by itself when an answer has come, and leaves w
     go(); await x.ended(id); await p.until(has("Answered")); assert.deepEqual(await p.run("return [document.activeElement.tagName, document.activeElement.value];"), ["TEXTAREA", "half a sent"]);
   }, { answer: async () => { await held; return ANSWER; } });
 });
+
+test("r66: who waits for another writer is told for whom, and pages that were added to the list are named", { skip: none }, () => screen(async (p, x, open) => {
+  const home = fileURLToPath(new URL("../..", import.meta.url)), end = join(x.w.root, "end"), { NODE_OPTIONS: _, ...env } = process.env;
+  const other = spawn(process.execPath, ["--input-type=module", "-e", `import { existsSync } from "node:fs"; import { nameTurns } from "#durable/turns.ts"; import { inTurn } from "#knowledge/vault.ts"; nameTurns("The factory shop-web"); await inTurn(process.argv[1], async () => { console.log("has it"); while (!existsSync(process.argv[2])) await new Promise((r) => setTimeout(r, 25)); });`, x.wiki, end], { cwd: home, env, stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    await once(other.stdout, "data"); const doc = { in: "factory", name: "waits", text: "A lease is short.\n" }, { digest } = (await x.act("ingest", doc)).body.done.plan; const kept = x.act("ingest", { ...doc, confirmed: digest }); await new Promise((r) => setTimeout(r, 2200)); const t = (await x.get("/knowledge/work")).body.turns; assert.deepEqual(t.map((y: { in: string; who: string }) => [y.in, y.who]), [["factory", "The factory shop-web"]]);
+    await open("/added", has("Your turn comes next")); assert.match(await text(p), /The factory shop-web writes into this base now\./); assert.deepEqual(await p.run<string[]>(AUDIT), []); await shot(p, "f7-turn"); writeFileSync(end, ""); assert.equal((await kept).status, 200); await p.until(`!(${has("Your turn comes next")})`);
+  } finally { writeFileSync(end, ""); other.kill(); }
+  // as an owner says it at its start
+  const list = readFileSync(join(x.wiki, "index.md"), "utf8"); writeFileSync(join(x.wiki, "index.md"), `${list}- [[leases]]: Leases <b>\n`); git(x.wiki, "commit", "-qam", "list"); const noted = await commitIndexCompleted(x.o.f.commands, "factory", 1, git(x.wiki, "rev-parse", "HEAD").trim()); assert.equal(noted.status, "applied");
+  await open("/"); await p.run("location.reload();").catch(() => {}); await p.until(has("The list of pages is complete again")); assert.match(await text(p), /1 page stood in the factory’s base but not in its list\. KILN added it/); await p.run(`document.querySelector('[data-key^="completed:"]').open = true;`); assert.ok(await p.run(`return Boolean(document.querySelector('[data-key^="completed:"] a[href$="factory/leases"]'));`)); assert.deepEqual(await p.run<string[]>(AUDIT), []); await shot(p, "f7-list");
+}));
 
 const HARM = `<img src=x onerror="document.title='run'"> <script>document.title='run'</script> ![x](https://evil.example/a.png) [link](javascript:document.title='run') <iframe src="https://evil.example"></iframe>`;
 test("a harmful page, question or answer does nothing: no request leaves for another place, nothing is run, no markup comes about", { skip: none }, () => screen(async (p, x, open) => {
